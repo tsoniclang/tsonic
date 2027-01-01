@@ -1,3 +1,4 @@
+import { Limits } from "./loading.js";
 import { ownStruct } from "./class.js";
 import { formKey, generic } from "./application.js";
 import { Cleanup } from "@core/storage/layout";
@@ -44,8 +45,7 @@ export class Routines {
     readonly operations: Operations;
     readonly groups: Representatives;
     private readonly dependence: Dependence;
-    // The generic declarations whose cleanup has a body for each application.
-    readonly hooks: Set<uint32>;
+    readonly limits: Limits;
     // By instance: one if its body has closed types.
     private readonly closed: Uint32Vector;
 
@@ -53,13 +53,13 @@ export class Routines {
         const operations = new Operations(program);
         const count = program.instances();
         let closed = zeros(count);
-        let hooks = new Set<uint32>();
+        let limits = new Limits(program, definitions);
         let ranks = zeros(count);
         for (let i: uint32 = 0; i < count; i += 1) {
             const id = new Id<InstanceKey>(i);
             if (selected.facts.index.body(i)) {
                 ranks.replace(i, rank(program, selected, id));
-                if (!shared(program, selected, definitions, hooks, id, operations)) {
+                if (!shared(program, selected, definitions, limits, id, operations)) {
                     closed.replace(i, 1);
                 }
             }
@@ -92,12 +92,12 @@ export class Routines {
                     moved = true;
                 }
             }
-            if (!moved && closedHooks(program, selected, definitions, closed, hooks)) {
+            if (!moved && closedHooks(program, selected, definitions, closed, limits)) {
                 moved = true;
                 for (let i: uint32 = 0; i < count; i += 1) {
                     const id = new Id<InstanceKey>(i);
                     const open = closed.at(i) === 0 && selected.facts.index.body(i);
-                    if (open && !shared(program, selected, definitions, hooks, id, operations)) {
+                    if (open && !shared(program, selected, definitions, limits, id, operations)) {
                         closed.replace(i, 1);
                     }
                 }
@@ -108,14 +108,14 @@ export class Routines {
             }
         }
         this.operations = move(operations);
-        this.hooks = move(hooks);
+        this.limits = move(limits);
         this.groups = move(groups);
         this.dependence = move(dependence);
         this.closed = move(closed);
     }
 
     hooked(program: Program, definitions: Definitions, type: TypeId): boolean {
-        return this.hooks.contains(formKey(program, definitions, type));
+        return this.limits.hooks.contains(formKey(program, definitions, type));
     }
 
     // The number of the body that is written for this one.
@@ -173,7 +173,7 @@ function closedHooks(
     selected: Selection,
     definitions: Definitions,
     closed: Uint32Vector,
-    hooks: mut<Set<uint32>>,
+    limits: mut<Limits>,
 ): boolean {
     let changed = false;
     for (let i: uint32 = 0; i < program.types.count(); i += 1) {
@@ -187,7 +187,11 @@ function closedHooks(
             continue;
         }
         const number = selected.facts.bodies.instance(hook);
-        if (number < closed.count() && closed.at(number) !== 0 && hooks.insert(formKey(program, definitions, type))) {
+        if (
+            number < closed.count() &&
+            closed.at(number) !== 0 &&
+            limits.hooks.insert(formKey(program, definitions, type))
+        ) {
             changed = true;
         }
     }
@@ -244,7 +248,7 @@ function shared(
     program: Program,
     selected: Selection,
     source: Definitions,
-    hooks: Set<uint32>,
+    limits: Limits,
     id: Id<InstanceKey>,
     operations: Operations,
 ): boolean {
@@ -258,12 +262,12 @@ function shared(
         }
     }
     const body = selected.body(id.position, new Host());
-    if (!spellable(program, source, hooks, new Written(source.result(id), body.signature.result.type, 0))) {
+    if (!spellable(program, source, limits, new Written(source.result(id), body.signature.result.type, 0))) {
         return false;
     }
     for (let i: uint32 = 0; i < rowCount(body.bindings); i += 1) {
         const row = rowAt(body.bindings, i);
-        if (!spellable(program, source, hooks, new Written(row.declared, row.type, 0))) {
+        if (!spellable(program, source, limits, new Written(row.declared, row.type, 0))) {
             return false;
         }
     }
@@ -274,7 +278,7 @@ function shared(
             continue;
         }
         if (
-            !spellable(program, source, hooks, new Written(source.expression(id, ref), row.type, 0)) ||
+            !spellable(program, source, limits, new Written(source.expression(id, ref), row.type, 0)) ||
             source.requirement(id, ref) !== null ||
             computes(program, source, body, id, row.kind) ||
             !callable(program, source, ref, id, row.kind, operations)

@@ -233,7 +233,9 @@ export class Frame {
         const type = this.routine.expressionTypes[initial];
         const local = this.routine.variables.len();
         this.requests.runtime.type(type);
-        this.routine.variables.push(new Variable(type, mode, this.routine.current));
+        // A loan that can be absent has no value to copy. The local is the same reference.
+        const form = mode.isEmpty() && type.lentOptional && !type.address ? "in " : mode;
+        this.routine.variables.push(new Variable(type, form, this.routine.current));
         nameLocal(this.routine, local, names);
         const site = this.routine.expressionSites[value];
         this.routine.add(new Declare(local, initial, false), site);

@@ -748,9 +748,9 @@ A declaration that contains itself, such as `class Tree<T> { value: T; kids: Tre
 
 The cleanup of the author can need a closed body, for example since it calls `allocator.release` or computes with a value of a parameter. Then there is one body for each application, and C# has no way to choose between them by the arguments alone. The struct gets one more type parameter for the end. It is an empty struct that forwards to the body of that application, so the call is direct and costs no field:
 
-    internal struct AllocatedList<T, A, TClose> where TClose : struct, EndHook<AllocatedList<T, A, TClose>>
+    internal struct AllocatedList<T, A, TEnd> where TEnd : struct, EndHook<AllocatedList<T, A, TEnd>>
     {
-        internal void End() { TClose.End(ref this); … }
+        internal void End() { TEnd.End(ref this); … }
     }
     internal readonly struct HookAllocatedListUint8Heap : EndHook<AllocatedList<byte, Heap<byte>, HookAllocatedListUint8Heap>>
 
@@ -819,7 +819,17 @@ Complete the walk over the stored fields before selecting declarations that only
     struct Node { Arena<Edge> edges; }
     struct Edge { Arena<Node> nodes; }          TypeLoadException
 
-It accepts a struct that only reaches itself this way, such as `struct Node { Arena<Node> children; }`. Find the cycles through two or more declarations once, in the order of the program, and cut each at its first field whose class is generic and whose storage needs no parameter that lies on the cycle.
+It accepts a struct that only reaches itself this way, such as `struct Node { Arena<Node> children; }`.
+
+Often no value of the argument is stored at all. `Key<Row>` only says which table an index belongs to:
+
+    class Key<Row> { index: uint32; }
+    class Edge { next: Key<Row>; }          struct Edge { Key next; }
+    class Row { edge: Edge; }               struct Row { Edge edge; }
+
+If an argument for such a parameter closes a cycle in the program, the struct does not have the parameter: `struct Key { uint index; }`. The source has checked already that no index goes to another table. `layout/loading.ts` decides this once for the declaration, before any form. A field of another declaration that passes the parameter on loses it as well. A body that uses the parameter in any other place, such as `make<Row>(): Row[]`, has one body for each application. All other parameters stay, also unused ones.
+
+A cycle through a stored argument remains. Find the cycles through two or more declarations once, in the order of the program, and cut each at its first field whose class is generic and whose storage needs no parameter that lies on the cycle.
 
 A class that is cut anywhere keeps its fields in one storage struct and nothing beside it. The storage struct has the references to values of a parameter type as `object`, and only the parameters that a field stores inline. A cycle that only consists of values stored inline would be a struct that contains itself, and the language refuses it. So every cycle has a field that can be cut. In `Node → Arena<Edge> → Edge → Maybe<Arena<Node>>` the last field stores its arena inline and stays as it is, and `Arena<Edge>` is cut.
 

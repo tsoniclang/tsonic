@@ -57,9 +57,10 @@ export class ItemPolicy {
 export class HookPolicy {
     readonly name: string;
     readonly type: Type;
-    readonly method: uint32;
+    // Null if the program never ends a value of this application.
+    readonly method: uint32 | null;
 
-    constructor(name: string, type: Type, method: uint32) {
+    constructor(name: string, type: Type, method: uint32 | null) {
         this.name = name;
         this.type = type;
         this.method = method;

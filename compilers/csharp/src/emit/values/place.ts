@@ -72,8 +72,13 @@ export function projection(
         return elementOf(frame, base, index, false, true);
     }
     if (frame.routine.expressionTypes[base].address) {
-        const native = frame.routine.expressionTypes[base];
-        frame.type = itemSlot(source.layout.shapes, frame.scopes, native, part.type);
+        let value = frame.routine.expressionTypes[base];
+        value.address = false;
+        value.cell = false;
+        // A loan of a value has the type of that value, and a cell has the type of what is in it.
+        const closed = value.closed;
+        const own = closed !== null && closed === part.type.position;
+        frame.type = own ? value : itemSlot(source.layout.shapes, frame.scopes, value, part.type);
         return frame.add(placeStep(["", frame.routine.expressionTypes[base].cell ? ".value" : ".Value"], [base]));
     }
     return base;

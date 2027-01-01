@@ -4,7 +4,7 @@ import { run } from "../support/generated-program.mjs";
 
 // The names of all definitions that come from one authored class.
 function definitions(code, name) {
-    const found = code.matchAll(new RegExp(`\\b(?:class|struct) (${name}(?:_\\d+|[A-Z]\\w*)?)(?=[<\\s:])`, "g"));
+    const found = code.matchAll(new RegExp(`\\bstruct (${name}(?:_\\d+|[A-Z]\\w*)?)(?=[<\\s:])`, "g"));
     return [...new Set([...found].map(match => match[1]))];
 }
 

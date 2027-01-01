@@ -24,10 +24,14 @@ export function itemPolicies(program: Program, layout: mut<Layout>, tree: mut<Tr
     }
     for (const type of layout.structs) {
         const form: borrow<GenericForm | null> = generics.form(type);
+        if (form === null || form.hook.isEmpty()) {
+            continue;
+        }
         const cleanup = program.cleanup(type);
-        const hook = form !== null && !form.hook.isEmpty() && is<Cleanup>(cleanup) ? cleanup.hook : null;
+        const hook = is<Cleanup>(cleanup) ? cleanup.hook : null;
         if (hook !== null) {
-            const method = layout.shapes.selected.facts.bodies.instance(hook);
+            const number = layout.shapes.selected.facts.bodies.instance(hook);
+            const method = layout.shapes.selected.facts.index.body(number) ? number : null;
             const name = "Hook" + layout.shapes.table.endNames[type.position];
             tree.hooks.push(new HookPolicy(name, aggregateType(layout.shapes, type), method));
         }

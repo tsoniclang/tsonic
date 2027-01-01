@@ -308,7 +308,7 @@ function storage(project: mut<CSharpProject>, rows: PlainRow[], tree: Tree, impo
     project.files.push(new CSharpFile("generated/RawLayouts.cs", plainSource(rows, imports)));
     const raw = rawSource(tree.adapters, rows, compare);
     if (!raw.isEmpty()) {
-        project.files.push(new CSharpFile("generated/RawStorage.cs", imports + raw));
+        project.files.push(new CSharpFile("generated/RawStorage.cs", raw));
     }
 }
 

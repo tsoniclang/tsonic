@@ -1,3 +1,4 @@
+import { type Limits } from "./loading.js";
 import { Cleanup } from "@core/storage/layout";
 import { identifierKey } from "../tree/item.js";
 import { Host } from "@program/targets/control/bodies";
@@ -265,7 +266,9 @@ export class Generics {
             }
         }
         for (let i: uint32 = 0; i < sources.len(); i += 1) {
-            const native = typed(program, use[i].actual.type) ? distinct(title(sources[i], style), taken) : "";
+            const omitted = routines.limits.omits(use[i].declaration, use[i].position);
+            const native =
+                !omitted && typed(program, use[i].actual.type) ? distinct(title(sources[i], style), taken) : "";
             names.push(new NativeParameter(native, "", "", use[i].declaration, use[i].position));
         }
         for (let i: uint32 = 0; i < names.len(); i += 1) {
@@ -282,7 +285,7 @@ export class Generics {
             for (let i: uint32 = 0; i < fields.count; i += 1) {
                 const field = program.field(program.at(fields, i));
                 const written = new Written(openField(program, source, type, i), field.type, 0);
-                if (!spellable(program, source, routines.hooks, written)) {
+                if (!spellable(program, source, routines.limits, written)) {
                     const name = distinct("T" + title(field.name, true), taken);
                     extras.push(new ExtraParameter(i, name));
                 }
@@ -291,8 +294,7 @@ export class Generics {
         const cleanup = program.cleanup(type);
         let hook = "";
         if (is<Cleanup>(cleanup) && cleanup.hook !== null && routines.hooked(program, source, type)) {
-            const name = selected.body(selected.facts.bodies.instance(cleanup.hook), new Host()).definition.name;
-            hook = distinct("T" + title(name ?? "end", true), taken);
+            hook = distinct("TEnd", taken);
         }
         this.forms.push(new GenericForm(type, move(names), move(extras), hook));
     }
@@ -324,17 +326,18 @@ export function typed(program: Program, actual: TypeId): boolean {
 
 // Whether the native form of the type can be written with the parameters in it. The size of a fixed array and the word of an
 // atomic value depend on the argument.
-export function spellable(program: Program, source: Definitions, hooks: Set<uint32>, written: Written): boolean {
+export function spellable(program: Program, source: Definitions, limits: Limits, written: Written): boolean {
     const declared = written.declared;
     if (declared === null || !program.types.open(declared)) {
         return true;
     }
-    if (is<Variable>(program.types.at(declared).shape)) {
-        return true;
+    const shape = program.types.at(declared).shape;
+    if (is<Variable>(shape)) {
+        return !limits.omits(shape.declaration.position, shape.position);
     }
     const payload = payloadOf(program, written);
     if (payload !== null) {
-        return spellable(program, source, hooks, payload);
+        return spellable(program, source, limits, payload);
     }
     const open = program.types.carrier(declared);
     const closed = program.types.carrier(written.type);
@@ -342,7 +345,7 @@ export function spellable(program: Program, source: Definitions, hooks: Set<uint
         if (open === null || (!closed.kind.same(carrierBlock) && !closed.kind.same(carrierUnsafeCell))) {
             return false;
         }
-        return spellable(program, source, hooks, new Written(open.element, closed.element, 0));
+        return spellable(program, source, limits, new Written(open.element, closed.element, 0));
     }
     const kind = program.types.kind(declared);
     if (kind.same(kindArray) || !kind.same(program.types.kind(written.type))) {
@@ -358,11 +361,13 @@ export function spellable(program: Program, source: Definitions, hooks: Set<uint
             return false;
         }
         for (const argument of use) {
-            if (typed(program, argument.actual.type) && !spellable(program, source, hooks, argument.actual)) {
+            const written =
+                typed(program, argument.actual.type) && !limits.omits(argument.declaration, argument.position);
+            if (written && !spellable(program, source, limits, argument.actual)) {
                 return false;
             }
         }
-        return !extended(program, source, hooks, written.type);
+        return !extended(program, source, limits, written.type);
     }
     if (optionalPayload(program, written.type) !== null) {
         return false;
@@ -373,7 +378,7 @@ export function spellable(program: Program, source: Definitions, hooks: Set<uint
     }
     for (let i: uint32 = 0; i < program.types.argumentCount(declared); i += 1) {
         const part = program.types.argument(declared, i);
-        if (!spellable(program, source, hooks, new Written(part, program.types.argument(written.type, i), 0))) {
+        if (!spellable(program, source, limits, new Written(part, program.types.argument(written.type, i), 0))) {
             return false;
         }
     }
@@ -381,11 +386,11 @@ export function spellable(program: Program, source: Definitions, hooks: Set<uint
 }
 
 // Whether the class needs extra parameters itself, so its name depends on more than its arguments.
-function extended(program: Program, source: Definitions, hooks: Set<uint32>, type: TypeId): boolean {
+function extended(program: Program, source: Definitions, limits: Limits, type: TypeId): boolean {
     if (!ownStruct(program, type)) {
         return false;
     }
-    if (hooks.contains(formKey(program, source, type))) {
+    if (limits.hooks.contains(formKey(program, source, type))) {
         return true;
     }
     const fields = fieldRun(program, type);

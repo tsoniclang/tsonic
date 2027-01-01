@@ -111,8 +111,10 @@ function hook(steps: EndStack, item: Struct, members: TypeId[], end: mut<Routine
     let fails = false;
     for (const type of members) {
         const cleanup = program.cleanup(type);
-        if (is<Cleanup>(cleanup) && cleanup.hook !== null) {
-            chosen = cleanup.hook;
+        const found = is<Cleanup>(cleanup) ? cleanup.hook : null;
+        // An application that the program never ends has no body of its hook.
+        if (found !== null && shapes.selected.facts.index.body(shapes.selected.facts.bodies.instance(found))) {
+            chosen = found;
             fails = fails || steps.releasing.hookThrows(type);
         }
     }

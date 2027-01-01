@@ -58,10 +58,15 @@ export function itemPolicy(symbols: Symbols, row: ItemPolicy, choices: Choice[])
 
 export function hookPolicy(symbols: Symbols, row: HookPolicy): string[] {
     const type = symbols.spelling(typeName(row.type));
+    const method = row.method;
+    const call =
+        method === null
+            ? 'throw new global::System.InvalidOperationException("The end of a value that the program never ends")'
+            : symbols.applied(method) + "(ref value)";
     return [
         `    internal readonly struct ${row.name} : EndHook<${type}>`,
         "    {",
-        `        public static void End(ref ${type} value) => ${symbols.applied(row.method)}(ref value);`,
+        `        public static void End(ref ${type} value) => ${call};`,
         "    }",
     ];
 }

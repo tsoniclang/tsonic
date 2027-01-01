@@ -569,7 +569,7 @@ export function argumentTypes(shapes: Shapes, scopes: Scopes | null, written: Wr
     let policies: string[] = [];
     const use = argumentsOf(program, definitions, written);
     for (let i: uint32 = 0; i < use.len(); i += 1) {
-        if (!typed(program, use[i].actual.type)) {
+        if (!typed(program, use[i].actual.type) || (form !== null && form.names[i].name.isEmpty())) {
             continue;
         }
         const kind = program.types.kind(use[i].actual.type);
