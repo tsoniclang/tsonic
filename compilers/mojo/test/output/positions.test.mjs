@@ -326,3 +326,28 @@ export function main(): void {
     const { files } = projectsOf({ source }).projects[0];
     assert.equal(runOutput(files, "mixed-functions"), "");
 });
+
+test("an index variable that nothing changes stands at the check, the read and the store", () => {
+    const source = `
+        class Index {
+            private heads: uint32[];
+            constructor() { this.heads = [0, 0]; }
+            set(this: mut<Index>, h: uint32, slot: uint32): uint32 {
+                const at = h & (this.heads.len() - 1);
+                const chain = this.heads[at];
+                this.heads[at] = slot;
+                return chain;
+            }
+        }
+        export function main(): void {
+            let index = new Index();
+            index.set(1, 2);
+            if (index.set(1, 3) !== 2 || index.set(3, 4) !== 3) throw new Error("index");
+        }
+    `;
+    const { files } = projectsOf({ source }).projects[0];
+    const code = files.find(file => file.path.endsWith("entry.mojo")).text;
+    assert.match(code, /checkindex\(at, count, [^)]*\)\n        var chain: UInt32 = self\.heads\[at\]/);
+    assert.match(code, /checkindex\(at, length, [^)]*\)\n        self\.heads\[at\] = slot/);
+    assert.equal(runOutput(files, "stable-index"), "");
+});
