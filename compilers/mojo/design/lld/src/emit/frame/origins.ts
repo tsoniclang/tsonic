@@ -1,4 +1,4 @@
-/** [lld] Map positions in a declaration onto one set of Mojo change origins. Layout owns the numbering and projection. Origins at value uses belong to expressions/origins. */
+/** [lld] Map positions in a declaration onto one set of Mojo change origins. Layout owns the numbering and projection. Follow the complete field path of each shared result binding, including the positions within a nested constructor. Origins at value uses belong to expressions/origins. */
 import { design } from "../../../design.js";
 import type { Id } from "@base/identity/id";
 import type { mut, uint32 } from "@platform/core";
@@ -24,17 +24,22 @@ export function objectOrigins(link: mut<Link>, type: TypeId, value: Id<Type>, re
     design();
 }
 
-/** [lld] Substitute the header origins into the type of a stored field or union arm. A pointer contributes its own position before any position in the pointee. */
+/** [lld] Spell a constructor result with the union of contributing input origins at each shared recursive position. */
+export function resultOrigins(link: mut<Link>, type: TypeId, value: Id<Type>): Id<Type> {
+    design();
+}
+
+/** [lld] Substitute the header origins into the type of a stored field or union arm. During recursive construction the destination uses the same joined origins as the result. A pointer contributes its own position before any position in the pointee. */
 export function fieldOrigins(link: mut<Link>, owner: TypeId, field: uint32, type: Id<Type>): Id<Type> {
     design();
 }
 
-/** [lld] Return the declared origin of the pointer stored directly by a constructor input. */
+/** [lld] Return the origin of the input pointer. An input to a shared recursive position gets its own parameter. */
 export function storedOrigin(link: mut<Link>, body: SelectedBody, input: BindingRef): Id<Type> | null {
     design();
 }
 
-/** [lld] Project the change positions inside an input onto those of its destination. Skip the outer position for an input that itself is borrowed for change. Leave origins that the object does not store open. */
+/** [lld] Project the change positions inside an input onto those of its destination. Use independent parameters for overlapping recursive positions. Skip the outer position for an input that itself is borrowed for change. Leave origins that the object does not store open. */
 export function inputOrigins(link: mut<Link>, body: SelectedBody, input: BindingRef, type: Id<Type>): Id<Type> {
     design();
 }

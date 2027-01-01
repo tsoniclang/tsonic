@@ -34,6 +34,11 @@ export class Changes {
         design();
     }
 
+    /** [lld] Whether another field of the same object contributes to this recursive position. Exclusive arms never coexist. */
+    overlaps(type: TypeId, field: uint32, position: uint32): boolean {
+        design();
+    }
+
     /** [lld] A tagged union needs single-payload initialization if at least two arms supply a mutable origin. */
     separate(type: TypeId): boolean {
         design();

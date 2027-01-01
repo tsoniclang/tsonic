@@ -270,15 +270,34 @@ export class Changes {
         return this.totals.at(type.position);
     }
 
-    supplies(type: TypeId, field: uint32, position: uint32): boolean {
+    private fieldStart(type: TypeId, row: uint32): uint32 {
         const group = this.circles.of(type.position);
-        const row = this.fields.at(type.position) + field;
         let base = this.before(type);
         if (!tagged(this.needs.program, type)) {
             for (let at = this.first(type.position); at < this.starts.at(row); at += 1) {
                 base += this.size(group, this.needs.parts.at(at));
             }
         }
+        return base;
+    }
+
+    overlaps(type: TypeId, field: uint32, position: uint32): boolean {
+        if (this.circles.of(type.position) === null || tagged(this.needs.program, type)) {
+            return false;
+        }
+        const count = this.fields.at(type.position + 1) - this.fields.at(type.position);
+        for (let i: uint32 = 0; i < count; i += 1) {
+            if (i !== field && this.supplies(type, i, position)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    supplies(type: TypeId, field: uint32, position: uint32): boolean {
+        const group = this.circles.of(type.position);
+        const row = this.fields.at(type.position) + field;
+        let base = this.fieldStart(type, row);
         for (let at = this.starts.at(row); at < this.starts.at(row + 1); at += 1) {
             const part = this.needs.parts.at(at);
             if (this.turns(group, part)) {
@@ -328,12 +347,7 @@ export class Changes {
     inField(type: TypeId, field: uint32, position: uint32): uint32 {
         const group = this.circles.of(type.position);
         const row = this.fields.at(type.position) + field;
-        let base = this.before(type);
-        if (!tagged(this.needs.program, type)) {
-            for (let at = this.first(type.position); at < this.starts.at(row); at += 1) {
-                base += this.size(group, this.needs.parts.at(at));
-            }
-        }
+        let base = this.fieldStart(type, row);
         let rest = position;
         for (let at = this.starts.at(row); at < this.starts.at(row + 1); at += 1) {
             const part = this.needs.parts.at(at);

@@ -1,4 +1,4 @@
-import { objectOrigins } from "../frame/origins.js";
+import { resultOrigins } from "../frame/origins.js";
 import type { Contracts } from "../../layout/contracts.js";
 import { associations, conformances } from "./contracts.js";
 import { attach } from "../frame/comments.js";
@@ -54,7 +54,7 @@ import { pendingFields } from "../releases/pending.js";
 import { movedOut } from "../slots/moved.js";
 import { writeBody } from "../body.js";
 import { loopParameter } from "../frame/arguments.js";
-import { fieldType, readFrom, separatePart, separateParts, valueType, whichType } from "./typing.js";
+import { fieldType, readFrom, receiverType, separatePart, separateParts, valueType, whichType } from "./typing.js";
 
 // Pointer comparison needs nonempty, addressable storage for every owner.
 function emptyReference(link: Link, type: TypeId): boolean {
@@ -148,7 +148,12 @@ function making(link: mut<Link>, program: Program, layout: Layout, id: InstanceI
     const routine = writeBody(link, program, layout.selected, layout.bodies.instance(id), new Host());
     link.memberRoutine = null;
     const initialized = emptyReference(link, type) ? withIdentity(link, routine) : routine;
-    let method = new Method("__init__", conventionMake, null, initialized);
+    let result: Id<Type> | null = null;
+    if (link.joinsChanges()) {
+        const receiver = receiverType(link, type);
+        result = resultOrigins(link, type, receiver);
+    }
+    let method = new Method("__init__", conventionMake, result, initialized);
     method.variables = link.signature(null);
     method.conditions = conditions(link, type, id);
     return method;
@@ -185,14 +190,16 @@ function closedMaking(link: mut<Link>, program: Program, layout: Layout, id: Ins
     const reads = reading ? link.plain(originRead) : null;
     const closed = valueType(link, built);
     const viewed = readFrom(link, closed, reads, null);
-    const self = objectOrigins(link, built, viewed, null);
     link.memberRoutine = id;
     const routine = writeBody(link, program, layout.selected, layout.bodies.instance(id), new Host());
     link.memberRoutine = null;
     const initialized = emptyReference(link, built) ? withIdentity(link, routine) : routine;
     link.variables = variables;
     link.genericOwner = owner;
-    return new Method("__init__", conventionMake, self, initialized);
+    const self = resultOrigins(link, built, viewed);
+    let method = new Method("__init__", conventionMake, self, initialized);
+    method.variables = link.signature(null);
+    return method;
 }
 
 // What a field gives up. A value of a parameter type moves for every argument.

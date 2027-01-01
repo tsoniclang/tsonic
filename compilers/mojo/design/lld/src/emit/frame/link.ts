@@ -103,6 +103,19 @@ export class Link {
         design();
     }
 
+    /** [lld] Give each constructor input its own mutable origin at a shared position of a recursive object. Reuse it on every spelling of the same input. */
+    changeInput(this: mut<Link>, field: uint32, position: uint32): Id<Type> {
+        design();
+    }
+    /** [lld] Whether the current constructor needs a result with explicit origin joins. */
+    joinsChanges(): boolean {
+        design();
+    }
+    /** [lld] Join the inputs supplying one result position. A position supplied by only one field keeps its original declaration. */
+    joinedChange(this: mut<Link>, position: uint32, declared: Id<Type>): Id<Type> {
+        design();
+    }
+
     /** [lld] The parameters of a function that is finished: its types, then the origins of its loans. */
     signature(this: mut<Link>, variables: Run<TypeParameter> | null): Run<TypeParameter> | null {
         design();

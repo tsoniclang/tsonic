@@ -186,7 +186,10 @@ test("the active loan in a shorter union arm lasts as long as the stored field",
             a.n += 1;
             if (is<One>(stored.item) && stored.item.value.n !== 1) throw new Error("loan");
         }`;
-    assert.throws(() => fileOf(source), /The case is refused: .*OWN/);
+    const valid = source.replace("a.n += 1;", "");
+    const { files } = fileOf(valid);
+    assert.equal(runOutput(files, "retained-short-arm"), "");
+    assert.throws(() => fileOf(source), /The case is refused: .*LOAN02/);
 });
 
 test("recursive storage reuses the finite origins of the component", () => {
@@ -210,6 +213,8 @@ test("recursive storage reuses the finite origins of the component", () => {
     `;
     const { files, code } = fileOf(source);
     assert.deepEqual(changeParameters(code, "Chain"), ["left_origin", "right_origin"]);
+    assert.match(code, /out self: Chain\[origin_of\([^)]+, [^)]+\), origin_of\([^)]+, [^)]+\)\]/);
+    assert.doesNotMatch(code, /unsafe_mut_cast/);
     assert.equal(runOutput(files, "recursive-mutable-origins"), "");
 });
 

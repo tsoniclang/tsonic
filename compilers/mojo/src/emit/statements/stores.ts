@@ -374,7 +374,7 @@ function storedLoan(
         frame.link.inDevice() ||
         (!nested && (use.mode.owned() || loanForm(reading.program, type, use.mode.mutable()).same(loanValue))) ||
         is<AbsentLiteral>(frame.link.tree.expressions.at(given)) ||
-        storedExactly(reading, frame, use, type, held)
+        ((!nested || !frame.link.joinsChanges()) && storedExactly(reading, frame, use, type, held))
     ) {
         return value;
     }

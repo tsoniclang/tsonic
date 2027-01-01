@@ -127,7 +127,7 @@ import { followed, movedOut } from "../slots/moved.js";
 import { checkAt, givenMode } from "../statements/exits.js";
 import { activeCase, awaitTask, branch, resumed } from "../suspension/resume.js";
 import { captureCount, captureSlot } from "../types/environment.js";
-import { constructed, constructedType } from "../values/array.js";
+import { emptyList, constructed, constructedType } from "../values/array.js";
 import { relation, operands } from "../values/number.js";
 import { insideArray } from "../values/packed.js";
 import { readParts, showPart, join } from "../values/text.js";
@@ -233,7 +233,7 @@ function writeExpressionForm(
     }
     if (is<Construct<Use>>(node)) {
         if (emptyLiteral(frame, node, use)) {
-            const fresh = constructed(frame, id, node.receiver);
+            const fresh = emptyList(frame, id, node.receiver);
             complete(reading, frame, node.complete);
             return fresh;
         }
@@ -998,7 +998,8 @@ function listStart(reading: Reading, frame: mut<Frame>, node: Construct<Use>, id
         }
         items.append(listOperand(reading, frame, part.value, value));
     }
-    const fresh = constructed(frame, id, node.receiver);
+    const fresh =
+        rowCount(node.parts) === 0 ? emptyList(frame, id, node.receiver) : constructed(frame, id, node.receiver);
     settle(reading, frame, node.receiver, fresh);
     installLeading(reading, frame, node, items);
     if (install !== null) {

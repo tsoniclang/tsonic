@@ -398,7 +398,7 @@ const fields = new Map([
     ["PackedPlacement", words("type cap count at field alignment size stride")],
     [
         "Types",
-        words(`binding nativeKey staticValue at count open carrier applied argument arguments typeKind kind storageKind representation element extent parameterCount parameterAccess parameterType resultType
+        words(`binding nominalOwner nativeKey staticValue at count open carrier applied argument arguments typeKind kind storageKind representation element extent parameterCount parameterAccess parameterType resultType
         resultBinding resultBindingId name fixed length alternative alternativeCount argumentCount hiddenArgument fieldName fieldPosition fieldAccess member memberCount size withoutAbsence`),
     ],
 ]);

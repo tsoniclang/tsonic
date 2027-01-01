@@ -438,6 +438,12 @@ function retained(frame: mut<Frame>, id: BindingRef): Id<Type> | null {
     return change ? storedOrigin(frame.link, frame.body, id) : frame.link.plain(originRead);
 }
 
+function retainedView(frame: mut<Frame>, id: BindingRef): Id<Type> {
+    const row = frame.body.binding(id);
+    const form = storedContent(frame.link, row.declared, row.type, row.mode);
+    return inputOrigins(frame.link, frame.body, id, form);
+}
+
 // A stored record shares its origins with the object: headers: Headers[Self.origin_r, Self.headers_index_origin].
 function recordInput(frame: mut<Frame>, id: BindingRef, change: boolean): Id<Type> {
     const row = frame.body.binding(id);
@@ -531,7 +537,7 @@ function parameter(
               : record
                 ? recordInput(frame, id, origin !== null)
                 : object
-                  ? storedContent(frame.link, row.declared, row.type, row.mode)
+                  ? retainedView(frame, id)
                   : view
                     ? inferredView(frame.link, row.type, row.declared)
                     : form.type;
