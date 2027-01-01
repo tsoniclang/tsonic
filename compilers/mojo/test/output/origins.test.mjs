@@ -435,14 +435,16 @@ test("clearing a list field requires the element end on the method", () => {
 test("a closure with no failure exit calls the nonthrowing application of a generic function", () => {
     const source = `
         import { drop, finish } from "lang:classes";
+        import { Sequence } from "lang:sequences";
         import { record, notes } from "./boundary";
         class Loud { @finish close(this: owned<Loud>): void { throw new Error("loud"); } }
         class Quiet { @drop close(this: mut<Quiet>): void { record(6); } }
+        function* pending(item: owned<Loud>): Sequence<int32> { yield 1; }
         function retire<T>(item: owned<T>): void {}
         function invoke(callback: () => void): void { callback(); }
         export function main(): void {
             invoke(() => retire<Quiet>(new Quiet()));
-            try { retire<Loud>(new Loud()); }
+            try { retire<Sequence<int32>>(pending(new Loud())); }
             catch (error) {
                 const log = notes();
                 if (log.len() === 1 && log[0] === 6) return;
@@ -451,4 +453,21 @@ test("a closure with no failure exit calls the nonthrowing application of a gene
         }`;
     const { files } = projectsOf({ source, boundary: true }).projects[0];
     assert.equal(runOutput(files, "closure-without-failure-exit"), "");
+});
+
+test("a read of a wider arm keeps a fresh field once and an existing field in place", () => {
+    const source = `
+        import { record, notes } from "./boundary";
+        class Row { n: int32; constructor(n: int32) { this.n = n; } }
+        class Box { readonly row: Row; constructor(n: int32) { this.row = new Row(n); } }
+        function make(n: int32): Box { record(n); return new Box(n); }
+        function number(item: Row | null): int32 { return item === null ? 0 : item.n; }
+        export function main(): void {
+            const box = new Box(7);
+            const sum = number(make(2).row) + number(box.row) + number(make(3).row);
+            const log = notes();
+            if (sum !== 12 || log.len() !== 2 || log[0] !== 2 || log[1] !== 3) throw new Error("arm");
+        }`;
+    const { files } = projectsOf({ source, boundary: true }).projects[0];
+    assert.equal(runOutput(files, "wider-fresh-member"), "");
 });

@@ -6,6 +6,7 @@ import {
     intrinsicStringSpan,
     intrinsicStaticOrigin,
 } from "../../tree/intrinsic.js";
+import { hasStorage } from "../adapters/apply.js";
 import { plainInvoke } from "../adapters/view.js";
 import { convertView } from "./view.js";
 import { Choice, Reference, Subscript } from "../../tree/expression.js";
@@ -403,7 +404,10 @@ export function typedInput(
     if (span) {
         arm = frame.link.tree.form(value).textSpan ? value : plainInvoke(frame.link, intrinsicStringSpan, value);
     } else if (!loanForm(frame.link.program, source, false).whole) {
-        arm = holding(frame.link, value, heldRead);
+        // A selection from a returned value may have no address of its own.
+        const stored = frame.link.tree.form(value).place.projection !== null || hasStorage(frame.link, value);
+        const place = stored ? value : frame.temporary(value, false);
+        arm = holding(frame.link, place, heldRead);
     }
     // The types of these name the origin more than once.
     let named = loanRecord(frame.link, source);
