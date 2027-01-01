@@ -13,6 +13,26 @@ import type { Run } from "../../tree/run.js";
 import type { Type } from "../../tree/type.js";
 import type { Link } from "./link.js";
 
+/** [lld] Enter the explicit constructor with the closed class arguments. Bind the
+ * origins inside each argument by declaration position, independently of every other
+ * argument. Omit the context if none requires a binder. */
+export function bindArguments(link: mut<Link>, owner: TypeId, value: Id<Type>): void {
+    design();
+}
+
+/** [lld] Substitute the argument of the declared class parameter only. Types that
+ * happen to equal an application do not select that parameter. */
+export function boundArgument(link: Link, owner: TypeId, declared: TypeId | null): Id<Type> | null {
+    design();
+}
+
+/** [lld] Put those arguments in the receiver. A storage argument for a borrowed
+ * parameter keeps the same inner type and projects just its outer loan from the field.
+ * Leave the constructor context when the receiver is complete. */
+export function finishArguments(link: mut<Link>, owner: TypeId, value: Id<Type>): Id<Type> {
+    design();
+}
+
 /** [lld] Frame and descriptor conventions with one opaque mutable origin keep their single protocol parameter. */
 export function protocolChanges(link: mut<Link>, present: boolean): Run<Type> | null {
     design();

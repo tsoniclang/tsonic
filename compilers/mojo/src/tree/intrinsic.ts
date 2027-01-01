@@ -72,6 +72,7 @@ export const intrinsicStringSpan = new Intrinsic("StringSpan");
 // The wildcards for loans, and the origin of static memory.
 export const intrinsicRebind = new Intrinsic("rebind");
 export const intrinsicRebindVar = new Intrinsic("rebind_var");
+export const intrinsicOrigin = new Intrinsic("Origin");
 export const intrinsicChangeOrigin = new Intrinsic("MutOrigin");
 export const intrinsicReadOrigin = new Intrinsic("ImmOrigin");
 export const intrinsicStaticOrigin = new Intrinsic("ImmStaticOrigin");

@@ -65,6 +65,7 @@ export class Link {
     readonly layout: borrow<Layout, layout>;
     readonly names: borrow<OutputNames, names>;
     variables: Run<TypeParameter> | null;
+    constructorArguments: Run<Type> | null;
     genericOwner: TypeId | null;
     /** [lld] The method whose body is written inside a struct. */
     memberRoutine: InstanceId | null;
@@ -103,6 +104,11 @@ export class Link {
         design();
     }
 
+    /** [lld] Name an origin inside an applied class argument for this constructor only.
+     * Its input and explicit receiver use the same name. Leave the owner's loan slots alone. */
+    argumentOrigin(this: mut<Link>, change: boolean): Id<Type> {
+        design();
+    }
     /** [lld] Require a separate MutOrigin parameter of the routine without joining the origin to any result. */
     writableOrigin(this: mut<Link>, position: uint32): Id<Type> {
         design();

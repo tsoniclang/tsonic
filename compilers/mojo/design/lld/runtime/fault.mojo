@@ -38,19 +38,19 @@ def makefailure(var text: String, place: StaticString) -> Failure:
     ...
 
 def fromnative(var error: Failure, place: StaticString) -> Failure:
-    """Preserve an existing Failure and claim. Otherwise attach the supplied Error or ErrNo when available, using the call site. For other types use their writable text or reflected type name."""
+    """Move the original failure through unchanged, including its site and listener decision."""
     ...
 
 def fromnative(error: Error, place: StaticString) -> Failure:
-    """Preserve an existing Failure and claim. Otherwise attach the supplied Error or ErrNo when available, using the call site. For other types use their writable text or reflected type name."""
+    """Create a failure at the call site with the error text and retain the error as its cause."""
     ...
 
 def fromnative(number: ErrNo, place: StaticString) -> Failure:
-    """Preserve an existing Failure and claim. Otherwise attach the supplied Error or ErrNo when available, using the call site. For other types use their writable text or reflected type name."""
+    """Create a failure at the call site with the number text and retain the native error number."""
     ...
 
 def fromnative[T: Movable & Deinitable](var error: T, place: StaticString) -> Failure:
-    """Preserve an existing Failure and claim. Otherwise attach the supplied Error or ErrNo when available, using the call site. For other types use their writable text or reflected type name."""
+    """At the call site use the writable text of the value if available, otherwise its reflected type name."""
     ...
 
 def divisor(place: StaticString) -> Failure:

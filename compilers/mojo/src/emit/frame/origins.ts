@@ -20,12 +20,94 @@ import { type borrow, Error, is, move, type mut, type uint32 } from "@platform/c
 import { type List, rowAt, rowCount } from "@platform/list";
 import { type SelectedBody, type Invocation, Host, ConstructorBody } from "@program/targets/control/bodies";
 import { type TypeId, Variable } from "@types/rows/type-rows";
+import { variablePosition } from "../types/parameters.js";
 import { openField } from "../../layout/generic.js";
 import { TakenNames } from "../../selection/taken.js";
-import { Intrinsic, intrinsicAny, intrinsicChange } from "../../tree/intrinsic.js";
+import { Intrinsic, intrinsicAny, intrinsicChange, intrinsicPointer, intrinsicRead } from "../../tree/intrinsic.js";
 import type { Run } from "../../tree/run.js";
 import { OriginOfPlaces, Associated, changeOrigin, type OriginName, originChange, Type } from "../../tree/type.js";
 import type { Link } from "./link.js";
+
+// Applied parameters own the origins inside them. The containing record owns
+// the loan of the parameter, even if it also stores that loan as a type argument.
+function argumentLoans(link: mut<Link>, value: Id<Type>): Id<Type> {
+    const name = link.tree.types.at(value).name;
+    const from = link.tree.types.at(value).inputs;
+    if (from.count === 0) {
+        if (is<Intrinsic>(name) && (name.name === intrinsicChange.name || name.name === intrinsicRead.name)) {
+            return link.argumentOrigin(name.name === intrinsicChange.name);
+        }
+        return value;
+    }
+    let inputs = new IdList<Type>();
+    let changed = false;
+    for (let i: uint32 = 0; i < from.count; i += 1) {
+        const old = link.tree.types.item(from, i);
+        const next = argumentLoans(link, old);
+        inputs.append(next);
+        changed = changed || !old.same(next);
+    }
+    if (!changed) {
+        return value;
+    }
+    const run = link.tree.types.run(inputs);
+    return link.tree.types.add(new Type(name, run));
+}
+
+export function bindArguments(link: mut<Link>, owner: TypeId, value: Id<Type>): void {
+    const from = link.tree.types.at(value).inputs;
+    const count = link.names.families.generics.count(link.program, owner);
+    let args = new IdList<Type>();
+    let changed = false;
+    for (let i: uint32 = 0; i < count; i += 1) {
+        const old = link.tree.types.item(from, i);
+        const next = argumentLoans(link, old);
+        args.append(next);
+        changed = changed || !old.same(next);
+    }
+    link.constructorArguments = changed ? link.tree.types.run(args) : null;
+}
+
+export function boundArgument(link: Link, owner: TypeId, declared: TypeId | null): Id<Type> | null {
+    const args = link.constructorArguments;
+    if (args === null || declared === null) {
+        return null;
+    }
+    const position = variablePosition(link, declared, owner);
+    if (position === null || position >= link.program.types.argumentCount(owner)) {
+        return null;
+    }
+    const index = link.names.families.variable(owner, null, position);
+    return index === null ? null : link.tree.types.item(args, index);
+}
+
+export function finishArguments(link: mut<Link>, owner: TypeId, value: Id<Type>): Id<Type> {
+    const args = link.constructorArguments;
+    if (args === null) {
+        return value;
+    }
+    const from = link.tree.types.at(value).inputs;
+    const name = link.tree.types.at(value).name;
+    const extra = link.names.families.generics.extraCount(link.program, owner);
+    let inputs = new IdList<Type>();
+    for (let i: uint32 = 0; i < args.count; i += 1) {
+        inputs.append(link.tree.types.item(args, i));
+    }
+    for (let i: uint32 = 0; i < extra; i += 1) {
+        const field = link.names.families.generics.extraField(link.program, owner, i);
+        const stored = link.tree.types.item(from, args.count + i);
+        const declared = openField(link.program, link.names.families.source, owner, field);
+        inputs.append(
+            boundArgument(link, owner, declared) === null ? stored : fieldOrigins(link, owner, field, stored),
+        );
+    }
+    for (let i: uint32 = args.count + extra; i < from.count; i += 1) {
+        inputs.append(link.tree.types.item(from, i));
+    }
+    link.constructorArguments = null;
+    const run = link.tree.types.run(inputs);
+    return link.tree.types.add(new Type(name, run));
+}
 
 // Opaque protocols have a single origin. A user record instead names each loan.
 export function protocolChanges(link: mut<Link>, present: boolean): Run<Type> | null {
@@ -222,12 +304,26 @@ export function resultOrigins(link: mut<Link>, type: TypeId, value: Id<Type>): I
 }
 
 export function fieldOrigins(link: mut<Link>, owner: TypeId, field: uint32, type: Id<Type>): Id<Type> {
-    if (link.names.families.changes.count(owner) === 0) {
-        return type;
-    }
     let offset = new Projection(owner, field, false);
     offset.result = link.joinsChanges();
-    return offset.apply(link, type);
+    if (link.constructorArguments !== null) {
+        const declared = openField(link.program, link.names.families.source, owner, field);
+        const argument = boundArgument(link, owner, declared);
+        if (argument !== null) {
+            const content = fieldAt(link.program, owner, field).content;
+            if (content.owned()) {
+                return argument;
+            }
+            const name = link.tree.types.at(type).name;
+            if (is<Intrinsic>(name) && name.name === intrinsicPointer.name) {
+                const inputs = link.tree.types.at(type).inputs;
+                const before = link.tree.types.item(inputs, 1);
+                const origin = content.mutable() ? offset.next(link) : before;
+                return link.typeOf2(intrinsicPointer, argument, origin);
+            }
+        }
+    }
+    return link.names.families.changes.count(owner) === 0 ? type : offset.apply(link, type);
 }
 
 // The first field starts the projection. Embedded constructors can take different paths below that field.
@@ -570,7 +666,7 @@ export function inputOrigins(link: mut<Link>, body: SelectedBody, input: Binding
     if (field !== null) {
         const declared = openField(link.program, link.names.families.source, offset.owner, field);
         if (declared !== null && is<Variable>(link.program.types.at(declared).shape)) {
-            return type;
+            return boundArgument(link, offset.owner, declared) ?? type;
         }
     }
     offset.writable = link.names.records.order(body).writesThrough.at(input.position) !== 0;

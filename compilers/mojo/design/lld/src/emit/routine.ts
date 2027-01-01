@@ -1,3 +1,4 @@
+/** [lld] Write the exact bound argument of a closed constructor input. Its inner loans are independent of the outer reference. */
 /** [lld] Use the same order.writesThrough fact for a record in a routine as for an input lent again before its storage in a constructor. */
 /** [lld] A writable record input without a retained origin requires mutable origins for its change positions, including nested ones. Retained inputs keep their exact relationship to the output. */
 /** [lld] For a read optional bind its payload origin as an inferred input parameter. */

@@ -714,6 +714,13 @@ test("a constructor keeps the loan of a class argument out of its own two change
             if (!walk.closed || walk.question.hit.n !== 0 || walk.reports.n !== 7) throw new Error("walk");
         }`;
     const { files, code } = fileOf(source);
-    assert.match(code, /struct Walk\[\w+: [^,]+, question_origin: Origin, reports_origin: Origin\]/);
+    assert.match(
+        code,
+        /struct Walk\[Q: [^,]+, QuestionStorage: [^,]+, question_origin: Origin, reports_origin: Origin\]/,
+    );
+    assert.match(
+        code,
+        /def __init__\[(\w+): Origin\]\(out self: Walk\[Query\[\1\], Pointer\[Query\[\1\], Self.question_origin\], Self.question_origin, Self.reports_origin\], ref\[Self.question_origin\] question: Query\[\1\]/,
+    );
     assert.equal(runOutput(files, "walk-question"), "");
 });

@@ -1,4 +1,4 @@
-import { resultOrigins } from "../frame/origins.js";
+import { bindArguments, finishArguments, resultOrigins } from "../frame/origins.js";
 import type { Contracts } from "../../layout/contracts.js";
 import { associations, conformances } from "./contracts.js";
 import { attach } from "../frame/comments.js";
@@ -202,13 +202,15 @@ function closedMaking(link: mut<Link>, program: Program, layout: Layout, id: Ins
     link.genericOwner = null;
     // The object keeps its own origins: out self: Row[String, StringSpan[Self.origin_r], Self.origin_r].
     const closed = valueType(link, built);
+    bindArguments(link, built, closed);
     link.memberRoutine = id;
     const routine = writeBody(link, program, layout.selected, layout.bodies.instance(id), new Host());
     link.memberRoutine = null;
     const initialized = emptyReference(link, built) ? withIdentity(link, routine) : routine;
     link.variables = variables;
     link.genericOwner = owner;
-    const self = constructedType(link, built, closed);
+    const applied = finishArguments(link, built, closed);
+    const self = constructedType(link, built, applied);
     let method = new Method("__init__", conventionMake, self, initialized);
     method.variables = link.signature(null);
     return method;

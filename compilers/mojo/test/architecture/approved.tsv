@@ -1,15 +1,23 @@
 file	lines	sha256	decision
 design/lld/platform/threads.mojo	4	b9d84eeaa5a2c5c7569bfdaa799a9f4fd2ed9c8e889f3a9393b288c694c21323	Claude and Ada, 1 January 2027, by reading, A-3933. Design signatures of the platform threads, without a body.
-design/lld/runtime/async/frame.mojo	21	7ba0bc70889c64faffd8e308fbd6da5224c198b067b6243dac8e2bd1ff641d2b	Kira and Lena, 31 December 2026. Delivery to a newly attached child in the same poll.
-design/lld/runtime/async/pool.mojo	43	7755c5f27cf570b0a5502b05039f1e522750c123cf1b3f2a8d001c12015e2a50	Claude and Ada, 31 December 2026. Design signatures of the memory pool, without a body.
-design/lld/runtime/collections/list.mojo	4	87667ace1cc2ac4b6b107c4a4fe547ac502ab7d4c9e62503d46df570a0c1dbb2	Claude and Ada, 2 January 2027, by reading, B-3502. Ownership and capacity during list clear.
-design/lld/runtime/collections/slice.mojo	13	afd6408f5cdcd626b4599aab1c7f3d7d1d3cc63caefe451a3b4f3e82d1d1212d	Claude and Ada, 2 January 2027, by reading, B-3498. Spans retain the input origin. Exchange requires a mutable grant and checks both positions.
-design/lld/runtime/sharing/block.mojo	47	b4ae96b5eae6427113accf838277b9b2b2c4f210d5a2d9e1879777bb619b7f79	Claude and Ada, 2 January 2027, by reading, B-3502. One owner of an allocation, typed steps and deferred frees after the final use.
-design/lld/runtime/storage/arm.mojo	15	c55ae88c866f0f9b4b0ec033ed0575dc2c31c4673b948d8252542695fd54c2ef	Claude and Ada, 2 January 2027, by reading, B-3502. Inactive and active arms, inline and separately allocated, with one owner after a move.
-design/lld/runtime/storage/end.mojo	48	f7e80a8dcd563bdc518fc5f7ce7673690190bdeb8fc1be376ed0c6303bf760b7	Claude and Ada, 2 January 2027, by reading, B-3502. Native and planned ends, including Interior, and generic read operations.
+design/lld/runtime/async/frame.mojo	431	686ec253ebe1451fa828984b355043b7be93bdca4067a853579768830c326854	Claude and Ada, 2 January 2027, by reading, B-3506. Frame and suspended execution.
+design/lld/runtime/async/inbox.mojo	53	8fc36bfd26e7d17b3773f57a9581d6b2e321bdaa6eaa4c34cee4be38e7580805	Claude and Ada, 2 January 2027, by reading, B-3506. Inbox transfers and waiter ownership.
+design/lld/runtime/async/pool.mojo	165	bd708d8135e2c5cf52aff20039f2d6dfcb0853cc9aad3c1ebf4ac38479635a38	Claude and Ada, 2 January 2027, by reading, B-3506. Worker pool progress and shutdown.
+design/lld/runtime/async/producer.mojo	106	0bdc446b7d820da2e2c08dedbaa79127e0228e31335b793800bea71f181b399e	Claude and Ada, 2 January 2027, by reading, B-3506. Producer lifecycle and delivery.
+design/lld/runtime/async/task.mojo	56	a814a5eb155aebc517505aabf7eeb6d4a48af989d9b03e314f455f30ba30a511	Claude and Ada, 2 January 2027, by reading, B-3506. Task completion and failure.
+design/lld/runtime/collections/list.mojo	107	67175014f7c9d2f939d7e33b68b7209a95f993050c849e0451da0422def61952	Claude and Ada, 2 January 2027, by reading, B-3506. List ownership, bounds and storage.
+design/lld/runtime/collections/slice.mojo	70	b075badec409f7c0e2b6e83d9d83a31c281f0435430b106d59efe548736b7b2c	Claude and Ada, 2 January 2027, by reading, B-3506. Slice access and ranges.
+design/lld/runtime/fault.mojo	102	2e54a4c7d46149bcf3e49ce271919970f6951f90efd7e4a5f5ac6c4738fe3d0d	Claude and Ada, 2 January 2027, by reading, B-3507. Failure construction and native causes.
+design/lld/runtime/numbers/number.mojo	177	a64855f38f0450955f74dc1184d624ead9d1e434f5f72d9c61859e50b1e1ecb7	Claude and Ada, 2 January 2027, by reading, B-3507. Number conversions, rounding and exceptional values.
+design/lld/runtime/numbers/number_text.mojo	45	2ba1ce1d562d2a957038b8dd23057d1ad25e4d5d1799ff5427c939babcb57c96	Claude and Ada, 2 January 2027, by reading, B-3506. Number formatting and parsing.
+design/lld/runtime/sharing/block.mojo	127	651215b598e139ee843e3de1a74225160d1b905d878cbda5d8c3bcdec107fb1a	Claude and Ada, 2 January 2027, by reading, B-3506. Shared block ownership and release.
+design/lld/runtime/storage/arm.mojo	59	a1d0d0d165c78dd24050ae47fb9e4093634b8170d60a491ad1cd61acd8b10212	Claude and Ada, 2 January 2027, by reading, B-3506. Union arm storage and access.
+design/lld/runtime/storage/end.mojo	70	475931645537cc6b1aa979f57a28964850b15bbe71d9ba50c8501935164f9466	Claude and Ada, 2 January 2027, by reading, B-3506. End work and cleanup ordering.
 design/lld/runtime/storage/object.mojo	34	88f7fb56dc0eb12ebe45b98d1e0f661d534342c80000f174bd54e0397469f6a6	Claude and Ada, 2 January 2027, by reading, B-3498. Borrowed receivers keep their lifetime. Absent receivers cannot be dereferenced. An erased owned descriptor keeps its concrete destructor until takeobject consumes and frees it.
-design/lld/runtime/storage/place.mojo	149	186f33fd408220fe212b5364cf58ab7509b25da6d71e60f1bfd63533783d96ea	Claude and Ada, 2 January 2027, by reading, B-3502. Storage, loans, vacancy, identity and atomic orders.
+design/lld/runtime/storage/packed.mojo	31	9b9349ac20d80509a48c3e4446d936264c0255f946b8863e6052b258706da3c9	Claude and Ada, 2 January 2027, by reading, B-3506. Packed payload transfers.
+design/lld/runtime/storage/place.mojo	164	9a76455bb777ea13c998a03180aaf4cdf62e57fa21c1f3caa4d88f6c298f7220	Claude and Ada, 2 January 2027, by reading, B-3506. Addressable storage and lifetimes.
 design/lld/runtime/storage/slots.mojo	78	3649a1a7ace733b45dd46921beb6d90a899414982bf51c0b3e8766006f2986f8	Claude and Ada, 2 January 2027, by reading, B-3498. Bounds, initialization, occupancy, checked moves, overlapping slides and the three access levels of a cell.
+design/lld/runtime/text/text.mojo	8	01d16c39bb2ece6e456a6aa5a1c3c9d55953a23015f449e2b66b1afb1bdb9324	Claude and Ada, 2 January 2027, by reading, B-3506. String operations and boundaries.
 reader/digest.mojo	82	5004bcaf7777c70b62c53927ee54f1bfa339fb79361a79022c9768f1c1882bec	Claude and Ada, 29 December 2026, Milo part-286, replies 572 and 573, A-2961. Checked digest conversion.
 runtime/async/frame.mojo	847	90bc8403d7cb190e2c2513c4513ec0887253c92d9595078c8104ee2052ec0f1d	Claude and Ada, 2 January 2027, by reading, B-3498. Space comes from place. The active frame keeps the address and mutable header live until completion.
 runtime/async/inbox.mojo	71	65a0c6120d632398b5ca92d19c8ae334bbcd04e02693f50aea0a62b826050d6c	Claude and Ada, 29 December 2026, Milo part-200 and reply 462. Borrow the selected executor and retain only native storage and transfers.

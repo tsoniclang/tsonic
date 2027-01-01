@@ -1,4 +1,11 @@
-import { argumentOrigins, returnedField, storedOrigin, inputOrigins, objectOrigins } from "./frame/origins.js";
+import {
+    boundArgument,
+    argumentOrigins,
+    returnedField,
+    storedOrigin,
+    inputOrigins,
+    objectOrigins,
+} from "./frame/origins.js";
 import { loanForm, loanMaybe } from "../layout/loan.js";
 import { kindUnion } from "@types/domains/domains";
 import type { PassingMode, TypeId } from "@types/rows/type-rows";
@@ -455,6 +462,10 @@ function retainedView(frame: mut<Frame>, id: BindingRef): Id<Type> {
 // A stored record shares its origins with the object: headers: Headers[Self.origin_r, Self.headers_index_origin].
 function recordInput(frame: mut<Frame>, id: BindingRef, change: boolean): Id<Type> {
     const row = frame.body.binding(id);
+    const argument = boundArgument(frame.link, frame.body.signature.result.type, row.declared);
+    if (argument !== null) {
+        return argument;
+    }
     const read = leadsReads(frame.link, frame.body, id);
     const stores = change && changesLoans(frame.link, frame.body.signature.result.type);
     if (!read && (!stores || !changesLoans(frame.link, row.type))) {

@@ -7,6 +7,7 @@ import {
     intrinsicImplicitlyCopyable,
     intrinsicInt,
     intrinsicMovable,
+    intrinsicOrigin,
     intrinsicChangeOrigin,
     intrinsicReadOrigin,
     intrinsicStaticOrigin,
@@ -100,6 +101,7 @@ export class Link {
     readonly names: borrow<OutputNames, names>;
     // Whether the types belong to a struct, whose fields cannot name a wildcard.
     variables: Run<TypeParameter> | null;
+    constructorArguments: Run<Type> | null;
     genericOwner: TypeId | null;
     // The method whose body is written inside a struct.
     memberRoutine: InstanceId | null;
@@ -164,6 +166,7 @@ export class Link {
         this.layout = layout;
         this.hole = null;
         this.variables = null;
+        this.constructorArguments = null;
         this.genericOwner = null;
         this.memberRoutine = null;
         this.genericRoutine = null;
@@ -271,6 +274,14 @@ export class Link {
         const bound = this.plain(intrinsicReadOrigin);
         const usual = this.plain(intrinsicStaticOrigin);
         this.origins.append(this.tree.typeParameters.add(new TypeParameter(binding, bound, usual)));
+        return this.plain(binding);
+    }
+
+    argumentOrigin(this: mut<Link>, change: boolean): Id<Type> {
+        const name = concat("origin_argument_", decimal(this.origins.count()));
+        const binding = this.tree.bindings.add(new Binding(name));
+        const bound = this.plain(change ? intrinsicOrigin : intrinsicReadOrigin);
+        this.origins.append(this.tree.typeParameters.add(new TypeParameter(binding, bound, null)));
         return this.plain(binding);
     }
 

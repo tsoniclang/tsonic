@@ -141,7 +141,11 @@ def bfloatBits(bits: UInt16) -> BFloat16:
     ...
 
 def toHalf[D: DType](value: Scalar[D]) -> Float16:
-    """Round once at binary16 precision, preserving sign, exceptional values and subnormal boundaries."""
+    """Round once at binary16 precision, preserving sign, exceptional values and subnormal boundaries.
+    Convert Float64 directly. Float32 represents every bfloat16 and every integer in the
+    binary16 range exactly. Integers too large for exact Float32 conversion already overflow
+    binary16, so this intermediate conversion cannot change the rounded result.
+    """
     ...
 
 def toBfloat[D: DType](value: Scalar[D]) -> BFloat16:

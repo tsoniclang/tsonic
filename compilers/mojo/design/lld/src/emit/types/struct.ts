@@ -1,3 +1,4 @@
+/** [lld] Bind the closed class arguments before writing the constructor. Finish its storage arguments after the input origins are known and before projecting the receiver. */
 /** [lld] A constructor with an explicit receiver preserves its declared read origin while tying each change position to its actual suppliers. Apply the same rule to closed and shared constructors. */
 /** [lld] Accept the inferred constructor receiver and invoke a release hook on the concrete self. No cast of the ordinary receiver. */
 /** [lld] Attach the static conformances for this closed witness to its struct form. Reuse its existing method. */
