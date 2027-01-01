@@ -22,7 +22,7 @@ function machine(api, env, target, values) {
     }
 }
 
-function storeRoutes(facts, env, { read, root, taken, write }) {
+function storeRoutes(facts, env, { read, root, taken, write, rows }) {
     return function route(index, way, result) {
         const starts = [];
         for (const [i, start] of facts.starts.rows.entries()) {
@@ -47,7 +47,7 @@ function storeRoutes(facts, env, { read, root, taken, write }) {
             action = row.then;
             if (work.step) {
                 const release = facts.releases.rows[work.step.position];
-                const error = env.end(read(root(release.place)), release.type);
+                const error = env.end(read(root(release.place)), rows.places.rows[release.place.position].type);
                 if (error !== null) {
                     result = error;
                     path = facts.routes.rows[row.failure.value.route.position];
@@ -91,7 +91,7 @@ export function verifiedStores(api, code, literal, inputs, env) {
         slots.set(position, value);
     }
 
-    const route = storeRoutes(facts, env, { read, root, taken, write });
+    const route = storeRoutes(facts, env, { read, root, taken, write, rows });
     function block(run) {
         for (const index of positions(run)) {
             const op = rows.operations.rows[index].operation.value;

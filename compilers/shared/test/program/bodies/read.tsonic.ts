@@ -323,7 +323,12 @@ export function branchEnds(assembly: Assembly, selected: Selection, number: uint
         if (!is<BranchChoice>(reason)) {
             throw new Error("Expected a branch choice");
         }
-        appendRow(result, reason.point.node.position);
+        const node = reason.point.node;
+        const owner = is<StatementRef>(node) ? node.owner : node.owner;
+        if (owner.serial !== written.owner.serial) {
+            throw new Error("Branch choice belongs to another application");
+        }
+        appendRow(result, is<StatementRef>(node) ? node.position : node.position);
     }
     return move(result);
 }

@@ -451,13 +451,13 @@ function failureFinally(api) {
     const { assembly, selected, rows } = subjectRows(
         api,
         `
-        class File { @drop close(this: mut<File>): void { throw new Error("end"); } }
+        function* bad(): Sequence<int32> { try { yield 1; } finally { throw new Error("end"); } }
         function finish<A,B>(a:owned<A>, b:owned<B>):void {
             try { const x = move(a); } finally { const y = move(b); }
         }
         export function run():void {
-            finish<int32,File>(1,new File());
-            finish<File,int32>(new File(),2);
+            finish<int32,Sequence<int32>>(1,bad());
+            finish<Sequence<int32>,int32>(bad(),2);
         }
     `,
         "finish",

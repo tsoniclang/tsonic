@@ -30,7 +30,7 @@ export function runVerified(code, inputs, calls) {
             seen.add(action.position);
             const row = facts.actions.rows[action.position];
             const release = facts.releases.rows[row.work.value.step.position];
-            const error = calls.end(read(root(release.place)), release.type);
+            const error = calls.end(read(root(release.place)), rows.places.rows[release.place.position].type);
             if (error === null) {
                 action = row.then;
             } else {
