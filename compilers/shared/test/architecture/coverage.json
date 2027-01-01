@@ -675,6 +675,7 @@
         "compilers/shared/test/cases/generated/known-arms.mjs",
         "compilers/shared/test/cases/generated/number-bounds.mjs",
         "compilers/shared/test/cases/generated/numeric.mjs",
+        "compilers/shared/test/cases/generated/operand-order.mjs",
         "compilers/shared/test/cases/generated/pairs.mjs",
         "compilers/shared/test/cases/generated/random.mjs",
         "compilers/shared/test/cases/generated/releases.mjs",
