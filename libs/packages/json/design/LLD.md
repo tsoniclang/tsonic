@@ -23,6 +23,7 @@ license. Check the README example against the archive on each target.
 | src/token.ts | Scalar boundaries, token consumption and decoded text |
 | src/generate.ts | Typed readers, union selection and typed writers |
 | src/writer.ts | Output text, indentation and depth |
+| src/sink.ts | The growing output text. `sink.csharp.ts` uses StringBuilder, since adding to a string of .NET copies it. |
 | src/path.ts | String quoting, field names in paths and the path depth limit |
 | test/support/structure.mjs | Compare the module map, public boundary, import order, inventories and limits with the checkout |
 | test/support/run.mjs | Build and run independent clients in test/cases and check diagnostics in test/refused |
