@@ -39,7 +39,8 @@ import { decide, failing, handled, disposition } from "../frame/signals.js";
 import type { Reading } from "../frame/source.js";
 import { movedOut } from "../slots/moved.js";
 import { activeCase, awaitItem, freshPrefix, awaitTask } from "../suspension/resume.js";
-import { frameArgument, valueType } from "../types/typing.js";
+import { frameArgument } from "../frame/arguments.js";
+import { valueType } from "../types/typing.js";
 import { readLoan } from "../values/arm.js";
 import { loanForm } from "../../layout/loan.js";
 import {

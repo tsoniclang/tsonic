@@ -6,9 +6,6 @@
 /** [lld] Resolve an open text declaration in the scope of the emitted routine or method. A varying parameter retains its pointer loan at both ends of a return. A fixed position uses the concrete text descriptor, even within an otherwise generic family. */
 /** [lld] A concrete read loan of host text carries the origin of its bytes. Use the same loan type for a result, field, local and optional payload. Preserve type variable, device and mutable address conventions. */
 /** [lld] Use the final native representatives for stored and interface loans. An input kept by one member preserves the same backing and calling convention for the whole family. */
-import type { InstanceKey } from "@core/storage/key";
-import type { SelectedBody } from "@program/targets/control/bodies";
-import type { BindingRef } from "@core/bodies/structure";
 /** [lld] Resolve a method variable against its declaration. A matching class variable selects an owner position. The method positions follow all original owner positions and have a separate declaration. */
 /** [lld] Apply only the arguments varying in the selected layout. Resolve a declared variable by its original position and the current family. A fixed position uses the selected closed type even when another parameter had the same first actual. */
 /** [lld] Follow each retained type through nominal arguments, list elements and optional payloads. Match absence independently in each union. A stored read of an optional contains the read form of its payload. A parameter accepting such a read uses that same optional by read. A direct read of a type variable uses Mojo read unless the selected place has to escape. */
@@ -17,21 +14,18 @@ import type { UnionSupply } from "@program/targets/publication/select";
 /** [lld] Identify the owner declaration from its selected class shape. */
 /** [lld] Qualify owner parameters by Self only when physically inside the generic struct. A free method has a local type scope. */
 /** [lld] Walk the declared type and the closed type together. A variable is identified by declaration and position, never by its substituted value. Specialize a generic class at each use. Keep open types out of the closed cache. */
-/** [lld] Use executor for the implicit executor argument. Retain loop when required by the fixed native frame protocol. */
 /** [lld]
  * Owns: Native types and constrained origins for selected signatures and inputs.
  * Excludes: Calculating loan flow from the producer graph.
  */
 
-import type { Field } from "@core/storage/layout";
 import { design } from "../../../design.js";
 import { Id } from "@base/identity/id";
 import { IdList } from "@base/identity/list";
 import { type mut, type uint32 } from "@platform/core";
 import type { PassingMode, TypeId } from "@types/rows/type-rows";
 import { RuntimeName } from "../../runtime/catalog.js";
-import { Parameter, SignatureInput, Type } from "../../tree/type.js";
-import type { ExpressionId } from "../frame/expression.js";
+import { SignatureInput, Type } from "../../tree/type.js";
 import type { Link } from "../frame/link.js";
 
 /** [lld] A mutable loan, an owned value carrying mutable loans, or an owned value with a planned end. */
@@ -194,35 +188,11 @@ export function inputForm(link: mut<Link>, type: TypeId, content: PassingMode): 
     design();
 }
 
-export function loopInput(link: mut<Link>): SignatureInput {
-    design();
-}
-
 export function resultType(link: mut<Link>, type: TypeId, owned: boolean, change: boolean): Id<Type> | null {
     design();
 }
 
 export function whichType(link: mut<Link>, number: uint32): Id<Type> {
-    design();
-}
-
-export function loopParameter(link: mut<Link>, inputs: mut<IdList<Parameter>>): ExpressionId {
-    design();
-}
-
-export function frameInput(link: mut<Link>, loan: boolean): SignatureInput {
-    design();
-}
-
-export function frameArgument(link: mut<Link>, loop: ExpressionId | null, loan: boolean): ExpressionId {
-    design();
-}
-
-export function closeLoan(link: Link, body: uint32): boolean {
-    design();
-}
-
-export function frameParameter(link: mut<Link>, inputs: mut<IdList<Parameter>>, loan: boolean): ExpressionId {
     design();
 }
 
@@ -294,6 +264,5 @@ export function readLoan(link: mut<Link>, value: Id<Type>, from: Id<Type> | null
 
 /** [lld] Ticket[_](value): Mojo takes an argument that has origins of its own from the input. */
 export function inferredObject(link: mut<Link>, type: Id<Type>): Id<Type> {
- design();
+    design();
 }
-

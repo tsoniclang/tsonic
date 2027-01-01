@@ -53,16 +53,8 @@ import { packedInput, storage, storedField, PackedValue } from "../values/packed
 import { pendingFields } from "../releases/pending.js";
 import { movedOut } from "../slots/moved.js";
 import { writeBody } from "../body.js";
-import {
-    contentType,
-    fieldType,
-    loopParameter,
-    readFrom,
-    separatePart,
-    separateParts,
-    valueType,
-    whichType,
-} from "./typing.js";
+import { loopParameter } from "../frame/arguments.js";
+import { contentType, fieldType, readFrom, separatePart, separateParts, valueType, whichType } from "./typing.js";
 
 // Pointer comparison needs nonempty, addressable storage for every owner.
 function emptyReference(link: Link, type: TypeId): boolean {

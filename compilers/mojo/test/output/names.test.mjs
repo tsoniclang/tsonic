@@ -548,7 +548,8 @@ test("associated arguments belong to the witness in free functions and dependent
     const code = files.map(file => file.text).join("\n");
     assert.equal((code.match(/trait Rule\b/g) ?? []).length, 1, code);
     assert.match(code, /def use\[R: .*Rule.*\]\(rule: R, n: R\.Key\)/, code);
-    assert.match(code, /def run\[R: .*\].*Forward\[R\.Key\]/);
+    assert.match(code, /def run\[R: .*\].*Forward\[R\.Key\].*rule: R\b/);
+    assert.doesNotMatch(code, /rule: ReadOf\[/);
     assert.match(code, /def score\(self, n: Self\.Key\)/);
     assert.equal((code.match(/comptime Key = /g) ?? []).length, 2);
     assert.equal(runOutput(files, "associated-requirements"), "");

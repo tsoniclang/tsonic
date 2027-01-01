@@ -9,7 +9,8 @@ import { method0, binary, integer, invoke0, member, reference } from "../frame/e
 import type { ExpressionId } from "../frame/expression.js";
 import type { Link } from "../frame/link.js";
 import { ending, closeFrames, closeInline } from "../releases/ending.js";
-import { closeLoan, frameArgument, frameParameter, frameTypeAt, loopInput, valueType } from "./typing.js";
+import { closeLoan, frameArgument, frameParameter, loopInput } from "../frame/arguments.js";
+import { frameTypeAt, valueType } from "./typing.js";
 import {
     runtimeFreeframe,
     runtimePlaceat,

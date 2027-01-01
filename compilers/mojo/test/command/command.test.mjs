@@ -413,6 +413,21 @@ test("native loans, owners and optional results preserve the original error", ()
     assert.equal(errors, "Error: hook\n    at library.ts:4:9\n");
 });
 
+test("a native nullable error loan rejects a fixed erased origin", () => {
+    const at = placed("erased-error", "test/command/callbacks", [], "src/problems.mojo", text =>
+        text.replace("Pointer[Failure, _]", "Pointer[Failure, ImmUnsafeAnyOrigin]"),
+    );
+    writeFileSync(
+        join(at, "src/main.ts"),
+        ['import { inspectMaybe } from "./problems";', "export function main(): void { inspectMaybe(null); }"].join(
+            "\n",
+        ),
+    );
+    const { code, errors } = run(at, "build");
+    assert.equal(code, 1, errors);
+    assert.match(errors, /MOJO_LINK .*inspectMaybe/);
+});
+
 test("a native listener can register the same type during a call and during release", () => {
     const at = placed("recursive", "test/command/callbacks", [], "src/main.ts", () =>
         readFileSync("test/command/recursive.ts", "utf8"),
@@ -568,7 +583,7 @@ for (const [what, path, change, message] of [
         "wrong arity",
         "box.mojo",
         text => text.replace("Element: Movable", "Other: Movable, Element: Movable"),
-        /MOJO_LINK .*Box.*1 type parameter/,
+        /MOJO_LINK .*Box needs 1 parameter\(s\) including origins, found 2/,
     ],
     ["missing identity", "box.mojo", text => text.replace(", Identifiable", ""), /MOJO_LINK .*Key.*Identifiable/],
 ]) {

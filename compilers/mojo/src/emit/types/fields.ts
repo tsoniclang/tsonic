@@ -67,16 +67,8 @@ import {
 } from "../values/fields.js";
 import { releaseName } from "../../layout/view.js";
 import { closeEnd, ending, openEnd, planned, structForm } from "../releases/ending.js";
-import {
-    changesLoans,
-    loanType,
-    loopParameter,
-    readsLoans,
-    spanArm,
-    payloadType,
-    unionInputs,
-    receiverType,
-} from "./typing.js";
+import { loopParameter } from "../frame/arguments.js";
+import { changesLoans, loanType, readsLoans, spanArm, payloadType, unionInputs, receiverType } from "./typing.js";
 
 // Lowering §30.1. Native optionals own each arm and its empty state.
 

@@ -124,6 +124,7 @@ The [file disposition](writer.md#file-disposition) lists the transitions. This i
           values.ts              The value of an expression whose operands are written
         frame/                the state of the writer for one body
           comments.ts          Source remarks at the first and last native rows of a selected construct
+          arguments.ts           Executor and frame protocol inputs and arguments
           bindings.ts            Native homes for the selected declarations, implicit inputs and storage obligations
           ends.ts                Whether native control can reach the end of a written block
           events.ts              Direct phase and context reads in the current activation
@@ -535,7 +536,7 @@ The target folders are ordered `tree`, `runtime`, `printer`, `layout`, `selectio
 | `src/emit/expressions` | `expression.ts`, `growth.ts`, `joins.ts`, `origins.ts`, `places.ts` |
 | `src/emit/statements` | `exits.ts`, `statement.ts` |
 | `src/emit/suspension` | `resume.ts` |
-| `src/emit/frame` | `bindings.ts`, `comments.ts`, `ends.ts`, `events.ts`, `expression.ts`, `frame.ts`, `held.ts`, `kernel.ts`, `link.ts`, `returning.ts`, `signals.ts`, `source.ts` |
+| `src/emit/frame` | `arguments.ts`, `bindings.ts`, `comments.ts`, `ends.ts`, `events.ts`, `expression.ts`, `frame.ts`, `held.ts`, `kernel.ts`, `link.ts`, `returning.ts`, `signals.ts`, `source.ts` |
 | `src/emit/operations` | `invoke.ts` |
 | `src/emit/releases` | `ending.ts`, `pending.ts`, `step.ts`, `stepped.ts` |
 | `src/emit/slots` | `moved.ts`, `parts.ts`, `split.ts` |

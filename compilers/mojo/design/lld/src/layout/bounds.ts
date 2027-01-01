@@ -18,16 +18,16 @@ export function powers(program: Program, layout: Layout, type: TypeId): uint32 {
 /** [lld] What a generic class or function asks of its parameters. Each value moves, and a copy goes through copyany, so the only question is whether Mojo may end the value by itself. */
 export class Bounds {
     constructor(program: Program, layout: Layout, defined: Uint32Vector, generics: Generics, source: Definitions) {
- design();
-}
+        design();
+    }
 
     has(program: Program, source: Definitions, type: TypeId): boolean {
- design();
-}
+        design();
+    }
 
     floor(program: Program, source: Definitions, type: TypeId, position: uint32): uint32 {
- design();
-}
+        design();
+    }
 
     ended(first: InstanceId, position: uint32): boolean {
         design();
@@ -47,6 +47,5 @@ export function recordOwns(
     type: TypeId,
     position: uint32,
 ): boolean {
- design();
+    design();
 }
-

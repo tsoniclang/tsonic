@@ -22,7 +22,7 @@ def forward(var failure: Failure) -> Failure:
     return failure^
 
 
-def inspectMaybe(failure: Optional[Pointer[Failure, ImmUnsafeAnyOrigin]]):
+def inspectMaybe(failure: Optional[Pointer[Failure, _]]):
     if failure is None:
         print("none")
     else:

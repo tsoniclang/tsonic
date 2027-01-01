@@ -1,3 +1,4 @@
+/** [lld] A nullable borrowed pointer has an inferred origin in the native signature. Require Optional[Pointer[Failure, _]] for a nullable read of an error. A fixed erased origin does not match. */
 import { NativeOrigins } from "../layout/loan.js";
 import { design } from "../../design.js";
 import { ClassLayout } from "@core/storage/layout";

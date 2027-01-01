@@ -304,7 +304,7 @@ function readType(program: Program, names: SuppliedLinks, external: External, ty
         return "";
     }
     const name = signatureType(program, names, external, arm);
-    return name === "" ? "" : concat(concat("Optional[Pointer[", name), ", ImmUnsafeAnyOrigin]]");
+    return name === "" ? "" : concat(concat("Optional[Pointer[", name), ", _]]");
 }
 
 function around(name: string, inside: string): string {

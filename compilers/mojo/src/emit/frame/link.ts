@@ -243,7 +243,7 @@ export class Link {
                 if (index !== null) {
                     const name = i < rowCount(formals) ? rowAt(formals, i).name : null;
                     const bound = this.parameterBound(owner, routine, type, offset + i);
-                    variables.append(this.variable(bound, index, name, i));
+                    variables.append(this.variable(bound, index, name, offset + i));
                 }
             }
         }

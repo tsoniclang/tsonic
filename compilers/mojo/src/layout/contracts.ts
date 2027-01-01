@@ -372,7 +372,7 @@ export class Contracts {
                     appendRow(row.associated, entry);
                 }
                 const trait = this.intern(program, source, groups, row);
-                editRow(this.traits, trait).bounds.insert(first.position, formal.position, 1);
+                editRow(this.traits, trait).bounds.insert(first.position, offset + formal.position, 1);
                 this.conformances.insert(target.position, trait, 1);
             }
         }

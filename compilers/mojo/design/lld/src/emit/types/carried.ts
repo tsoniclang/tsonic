@@ -54,7 +54,7 @@ export function textInput(link: Link, body: SelectedBody, id: BindingRef): boole
     design();
 }
 
-/** [lld] Whether the input shows a value of a parameter of this function: key: ReadOf[K, o]. */
+/** [lld] Whether the input shows a value of a parameter of this function: key: ReadOf[K, o]. Use the full position from the routine subject to recognize an unretained requirement receiver and pass the witness directly. */
 export function parameterInput(link: Link, body: SelectedBody, id: BindingRef): boolean {
     design();
 }
