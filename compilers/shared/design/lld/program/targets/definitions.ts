@@ -117,6 +117,11 @@ export class Definitions {
     union(type: TypeId): origins<SharedUnion | null, this> {
         design();
     }
+    /** [lld] The common payload name for a union, including a closed union with no open source. */
+    unionName(type: TypeId): string {
+        design();
+    }
+
     /** [lld] Return the unique corresponding arm in the requested union in either direction. */
     arm(union: TypeId, member: TypeId): TypeId | null {
         design();
