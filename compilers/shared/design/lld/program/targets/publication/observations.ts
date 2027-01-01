@@ -147,6 +147,15 @@ export class Observations {
         design();
     }
 
+    /** [lld]
+     * A bound, element and install name one selector. A direct copy from a stable whole input or local can
+     * use that binding throughout its lifetime. Keep every other selector in its original slot, including
+     * computed fields, changed inputs and values held across a suspension.
+     */
+    indexSource(index: SlotId): SlotId {
+        design();
+    }
+
     /** [lld] One binding per slot, including a home used only on an exceptional path. */
     binding(slot: SlotId): BindingRef {
         design();

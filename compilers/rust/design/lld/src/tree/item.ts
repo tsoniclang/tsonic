@@ -10,6 +10,7 @@ import { type GateMode } from "./choices.js";
  * FieldWord records the chosen spelling and whether that authored spelling requires a local case allowance.
  * An external generic declaration keeps its native parameter list through a re-export. A closed alias names one application.
  * A struct declares the storage once. A StructEnd implements the end for one receiver application. It carries the release parameters, receiver arguments and closed cleanup. There is no end item for storage without a release.
+ * A thread implementation names an exact receiver including its native argument run, if any.
  * Excludes: Source semantics or an executable copy of shared instructions.
  */
 
@@ -262,6 +263,7 @@ export class ThreadCondition implements ImplicitlyCopyable {
 
 /** [lld] The implementation of Send or Sync that a class promises for itself. */
 export class ThreadImplementation implements ImplicitlyCopyable {
+    arguments: Run<Type> | null;
     readonly name: string;
     readonly send: boolean;
     readonly lifetimes: uint32;

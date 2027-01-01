@@ -17,6 +17,7 @@
  * Excludes: Reading verification instructions or deciding program behavior.
  * End calls use the explicit attempt for fallible ends. Adapt an infallible end if its shared definition returns a result.
  * Build one struct and one native Drop or one explicit release per retained hook receiver. Keep the release implementation in the declaration module. Do not discard a distinct receiver when reusing a declaration.
+ * Check thread promises for each application independently of the shared declaration.
  */
 
 import type { OutputModules } from "../../selection/modules.js";

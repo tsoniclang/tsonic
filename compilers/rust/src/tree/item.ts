@@ -304,11 +304,13 @@ export class ThreadCondition implements ImplicitlyCopyable {
 
 // The implementation of Send or Sync that a class promises for itself.
 export class ThreadImplementation implements ImplicitlyCopyable {
+    arguments: Run<Type> | null;
     readonly name: string;
     readonly send: boolean;
     readonly lifetimes: uint32;
     readonly conditions: Run<ThreadCondition>;
     constructor(name: owned<string>, send: boolean, lifetimes: uint32, conditions: Run<ThreadCondition>) {
+        this.arguments = null;
         this.name = name;
         this.send = send;
         this.lifetimes = lifetimes;

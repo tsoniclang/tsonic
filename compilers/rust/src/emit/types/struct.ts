@@ -154,9 +154,9 @@ function declarations(
         const owner = forms.families.groups.layout(type);
         if (owner.same(type)) {
             place(tree, modules, typesOf, type, row);
-            if (!threadPromises(tree, typesOf, type, row.form.lifetimes)) {
-                return internal("condition of a promise", site);
-            }
+        }
+        if (!threadPromises(tree, typesOf, type, row.form.lifetimes)) {
+            return internal("condition of a promise", site);
         }
         if (!forms.ends(type)) {
             continue;

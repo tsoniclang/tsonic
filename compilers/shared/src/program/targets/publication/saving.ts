@@ -26,7 +26,7 @@ import { rowAt, rowCount } from "../../../platform/list.js";
 import { CopyValue, Lend, SelectOnly, StableInput } from "../control/events.js";
 import { immediateInput } from "../control/homes.js";
 import { borrowedCopy, crossed, plainFields, producedBacking, wholeBacking } from "../control/storage.js";
-import { fixed, held, settled } from "./held.js";
+import { held, settled } from "./held.js";
 import { insertion, type Observations } from "./observations.js";
 
 // Two questions about one observed value. In which slot would it wait for its use? Does it have to wait there?
@@ -326,15 +326,6 @@ function finishesHere(view: Observations, ref: ExpressionRef, slot: SlotId): boo
     );
 }
 
-function fixedIndex(view: Observations, child: Child, index: SlotId): boolean {
-    const state = view.homes.state(index);
-    if (state.suspended || view.homes.required(index.position) || child.convert !== null) {
-        return false;
-    }
-    const maker = view.makers.source(index);
-    return maker !== null && fixed(view.code, view.points, view.homes, child.expression, maker);
-}
-
 // The slot in which this value waits for its use, or the proof that the use can read the original. The role of the child
 // chooses the slot, and the first role that applies decides. Null when the expression can stand at its use.
 export function savedIn(view: Observations, child: Child, direct: boolean): SlotId | StableInput | null {
@@ -344,7 +335,7 @@ export function savedIn(view: Observations, child: Child, direct: boolean): Slot
     const use = keys.count() === 1 ? view.code.use(keys.at(0)) : null;
     const lends = is<Lend>(action);
     const index = indexHome(view, child);
-    if (index !== null && fixedIndex(view, child, index)) {
+    if (index !== null && view.indexSource(index).position !== index.position) {
         return null;
     }
     const kept = acquiredHome(view, child) ?? index ?? (is<SelectOnly | Lend>(action) ? baseHome(view, ref) : null);

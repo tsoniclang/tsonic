@@ -691,7 +691,12 @@ export function threadImplementation(out: mut<Writer>, tree: Tree, row: ThreadIm
     out.text(capability);
     out.text(" for ");
     out.text(row.name);
-    out.text(lifetimeArguments(row.lifetimes, "'_"));
+    const actuals = row.arguments;
+    if (actuals === null) {
+        out.text(lifetimeArguments(row.lifetimes, "'_"));
+    } else {
+        argumentsOf(out, tree, actuals, lifetimePrefix(row.lifetimes, "'_"));
+    }
     for (let i: uint32 = 0; i < row.conditions.count; i += 1) {
         const condition = tree.conditions.at(tree.conditions.item(row.conditions, i));
         out.text(i === 0 ? " where " : ", ");

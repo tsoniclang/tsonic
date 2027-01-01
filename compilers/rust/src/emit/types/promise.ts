@@ -37,7 +37,13 @@ function implementation(
     }
     const name = forms.layout.structs.path(type);
     const run = tree.conditions.run(conditions);
-    tree.items.add(new ThreadImplementation(name, capability.send, lifetimes, run));
+    const owner = valueType(tree, forms, type);
+    if (owner === null) {
+        return false;
+    }
+    let promiseImpl = new ThreadImplementation(name, capability.send, lifetimes, run);
+    promiseImpl.arguments = owner.actuals;
+    tree.items.add(promiseImpl);
     return true;
 }
 

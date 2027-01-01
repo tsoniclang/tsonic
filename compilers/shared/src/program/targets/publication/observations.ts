@@ -29,6 +29,7 @@ import { slotOf, type Verified } from "../../../core/bodies/verified.js";
 import { Call, type Target } from "../../../core/operations/call.js";
 import { ListAction, MachineTarget, listInsert, listLen } from "../../../core/operations/machine.js";
 import type { OperationId, OperationRow } from "../../../core/operations/operation.js";
+import { Copy } from "../../../core/operations/transfer.js";
 import type { ConstantId } from "../../../core/storage/constant.js";
 import type { BodyId, ClosureKey } from "../../../core/storage/key.js";
 import {
@@ -41,7 +42,15 @@ import {
     SharedStep,
     type Step,
 } from "../../../core/storage/place.js";
-import { InputSlot, Slot, type SlotId, SlotUse, constantSlot, isTemporary } from "../../../core/storage/slot.js";
+import {
+    InputSlot,
+    Slot,
+    type SlotId,
+    SlotUse,
+    constantSlot,
+    isLocal,
+    isTemporary,
+} from "../../../core/storage/slot.js";
 import {
     type borrow,
     type ImplicitlyCopyable,
@@ -96,7 +105,7 @@ function component(view: Observations, id: Id<Step>): Component {
     }
     if (is<ElementStep>(step)) {
         const index = step.index;
-        return new SavedIndex(is<Id<Slot>>(index) ? view.binding(index) : index, type, step.bound);
+        return new SavedIndex(is<Id<Slot>>(index) ? view.binding(view.indexSource(index)) : index, type, step.bound);
     }
     if (is<ArmStep>(step)) {
         const open: borrow<TemplateTypes | null> = view.code.body.rows.template;
@@ -272,6 +281,43 @@ export class Observations {
         return new Point(new ExpressionRef(this.owner, id.position), at.phase);
     }
 
+    indexSource(index: SlotId): SlotId {
+        const held = this.homes.state(index);
+        const maker = this.makers.source(index);
+        if (
+            maker === null ||
+            !isTemporary(this.code.body.slot(index)) ||
+            !held.stable ||
+            held.suspended ||
+            held.captured ||
+            held.escapes ||
+            held.partial
+        ) {
+            return index;
+        }
+        const op = this.code.body.row(maker).operation;
+        const original = is<Copy>(op) ? wholeSlot(this.code.body, op.place) : null;
+        if (original === null) {
+            return index;
+        }
+        const slot = this.code.body.slot(original);
+        const state = this.homes.state(original);
+        if (
+            (!is<InputSlot>(slot.role) && !isLocal(slot)) ||
+            slot.content.mutable() ||
+            !state.stable ||
+            state.consumed ||
+            state.conditional ||
+            state.partial ||
+            state.captured ||
+            state.suspended ||
+            !this.homes.outline.within(this.homes.outline.scope(slot.scope), maker)
+        ) {
+            return index;
+        }
+        return original;
+    }
+
     binding(slot: SlotId): BindingRef {
         return this.homes.binding(this.owner, slot);
     }
@@ -367,7 +413,7 @@ export class Observations {
                 if (is<ElementStep>(step)) {
                     const index = step.index;
                     if (is<Id<Slot>>(index)) {
-                        appendRow(selectors, this.binding(index));
+                        appendRow(selectors, this.binding(this.indexSource(index)));
                     }
                 }
             }

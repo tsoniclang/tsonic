@@ -3,6 +3,7 @@
  * Suspension and cleanup use the same outcomes as ordinary execution.
  * Locate starts and arrivals in the same body outline that determined the homes.
  * Borrow the same action decisions used for the operand lifetimes.
+ * Resolve the checked operand through the same selector binding as the addressed element.
  */
 
 import { design } from "../../../design.js";

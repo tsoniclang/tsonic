@@ -1,3 +1,4 @@
+import { zeros } from "@base/identity/uint32-vector";
 import { EndPlan } from "../layout/ends.js";
 import { Definitions } from "@program/targets/definitions";
 import { Families } from "../layout/definitions.js";
@@ -256,13 +257,20 @@ function notices(root: mut<Tree>, program: Program, layout: Layout): void {
 }
 
 function selectFields(program: Program, layout: mut<Layout>, structs: OutputStructs): void {
+    let numbered = zeros(program.types.count());
+    for (let i: uint32 = 0; i < structs.types.count(); i += 1) {
+        const type = structs.types.at(i);
+        if (layout.stepGroup(type) !== null && layout.descendingField(type) === null) {
+            numbered.replace(layout.families.groups.layout(type).position, 1);
+        }
+    }
     for (let i: uint32 = 0; i < structs.types.count(); i += 1) {
         const type = structs.types.at(i);
         const fields = program.fieldsOf(type);
         if (fields === null || structs.path(i) !== "") {
             continue;
         }
-        const step = layout.stepGroup(type) !== null && layout.descendingField(type) === null;
+        const step = numbered.at(layout.families.groups.layout(type).position) !== 0;
         let words = new RustNames();
         if (!step) {
             for (let j: uint32 = 0; j < fields.count; j += 1) {

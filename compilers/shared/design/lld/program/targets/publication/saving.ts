@@ -15,8 +15,8 @@ import type { Observations } from "./observations.js";
  * 1. The parent acquires the value: a switch subject that it does not read in place, a retained tested value, a
  *    traversed source and the result of each cursor request. Its home is the destination of the acquisition write. A
  *    traversal of a loan keeps its source where it is, unless it is suspended.
- * 2. An access and its check must read the same index. Keep a computed or changing index once. A fixed read
- *    with no effect can stand at both points, provided its value is unchanged and no frame needs it.
+ * 2. An access and its check must read the same index. Keep a computed or changing index once. Omit a copy only when
+ *    indexSource names the original binding for both reads.
  * 3. Keep the root of a computed place if selection needs it later. An immediate test or field read ending
  *    at its parent can take a fresh value directly. Retain escaping and suspended roots.
  * 4. A computed call operand with an immediate reader may stand at the call. Its value and its loan must have

@@ -9,6 +9,7 @@ import {
 } from "./reachability.js";
 import { Id } from "../../../base/identity/id.js";
 import { zeros, Uint32Vector } from "../../../base/identity/uint32-vector.js";
+import { wholeSlot } from "../../../core/bodies/fillers.js";
 import { Edge } from "../../../core/bodies/edge.js";
 import type { Child, Pause, Site } from "../../../core/bodies/links.js";
 import {
@@ -442,7 +443,10 @@ function context(view: Observations, outline: Destinations, id: WaitingId | null
 
 function operand(view: Observations, value: Operand): Location | ConstantId {
     if (is<Id<Place>>(value)) {
-        return view.location(value);
+        const slot = wholeSlot(view.code.body, value);
+        return slot === null
+            ? view.location(value)
+            : new Location(view.binding(view.indexSource(slot)), createList<Component>());
     }
     return value;
 }
