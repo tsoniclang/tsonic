@@ -997,3 +997,24 @@ export function main(): void {
 }`);
     assert.match(code, /Point _point \{ get; set; \}/);
 });
+
+test("an imported declaration and an anonymous layout can expose the same name", () => {
+    const code = run(
+        `import { RecordValue } from "./rows/description";
+import { read } from "./worker/read";
+export function main(): void {
+    const literal: { value: int32 } = { value: 4 };
+    const record = new RecordValue(7);
+    if (literal.value + read(record) !== 11) throw new Error("lookup");
+}`,
+        false,
+        undefined,
+        {
+            "rows/description.ts": "export class RecordValue { n: int32; constructor(n: int32) { this.n = n; } }",
+            "worker/read.ts":
+                'import { RecordValue } from "../rows/description"; export function read(row: RecordValue): int32 { return row.n; }',
+        },
+    );
+    assert.match(code, /namespace Rows;[\s\S]*struct RecordValue\b/);
+    assert.match(code, /using \w+ = Rows\.RecordValue;/);
+});

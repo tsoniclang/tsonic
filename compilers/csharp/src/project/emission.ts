@@ -550,14 +550,13 @@ function sourceFiles(
     }
     for (const item of types) {
         const home = result.homes.get(item.id);
-        if (home !== null) {
-            const space = result.spaces[home];
-            result.products.set(item.type.keyword, space);
-            if (item.definition.contains("<")) {
-                result.families.set(item.definition.split("<")[0], space);
-            }
-            occupied.insert(space + "." + (result.declared.get(item.type.keyword) ?? item.definition.split("<")[0]));
+        const space = home === null ? "Tsonic.Generated" : result.spaces[home];
+        result.products.set(item.type.keyword, space);
+        const stem = item.definition.split("<")[0];
+        if (item.definition.contains("<")) {
+            result.families.set(stem, space);
         }
+        occupied.insert(space + "." + (result.declared.get(item.type.keyword) ?? stem));
     }
     let pending: uint32[] = [];
     for (const file of result.files) {

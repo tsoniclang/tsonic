@@ -797,7 +797,10 @@ When an initializer or store still exceeds the line limit after formatting
 its operands, put the value on one indented continuation when it fits
 there. A long for header can break between its three clauses.
 
-Use separate internal keys for homonyms in different namespaces. A support
+Use separate internal keys for homonyms in different namespaces. Include
+layouts without a source file in the type names of `Tsonic.Generated`.
+A file importing both that namespace and an authored homonym needs
+the same ambiguity check as a file importing two authored types. A support
 file can see a declaration from the root namespace and one from a library
 at the same time. Import each displaced key from its declaring namespace,
 including the root, so the spelling of the first declaration cannot capture
