@@ -66,7 +66,7 @@ import {
     kindUnion,
     kindVariable,
 } from "../../types/domains/domains.js";
-import { sameTypeId, type TypeId, type TypeRow } from "../../types/rows/type-rows.js";
+import { Application, ConstructorType, sameTypeId, type TypeId, type TypeRow } from "../../types/rows/type-rows.js";
 import type { Program } from "../rows/program.js";
 import {
     ConstructorBody,
@@ -438,6 +438,15 @@ export class DefinitionScope {
     }
 }
 
+// A native definition has type parameters, but none that stands for a type function such as `Box` or `Pair<_, A>`.
+function typeFunction(types: Types, type: TypeId): boolean {
+    return is<ConstructorType>(types.at(type).shape);
+}
+
+function separates(types: Types, a: TypeId, b: TypeId): boolean {
+    return !a.same(b) && (typeFunction(types, a) || typeFunction(types, b));
+}
+
 export class Comparison {
     private readonly scope: borrow<DefinitionScope, scope>;
     private readonly layouts: borrow<Uint32Vector, layouts>;
@@ -476,9 +485,12 @@ export class Comparison {
             return false;
         }
         const types: borrow<Types> = this.scope.program.types;
+        if (is<Application>(types.at(source).shape)) {
+            return false;
+        }
         const kind = types.kind(source);
         if (kind.same(kindVariable)) {
-            return true;
+            return !typeFunction(types, a) && !typeFunction(types, b);
         }
         if (!kind.same(types.kind(a)) || !kind.same(types.kind(b))) {
             return false;
@@ -548,8 +560,14 @@ export class Comparison {
             return false;
         }
         const types: borrow<Types> = this.scope.program.types;
-        if (types.argumentCount(first) !== types.argumentCount(second)) {
+        const count = types.argumentCount(first);
+        if (count !== types.argumentCount(second)) {
             return false;
+        }
+        for (let i: uint32 = 0; i < count; i += 1) {
+            if (separates(types, types.argument(first, i), types.argument(second, i))) {
+                return false;
+            }
         }
         for (let i: uint32 = 0; i < a.fields.count; i += 1) {
             const l = this.scope.program.at(a.fields, i);
@@ -899,6 +917,14 @@ export class Comparison {
         const original: borrow<TemplateTypes | null> = other.rows.template;
         if (open === null || original === null || open.owner.serial !== original.owner.serial) {
             return false;
+        }
+        const types: borrow<Types> = this.scope.program.types;
+        const x = this.scope.program.instance(first).application.actuals;
+        const y = this.scope.program.instance(second).application.actuals;
+        for (let i: uint32 = 0; i < x.count; i += 1) {
+            if (separates(types, this.scope.program.at(x, i), this.scope.program.at(y, i))) {
+                return false;
+            }
         }
         const a = this.scope.selected.body(first.position, new Host());
         const b = this.scope.selected.body(second.position, new Host());
