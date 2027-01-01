@@ -4,7 +4,8 @@
  * Print every sequence advance variant through the same import owner.
  * Owns: Rust statements and typed transfers to enclosing labels.
  * Print one gap between surviving statements when requested, before leading comments. Keep trailing comments after the last output of their source statement.
- * A range may absorb its initializer only when neither a trailing note nor a leading note on the loop would be lost.
+ * At an unannotated boundary the sole test immediately after a generated live sample reads the flag itself. Keep all flag writes.
+ * Absorb a range initializer only without losing a note at either boundary. Save and restore the current range identity across nested loops.
  * A terminating guard introduces its payload in the surrounding block. A normal match introduces it only in the selected arm.
  * Print a single unannotated group inside the enclosing braces. Chain a sole alternative branch when it prints a native if.
  * Print the loop body in the surrounding loop unless the body ends a value before the step or a label targets its end. Keep statement notes at both boundaries.

@@ -201,8 +201,14 @@ export class Frame {
     openLoop(this: mut<Frame>, label: uint32, direct: boolean, source: string | null): void {
         design();
     }
-    /** [lld] Finish one loop with the labels referenced while constructing its body. */
-    closeLoop(this: mut<Frame>, label: uint32, prepare: Block, test: ExpressionId | null): LoopHead {
+    /** [lld] Retain a counted range through local step jumps. A transfer across another loop or a labelled block still needs the exact step destination. */
+    closeLoop(
+        this: mut<Frame>,
+        label: uint32,
+        prepare: Block,
+        test: ExpressionId | null,
+        counter: Id<Binding> | null,
+    ): LoopHead {
         design();
     }
     /** [lld] At a matching boundary hand the preceding statements to the caller. Start the future with the

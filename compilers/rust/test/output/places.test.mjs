@@ -173,8 +173,9 @@ test("a continue reaches its step and a post-test follows the first update", () 
             do { sum += 1; } while (sum < n);
             return sum;
         }`);
-    assert.match(body, /while [^\n]*<[^\n]*\{/);
-    assert.match(body, /break 'step\d+;/);
+    assert.match(body, /for i in 0\.\.n \{/);
+    assert.match(body, /continue;/);
+    assert.doesNotMatch(body, /break 'step\d+;/);
     assert.match(body, /loop \{[\s\S]*\+[\s\S]*if !\(/);
     checkClient(project, "assert_eq!(library::sum(0), 1); assert_eq!(library::sum(5), 9);");
 });

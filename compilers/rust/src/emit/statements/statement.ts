@@ -582,8 +582,7 @@ function writeLoop(frame: mut<Frame>, page: Source, id: StatementRef, node: Loop
         loopTest(frame, page, node, label);
     }
     const next = frame.end();
-    let head = frame.closeLoop(label, prepare, test);
-    head.counter = counter;
+    let head = frame.closeLoop(label, prepare, test, counter);
     head.counterUsed = used;
     head.scopeBeforeStep = next.count !== 0 && !head.step && scopeBeforeStep(frame, page, body);
     frame.statement(new Repeat(label, body, next, null, head));
@@ -608,7 +607,7 @@ function writeTraversal(
     point(frame, page, node.onContinue);
     const body = frame.end();
     const none = empty(frame);
-    const head = frame.closeLoop(id.position, none, null);
+    const head = frame.closeLoop(id.position, none, null, null);
     frame.statement(new Repeat(id.position, body, none, scan, head));
     close(frame, page, node);
     point(frame, page, node.onBreak);

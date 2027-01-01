@@ -155,7 +155,8 @@ test("a conditional move leaves only one owner to release", () => {
         }`);
     assert.equal(diagnostic, null);
     const code = project.files.map(file => file.text).join("\n");
-    assert.match(code, /let (live_\d+) = live;\s*if \1 \{\s*\{ let _released = ticket\.take\(\)\.unwrap\(\); \};/);
+    assert.match(code, /if live \{\s*\{ let _released = ticket\.take\(\)\.unwrap\(\); \};/);
+    assert.doesNotMatch(code, /let live_\d+ = live;/);
     checkClient(project, "library::run(true); library::run(false);");
 });
 

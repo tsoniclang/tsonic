@@ -6,6 +6,7 @@
  * Print a place from the outermost tag down to the borrowed field. Hold a group of selected sibling fields in the same match.
  * Pass paths separately to the import plan, including fields of assembled values. Preserve ref and ref mut in shorthand.
  * Measure alternatives and arm lists in the module. A struct rest pattern has no trailing comma.
+ * A whole unboxed optional payload of a named place takes its checked shared or mutable reference directly. Keep patterns for sibling fields, nested arms, boxes and temporaries.
  * Use None as the fallback only for an outer option whose inner pattern is irrefutable.
  * Bind the innermost selected field by shorthand and use the arm word for a whole value.
  * Excludes: Choosing ownership, control flow or evaluation order.

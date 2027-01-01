@@ -1,6 +1,6 @@
 import type { Remap } from "../tree/expression.js";
 import type { Block } from "../tree/block.js";
-import type { Branch } from "../tree/statement.js";
+import type { Branch, Hold, Statement } from "../tree/statement.js";
 /** [lld]
  * Use multiline remap arms. Measure conditional bodies separately from logical conditions and break before a continued operator.
  * Print a coalescing match one arm per line. Lay out both alternatives of a conditional together. End an expanded chain at the indentation of its body brace and omit the comma of a block arm.
@@ -11,6 +11,7 @@ import type { Branch } from "../tree/statement.js";
  * Distinguish an unannotated single group or alternative from a block with its own comments, work or terminating guard.
  * Print each selected union mapping as one match arm, grouped with the other arms when the match needs more than one line.
  * A proven conditional uses one match with a binding on the selected alternative and a fallback for the other expression.
+ * A borrowed payload test with a constant boolean fallback may use one guarded matches! expression. Negate both the test and the guard for a true fallback. Preserve enclosing exits and the single subject evaluation.
  * Print both established variants for a paired conditional. Use None opposite Some and a wildcard for other unpaired variants.
  * For a borrowed optional place and a direct boolean field of its established binding, use as_ref().is_some_and when absence yields false. Do not move work or control into a closure.
  * Render each required test at its position and any prior binding before a later condition using it. A guard yields only bindings used on the continuation.
@@ -26,6 +27,11 @@ import type { Tree } from "../tree/tree.js";
 import type { Writer } from "./writer.js";
 
 type Print = (out: mut<Writer>, tree: Tree, id: Id<Expression>, propagate: boolean) => void;
+
+/** [lld] Fold a generated live sample into its sole, immediately adjacent branch test. Keep the sample across writes, other work, multiple readers and decorated tests. */
+export function liveBranch(tree: Tree, sample: Hold, next: Statement): Branch | null {
+    design();
+}
 
 /** [lld] Print the selected alternatives once. The test keeps its own failure behavior and both value arms inherit the consumer's propagation. For a coalescing choice, expose a present value only inside the successful pattern. */
 export function conditional(out: mut<Writer>, tree: Tree, row: IfValue, propagate: boolean, render: Print): void {

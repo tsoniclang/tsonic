@@ -154,6 +154,7 @@ export class Frame {
     private labels: uint32;
     private labelsAtLoop: Uint32Vector;
     private exits: Uint32Vector;
+    // 0 direct, 1 step available, 2 local step jumps, 3 crossed a loop or label.
     private continues: Uint32Vector;
     arms: HeldArms;
     separated: SeparatedFields;
@@ -447,13 +448,20 @@ export class Frame {
         this.exits.replace(label, 0);
         this.continues.replace(label, direct ? 0 : 1);
     }
-    closeLoop(this: mut<Frame>, label: uint32, prepare: Block, test: ExpressionId | null): LoopHead {
+    closeLoop(
+        this: mut<Frame>,
+        label: uint32,
+        prepare: Block,
+        test: ExpressionId | null,
+        counter: Id<Binding> | null,
+    ): LoopHead {
         this.labelsAtLoop.pop();
         this.arms.closeLoop();
         if (this.loops.pop() !== label) {
             throw new Error("Unbalanced Rust loop");
         }
         let head = new LoopHead(prepare, test, this.exits.at(label) !== 0, this.continues.at(label) > 1);
+        head.counter = this.continues.at(label) === 3 ? null : counter;
         const name = rowAt(this.loopNames, this.loops.count());
         if (head.outer && name !== null) {
             head.name = name;
@@ -597,7 +605,8 @@ export class Frame {
             const direct = this.continues.at(label) === 0;
             const inside = depth !== 0 && this.labelsAtLoop.at(depth - 1) === this.labels;
             const name = this.activeName(label);
-            if (direct && inside && this.loops.at(depth - 1) === label) {
+            const local = inside && this.loops.at(depth - 1) === label;
+            if (direct && local) {
                 this.pending.append(this.tree.addStatement(localJump(label, stop), depth));
                 return;
             }
@@ -610,7 +619,9 @@ export class Frame {
                     return;
                 }
             } else {
-                this.continues.replace(label, 2);
+                if (!local || this.continues.at(label) !== 3) {
+                    this.continues.replace(label, local ? 2 : 3);
+                }
             }
         }
         if (is<Storage>(value)) {

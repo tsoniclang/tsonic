@@ -1,21 +1,10 @@
-import { chainBranch, singleGroup, alternative } from "./condition.js";
+import { chainBranch, singleGroup, alternative, liveBranch } from "./condition.js";
 import { statementLine, statementNotes } from "./attributes.js";
-import {
-    CaughtValue,
-    AwaitResult,
-    UnitChain,
-    PassEnd,
-    ReportEnd,
-    SaveEnd,
-    NextItem,
-    CloseResult,
-} from "../tree/statement.js";
 import { Fallible, IfValue, TailValue } from "../tree/expression.js";
-import { Remember } from "../tree/statement.js";
 import { enqueue } from "./release/work.js";
 import { ArmPrinter } from "./access.js";
 import { endCall, endTail } from "./release/header.js";
-import { opening, jump, rangeHead, stepLabel } from "./loop.js";
+import { opening, jump, rangeLoop, stepLabel } from "./loop.js";
 import { Literal } from "../tree/literal.js";
 import { Error, is, type mut, type uint32 } from "@platform/core";
 import { concat, decimal } from "../platform/format.js";
@@ -37,6 +26,15 @@ import {
     hold,
 } from "./parts.js";
 import {
+    CaughtValue,
+    AwaitResult,
+    UnitChain,
+    PassEnd,
+    ReportEnd,
+    Remember,
+    SaveEnd,
+    NextItem,
+    CloseResult,
     PushItem,
     JoinBlock,
     JoinExit,
@@ -119,17 +117,20 @@ function contents(out: mut<Writer>, tree: Tree, body: Block, unit: boolean, tail
         }
         statementLine(out, tree, body, i);
         statementNotes(out, tree, body, i, false);
-        if (is<Hold>(row) && i + 1 < body.count) {
-            const loop = tree.statement(body, i + 1);
-            if (
-                is<Repeat>(loop) &&
-                tree.notes.lookup(tree.statementPosition(body, i), 2) === null &&
-                tree.notes.lookup(tree.statementPosition(body, i + 1), 1) === null &&
-                rangeHead(out, tree, row, loop)
-            ) {
-                block(out, tree, loop.body);
-                statementNotes(out, tree, body, i + 1, true);
+        if (
+            is<Hold>(row) &&
+            i + 1 < body.count &&
+            tree.notes.lookup(tree.statementPosition(body, i), 2) === null &&
+            tree.notes.lookup(tree.statementPosition(body, i + 1), 1) === null
+        ) {
+            const next = tree.statement(body, i + 1);
+            const sampled = liveBranch(tree, row, next);
+            if (sampled !== null || (is<Repeat>(next) && rangeLoop(out, tree, row, next))) {
+                if (sampled !== null) {
+                    branch(out, tree, sampled);
+                }
                 i += 1;
+                statementNotes(out, tree, body, i, true);
                 continue;
             }
         }

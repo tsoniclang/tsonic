@@ -256,6 +256,11 @@ export function readAddress(frame: Frame, page: Source, use: Use, value: Express
     if (frame.tree.isReference(value)) {
         return true;
     }
+    // Both field places and machine reads of a stored union can have
+    // already followed the address. Only the pointer is a reference.
+    if (is<Load>(frame.tree.expressionAt(value))) {
+        return false;
+    }
     const expression = page.body.expression(use.expression);
     const kind: borrow<ExpressionKind<Use, Invocation, Suspension>> = expression.kind;
     if (is<Projection<Use>>(kind) && is<Member>(kind.part)) {
@@ -265,8 +270,7 @@ export function readAddress(frame: Frame, page: Source, use: Use, value: Express
             return false;
         }
         const member = page.program.field(page.program.at(fields, kind.part.position));
-        // A selected place has followed the address already.
-        return page.layout.pointer(member.type, member.content) && !is<Load>(frame.tree.expressionAt(value));
+        return page.layout.pointer(member.type, member.content);
     }
     if (!is<Call<Use, Invocation>>(kind)) {
         return false;

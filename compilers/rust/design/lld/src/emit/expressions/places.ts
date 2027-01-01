@@ -115,7 +115,7 @@ export function readsUnion(page: Source, use: Use): boolean {
     design();
 }
 
-/** [lld] Resolve the native reference representation of a selected field, call, machine projection or binding before copying or comparing it. */
+/** [lld] Resolve the native reference representation of a selected field, call, machine projection or binding before copying or comparing it. A member or machine projection that has followed an address already yields the place. Never tag that load as another reference. */
 export function readAddress(frame: Frame, page: Source, use: Use, value: ExpressionId): boolean {
     design();
 }

@@ -66,9 +66,11 @@ export function sealRoutine(frame: mut<Frame>, page: Source, block: Block, effec
         const environment = new Type(scoped ? concat(captures, "<'env>") : captures, null, null, null);
         const closure = page.program.closure(id);
         const exclusive = page.layout.environments.mutates(id);
-        const mode = page.program.callableOnce(closure.type)
-            ? environment
-            : new Type(exclusive ? "&mut" : "&", frame.tree.types.add(environment), null, null);
+        const mode =
+            page.program.callableOnce(closure.type) &&
+            page.layout.environments.transfers.lookup(id.position, 0) === null
+                ? environment
+                : new Type(exclusive ? "&mut" : "&", frame.tree.types.add(environment), null, null);
         const owner = frame.environment;
         if (owner === null) {
             return internal("closure receiver", body.definition.site);

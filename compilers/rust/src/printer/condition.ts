@@ -13,10 +13,18 @@ import {
     Field,
     Variable,
     Truth,
+    Negated,
 } from "../tree/expression.js";
 import { binding, pattern, openVariant, closeVariant, payloadBinding } from "./names.js";
 import type { Block } from "../tree/block.js";
-import { type CheckedPayload, Branch, Group, type ConditionChain } from "../tree/statement.js";
+import {
+    type CheckedPayload,
+    Branch,
+    Group,
+    type ConditionChain,
+    type Hold,
+    type Statement,
+} from "../tree/statement.js";
 import { Literal } from "../tree/literal.js";
 import { is, type uint32 } from "@platform/core";
 import type { Id } from "@base/identity/id";
@@ -52,11 +60,8 @@ export function optionalPredicate(tree: Tree, row: IfValue): Id<Expression> | nu
     if (payload.tag !== null || !tree.reference(payload.name)) {
         return null;
     }
-    const fallback = tree.expressionAt(absent);
-    if (
-        !(is<Truth>(fallback) && !fallback.value) &&
-        !(is<Literal>(fallback) && fallback.type.name === "bool" && fallback.bits.word3 === 0)
-    ) {
+    const fallback = constantBoolean(tree, absent);
+    if (fallback === null || fallback) {
         return null;
     }
     const field = tree.expressionAt(present);
@@ -156,6 +161,49 @@ function matchArm(out: mut<Writer>, tree: Tree, value: Id<Expression>, propagate
     out.parts.endArm(group);
 }
 
+function constantBoolean(tree: Tree, id: Id<Expression>): boolean | null {
+    const row = tree.expressionAt(id);
+    if (is<Truth>(row)) {
+        return row.value;
+    }
+    return is<Literal>(row) && row.type.name === "bool" ? row.bits.word3 !== 0 : null;
+}
+
+// A match guard stays in the enclosing routine, including any propagated failure.
+// Its binding is immutable until the guard has succeeded, so never move an owner here.
+function guardedPredicate(out: mut<Writer>, tree: Tree, row: IfValue, propagate: boolean, render: Print): boolean {
+    const payload = tree.checkedPayload(row.test);
+    const yes = row.yes;
+    if (payload === null || yes === null || !tree.reference(payload.name) || tree.otherPayload(row.test) !== null) {
+        return false;
+    }
+    const fallback = constantBoolean(tree, payload.taken ? row.no : yes);
+    if (fallback === null) {
+        return false;
+    }
+    const value = payload.taken ? yes : row.no;
+    const guard = tree.expressionAt(value);
+    out.text(fallback ? "!matches!(" : "matches!(");
+    const group = out.parts.begin(out.depth, "");
+    const subject = patternInput(out, tree, payload.value, payload.byReference);
+    render(out, tree, subject, true);
+    out.parts.separator();
+    payloadBinding(out, tree, payload);
+    out.text(" if ");
+    if (fallback && is<Negated>(guard)) {
+        render(out, tree, guard.value, propagate);
+    } else if (fallback) {
+        out.text("!(");
+        render(out, tree, value, propagate);
+        out.text(")");
+    } else {
+        render(out, tree, value, propagate);
+    }
+    out.parts.end(group, "", "");
+    out.text(")");
+    return true;
+}
+
 function payloadMatch(out: mut<Writer>, tree: Tree, row: IfValue, propagate: boolean, render: Print): void {
     const first = tree.checkedPayload(row.test);
     const yes = row.yes;
@@ -213,6 +261,27 @@ function payloadMatch(out: mut<Writer>, tree: Tree, row: IfValue, propagate: boo
     out.depth -= 1;
     out.line();
     out.text("}");
+}
+
+export function liveBranch(tree: Tree, sample: Hold, next: Statement): Branch | null {
+    if (
+        !is<Branch>(next) ||
+        next.guard ||
+        next.present !== null ||
+        sample.authored ||
+        sample.annotation !== null ||
+        sample.variant !== null ||
+        !tree.liveFlag(sample.target) ||
+        tree.reads(sample.target) !== 1
+    ) {
+        return null;
+    }
+    const flag = tree.expressionAt(sample.value);
+    const test = tree.expressionAt(next.test);
+    if (!is<Variable>(flag) || !tree.liveFlag(flag.name) || !is<Variable>(test) || !test.name.same(sample.target)) {
+        return null;
+    }
+    return new Branch(sample.value, next.yes, next.no);
 }
 
 export function conditional(out: mut<Writer>, tree: Tree, row: IfValue, propagate: boolean, render: Print): void {
@@ -294,6 +363,9 @@ export function conditional(out: mut<Writer>, tree: Tree, row: IfValue, propagat
                 out.text("| ");
                 render(out, tree, present, propagate);
                 return out.text(")");
+            }
+            if (guardedPredicate(out, tree, row, propagate, render)) {
+                return;
             }
             return payloadMatch(out, tree, row, propagate, render);
         }

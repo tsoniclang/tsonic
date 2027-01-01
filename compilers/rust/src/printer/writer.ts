@@ -30,6 +30,7 @@ export class NestedBlocks implements ImplicitlyCopyable {
 export class Writer {
     readonly blocks: origins<NestedBlocks, blocks>;
     parts: Parts;
+    range: uint32 | null;
     qualified: boolean;
     private insertion: uint32 | null;
     private executorBinding: uint32;
@@ -48,6 +49,7 @@ export class Writer {
     constructor(blocks: NestedBlocks) {
         this.blocks = blocks;
         this.parts = new Parts();
+        this.range = null;
         this.qualified = false;
         this.insertion = null;
         this.executorBinding = 0;

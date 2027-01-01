@@ -697,18 +697,17 @@ function writeFunctionValue(
     const facts: borrow<Facts> = page.layout.selection.facts;
     const index = facts.bodies.closure(target);
     const effect = invocationEffect(forms, page.layout.selection.body(index, new Host()));
-    const arity = new Arity(
-        page.program.types.parameterCount(type),
-        facts.needsExecutorValue(type),
-        facts.needsExecutor(index),
-    );
-    let form = page.layout.arrow(page.program, type);
-    form.independent = page.layout.environments.independent(type, index);
+    const count = page.program.types.parameterCount(type);
+    const arity = new Arity(count, facts.needsExecutorValue(type), facts.needsExecutor(index));
+    let form =
+        page.layout.environments.transfers.lookup(target.position, 0) !== null
+            ? new ArrowForm(true, "once", false, true, false)
+            : page.layout.arrow(page.program, type);
+    form.independent = !form.once && page.layout.environments.independent(type, index);
     const entry = new Arrow(arrowPath(type), closureName(target), arity, effect, form);
     if (rowCount(node.captures) === 0) {
         if (frame.directRecord(id)) {
             // Every use calls it, so the native function itself is the value.
-            const count = page.program.types.parameterCount(type);
             const path = page.layout.routines.closure(target);
             const native = new ArrowForm(true, "pointer", false, false, false);
             return frame.expression(new Arrow(arrowPath(type), path, new Arity(count, false, false), true, native));
@@ -733,8 +732,10 @@ function writeFunctionValue(
     if (frame.directRecord(id)) {
         return object;
     }
-    frame.tree.usage.name(entry.alias);
-    frame.tree.usage.store(name);
+    if (!form.once) {
+        frame.tree.usage.name(entry.alias);
+        frame.tree.usage.store(name);
+    }
     return frame.expression(new Captured(entry, name, object, form.group === null));
 }
 

@@ -175,7 +175,7 @@ function writeInterpolate(
     design();
 }
 
-/** [lld] Capture in use order. Use the selected environment, moving owned captures and borrowing only for the supported interval. Reference its separately selected routine. */
+/** [lld] Capture in use order. Use the selected environment, moving owned captures and borrowing only for the supported interval. Reference its separately selected routine. A one-shot supplier moves its capture record into a native closure at the original evaluation and does not construct a stored callable. */
 function writeFunctionValue(
     frame: mut<Frame>,
     page: Source,

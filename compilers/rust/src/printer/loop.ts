@@ -22,14 +22,13 @@ function outer(out: mut<Writer>, tree: Tree, row: Repeat): void {
     }
 }
 
-export function rangeHead(out: mut<Writer>, tree: Tree, initial: Hold, row: Repeat): boolean {
+export function rangeLoop(out: mut<Writer>, tree: Tree, initial: Hold, row: Repeat): boolean {
     const counter = row.head.counter;
     const condition = row.head.test;
     if (
         counter === null ||
         !counter.same(initial.target) ||
         condition === null ||
-        row.head.step ||
         row.head.prepare.count !== 0 ||
         row.step.count !== 1 ||
         initial.variant !== null ||
@@ -61,10 +60,18 @@ export function rangeHead(out: mut<Writer>, tree: Tree, initial: Hold, row: Repe
     out.text("..");
     expression(out, tree, test.right);
     out.text(" ");
+    const outerRange = out.range;
+    out.range = row.label;
+    const blocks = out.blocks;
+    blocks.block(out, tree, row.body);
+    out.range = outerRange;
     return true;
 }
 
 export function jump(out: mut<Writer>, tree: Tree, row: Jump): void {
+    if (row.target === "break 'step" && out.range !== null && out.range === row.label) {
+        return out.text("continue");
+    }
     const name = row.name;
     if (name !== null) {
         out.text(row.target === "break" ? "break '" : "continue '");

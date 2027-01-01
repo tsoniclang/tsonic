@@ -30,6 +30,8 @@ export function functionStorage(program: Program, selected: Selection, type: Typ
 export class Environments {
     /** [lld] Rust enum variants by selected alternative. */
     variants: PairIndex;
+    /** [lld] Written closure suppliers that implement a native one-shot input directly. */
+    transfers: PairIndex;
     /** [lld] Native borrowed views of the selected environments. */
     views: PairIndex;
 

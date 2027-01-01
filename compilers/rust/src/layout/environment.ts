@@ -81,6 +81,7 @@ function calledOnly(selected: Selection): PairIndex {
 
 export class Environments {
     variants: PairIndex;
+    transfers: PairIndex;
     private mutable: Uint32Vector;
     private changers: PairIndex;
     private borrowed: Uint32Vector;
@@ -114,6 +115,7 @@ export class Environments {
         this.scopes = new PairIndex();
         this.views = new PairIndex();
         this.variants = new PairIndex();
+        this.transfers = new PairIndex();
         this.changers = new PairIndex();
         this.mutable = zeros(program.types.count());
         this.borrowed = zeros(program.types.count());
@@ -247,7 +249,10 @@ export class Environments {
     }
 
     storageOnly(type: TypeId, id: ClosureId): boolean {
-        return (this.variants.lookup(type.position, id.position) ?? 0) === 1;
+        return (
+            this.transfers.lookup(id.position, 0) === null &&
+            (this.variants.lookup(type.position, id.position) ?? 0) === 1
+        );
     }
 
     mixed(type: TypeId): boolean {

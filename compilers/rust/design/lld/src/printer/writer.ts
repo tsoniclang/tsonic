@@ -38,6 +38,8 @@ export class NestedBlocks implements ImplicitlyCopyable {
 
 export class Writer {
     parts: Parts;
+    /** [lld] Innermost emitted range whose local step transfer prints as continue. */
+    range: uint32 | null;
     /** [lld] A nested module has no implicit access to imports of its parent. */
     qualified: boolean;
     /** [lld] The printer of the blocks in the text of this writer. An expression copies it and passes the writer to it for a change. */

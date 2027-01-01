@@ -877,3 +877,61 @@ test("whole optional alternatives keep fallible calls in the caller", () => {
     assert.match(body, /None => fallback\(n\)\?/);
     checkClient(project, "assert_eq!(library::run(-1).unwrap(),42);");
 });
+
+test("a local continue advances the selected range and nested ranges restore the outer target", () => {
+    const { body, project } = example(`
+        export function rounds(n: int32): int32 {
+            let result: int32 = 0;
+            for (let i: int32 = 0; i < n; i += 1) {
+                for (let j: int32 = 0; j < n; j += 1) {
+                    if (i === j) continue;
+                    result += 1;
+                }
+                if (i === 1) continue;
+                result += 10;
+            }
+            return result;
+        }`);
+    assert.match(body, /for i in 0\.\.n/);
+    assert.match(body, /for j in 0\.\.n/);
+    assert.equal(body.match(/continue;/g)?.length, 2);
+    assert.doesNotMatch(body, /'step\d+/);
+    checkClient(project, "assert_eq!(library::rounds(3), 26); assert_eq!(library::rounds(0), 0);");
+});
+
+test("a borrowed optional predicate preserves both constant alternatives and short circuits", () => {
+    const { body, project } = example(`
+        function below(value: int32 | null, bound: int32): boolean {
+            return value !== null && value < bound;
+        }
+        function absentOrAbove(value: int32 | null, bound: int32): boolean {
+            return value === null || value > bound;
+        }
+        export function run(n: int32): boolean {
+            return !below(null, n) && below(2, n) && absentOrAbove(null, n) &&
+                   absentOrAbove(4, n) && !absentOrAbove(3, n);
+        }`);
+    assert.match(body, /matches!\([^)]*Some\(\w+\) if /);
+    assert.match(body, /!matches!\(/);
+    assert.doesNotMatch(body, /None => (true|false)/);
+    checkClient(project, "assert!(library::run(3)); assert!(!library::run(2));");
+});
+
+test("a machine read of a stored scalar union follows its address once", () => {
+    const { project, body } = example(`
+        import { UnsafeCell, enclose, inspect } from "lang:cell";
+        import { unsafe } from "lang:unsafe";
+        class CellOwner {
+            readonly data: UnsafeCell<int32 | null>;
+            constructor(n: int32 | null) { this.data = enclose<int32 | null>(n); }
+            read(this: CellOwner): borrow<int32 | null, this> {
+                return unsafe(() => inspect(this.data));
+            }
+        }
+        export function run(ready: boolean): int32 {
+            const owner = new CellOwner(ready ? 42 : null);
+            return owner.read() ?? -1;
+        }`);
+    assert.doesNotMatch(body, /\*\*\s*\{[^}]*inspect\(/);
+    checkClient(project, "assert_eq!(library::run(true), 42); assert_eq!(library::run(false), -1);");
+});

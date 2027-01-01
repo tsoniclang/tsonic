@@ -151,7 +151,8 @@ test("the reader sees native signatures and shared type ids in the emitting comp
         assert.equal(operations.find(row => row.name === "priority").inputs.length, 1);
         assert.ok(operations.some(row => row.name === "owner"));
         const root = readFileSync(join(dir, "out/rust/lib.rs"), "utf8");
-        assert.match(root, /&mut crate::tsonic_types::Command,[^}]+platform_rust::prepare\(/);
+        assert.match(root, /use crate::std_directory::std_process::Command;/);
+        assert.match(root, /&mut Command,[^}]+platform_rust::native::prepare\(/);
         assert.match(readFileSync(join(dir, "out/rust/lib.rs"), "utf8"), /libc::getuid\(\)/);
         assert.match(readFileSync(join(dir, "out/rust/lib.rs"), "utf8"), /libc::syscall\([^,]+, [^,]+, [^,)]+\)/);
     }

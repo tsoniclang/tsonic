@@ -7,6 +7,7 @@
  * Match a noncopyable source by reference for an implicit narrowed result. Copy only surviving arms.
  * Consult the selected Rust local mode when reading a binding. Use as_ref for a plain optional address and copy a bitwise payload without calling Clone.
  * A reference to a temporary option needs its owner until the last use, including the direct as_ref conversion. Materialize the temporary before choosing the conversion.
+ * Removing only absence from an identical enum carrier uses its present value directly. A changed loan or an arm copy still needs the selected conversion.
  * Keep an unchanged optional of an unboxed bitwise value intact when its read form also stores the payload by value.
  * Choose the loan mode at the save when present and from the stored view otherwise.
  * Give remapping and narrowing the same pattern word for each source arm.

@@ -472,8 +472,8 @@ export function convertUnion(
         return frame.expression(new Optional(source.value));
     }
     if (
-        source.loan &&
-        read &&
+        source.loan === read &&
+        !copyArm &&
         page.program.types.withoutAbsence(source.type).same(target) &&
         !target.same(source.type)
     ) {
