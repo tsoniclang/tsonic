@@ -277,7 +277,7 @@ export function run(): void {
             .filter(x => x.path.startsWith("app/"))
             .map(x => x.text)
             .join("\n");
-        const arc = project.files.find(file => file.path.endsWith("/common/arc.rs")).text;
+        const arc = project.files.find(file => file.path.endsWith("common/arc.rs")).text;
         assert.equal(arc.match(/\bfn state\b/g)?.length, 1);
         assert.equal(arc.match(/\bfn release_weak\b/g)?.length, 1);
         const method = text.match(/fn clear\([^\n]*\)[^{]*\{[\s\S]*?\n    \}/);
@@ -518,7 +518,7 @@ export function run(task: owned<Task<int32>>): int32 {
     assert.equal(diagnostic, null);
     const rows = project.files.find(file => file.path.endsWith("/collections/rows.rs")).text;
     assert.equal(rows.match(/\bstruct Row\d*</g)?.length, 1);
-    const collections = project.files.find(file => file.path.endsWith("/common/collections.rs")).text;
+    const collections = project.files.find(file => file.path.endsWith("common/collections.rs")).text;
     assert.equal(collections.match(/\bfn set\b/g)?.length, 1);
     assert.match(rows, /struct Row<T, U>/);
     runClient(

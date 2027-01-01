@@ -1,6 +1,6 @@
 import { carrierWord } from "@types/rows/carrier";
 import { EndValue, EndRange, EndOffer } from "@program/targets/control/cleanup";
-import { Bounds, slotOf, staticCall } from "./bounds.js";
+import { Bounds, receiverSlot, slotOf, staticCall } from "./bounds.js";
 import type { EndPlan } from "./ends.js";
 import { type FieldNames, fieldName } from "./class.js";
 import { concat, decimal } from "../platform/format.js";
@@ -510,6 +510,9 @@ function variation(program: Program, ends: EndPlan, source: Definitions, groups:
             }
         }
         for (let j: uint32 = 0; j < a.actuals.count; j += 1) {
+            if (left !== null && receiverSlot(program, source, first, j) !== null) {
+                continue;
+            }
             positions.compare(ends, first.position, offset + j, program.at(a.actuals, j), program.at(b.actuals, j));
         }
     }

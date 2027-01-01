@@ -41,10 +41,12 @@ export function sealRoutine(frame: mut<Frame>, page: Source, block: Block, effec
     const forms = new Forms(page.program, page.layout);
     const outputType = is<Task>(body.form) ? page.program.types.argument(result.type, 0) : result.type;
     const origins = page.program.types.binding(result.origins);
+    const optional = is<Id<InstanceKey>>(id) && page.layout.optionalReference(id);
     const bound =
         (result.mode.owned() && page.layout.lifetime(outputType)) ||
         (origins.count() !== 0 &&
-            (page.wholeResult() ||
+            (optional ||
+                page.wholeResult() ||
                 page.layout.pointer(outputType, result.mode) ||
                 page.layout.lifetime(outputType) ||
                 (result.mode.read() && page.layout.viewAddress(outputType))));
@@ -57,7 +59,12 @@ export function sealRoutine(frame: mut<Frame>, page: Source, block: Block, effec
     const lending = bodyLending(page, signature, outputType, origins);
     const declared =
         is<Id<InstanceKey>>(id) && page.layout.families.generic(id) ? page.written().signature.result.type : null;
-    const native = routineStorage(frame.tree, page, declared, outputType, bare);
+    let native = routineStorage(frame.tree, page, declared, outputType, bare);
+    const inner = native.inner;
+    if (optional && inner !== null && frame.tree.types.at(inner).name !== "&") {
+        const address = frame.tree.types.add(new Type("&", inner, null, null));
+        native = new Type("Option", address, null, null);
+    }
     const output = bound ? lentType(frame.tree, native, lending, lending.result()) : native;
     let inputs = new IdList<Parameter>();
     const scoped = is<Id<ClosureKey>>(id) && lendsToJobs(page, signature, id);

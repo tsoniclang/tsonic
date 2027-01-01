@@ -8,6 +8,7 @@
  * A compound decision with bindings owns its pattern scope. Expose the bindings past an opposite terminating guard only along its continuation.
  * Keep a simple guard decision live after a departing block that already bound a payload. Only the verified complementary edge can request the second payload.
  * Return the whole address of an exact borrowed result. Tell both arms of a choice to keep its place before emission.
+ * Deliver an optional parameter result with the loan of its original place.
  * Excludes: Calling a verifier walker or recovering loops from instruction order.
  */
 

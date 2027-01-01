@@ -41,7 +41,7 @@ test("writers can split a definition family without reading its proof rows", () 
             return is<Variable>(shape) && !shape.asked ? [shape.declaration.position, shape.position] : null;
         }
         function group(program: Program, selected: Selection, layouts, routines, id, closed, member) {
-            const definitions = new Definitions(program, selected);
+            const definitions = new Definitions(program, selected, null);
             const split: Representatives = definitions.refine(layouts, routines);
             const sites = definitions.operations(id);
             const open = definitions.union(closed);

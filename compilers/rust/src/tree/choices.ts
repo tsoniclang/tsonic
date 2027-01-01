@@ -40,6 +40,7 @@ export class TextSlice implements ImplicitlyCopyable {}
 export class EmptyArrayValue implements ImplicitlyCopyable {}
 export class ReadAddress implements ImplicitlyCopyable {}
 export class CloneOption implements ImplicitlyCopyable {}
+export class ViewTextOption implements ImplicitlyCopyable {}
 export class LendTextOption implements ImplicitlyCopyable {}
 export class OwnTextOption implements ImplicitlyCopyable {}
 export class LendOption implements ImplicitlyCopyable {}
@@ -68,6 +69,7 @@ export type Adjustment =
     | EmptyArrayValue
     | ReadAddress
     | CloneOption
+    | ViewTextOption
     | LendTextOption
     | OwnTextOption
     | LendOption

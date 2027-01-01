@@ -1,9 +1,13 @@
 import {
     BranchChoice,
     Definitions,
+    ExternalForms,
     type Representatives,
     TargetLimit,
 } from "../../../src/program/targets/definitions.js";
+import { PairIndex } from "../../../src/base/identity/pair-index.js";
+import { mutablePassing, type PassingMode } from "../../../src/types/rows/type-rows.js";
+import type { External } from "../../../src/program/rows/boundary.js";
 import { zeros } from "../../../src/base/identity/uint32-vector.js";
 import type { CallableLink, Dispatch } from "../../../src/program/targets/selection/dispatch.js";
 import { Id } from "../../../src/base/identity/id.js";
@@ -398,6 +402,23 @@ export function familyRequirements(assembly: Assembly, selected: Selection, numb
         appendRow<boolean>(result, definitions.groups.interfaceLoan(slot.storage));
     }
     return move(result);
+}
+
+export function selectedExternal(assembly: Assembly, index: uint32): borrow<External, assembly> {
+    return assembly.program.external(new Id<ExternalKey>(index));
+}
+
+export function changeMode(): PassingMode {
+    return mutablePassing;
+}
+
+export function sharedExternal(assembly: Assembly): boolean {
+    let pairs = new PairIndex();
+    pairs.insert(0, 0, 0);
+    pairs.insert(1, 0, 0);
+    const evidence = new ExternalForms(assembly.program, pairs);
+    const first = evidence.representative(new Id<ExternalKey>(1));
+    return first !== null && first.position === 0;
 }
 
 export function writtenDefinitions(

@@ -27,6 +27,7 @@
  */
 import { design } from "../../design.js";
 import type { Result, Storage, SelectedBody } from "./control/bodies.js";
+import type { PairIndex } from "../../base/identity/pair-index.js";
 import type { Uint32Vector } from "../../base/identity/uint32-vector.js";
 import type { IdList } from "../../base/identity/list.js";
 import type { DeclarationId } from "../../names/declarations/declaration.js";
@@ -34,7 +35,7 @@ import type { List } from "../../platform/list.js";
 import type { TypeId, TypeRow } from "../../types/rows/type-rows.js";
 import type { BindingRef, ExpressionRef, Point } from "../../core/bodies/structure.js";
 import type { ExternalId, InstanceId, InstanceKey, RequirementKey } from "../../core/storage/key.js";
-import type { borrow, mut, origins, owned, ImplicitlyCopyable, uint32 } from "../../platform/core.js";
+import type { borrow, origins, owned, ImplicitlyCopyable, uint32 } from "../../platform/core.js";
 import type { Program, StaticContract } from "../rows/program.js";
 import type { Written } from "./publication/written.js";
 import type { Selection } from "./publication/select.js";
@@ -90,10 +91,7 @@ export type Split = BranchChoice | UnrepresentableParameter | DomainChoice | Exi
 
 /** [lld] Record the target proof for one application only after checking its shared operation contract against the proposed representative. */
 export class ExternalForms {
-    constructor() {
-        design();
-    }
-    offer(this: mut<ExternalForms>, program: Program, id: ExternalId, first: ExternalId): boolean {
+    constructor(program: Program, proposed: PairIndex) {
         design();
     }
     representative(id: ExternalId): ExternalId | null {
@@ -270,6 +268,11 @@ export class Definitions {
     }
 
     /** [lld] Read the original result and the types at corresponding selected occurrences. Check the local stamp. Generated homes inherit their slot types. Additional implicit homes have no binder. */
+    /** [lld] The declared type of the receiver, if present. Keep the original variables even when two arguments have the same closed type. */
+    receiver(id: InstanceId): TypeId | null {
+        design();
+    }
+
     result(id: InstanceId): TypeId | null {
         design();
     }

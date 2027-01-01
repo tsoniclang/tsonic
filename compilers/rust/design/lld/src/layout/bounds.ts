@@ -11,6 +11,7 @@
  * Stop at a fixed point, including recursive groups. A borrow or a mention alone needs no bound.
  * Finish at fixed variables and all other leaves. Only applications have arguments and only unions have members.
  * An explicit storage end consumes the element of its block. Include that open operand even without a local end.
+ * A method parameter named directly in the written receiver is already bound by the class argument at that position. Use this equality in substitution and forwarding.
  * Excludes: Interface selection, method lookup on source types, and selecting a different concrete body.
  */
 import { design } from "../../design.js";
@@ -24,6 +25,10 @@ import type { Definitions, Representatives } from "@program/targets/definitions"
 import type { PairIndex } from "@base/identity/pair-index";
 
 /** [lld] Selected receiver family arguments precede routine arguments, whether or not the selected group varies at that position. */
+export function receiverSlot(program: Program, source: Definitions, id: InstanceId, position: uint32): uint32 | null {
+    design();
+}
+
 export function slotOf(program: Program, source: Definitions, id: InstanceId, shape: Variable): uint32 {
     design();
 }

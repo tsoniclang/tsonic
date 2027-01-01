@@ -389,6 +389,19 @@ export class Layout {
         return this.wholeUnion(type, this.selection.unions.input(number, position), true);
     }
 
+    optionalReference(id: InstanceId): boolean {
+        if (!this.families.generic(id) || !this.program.instance(id).signature.content.read()) {
+            return false;
+        }
+        const open = this.families.source.result(id);
+        const payload = open === null ? null : optionalPayload(this.program, open);
+        if (payload === null) {
+            return false;
+        }
+        const shape = this.program.types.at(payload).shape;
+        return is<Variable>(shape) && this.families.binder(this.program, id, shape) !== null;
+    }
+
     wholeResult(id: InstanceId, type: TypeId): boolean {
         const union = this.program.types.kind(type).same(kindUnion);
         if (this.families.generic(id)) {

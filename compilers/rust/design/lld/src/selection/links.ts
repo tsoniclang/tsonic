@@ -4,8 +4,6 @@
  * Excludes: Rediscovering selection, reachability or effects.
  */
 
-import type { ExternalForms } from "@program/targets/definitions";
-import type { Bounds } from "./arguments.js";
 import { design } from "../../design.js";
 import { Run } from "../tree/run.js";
 import type { Program } from "@program/rows/program";
@@ -116,16 +114,5 @@ export function pendingKernel(program: Program, selection: Selection): Refusal |
 }
 
 export function resolveLinks(program: Program, providers: Providers, links: Links): List<Link | null> | Refusal {
-    design();
-}
-
-/** [lld] Supply the uniform native applications to the shared definition planner. */
-export function uniformLinks(
-    program: Program,
-    providers: Providers,
-    links: Links,
-    selected: List<Link | null>,
-    bounds: Bounds,
-): ExternalForms {
     design();
 }

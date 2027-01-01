@@ -70,6 +70,22 @@ export async function distinctCalls(api) {
     assert.deepEqual(callee.definition.actuals, caller.definition.actuals);
 }
 
+export function externalModes(api) {
+    const source = `
+        import { attr, native } from "lang:attributes";
+        attr(native({ fails: false, reenters: false, thread: "program", requires: "nothing" }));
+        declare function mark<T>(): int32;
+        export function run(): int32 { return mark<int32>() + mark<boolean>(); }
+    `;
+    const assembly = checked(api, { library: true, source });
+    assert.equal(api.sharedExternal(assembly), true);
+    // Keep the declaration, linkage and effect evidence identical. Damage
+    // only the second application's return mode in this private assembly.
+    const second = api.selectedExternal(assembly, 1);
+    second.signature.content = api.changeMode();
+    assert.equal(api.sharedExternal(assembly), false);
+}
+
 export function writtenDefinitions(api) {
     const source = `
         function leaf<T>(x: T, n: int32): int32 { return n; }

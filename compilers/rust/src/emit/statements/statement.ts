@@ -42,7 +42,7 @@ import {
 import { split } from "../operations/list.js";
 import { writeDeclare } from "./declaration.js";
 import { sourceNotes } from "../routine.js";
-import { deliverUnion, wholeArgument } from "../values/union.js";
+import { deliverResult, deliverUnion, wholeArgument } from "../values/union.js";
 import { rawCall } from "../expressions/expression.js";
 import {
     BindingPattern,
@@ -821,7 +821,7 @@ function writeReturnValue(frame: mut<Frame>, page: Source, id: StatementRef, nod
         const target = is<Task>(form) ? page.program.types.argument(output, 0) : output;
         const delivered = whole
             ? wholeArgument(frame, page, input, value, target)
-            : deliverUnion(frame, page, input, value, target);
+            : deliverResult(frame, page, input, value, target);
         leave(frame, page, id, delivered);
         return;
     }

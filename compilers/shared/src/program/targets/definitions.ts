@@ -150,11 +150,13 @@ function sameExternal(program: Program, id: ExternalId, first: ExternalId): bool
     }
     const x = left.rules.effects;
     const y = right.rules.effects;
+    const end = x.ends;
+    const otherEnd = y.ends;
     return (
         x.mayFail === y.mayFail &&
         x.executionMayFail === y.executionMayFail &&
         x.closeMayFail === y.closeMayFail &&
-        x.ends === y.ends &&
+        (end === null ? otherEnd === null : otherEnd !== null && end === otherEnd) &&
         x.independent === y.independent &&
         x.needsExecutor === y.needsExecutor &&
         x.statedWork === y.statedWork &&
@@ -165,23 +167,22 @@ function sameExternal(program: Program, id: ExternalId, first: ExternalId): bool
 }
 
 export class ExternalForms {
-    private entries: PairIndex;
+    private readonly entries: PairIndex;
 
-    constructor() {
-        this.entries = new PairIndex();
-    }
-
-    offer(this: mut<ExternalForms>, program: Program, id: ExternalId, first: ExternalId): boolean {
-        if (!sameExternal(program, id, first)) {
-            return false;
+    constructor(program: Program, proposed: PairIndex) {
+        let entries = new PairIndex();
+        for (let i: uint32 = 0; i < proposed.count(); i += 1) {
+            const id = new Id<ExternalKey>(proposed.leftAt(i));
+            const first = new Id<ExternalKey>(proposed.valueAt(i));
+            const root = proposed.lookup(first.position, 0);
+            if (proposed.rightAt(i) !== 0 || root === null || root !== first.position) {
+                throw new Error("Missing native operation representative");
+            }
+            if (sameExternal(program, id, first)) {
+                entries.insert(id.position, 0, first.position);
+            }
         }
-        if (!id.same(first) && this.entries.lookup(first.position, 0) !== first.position) {
-            throw new Error("Missing native operation representative");
-        }
-        if (this.entries.insert(id.position, 0, first.position) !== null) {
-            throw new Error("Repeated native operation application");
-        }
-        return true;
+        this.entries = move(entries);
     }
 
     representative(id: ExternalId): ExternalId | null {
@@ -200,7 +201,7 @@ class DefinitionScope {
         this.program = program;
         this.selected = selected;
         this.sources = families(program, selected);
-        this.links = links;
+        this.links = move(links);
     }
 
     argument(subject: Subject, parameter: TypeId): TypeId | null {
@@ -905,6 +906,12 @@ export class Definitions {
     contract(type: TypeId): borrow<StaticContract | null, this> {
         const owner = ownerOf(this.scope.program, type);
         return this.scope.program.rows.contract(owner);
+    }
+
+    receiver(id: InstanceId): TypeId | null {
+        const body = this.scope.selected.body(id.position, new Host());
+        const receiver = body.signature.receiver;
+        return receiver === null ? null : body.binding(receiver).declared;
     }
 
     result(id: InstanceId): TypeId | null {

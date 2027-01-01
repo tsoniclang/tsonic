@@ -359,8 +359,8 @@ function argumentsOf(
         if (bare === null) {
             return internal("native argument", site);
         }
-        const open = bridgeType(tree, forms, id, i, bare);
-        let type = lentType(tree, open, lending, lending.input(i));
+        const applied = bridgeType(tree, forms, id, i, bare);
+        let type = lentType(tree, applied, lending, lending.input(i));
         if (external.rules.input(i).retained) {
             const payload = optionalPayload(program, input.type) ?? input.type;
             type.permanent = program.types.kind(payload).same(kindCallable);
@@ -404,8 +404,6 @@ function argumentsOf(
         let side = new Side(input.type, type, true, !lending.input(i).bound(), null);
         side.executor = external.rules.input(i).executor;
         side.retained = external.rules.input(i).retained;
-        // A by-value native parameter may receive a read loan of a Copy
-        // handle. The source call retains its grant until this call ends.
         const conversion = links.conversion(link, i);
         const copy =
             conversion === "direct" &&

@@ -1,5 +1,7 @@
+import type { ExternalForms } from "@program/targets/definitions";
 /** [lld]
  * Owns: Native class arguments, release plans and bounds at the use.
+ * Offer the open native class operation after checking declared parameter positions, all conversions, and the absence of additional native bounds.
  * Excludes: Rediscovering selection, reachability or effects.
  */
 
@@ -7,7 +9,7 @@ import { design } from "../../design.js";
 import { type mut, type owned, type uint32 } from "@platform/core";
 import { type List } from "@platform/list";
 import type { Program } from "@program/rows/program";
-import type { Providers } from "./links.js";
+import type { Link, Links, Providers } from "./links.js";
 import { Refusal } from "@program/targets/refusal";
 import type { TypeId } from "@types/rows/type-rows";
 import type { Layout } from "../layout/layout.js";
@@ -61,5 +63,16 @@ export function checkArguments(
     structs: OutputStructs,
     bounds: Bounds,
 ): Refusal | null {
+    design();
+}
+
+/** [lld] Supply the uniform native applications to the shared definition planner. */
+export function uniformLinks(
+    program: Program,
+    providers: Providers,
+    links: Links,
+    selected: List<Link | null>,
+    bounds: Bounds,
+): ExternalForms {
     design();
 }

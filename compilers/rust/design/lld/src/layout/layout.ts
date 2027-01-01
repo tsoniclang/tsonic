@@ -16,6 +16,7 @@ import type { Families } from "./definitions.js";
  * Count no environment name for the certified field. Preserve address names.
  * Carry the final groups with the names. Reuse their single calculation of boxes and bitwise copies.
  * Excludes: Inferring source obligations from uses or walking a body.
+ * A read of a nullable variable that retains a binder uses an optional reference to that binder. A fixed variable uses its selected closed representation.
  */
 
 import { design } from "../../design.js";
@@ -222,6 +223,10 @@ export class Layout {
     }
 
     /** [lld] An exact borrowing result has the lifetime of its declared origins. */
+    optionalReference(id: InstanceId): boolean {
+        design();
+    }
+
     wholeResult(id: InstanceId, type: TypeId): boolean {
         design();
     }

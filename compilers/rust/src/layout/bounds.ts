@@ -18,12 +18,27 @@ import type { Selection } from "@program/targets/publication/select";
 import type { Definitions, Representatives } from "@program/targets/definitions";
 import { ClassType, InterfaceType, Variable, type TypeId } from "@types/rows/type-rows";
 
+export function receiverSlot(program: Program, source: Definitions, id: InstanceId, position: uint32): uint32 | null {
+    const receiver = source.receiver(id);
+    if (receiver === null || !is<ClassType>(program.types.at(receiver).shape)) {
+        return null;
+    }
+    const owner = program.types.nominalOwner(receiver);
+    for (let i: uint32 = 0; i < program.types.argumentCount(receiver); i += 1) {
+        const slot = program.types.at(program.types.argument(receiver, i)).shape;
+        if (is<Variable>(slot) && !slot.asked && !slot.declaration.same(owner) && slot.position === position) {
+            return i;
+        }
+    }
+    return null;
+}
+
 export function slotOf(program: Program, source: Definitions, id: InstanceId, shape: Variable): uint32 {
     const owner = program.instance(id).application.owner;
     if (owner !== null) {
         const nominal = program.types.at(owner).shape;
         if (!is<ClassType>(nominal) || !shape.declaration.same(nominal.declaration)) {
-            return arity(program, source, owner) + shape.position;
+            return receiverSlot(program, source, id, shape.position) ?? arity(program, source, owner) + shape.position;
         }
     }
     return shape.position;

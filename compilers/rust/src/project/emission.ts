@@ -17,7 +17,7 @@ import { printType } from "../printer/types.js";
 import { NestedBlocks, Writer } from "../printer/writer.js";
 import { type FieldName, localField } from "../layout/class.js";
 import { callbacks } from "../selection/once.js";
-import { checkArguments } from "../selection/arguments.js";
+import { checkArguments, uniformLinks } from "../selection/arguments.js";
 import { type borrow, is, move, type mut, type owned, type uint32 } from "@platform/core";
 import { type List, appendRow, createList, editRow, popRow, rowAt, rowCount, swapRows } from "@platform/list";
 import { foreign } from "../emit/adapters/foreign.js";
@@ -39,7 +39,7 @@ import {
     unicodeModule,
 } from "../printer/modules/module.js";
 import type { Selection } from "@program/targets/publication/select";
-import { type Providers, resolveLinks, uniformLinks } from "../selection/links.js";
+import { type Providers, resolveLinks } from "../selection/links.js";
 import { type Selected, selectExports } from "../selection/exports.js";
 import { type OutputModule, OutputModules, rootNames } from "../selection/modules.js";
 import type { RustOptions } from "../selection/options.js";

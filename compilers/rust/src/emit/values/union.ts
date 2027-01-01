@@ -7,6 +7,8 @@ import {
     ReboxArm,
     SameArm,
     OwnTextOption,
+    ViewTextOption,
+    CopyOption,
     TextSlice,
 } from "../../tree/choices.js";
 import type { InstanceKey } from "@core/storage/key";
@@ -119,7 +121,17 @@ export function readMember(
 ): ExpressionId {
     const home = page.body.binding(root);
     const whole = frame.wholeBinding(page, root);
-    const place = whole ? frame.tree.loanPlace(value) : value;
+    let place = whole ? frame.tree.loanPlace(value) : value;
+    if (from && read && is<Id<InstanceKey>>(target) && page.layout.optionalReference(target)) {
+        const payload = optionalPayload(page.program, given);
+        if (payload !== null) {
+            if (page.program.types.kind(payload).same(kindString)) {
+                place = frame.expression(new Adapt(value, new ViewTextOption()));
+            } else if (!page.layout.pointer(payload, readPassing)) {
+                place = frame.expression(new Adapt(value, new CopyOption()));
+            }
+        }
+    }
     if (
         page.program.types.kind(type).same(kindUnion) &&
         !page.program.types.kind(home.type).same(kindUnion) &&
@@ -336,6 +348,24 @@ export function wholeArgument(
     const source = new ArmSource(from, supplied, storedView(frame, page, use), false);
     const value = convertUnion(frame, page, source, type, false);
     return frame.expression(new Address(value, false, true));
+}
+
+export function deliverResult(
+    frame: mut<Frame>,
+    page: Source,
+    input: Use,
+    value: ExpressionId,
+    target: TypeId,
+): ExpressionId {
+    const id = page.body.id;
+    if (is<Id<InstanceKey>>(id) && page.layout.optionalReference(id)) {
+        const payload = optionalPayload(page.program, target);
+        if (payload !== null && page.body.expression(input.expression).type.same(payload)) {
+            const reference = wholeArgument(frame, page, input, value, payload);
+            return frame.expression(new Optional(reference));
+        }
+    }
+    return deliverUnion(frame, page, input, value, target);
 }
 
 export function deliverUnion(
@@ -657,7 +687,17 @@ export function resultUnion(
     const to = page.program.types.kind(type).same(kindUnion);
     const target: borrow<Target> = call.target.target;
     const whole = read && is<Id<InstanceKey>>(target) && page.layout.wholeResult(target, given);
-    const place = whole ? frame.tree.loanPlace(value) : value;
+    let place = whole ? frame.tree.loanPlace(value) : value;
+    if (from && read && is<Id<InstanceKey>>(target) && page.layout.optionalReference(target)) {
+        const payload = optionalPayload(page.program, given);
+        if (payload !== null) {
+            if (page.program.types.kind(payload).same(kindString)) {
+                place = frame.expression(new Adapt(value, new ViewTextOption()));
+            } else if (!page.layout.pointer(payload, readPassing)) {
+                place = frame.expression(new Adapt(value, new CopyOption()));
+            }
+        }
+    }
     if (given.same(type) || (!from && !to) || absence(page.program, type)) {
         return place;
     }
