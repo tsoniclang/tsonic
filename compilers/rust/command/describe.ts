@@ -283,7 +283,7 @@ class Sources {
         for (let step: uint32 = 0; step < this.pending.len(); step += 1) {
             const i = this.pending[step];
             this.queue[i].queued = false;
-            const folder: borrow<string> = this.queue[i].folder;
+            const folder = this.queue[i].folder;
             let lib = this.load(reader, i);
             if (!lib.error.isEmpty()) {
                 answer.refuse(lib.code, lib.error);
@@ -375,7 +375,7 @@ class Sources {
             }
         }
         for (let i: uint32 = 0; i < work.len(); i += 1) {
-            const key: borrow<string> = work[i];
+            const key = work[i];
             if (!users.containsKey(key)) {
                 continue;
             }

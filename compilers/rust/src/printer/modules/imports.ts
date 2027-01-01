@@ -358,7 +358,7 @@ class Imports {
                 this.reserved.lookup(row.source) === null &&
                 repeated.lookup(row.source) === null
             ) {
-                const source: borrow<string> = row.source;
+                const source = row.source;
                 this.reserved.intern(source);
                 editRow(this.choices, i).name = source;
             }

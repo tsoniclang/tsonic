@@ -545,13 +545,12 @@ function follow(
         }
         if (!member) {
             const local = spelling(syntax, definitionName(syntax, node));
-            const published: borrow<string> = item.name;
             if (item.place.form.same(itemType)) {
-                if (!syntax.items.nameType(file, published, local)) {
-                    return invalid(row, id, "declaration");
+                if (!syntax.items.nameType(file, start + next, local)) {
+                    return invalid(row, syntax.items.at(start + next).id, "declaration");
                 }
                 head = position;
-            } else if (local !== published) {
+            } else if (local !== item.name) {
                 return invalid(row, id, "declaration");
             }
         }

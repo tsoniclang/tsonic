@@ -311,7 +311,7 @@ export class Coverage {
         }
         const count = form ? this.rows[from].initial.len() : this.rows[from].body.len();
         for (let i: uint32 = 0; i < count; i += 1) {
-            const name: borrow<string> = form ? this.rows[from].initial[i] : this.rows[from].body[i];
+            const name = form ? this.rows[from].initial[i] : this.rows[from].body[i];
             if (!contains(targets, name)) {
                 this.lose(from, name, new Loss(text, text));
             } else if (to !== null && contains(this.rows[to].initial, name)) {

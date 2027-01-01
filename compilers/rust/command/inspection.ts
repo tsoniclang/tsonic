@@ -138,7 +138,7 @@ function before(line: string, mark: string): string {
 }
 
 // The text behind the first equals sign.
-function after(line: string): string {
+function assignmentValue(line: string): string {
     const at = line.find("=");
     return at === null ? "" : line.slice(line.after(at, "=") ?? line.end());
 }
@@ -188,10 +188,10 @@ class Used {
             const words = line.replaceAll("cargo::", "cargo:");
             if (words.startsWith("cargo:rerun-if-changed=")) {
                 named = true;
-                this.below(resolve(folder, after(words)));
+                this.below(resolve(folder, assignmentValue(words)));
             } else if (words.startsWith("cargo:rerun-if-env-changed=")) {
                 named = true;
-                this.names.insert(after(words));
+                this.names.insert(assignmentValue(words));
             }
         }
         if (!named) {
