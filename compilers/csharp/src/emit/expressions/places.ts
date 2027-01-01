@@ -115,10 +115,9 @@ export function inputPlace(frame: mut<Frame>, source: Source, use: Use, type: Ty
         use.mode.read() &&
         is<CopyValue>(use.access) &&
         source.body.place(use) !== null &&
-        !native.scalar &&
-        !native.view &&
-        !native.borrowed &&
-        !(native.storage() && native.copyMethod())
+        native.storage() &&
+        !native.copyMethod() &&
+        !native.view
     ) {
         return frame.hold(value, "", source.body.expression(use.expression).names);
     }

@@ -244,6 +244,10 @@ No pass corrects statements or expressions that are already in the tree. What a 
 | Does a loop become `for (…; …; …)`? | The selected loop says so: its first statement declares one number, its step only assigns that number, each is one statement in C#, and the number is not captured. |
 | Is a conditional home declared? | The local records its first read or write. |
 | Which guards exist? | Shared gives only those that a cleanup of this body tests. |
+| Is an update written in one step? | Yes, when nothing is written for its right side, no old value is saved, the operator is a plain one without wrapping, and neither the sum nor the store has another way out: `rows.At(i) += n`, `this._at++`. C# reaches the place once. Otherwise the place is kept as `ref`, unless it is a chain of struct fields on a local or on `this`. |
+| Does a store into an element need a `ref`? | Only if something is written for the value, or if the store ends the old value. Otherwise it is `rows.At(i) = n`. C# evaluates the place before the value, as the source does. |
+| Does a list call need a local for its list? | Only if the printed call names the list twice and reaching it is work, or if it needs a place and the value has none. Otherwise it names the list: `this._heads.Count()`. |
+| Does an argument need a local? | Only if shared asks for it, or if C# passes a copied place by reference. |
 | A place is read as `ref` and is needed as a loan later | The local keeps the expression of its place. The printer declares the loan under the name of the local when one was taken. |
 
 A function enters the tree when its signature is final. This needs all bodies for two questions. A function that returns a reference can stay a member, and its inputs can be `scoped`, when every returned reference lies in an array. Each body records its returned references; a call counts when the called function has the same property. A member belongs to the file of its struct, and a local function to the file of the function around it.

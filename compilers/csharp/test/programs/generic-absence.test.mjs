@@ -7,11 +7,11 @@ test("an absent read, a present default and a present null stay apart through se
 class Box<T> {
     item: T | null;
     constructor(item: owned<T | null>) { this.item = move(item); }
-    read(): borrow<T, this> | null { return this.item; }
+    read(): borrow<T | null, this> { return this.item; }
 }
 class Pair { a: uint64; b: uint64; c: uint64; constructor() { this.a = 0; this.b = 0; this.c = 0; } }
-function find<K extends Key, V>(map: Map<K, V>, key: K): borrow<V, map> | null { return map.get(key); }
-function again<K extends Key, V>(map: Map<K, V>, key: K): borrow<V, map> | null { return find<K, V>(map, key); }
+function find<K extends Key, V>(map: Map<K, V>, key: K): borrow<V | null, map> { return map.get(key); }
+function again<K extends Key, V>(map: Map<K, V>, key: K): borrow<V | null, map> { return find<K, V>(map, key); }
 function has<T>(box: Box<T>): boolean { const item = box.read(); return item !== null; }
 export function main(): void {
     let counts = new Map<string, int32>();

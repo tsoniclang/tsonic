@@ -172,7 +172,7 @@ C# has two forms for a loan. A `ref` is an address and costs nothing, but .NET a
 Such a function has a body for each physical form that the program uses. `layout/generic/stored.ts` finds the form of a body:
 
 - It starts from two facts of shared for the result and for each declared binding: the loan is stored, or the loan goes to an interface.
-- A caller names the form that it calls. So the forms of the called bodies belong to the form of the caller. Repeat this until no body changes. A call through a policy is left out, because the policy names the function.
+- A caller names the form that it calls. So the forms of the called bodies belong to the form of the caller. Repeat this until no function gets another form. Each round starts at the forms of the round before, so two bodies that differ stay different. The forms are counted for each function: the same number in two functions counts twice. A call through a policy is left out, because the policy names the function.
 - A type argument is never an input. Two applications with the same facts share one body.
 
 The plain form keeps the name of the source. The name of the other one ends in `Loan`. A third form of a caller has the number 2 after it. The two names differ everywhere, because C# prefers a member of a struct to an extension method of the same name.

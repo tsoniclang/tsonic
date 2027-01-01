@@ -857,92 +857,37 @@ function environment(symbols: Symbols, row: Routine, value: Environment): string
 }
 
 function collection(symbols: Symbols, row: Routine, value: CollectionCall, site: string): string {
-    const slot = value.slot;
-    const receiver = slot === null ? symbols.spelling(value.owner) : symbols.slots[slot];
-    let inputs: string[] = [];
+    const op = value.method;
+    const type = row.expressionTypes[value.list];
+    let layout = new Indexed();
+    layout.policy = type.block ? symbols.spelling(symbols.executor.of(type)) : "";
+    layout.clrList = type.listForm === "list";
+    layout.array = type.listForm === "array";
+    layout.span = type.listForm === "read";
+    layout.fixed = !layout.array && !value.view.isEmpty();
+    layout.viewItem = value.view;
+    let args: string[] = [childCode(symbols, row, value.list)];
     for (const input of value.arguments) {
-        inputs.push(operand(symbols, row, input));
+        args.push(operand(symbols, row, input));
     }
-    const form = slot === null ? "" : (symbols.lists.get(slot) ?? "");
-    const op = value.indexed;
-    if (op !== null) {
-        let layout = new Indexed();
-        if (slot !== null) {
-            layout.policy = symbols.policies.get(slot) ?? "";
-        }
-        layout.clrList = form === "list";
-        layout.array = form === "array";
-        layout.span = form === "read";
-        layout.fixed = !layout.array && !value.view.isEmpty();
-        layout.viewItem = value.view;
-        let args: string[] = [receiver];
-        for (const input of inputs) {
-            args.push(input);
-        }
-        if (op.name !== "ReadPart" && op.name !== "Part") {
-            const id = op.clone;
-            if (id !== null) {
-                const name = symbols.method(symbols.body(id));
-                const caller = symbols.takesExecutor(id);
-                const member = symbols.members.contains(symbols.body(id));
-                const stored = symbols.storedReceivers.contains(symbols.body(id));
-                if (member || caller || stored) {
-                    const prefix = caller ? "" : "static ";
-                    const target = member ? "seed." + name : symbols.applied(id);
-                    const input = stored ? symbols.support("Loan") + ".Snapshot(seed)" : "in seed";
-                    const args = symbols.passed(id, member ? "" : input);
-                    layout.clone = `${prefix}(in ${value.cloneInput} seed) => ${target}(${args})`;
-                } else {
-                    layout.clone = symbols.applied(id);
-                }
-            }
-            return listAction(symbols, op, layout, args, site);
-        }
+    if (op.name === "ReadPart" || op.name === "Part") {
         return sliceAction(op, layout, args, site);
     }
-    if (
-        slot !== null &&
-        (value.method === "EndRange" ||
-            value.method === "DiscardAt" ||
-            value.method === "DiscardLast" ||
-            value.method === "ResizeOwned")
-    ) {
-        const policy = symbols.policies.get(slot);
-        if (policy !== null) {
-            inputs.push(policy);
-        }
+    layout.clone = op.clone === null ? "" : cloneFunction(symbols, op.clone);
+    return listAction(symbols, op, layout, args, site);
+}
+
+function cloneFunction(symbols: Symbols, id: uint32): string {
+    const method = symbols.body(id);
+    const caller = symbols.takesExecutor(id);
+    const member = symbols.members.contains(method);
+    const stored = symbols.storedReceivers.contains(method);
+    if (!member && !caller && !stored) {
+        return symbols.applied(id);
     }
-    if (!site.isEmpty()) {
-        inputs.push(value.method === "DiscardAt" ? "site: " + site : site);
-    }
-    if (value.method === "Items") {
-        return `[${inputs.join(", ")}]`;
-    }
-    if (!form.isEmpty() && value.method === "Count") {
-        return `(uint)${receiver}.${form === "list" ? "Count" : "Length"}`;
-    }
-    if (form === "list") {
-        const ops = symbols.support("ListOps");
-        if (value.method === "DiscardLast") {
-            return `${ops}.DiscardLast(${receiver})`;
-        }
-        const name = value.method === "DiscardAt" ? "Remove" : value.method;
-        return `${ops}.${name}(${receiver}, ${inputs.join(", ")})`;
-    }
-    if (form === "array" && (value.method === "Part" || value.method === "Window")) {
-        const part = `new Slice<${value.view}>(${receiver}, (uint)${receiver}.Length)`;
-        return inputs.len() === 0 ? part : `${part}.${value.method}(${inputs.join(", ")})`;
-    }
-    if (value.method === "Range") {
-        inputs[0] = "ref " + inputs[0];
-    }
-    if (!value.view.isEmpty()) {
-        return `${receiver}.${value.view}().${value.method}(${inputs.join(", ")})`;
-    }
-    if (value.method === "Window") {
-        return `${receiver}.Part().Window(${inputs.join(", ")})`;
-    }
-    return `${receiver}.${value.method}(${inputs.join(", ")})`;
+    const input = stored ? symbols.support("Loan") + ".Snapshot(seed)" : "in seed";
+    const target = member ? "seed." + symbols.method(method) : symbols.applied(id);
+    return `${caller ? "" : "static "}(in seed) => ${target}(${symbols.passed(id, member ? "" : input)})`;
 }
 
 function viewBinding(symbols: Symbols, value: View): string {

@@ -16,7 +16,7 @@ export function requireLocation(frame: mut<Frame>, source: Source, use: Use): vo
 }
 
 /** [lld] Deliver an observed argument to the selected formal. For an unsaved read between two sums, form the descriptor from the original tagged operand before any change of arm set. Supply the whole descriptor to a sum, project a single member for its own type, and materialize an independent read only where required. Omit the extra snapshot of an unsaved copied place for a read with Use.sourceUnchanged. Preserve any prior save, conversion and cleanup. */
-/** [lld] For a read-only formal pass the observed value directly when sourceUnchanged is supplied, including a constant or plain field. Otherwise, to substitute an alias require an immediately preceding synthetic declaration and exclude explicit copies, selectors, conversions, captures, backing, escaping loans and duties. */
+/** [lld] For a read-only formal pass the observed value directly when sourceUnchanged is supplied, including a constant or plain field. Otherwise, to substitute an alias require an immediately preceding synthetic declaration and exclude explicit copies, selectors, conversions, captures, backing, escaping loans and duties. A copied place gets a local only when its type is passed by reference. A number, a string, an object or a small struct is already copied by the call. */
 export function inputPlace(frame: mut<Frame>, source: Source, use: Use, type: TypeId, value: uint32): uint32 {
     design();
 }

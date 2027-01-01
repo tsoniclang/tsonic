@@ -320,15 +320,13 @@ export class Widening {
     }
 }
 
+/** [lld] An operation on a list. The list is an expression, so a field is named where it is used. A writer keeps a local only when the printed operation names the list twice and reaching it is work, or when a change or a view needs a place and the value has none. */
 export class CollectionCall {
-    indexed: IndexedMethod | null;
-    cloneInput: string;
+    readonly method: IndexedMethod;
+    readonly list: uint32;
     view: string;
-    readonly slot: uint32 | null;
-    readonly owner: string;
-    readonly method: string;
     arguments: Operand[];
-    constructor(slot: uint32 | null, owner: string, method: string) {
+    constructor(method: IndexedMethod, list: uint32) {
         design();
     }
 }

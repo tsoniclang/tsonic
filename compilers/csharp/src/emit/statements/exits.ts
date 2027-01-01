@@ -157,7 +157,7 @@ function resultBinding(event: Event, mode: string): BindingRef | null {
 }
 
 function holdResult(frame: mut<Frame>, local: uint32 | null, value: uint32, mode: string): uint32 {
-    return local === null ? frame.hold(value, mode, frame.names) : frame.declare(local, value);
+    return local === null ? frame.once(value, mode, frame.names) : frame.declare(local, value);
 }
 
 export function loopExit(frame: mut<Frame>, source: Source, loop: StatementRef, breaking: boolean): void {

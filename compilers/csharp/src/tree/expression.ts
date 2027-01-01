@@ -397,20 +397,14 @@ export class Widening {
 }
 
 export class CollectionCall {
-    indexed: IndexedMethod | null;
-    cloneInput: string;
+    readonly method: IndexedMethod;
+    readonly list: uint32;
     view: string;
-    readonly slot: uint32 | null;
-    readonly owner: string;
-    readonly method: string;
     arguments: Operand[];
-    constructor(slot: uint32 | null, owner: string, method: string) {
-        this.indexed = null;
-        this.cloneInput = "";
-        this.view = "";
-        this.slot = slot;
-        this.owner = owner;
+    constructor(method: IndexedMethod, list: uint32) {
         this.method = method;
+        this.list = list;
+        this.view = "";
         this.arguments = [];
     }
 }

@@ -183,7 +183,7 @@ function plainDivisor(frame: Frame, row: NumericOperation, right: uint32): boole
     return bits.word3 !== 0 && bits.word3 !== 255 && bits.word3 !== 65535 && bits.word3 !== 4294967295;
 }
 
-function arithmetic(row: NumericOperation): string | null {
+export function arithmetic(row: NumericOperation): string | null {
     const op = row.operator;
     if (op.same(opAdd)) {
         return "+";

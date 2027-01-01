@@ -205,3 +205,25 @@ export async function main(): Task<void> {
 }`);
     assert.equal(structs(code, "Waiting"), 1);
 });
+
+test("a body that stores a loan gives its callers a second form through every call between them", () => {
+    const code = run(`class Box<T> { item: T; constructor(item: owned<T>) { this.item = move(item); } }
+class Holder { at: borrow<int32, at>; constructor(at: int32) { this.at = at; } }
+function leaf<T>(box: Box<T>): borrow<T, box> { return box.item; }
+function measure<T>(box: Box<T>, n: int32): int32 { return seen(leaf(box)) + n; }
+function outer<T>(box: Box<T>, n: int32): int32 { return measure(box, n) + 1; }
+function last<T>(box: Box<T>, n: int32): int32 { return outer(box, n) * 2; }
+function seen<T>(item: T): int32 { return 1; }
+export function main(): void {
+    const number = new Box<int32>(7);
+    const text = new Box<string>("x");
+    const holder = new Holder(leaf(number));
+    if (holder.at !== 7 || leaf(text) !== "x") throw new Error("leaf");
+    if (last(number, 1) !== 6 || last(text, 2) !== 8) throw new Error("last");
+}`);
+    for (const name of ["Leaf", "Measure", "Outer", "Last"]) {
+        assert.equal([...code.matchAll(new RegExp(`static [^(]* ${name}(?:Loan)?<`, "g"))].length, 2, name);
+    }
+    assert.equal([...code.matchAll(/static [^(]* Seen(?:Loan)?</g)].length, 1);
+    assert.doesNotMatch(code, /new Cell<int>\(LeafLoan/);
+});

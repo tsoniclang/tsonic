@@ -73,13 +73,21 @@ import { intervals, openInterval, suffix, closePhysical } from "../cleanup/order
 import { eventAt, decisionAt, nativeAt } from "../frame/events.js";
 import { writeFallthrough, leaving, loopExit, openReader, closeReader } from "./exits.js";
 import { writeUse, writeStoredLoan, writeUnionLoan, writeInto, writeExpression } from "../expressions/expression.js";
-import { operation } from "../values/number.js";
 import { type ExpressionKind, FunctionValue } from "@core/bodies/expressions";
 import { retainedLoan } from "../../layout/loan.js";
 import { growing } from "../values/growth.js";
-import { bindParts, oldValue, storePlace, replace as replaceValue } from "./stores.js";
+import {
+    bindParts,
+    keptPlace,
+    oldValue,
+    readsElement,
+    storePlace,
+    uneventful,
+    writeUpdate,
+    replace as replaceValue,
+} from "./stores.js";
 import type { Fault } from "@types/domains/operators";
-import { checkBound, protectedValue, finishValue } from "../expressions/calls.js";
+import { checkBound } from "../expressions/calls.js";
 import { deliverValue, presence, unionRead } from "../values/union.js";
 import { writtenOf } from "../types/declared.js";
 import { sliceOf, extentOf, enumerate } from "../values/array.js";
@@ -386,8 +394,10 @@ export function writePatternCheck(frame: mut<Frame>, source: Source, id: Stateme
 }
 
 export function writeStore(frame: mut<Frame>, source: Source, id: StatementRef, node: Store<Use>): void {
-    const target = storePlace(frame, source, node.place, node.previous !== null || node.condition !== null);
     const previous = node.previous;
+    const reached = storePlace(frame, source, node.place);
+    const condition = node.condition;
+    let target = previous === null && condition === null ? reached : keptPlace(frame, source, node.place, reached);
     if (previous !== null) {
         const slot = frame.homes.local(previous.saved);
         const view = frame.routine.variables[slot].type.keyword === "global::Tsonic.Runtime.UnionLoan";
@@ -395,7 +405,6 @@ export function writeStore(frame: mut<Frame>, source: Source, id: StatementRef, 
         frame.emit(new NativeDeclare(slot, saved, false));
         completeAt(frame, source, previous.old);
     }
-    const condition = node.condition;
     const block = frame.routine.child();
     if (condition !== null) {
         completeAt(frame, source, condition.old);
@@ -411,6 +420,8 @@ export function writeStore(frame: mut<Frame>, source: Source, id: StatementRef, 
         frame.routine.enter(block);
     }
     const native = frame.routine.expressionTypes[target];
+    const prefix = frame.routine.child();
+    frame.routine.enter(prefix);
     const outer = frame.growing;
     frame.growing = growing(source, id, node);
     const value = native.address
@@ -419,6 +430,14 @@ export function writeStore(frame: mut<Frame>, source: Source, id: StatementRef, 
           ? writeUnionLoan(frame, source, node.value)
           : writeInto(frame, source, node.value, source.body.expression(node.place.expression).type, native);
     frame.growing = outer;
+    frame.routine.leave();
+    const work = frame.routine.blocks[prefix].nodes.len() !== 0;
+    if (previous === null && condition === null && readsElement(frame, reached)) {
+        target = work || !uneventful(source, node.replace) ? keptPlace(frame, source, node.place, reached) : reached;
+    }
+    if (work) {
+        frame.routine.appendPrefix(prefix);
+    }
     if (eventAt(source.body, node.replace).reachable) {
         replaceValue(frame, source, node, target, value);
     } else {
@@ -428,38 +447,6 @@ export function writeStore(frame: mut<Frame>, source: Source, id: StatementRef, 
         frame.routine.leave();
         completeAt(frame, source, condition.decision);
     }
-}
-
-export function writeUpdate(frame: mut<Frame>, source: Source, id: StatementRef, node: Update<Use>): void {
-    const target = storePlace(frame, source, node.place, true);
-    const previous = frame.type;
-    const read = oldValue(frame, source, node.place, target);
-    frame.type = frame.routine.expressionTypes[read];
-    const saved = node.saved;
-    let left = read;
-    if (saved !== null) {
-        const home = frame.homes.local(saved);
-        frame.emit(new NativeDeclare(home, read, false));
-        left = frame.add(new Reference(home));
-    }
-    const prefix = frame.routine.child();
-    frame.routine.enter(prefix);
-    completeAt(frame, source, node.old);
-    const right = writeUse(frame, source, node.right);
-    frame.routine.leave();
-    if (frame.routine.blocks[prefix].nodes.len() !== 0) {
-        frame.routine.appendPrefix(prefix);
-    }
-    if (!eventAt(source.body, node.right.observe).reachable) {
-        finishNever(frame, right);
-        frame.type = previous;
-        return;
-    }
-    const value = operation(frame, node.operation, left, right);
-    const checked = protectedValue(frame, source, eventAt(source.body, node.compute), value, "");
-    const result = finishValue(frame, source, node.compute, checked, "");
-    replaceValue(frame, source, node, target, result);
-    frame.type = previous;
 }
 
 export function writeSplit(frame: mut<Frame>, source: Source, id: StatementRef, node: Split<Use>): void {

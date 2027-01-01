@@ -181,6 +181,11 @@ export class Frame {
         design();
     }
 
+    /** [lld] For a value that the written code reads more than once. A plain local, neither captured nor a reference, already is such a value and is returned as it is. Whether its content has to be saved first is decided by Use.save alone. Any other value is held. */
+    once(this: mut<Frame>, value: uint32, mode: string, names: Suggestion | null): uint32 {
+        design();
+    }
+
     /** [lld] Consume the whole frame and extract its routine, or return the first capability refusal. Require emission.check before accepting the body. */
     finish(this: owned<Frame>, layout: mut<Layout>, program: Program): Routine | Refusal {
         design();

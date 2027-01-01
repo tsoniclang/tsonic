@@ -233,6 +233,26 @@ export class Frame {
         return this.hold(value, "", this.names);
     }
 
+    // For a value that the written code reads more than once. A plain local already is such a value.
+    once(this: mut<Frame>, value: uint32, mode: string, names: Suggestion | null): uint32 {
+        return mode.isEmpty() && this.plainLocal(value) ? value : this.hold(value, mode, names);
+    }
+
+    private plainLocal(value: uint32): boolean {
+        const expression: borrow<Expression> = this.routine.expressions[value];
+        if (!is<Reference>(expression) || !expression.plainLocal()) {
+            return false;
+        }
+        const local = this.routine.variables[expression.slot];
+        return (
+            local.mode.isEmpty() &&
+            local.backing.isEmpty() &&
+            !local.captured &&
+            !local.type.cell &&
+            !local.type.address
+        );
+    }
+
     // Another local for the binding of a returned value, used until the caller restores the first one.
     departureLocal(this: mut<Frame>, binding: BindingRef): uint32 {
         const type = this.routine.variables[this.homes.local(binding)].type;

@@ -62,11 +62,6 @@ export function writeStore(frame: mut<Frame>, source: Source, id: StatementRef, 
     design();
 }
 
-/** [lld] Observe old before right. Compute in the selected width and retain the old occupant until replacement. When the right observation cannot be reached, emit its stopping operation and omit the computation, replacement and installation. Protect the arithmetic at Update.compute, keep its result through the normal completion and only then evaluate the replacement transfer. Use the same prepared place for old and install. A field on a native value local needs no ref temporary. A required snapshot of the old value remains independent of the place. Use left operand evaluation for an ordinary local numeric snapshot only if nothing is emitted before the right operand and the snapshot is private to the update. */
-export function writeUpdate(frame: mut<Frame>, source: Source, id: StatementRef, node: Update<Use>): void {
-    design();
-}
-
 /** [lld] Check the evaluated boundary once and bind the two views over the same backing with their specified rights. The two windows use their evaluated range representation. In particular a managed window keeps its backing when stored in another object. */
 export function writeSplit(frame: mut<Frame>, source: Source, id: StatementRef, node: Split<Use>): void {
     design();

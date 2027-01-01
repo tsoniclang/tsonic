@@ -499,7 +499,7 @@ export function nextOfCursor(
     cursor: uint32,
 ): void {
     const advance = request(frame, source, loop, cursor);
-    const result = frame.keep(advance);
+    const result = frame.once(advance, "", frame.names);
     const empty = presence(frame, result, false);
     const stop = frame.routine.child();
     frame.routine.enter(stop);

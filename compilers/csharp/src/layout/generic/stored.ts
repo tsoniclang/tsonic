@@ -23,26 +23,26 @@ export class StoredForms {
         const count = program.instances();
         this.forms = zeros(count);
         this.numbers = new PairIndex();
-        let own = zeros(count);
         for (let i: uint32 = 0; i < count; i += 1) {
             if (selected.facts.index.body(i)) {
-                own.replace(i, this.signature(selected, i));
+                const own = this.signature(selected, i);
+                this.forms.replace(i, own);
             }
         }
         let known: uint32 = 0;
-        let found = this.distinct(own);
-        this.forms = copied(own);
-        // A caller names the form that it calls, so it has the forms of its callees too.
+        let found = this.separated(program, selected);
+        // A caller names the form that it calls, so it has the forms of its callees too. Each round starts at the forms of
+        // the one before it. Two bodies of one function that differ stay different, so the same count is the same division.
         while (found !== known) {
             known = found;
-            let next = copied(own);
+            let next = zeros(count);
             for (let i: uint32 = 0; i < count; i += 1) {
                 if (selected.facts.index.body(i)) {
-                    next.replace(i, this.calls(program, selected, definitions, i, own.at(i)));
+                    next.replace(i, this.calls(program, selected, definitions, i));
                 }
             }
-            found = this.distinct(next);
             this.forms = move(next);
+            found = this.separated(program, selected);
         }
     }
 
@@ -50,12 +50,16 @@ export class StoredForms {
         return this.forms.at(number);
     }
 
-    private distinct(forms: Uint32Vector): uint32 {
-        let seen = new Set<uint32>();
-        for (let i: uint32 = 0; i < forms.count(); i += 1) {
-            seen.insert(forms.at(i));
+    // The physical forms of every function together. The same number in two functions counts twice.
+    private separated(program: Program, selected: Selection): uint32 {
+        let seen = new PairIndex();
+        for (let i: uint32 = 0; i < this.forms.count(); i += 1) {
+            if (selected.facts.index.body(i)) {
+                const origin = program.instance(new Id<InstanceKey>(i)).origin;
+                seen.insert(origin.node.position, this.forms.at(i), 0);
+            }
         }
-        return seen.len();
+        return seen.count();
     }
 
     // The same number for the same value at the same position behind the same start.
@@ -90,8 +94,8 @@ export class StoredForms {
         selected: Selection,
         definitions: Definitions,
         number: uint32,
-        start: uint32,
     ): uint32 {
+        const start = this.forms.at(number);
         const id = new Id<InstanceKey>(number);
         if (routineSubject(program, selected, id).count === 0) {
             return start;
@@ -113,12 +117,4 @@ export class StoredForms {
         }
         return form;
     }
-}
-
-function copied(source: Uint32Vector): Uint32Vector {
-    let result = zeros(source.count());
-    for (let i: uint32 = 0; i < source.count(); i += 1) {
-        result.replace(i, source.at(i));
-    }
-    return move(result);
 }

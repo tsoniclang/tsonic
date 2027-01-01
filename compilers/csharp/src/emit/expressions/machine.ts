@@ -8,7 +8,10 @@ import type { Location, Use, Event } from "@program/targets/control/events";
 import type { Invocation, Target } from "@program/targets/control/bodies";
 import { MachineTarget, ListAction, SliceAction, projection } from "@core/operations/machine";
 import {
+    CheckedElement,
     type Expression,
+    FieldAccess,
+    Syntax,
     Reference,
     OptionalElement,
     CollectionCall,
@@ -48,6 +51,18 @@ function listPlace(frame: mut<Frame>, source: Source, call: Call<Use, Invocation
     return reference.slot;
 }
 
+// The call can name the list itself. A list that is read twice needs a place without work, a change or a view needs a place.
+function reachable(frame: Frame, list: uint32, repeated: boolean, place: boolean): boolean {
+    const receiver: borrow<Expression> = frame.routine.expressions[list];
+    if (is<Reference>(receiver)) {
+        return true;
+    }
+    if (is<FieldAccess>(receiver)) {
+        return !repeated || reachable(frame, receiver.receiver, true, true);
+    }
+    return !repeated && (!place || is<CheckedElement>(receiver) || (is<Syntax>(receiver) && receiver.projection));
+}
+
 export function emitMachine(
     frame: mut<Frame>,
     source: Source,
@@ -61,9 +76,9 @@ export function emitMachine(
     }
     const op = target.operation;
     if (is<ListAction | SliceAction>(op)) {
-        const home = listPlace(frame, source, call, values[0]);
         const action = indexedMethod(op);
         if (action.name === "Pop") {
+            const home = listPlace(frame, source, call, values[0]);
             const element = source.program.types.argument(target.type, 0);
             let item = new OptionalElement(home, null, frame.type, armTag(source.program, element));
             if (tagged(source.program, element)) {
@@ -73,16 +88,26 @@ export function emitMachine(
             }
             return frame.add(move(item));
         }
-        let methodCall = new CollectionCall(home, "", "");
-        methodCall.indexed = action;
-        const list = frame.routine.variables[home].type;
+        const slice = is<SliceAction>(op);
+        const repeated =
+            action.name === "Reserve" || (slice && frame.routine.expressionTypes[values[0]].listForm === "array");
+        let receiver = values[0];
+        if (!reachable(frame, receiver, repeated, slice || rowAt(call.inputs, 0).mode.mutable())) {
+            const home = listPlace(frame, source, call, receiver);
+            const outer = frame.type;
+            frame.type = frame.routine.variables[home].type;
+            receiver = frame.add(new Reference(home));
+            frame.type = outer;
+        }
+        let methodCall = new CollectionCall(action, receiver);
+        const list = frame.routine.expressionTypes[values[0]];
         if (list.listForm === "array" || !list.inlineStorage.isEmpty()) {
             methodCall.view = list.viewItem;
         }
         for (let i: uint32 = 1; i < values.len(); i += 1) {
             methodCall.arguments.push(new Child(values[i]));
         }
-        if (is<SliceAction>(op) && (!list.inlineStorage.isEmpty() || list.stackOnly)) {
+        if (slice && (!list.inlineStorage.isEmpty() || list.stackOnly)) {
             const outer = frame.type;
             frame.type = spanType(list, action.name === "Part");
             const result = frame.add(move(methodCall));

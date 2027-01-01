@@ -3,19 +3,7 @@ import type { Type } from "../tree/type.js";
 import type { Expression } from "../tree/expression.js";
 import { withCaller } from "./runtime/executor.js";
 import { ReadyTask, AsyncTask } from "../tree/routine.js";
-import {
-    Aggregate,
-    DefaultValue,
-    Syntax,
-    Reference,
-    Literal,
-    FieldAccess,
-    Binary,
-    Child,
-    Invoke,
-    Cast,
-    type Operand,
-} from "../tree/expression.js";
+import { Aggregate, DefaultValue, Syntax, Reference, Literal, FieldAccess, Invoke, Cast } from "../tree/expression.js";
 import { typeName } from "./types.js";
 import { referenceCode } from "./loan.js";
 import { construction, childCode, directCode, declarationCode, initialAddress, invocation, lineValue } from "./code.js";
@@ -322,61 +310,21 @@ function component(symbols: Symbols, row: Routine, value: Statement, indent: str
         if (type.cell && type.address && is<FieldAccess>(target)) {
             return `${left} = (${symbols.support("Cell")}<${symbols.spelling(type.keyword)}>)(${right}).Source`;
         }
-        if (value.operator === "=" && is<Reference>(target) && target.plainLocal()) {
-            const change = update(symbols, row, target.slot, left, value.value);
-            if (!change.isEmpty()) {
-                return change;
-            }
+        if ((value.operator === "+=" || value.operator === "-=") && one(type.keyword, row.expressions[value.value])) {
+            return left + (value.operator === "+=" ? "++" : "--");
         }
         return assignment(left, value.operator, right, indent);
     }
     throw new Error("Invalid C# statement component");
 }
 
-function update(symbols: Symbols, row: Routine, slot: uint32, name: string, index: uint32): string {
-    const binary: borrow<Expression> = row.expressions[index];
-    if (!is<Binary>(binary) || binary.modular || binary.text || binary.pointerIdentity || slot >= row.variables.len()) {
-        return "";
-    }
-    const cast = binary.cast;
-    const lhs: borrow<Operand> = binary.left;
-    const rhs: borrow<Operand> = binary.right;
-    if (cast === null || !is<Child>(lhs) || !is<Child>(rhs)) {
-        return "";
-    }
-    const local = row.variables[slot];
-    const keyword = local.type.keyword;
+function one(keyword: string, value: Expression): boolean {
     const integer = keyword === "int" || keyword === "uint" || keyword === "long" || keyword === "ulong";
-    if (
-        (!integer && keyword !== "double" && keyword !== "float") ||
-        cast.keyword !== keyword ||
-        !local.backing.isEmpty() ||
-        local.type.address ||
-        local.captured ||
-        !local.mode.isEmpty()
-    ) {
-        return "";
-    }
-    const source: borrow<Expression> = row.expressions[lhs.index];
-    const sign = binary.operator;
-    if (
-        !is<Reference>(source) ||
-        !source.plainLocal() ||
-        source.slot !== slot ||
-        (sign !== "+" && sign !== "-" && sign !== "*" && sign !== "&" && sign !== "|" && sign !== "^")
-    ) {
-        return "";
-    }
-    const other: borrow<Expression> = row.expressions[rhs.index];
-    if (
+    return (
         integer &&
-        (sign === "+" || sign === "-") &&
-        is<Literal>(other) &&
-        other.type.keyword === keyword &&
-        other.bits.word2 === 0 &&
-        other.bits.word3 === 1
-    ) {
-        return name + sign + sign;
-    }
-    return name + " " + sign + "= " + directCode(symbols, row, rhs.index);
+        is<Literal>(value) &&
+        value.type.keyword === keyword &&
+        value.bits.word2 === 0 &&
+        value.bits.word3 === 1
+    );
 }

@@ -53,7 +53,7 @@ export function optionalLoan(type: Type): Type {
     design();
 }
 
-/** [lld] Select the existing carrier for a view, interface or read union. Return a read of a native nullable by value, including a default or a lifted payload. For a byref transported as a descriptor, return Loan<T> by value. Otherwise return ref or ref readonly for a byref. A native loan already uses a descriptor. */
+/** [lld] Select the existing carrier for a view, interface or read union. Return a read of a native nullable by value, including a default or a lifted payload. Return a number by value too, except where an application gives it to a type parameter and the one body stores the loan: that body returns Loan<T>. For a byref transported as a descriptor, return Loan<T> by value. Otherwise return ref or ref readonly for a byref. A native loan already uses a descriptor. */
 export function resultType(type: Type, read: boolean, ownedResult: boolean, descriptor: boolean): Type {
     design();
 }

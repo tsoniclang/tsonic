@@ -190,11 +190,7 @@ export function writeExpression(frame: mut<Frame>, source: Source, id: Expressio
     }
     if (is<Read | Projection<Use>>(node)) {
         const acquire = node.acquire;
-        if (
-            writable &&
-            is<CheckedElement>(frame.routine.expressions[value]) &&
-            (acquire !== null || frame.returnPlace === null || frame.returnPlace !== id.position)
-        ) {
+        if (writable && acquire !== null && is<CheckedElement>(frame.routine.expressions[value])) {
             value = frame.hold(value, "ref ", frame.names);
         }
         if (acquire !== null) {
@@ -910,7 +906,7 @@ export function writeCoalesce(frame: mut<Frame>, source: Source, id: ExpressionR
     }
     const outputType = frame.type;
     frame.type = frame.routine.expressionTypes[first];
-    const held = left.save === null ? frame.hold(first, "", source.body.expression(left.expression).names) : first;
+    const held = left.save === null ? frame.once(first, "", source.body.expression(left.expression).names) : first;
     frame.type = outputType;
     const condition = presence(frame, held, false);
     const empty = frame.routine.child();

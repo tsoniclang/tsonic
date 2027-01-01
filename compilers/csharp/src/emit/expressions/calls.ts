@@ -123,7 +123,9 @@ export function invoke(
     }
     if (
         formal !== null &&
-        (narrow !== null || (optionalForm(formal) && is<Id<InstanceKey> | Id<ExternalKey>>(target)))
+        (narrow !== null ||
+            (formal.argument && formal.scalar && is<Id<InstanceKey>>(target)) ||
+            (optionalForm(formal) && is<Id<InstanceKey> | Id<ExternalKey>>(target)))
     ) {
         frame.type = formal;
     }
@@ -850,7 +852,7 @@ export function presentLeft(
     let value = first;
     if (acquire !== null) {
         if (node.left.save === null) {
-            value = frame.hold(first, reference, source.body.expression(node.left.expression).names);
+            value = frame.once(first, reference, source.body.expression(node.left.expression).names);
         }
         completeAt(frame, source, acquire);
     }

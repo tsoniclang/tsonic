@@ -277,7 +277,9 @@ export function resultType(type: Type, read: boolean, ownedResult: boolean, desc
     let result = type;
     result.writableView = type.view && !read;
     result.borrowed = read && bindingLoan(type);
-    result.address = !(read && (type.scalar || type.nullable())) && !result.borrowed && !type.view && !ownedResult;
+    // The one body returns a number behind its type parameter as the loan that it stored.
+    const number = type.scalar && !(type.argument && descriptor);
+    result.address = !(read && (number || type.nullable())) && !result.borrowed && !type.view && !ownedResult;
     if (result.address && !descriptor) {
         result.refReturn = read && !type.interior ? "ref readonly " : "ref ";
     }
