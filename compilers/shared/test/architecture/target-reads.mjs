@@ -284,6 +284,7 @@ allow("program/types/public-names", "TypeNames");
 allow("program/targets/refusal", "unsupported siteOf Refusal SourceSite");
 allow("program/targets/releasing", "Releasing");
 allow("program/targets/definitions", "Definitions Representatives Formal ExternalForms");
+allow("program/targets/family-loans", "applicationLoan");
 allow("program/targets/families", "SharedShape ShapeParameter");
 allow("program/targets/parameters/subject", "Subject routineSubject classSubject");
 allow("program/targets/parameters/dependence", "Dependence Needs instanceTarget");
@@ -326,11 +327,11 @@ const fieldTypes = new Map([
 
 const fields = new Map([
     ["ArmPath", words("type")],
-    ["program/targets/control/bodies.Result", words("type mode origins storedLoan interfaceLoan")],
+    ["program/targets/control/bodies.Result", words("type mode origins")],
     [
         "program/targets/control/bodies.Storage",
         words(`addressRequired replacesInput sharedCell captured conditional partial
-        movesOutOfCapture storedLoan interfaceLoan suspended escapes directCallOnly readOnlyInput support list requiresBacking`),
+        movesOutOfCapture suspended escapes directCallOnly readOnlyInput support list requiresBacking`),
     ],
     ["ValueRole", words("names")],
     ["Suggestion", words("count authored words")],
