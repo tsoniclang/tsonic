@@ -25,6 +25,9 @@ export function appendScalar(output: mut<TextPieces>, scalar: uint32): void {
     output.text.Append(text);
 }
 
-export function finishText(output: TextPieces): string {
-    return output.text.ToString();
+// Hands over the text. The builder is empty afterwards.
+export function finishText(output: mut<TextPieces>): string {
+    const text = output.text.ToString();
+    output.text.Clear();
+    return text;
 }

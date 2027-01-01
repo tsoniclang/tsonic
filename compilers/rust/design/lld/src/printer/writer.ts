@@ -113,7 +113,11 @@ export class Writer {
         design();
     }
 
-    finish(): string {
+    release(this: owned<Writer>): Parts {
+        design();
+    }
+
+    finish(this: mut<Writer>): string {
         design();
     }
 }

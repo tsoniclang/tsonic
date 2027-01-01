@@ -1,4 +1,4 @@
-import { Builder } from "./builder";
+import { joined } from "./whole";
 
 export function joinBytes(parts: Slice<uint8[]>): uint8[] {
     let total: uint32 = 0;
@@ -19,14 +19,5 @@ export function joinBytes(parts: Slice<uint8[]>): uint8[] {
 }
 
 export function join(this: Slice<string>, separator: string): string {
-    let result = new Builder();
-    let first = true;
-    for (const part of this) {
-        if (!first) {
-            result.add(separator);
-        }
-        result.add(part);
-        first = false;
-    }
-    return move(result).finish();
+    return joined(this, separator);
 }

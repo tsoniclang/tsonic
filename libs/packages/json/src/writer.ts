@@ -1,5 +1,5 @@
 import { end as textEnd, join, start } from "common:text";
-import { depthMessage, maxDepth } from "./path";
+import { appendEscaped, depthMessage, maxDepth } from "./path";
 import { locate } from "./scan";
 import { Sink } from "./sink";
 import { plainEnd } from "./token";
@@ -38,7 +38,7 @@ export class Writer {
             this.out.add(s);
             this.out.add('"');
         } else {
-            this.out.escaped(s);
+            appendEscaped(this.out, s);
         }
     }
 

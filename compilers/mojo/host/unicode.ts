@@ -23,6 +23,7 @@ export function appendScalar(output: mut<TextPieces>, scalar: uint32): void {
     output.text += text;
 }
 
-export function finishText(output: TextPieces): string {
-    return output.text;
+// Hands over the text. The builder is empty afterwards.
+export function finishText(output: mut<TextPieces>): string {
+    return replace(output.text, "");
 }

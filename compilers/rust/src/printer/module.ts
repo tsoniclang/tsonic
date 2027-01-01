@@ -425,8 +425,8 @@ export class Draft {
         this.authored = createList<Authored>();
     }
 
-    finish(this: owned<Draft>, tail: Parts | null): RustFile {
-        const output = this.body.render(this.prefix, this.header, tail);
+    finish(this: owned<Draft>, tail: owned<Parts | null>): RustFile {
+        const output = this.body.render(this.prefix, this.header, move(tail));
         if (output.lines !== 0) {
             for (let i: uint32 = 0; i < rowCount(this.authored); i += 1) {
                 const row = rowAt(this.authored, i);
@@ -479,7 +479,7 @@ export function definitions(
         }
         out.line();
     }
-    return move(draft).finish(out.parts);
+    return move(draft).finish(move(out).release());
 }
 
 export function printModule(tree: Tree, publicTypes: Tree | null, path: string, prefix: string, root: Tree): Draft {

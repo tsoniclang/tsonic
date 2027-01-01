@@ -1,7 +1,7 @@
-import { appendEscaped } from "./path";
+import type { Output } from "./output";
 
 // The written text. It grows by many small parts.
-export class Sink {
+export class Sink implements Output {
     text: string;
 
     constructor() {
@@ -10,10 +10,6 @@ export class Sink {
 
     add(this: mut<Sink>, part: string): void {
         this.text += part;
-    }
-
-    escaped(this: mut<Sink>, s: string): void {
-        appendEscaped(this.text, s);
     }
 
     content(): string {

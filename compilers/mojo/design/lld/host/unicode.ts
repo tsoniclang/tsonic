@@ -20,6 +20,7 @@ export function appendScalar(output: mut<TextPieces>, scalar: uint32): void {
     design();
 }
 
-export function finishText(output: TextPieces): string {
+// Hands over the text. The builder is empty afterwards.
+export function finishText(output: mut<TextPieces>): string {
     design();
 }

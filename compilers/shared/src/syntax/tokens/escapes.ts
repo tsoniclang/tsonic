@@ -270,7 +270,7 @@ class Decoding {
         return true;
     }
 
-    finish(open: boolean): QuotedText | UnknownEscape {
+    finish(this: mut<Decoding>, open: boolean): QuotedText | UnknownEscape {
         const unsupported = this.unsupported;
         if (unsupported !== null) {
             return unsupported;
