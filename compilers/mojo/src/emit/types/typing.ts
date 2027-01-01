@@ -1,6 +1,13 @@
 import type { BindingRef } from "@core/bodies/structure";
 import type { InstanceKey, ClosureKey } from "@core/storage/key";
-import { Host, type Target, type SelectedBody, type Invocation } from "@program/targets/control/bodies";
+import {
+    ConstructorBody,
+    Host,
+    type Signature,
+    type Target,
+    type SelectedBody,
+    type Invocation,
+} from "@program/targets/control/bodies";
 import type { UnionSupply } from "@program/targets/control/select";
 import { rowCount, rowAt } from "@platform/list";
 import { ClassType } from "@types/rows/type-rows";
@@ -721,7 +728,52 @@ export function wholeUnion(link: Link, type: TypeId, supply: UnionSupply | null)
     return (form.same(loanUnion) || form.same(loanWide)) && link.names.structs.at(type).readName !== null;
 }
 
-export function spanInput(link: Link, body: SelectedBody, id: BindingRef): boolean {
+// Whether a constructor stores the loan of this input for change. Null without a stored loan.
+// The origin of a stored loan is a parameter of the class.
+export function storedAccess(link: Link, body: SelectedBody, id: BindingRef): boolean | null {
+    if (!is<ConstructorBody>(body.form) || link.inDevice()) {
+        return null;
+    }
+    const signature: borrow<Signature> = body.signature;
+    const origins = link.program.types.binding(signature.result.origins);
+    for (let index: uint32 = 0; index < origins.count(); index += 1) {
+        const row = origins.at(index);
+        const position = row.parameter;
+        if (
+            position !== null &&
+            !row.carried &&
+            row.fieldCount() !== 0 &&
+            rowAt(signature.parameters, position).position === id.position
+        ) {
+            return row.access.mutable();
+        }
+    }
+    return null;
+}
+
+// A result that names the input returns its place, so the input keeps its String.
+function returnsInput(link: Link, body: SelectedBody, id: BindingRef): boolean {
+    const signature: borrow<Signature> = body.signature;
+    const origins = link.program.types.binding(signature.result.origins);
+    for (let index: uint32 = 0; index < origins.count(); index += 1) {
+        const position = origins.at(index).parameter;
+        if (position !== null && rowAt(signature.parameters, position).position === id.position) {
+            return true;
+        }
+    }
+    return false;
+}
+
+// The writer of an input and each of its callers ask here for the form of a text.
+export function textInput(link: Link, body: SelectedBody, id: BindingRef): boolean {
+    const row = body.binding(id);
+    return (
+        (row.mode.read() && spanArm(link, row.type) && storedAccess(link, body, id) !== null) ||
+        spanInput(link, body, id)
+    );
+}
+
+function spanInput(link: Link, body: SelectedBody, id: BindingRef): boolean {
     const row = body.binding(id);
     if (body.canSuspend || link.inDevice() || !row.mode.read() || !link.program.types.kind(row.type).same(kindString)) {
         return false;
@@ -729,7 +781,7 @@ export function spanInput(link: Link, body: SelectedBody, id: BindingRef): boole
     const key = body.id;
     return (
         (!is<Id<InstanceKey>>(key) || !variableLoan(link, key, row.declared)) &&
-        !row.storage.escapes &&
+        (!row.storage.escapes || !returnsInput(link, body, id)) &&
         !row.storage.suspended &&
         !row.storage.addressRequired &&
         !row.storage.captured &&

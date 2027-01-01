@@ -623,6 +623,71 @@ test("a changed list projection keeps the originating mutable input", () => {
     assert.equal(runOutput(files, "mutable-origin"), "");
 });
 
+test("a projection of a saved loan keeps the input that the loan came from", () => {
+    const source = `
+        class Counter {
+            n: int32;
+            constructor(n: int32) { this.n = n; }
+        }
+        class Row {
+            counter: Counter;
+            constructor(n: int32) { this.counter = new Counter(n); }
+        }
+        class Table {
+            rows: Row[];
+            constructor() { this.rows = [new Row(3)]; }
+            read(at: uint32): borrow<Counter, this> {
+                const row: borrow<Row> = this.rows[at];
+                return row.counter;
+            }
+            change(this: mut<Table>, at: uint32): mut<Counter, this> {
+                const row: mut<Row> = this.rows[at];
+                return row.counter;
+            }
+        }
+        export function main(): void {
+            let table = new Table();
+            table.change(0).n = 11;
+            if (table.read(0).n !== 11) throw new Error("update");
+        }
+    `;
+    const { files } = projectsOf({ source }).projects[0];
+    const code = files.map(file => file.text).join("\n");
+    assert.match(code, /def read\(self, .* -> Pointer\[Counter, origin_of\(self\)\]/);
+    assert.match(code, /def change\(mut self, .* -> Pointer\[Counter, origin_of\(self\)\]/);
+    assert.equal(runOutput(files, "saved-loan"), "");
+});
+
+test("a text stays a view through a stored loan and through a helper that stores it in a local", () => {
+    const source = `
+        class Token {
+            readonly source: borrow<string, source>;
+            constructor(source: string) { this.source = source; }
+            size(): uint32 { return this.source.length; }
+        }
+        class Scanner {
+            token: origins<Token, source>;
+            constructor(source: string) { this.token = new Token(source); }
+        }
+        function size(source: string): uint32 {
+            const token = new Token(source);
+            return token.size();
+        }
+        function both(source: string): uint32 {
+            const scanner = new Scanner(source);
+            return scanner.token.size() + size(source);
+        }
+        export function main(): void {
+            if (both("four") !== 8) throw new Error("size");
+        }
+    `;
+    const { files } = projectsOf({ source }).projects[0];
+    const code = files.map(file => file.text).join("\n");
+    assert.match(code, /def size\(source: StringSpan\)/);
+    assert.doesNotMatch(code, /String\(source\)/);
+    assert.equal(runOutput(files, "stored-view"), "");
+});
+
 test("the typed result cannot shorten an unrelated input or local to its named owner", () => {
     for (const wrong of ["return other;", "const local = new Row(other.text); return local;"]) {
         const source = `

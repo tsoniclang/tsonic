@@ -54,7 +54,7 @@ Use only a permitted origin conversion. A read view of a mutable span has read a
         def __init__(out self, ref[Self.origin_r] message: Message):
             self.message = Pointer(to=message)
 
-Mojo 1.3.0 gives an element of a list and the content of an optional an interior origin of its own and does not widen it to the origin of the owner. `within(owner, place)` of the runtime states this one step for a read. At a change return use `withinmut[origin_of(rows)](rows[i])`. Only the projection is a runtime argument, so there is no other mutable access to its owner. Its condition is the binding that shared proved, so use neither for anything that the binding does not name.
+Mojo 1.3.0 gives an element of a list and the content of an optional an interior origin of its own and does not widen it to the origin of the owner. `within(owner, place)` of the runtime states this one step for a read. At a change return use `withinmut[origin_of(rows)](rows[i])`. Only the projection is a runtime argument, so there is no other mutable access to its owner. Its condition is the binding that shared proved, so use neither for anything that the binding does not name. When the returned place starts at a local that holds a loan, such as `row.value` after `ref row = …`, take the owner from the result binding. It must name exactly one input, and a change return needs exclusive access to it. A local that owns its value supplies no owner.
 
 For `within` and `withintext`, accept a projection that starts at the proven owner or shorten a proven static alternative to that owner’s lifetime. Require positive evidence from the selected module constant or escaping literal. A type alone cannot establish static storage. The static case never applies to `withinmut`.
 

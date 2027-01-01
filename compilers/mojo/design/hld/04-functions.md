@@ -90,7 +90,11 @@ For `Pair(owner, fail())`, if MoveValue precedes fail the prepared owner follows
 - Reuse a prefix for growth only at its Event.giveTo store.
 Use the text loan representation in §2 for concrete read inputs and
 results. An argument requiring the original String address keeps that
-object through all forwarders. Preserve the common signature of an
+object through all forwarders. A constructor that stores the text takes
+the span with the class origin. A helper that stores it only in its own
+locals takes a span as well. The writer of an input and each of its
+callers ask the same rule, so a caller never copies a text that it holds
+as a span. Preserve the common signature of an
 indirect call and its implementations. Apply the same rule to library
 routines and the executable. Keep an actual copy at its observation.
 Only shared `readOnlyInput` for the formal together with

@@ -1,3 +1,5 @@
+import type { Link } from "../frame/link.js";
+import { hasStorage } from "../adapters/apply.js";
 import { fieldChoice } from "../values/fields.js";
 import { loanRecord, wholeResult, directBody, wholeUnion } from "../types/typing.js";
 import {
@@ -311,6 +313,12 @@ export function beforeParts(
     }
 }
 
+// A value without a place of its own and without an existing loan in it.
+function owned(link: Link, value: ExpressionId): boolean {
+    const form = link.tree.form(value);
+    return !form.textSpan && form.place.projection === null && !hasStorage(link, value);
+}
+
 // The call runs before the ends that follow it, so its result gets a name in front of them.
 export function called(
     frame: mut<Frame>,
@@ -323,6 +331,10 @@ export function called(
         return value;
     }
     const held = heldAs(frame.link, type, mode);
+    if (mode.read() && !held.same(heldValue) && owned(frame.link, value)) {
+        // The result of a call owns its value. Name the value before a loan of it.
+        return frame.answered(start, value);
+    }
     const given = holding(frame.link, value, held);
     const name = frame.answered(start, given);
     if (name.same(given)) {

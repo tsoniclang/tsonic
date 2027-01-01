@@ -36,7 +36,7 @@ import {
     inferredType,
     declaredType,
     contentType,
-    spanInput,
+    textInput,
 } from "../types/typing.js";
 import { temporary } from "../../tree/binding.js";
 import { Specialize, type Expression } from "../../tree/expression.js";
@@ -210,7 +210,7 @@ function receivesSpan(frame: Frame, call: Call<Use, Invocation>, position: uint3
     if (position >= rowCount(body.signature.parameters)) {
         return false;
     }
-    return spanInput(frame.link, body, rowAt(body.signature.parameters, position));
+    return textInput(frame.link, body, rowAt(body.signature.parameters, position));
 }
 
 export function argumentValue(

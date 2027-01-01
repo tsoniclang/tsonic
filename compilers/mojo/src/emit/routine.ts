@@ -42,7 +42,8 @@ import {
     cellInput,
     boundContent,
     declaredInput,
-    spanInput,
+    storedAccess,
+    textInput,
     declaredType,
     wholeUnion,
     wholeResult,
@@ -296,25 +297,8 @@ export function sourceRoutine(
 }
 
 function retained(frame: mut<Frame>, id: BindingRef): Id<Type> | null {
-    if (!is<ConstructorBody>(frame.body.form) || frame.link.inDevice()) {
-        return null;
-    }
-    const signature: borrow<Signature> = frame.body.signature;
-    const origins = frame.link.program.types.binding(signature.result.origins);
-    for (let index: uint32 = 0; index < origins.count(); index += 1) {
-        const row = origins.at(index);
-        const position = row.parameter;
-        if (
-            position !== null &&
-            !row.carried &&
-            row.fieldCount() !== 0 &&
-            rowAt(signature.parameters, position).position === id.position
-        ) {
-            const change = row.access.mutable();
-            return frame.link.plain(change ? originChange : originRead);
-        }
-    }
-    return null;
+    const change = storedAccess(frame.link, frame.body, id);
+    return change === null ? null : frame.link.plain(change ? originChange : originRead);
 }
 
 function parameter(
@@ -344,8 +328,7 @@ function parameter(
         frame.useView(id, false);
     }
     const origin = row.mode.owned() ? null : retained(frame, id);
-    const storedText = origin !== null && row.mode.read() && spanArm(frame.link, row.type);
-    const span = storedText || spanInput(frame.link, reading.body, id);
+    const span = textInput(frame.link, reading.body, id);
     const form = span
         ? new SignatureInput(conventionRead, frame.link.plain(intrinsicStringSpan))
         : whole

@@ -21,6 +21,30 @@ export function returning(frame: Frame, id: ExpressionRef): boolean {
     return active !== null && sameNode(active, id);
 }
 
+// A local that holds a loan projects from the input that its loan refers to.
+// The result contract names that input. Several names need their own evidence.
+function loanOwner(reading: Reading): BindingRef | null {
+    const signature: borrow<Signature> = reading.body.signature;
+    const origins = reading.program.types.binding(signature.result.origins);
+    if (origins.count() !== 1) {
+        throw new Error("A projection of a saved loan requires one selected result owner");
+    }
+    const origin = origins.at(0);
+    const parameter = origin.parameter;
+    const input = parameter === null ? signature.receiver : rowAt(signature.parameters, parameter);
+    if (input === null || origin.carried) {
+        return null;
+    }
+    requireAccess(reading, origin.access.mutable(), input);
+    return input;
+}
+
+function requireAccess(reading: Reading, mutable: boolean, input: BindingRef): void {
+    if (reading.body.signature.result.mode.mutable() && (!mutable || !reading.body.binding(input).mode.mutable())) {
+        throw new Error("A mutable return requires exclusive access to its owner");
+    }
+}
+
 // Only the exact input behind an interior projection can supply its result origin.
 function interior(reading: Reading, place: Location | null, bytes: boolean): BindingRef | null {
     if (place === null || !is<BindingRef>(place.root)) {
@@ -44,14 +68,12 @@ function interior(reading: Reading, place: Location | null, bytes: boolean): Bin
         const parameter = origin.parameter;
         const input = parameter === null ? signature.receiver : rowAt(signature.parameters, parameter);
         if (input !== null && input.owner.serial === root.owner.serial && input.position === root.position) {
-            if (
-                signature.result.mode.mutable() &&
-                (!origin.access.mutable() || !reading.body.binding(input).mode.mutable())
-            ) {
-                throw new Error("A mutable return requires exclusive access to its owner");
-            }
+            requireAccess(reading, origin.access.mutable(), input);
             return origin.carried ? null : input;
         }
+    }
+    if (is<Deref>(rowAt(place.path, 0))) {
+        return loanOwner(reading);
     }
     throw new Error("Returned interior loan is not rooted at the selected result owner");
 }
