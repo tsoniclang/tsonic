@@ -2,7 +2,7 @@
 from std.memory import bitcast
 from std.reflection import reflect
 from std.sys import align_of, size_of
-from .place import Around, Space, fillplace, placeas
+from .place import Space, fillplace, placeas
 
 
 struct _Shape[T: AnyType](TrivialRegisterPassable):
@@ -113,7 +113,7 @@ def packedload[S: AnyType, //, T: Movable](field: S, at: Int) -> T:
 
 
 @always_inline
-def packedat[S: AnyType, //, T: AnyType](ref field: S, at: Int) -> ref[Around[origin_of(field).mut]] T:
+def packedat[S: AnyType, O: Origin, //, T: AnyType](ref[O] field: S, at: Int) -> ref[O] T:
     # The shared checker proves the final displacement, including all
     # variable strides. Intermediate fields never have a typed address.
     ref data = placeas[Array[UInt8, size_of[S]()]](field)

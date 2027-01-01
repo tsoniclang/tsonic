@@ -1,23 +1,24 @@
 # Arrays and lists as slices, and the parts of a slice.
 
 from .fault import Failure, bounds, wrongorder
-from .place import Around, Change, Read
 
 
 @always_inline
-def viewlist[T: Movable](ref list: List[T]) -> Span[T, Around[origin_of(list).mut]]:
+def viewlist[T: Movable, //, O: Origin](ref[O] list: List[T]) -> Span[T, O]:
     """All elements of a list."""
-    return Span(list)
+    # The span covers just the live elements of this borrow.
+    return Span(list).unsafe_origin_cast[O]()
 
 
 @always_inline
-def viewarray[T: Movable, count: Int](ref array: Array[T, count]) -> Span[T, Around[origin_of(array).mut]]:
+def viewarray[T: Movable, count: Int, //, O: Origin](ref[O] array: Array[T, count]) -> Span[T, O]:
     """All elements of an array."""
-    return Span(array)
+    # The span covers just the live elements of this borrow.
+    return Span(array).unsafe_origin_cast[O]()
 
 
 @always_inline
-def readview[T: AnyType](view: Span[T, Change]) -> Span[T, Read]:
+def readview[T: AnyType, //, O: MutOrigin](view: Span[T, O]) -> Span[T, ImmOrigin(O)]:
     """From a slice for change to one for reading."""
     return view
 

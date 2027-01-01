@@ -180,3 +180,44 @@ for (const helper of ["lend", "lendmut", "objectof"]) {
         );
     });
 }
+
+for (const [helper, imports, init, use] of [
+    ["viewlist", "slice import viewlist", "List[String]()\n    owner.append(String(word))", "viewlist(owner)[0]"],
+    ["viewarray", "slice import viewarray", "Array[String, 1](fill=String(word))", "viewarray(owner)[0]"],
+    [
+        "readview",
+        "slice import viewlist, readview",
+        "List[String]()\n    owner.append(String(word))",
+        "readview(viewlist(owner))[0]",
+    ],
+    ["box", "block import Box", "Box(String(word))", "owner.at()"],
+    ["inspectcell", "slots import Interior, inspectcell", "Interior(String(word))", "inspectcell(owner)[]"],
+    ["accesscell", "slots import Interior, accesscell", "Interior(String(word))", "accesscell(owner)[]"],
+    ["exclusivecell", "slots import Interior, exclusivecell", "Interior(String(word))", "exclusivecell(owner)[]"],
+    ["known", "object import objectof, known", "String(word)", "known[String](objectof(owner))[]"],
+    ["placeas", "place import placeas", "String(word)", "placeas[String](owner)"],
+]) {
+    test(helper + " keeps a heap text projection live until its last use", () => {
+        const source = join(folder, "projection-" + helper + ".mojo");
+        const word = "a projected string whose bytes live in a separately allocated block";
+        const begin = [
+            "from tsonic_runtime." + imports,
+            "def main():",
+            '    var word = String("' + word + '")',
+            "    var owner = " + init,
+            "    var text: StringSpan = " + use,
+        ];
+        const transfer = "    var moved = owner^";
+        const read = "    print(text)";
+        const finish = helper === "box" ? "    _ = moved^.take()" : "    _ = moved^";
+        writeFileSync(source, [...begin, read, transfer, finish, ""].join("\n"));
+        const result = limited(buildMojo(source, options), []);
+        assert.equal(result.code, 0, result.errors);
+        assert.equal(result.out, word + "\n");
+        writeFileSync(source, [...begin, transfer, read, finish, ""].join("\n"));
+        assert.throws(
+            () => buildMojo(source, options),
+            /error: (?:use of uninitialized value 'owner'|value 'owner' cannot be consumed, because it is used later)/,
+        );
+    });
+}

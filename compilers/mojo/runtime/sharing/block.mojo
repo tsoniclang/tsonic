@@ -3,7 +3,7 @@
 from std.memory.alloc import unsafe_alloc
 
 from .fault import Failure
-from .place import Around, Read, forget, lend, takefrom
+from .place import forget, lend, takefrom
 
 comptime Address = Pointer[NoneType, MutUntrackedOrigin]
 
@@ -16,10 +16,10 @@ def addressof[T: AnyType](ref place: T) -> Address:
 
 
 @always_inline
-def placeat[T: AnyType](at: Address) -> ref[Around[True]] T:
+def placeat[T: AnyType](at: Address) -> ref[MutUntrackedOrigin] T:
     """The value at this address."""
-    # The step number selects the original payload type.
-    return at.unsafe_bitcast[T]().unsafe_origin_cast[Around[True]]()[]
+    # The release stack owns this address for the selected step.
+    return at.unsafe_bitcast[T]()[]
 
 
 def makeblock[T: Movable](var value: T) -> Pointer[T, MutUntrackedOrigin]:
@@ -68,9 +68,9 @@ struct Box[T: Movable](Movable, not Deinitable else "a defect of the compiler: a
         self.block = makeblock(value^)
 
     @always_inline
-    def at(ref self) -> ref[Around[origin_of(self).mut]] Self.T:
+    def at[O: Origin, //](ref[O] self) -> ref[O] Self.T:
         # The box keeps its block live with the access of the loan.
-        return self.block.unsafe_mut_cast[origin_of(self).mut]().unsafe_origin_cast[Around[origin_of(self).mut]]()[]
+        return self.block.unsafe_mut_cast[O.mut]().unsafe_origin_cast[O]()[]
 
     def take(deinit self) -> Self.T:
         """The value. Its block is freed."""
@@ -81,7 +81,7 @@ struct Box[T: Movable](Movable, not Deinitable else "a defect of the compiler: a
 
 
 @always_inline
-def lendmaybebox[T: Movable](ref place: Optional[Box[T]]) -> Optional[Pointer[T, Read]]:
+def lendmaybebox[T: Movable, //, O: ImmOrigin](ref[O] place: Optional[Box[T]]) -> Optional[Pointer[T, O]]:
     """The loan of `T | null` whose value is in a block."""
     if place is None:
         return None

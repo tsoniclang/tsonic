@@ -340,3 +340,26 @@ test("the installed runtime contains every module imported by the catalog and ru
         }
     }
 });
+
+test("native projections preserve the origin of their storage", async () => {
+    for (const [module, names] of [
+        ["collections/slice", ["viewlist", "viewarray", "readview"]],
+        ["sharing/block", ["at", "lendmaybebox"]],
+        ["storage/place", ["lend", "lendmut", "placeas", "lendmaybe", "_lendinterior", "_lendstate"]],
+        ["storage/arm", ["unionarm"]],
+        ["storage/object", ["objectof", "known", "viewobject", "knownview"]],
+        ["storage/packed", ["packedat"]],
+        ["storage/slots", ["readslot", "editslot", "inspectcell", "accesscell", "exclusivecell"]],
+    ]) {
+        const path = "runtime/" + module + ".mojo";
+        const lines = (await readFile(path, "utf8")).split("\n");
+        for (const name of names) {
+            const [line] = lines.filter(row => row.trimStart().startsWith("def " + name + "["));
+            assert.ok(line, path + " " + name);
+            assert.match(line, /\bO: (?:Imm|Mut)?Origin\b/);
+            assert.doesNotMatch(line, /AnyOrigin|UntrackedOrigin|\b(?:Around|Read|Change)\b/);
+            const result = line.split(" -> ")[1];
+            assert.match(result, /\bO\b|^type_of\(/);
+        }
+    }
+});
