@@ -437,7 +437,8 @@ export function objectValue(link: mut<Link>, type: TypeId, parts: IdList<Express
         }
         fields.append(fieldInput(link, type, position, parts.at(position)));
     }
-    return newObject(link, type, null, move(fields));
+    const form = valueType(link, type);
+    return newObject(link, type, form, move(fields));
 }
 
 // changed(Array[Int32, 5](), [1, 3], [7, 8])

@@ -48,6 +48,8 @@ Use only a permitted origin conversion. A read view of a mutable span has read a
 
 **The origin of a result.** Shared gives the binding of each result: the inputs it reads from, the path, and whether the input carries the loan itself. Write exactly that origin. A result that reads from an input has `origin_of(input)`, from the receiver `origin_of(self)`, from several inputs `origin_of(a, b)`. A loan that the input carries keeps its own origin, `Self.origin_r` or `input.origin`. Add the change access of the binding. A constant with storage for the whole process has the static origin.
 
+An owned result can itself contain a read. Use the result binding for the retained read in the signature, in a choice that supplies that result, and in the fields of a returned record. An empty alternative contributes no additional owner. An input passed on intact retains its own distinct parameters.
+
     def row(self, key: String) raises Failure -> Pointer[Message, origin_of(self)]:
         return within(self, self.rows[position])
 

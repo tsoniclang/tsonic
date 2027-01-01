@@ -3,7 +3,7 @@ import { projectField } from "./places.js";
 import { IdList } from "@base/identity/list";
 import { Uint32Vector } from "@base/identity/uint32-vector";
 import { Id } from "@base/identity/id";
-import { Call, type FunctionValue, type ExpressionKind } from "@core/bodies/expressions";
+import { Call, Cast, type FunctionValue, type ExpressionKind } from "@core/bodies/expressions";
 import { BindingRef } from "@core/bodies/structure";
 import type { ClosureKey } from "@core/storage/key";
 import { CallSignature } from "@core/storage/signature";
@@ -61,7 +61,19 @@ export class Owners {
             const node: borrow<ExpressionKind<Use, Invocation, Suspension>> = reading.body.expression(
                 use.expression,
             ).kind;
-            if (is<Call<Use, Invocation>>(node) && is<CallSignature>(node.target.signature) && this.mode.read()) {
+            if (
+                is<Cast<Use>>(node) &&
+                node.numeric === null &&
+                node.delivery === null &&
+                loanForm(reading.program, type, false).same(loanMaybe)
+            ) {
+                const inner = reading.body.expression(node.value.expression).type;
+                this.branch(reading, frame, node.value, type, inner);
+            } else if (
+                is<Call<Use, Invocation>>(node) &&
+                is<CallSignature>(node.target.signature) &&
+                this.mode.read()
+            ) {
                 this.call(reading, frame, node, node.target.signature);
             } else {
                 this.add(reading, frame, use);

@@ -1,7 +1,7 @@
 import { intrinsicSwap } from "../../tree/intrinsic.js";
 import { absent } from "../../tree/literal.js";
 import { onlyArm } from "../../layout/union.js";
-import { valueType } from "../types/typing.js";
+import { declaredType, valueType } from "../types/typing.js";
 import { Cleanup, type Field } from "@core/storage/layout";
 import { Uint32Vector } from "@base/identity/uint32-vector";
 import { IdList } from "@base/identity/list";
@@ -340,7 +340,8 @@ export function wholeParts(frame: mut<Frame>, type: TypeId, place: Location): Ex
         }
         values.append(movedOut(frame.link, field.type, part));
     }
-    return newObject(frame.link, type, frame.body.binding(root).declared, move(values));
+    const form = declaredType(frame.link, frame.body.binding(root).declared, type);
+    return newObject(frame.link, type, form, move(values));
 }
 
 // self.left = left.take(): the constructor ends, and its object has all fields.

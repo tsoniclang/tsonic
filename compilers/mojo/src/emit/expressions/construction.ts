@@ -2,6 +2,8 @@ import { declaredAt } from "./declared.js";
 import { heldPart } from "./growth.js";
 import { valueType } from "../types/typing.js";
 import { Take } from "../../tree/expression.js";
+import type { Id } from "@base/identity/id";
+import type { Type } from "../../tree/type.js";
 import { IdList } from "@base/identity/list";
 import { type AppendRange, type Construct, type FieldGroup, Initializer } from "@core/bodies/expressions";
 import type { BindingRef } from "@core/bodies/structure";
@@ -129,10 +131,12 @@ function reordered(frame: Frame, type: TypeId, node: Construct<Use>): boolean {
 export class RecordInputs {
     readonly type: TypeId;
     readonly reordered: boolean;
+    readonly read: Id<Type> | null;
 
-    constructor(frame: Frame, type: TypeId, node: Construct<Use>) {
+    constructor(frame: Frame, type: TypeId, node: Construct<Use>, read: Id<Type> | null) {
         this.type = type;
         this.reordered = reordered(frame, type, node);
+        this.read = read;
     }
 
     add(
@@ -146,12 +150,11 @@ export class RecordInputs {
         const declared = declaredAt(frame, field.value.expression);
         const held = heldOf(frame.link, declared, row.type, row.content);
         const operand = row.content.read() ? readInput(reading, frame, field.value, value) : value;
-        // The type of the finished record erases its origins, so each field does the same: key=lendany[ImmUnsafeAnyOrigin](key)
-        const erased = frame.link.plain(intrinsicRead);
+        const origin = this.read ?? frame.link.plain(intrinsicRead);
         const given =
-            held.parameter === null || !row.content.read()
+            (held.parameter === null && this.read === null) || !row.content.read()
                 ? holding(frame.link, operand, held)
-                : grant(frame.link, erased, operand, held);
+                : grant(frame.link, origin, operand, held);
         if (!this.reordered) {
             fields.append(fieldInput(frame.link, this.type, field.position, given));
             return;

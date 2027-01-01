@@ -1,3 +1,4 @@
+/** [lld] Supply the reassembled object with the native form of its declared root. */
 /** [lld] A direct move splits nested parents before a choice, and a branch-local move can split when the opposite branch needed the whole. Refresh live homes after whole replacement. Where a later whole use prevents a split, a possibly empty optional can exchange with an empty shell. Never open a record with an end hook. */
 /** [lld] Never split an owner with a whole end hook. Bind all siblings before any possibly failing operation. Use the field homes for the selected cleanup in its original order, even when a sibling has been refilled. */
 /** [lld] Consult the same selected order at the split and at the first whole use. */

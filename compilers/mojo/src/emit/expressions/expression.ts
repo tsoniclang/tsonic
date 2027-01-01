@@ -1,3 +1,4 @@
+import { declaredType, readFrom } from "../types/typing.js";
 import { declaredAt, readHeld, sameParameter } from "./declared.js";
 import { presentLeft } from "./coalesce.js";
 import { LeftValue } from "./coalesce.js";
@@ -206,7 +207,22 @@ function writeExpressionForm(
         return writeTypeTest(reading, frame, id, node);
     }
     if (is<Cast<Use>>(node)) {
+        const active = frame.returning;
+        if (
+            active !== null &&
+            returning(frame, id) &&
+            frame.resultOrigin !== null &&
+            reading.body.signature.result.mode.owned() &&
+            node.numeric === null &&
+            node.delivery === null
+        ) {
+            const arm = onlyArm(reading.program, reading.body.signature.result.type);
+            if (arm !== null && arm.same(reading.body.expression(node.value.expression).type)) {
+                frame.returning = node.value.expression;
+            }
+        }
         const given = required(reading, frame, node.value);
+        frame.returning = active;
         return castValue(reading, frame, id, given, use);
     }
     if (is<Scalar<Use>>(node)) {
@@ -830,7 +846,9 @@ export function writeConstruct(
         return extendPlace(reading, frame, id, node, way);
     }
     let fields = new IdList<Expression>();
-    const record = new RecordInputs(frame, type, node);
+    const read =
+        !collection && returning(frame, id) && reading.body.signature.result.mode.owned() ? frame.resultOrigin : null;
+    const record = new RecordInputs(frame, type, node, read);
     const before = frame.unfinishedParts();
     let start: uint32 = 0;
     if (kind.same(kindList)) {
@@ -898,7 +916,9 @@ export function writeConstruct(
     }
     frame.finishParts(before);
     const declared = constructedType(frame, id, node.receiver);
-    return newObject(frame.link, type, declared, move(fields));
+    const form = declaredType(frame.link, declared, type);
+    const native = read === null ? form : readFrom(frame.link, form, read, null);
+    return newObject(frame.link, type, native, move(fields));
 }
 
 // The parts behind the spread of the granted list. A spread that is not the last part starts a list of its own.

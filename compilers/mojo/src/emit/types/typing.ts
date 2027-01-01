@@ -402,9 +402,7 @@ function declaredPayload(link: mut<Link>, union: TypeId, arm: TypeId): Id<Type> 
 
 export function loanRecord(link: Link, type: TypeId): boolean {
     return (
-        !link.inDevice() &&
-        (readsLoans(link, type) || changesLoans(link, type)) &&
-        link.program.classLayout(type) !== null
+        !link.inDevice() && (readsLoans(link, type) || changesLoans(link, type)) && link.program.fieldsOf(type) !== null
     );
 }
 

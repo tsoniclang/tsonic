@@ -547,7 +547,14 @@ function received(dispatch: mut<Dispatch>, concrete: TypeId, owned: boolean): Ex
 
 // Use the same native method for direct and interface calls.
 function requiring(link: mut<Link>, type: TypeId, position: uint32, signature: CallSignature): Method {
-    const result = givenType(link, signature.result, signature.content.owned(), signature.content.mutable());
+    let result = givenType(link, signature.result, signature.content.owned(), signature.content.mutable());
+    if (result !== null && signature.content.read() && link.layout.views.receivers(type) !== 0) {
+        const origins = link.program.types.binding(signature.origins);
+        if (origins.count() === 1 && origins.at(0).parameter === null) {
+            const read = link.plain(originRead);
+            result = readFrom(link, result, read, null);
+        }
+    }
     const gives = resultOf(link, signature.result);
     const incoming = link.layout.outside.gives(type);
     const rows = link.names.callables.of(type);

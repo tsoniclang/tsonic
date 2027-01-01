@@ -1,3 +1,4 @@
+/** [lld] When the result of a read requirement borrows only the subject, carry the receiver view origin through the return. Do not borrow the descriptor itself. */
 /** [lld]
  * Owns: Function and interface adapters over selected native alternatives.
  * Supply a ref input to a native record by lending its place with heldRead. The executor, when present, precedes user inputs.

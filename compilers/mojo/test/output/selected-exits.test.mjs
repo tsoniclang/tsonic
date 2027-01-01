@@ -639,3 +639,64 @@ test("a read interface keeps the receiver and the loan in the receiver", () => {
     );
     assert.doesNotMatch(code, /(?:Page|Numbered)\[ImmUnsafeAnyOrigin/);
 });
+
+test("a returned optional record keeps its input through the branch that builds it", () => {
+    const source = readFileSync(new URL("loans/values/owned-results-with-loans.ts", import.meta.url), "utf8");
+    const code = checkedOwner("retained-row", source);
+    assert.doesNotMatch(code, /Optional\[Row\[[^\n]*ImmUnsafeAnyOrigin/);
+    assert.match(code, /Optional\[Row\[[^\n]*origin_of\(this\)/);
+});
+
+test("an optional interface view carries each change through its conversion", () => {
+    const source = readFileSync(new URL("loans/objects/interface-over-changers.ts", import.meta.url), "utf8");
+    const code = checkedOwner("optional-interface", source);
+    assert.doesNotMatch(code, /Optional\[Facts\[[^\n]*(?:Mut|Imm)UnsafeAnyOrigin/);
+    assert.match(code, /Optional\[Facts\[[^\n]*type_of\(closed\)/);
+});
+
+test("a borrowed interface method returns a loan of the subject", () => {
+    const code = checkedOwner(
+        "interface-receiver-result",
+        `
+        class Item { readonly n: int32; constructor(n: int32) { this.n = n; } }
+        interface Reader { item(): borrow<Item, this>; }
+        class Box implements Reader {
+            private readonly data: Item;
+            constructor(n: int32) { this.data = new Item(n); }
+            item(): borrow<Item, this> { return this.data; }
+        }
+        function get(reader: Reader): int32 { return reader.item().n; }
+        export function main(): void {
+            const box = new Box(42);
+            if (get(box) !== 42) throw new Error("reader");
+        }
+    `,
+    );
+    assert.doesNotMatch(code, /Pointer\[Item, ImmUnsafeAnyOrigin\]/);
+    assert.match(code, /Pointer\[Item, Self\.origin_r\]/);
+});
+
+test("a returned structural record borrows the input inside an optional", () => {
+    const code = checkedOwner(
+        "entry-loans",
+        `
+        type Pair<T> = { key: borrow<string>; value: borrow<T> };
+        class Source<T> {
+            readonly key: string;
+            readonly value: T;
+            constructor(key: string, value: owned<T>) { this.key = key; this.value = move(value); }
+        }
+        function pair<T>(source: Source<T>, present: boolean): origins<Pair<T> | null, source> {
+            if (!present) return null;
+            return { key: source.key, value: source.value };
+        }
+        export function main(): void {
+            const source = new Source<string>("first", "second");
+            const result = pair(source, true);
+            if (result === null || result.key !== "first" || result.value !== "second" || pair(source, false) !== null) throw new Error("pair");
+        }
+    `,
+    );
+    assert.doesNotMatch(code, /(?:Pair|lendany)\[[^\n]*ImmUnsafeAnyOrigin/);
+    assert.match(code, /Optional\[Pair\[[^\n]*origin_of\(source\)/);
+});

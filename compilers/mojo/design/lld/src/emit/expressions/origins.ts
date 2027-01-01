@@ -1,3 +1,4 @@
+/** [lld] Follow a plain optional injection to its supplying use. Neither its temporary nor an injected null is a new source of the loan. */
 import type { CallSignature } from "@core/storage/signature";
 /** [lld]
  * Owns: The origin of a loan that several branches can supply, and the one cast to a proven origin.

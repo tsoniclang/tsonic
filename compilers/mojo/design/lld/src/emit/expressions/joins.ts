@@ -1,3 +1,5 @@
+/** [lld] Match the supplying record through a conversion to the optional. A cast of null has no record. The installed value keeps its actual conversion. */
+/** [lld] An owned result with a retained read uses the declared result origin for the join place and every nonempty installation. None supplies no loan. */
 /** [lld] A conditional supplying an optional interface from a single actual input uses the positions of that input, including when it is read. */
 /** [lld] Before either arm writes an owned record or optional record, bind each loan slot to the join of that slot on the supplying inputs. Ignore absence. No branch expression may run to choose this type. */
 /** [lld] Use the exact signature origin for the local that joins alternatives of a returned read. Apply the same result projection on each branch as on a direct return. */

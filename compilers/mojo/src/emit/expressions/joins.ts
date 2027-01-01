@@ -47,13 +47,19 @@ export function joinAccess(yes: Use, no: Use): PassingMode {
     return yes.mode.mutable() ? no.mode : yes.mode;
 }
 
+// Look through the injection when selecting an owner. The arm is still emitted with the conversion.
+function choiceSource(reading: Reading, use: Use): TypeId {
+    const row: borrow<ExpressionKind<Use, Invocation, Suspension>> = reading.body.expression(use.expression).kind;
+    if (is<Cast<Use>>(row) && row.numeric === null && row.delivery === null) {
+        return choiceSource(reading, row.value);
+    }
+    return reading.body.expression(use.expression).type;
+}
+
 // The native type of the saved record, before the branch moves it.
 function savedRecord(reading: Reading, frame: mut<Frame>, use: Use, type: TypeId): Id<Type> | null {
-    if (!type.same(deliveredType(reading, use))) {
-        return null;
-    }
     const row: borrow<ExpressionKind<Use, Invocation, Suspension>> = reading.body.expression(use.expression).kind;
-    if (is<Cast<Use>>(row)) {
+    if (is<Cast<Use>>(row) && row.numeric === null && row.delivery === null) {
         return savedRecord(reading, frame, row.value, type);
     }
     if (
@@ -81,8 +87,8 @@ function recordChoice(
     const first = yes ?? no;
     if (
         first === null ||
-        (yes === null && !absence(reading.program, deliveredType(reading, node.yes))) ||
-        (no === null && !absence(reading.program, deliveredType(reading, node.no)))
+        (yes === null && !absence(reading.program, choiceSource(reading, node.yes))) ||
+        (no === null && !absence(reading.program, choiceSource(reading, node.no)))
     ) {
         return form;
     }
@@ -127,18 +133,28 @@ export function joinPlace(
     const name = frame.proposed(row.names);
     let form = initial;
     const node: borrow<ExpressionKind<Use, Invocation, Suspension>> = row.kind;
-    if (is<Conditional<Use>>(node) && !pauses(frame, id) && usesOrigin(frame.link, initial, true)) {
+    if (from !== null && access.owned() && returning(frame, id) && reading.body.signature.result.mode.owned()) {
+        form = readFrom(frame.link, initial, from, null);
+        if (!form.same(initial)) {
+            frame.link.tree.markExact(name, form);
+        }
+    }
+    if (
+        is<Conditional<Use>>(node) &&
+        !pauses(frame, id) &&
+        (usesOrigin(frame.link, form, true) || usesOrigin(frame.link, form, false))
+    ) {
         const record = onlyArm(reading.program, type) ?? type;
         const view = reading.program.types.kind(record).same(kindInterface);
         if (
             (view || (access.owned() && loanRecord(frame.link, record))) &&
             !frame.link.names.families.applied(record)
         ) {
-            form = recordChoice(reading, frame, node, record, initial);
+            form = recordChoice(reading, frame, node, record, form);
             if (
                 !form.same(initial) &&
-                !absence(reading.program, deliveredType(reading, node.yes)) &&
-                !absence(reading.program, deliveredType(reading, node.no))
+                !absence(reading.program, choiceSource(reading, node.yes)) &&
+                !absence(reading.program, choiceSource(reading, node.no))
             ) {
                 frame.link.tree.markExact(name, form);
             }

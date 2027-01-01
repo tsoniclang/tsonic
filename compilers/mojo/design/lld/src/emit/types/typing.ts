@@ -1,3 +1,4 @@
+/** [lld] Use shared fieldsOf for a record carrying loans. Both a structural record and a class can retain an input. */
 /** [lld] Inside a method, a parameter supplied directly by a value uses the method's binding. Other positions use the declaring class. */
 /** [lld] A class parameter absent from stored values on a class with no loans has no supplier. Close its unused read slots with the immutable static origin and its change slots with EmptyChange. Never apply this to a stored argument. */
 /** [lld] A read view parameter of an ordinary input infers the origin arguments from its caller. Retain explicit generic arguments of the source union.

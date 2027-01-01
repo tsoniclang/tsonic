@@ -1,3 +1,4 @@
+/** [lld] A nonconverting injection of the present arm into the optional owned result passes on its result binding to that arm. Restore the outer expression before emitting the injection. */
 /** [lld] Apply the return projection also to a present coalescing branch. Do not change either branch evaluation or its cleanup. */
 /** [lld] Use the native form of the selected result for conditional and coalescing reads. Extract a present borrowed optional through the common arm projection and convert a text span to an owner only for a selected copy. */
 /** [lld] Use the original type of each construction expression for all forms of list construction, including a prefix before a spread. The receiver supplies the type only if there is no expression template. */
