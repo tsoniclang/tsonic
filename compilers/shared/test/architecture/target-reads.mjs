@@ -154,7 +154,7 @@ allow("platform/words", `hashPair`);
 
 allow(
     "types/rows/type-rows",
-    "Type TypeId TypeRow TypeRange Variable Primitive ClassType InterfaceType Signature RecordType UnionType LibraryType StaticValue PassingMode readPassing mutablePassing ownedPassing sameTypeId",
+    "Application ConstructorType Type TypeId TypeRow TypeRange Variable Primitive ClassType InterfaceType Signature RecordType UnionType LibraryType StaticValue PassingMode readPassing mutablePassing ownedPassing sameTypeId",
 );
 allow("types/builtins/open-numbers", "OpenNumber");
 allow("names/declarations/core", "CoreMarker");
@@ -326,11 +326,11 @@ const fieldTypes = new Map([
 
 const fields = new Map([
     ["ArmPath", words("type")],
-    ["program/targets/control/bodies.Result", words("type mode origins")],
+    ["program/targets/control/bodies.Result", words("type mode origins storedLoan interfaceLoan")],
     [
         "program/targets/control/bodies.Storage",
         words(`addressRequired replacesInput sharedCell captured conditional partial
-        movesOutOfCapture suspended escapes directCallOnly readOnlyInput support list requiresBacking`),
+        movesOutOfCapture storedLoan interfaceLoan suspended escapes directCallOnly readOnlyInput support list requiresBacking`),
     ],
     ["ValueRole", words("names")],
     ["Suggestion", words("count authored words")],
@@ -391,14 +391,14 @@ const fields = new Map([
     ["ThreadPromise", words("count parameter capability")],
     [
         "Program",
-        words(`main driverRoots driverModule packed addressCount address at entry alias attributes kernels aliases site comments position name importName types modules module instances instance closure closures entries
+        words(`generic parameterName main driverRoots driverModule packed addressCount address at entry alias attributes kernels aliases site comments position name importName types modules module instances instance closure closures entries
         constant constants component value values delivery deliveries externals external input field fieldsOf classForm classLayout recordLayout
         interfaceLayout requirement requirementAt part cleanup copies implicit threadPromise sendable shareable callableOnce threadQualified threadBound`),
     ],
     ["PackedPlacement", words("type cap count at field alignment size stride")],
     [
         "Types",
-        words(`binding nominalOwner nativeKey staticValue at count open carrier applied argument arguments typeKind kind storageKind representation element extent parameterCount parameterAccess parameterType resultType
+        words(`binding nominalOwner nativeKey staticValue at count open carrier applied argument arguments typeKind kind storageKind representation element extent parameterCount parameterAt parameterAccess parameterType resultType
         resultBinding resultBindingId name fixed length alternative alternativeCount argumentCount hiddenArgument fieldName fieldPosition fieldAccess member memberCount size withoutAbsence`),
     ],
 ]);

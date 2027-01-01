@@ -376,7 +376,7 @@ export class SharedShape {
             for (let i: uint32 = 0; i < usage.actuals.count; i += 1) {
                 const type = program.types.parameterAt(usage.declaration, i);
                 if (type !== null) {
-                    appendRow(parameters, new ShapeParameter(type, program.rows.parameterName(type)));
+                    appendRow(parameters, new ShapeParameter(type, program.parameterName(type)));
                 }
             }
         } else {
@@ -386,7 +386,7 @@ export class SharedShape {
             const used = variables(program.types, source);
             for (let i: uint32 = 0; i < used.count(); i += 1) {
                 const type = used.at(i);
-                appendRow(parameters, new ShapeParameter(type, program.rows.parameterName(type)));
+                appendRow(parameters, new ShapeParameter(type, program.parameterName(type)));
             }
         }
         this.parameters = move(parameters);

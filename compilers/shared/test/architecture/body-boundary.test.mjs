@@ -195,6 +195,7 @@ test("only the printer can enumerate output rows", () => {
         "for (let i=0; i<tree.expressions.len(); i++) inspect(tree.expressions[i]);",
         "tree.expressions[0] = replacement;",
         "tree.items = tree.items.filter(keep);",
+        "tree.items = move(rows);",
     ]) {
         const source = nativeImports + "function f(tree:Output,method:Routine) {" + code + "}";
         assert.match(sample(source, native).issues.join("\n"), /output tree collection outside printer/, code);

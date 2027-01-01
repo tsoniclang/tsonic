@@ -703,6 +703,14 @@ export class Program {
         return origin === null ? null : this.rows.imported(from, origin);
     }
 
+    // The declaration whose own parameters this function has. Null without any.
+    generic(id: InstanceId): DeclarationId | null {
+        return this.rows.generic(id);
+    }
+    // The name of a type parameter in the source. Null for any other type.
+    parameterName(type: TypeId): string | null {
+        return this.rows.parameterName(type);
+    }
     name(id: DeclarationId): borrow<string, this> {
         return this.rows.nameOfDeclaration(id);
     }

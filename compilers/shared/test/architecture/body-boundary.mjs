@@ -223,6 +223,16 @@ function outputAccess(checker, node, expr, key, fail) {
         ) {
             return;
         }
+        // The tree takes complete rows in a method of its own, as its constructor does.
+        if (
+            assigned(node) &&
+            node.expression?.kind === ts.SyntaxKind.ThisKeyword &&
+            ts.isCallExpression(parent.right) &&
+            parent.right.expression.getText() === "move" &&
+            ts.isIdentifier(parent.right.arguments[0])
+        ) {
+            return;
+        }
         if (ts.isCallExpression(parent) && fromPrinter(checker, parent)) {
             return;
         }

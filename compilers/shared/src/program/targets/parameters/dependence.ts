@@ -67,7 +67,7 @@ export class Dependence {
         this.firsts = zeros(count);
         let heads = new PairIndex();
         for (let i: uint32 = 0; i < count; i += 1) {
-            const declaration = program.rows.generic(new Id<InstanceKey>(i));
+            const declaration = program.generic(new Id<InstanceKey>(i));
             const head = declaration === null ? null : heads.insert(declaration.position, 0, i);
             this.firsts.replace(i, head ?? i);
         }

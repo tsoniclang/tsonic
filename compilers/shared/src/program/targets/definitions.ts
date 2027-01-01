@@ -112,7 +112,7 @@ export type Split = BranchChoice | UnrepresentableParameter | DomainChoice | Exi
 // published with the declaration are arguments of a source application.
 function parameterOf(program: Program, declaration: DeclarationId, position: uint32): TypeId | null {
     const type = program.types.parameterAt(declaration, position);
-    return type === null || program.rows.parameterName(type) === null ? null : type;
+    return type === null || program.parameterName(type) === null ? null : type;
 }
 
 // Closed evidence is retained even when the writer proves the same native
@@ -241,7 +241,7 @@ class DefinitionScope {
         }
         if (is<Id<InstanceKey>>(subject)) {
             const key = this.program.instance(subject).application;
-            const owner = this.program.rows.generic(subject);
+            const owner = this.program.generic(subject);
             if (owner !== null && owner.same(shape.declaration) && shape.position < key.actuals.count) {
                 return this.program.at(key.actuals, shape.position);
             }
@@ -840,7 +840,7 @@ export class Formal {
 
     constructor(program: Program, type: TypeId) {
         this.type = type;
-        this.name = program.rows.parameterName(type);
+        this.name = program.parameterName(type);
         const facts = program.types.bounds.conditions(type);
         let contracts = new IdList<TypeRow>();
         let complete = true;
@@ -859,7 +859,7 @@ export class Formal {
 
 function ownerOf(program: Program, subject: InstanceId | TypeId | DeclarationId): DeclarationId | null {
     if (is<Id<InstanceKey>>(subject)) {
-        return program.rows.generic(subject);
+        return program.generic(subject);
     }
     if (is<Id<TypeRow>>(subject)) {
         const shape = program.types.at(subject).shape;
