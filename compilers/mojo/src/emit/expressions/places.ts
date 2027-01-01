@@ -1,3 +1,6 @@
+import { Owners } from "./origins.js";
+import type { Id } from "@base/identity/id";
+import type { Type } from "../../tree/type.js";
 import { Declare } from "@core/bodies/statements";
 import { runtimeEmptyChange, runtimeKeep } from "../../runtime/catalog.js";
 import { copiedParameter, readHeld } from "./declared.js";
@@ -41,7 +44,7 @@ import {
 import type { Suspension, Location, Use } from "@program/targets/control/events";
 import { kindAbsence, kindUnion, kindArray, kindString, kindList, kindCallable } from "@types/domains/domains";
 import { relationEqual } from "@types/domains/operators";
-import type { PassingMode, TypeId } from "@types/rows/type-rows";
+import { type PassingMode, type TypeId, readPassing } from "@types/rows/type-rows";
 import { keptType } from "../frame/bindings.js";
 import {
     temporaryName,
@@ -479,6 +482,7 @@ export function settle(reading: Reading, frame: mut<Frame>, id: BindingRef, valu
     }
     const held = heldOf(frame.link, binding.declared, binding.type, binding.mode);
     const field = form.field;
+    const guarded = form.guarded;
     if (
         field === null &&
         !frame.kept(id) &&
@@ -495,14 +499,28 @@ export function settle(reading: Reading, frame: mut<Frame>, id: BindingRef, valu
     const callable = reading.program.types.kind(binding.type).same(kindCallable);
     const typed = field !== null || frame.kept(id) || frame.outer.at(id.position) !== 0;
     let given: ExpressionId;
+    let entry: Id<Type> | null = null;
     if (typed && callable && readsLoans(frame.link, binding.type)) {
-        // The variable has one type for every function value that it can hold.
+        // A reserved variable must name the same suppliers at entry and at its only fill.
+        if (
+            field === null &&
+            guarded &&
+            !frame.body.canSuspend &&
+            frame.outer.at(id.position) === 0 &&
+            !binding.mutable &&
+            binding.mode.owned() &&
+            frame.link.names.records.order(frame.body).refilled.at(id.position) === 0
+        ) {
+            let owners = new Owners(readPassing);
+            entry = owners.entry(reading, frame, id);
+        }
         const stored = valueType(frame.link, binding.type);
-        given = rebound(frame.link, intrinsicRebindVar, stored, value);
+        const supplied = entry === null ? stored : readFrom(frame.link, stored, entry, null);
+        given = rebound(frame.link, intrinsicRebindVar, supplied, value);
     } else {
         given = holding(frame.link, value, held);
     }
-    if (field === null && form.guarded && startsFilled(frame, id)) {
+    if (field === null && guarded && startsFilled(frame, id)) {
         const keep = frame.link.runtime(runtimeKeep);
         const constructor = reference(frame.link.tree, keep);
         const initial = invoke1(frame.link.tree, constructor, given);
@@ -515,7 +533,7 @@ export function settle(reading: Reading, frame: mut<Frame>, id: BindingRef, valu
         frame.outer.at(id.position) === 0 &&
         (frame.kept(id) || (frame.body.canSuspend && binding.declaration !== null))
     ) {
-        reserveHome(frame, id);
+        reserveWithOrigin(frame, id, entry);
     }
     if (frame.kept(id)) {
         const place = frame.home(id);
@@ -722,6 +740,10 @@ export function savedOperand(
 }
 
 export function reserveHome(frame: mut<Frame>, root: BindingRef): void {
+    reserveWithOrigin(frame, root, null);
+}
+
+function reserveWithOrigin(frame: mut<Frame>, root: BindingRef, entry: Id<Type> | null): void {
     const form = rowAt(frame.storage, root.position);
     const type = form.type;
     const guarded = form.guarded;
@@ -730,7 +752,8 @@ export function reserveHome(frame: mut<Frame>, root: BindingRef): void {
         return;
     }
     const row = frame.body.binding(root);
-    const container = guarded ? type : keptType(frame.link, row, arrow);
+    const stored = guarded ? type : keptType(frame.link, row, arrow);
+    const container = entry === null ? stored : readFrom(frame.link, stored, entry, null);
     const name = frame.name(root);
     const make = typeValue(frame.link.tree, container);
     const empty = invoke0(frame.link.tree, make);

@@ -741,6 +741,40 @@ test("an inner constructor and an interface view both lend to the outer record",
     assert.doesNotMatch(code, /(?:Table|View|Count)\[ImmUnsafeAnyOrigin\]/);
 });
 
+test("a guarded callback can name a receiver field at entry but cannot name a later owner", () => {
+    const code = checkedOwner(
+        "guarded-input-capture",
+        `
+        class Count {
+            readonly n: int32; getValue(): int32 { return this.n; }
+            constructor(n: int32) { this.n = n; }
+        }
+        function read(op: () => int32): boolean { return op() === 4; }
+        class Store {
+            readonly count: Count;
+            constructor() { this.count = new Count(4); }
+            check(b: boolean): boolean {
+                const saved: borrow<Count> = this.count;
+                return b && read(() => saved.getValue());
+            }
+        }
+        function local(b: boolean): boolean {
+            const later = new Count(4);
+            return b && read(() => later.getValue());
+        }
+        export function main(): void {
+            const store = new Store();
+            if (store.check(false) || !store.check(true) || local(false) || !local(true)) throw new Error("callback");
+        }
+    `,
+    );
+    const homes = code.split("\n").filter(line => line.includes(": Keep[Callable"));
+    assert.equal(homes.length, 2);
+    assert.ok(homes.some(line => line.includes("origin_of(self.count)")));
+    assert.ok(homes.some(line => line.includes("ImmUnsafeAnyOrigin")));
+    assert.ok(homes.every(line => !line.includes("origin_of(later)") && !line.includes("origin_of(saved)")));
+});
+
 test("the native notice borrows two text buffers for one call only", () => {
     const source = `
         export type Notice = (message: string, name: string, code: string | null, detail: string | null) => void;

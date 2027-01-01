@@ -1,9 +1,11 @@
+import type { BindingRef } from "@core/bodies/structure";
 /** [lld] Follow a plain optional injection to its supplying use. Neither its temporary nor an injected null is a new source of the loan. */
 import type { CallSignature } from "@core/storage/signature";
 /** [lld]
  * Owns: The origin of a loan that several branches can supply, and the one cast to a proven origin.
  * A branch already in optional form can supply a read loan just like its present arm. Use the selected origins of a call or the support of the place. The absent branch supplies no owner.
  * A saved read through a local reference names the reference. A local optional pointer supplies type_of(local.value()).origin, including on paths where it is empty. This is a type query and never reads an absent payload. Stop at a second indirection and use the declared support instead.
+ * The present arm of a saved optional pointer has the origin of its payload. Its arm projection does not cross another loan.
  * Excludes: The owner of a returned loan, which returning.ts selects, and the variable of the choice.
  */
 
@@ -41,6 +43,11 @@ export class Owners {
         call: Call<Use, Invocation>,
         signature: CallSignature,
     ): void {
+        design();
+    }
+
+    /** [lld] For a read callback stored at function entry, every supporting place must already be an input or a plain field of it. A fixed reference can name its initial input place. Ignore the home itself, which stores the callback. A local owner, a changed reference or an unknown supplier prevents the use of an entry origin. */
+    entry(this: mut<Owners>, reading: Reading, frame: mut<Frame>, id: BindingRef): Id<Type> | null {
         design();
     }
 

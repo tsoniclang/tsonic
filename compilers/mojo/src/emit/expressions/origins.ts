@@ -1,3 +1,4 @@
+import { Declare } from "@core/bodies/statements";
 import { CapturedOrigins } from "../types/receiver.js";
 import { projectField } from "./places.js";
 import { IdList } from "@base/identity/list";
@@ -9,8 +10,16 @@ import type { ClosureKey } from "@core/storage/key";
 import { CallSignature } from "@core/storage/signature";
 import type { Invocation, Signature } from "@program/targets/control/bodies";
 import { type borrow, type ImplicitlyCopyable, is, type mut, type uint32 } from "@platform/core";
-import { rowAt, rowCount } from "@platform/list";
-import { Deref, FieldPath, type Location, type Use, type Suspension } from "@program/targets/control/events";
+import { type List, rowAt, rowCount } from "@platform/list";
+import {
+    ArmPath,
+    Deref,
+    FieldPath,
+    type Location,
+    type Support,
+    type Use,
+    type Suspension,
+} from "@program/targets/control/events";
 import { mutablePassing, type PassingMode, readPassing, type TypeId } from "@types/rows/type-rows";
 import { loanMaybe, loanUnion, loanView, loanWide, loanForm } from "../../layout/loan.js";
 import { absence, dispatched, onlyArm, scalar } from "../../layout/union.js";
@@ -106,6 +115,67 @@ export class Owners {
         }
     }
 
+    // The type of a Keep at function entry cannot mention a local declared later.
+    entry(this: mut<Owners>, reading: Reading, frame: mut<Frame>, id: BindingRef): Id<Type> | null {
+        const support: borrow<List<Support>> = reading.body.binding(id).storage.support;
+        let supplied = false;
+        for (let i: uint32 = 0; i < rowCount(support); i += 1) {
+            const row = rowAt(support, i);
+            const root = row.backing.root;
+            if (is<BindingRef>(root) && root.position === id.position) {
+                continue;
+            }
+            if (!row.rights.read()) {
+                return null;
+            }
+            if (!this.fromInput(reading, frame, row.backing)) {
+                return null;
+            }
+            supplied = true;
+        }
+        return supplied ? this.origin(frame.link) : null;
+    }
+
+    // A local reference can name the input from which it was initialized. Never emit the initializer here.
+    private fromInput(this: mut<Owners>, reading: Reading, frame: mut<Frame>, place: Location): boolean {
+        const root = place.root;
+        if (!is<BindingRef>(root)) {
+            return false;
+        }
+        const binding = reading.body.binding(root);
+        if (!binding.mode.read() || binding.mutable) {
+            return false;
+        }
+        if (isInput(reading.body.signature, root)) {
+            if (!ownedPath(reading, place)) {
+                return false;
+            }
+            this.place(reading, frame, place, false);
+            return true;
+        }
+        const declaration = binding.declaration;
+        if (
+            declaration === null ||
+            (rowCount(place.path) !== 0 && !(rowCount(place.path) === 1 && is<Deref>(rowAt(place.path, 0))))
+        ) {
+            return false;
+        }
+        const statement = reading.body.statement(declaration);
+        if (!is<Declare<Use>>(statement.kind) || statement.kind.initial === null) {
+            return false;
+        }
+        const initial: borrow<Location | null> = reading.body.place(statement.kind.initial);
+        if (initial === null || !is<BindingRef>(initial.root) || !isInput(reading.body.signature, initial.root)) {
+            return false;
+        }
+        const input = reading.body.binding(initial.root);
+        if (!input.mode.read() || input.mutable || !ownedPath(reading, initial)) {
+            return false;
+        }
+        this.place(reading, frame, initial, false);
+        return true;
+    }
+
     // The suppliers of one loan. Shared names them by their place in this body.
     add(this: mut<Owners>, reading: Reading, frame: mut<Frame>, use: Use): void {
         const own: borrow<Location | null> = reading.body.place(use);
@@ -144,12 +214,16 @@ export class Owners {
             return false;
         }
         const binding = reading.body.binding(root);
-        if (!binding.mode.read() || frame.alias(root) !== 0) {
+        if (!binding.mode.read() || (frame.alias(root) !== 0 && !isInput(reading.body.signature, root))) {
             return false;
         }
-        for (let i: uint32 = 0; i < rowCount(place.path); i += 1) {
-            const step = rowAt(place.path, i);
-            if (!is<FieldPath>(step) && !(i === 0 && is<Deref>(step))) {
+        const optional = loanForm(reading.program, binding.type, false).same(loanMaybe);
+        let first: uint32 = rowCount(place.path) !== 0 && is<Deref>(rowAt(place.path, 0)) ? 1 : 0;
+        if (optional && first < rowCount(place.path) && is<ArmPath>(rowAt(place.path, first))) {
+            first += 1;
+        }
+        for (let i = first; i < rowCount(place.path); i += 1) {
+            if (!is<FieldPath>(rowAt(place.path, i))) {
                 return false;
             }
         }
@@ -160,7 +234,7 @@ export class Owners {
             }
             return true;
         }
-        if (!loanForm(reading.program, binding.type, false).same(loanMaybe)) {
+        if (!optional) {
             return false;
         }
         const home = frame.home(root);
