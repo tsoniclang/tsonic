@@ -1,3 +1,7 @@
+import type { List } from "@platform/list";
+/** [lld] A call that reads its destination must finish into a separate local before a replacement can reuse that storage. Test the receiver and each argument against both the destination and its backing, using the same overlap test as interpolation. */
+/** [lld] Select fixed array literals by their initialization shape. Permit an empty list expression only on direct owned delivery with no partial storage, suspended receiver, cleanup or later save. */
+/** [lld] Fixed growth outside a generic constructor uses the selected closed list type. */
 /** [lld]
  * Owns: An existing list or text that takes over the parts of its own replacement.
  * Data and work: Evaluate every added part before exchanging or mutating the previous list. A final call can
@@ -28,6 +32,13 @@ export const growsPlace: uint32 = 1;
 export const growsArm: uint32 = 2;
 
 /** [lld] The form for a list whose first part spreads the granted list. A list with elements of a planned release stays fresh. */
+export function fixedLiteral(reading: Reading, node: Construct<Use>): boolean {
+    design();
+}
+export function emptyLiteral(frame: Frame, node: Construct<Use>, use: Use | null): boolean {
+    design();
+}
+
 export function growsList(reading: Reading, frame: Frame, id: ExpressionRef, node: Construct<Use>): uint32 {
     design();
 }
@@ -70,5 +81,16 @@ export function grown(
 
 /** [lld] Write the calls that wait for this store. Grow in place when shared permits reuse and the replacement has no work beyond the store's own unconditional install at its completion point. False without any. */
 export function writeGrown(frame: mut<Frame>): boolean {
+    design();
+}
+
+/** [lld] For a sum delivered to the current store, use the checked places and their backing storage to decide whether direct result construction would overwrite an operand. Separate record fields do not conflict. This does not grant permission to grow a place. */
+export function readsDestination(
+    reading: Reading,
+    frame: Frame,
+    id: ExpressionRef,
+    parts: List<Use>,
+    receiver: Use | null,
+): boolean {
     design();
 }

@@ -1,3 +1,4 @@
+import { move, type owned } from "@platform/core";
 import { concat, decimal } from "../platform/format.js";
 import type { Id } from "@base/identity/id";
 import type { ImplicitlyCopyable, uint32 } from "@platform/core";
@@ -90,13 +91,25 @@ export class Outcome implements ImplicitlyCopyable {
     }
 }
 
+export class TypeParameter implements ImplicitlyCopyable {
+    readonly binding: Id<Binding>;
+    readonly constraint: Id<Type>;
+
+    constructor(binding: Id<Binding>, constraint: Id<Type>) {
+        this.binding = binding;
+        this.constraint = constraint;
+    }
+}
+
 export class Parameter implements ImplicitlyCopyable {
+    referenceOrigin: Id<Type> | null;
     defaultNone: boolean;
     readonly convention: Convention;
     readonly binding: Id<Binding>;
     readonly type: Id<Type>;
 
     constructor(convention: Convention, binding: Id<Binding>, type: Id<Type>) {
+        this.referenceOrigin = null;
         this.defaultNone = false;
         this.convention = convention;
         this.binding = binding;
@@ -140,8 +153,43 @@ export class TraitPair implements ImplicitlyCopyable {
     }
 }
 
+export class LoanOrigin implements ImplicitlyCopyable {
+    readonly source: Id<Binding>;
+    readonly optional: boolean;
+    readonly arm: OriginName | null;
+    constructor(source: Id<Binding>, optional: boolean, arm: OriginName | null) {
+        this.source = source;
+        this.optional = optional;
+        this.arm = arm;
+    }
+}
+
+export class OriginOf implements ImplicitlyCopyable {
+    readonly receiver: boolean;
+    readonly inputs: Run<Binding>;
+    readonly immutable: boolean;
+
+    constructor(receiver: boolean, inputs: Run<Binding>, immutable: boolean) {
+        this.receiver = receiver;
+        this.inputs = inputs;
+        this.immutable = immutable;
+    }
+}
+
+// origin_of(self.rows, spare). Each place is a name or a field of a place.
+export class OriginOfPlaces implements ImplicitlyCopyable {
+    readonly places: Run<Type>;
+    readonly immutable: boolean;
+
+    constructor(places: Run<Type>, immutable: boolean) {
+        this.places = places;
+        this.immutable = immutable;
+    }
+}
+
 // The lifetime of an optional or variant payload inside the method receiver.
 export class InteriorOrigin implements ImplicitlyCopyable {
+    readonly span: boolean;
     readonly field: string;
 
     readonly indirect: boolean;
@@ -149,7 +197,8 @@ export class InteriorOrigin implements ImplicitlyCopyable {
 
     readonly arm: Id<Type> | null;
 
-    constructor(field: string, indirect: boolean, scheduled: boolean, arm: Id<Type> | null) {
+    constructor(field: string, indirect: boolean, scheduled: boolean, arm: Id<Type> | null, span: boolean) {
+        this.span = span;
         this.scheduled = scheduled;
         this.arm = arm;
         this.field = field;
@@ -157,7 +206,30 @@ export class InteriorOrigin implements ImplicitlyCopyable {
     }
 }
 
+export class VariableName implements ImplicitlyCopyable {
+    readonly binding: Id<Binding>;
+    readonly member: boolean;
+    constructor(binding: Id<Binding>, member: boolean) {
+        this.binding = binding;
+        this.member = member;
+    }
+}
+
+export class ReadReference implements ImplicitlyCopyable {
+    readonly origin: Id<Type>;
+    readonly target: Id<Type>;
+    constructor(origin: Id<Type>, target: Id<Type>) {
+        this.origin = origin;
+        this.target = target;
+    }
+}
+
 export type TypeName =
+    | ReadReference
+    | VariableName
+    | LoanOrigin
+    | OriginOf
+    | OriginOfPlaces
     | InteriorOrigin
     | TraitPair
     | Associated
@@ -176,8 +248,8 @@ export class Type implements ImplicitlyCopyable {
     readonly name: TypeName;
     readonly inputs: Run<Type>;
 
-    constructor(name: TypeName, inputs: Run<Type>) {
-        this.name = name;
+    constructor(name: owned<TypeName>, inputs: Run<Type>) {
+        this.name = move(name);
         this.inputs = inputs;
     }
 }

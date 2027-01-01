@@ -1,3 +1,8 @@
+/** [lld] Keep a result separate from a destination whose storage is lent to that call. A returned loan of a retained parameter is loaded from its pointer before a concrete consumer chooses a view. */
+/** [lld] Use the callee’s direct result convention both on success and in a protected local. Expose a whole read by loading its pointer once. */
+/** [lld] Build the protected block once. Reuse a multi-statement invocation directly. Introduce an assignment only when a single expression produces a result. */
+import { Block } from "../../tree/block.js";
+/** [lld] An invocation is a value expression, a statement block for a void operation, or no operation. Protect the entire invocation at the selected event. Only after success enter replacement cleanup. */
 import { design } from "../../../design.js";
 import { Id } from "@base/identity/id";
 import type { Point } from "@core/bodies/structure";
@@ -38,12 +43,12 @@ export function raisesNative(link: Link, target: Target): boolean {
     design();
 }
 
-/** [lld] Retain the success value across the handler for this call only. Use CallSignature.content on direct and slot calls, the callable result binding on indirect calls and the shared projection for a machine operation. The latter carries its carrier type, which is not a callable signature. Leave successful completion to writeCall or its saved use, where the target binding is available. After evaluating the direct call, enter every supplied replacement once even when the call cannot fail. Hold a result across this work. Clear the detachment after the selected entry. A failed end uses its own handler. Record failed at native propagation or explicit protection, and replacement independently at entryBlock. Clearing with no direct failure still owes replacement. When the machine call embodies an earlier bounds check, its check event owns the corresponding failure. Use the checked point, never the existence of a replacement, for this branch. For a typed indirect result consume the selected result access via the shared read, mutable or owned passing witness. Construct no passing facts in the target. Call.bounds names the check performed by the machine operation. Take that event directly for its failure and completion while retaining the distinct invocation event. Never search neighboring events. If the failed outcome has different groups, protect one call and dispatch the caught failure by its selected context. The first row alone cannot determine the fate of another waiting owner. */
+/** [lld] Retain the success value across the handler for this call only. Use CallSignature.content on direct and slot calls, the callable result binding on indirect calls and the shared projection for a machine operation. The latter carries its carrier type, which is not a callable signature. Leave successful completion to writeCall or its saved use, where the target binding is available. After evaluating the direct call, enter every supplied replacement once even when the call cannot fail. Hold a result across this work. Clear the detachment after the selected entry. A failed end uses its own handler. Record failed at native propagation or explicit protection, and replacement independently at entryBlock. Clearing with no direct failure still owes replacement. When the machine call embodies an earlier bounds check, its check event owns the corresponding failure. Use the checked point, never the existence of a replacement, for this branch. For a typed indirect result consume the selected result access via the shared read, mutable or owned passing witness. Construct no passing facts in the target. Call.bounds names the check performed by the machine operation. Take that event directly for its failure and completion while retaining the distinct invocation event. Never search neighboring events. If the failed outcome has different groups, protect one call and dispatch the caught failure by its selected context. The first row alone cannot determine the fate of another waiting owner. A variable that holds a read across a handler names the owners of the loan from the origins of the call signature. */
 export function callResult(
     reading: Reading,
     frame: mut<Frame>,
     point: Point,
-    value: ExpressionId | null,
+    operation: ExpressionId | Block | null,
     fails: boolean,
 ): ExpressionId | null {
     design();

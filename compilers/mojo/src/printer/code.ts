@@ -1,4 +1,4 @@
-import type { Parameter } from "../tree/type.js";
+import type { Parameter, TypeParameter } from "../tree/type.js";
 import { Id } from "@base/identity/id";
 import { IdList } from "@base/identity/list";
 import { Uint32Vector } from "@base/identity/uint32-vector";
@@ -23,7 +23,7 @@ import {
     Unary,
 } from "../tree/expression.js";
 import { Intrinsic } from "../tree/intrinsic.js";
-import type { Method, StructItem } from "../tree/item.js";
+import type { Method, StructForm, StructItem } from "../tree/item.js";
 import { AbsentLiteral, FloatLiteral, IntegerLiteral, TextLiteral, TruthLiteral } from "../tree/literal.js";
 import { accessStrength, choiceStrength, orStrength } from "../tree/precedence.js";
 import { decimal } from "../platform/format.js";
@@ -49,7 +49,7 @@ import {
 import type { Tree } from "../tree/tree.js";
 import { floatText, integerText } from "./numbers.js";
 import { leftStrength, rightStrength, strength } from "./strength.js";
-import { structHead } from "./struct.js";
+import { originParameters, structHead } from "./struct.js";
 import { TypePrinter } from "./types.js";
 import { identifier, quote, conventionWord } from "./words.js";
 
@@ -68,6 +68,35 @@ export class Code {
         this.wrapped = new Uint32Vector(0xffff_ffff);
     }
 
+    variables(this: mut<Code>, run: Run<TypeParameter> | null, form: StructForm | null): void {
+        const parameters = form !== null && (form.readOrigins !== 0 || form.changes);
+        if ((run === null || run.count === 0) && !parameters) {
+            return;
+        }
+        this.text.out.text("[");
+        if (run !== null) {
+            for (let i: uint32 = 0; i < run.count; i += 1) {
+                if (i !== 0) {
+                    this.text.out.text(", ");
+                }
+                const id = this.tree.typeParameters.item(run, i);
+                const parameter = this.tree.typeParameters.at(id);
+                const binding = parameter.binding;
+                const constraint = parameter.constraint;
+                this.declare(binding);
+                this.name(binding);
+                this.text.out.text(": ");
+                this.text.type(constraint);
+            }
+        }
+        if (form !== null && parameters) {
+            if (run !== null && run.count !== 0) {
+                this.text.out.text(", ");
+            }
+            originParameters(this.text, form);
+        }
+        this.text.out.text("]");
+    }
     declare(this: mut<Code>, binding: Id<Binding>): void {
         this.text.names.give(binding, this.tree);
     }
@@ -241,10 +270,17 @@ export class Code {
 
     private parameter(this: mut<Code>, row: Parameter): void {
         // Mojo takes the word for a convention also in backticks, unless another convention stands before it.
-        if (row.convention.text === "" && conventionWord(this.text.names.of(row.binding))) {
-            this.text.out.text("imm ");
+        const origin = row.referenceOrigin;
+        if (origin !== null) {
+            this.text.out.text("ref[");
+            this.text.type(origin);
+            this.text.out.text("] ");
+        } else {
+            if (row.convention.text === "" && conventionWord(this.text.names.of(row.binding))) {
+                this.text.out.text("imm ");
+            }
+            this.text.convention(row.convention);
         }
-        this.text.convention(row.convention);
         this.name(row.binding);
         this.text.out.text(": ");
         this.text.type(row.type);
@@ -321,7 +357,11 @@ export class Code {
                 this.text.out.after(this.tree.declarations.at(trailing, true));
             }
         }
-        this.block(routine.body);
+        if (method !== null && trailing === null) {
+            this.text.out.text(" ...");
+        } else {
+            this.block(routine.body);
+        }
         this.text.names.leave(mark);
         if (method !== null) {
             this.text.names.receiver(false);
@@ -354,6 +394,7 @@ export class Code {
         }
         this.text.out.text("struct ");
         this.name(item.binding);
+        this.variables(item.variables, item.form);
         structHead(this.text, item.form);
         this.text.out.after(this.tree.declarations.at(item.binding, true));
         this.text.out.depth += 1;
@@ -446,18 +487,19 @@ export class Code {
         for (let position: uint32 = 0; position < block.count; position += 1) {
             const row = this.tree.statement(block, position);
             if (is<Variable>(row)) {
-                if (row.value === null && !this.tree.used(row.binding)) {
-                    continue;
+                if (this.tree.used(row.binding)) {
+                    this.text.names.plan(row.binding, this.tree.bindings);
                 }
-                this.text.names.plan(row.binding, this.tree.bindings);
             } else if (is<Capturing>(row)) {
                 this.text.names.plan(row.binding, this.tree.bindings);
-            } else if (is<Inferred>(row)) {
+            } else if (is<Inferred>(row) && this.tree.used(row.binding)) {
                 this.text.names.plan(row.binding, this.tree.bindings);
             } else if (is<Destructure>(row)) {
                 for (let i: uint32 = 0; i < row.bindings.count; i += 1) {
                     const binding = this.tree.bindings.item(row.bindings, i);
-                    this.text.names.plan(binding, this.tree.bindings);
+                    if (this.tree.used(binding)) {
+                        this.text.names.plan(binding, this.tree.bindings);
+                    }
                 }
             }
         }
@@ -469,8 +511,11 @@ export class Code {
             if (is<Variable>(row) && row.value === null && !this.tree.used(row.binding)) {
                 continue;
             }
-            empty = false;
             const id = this.tree.statementId(block, position);
+            if (!empty && this.tree.remarks.blank(id)) {
+                this.text.out.text("\n");
+            }
+            empty = false;
             this.text.out.line();
             this.text.out.before(this.tree.remarks.at(id, false));
             this.statement(row);
@@ -557,7 +602,9 @@ export class Code {
             return this.repeat(row);
         }
         if (is<Return>(row)) {
-            return this.simple("return", row.value);
+            const value = row.value;
+            const result = value === null ? null : this.tree.withTarget(value);
+            return this.simple("return", result);
         }
         if (is<Raise>(row)) {
             return this.simple("raise", row.value);
@@ -584,7 +631,8 @@ export class Code {
         }
         this.text.out.text(" = ");
         const expected = this.tree.types.at(row.type).name;
-        const givenValue = is<Intrinsic>(expected) ? this.tree.contextual(value, expected.name) : value;
+        const typed = this.tree.withTarget(value);
+        const givenValue = is<Intrinsic>(expected) ? this.tree.contextual(typed, expected.name) : typed;
         this.expression(givenValue, choiceStrength);
     }
 
@@ -609,7 +657,8 @@ export class Code {
             this.text.out.text(update.operator.text);
         }
         this.text.out.text("= ");
-        this.expression(update === null ? row.value : update.right, choiceStrength);
+        const given = update === null ? this.tree.withTarget(row.value) : update.right;
+        this.expression(given, choiceStrength);
     }
 
     private simple(this: mut<Code>, word: string, value: Id<Expression> | null): void {

@@ -1,3 +1,4 @@
+/** [lld] Count ready spellings independently from other requests. A single ready declaration retains the short name. Distinguish a transformed competitor by a scope role before resorting to generated suffixes. */
 import { design } from "../../design.js";
 import { type mut, type uint32 } from "@platform/core";
 
@@ -32,11 +33,11 @@ export class Stems {
     }
 
     /** [lld] When a declaration has no authored name, its shared expanded name is also its first choice. Count both choices in this scope. */
-    request(this: mut<Stems>, place: uint32, plain: string, expanded: string): void {
+    request(this: mut<Stems>, place: uint32, plain: string, expanded: string, source: string): void {
         design();
     }
 
-    choose(names: mut<TakenNames>, place: uint32, plain: string, expanded: string): string {
+    choose(names: mut<TakenNames>, place: uint32, plain: string, expanded: string, source: string): string {
         design();
     }
 }

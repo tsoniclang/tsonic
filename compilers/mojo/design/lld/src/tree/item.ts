@@ -1,3 +1,6 @@
+/** [lld] TraitItem carries a run of associated requirements in StructField rows. StructForm carries a separate run of associated definitions. Neither run occupies value storage. */
+/** [lld] TraitItem binds a list of required methods. StructForm carries an optional run of static conformances, independent of frame and cleanup traits. */
+/** [lld] Each generic declaration binds one consecutive run of local type parameters. */
 import { design } from "../../design.js";
 import type { Id } from "@base/identity/id";
 import type { ImplicitlyCopyable, uint32 } from "@platform/core";
@@ -5,7 +8,7 @@ import type { Binding } from "./binding.js";
 import type { Expression } from "./expression.js";
 import type { Deprecation, Routine } from "./routine.js";
 import type { Run } from "./run.js";
-import type { Convention, Type } from "./type.js";
+import type { Convention, Type, TypeParameter } from "./type.js";
 
 export class Import implements ImplicitlyCopyable {
     readonly module: string;
@@ -18,6 +21,7 @@ export class Import implements ImplicitlyCopyable {
 }
 
 export class FunctionItem implements ImplicitlyCopyable {
+    variables: Run<TypeParameter> | null;
     readonly binding: Id<Binding>;
     readonly routine: Routine;
 
@@ -94,6 +98,9 @@ export class ElementTrait implements ImplicitlyCopyable {
 }
 
 export class StructForm implements ImplicitlyCopyable {
+    contracts: Run<Type> | null;
+    associated: Run<StructField> | null;
+    copied: Run<TypeParameter> | null;
     readOrigins: uint32;
     readonly changes: boolean;
     readonly copies: CopyForm;
@@ -133,6 +140,7 @@ export class StructLabels implements ImplicitlyCopyable {
 }
 
 export class StructItem implements ImplicitlyCopyable {
+    variables: Run<TypeParameter> | null;
     readonly binding: Id<Binding>;
     readonly form: StructForm;
     readonly fields: Run<StructField>;
@@ -150,4 +158,13 @@ export class StructItem implements ImplicitlyCopyable {
     }
 }
 
-export type Item = Import | Deprecation | FunctionItem | ConstantItem | AliasItem | StructItem;
+export class TraitItem implements ImplicitlyCopyable {
+    readonly associated: Run<StructField>;
+    readonly binding: Id<Binding>;
+    readonly methods: Run<Method>;
+    constructor(binding: Id<Binding>, methods: Run<Method>, associated: Run<StructField>) {
+        design();
+    }
+}
+
+export type Item = TraitItem | Import | Deprecation | FunctionItem | ConstantItem | AliasItem | StructItem;

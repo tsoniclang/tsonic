@@ -2,7 +2,7 @@ import { Scalars, Cursor, Elements } from "@core/bodies/statements";
 import type { Protocol, Traversal } from "@core/bodies/statements";
 import type { Point, BindingRef } from "@core/bodies/structure";
 import { Error, is } from "@platform/core";
-import type { borrow, mut } from "@platform/core";
+import type { borrow, mut, ImplicitlyCopyable, uint32 } from "@platform/core";
 import { rowAt } from "@platform/list";
 import {
     signalLeft,
@@ -19,7 +19,7 @@ import { plainInvoke, counted } from "../adapters/view.js";
 import { enterCleanup, onFailure, complete, follow } from "../cleanup/entries.js";
 import { passThrough } from "../cleanup/route.js";
 import { writeUse, required } from "../expressions/expression.js";
-import { save, settle } from "../expressions/places.js";
+import { save, settle, wholeLocal, wholePlace } from "../expressions/places.js";
 import { eventAt, outcomesAt } from "../frame/events.js";
 import {
     method1,
@@ -40,7 +40,7 @@ import type { Reading } from "../frame/source.js";
 import { movedOut } from "../slots/moved.js";
 import { activeCase, awaitItem, freshPrefix, awaitTask } from "../suspension/resume.js";
 import { frameArgument, valueType } from "../types/typing.js";
-import { lentValue } from "../values/arm.js";
+import { readLoan } from "../values/arm.js";
 import { loanForm } from "../../layout/loan.js";
 import {
     runtimeTakeitem,
@@ -54,17 +54,27 @@ import { type Binding, temporary } from "../../tree/binding.js";
 import { Subscript } from "../../tree/expression.js";
 import { intrinsicUInt32, intrinsicOptional, intrinsicInt, intrinsicLen } from "../../tree/intrinsic.js";
 import { absent } from "../../tree/literal.js";
-import { operatorGreaterEqual, operatorAdd, operatorIs } from "../../tree/operator.js";
+import type { Block } from "../../tree/block.js";
+import { operatorGreaterEqual, operatorLess, operatorAdd, operatorIs } from "../../tree/operator.js";
 import { Handler, Variable, Assign, If, Protect, Evaluate, jumpBreak } from "../../tree/statement.js";
 import type { Id } from "@base/identity/id";
 
-// Opens the loop up to its item. The answer: a position that lives over a wait counts the items.
+export class Round implements ImplicitlyCopyable {
+    readonly held: boolean;
+    readonly test: ExpressionId | null;
+    constructor(held: boolean, test: ExpressionId | null) {
+        this.held = held;
+        this.test = test;
+    }
+}
+
+// Opens the loop up to its item.
 export function nextItem(
     reading: Reading,
     frame: mut<Frame>,
     loop: Traversal<Use, Suspension, ItemDelivery>,
     source: ExpressionId,
-): boolean {
+): Round {
     const protocol: borrow<Protocol<Use>> = loop.protocol;
     // The cursor was installed at source.save. The advance call names
     // that binding and performs its own receiver observation.
@@ -84,15 +94,16 @@ export function nextItem(
         freshPrefix(frame);
     }
     frame.begin();
+    const start = frame.written();
+    let test: ExpressionId | null = null;
     complete(reading, frame, loop.request);
     if (is<Elements>(protocol) && counter !== null) {
         const index = counter;
         const size = counted(frame.link, iterator);
-        const finished = binary(frame.link.tree, operatorGreaterEqual, index, size);
-        stop(reading, frame, loop, finished, null);
+        const leave = exhaustion(reading, frame, loop, null);
+        test = limitTest(frame, start, index, size, leave);
         const value = frame.link.tree.addExpression(new Subscript(iterator, index));
-        const element = elementValue(reading, frame, loop.item, value);
-        deliver(reading, frame, loop, element);
+        bindElement(reading, frame, loop, value, false);
         const one = integer(frame.link.tree, 1);
         const next = binary(frame.link.tree, operatorAdd, index, one);
         frame.statement(new Assign(index, next));
@@ -100,8 +111,8 @@ export function nextItem(
         const bytes = method0(frame.link.tree, iterator, "as_bytes");
         const limit = plainInvoke(frame.link, intrinsicLen, bytes);
         const offset = protocol.index === null ? counter : plainInvoke(frame.link, intrinsicInt, counter);
-        const finished = binary(frame.link.tree, operatorGreaterEqual, offset, limit);
-        stop(reading, frame, loop, finished, null);
+        const leave = exhaustion(reading, frame, loop, null);
+        test = limitTest(frame, start, offset, limit, leave);
         const scalar = runtimeCall2(frame.link, runtimeCharacterat, iterator, offset);
         const code = frame.temporary(scalar, false);
         const size = runtimeCall(frame.link, runtimeCharacterwidth, code);
@@ -126,14 +137,15 @@ export function nextItem(
         }
         const item = reading.body.binding(loop.item).type;
         const planned = frame.link.layout.releasing.requiresPlan(item);
-        stop(reading, frame, loop, finished, planned ? result : null);
+        const leave = exhaustion(reading, frame, loop, planned ? result : null);
+        frame.statement(new If(finished, leave, null));
         const moved = planned ? take(frame.link.tree, result) : result;
         const value = planned
             ? runtimeCall(frame.link, runtimeTakeOption, moved)
             : method0(frame.link.tree, result, "take");
         deliver(reading, frame, loop, value);
     }
-    return held;
+    return new Round(held, test);
 }
 
 // Both a native iteration variable and an indexed element name the stored representation.
@@ -143,7 +155,7 @@ function elementValue(reading: Reading, frame: mut<Frame>, binding: BindingRef, 
         return item;
     }
     const form = loanForm(reading.program, target.type, false);
-    return lentValue(frame.link, target.type, form, item);
+    return readLoan(frame, target.type, form, item);
 }
 
 // Opens the loop of Mojo up to its item, and gives the name that Mojo binds.
@@ -157,6 +169,28 @@ export function eachItem(
     frame.begin();
     complete(reading, frame, loop.request);
     const item = reference(frame.link.tree, name);
+    bindElement(reading, frame, loop, item, direct);
+    return name;
+}
+
+function bindElement(
+    reading: Reading,
+    frame: mut<Frame>,
+    loop: Traversal<Use, Suspension, ItemDelivery>,
+    item: ExpressionId,
+    direct: boolean,
+): void {
+    const type = reading.body.binding(loop.item).type;
+    if (direct && wholePlace(reading, frame, loop.item, type, item)) {
+        frame.useView(loop.item, false);
+        frame.bind(loop.item, item);
+        complete(reading, frame, loop.deliver.point);
+        return;
+    }
+    if (!direct && wholeLocal(reading, frame, loop.item, type, item)) {
+        complete(reading, frame, loop.deliver.point);
+        return;
+    }
     const element = elementValue(reading, frame, loop.item, item);
     if (direct) {
         frame.bind(loop.item, element);
@@ -164,7 +198,6 @@ export function eachItem(
     } else {
         deliver(reading, frame, loop, element);
     }
-    return name;
 }
 
 export function deliver(
@@ -217,13 +250,28 @@ export function close(reading: Reading, frame: mut<Frame>, loop: Traversal<Use, 
     }
 }
 
-function stop(
+function limitTest(
+    frame: mut<Frame>,
+    start: uint32,
+    index: ExpressionId,
+    limit: ExpressionId,
+    leave: Block,
+): ExpressionId | null {
+    // The last statement of exhaustion is always a break.
+    if (!frame.body.canSuspend && frame.written() === start && leave.count === 1) {
+        return binary(frame.link.tree, operatorLess, index, limit);
+    }
+    const finished = binary(frame.link.tree, operatorGreaterEqual, index, limit);
+    frame.statement(new If(finished, leave, null));
+    return null;
+}
+
+function exhaustion(
     reading: Reading,
     frame: mut<Frame>,
     loop: Traversal<Use, Suspension, ItemDelivery>,
-    test: ExpressionId,
     empty: ExpressionId | null,
-): void {
+): Block {
     frame.begin();
     if (empty !== null) {
         const owner = take(frame.link.tree, empty);
@@ -236,8 +284,7 @@ function stop(
         complete(reading, frame, protocol.advance.decision);
     }
     frame.statement(jumpBreak);
-    const leave = frame.end();
-    frame.statement(new If(test, leave, null));
+    return frame.end();
 }
 
 // Opens the loop over a producer up to its item. The producer stands in its home again before the body runs.
@@ -291,7 +338,8 @@ export function producedItem(
     }
     const none = frame.link.tree.addExpression(absent);
     const done = binary(frame.link.tree, operatorIs, result, none);
-    stop(reading, frame, loop, done, null);
+    const leave = exhaustion(reading, frame, loop, null);
+    frame.statement(new If(done, leave, null));
     const selected = method0(frame.link.tree, result, "take");
     const at = frame.temporary(selected, false);
     const make = typeValue(frame.link.tree, form);

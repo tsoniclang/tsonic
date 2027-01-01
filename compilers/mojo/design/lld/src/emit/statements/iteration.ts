@@ -1,3 +1,5 @@
+/** [lld] An element of a collection is a place. For a read of a complete union, bind that place with the same carrier as a local read. A native loop variable is itself that reference. An indexed loop binds the reference before advancing. Use the loan of an arm only where the shared supply or storage requires a view. */
+/** [lld] For a scalar traversal characterat reads a StringSpan, using the same bytes for the length check and the scalar read. The source is lent through the last iteration. Advance by the decoded width before the next iteration. */
 /** [lld]
  * Owns: Native phases of a traversal, including the close edge.
  * Excludes: Testing whether loop code mutates an input or recovering an induction variable.
@@ -7,7 +9,7 @@ import type { Id } from "@base/identity/id";
 import { design } from "../../../design.js";
 import type { Traversal } from "@core/bodies/statements";
 import type { Point, BindingRef } from "@core/bodies/structure";
-import type { mut } from "@platform/core";
+import type { mut, ImplicitlyCopyable } from "@platform/core";
 import type { ItemDelivery, Suspension, Use } from "@program/targets/control/events";
 import type { ExpressionId } from "../frame/expression.js";
 import type { Frame } from "../frame/frame.js";
@@ -44,13 +46,22 @@ function progress(reading: Reading, frame: mut<Frame>, id: BindingRef | null, te
     design();
 }
 
-/** [lld] Opens the native loop over a cursor, a list by position or a text, up to the installed item. The caller writes the body and closes the loop. True if the position of the loop lives over a wait. */
+/** [lld] A saved position may live over a wait. Only a plain request and a bare exhaustion break allow a native header. */
+export class Round implements ImplicitlyCopyable {
+    readonly held: boolean;
+    readonly test: ExpressionId | null;
+    constructor(held: boolean, test: ExpressionId | null) {
+        design();
+    }
+}
+
+/** [lld] Open the loop up to the installed item. Return the native condition for an index or offset whose exhaustion does nothing but break. Preserve the checked exit and explicit test for all other requests. */
 export function nextItem(
     reading: Reading,
     frame: mut<Frame>,
     loop: Traversal<Use, Suspension, ItemDelivery>,
     source: ExpressionId,
-): boolean {
+): Round {
     design();
 }
 

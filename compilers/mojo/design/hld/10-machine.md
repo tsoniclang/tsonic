@@ -88,7 +88,7 @@ second load. Use one synchronization discipline for every access to a word.
 | Pop, Remove | Return absence on empty Pop. Otherwise take the last value. Remove checks the index before taking and shifting the suffix. |
 | Swap | Check both indices before mutation. For distinct positions exchange the values and their obligations in place. |
 | Clear | Detach the whole prefix at once, preserving reservation. End the detached values from last to first. |
-| Resize | On shrink detach the suffix before ending it in reverse. On growth use a representation copy for a null clone, otherwise call exactly the closed clone instance once per new element. Commit each successful result immediately. A failed clone leaves that prefix intact and follows the call's failure route after temporary cleanup. |
+| Resize | On shrink detach the suffix before ending it in reverse. On growth use a representation copy for a null clone, otherwise call exactly the closed clone instance once per new element. Commit each successful result immediately. A failed clone leaves that prefix intact and follows the call's failure route after temporary cleanup. The growth loop belongs inside the invocation’s failure handler. A later EndRange for detached elements has its own cleanup route. |
 | Part, PartToChange | Lend a read or mutable Span. Defaults are zero and length. With two bounds check order before extent. Keep the existing split operation. |
 
 For detached parts finish every remaining end after a failure. Each failing

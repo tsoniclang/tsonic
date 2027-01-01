@@ -1,10 +1,8 @@
 import type { Graph } from "@base/order/graph";
 import { Id } from "@base/identity/id";
 import { type Uint32Vector, zeros } from "@base/identity/uint32-vector";
-import { type ImplicitlyCopyable, is, type uint32 } from "@platform/core";
-import type { Selection } from "@program/targets/control/select";
+import { type ImplicitlyCopyable, type uint32 } from "@platform/core";
 import type { Program } from "@program/rows/program";
-import { rowAt, rowCount } from "@platform/list";
 import { carrierUnsafeCell, carrierWord } from "@types/rows/carrier";
 import { type Kind, kindSlice, kindUnion } from "@types/domains/domains";
 import type { TypeId, TypeRow } from "@types/rows/type-rows";
@@ -105,15 +103,14 @@ export class Loans {
     private kept: Uint32Vector;
     private cells: Uint32Vector;
 
-    constructor(program: Program, selection: Selection, places: Graph) {
+    constructor(program: Program, definitions: Uint32Vector, places: Graph) {
         this.kept = zeros(program.types.count());
         this.cells = zeros(program.types.count());
-        for (let i: uint32 = 0; i < rowCount(selection.facts.demand); i += 1) {
-            const type = rowAt(selection.facts.demand, i).subject;
-            if (!is<Id<TypeRow>>(type)) {
+        for (let position: uint32 = 0; position < definitions.count(); position += 1) {
+            if (definitions.at(position) === 0) {
                 continue;
             }
-            const position = type.position;
+            const type = new Id<TypeRow>(position);
             const carrier = program.types.carrier(type);
             if (carrier !== null && (carrier.kind.same(carrierUnsafeCell) || carrier.kind.same(carrierWord))) {
                 this.cells.replace(position, 1);

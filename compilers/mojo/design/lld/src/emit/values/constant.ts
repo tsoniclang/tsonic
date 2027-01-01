@@ -1,4 +1,7 @@
-/** [lld] A kept constant uses the same constant_N suffix at each read, where N is the shared constant number. The joined-program test instantiates the same keys. */
+import type { ModuleConstantId } from "@core/storage/key";
+import type { ExpressionRef } from "@core/bodies/structure";
+import type { Reading } from "../frame/source.js";
+/** [lld] Publish once in the declaring accessor and return its read reference with the process-long ImmStaticOrigin. A named key combines program key, unique module path and declared binding, with the selected type of a class member. An unnamed escaping literal uses its source module, span and type instead. */
 import { design } from "../../../design.js";
 import { Id } from "@base/identity/id";
 import { IdList } from "@base/identity/list";
@@ -20,30 +23,23 @@ export function constantValue(link: mut<Link>, program: Program, id: ConstantId)
     design();
 }
 
-export function kept(frame: mut<Frame>, maker: Id<Binding>, id: ConstantId, type: TypeId): ExpressionId {
+export function writeAccessor(link: mut<Link>, binding: Id<Binding>, id: ModuleConstantId, value: ExpressionId): void {
     design();
 }
 
-export function writeMaker(link: mut<Link>, binding: Id<Binding>, type: TypeId, value: ExpressionId): void {
-    design();
-}
-
-export function textPlace(frame: mut<Frame>, id: ConstantId, type: TypeId, value: ExpressionId): ExpressionId {
+/** [lld] A read and a projection use the same declared accessor. Only a borrowed inline text needs a local String. */
+export function declaredPlace(frame: mut<Frame>, id: ModuleConstantId, loan: boolean): ExpressionId {
     design();
 }
 
 /** [lld] A text loan without a module id uses its literal escape answer. A nonconfined text uses the real constantplace accessor even when no module declaration marked the text. */
 export function constantLoan(
     frame: mut<Frame>,
-    program: Program,
+    reading: Reading,
     id: ConstantId,
-    type: TypeId,
+    expression: ExpressionRef,
     confined: boolean,
 ): ExpressionId {
-    design();
-}
-
-export function inMemory(link: mut<Link>, name: Id<Binding>): ExpressionId {
     design();
 }
 

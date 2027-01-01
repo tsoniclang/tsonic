@@ -128,8 +128,22 @@ export function expected(items) {
             }
         }
     }
-    items.forEach(row => declare(row.binding));
-    return items.map(row => {
+    // The first import from a module fixes its place in the header.
+    const modules = new Map();
+    const declarations = [];
+    for (const row of items) {
+        if (row.kind !== "import") {
+            declarations.push(row);
+        } else {
+            if (!modules.has(row.module)) {
+                modules.set(row.module, []);
+            }
+            modules.get(row.module).push(row);
+        }
+    }
+    const ordered = [...Array.from(modules.values()).flat(), ...declarations];
+    ordered.forEach(row => declare(row.binding));
+    return ordered.map(row => {
         if (row.kind === "import") {
             return ["import", name(row.binding), row.module, spelled(row.name)];
         }

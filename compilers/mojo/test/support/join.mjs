@@ -252,16 +252,13 @@ function signature(files, module, symbol) {
     return { name: found[1], mutable, types, result: found[3] === undefined ? null : outside(found[3]) };
 }
 
-// Match only the owner. A read companion names its owner's fields in a different form.
+// Match only the owner. Its read companion holds pointers.
 function unionsOf(files, position) {
     const text = files.find(row => row.path === "tsonic_types.mojo")?.text ?? "";
-    const owners = /^struct (Union_(?:[a-f0-9]{8}){1,2})\b[^]*?(?=^struct |^def |(?![^]))/gm;
-    return [...text.matchAll(owners)].map(([body, name]) => {
+    const owners = /^struct (\w+)(?:\[.*?\])?\([^]*?(?=^struct |^def |(?![^]))/gm;
+    return [...text.matchAll(owners)].flatMap(([body, name]) => {
         const payload = /^    var payload: Variant\[(.+)\]$/m.exec(body)?.[1];
-        const arms = [...body.matchAll(/\b(?:if|elif) self\.tag == (\d+):\n\s+return armloan.*unionarm\[(\w+)\]/g)].map(
-            ([, tag, type]) => ({ tag, type }),
-        );
-        return { name, alias: name + "_of_" + position, arms, payload };
+        return payload && !payload.includes("Self.origin") ? [{ name, alias: name + "_of_" + position, payload }] : [];
     });
 }
 
@@ -288,59 +285,35 @@ const typeOf = value => (typeof value === "string" ? "String" : typeof value ===
 
 // The statements that a call needs before it, and its input.
 function given(value, type, name, unions) {
-    const variant = unions.find(row => row.payload && (type === row.name || type.split("[")[0] === row.name + "Read"));
+    const variant = unions.find(row => type === row.name || type.split("[")[0] === row.name + "Read");
     if (variant) {
         return variantInput(variant, type, value, name);
     }
-    if (value === null || !/^(?:UnionLoan|Optional\[Pointer)/.test(type)) {
-        return {
-            before: "",
-            input: value === null && type.startsWith("UnionLoan") ? type + "(0, 0)" : literal(value, type),
-            union: null,
-        };
+    if (value === null || !type.startsWith("Optional[Pointer")) {
+        return { before: "", input: literal(value, type), union: null };
     }
-    const numeric = unions.flatMap(row => row.arms).find(arm => /^(?:U?Int|Float)\d+$/.test(arm.type))?.type;
-    const own = typeOf(value) ?? /Pointer\[(\w+)/.exec(type)?.[1] ?? numeric;
-    if (!type.startsWith("UnionLoan")) {
-        return {
-            before: "var " + name + " = " + own + "(" + literal(value, own) + ")",
-            // The local owner lives through the call. Match its view to the exported ABI.
-            input: "rebind[" + type + "](Optional(lend(" + name + ")))",
-            union: null,
-        };
-    }
-    const union = unions.find(row => row.arms.some(arm => arm.type === own));
-    if (union === undefined) {
-        throw new Error("An argument that is not written yet");
-    }
-    const { tag } = union.arms.find(arm => arm.type === own);
+    const own = typeOf(value) ?? /Pointer\[(\w+)/.exec(type)[1];
     return {
-        before: "var " + name + " = " + union.alias + "(armof[" + own + "](" + literal(value, own) + ", " + tag + "))",
-        input: name + ".lent()",
-        union,
+        before: "var " + name + " = " + own + "(" + literal(value, own) + ")",
+        // The local owner lives through the call.
+        input: "Optional(lend(" + name + "))",
+        union: null,
     };
 }
 
 // Prints the arm that is there.
 function shown(union, name) {
-    if (union.payload) {
-        const lines = ["", "", "def " + name + "(value: " + union.alias + "):"];
-        for (const arm of union.payload.split(", ")) {
-            lines.push("    if value.payload.isa[" + arm + "]():");
-            if (arm === "NoneType") {
-                lines.push('        print("none", flush=True)', "        return");
-            } else {
-                lines.push("        return show(value.payload[" + arm + "])");
-            }
+    const lines = ["", "", "def " + name + "(value: " + union.alias + "):"];
+    for (const arm of union.payload.split(", ")) {
+        lines.push("    if value.payload.isa[" + arm + "]():");
+        if (arm === "NoneType") {
+            lines.push('        print("none", flush=True)', "        return");
+        } else {
+            lines.push("        return show(value.payload[" + arm + "])");
         }
-        lines.push('    abort("Missing variant arm in the joined caller")', "");
-        return lines.join("\n");
     }
-    const arms = union.arms.map(
-        ({ tag, type }) =>
-            "    if value.tag == " + tag + ":\n        return show(unionarm[" + type + "](value.words))\n",
-    );
-    return "\n\ndef " + name + "(value: " + union.alias + "):\n" + arms.join("") + '    print("none", flush=True)\n';
+    lines.push('    abort("Missing variant arm in the joined caller")', "");
+    return lines.join("\n");
 }
 
 // The module in the joined program. A part of its path can be a number or a word of Mojo.
@@ -511,7 +484,7 @@ function valueOf(line) {
 }
 
 const start =
-    "from std.memory import bitcast\nfrom std.utils import Variant\nfrom std.os import abort\nfrom std.sys import argv\nfrom support import begin, blocks, hold, left, show, thrown, unexpected\nfrom tsonic_runtime.arm import UnionLoan, armof, unionarm\nfrom support import finish, retire, finishFrames\nfrom native.loop import Executor\nfrom tsonic_runtime.place import lend\n";
+    "from std.memory import bitcast\nfrom std.utils import Variant\nfrom std.os import abort\nfrom std.sys import argv\nfrom support import begin, blocks, hold, left, show, thrown, unexpected\nfrom support import finish, retire, finishFrames\nfrom native.loop import Executor\nfrom tsonic_runtime.place import lend\n";
 
 // A call of the same program can read the state left by an earlier one.
 function together(rows) {
@@ -697,7 +670,7 @@ function runEach(program, rows, refused, lifetime, check) {
 // The setup process and call process execute the very same accessors.
 function constantSetup(text, module, name) {
     const accessors = new Set();
-    for (const match of text.matchAll(/\bconstantplace\[[^\n]*?, programkey \+ "constant_\d+", [^\]\n]+\]\(\)/g)) {
+    for (const match of text.matchAll(/\bconstantplace\[[^\n]*?, programkey \+ "(?:[^"\\\n]|\\.)+", [^\]\n]+\]\(\)/g)) {
         accessors.add(match[0]);
     }
     if (accessors.size === 0) {

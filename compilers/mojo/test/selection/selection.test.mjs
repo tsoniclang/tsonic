@@ -141,7 +141,7 @@ test("a module, another module of the same output spelling and a folder have dis
         .sort();
     assert.deepEqual(
         names,
-        ["a_b/c", "a_b_1", "a_b_2"].map(name => "tsonic_program/app/" + name + ".mojo"),
+        ["a_b/c", "a_b_file", "a_b_module"].map(name => "tsonic_program/app/" + name + ".mojo"),
     );
 });
 
@@ -578,7 +578,7 @@ test("structural names survive adding an earlier entry and selecting a subset", 
         assert.equal(pair.module, "tsonic_types");
         assert.equal(pair.origin, null);
         const union = manifest.types.find(type => type.kind === "Union");
-        assert.equal(union.name, "Union");
+        assert.match(union.name, /^(?:BooleanOrRow|RowOrBoolean)$/);
         assert.ok(manifest.types.some(type => type.name === pair.name));
         return [pair.name, union.name];
     });
@@ -617,7 +617,7 @@ test("a recursive component cannot embed its own frame", () => {
         }
     `);
     const text = emit(program, select(program)).files.find(file => file.path.endsWith("/entry.mojo")).text;
-    assert.doesNotMatch(text, /Space\[run_frame/);
+    assert.doesNotMatch(text, /Space\[RunFrame/);
 });
 
 test("a constant switch matches the subject directly and retains all labels in source order", () => {
@@ -647,7 +647,7 @@ test("an optional that stays live across a coalescing read gives the owned join 
         "export function run(local: string | null, other: string | null): string | null { const chosen = local ?? other; if (local === null) { return null; } return chosen; }",
     );
     const code = emit(program, select(program)).files.find(file => file.path.endsWith("/entry.mojo")).text;
-    assert.match(code, /if local is not None:\s+\w+ = copymaybe\(local\)/);
+    assert.match(code, /if local is not None:\s+\w+ = Optional\[String\]\(String\(local\.value\(\)\)\)\n/);
 });
 
 test("leading and trailing author comments stay with the emitted declarations and control flow", () => {
@@ -724,7 +724,7 @@ function fetch(reader: Reader): int32 { return reader.read(); }
 export function run(value: int32): int32 { let cell = new Cell(value); const source = new Source(cell); return fetch(source); }`);
     const code = emit(program, select(program)).files.find(file => file.path.endsWith("/entry.mojo")).text;
     assert.match(code, /struct Reader\[origin_r: ImmOrigin, origin_m: MutOrigin\]/);
-    assert.match(code, /reader: Reader\[ImmUnsafeAnyOrigin, MutUnsafeAnyOrigin\]/);
+    assert.match(code, /reader: Reader\[_, _\]/);
     assert.match(code, /Reader\[ImmUnsafeAnyOrigin, MutUnsafeAnyOrigin\]\(lend\(/);
 });
 
@@ -770,7 +770,7 @@ test("a proved counter stays stable for a masked subscript in its loop body", ()
         }
     `);
     const text = emit(program, select(program)).files.find(file => file.path.endsWith("/entry.mojo")).text;
-    assert.match(text, /for i in range\(count\):\s+ref line = lines\[i & 3\]/);
+    assert.match(text, /for i in range\(count\):\s+var line = StringSpan\(lines\[i & 3\]\)/);
     assert.doesNotMatch(text, /checkindex|checkedelement/);
 });
 
@@ -788,7 +788,7 @@ test("a traversal borrows the selected union element before advancing", () => {
         }
     `);
     const text = emit(program, select(program)).files.find(file => file.path.endsWith("/entry.mojo")).text;
-    assert.match(text, /var item: \w+Read\[ImmUnsafeAnyOrigin\] = \w+\[(\w+)\]\.lent\(\)\s+\1 \+= 1/);
+    assert.match(text, /ref item = items\[(\w+)\]\s+\1 \+= 1/);
 });
 
 test("read union fields, elements and call results remain with the source when the result changes width", () => {
@@ -821,8 +821,12 @@ export function run(text: string): boolean {
 }`);
     const code = emit(program, select(program)).files.find(file => file.path.endsWith("/entry.mojo")).text;
     assert.doesNotMatch(code, /row\.current\^|takefrom\((?:items\[|source\()/);
-    assert.match(code, /source\(items\)\.copied\(\)/);
-    assert.match(code, /present\(TokenRead\[.*\]\(prior\.tag, .*\)\.copied\(\)\)/);
+    assert.match(code, /source\(items\)\[\]\.copy\(\)/);
+    const check = code.slice(code.indexOf("def check("), code.indexOf("def field("));
+    assert.match(check, /ref prior = box\.current/);
+    assert.match(check, /return tap\(prior\.lent\(\)\)/);
+    assert.doesNotMatch(check, /TokenRead\[|loan(?:_1)?\.(?:tag|item_)/);
+    assert.doesNotMatch(check, /\.copied\(\)|present\(|prior\^/);
 });
 
 test("a class used through its source constructor and field reads needs no whole-record helpers", () => {
@@ -869,6 +873,117 @@ export function run(value: Item): int32 {
     return 4;
 }`);
     const code = emit(program, select(program)).files.find(file => file.path.endsWith("/entry.mojo")).text;
-    assert.equal(code.match(/if value\.tag == /g)?.length, 3);
+    assert.equal(code.match(/if value\.is_[abc]\(\):/g)?.length, 3);
     assert.doesNotMatch(code, /\)\.tag == /);
+});
+
+test("union names keep aliases and distinguish colliding arms and common prefixes", () => {
+    const program = checked(`class Box<T> {
+    value: T;
+    constructor(value: owned<T>) { this.value = move(value); }
+}
+class BoxInt32 {
+    code: int32;
+    constructor() { this.code = 2; }
+}
+class A {}
+class B {}
+class C {}
+class D {}
+class E {}
+export type Answer = Box<int32> | BoxInt32;
+export function answer(choose: boolean): Answer {
+    if (choose) { return new Box<int32>(1); }
+    return new BoxInt32();
+}
+export function first(): A | B | C | D { return new A(); }
+export function second(): A | B | C | E { return new B(); }`);
+    const options = api.createOptions();
+    api.programEntries(program.program).forEach((_, i) => api.selectEntry(options, i));
+    const project = emit(program, options);
+    const code = project.files.map(file => file.text).join("\n");
+    const unions = project.manifest.types.filter(type => type.kind === "Union");
+    assert.equal(unions.length, 3);
+    assert.ok(unions.some(type => type.name === "Answer"));
+    const anonymous = unions.filter(type => type.name !== "Answer");
+    assert.equal(new Set(anonymous.map(type => type.name)).size, 2);
+    for (const type of anonymous) {
+        assert.match(type.name, /^(?:First|Second)Result$/);
+    }
+    assert.match(code, /item_box_int32: Optional/);
+    assert.match(code, /item_box_int32_\d+: Optional/);
+    assert.doesNotMatch(code, /\b(?:Union|item|take)_\d+\b/);
+});
+
+test("a file displaced by a package respects authored siblings and re-exports", () => {
+    const program = checked(
+        [
+            'export { run } from "./ast";',
+            'export { child } from "./ast/node";',
+            'export { other } from "./astModule";',
+        ].join("\n"),
+        input("ast", 'import { child } from "./ast/node"; export function run(): int32 { return child(); }'),
+        input("ast/node", "export function child(): int32 { return 1; }"),
+        input("astModule", "export function other(): int32 { return 2; }"),
+    );
+    const options = api.createOptions();
+    api.programEntries(program.program).forEach((_, i) => api.selectEntry(options, i));
+    const { files } = emit(program, options);
+    const outputOf = name => files.find(file => file.path === "tsonic_program/app/" + name + ".mojo")?.text;
+    assert.match(outputOf("ast_file"), /^def run\(/m);
+    assert.match(outputOf("ast_file"), /^from tsonic_program\.app\.ast\.node import child/m);
+    assert.match(outputOf("ast/node"), /^def child\(/m);
+    assert.match(outputOf("ast_module"), /^def other\(/m);
+});
+
+test("the authored local imports of a type, constant and function name the selected bindings", () => {
+    const program = checked(
+        `import { Cell as Slot, seed as initial, make as create } from "./cells";
+export function run(): int32 {
+    const cell: Slot = create(initial);
+    return cell.value;
+}`,
+        input(
+            "cells",
+            `export const seed: int32 = 3;
+export class Cell {
+    value: int32;
+    constructor(value: int32) { this.value = value; }
+}
+export function make(value: int32): Cell { return new Cell(value); }`,
+        ),
+    );
+    const { files } = emit(program, select(program));
+    const code = files.find(file => /^def run\(/m.test(file.text)).text;
+    assert.match(code, /make as create/);
+    assert.match(code, /create\(/);
+    assert.match(code, /Cell as Slot/);
+    assert.match(code, /seed as initial/);
+    const argument = code.match(/create\((\w+)\)/)?.[1];
+    assert.ok(argument);
+    if (argument !== "initial") {
+        assert.match(code, new RegExp(`var ${argument}(?:: Int32)? = initial\\n`));
+    }
+});
+
+test("a public style collision names both declarations and is absent with source spelling", () => {
+    for (const styled of [true, false]) {
+        const program = checked(`export function userId(): int32 { return 1; }
+export function user_id(): int32 { return 2; }`);
+        const options = api.createOptions();
+        api.programEntries(program.program).forEach((_, index) => api.selectEntry(options, index));
+        if (!styled) {
+            options.styleNames = false;
+        }
+        const { project, diagnostic } = api.emitMojo(program, options);
+        if (styled) {
+            assert.equal(diagnostic?.code, "MOJO_EXPORT");
+            assert.match(diagnostic.message, /\buserId\b/);
+            assert.match(diagnostic.message, /\buser_id\b/);
+            assert.equal(project, null);
+        } else {
+            assert.equal(diagnostic, null);
+            assert.deepEqual(project.manifest.exports.map(entry => entry.symbol).sort(), ["userId", "user_id"]);
+        }
+    }
 });

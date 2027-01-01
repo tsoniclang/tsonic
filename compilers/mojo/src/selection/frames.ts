@@ -121,7 +121,7 @@ export class FrameNames {
             }
             const module = order.homes.at(i);
             const owner = body.definition.name ?? "continuation";
-            const name = names.free(module.position, concat(owner, "_frame"));
+            const name = names.free(module.position, order.spelling.type(concat(owner, "_frame")));
             const row = new FrameName(number, module, name, body.signature.result.type);
             appendRow(this.rows, row);
             this.positions.replace(number, rowCount(this.rows));

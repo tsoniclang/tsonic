@@ -6,7 +6,7 @@ import type { TypeId } from "@types/rows/type-rows";
 import { invoke, invoke0, invoke1, invoke2, invoke3, reference, typeValue, take } from "../frame/expression.js";
 import type { ExpressionId } from "../frame/expression.js";
 import type { Link } from "../frame/link.js";
-import { valueType, whichType } from "../types/typing.js";
+import { declaredType, valueType, whichType } from "../types/typing.js";
 import {
     runtimeAcknowledgedindex,
     runtimeAddressof,
@@ -18,7 +18,6 @@ import {
     runtimePackedat,
     runtimePlaceas,
     runtimePlaceat,
-    runtimeUnionarm,
     runtimeViewarray,
     runtimeViewlist,
     runtimeFromnative,
@@ -69,15 +68,15 @@ export function applied2(
 }
 
 // Follow projections back to storage. A conversion to the type of a loan would lend a temporary.
-export function requirePlace(link: Link, input: ExpressionId): void {
+export function hasStorage(link: Link, input: ExpressionId): boolean {
     let at = input;
     while (true) {
         const row = link.tree.expressions.at(at);
-        if (is<Reference>(row) && !link.tree.form(at).staticText) {
-            return;
+        if (is<Reference>(row) && !link.tree.form(at).staticText && !link.tree.form(at).textSpan) {
+            return true;
         }
         if (is<Receiver>(row) || is<Load>(row)) {
-            return;
+            return true;
         }
         if (is<Subscript>(row)) {
             at = row.value;
@@ -91,17 +90,24 @@ export function requirePlace(link: Link, input: ExpressionId): void {
             break;
         }
         if (row.byReference || link.calls(at, runtimePlaceat) || link.calls(at, runtimeAcknowledgedindex)) {
-            return;
+            return true;
         }
         const callee = link.tree.expressions.at(row.callee);
         if (is<Specialize>(callee) && link.staticPlace(callee.callee)) {
-            return;
+            return true;
         }
-        if (link.calls(at, runtimeUnionarm) || link.calls(at, runtimePlaceas) || link.calls(at, runtimePackedat)) {
+        if (link.calls(at, runtimePlaceas) || link.calls(at, runtimePackedat)) {
             at = link.tree.expressions.item(row.inputs, 0);
             continue;
         }
         break;
+    }
+    return false;
+}
+
+export function requirePlace(link: Link, input: ExpressionId): void {
+    if (hasStorage(link, input)) {
+        return;
     }
     throw new Error("A Mojo loan needs a place with storage");
 }
@@ -173,8 +179,13 @@ export function whichConstructor(link: mut<Link>, number: uint32): ExpressionId 
 }
 
 // Point(x=a, y=b), an object with all its fields. A class with written constructors has one more that takes them.
-export function newObject(link: mut<Link>, type: TypeId, fields: owned<IdList<Expression>>): ExpressionId {
-    const form = valueType(link, type);
+export function newObject(
+    link: mut<Link>,
+    type: TypeId,
+    source: TypeId | null,
+    fields: owned<IdList<Expression>>,
+): ExpressionId {
+    const form = declaredType(link, source, type);
     const callee = typeValue(link.tree, form);
     const whole = link.names.constructors.whole(type);
     if (whole === null) {

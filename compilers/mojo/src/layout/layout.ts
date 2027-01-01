@@ -21,14 +21,17 @@ import { Releasing } from "./release.js";
 import { releaseMethod, Steps } from "./step.js";
 import { Views } from "./view.js";
 
-// Mojo must name origins in field types, even when an address carries no
-// loan itself. Task[T] and AsyncSequence[T] spell T. A synchronous sequence
-// is a generated nominal struct with only an address.
+// Mojo must name the origins of loans in field types. Task[T] and AsyncSequence[T] spell T.
+// A synchronous sequence is a generated nominal struct with only an address. The environment
+// of a function value is a block of its own, so only the loans in its captures need an origin.
+// An interface value can also point to a place of its caller.
 class Parameters {
     readonly reads: Uint32Vector;
     readonly changes: Uint32Vector;
+    // The loans for change in a value of the type, up to two.
+    readonly counts: Uint32Vector;
 
-    constructor(program: Program, selection: Selection, environments: Environments) {
+    constructor(program: Program, selection: Selection) {
         const contents: borrow<TypeContents> = selection.facts.contents;
         const count = program.types.count();
         let reads = zeros(count);
@@ -36,10 +39,7 @@ class Parameters {
         let fields = new Graph(count);
         for (let position: uint32 = 0; position < count; position += 1) {
             const type = new Id<TypeRow>(position);
-            const object =
-                program.types.kind(type).same(kindCallable) &&
-                environments.functionObject(type, selection.facts.outside);
-            if (contents.reads(type) || object || contents.interfaces(type)) {
+            if (contents.reads(type) || contents.interfaces(type)) {
                 reads.replace(position, 1);
             }
             if (contents.changes(type)) {
@@ -57,7 +57,42 @@ class Parameters {
         fields.spread(changes);
         this.reads = move(reads);
         this.changes = move(changes);
+        this.counts = changeCounts(program, contents);
     }
+}
+
+function changeCounts(program: Program, contents: TypeContents): Uint32Vector {
+    let counts = zeros(program.types.count());
+    let moved = true;
+    while (moved) {
+        moved = false;
+        for (let position: uint32 = 0; position < counts.count(); position += 1) {
+            const count = changesInside(program, contents, counts, new Id<TypeRow>(position));
+            if (count !== counts.at(position)) {
+                counts.replace(position, count);
+                moved = true;
+            }
+        }
+    }
+    return move(counts);
+}
+
+function changesInside(program: Program, contents: TypeContents, counts: Uint32Vector, type: TypeId): uint32 {
+    // A function value keeps the loans of its captures in a block of its own.
+    const most: uint32 = program.types.kind(type).same(kindCallable) ? 1 : 2;
+    let count: uint32 = 0;
+    for (let cursor = contents.first(type); cursor !== 0 && count < most; cursor = contents.next(cursor)) {
+        const edge = contents.edge(cursor);
+        const delivered = is<DeliveryPart>(edge.path) && !program.types.kind(type).same(kindSequence);
+        const access = edge.access;
+        if (edge.support && access !== null && access.mutable()) {
+            count += 1;
+        }
+        if (edge.owned || edge.support || delivered) {
+            count += counts.at(edge.type.position);
+        }
+    }
+    return count < most ? count : most;
 }
 
 function returned(program: Program, bodies: BodyList, body: uint32): TypeId {
@@ -120,7 +155,13 @@ export class Layout {
     readonly native: NativeCalls;
     private readonly foreign: Uint32Vector;
 
-    constructor(program: Program, selection: Selection, externals: owned<NativeCalls>, order: Uint32Vector) {
+    constructor(
+        program: Program,
+        selection: Selection,
+        externals: owned<NativeCalls>,
+        order: Uint32Vector,
+        definitions: Uint32Vector,
+    ) {
         this.selected = selection;
         const bodies: borrow<BodyList> = selection.facts.bodies;
         let environments = new Environments(selection);
@@ -128,9 +169,9 @@ export class Layout {
         this.demand = selection.facts.index;
         this.contents = selection.facts.contents;
         this.outside = selection.facts.outside;
-        const parameters = new Parameters(program, selection, environments);
+        const parameters = new Parameters(program, selection);
         const boxes = new Boxes(places);
-        const bits = new Bits(program, selection, places, boxes);
+        const bits = new Bits(program, selection, places, boxes, definitions);
         this.boxes = move(boxes);
         const releasing = new Releasing(program, selection);
         for (let i: uint32 = 0; i < order.count(); i += 1) {
@@ -141,7 +182,7 @@ export class Layout {
             }
         }
         this.parameters = move(parameters);
-        this.loans = new Loans(program, selection, places);
+        this.loans = new Loans(program, definitions, places);
         this.places = move(places);
         this.views = new Views(program, selection);
         this.native = move(externals);
@@ -172,6 +213,14 @@ export class Layout {
     }
     changes(type: TypeId): boolean {
         return this.parameters.changes.at(type.position) !== 0;
+    }
+    // Mojo refuses a call with two places of one origin if the call changes one of them.
+    erasesChanges(type: TypeId): boolean {
+        return this.parameters.counts.at(type.position) > 1;
+    }
+
+    copyable(program: Program, type: TypeId): boolean {
+        return program.implicit(type) || this.bits.has(type);
     }
 
     // Neither copying the words nor ending the union calls an operation for these values.

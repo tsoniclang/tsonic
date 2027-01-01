@@ -1,3 +1,4 @@
+import { concat } from "../platform/format.js";
 import { PairIndex } from "@base/identity/pair-index";
 import { TextIndex } from "@base/text/text-index";
 import { Error, type mut, type uint32 } from "@platform/core";
@@ -50,20 +51,27 @@ export class TakenNames {
 // Count only competing declarations in a single native scope. A unique short
 // name wins. Otherwise try closed arguments before numbering equal stems.
 export class Stems {
+    private ready: TakenNames;
+    private overloaded: TakenNames;
     private short: TakenNames;
     private long: TakenNames;
     private shared: TakenNames;
     private repeated: TakenNames;
 
     constructor() {
+        this.ready = new TakenNames();
+        this.overloaded = new TakenNames();
         this.short = new TakenNames();
         this.long = new TakenNames();
         this.shared = new TakenNames();
         this.repeated = new TakenNames();
     }
 
-    request(this: mut<Stems>, place: uint32, plain: string, expanded: string): void {
+    request(this: mut<Stems>, place: uint32, plain: string, expanded: string, source: string): void {
         const preferred = plain === "" ? expanded : plain;
+        if (source === preferred && !this.ready.take(place, preferred)) {
+            this.overloaded.take(place, preferred);
+        }
         if (!this.short.take(place, preferred)) {
             this.shared.take(place, preferred);
         }
@@ -72,9 +80,13 @@ export class Stems {
         }
     }
 
-    choose(names: mut<TakenNames>, place: uint32, plain: string, expanded: string): string {
+    choose(names: mut<TakenNames>, place: uint32, plain: string, expanded: string, source: string): string {
         const preferred = plain === "" ? expanded : plain;
-        if (!this.shared.has(place, preferred)) {
+        if (this.ready.has(place, preferred) && preferred !== source && expanded === preferred) {
+            return names.free(place, concat(preferred, "_local"));
+        }
+        const unique = source === preferred && !this.overloaded.has(place, preferred);
+        if (unique || !this.shared.has(place, preferred)) {
             return names.suggested(place, preferred, 2, false);
         }
         return names.suggested(place, expanded, 1, this.repeated.has(place, expanded));

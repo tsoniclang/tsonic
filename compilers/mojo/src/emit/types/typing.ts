@@ -1,8 +1,21 @@
+import type { BindingRef } from "@core/bodies/structure";
+import type { InstanceKey, ClosureKey } from "@core/storage/key";
+import {
+    ConstructorBody,
+    Host,
+    type Signature,
+    type Target,
+    type SelectedBody,
+    type Invocation,
+} from "@program/targets/control/bodies";
+import type { UnionSupply } from "@program/targets/control/select";
+import { rowCount, rowAt } from "@platform/list";
+import { ClassType } from "@types/rows/type-rows";
 import { carrierType } from "./carrier.js";
 import { Id } from "@base/identity/id";
 import { IdList } from "@base/identity/list";
-import type { ClassLayout } from "@core/storage/layout";
-import { type borrow, Error, is, type mut, type uint32 } from "@platform/core";
+import type { ClassLayout, Field } from "@core/storage/layout";
+import { type borrow, Error, is, move, type mut, type uint32 } from "@platform/core";
 import {
     type Kind,
     kindArray,
@@ -10,16 +23,18 @@ import {
     kindCallable,
     kindInterface,
     kindList,
+    kindString,
     kindSequence,
     kindTask,
+    kindUnion,
     kindVoid,
 } from "@types/domains/domains";
-import type { PassingMode, TypeId } from "@types/rows/type-rows";
-import { ownStruct, rawPointer } from "../../layout/class.js";
+import { Variable, type PassingMode, type TypeId } from "@types/rows/type-rows";
+import { fieldAt, fieldRun, ownStruct, rawPointer } from "../../layout/class.js";
 import { NativeOrigins, loanForm, loanMaybe, loanUnion, loanValue, loanView, loanWide } from "../../layout/loan.js";
 import { foreignClassName } from "../../layout/release.js";
 import { nativeCount, typeName } from "../../layout/shape.js";
-import { onlyArm } from "../../layout/union.js";
+import { onlyArm, shaped } from "../../layout/union.js";
 import {
     runtimeAsyncSequence,
     runtimeBox,
@@ -29,9 +44,7 @@ import {
     runtimeReturned,
     runtimeSpace,
     runtimeTask,
-    runtimeUnionLoan,
     runtimeWhich,
-    runtimeWideLoan,
 } from "../../runtime/catalog.js";
 import { Binding, temporary } from "../../tree/binding.js";
 import {
@@ -42,9 +55,13 @@ import {
     intrinsicNoneType,
     intrinsicOptional,
     intrinsicPointer,
+    intrinsicStringSpan,
     intrinsicUntracked,
+    intrinsicUntrackedRead,
+    intrinsicAny,
     intrinsicRead,
     intrinsicSpan,
+    intrinsicSelf,
 } from "../../tree/intrinsic.js";
 import {
     Parameter,
@@ -57,6 +74,8 @@ import {
     originChange,
     originRead,
     SignatureInput,
+    VariableName,
+    Associated,
     Type,
 } from "../../tree/type.js";
 import { type ExpressionId, invoke0, reference, typeValue } from "../frame/expression.js";
@@ -114,9 +133,92 @@ export function usesOrigin(link: Link, type: Id<Type>, change: boolean): boolean
     return false;
 }
 
+// The type with other origins. Mojo also infers whether a pointer changes its value, so a pointer for a change keeps its own.
+// A struct with several loans for change keeps the erased origin that it was made with.
+function withInferred(link: mut<Link>, type: Id<Type>, infer: boolean): Id<Type> {
+    const name = link.tree.types.at(type).name;
+    const from = link.tree.types.at(type).inputs;
+    if (is<Intrinsic>(name) && from.count === 0) {
+        if (!infer) {
+            return name.name === intrinsicAny.name ? link.plain(intrinsicRead) : type;
+        }
+        return name.name === intrinsicRead.name || name.name === intrinsicChange.name ? link.plain(intrinsicAny) : type;
+    }
+    const fixed = is<Intrinsic>(name) || (is<Id<Binding>>(name) && link.tree.erasesChanges(name));
+    let inputs = new IdList<Type>();
+    let changed = false;
+    for (let i: uint32 = 0; i < from.count; i += 1) {
+        const old = link.tree.types.item(from, i);
+        const keeps = fixed && usesOrigin(link, old, true) && link.tree.types.at(old).inputs.count === 0;
+        const next = keeps ? old : withInferred(link, old, infer);
+        changed = changed || !next.same(old);
+        inputs.append(next);
+    }
+    if (!changed) {
+        return type;
+    }
+    const run = link.tree.types.run(inputs);
+    return link.tree.types.add(new Type(name, run));
+}
+
+// The type with the origins of the record that it was read from.
+export function readFrom(link: mut<Link>, type: Id<Type>, read: Id<Type> | null, change: Id<Type> | null): Id<Type> {
+    const row = link.tree.types.at(type);
+    const name = row.name;
+    const from = row.inputs;
+    if (is<Intrinsic>(name) && from.count === 0) {
+        const known = name.name === intrinsicRead.name ? read : name.name === intrinsicChange.name ? change : null;
+        return known ?? type;
+    }
+    let inputs = new IdList<Type>();
+    let changed = false;
+    for (let i: uint32 = 0; i < from.count; i += 1) {
+        const old = link.tree.types.item(from, i);
+        const next = readFrom(link, old, read, change);
+        changed = changed || !next.same(old);
+        inputs.append(next);
+    }
+    if (!changed) {
+        return type;
+    }
+    const run = link.tree.types.run(inputs);
+    return link.tree.types.add(new Type(name, run));
+}
+
+// List[Pointer[T, _]]: the caller supplies the origins of an input.
+export function openInput(link: mut<Link>, type: Id<Type>): Id<Type> {
+    return wildcard(link, type) ? withInferred(link, type, true) : type;
+}
+
+// Whether a variable of the type needs the exact origins. Mojo converts only the origin of a pointer or a span by itself.
+export function exactOrigins(link: mut<Link>, type: Id<Type>): boolean {
+    const row = link.tree.types.at(type);
+    const name = row.name;
+    if (is<Intrinsic>(name) && (name.name === intrinsicPointer.name || name.name === intrinsicStringSpan.name)) {
+        if (row.inputs.count < 2) {
+            return false;
+        }
+        const target = link.tree.types.item(row.inputs, 0);
+        return exactOrigins(link, target);
+    }
+    return !openInput(link, type).same(type);
+}
+
+// A stored native function has one closed signature.
+export function closedInput(link: mut<Link>, type: Id<Type>): Id<Type> {
+    return withInferred(link, type, false);
+}
+
 export function pointerTo(link: mut<Link>, target: Id<Type>, change: boolean): Id<Type> {
     const from = origin(link, change);
     return link.typeOf2(intrinsicPointer, target, from);
+}
+
+// The address of an object in a block of its own. Its release is written, so Mojo has no lifetime to follow.
+export function objectPointer(link: mut<Link>): Id<Type> {
+    const nothing = link.plain(intrinsicNoneType);
+    const from = link.plain(intrinsicUntrackedRead);
+    return link.typeOf2(intrinsicPointer, nothing, from);
 }
 
 // Whether the struct has a parameter for loans for reading, or for change.
@@ -128,21 +230,390 @@ export function changesLoans(link: Link, type: TypeId): boolean {
     return link.layout.changes(type);
 }
 
+// Separate the fields that cannot share a tuple transfer.
+export function separatePart(link: Link, field: Field): boolean {
+    if (!field.content.owned()) {
+        return field.content.mutable();
+    }
+    return link.layout.changes(field.type) || link.layout.releasing.requiresPlan(field.type);
+}
+
+export function separateParts(link: Link, type: TypeId): boolean {
+    const count = fieldRun(link.program, type).count;
+    let found = false;
+    for (let i: uint32 = 0; i < count; i += 1) {
+        if (separatePart(link, fieldAt(link.program, type, i))) {
+            if (found) {
+                return true;
+            }
+            found = true;
+        }
+    }
+    return false;
+}
+
 function structType(link: mut<Link>, type: TypeId): Id<Type> {
+    if (link.names.families.applied(type)) {
+        return specialized(link, null, type, false);
+    }
     const binding = link.struct(type);
-    return withOrigins(link, binding, type);
+    let inputs = new IdList<Type>();
+    return withOrigins(link, binding, type, inputs);
+}
+
+// Both the owner and its companion take the arguments of this occurrence.
+export function unionInputs(link: mut<Link>, type: TypeId, source: TypeId | null): IdList<Type> {
+    let inputs = new IdList<Type>();
+    if (!link.names.families.applied(type)) {
+        return move(inputs);
+    }
+    const count = link.names.families.shapeCount(type);
+    for (let i: uint32 = 0; i < count; i += 1) {
+        if (link.names.families.variable(type, null, i) === null) {
+            continue;
+        }
+        const actual = link.names.families.shapeArgument(type, type, i);
+        const declared = source === null ? null : link.names.families.shapeArgument(type, source, i);
+        inputs.append(declaredType(link, declared, actual));
+    }
+    return move(inputs);
+}
+
+export function payloadType(link: mut<Link>, union: TypeId, arm: TypeId): Id<Type> {
+    const owner = link.genericOwner;
+    if (owner === null || !owner.same(union)) {
+        return valueType(link, arm);
+    }
+    const family = link.names.families.source.union(union);
+    const source = family === null ? null : link.names.families.source.arm(family.pattern, arm);
+    if (source === null) {
+        throw new Error("Missing the open payload of a shared union");
+    }
+    return declaredType(link, source, arm);
+}
+
+export function loanRecord(link: Link, type: TypeId): boolean {
+    return (
+        !link.inDevice() &&
+        (readsLoans(link, type) || changesLoans(link, type)) &&
+        link.program.classLayout(type) !== null
+    );
+}
+
+export function inferredView(link: mut<Link>, type: TypeId, source: TypeId | null): Id<Type> {
+    const name = link.names.structs.at(type).readName;
+    if (name === null) {
+        throw new Error("An inferred union loan needs a read companion");
+    }
+    const binding = link.companion(type, name);
+    const inputs = unionInputs(link, type, source);
+    const run = link.tree.types.run(inputs);
+    return link.tree.types.add(new Type(binding, run));
+}
+
+export function inferredType(link: mut<Link>, source: TypeId | null, type: TypeId): Id<Type> {
+    if (!loanRecord(link, type)) {
+        return declaredType(link, source, type);
+    }
+    if (link.layout.erasesChanges(type)) {
+        // Resolver[_, MutUnsafeAnyOrigin]
+        const closed = outsideType(link, source, type);
+        return openInput(link, closed);
+    }
+    if (source !== null && link.program.types.at(source).open) {
+        if (variableIndex(link, source, link.genericOwner, link.genericRoutine) !== null) {
+            return declaredType(link, source, type);
+        }
+    }
+    if (foreignClassName(link.program, type) !== null) {
+        return libraryType(link, type, true);
+    }
+    if (link.names.families.applied(type)) {
+        return specialized(link, source, type, true);
+    }
+    const binding = link.struct(type);
+    return link.plain(binding);
+}
+
+// The type with the erased origins, also in a constructor, whose own type names its parameters.
+export function outsideType(link: mut<Link>, source: TypeId | null, type: TypeId): Id<Type> {
+    const owner = link.making;
+    link.making = null;
+    const result = declaredType(link, source, type);
+    link.making = owner;
+    return result;
+}
+
+// The type of a loan or a value with the erased origins.
+export function outsideContent(link: mut<Link>, type: TypeId, content: PassingMode): Id<Type> {
+    const owner = link.making;
+    link.making = null;
+    const whole = !content.owned() && loanForm(link.program, type, content.mutable()).whole;
+    const result = whole ? contentType(link, type, content) : valueType(link, type);
+    link.making = owner;
+    return result;
+}
+
+function specialized(link: mut<Link>, source: TypeId | null, type: TypeId, infer: boolean): Id<Type> {
+    const binding = link.struct(type);
+    if (shaped(link.program, type)) {
+        let argumentsList = unionInputs(link, type, source);
+        return withOrigins(link, binding, type, argumentsList);
+    }
+    let inputs = new IdList<Type>();
+    for (let i: uint32 = 0; i < link.program.types.argumentCount(type); i += 1) {
+        if (link.names.families.variable(type, null, i) === null) {
+            continue;
+        }
+        const actual = link.program.types.argument(type, i);
+        const declared = source === null ? null : link.program.types.argument(source, i);
+        inputs.append(declaredType(link, declared, actual));
+    }
+    if (infer) {
+        const run = link.tree.types.run(inputs);
+        return link.tree.types.add(new Type(binding, run));
+    }
+    return withOrigins(link, binding, type, inputs);
+}
+
+export function receiverType(link: mut<Link>, type: TypeId): Id<Type> {
+    const variables = link.variables;
+    if (variables === null) {
+        return valueType(link, type);
+    }
+    const binding = link.struct(type);
+    let inputs = new IdList<Type>();
+    for (let i: uint32 = 0; i < variables.count; i += 1) {
+        const variable = link.tree.typeParameters.at(link.tree.typeParameters.item(variables, i)).binding;
+        inputs.append(link.plain(new VariableName(variable, true)));
+    }
+    return withOrigins(link, binding, type, inputs);
+}
+
+// Follow declaration positions. A fixed type may coincide with the first
+// substitution of a type variable, as may two unrelated substitutions.
+function variablePosition(
+    link: Link,
+    source: TypeId,
+    owner: TypeId | null,
+    routine: Id<InstanceKey> | null,
+): uint32 | null {
+    const shape = link.program.types.at(source).shape;
+    if (!is<Variable>(shape) || shape.asked) {
+        return null;
+    }
+    let position = shape.position;
+    if (owner !== null) {
+        const subject = link.program.types.at(owner).shape;
+        if (!is<ClassType>(subject) || !subject.declaration.same(shape.declaration)) {
+            if (routine === null) {
+                return null;
+            }
+            position += link.program.types.argumentCount(owner);
+        }
+    }
+    return position;
+}
+
+function variableIndex(
+    link: Link,
+    source: TypeId,
+    owner: TypeId | null,
+    routine: Id<InstanceKey> | null,
+): uint32 | null {
+    if (owner !== null && shaped(link.program, owner)) {
+        return link.names.families.shapeVariable(owner, source);
+    }
+    const position = variablePosition(link, source, owner, routine);
+    return position === null ? null : link.names.families.variable(owner, routine, position);
+}
+
+// The scope here belongs to the callee, even when a concrete caller supplies the text.
+function variableLoan(link: Link, id: Id<InstanceKey>, source: TypeId | null): boolean {
+    if (source === null || !link.program.types.at(source).open) {
+        return false;
+    }
+    const owner = link.program.instance(id).application.owner;
+    if (link.names.methods.name(id) !== null) {
+        return (
+            owner !== null && link.names.families.applied(owner) && variableIndex(link, source, owner, null) !== null
+        );
+    }
+    return link.names.families.routine(id) && variableIndex(link, source, owner, id) !== null;
+}
+
+function projected(link: mut<Link>, source: TypeId): Id<Type> | null {
+    const contract = link.genericContract;
+    if (contract !== null) {
+        const row = rowAt(link.names.families.contracts.traits, contract);
+        for (let i: uint32 = 0; i < rowCount(row.associated); i += 1) {
+            const field = rowAt(row.associated, i);
+            if (field.source.same(source)) {
+                const name = link.names.spelling.type(field.name);
+                const self = link.plain(intrinsicSelf);
+                return link.plain(new Associated(self, name));
+            }
+        }
+        return null;
+    }
+    const id = link.genericRoutine;
+    const scope = link.variables;
+    if (id === null || scope === null) {
+        return null;
+    }
+    const shape = link.program.types.at(source).shape;
+    if (!is<Variable>(shape) || shape.asked) {
+        return null;
+    }
+    const position = variablePosition(link, source, link.genericOwner, id);
+    if (position === null) {
+        return null;
+    }
+    const first = link.names.families.groups.routine(id);
+    const field = link.names.families.contracts.association(first, position);
+    if (field === null || !field.source.same(source)) {
+        return null;
+    }
+    const index = link.names.families.variable(link.genericOwner, id, field.receiver);
+    if (index === null) {
+        throw new Error("A projected argument needs an independent receiver");
+    }
+    const binding = link.tree.typeParameters.at(link.tree.typeParameters.item(scope, index)).binding;
+    const name = link.names.spelling.type(field.name);
+    const owner = link.plain(new VariableName(binding, false));
+    return link.plain(new Associated(owner, name));
+}
+
+export function declaredType(link: mut<Link>, source: TypeId | null, type: TypeId): Id<Type> {
+    const scope = link.variables;
+    if ((scope === null && link.genericContract === null) || source === null || !link.program.types.at(source).open) {
+        return valueType(link, type);
+    }
+    const projection = projected(link, source);
+    if (projection !== null) {
+        return projection;
+    }
+    const index = variableIndex(link, source, link.genericOwner, link.genericRoutine);
+    if (index !== null && scope !== null) {
+        const binding = link.tree.typeParameters.at(link.tree.typeParameters.item(scope, index)).binding;
+        const member = link.genericOwner !== null && link.genericRoutine === null;
+        return link.plain(new VariableName(binding, member));
+    }
+    const arm = onlyArm(link.program, source);
+    if (arm !== null) {
+        const actual = onlyArm(link.program, type);
+        if (actual === null) {
+            throw new Error("Missing optional substitution");
+        }
+        const inside = declaredType(link, arm, actual);
+        return link.typeOf1(intrinsicOptional, inside);
+    }
+    if (link.program.types.kind(source).same(kindList)) {
+        const inner = link.program.types.argument(source, 0);
+        const actual = link.program.types.argument(type, 0);
+        const element = declaredType(link, inner, actual);
+        return link.typeOf1(intrinsicList, element);
+    }
+    const open = link.program.types.carrier(source);
+    const carrier = link.program.types.carrier(type);
+    if (open !== null && carrier !== null) {
+        const element = declaredType(link, open.element, carrier.element);
+        return carrierType(link, carrier, element);
+    }
+    if (link.names.families.applied(type)) {
+        return specialized(link, source, type, false);
+    }
+    return valueType(link, type);
+}
+
+export function declaredContent(link: mut<Link>, source: TypeId | null, type: TypeId, content: PassingMode): Id<Type> {
+    return boundContent(link, source, type, content, null);
+}
+
+export function boundContent(
+    link: mut<Link>,
+    source: TypeId | null,
+    type: TypeId,
+    content: PassingMode,
+    from: Id<Type> | null,
+): Id<Type> {
+    if (
+        (link.variables === null && link.genericContract === null) ||
+        source === null ||
+        !link.program.types.at(source).open
+    ) {
+        return from === null || content.owned()
+            ? contentType(link, type, content)
+            : lent(link, type, content.mutable(), from);
+    }
+    if (
+        content.read() &&
+        spanArm(link, type) &&
+        variableIndex(link, source, link.genericOwner, link.genericRoutine) === null
+    ) {
+        return from === null || content.owned()
+            ? contentType(link, type, content)
+            : lent(link, type, content.mutable(), from);
+    }
+    const form = loanForm(link.program, type, content.mutable());
+    if (!content.owned() && form.same(loanMaybe)) {
+        const arm = onlyArm(link.program, source);
+        const actual = onlyArm(link.program, type);
+        if (arm === null || actual === null) {
+            throw new Error("Missing optional loan substitution");
+        }
+        if (spanArm(link, actual)) {
+            return from === null ? loanType(link, type, false) : lent(link, type, false, from);
+        }
+        const inside = boundContent(link, arm, actual, content, from);
+        return link.typeOf1(intrinsicOptional, inside);
+    }
+    const value = declaredType(link, source, type);
+    if (content.owned() || form.same(loanValue)) {
+        return value;
+    }
+    return from === null ? pointerTo(link, value, content.mutable()) : link.typeOf2(intrinsicPointer, value, from);
+}
+
+export function declaredInput(
+    link: mut<Link>,
+    source: TypeId | null,
+    type: TypeId,
+    content: PassingMode,
+): SignatureInput {
+    if (
+        (link.variables === null && link.genericContract === null) ||
+        source === null ||
+        !link.program.types.at(source).open
+    ) {
+        return inputForm(link, type, content);
+    }
+    if (cellInput(link, type, content) || (content.read() && loanForm(link.program, type, false).same(loanMaybe))) {
+        const form = declaredContent(link, source, type, content);
+        return new SignatureInput(conventionRead, openInput(link, form));
+    }
+    const declared = declaredType(link, source, type);
+    const value = openInput(link, declared);
+    if (content.owned()) {
+        return new SignatureInput(conventionOwn, value);
+    }
+    const place = link.layout.loans.keeps(type) && !loanForm(link.program, type, content.mutable()).whole;
+    return new SignatureInput(content.mutable() ? conventionChange : place ? conventionPlace : conventionRead, value);
 }
 
 // §32.3.1. Generated wrappers have the same parameters as the payload.
-function withOrigins(link: mut<Link>, binding: Id<Binding>, type: TypeId): Id<Type> {
-    let inputs = new IdList<Type>();
+function withOrigins(link: mut<Link>, binding: Id<Binding>, type: TypeId, inputs: mut<IdList<Type>>): Id<Type> {
+    const owner = link.making;
     if (readsLoans(link, type)) {
-        const reads = origin(link, false);
+        const reads = owner !== null && readsLoans(link, owner) ? link.plain(originRead) : origin(link, false);
         inputs.append(reads);
     }
     if (changesLoans(link, type)) {
-        const changes = origin(link, true);
+        const changes = owner !== null && changesLoans(link, owner) ? link.plain(originChange) : origin(link, true);
         inputs.append(changes);
+        if (link.layout.erasesChanges(type)) {
+            link.tree.markErased(binding);
+        }
     }
     const run = link.tree.types.run(inputs);
     return link.tree.types.add(new Type(binding, run));
@@ -177,6 +648,35 @@ export function workerResult(link: mut<Link>, type: TypeId): Id<Type> {
     return link.layout.releasing.requiresPlan(type) ? runtime1(link, runtimeReturned, value) : value;
 }
 
+// A struct of a native library. An input leaves the origins to Mojo, because its caller supplies them.
+function libraryType(link: mut<Link>, type: TypeId, infer: boolean): Id<Type> {
+    const layout: borrow<ClassLayout | null> = link.program.classLayout(type);
+    if (rawPointer(layout)) {
+        const element = link.program.types.argument(type, 0);
+        const target = valueType(link, element);
+        const from = link.plain(intrinsicUntracked);
+        return link.typeOf2(intrinsicPointer, target, from);
+    }
+    const struct = link.names.functions.type(type.position);
+    const binding = link.namedLibrary(struct.module, struct.name, type);
+    let inputs = new IdList<Type>();
+    const count = link.program.types.argumentCount(type);
+    for (let position: uint32 = 0; position < count; position += 1) {
+        const argument = link.program.types.argument(type, position);
+        const size = nativeCount(link.program, argument);
+        inputs.append(size === null ? valueType(link, argument) : link.plain(new CountName(size)));
+    }
+    const origins = new NativeOrigins(link.program, type);
+    if (origins.reads && !infer) {
+        inputs.append(origin(link, false));
+    }
+    if (origins.changes && !infer) {
+        inputs.append(origin(link, true));
+    }
+    const run = link.tree.types.run(inputs);
+    return link.tree.types.add(new Type(binding, run));
+}
+
 function made(link: mut<Link>, type: TypeId): Id<Type> {
     const carrier = link.program.types.carrier(type);
     if (carrier !== null) {
@@ -196,31 +696,7 @@ function made(link: mut<Link>, type: TypeId): Id<Type> {
         return structType(link, type);
     }
     if (foreignClassName(link.program, type) !== null) {
-        const layout: borrow<ClassLayout | null> = link.program.classLayout(type);
-        if (rawPointer(layout)) {
-            const element = link.program.types.argument(type, 0);
-            const target = valueType(link, element);
-            const from = link.plain(intrinsicUntracked);
-            return link.typeOf2(intrinsicPointer, target, from);
-        }
-        const struct = link.names.functions.type(type.position);
-        const binding = link.library(struct.module, struct.name);
-        let inputs = new IdList<Type>();
-        const count = link.program.types.argumentCount(type);
-        for (let position: uint32 = 0; position < count; position += 1) {
-            const argument = link.program.types.argument(type, position);
-            const size = nativeCount(link.program, argument);
-            inputs.append(size === null ? valueType(link, argument) : link.plain(new CountName(size)));
-        }
-        const origins = new NativeOrigins(link.program, type);
-        if (origins.reads) {
-            inputs.append(origin(link, false));
-        }
-        if (origins.changes) {
-            inputs.append(origin(link, true));
-        }
-        const run = link.tree.types.run(inputs);
-        return link.tree.types.add(new Type(binding, run));
+        return libraryType(link, type, false);
     }
     const kind = link.program.types.kind(type);
     return container(link, type, kind);
@@ -269,26 +745,33 @@ function resource(link: mut<Link>, kind: Kind, inside: Id<Type>): Id<Type> {
 }
 
 // The type of a loan everywhere except in an input.
+export function spanArm(link: Link, type: TypeId): boolean {
+    return !link.inDevice() && link.program.types.kind(type).same(kindString);
+}
+
 export function loanType(link: mut<Link>, type: TypeId, change: boolean): Id<Type> {
     // A device pointer targets the projected value. Do not share its type with a loan from the host.
     if (link.inDevice() && link.gpu.forms.lookup(type.position, 0) !== null) {
-        return lent(link, type, change);
+        return lent(link, type, change, null);
     }
     const known = link.knownType(type, change ? formChange : formRead);
     if (known !== null) {
         return known;
     }
-    const result = lent(link, type, change);
+    const result = lent(link, type, change, null);
     link.setType(type, change ? formChange : formRead, result);
     return result;
 }
 
-function lent(link: mut<Link>, type: TypeId, change: boolean): Id<Type> {
+export function lent(link: mut<Link>, type: TypeId, change: boolean, bound: Id<Type> | null): Id<Type> {
     const form = loanForm(link.program, type, change);
     if (form.same(loanValue)) {
         return valueType(link, type);
     }
-    const from = origin(link, change);
+    const from = bound === null ? origin(link, change) : bound;
+    if (!change && spanArm(link, type)) {
+        return link.typeOf1(intrinsicStringSpan, from);
+    }
     if (form.same(loanView)) {
         const item = link.program.types.argument(type, 0);
         const element = valueType(link, item);
@@ -296,25 +779,21 @@ function lent(link: mut<Link>, type: TypeId, change: boolean): Id<Type> {
     }
     const arm = onlyArm(link.program, type);
     if (form.same(loanMaybe) && arm !== null) {
-        const inside = loanType(link, arm, false);
+        const inside = bound === null ? loanType(link, arm, false) : lent(link, arm, false, bound);
         return link.typeOf1(intrinsicOptional, inside);
     }
     if (form.same(loanUnion) || form.same(loanWide)) {
         const name = link.names.structs.at(type).readName;
         if (name !== null && !link.inDevice()) {
             const binding = link.companion(type, name);
+            let inputs = unionInputs(link, type, null);
+            inputs.append(from);
             if (changesLoans(link, type)) {
-                const changes = origin(link, true);
-                return link.typeOf2(binding, from, changes);
+                inputs.append(origin(link, true));
             }
-            return link.typeOf1(binding, from);
+            const run = link.tree.types.run(inputs);
+            return link.tree.types.add(new Type(binding, run));
         }
-    }
-    if (form.same(loanUnion)) {
-        return runtime1(link, runtimeUnionLoan, from);
-    }
-    if (form.same(loanWide)) {
-        return runtime1(link, runtimeWideLoan, from);
     }
     const target = valueType(link, type);
     return link.typeOf2(intrinsicPointer, target, from);
@@ -329,9 +808,113 @@ export function contentType(link: mut<Link>, type: TypeId, content: PassingMode)
 }
 
 // How an input is passed.
+// The same shared delivery set determines both the signature and its arguments.
+export function directBody(link: Link, call: Invocation): uint32 | null {
+    if (!is<Host>(call.domain)) {
+        return null;
+    }
+    const target: borrow<Target> = call.target;
+    if (is<Id<InstanceKey>>(target)) {
+        return link.layout.bodies.instance(target);
+    }
+    return is<Id<ClosureKey>>(target) ? link.layout.bodies.closure(target) : null;
+}
+export function wholeResult(link: Link, body: uint32 | null, type: TypeId, mode: PassingMode): boolean {
+    if (body === null || !mode.read()) {
+        return false;
+    }
+    if (spanArm(link, type)) {
+        const id = link.layout.selected.body(body, new Host()).id;
+        return is<Id<InstanceKey>>(id) && variableLoan(link, id, link.names.families.source.result(id));
+    }
+    return wholeUnion(link, type, link.layout.selected.unions.result(body));
+}
+export function resultPointer(link: mut<Link>, type: TypeId): Id<Type> {
+    const target = valueType(link, type);
+    return pointerTo(link, target, false);
+}
+export function wholeUnion(link: Link, type: TypeId, supply: UnionSupply | null): boolean {
+    if (
+        supply === null ||
+        supply.unknown ||
+        supply.lent ||
+        supply.narrower ||
+        !(supply.whole || supply.moved || supply.copied) ||
+        link.inDevice() ||
+        !link.program.types.kind(type).same(kindUnion)
+    ) {
+        return false;
+    }
+    const form = loanForm(link.program, type, false);
+    return (form.same(loanUnion) || form.same(loanWide)) && link.names.structs.at(type).readName !== null;
+}
+
+// Whether a constructor stores the loan of this input for change. Null without a stored loan.
+// The origin of a stored loan is a parameter of the class.
+export function storedAccess(link: Link, body: SelectedBody, id: BindingRef): boolean | null {
+    if (!is<ConstructorBody>(body.form) || link.inDevice()) {
+        return null;
+    }
+    const signature: borrow<Signature> = body.signature;
+    const origins = link.program.types.binding(signature.result.origins);
+    for (let index: uint32 = 0; index < origins.count(); index += 1) {
+        const row = origins.at(index);
+        const position = row.parameter;
+        if (
+            position !== null &&
+            !row.carried &&
+            row.fieldCount() !== 0 &&
+            rowAt(signature.parameters, position).position === id.position
+        ) {
+            return row.access.mutable();
+        }
+    }
+    return null;
+}
+
+// A result that names the input returns its place, so the input keeps its String.
+function returnsInput(link: Link, body: SelectedBody, id: BindingRef): boolean {
+    const signature: borrow<Signature> = body.signature;
+    const origins = link.program.types.binding(signature.result.origins);
+    for (let index: uint32 = 0; index < origins.count(); index += 1) {
+        const position = origins.at(index).parameter;
+        if (position !== null && rowAt(signature.parameters, position).position === id.position) {
+            return true;
+        }
+    }
+    return false;
+}
+
+// The writer of an input and each of its callers ask here for the form of a text.
+export function textInput(link: Link, body: SelectedBody, id: BindingRef): boolean {
+    const row = body.binding(id);
+    return (
+        (row.mode.read() && spanArm(link, row.type) && storedAccess(link, body, id) !== null) ||
+        spanInput(link, body, id)
+    );
+}
+
+function spanInput(link: Link, body: SelectedBody, id: BindingRef): boolean {
+    const row = body.binding(id);
+    if (body.canSuspend || link.inDevice() || !row.mode.read() || !link.program.types.kind(row.type).same(kindString)) {
+        return false;
+    }
+    const key = body.id;
+    return (
+        (!is<Id<InstanceKey>>(key) || !variableLoan(link, key, row.declared)) &&
+        !returnsInput(link, body, id) &&
+        !row.storage.suspended &&
+        // A stored text is a span with the origin of its bytes. It needs no address of a String.
+        (!row.storage.addressRequired || link.names.families.groups.storedLoan(row.storage)) &&
+        !row.storage.captured &&
+        !link.names.families.groups.interfaceLoan(row.storage)
+    );
+}
+
 export function inputForm(link: mut<Link>, type: TypeId, content: PassingMode): SignatureInput {
     if (content.owned()) {
-        return new SignatureInput(conventionOwn, valueType(link, type));
+        const stored = valueType(link, type);
+        return new SignatureInput(conventionOwn, openInput(link, stored));
     }
     if (link.inDevice() && link.gpu.registerRead(type, content)) {
         return new SignatureInput(conventionRead, valueType(link, type));
@@ -345,13 +928,15 @@ export function inputForm(link: mut<Link>, type: TypeId, content: PassingMode): 
             (form.same(loanUnion) || form.same(loanWide)) &&
             !link.inDevice() &&
             link.names.structs.at(type).readName !== null;
-        return new SignatureInput(view ? conventionOwn : conventionRead, loanType(link, type, change));
+        const loan = loanType(link, type, change);
+        return new SignatureInput(view ? conventionOwn : conventionRead, openInput(link, loan));
     }
     let convention: Convention = change ? conventionChange : conventionRead;
     if (!change && link.layout.loans.keeps(type)) {
         convention = conventionPlace;
     }
-    return new SignatureInput(convention, valueType(link, type));
+    const stored = valueType(link, type);
+    return new SignatureInput(convention, openInput(link, stored));
 }
 
 export function loopInput(link: mut<Link>): SignatureInput {

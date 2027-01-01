@@ -13,6 +13,7 @@ export class MojoOptions {
     entries: List<Choice>;
     links: SuppliedLinks;
     test: boolean;
+    styleNames: boolean;
 
     constructor() {
         design();

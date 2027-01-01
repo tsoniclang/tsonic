@@ -32,6 +32,7 @@ import {
     runtimeEndvalue,
     runtimeFailure,
     runtimeLeaving,
+    runtimeFailing,
     runtimePlanned,
     runtimeReleasearray,
     runtimeReleaselist,
@@ -337,9 +338,9 @@ export function hooked(
 export function structForm(link: mut<Link>, type: TypeId, copies: CopyForm): StructForm {
     let end: StructEnd | null = null;
     if (link.layout.releasing.requiresPlan(type)) {
-        const plain = planned(link, type);
-        const trait = plain ? link.runtime(runtimePlanned) : null;
-        const error = plain && link.layout.releasing.throws(type) ? link.runtimeType(runtimeFailure) : null;
+        const fails = planned(link, type) && link.layout.releasing.throws(type);
+        const trait = planned(link, type) ? link.runtime(fails ? runtimeFailing : runtimePlanned) : null;
+        const error = fails ? link.runtimeType(runtimeFailure) : null;
         const leaves = link.program.types.kind(type).same(kindUnion) ? link.runtime(runtimeLeaving) : null;
         end = new StructEnd(trait, error, leaves);
     }

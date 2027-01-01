@@ -1,3 +1,4 @@
+/** [lld] Reserve swap as the native operation that exchanges two initialized places. */
 import { design } from "../../design.js";
 import type { ImplicitlyCopyable } from "@platform/core";
 
@@ -19,6 +20,10 @@ class NumberName implements ImplicitlyCopyable {
 
 export type { Intrinsic, NumberName };
 
+export const intrinsicMovable = new Intrinsic("Movable");
+export const intrinsicCopyable = new Intrinsic("Copyable");
+export const intrinsicImplicitlyCopyable = new Intrinsic("ImplicitlyCopyable");
+export const intrinsicDeinitable = new Intrinsic("Deinitable");
 export const intrinsicBool = new Intrinsic("Bool");
 export const intrinsicInt8 = new Intrinsic("Int8");
 export const intrinsicInt16 = new Intrinsic("Int16");
@@ -39,12 +44,15 @@ export const intrinsicString = new Intrinsic("String");
 export const intrinsicStaticString = new Intrinsic("StaticString");
 export const intrinsicNever = new Intrinsic("Never");
 
+export const intrinsicSwap = new Intrinsic("swap");
 export const intrinsicOptional = new Intrinsic("Optional");
 export const intrinsicTuple = new Intrinsic("Tuple");
 export const intrinsicList = new Intrinsic("List");
 export const intrinsicArray = new Intrinsic("Array");
 export const intrinsicSpan = new Intrinsic("Span");
 export const intrinsicUntracked = new Intrinsic("MutUntrackedOrigin");
+export const intrinsicReceiver = new Intrinsic("self");
+export const intrinsicUntrackedRead = new Intrinsic("ImmUntrackedOrigin");
 export const intrinsicTypeOf = new Intrinsic("type_of");
 export const intrinsicPointer = new Intrinsic("Pointer");
 export const intrinsicNoneType = new Intrinsic("NoneType");
@@ -57,6 +65,8 @@ export const intrinsicInt = new Intrinsic("Int");
 export const intrinsicUInt = new Intrinsic("UInt");
 export const intrinsicStringSpan = new Intrinsic("StringSpan");
 export const intrinsicRebind = new Intrinsic("rebind");
+export const intrinsicRebindVar = new Intrinsic("rebind_var");
+export const intrinsicStaticOrigin = new Intrinsic("ImmStaticOrigin");
 export const intrinsicRead = new Intrinsic("ImmUnsafeAnyOrigin");
 export const intrinsicChange = new Intrinsic("MutUnsafeAnyOrigin");
 

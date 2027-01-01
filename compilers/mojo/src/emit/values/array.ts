@@ -1,4 +1,8 @@
-import { valueType } from "../types/typing.js";
+import { Id } from "@base/identity/id";
+import type { InstanceKey } from "@core/storage/key";
+import { is } from "@platform/core";
+import type { BindingRef, ExpressionRef } from "@core/bodies/structure";
+import { declaredType } from "../types/typing.js";
 import { list, typeValue, invoke0, type ExpressionId } from "../frame/expression.js";
 import { IdList } from "@base/identity/list";
 import type { Expression } from "../../tree/expression.js";
@@ -16,13 +20,28 @@ function emptyArray(program: Program, type: TypeId): boolean {
     return size !== null && size === 0;
 }
 
-export function filled(frame: mut<Frame>, type: TypeId): ExpressionId {
+// The open type of a value in construction. Only a generic body has one.
+export function constructedType(frame: Frame, id: ExpressionRef, receiver: BindingRef): TypeId | null {
+    const caller = frame.body.id;
+    return frame.link.variables !== null && is<Id<InstanceKey>>(caller)
+        ? (frame.link.names.families.source.expression(caller, id) ??
+              frame.link.names.families.source.binding(caller, receiver))
+        : frame.body.binding(receiver).declared;
+}
+
+export function constructed(frame: mut<Frame>, id: ExpressionRef, receiver: BindingRef): ExpressionId {
+    const declared = constructedType(frame, id, receiver);
+    const type = frame.body.expression(id).type;
+    return filled(frame, type, declared);
+}
+
+export function filled(frame: mut<Frame>, type: TypeId, source: TypeId | null): ExpressionId {
     // Without elements no zero value of the element type is needed.
     if (emptyArray(frame.link.program, type)) {
         const nothing = new IdList<Expression>();
         return list(frame.link.tree, nothing);
     }
-    const form = valueType(frame.link, type);
+    const form = declaredType(frame.link, source, type);
     const callee = typeValue(frame.link.tree, form);
     return invoke0(frame.link.tree, callee);
 }

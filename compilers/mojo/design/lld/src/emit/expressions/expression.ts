@@ -1,6 +1,18 @@
+/** [lld] Apply the return projection also to a present coalescing branch. Do not change either branch evaluation or its cleanup. */
+/** [lld] Use the native form of the selected result for conditional and coalescing reads. Extract a present borrowed optional through the common arm projection and convert a text span to an owner only for a selected copy. */
+/** [lld] Use the original type of each construction expression for all forms of list construction, including a prefix before a spread. The receiver supplies the type only if there is no expression template. */
+/** [lld] Pass the consumer's demand into observation before constructing a stable loan. Evaluate once and retain the original operand order. */
+/** [lld] Evaluate a read cast and the immediate rewrap for a call as one conversion through the verified subset. Order previous operands before preparation of the delivered argument. A negation consumes its single value once. A cast visits the operand and passes its native value to castValue at the original handoff. */
+/** [lld] Preserve pending argument places through later field transfers before assembling the invocation. */
+/** [lld] Finish a two-text addition before replacing storage it reads. Move that result into the store. A native append already follows its own checked route. */
+/** [lld] Compute whether both input types are text before converting individual interpolation parts. */
+/** [lld] Observe the native failure count across each actual. Complete a fallible owned result before taking earlier guarded owners out of their homes. Flush pending earlier observations before the staged result and transfer all the prepared values at handoff. */
+import type { BindingRef } from "@core/bodies/structure";
+/** [lld] Pass a declaration’s evaluated operand to the initial loan decision before ordinary delivery. A null initial value here denotes the reference already bound. Evaluate a directly delivered empty list once and complete its installation. */
+/** [lld] Use the selected receiver binding for the element type of a constructed generic list. */
 /** [lld]
  * Keep a prepared array element in its live temporary. Consume it only in the array literal.
- * Use a scalar choice only when both branch blocks contain exactly the result assignment and there is no suspension.
+ * Use a scalar or owned text choice only when both branch blocks contain exactly the result assignment and there is no suspension.
  * Owns: Typed expression recursion and the consumption of each operand at its use.
  * A call reading an original place evaluates before later changes. Reuse the result name of a protected call.
  * Evaluate the leading list group in order before creating its receiver. Transfer the group at its single shared installation point.
@@ -13,9 +25,7 @@ import {
     FunctionValue,
     Projection,
     TypeTest,
-    Cast,
     Scalar,
-    Negate,
     Compare,
     Prefix,
     Conditional,
@@ -28,7 +38,7 @@ import {
     Wait,
 } from "@core/bodies/expressions";
 import type { ExpressionRef, Point } from "@core/bodies/structure";
-import type { mut } from "@platform/core";
+import type { mut, uint32 } from "@platform/core";
 import type { Invocation } from "@program/targets/control/bodies";
 import type { Use, Suspension } from "@program/targets/control/events";
 import type { Join } from "./joins.js";
@@ -40,6 +50,16 @@ import type { Block } from "../../tree/block.js";
 import type { Expression } from "../../tree/expression.js";
 
 /** [lld] Visit this child at its source position. A Lend with an owned Use.save fills that backing before observing the loan. Use the saved place directly and never move the backing into the borrower. Apply observe, save, selectors, support, activation, decision and handoff as given. When a collection receiver is itself the selected save, the constructed home already exists. Pass that home to the consumer once. Carry an owned saved argument by move at handoff. A SelectOnly use of a saved result or a constructed receiver selects its home even if the home holds an owned value. Only a consuming use may move it. A void or stopped child has no native value. A stored loan or loan-returning call supplies its exposed place. Preserve the address of a selected loan field for installation. Observe an optional arm through value() on a read. A moving use takes the initialized arm once through take(). The projection delivers the owned result and observe must not take it again. Save a successful call result before its invoke cleanup can name the saved binding. Preserve the point order of invocation, observation and handoff. A wait with a driver-owned home completes invocation directly. For a copied observation lent through a saved read, install the selected wholeBacking owner first. Borrow only that saved place. An owned operand with a read destination must likewise supply addressable storage. A selected save can be a wider owner than the operand. Convert to its actual declared union at the saving site, before a loan is taken. Use a named whole backing for a copied or moved value passed as a loan even with no separate saved operand. Preserve its lifetime through the last access. */
+export function initialValue(
+    reading: Reading,
+    frame: mut<Frame>,
+    id: BindingRef,
+    use: Use,
+    source: ExpressionId,
+): ExpressionId | null {
+    design();
+}
+
 export function writeUse(reading: Reading, frame: mut<Frame>, use: Use): ExpressionId | null {
     design();
 }
@@ -65,7 +85,7 @@ export function required(reading: Reading, frame: mut<Frame>, use: Use): Express
 }
 
 /** [lld] Evaluate and observe one operand. At a presence test leave the saved value in its selected home until the present arm takes it. For ordinary delivery transfer a consuming saved operand to its consumer. Never defer the observation itself. Use the stored type for the transfer after a save. Even a null or scalar arm may now be inside a noncopyable owner. Read Literal.install and FunctionValue.complete once the native value is available. Preserve the handoff of a cast, Scalar.compute, and the separate Use.convert before its consumer. A point shared with observation is completed once. A discarded call result can have one point for both Call.invoke and Use.observe (135). Bind its result before the completion. Compare the supplied points with samePoint and complete that shared point once at observation. Distinct invocation and observation points remain ordered. For list.pop() the removed owner must end once before the next statement. */
-function receiveUse(reading: Reading, frame: mut<Frame>, use: Use, inspect: boolean): ExpressionId | null {
+function receiveUse(reading: Reading, frame: mut<Frame>, use: Use, demand: uint32): ExpressionId | null {
     design();
 }
 
@@ -90,7 +110,8 @@ function writeProjection(
     design();
 }
 
-/** [lld] Read the operand once and test the selected closed alternatives against its native tag. Test a saved operand through its home. The test cannot transfer the saved owner before the selected branch reads it. Complete the supplied operand handoff after testing the tag. If it has a completed cleanup path, materialize the truth value first so no expression uses an owner after that cleanup. The decision belongs to the consumer. */
+/** [lld] Preserve native operand order. Remember the statement boundary before a later operand. If preparation emitted statements, retain pending preceding evaluations there via earlier and beforeParts, including interpolation, capture and eager binary operands. A leading list group already installs each unsaved computed element into a home before the next. */
+/** [lld] Read the operand once and test the selected closed alternatives against its native tag. Test a saved operand through its home. The test cannot transfer the saved owner before the selected branch reads it. Complete the supplied operand handoff after testing the tag. If the handoff emits statements, materialize the truth value before them so no expression uses an owner after that cleanup. The decision belongs to the consumer. */
 function writeTypeTest(
     reading: Reading,
     frame: mut<Frame>,
@@ -100,24 +121,8 @@ function writeTypeTest(
     design();
 }
 
-/** [lld] Read the native fault site only for an occurrence with a selected fault check. Wrapping integer casts and exact widening without a check use the native conversion. Use the given conversion or delivery. Preserve its width, fault, origin and actual interface object. Use the operand handoff as the conversion point. Attach the fault site only where that event has a check. */
-function writeCast(
-    reading: Reading,
-    frame: mut<Frame>,
-    id: ExpressionRef,
-    node: Cast<Use>,
-    use: Use | null,
-): ExpressionId | null {
-    design();
-}
-
 /** [lld] Visit left before the optional right. Preserve Use.save for the left value before a conflicting right evaluation. Shared owns the conflict decision. Render the closed numeric operation with its policy and original failure site. Read Scalar.compute directly for unary and binary operations. Complete it after the checked or plain operation. */
 function writeScalar(reading: Reading, frame: mut<Frame>, id: ExpressionRef, node: Scalar<Use>): ExpressionId | null {
-    design();
-}
-
-/** [lld] Negate the one supplied truth value once. */
-function writeNegate(reading: Reading, frame: mut<Frame>, id: ExpressionRef, node: Negate<Use>): ExpressionId | null {
     design();
 }
 
@@ -188,7 +193,7 @@ function writeFunctionValue(
     design();
 }
 
-/** [lld] Evaluate callee, receiver and inputs in that order. Check each child departure, then prepareCall with the containing Expression. Only success reaches handoff and then invoke, each once. Index Invocation.signature.inputs after the receiver only when Call.receiver is a separate operand and the signature includes that input. For an explicit first argument in Call.inputs the index already includes it. Take the wanted type and access from `formalInput`, for a function and for a called value alike. UnionInput adapts a narrower input to its selected sum carrier. Perform this while writing each operand, before any later operand. When a successful value has a named save, complete the invoke phase after filling it in writeUse. All other calls complete here. A read of a stored sum owner passed to a borrowed formal receives its native read view exactly once. Use the storage type and mode of an operand saved in an owned sum. Lend the saved sum in its native read form. Do not convert its original arm a second time. Pass inline cells through callInput for both receivers and ordinary arguments. Treat a wider whole backing like a saved sum at the call boundary. Only the selected owner needs lending. A read input uses readInput with the delivered type. An already saved read of a narrower sum needs no second loan. */
+/** [lld] Evaluate callee, receiver and inputs in that order. Check each child departure, then prepareCall with the containing Expression. Only success reaches handoff and then invoke, each once. Index Invocation.signature.inputs after the receiver only when Call.receiver is a separate operand and the signature includes that input. For an explicit first argument in Call.inputs the index already includes it. Take the wanted type and access from `formalInput`, for a function and for a called value alike. UnionInput adapts a narrower input to its selected sum carrier. Perform this while writing each operand, before any later operand. When a successful value has a named save, complete the invoke phase after filling it in writeUse. All other calls complete here. Materialize the result only ahead of actual intervening work. Reading a place by itself requires no local. A read of a stored sum owner passed to a borrowed formal receives its native read view exactly once. Use the storage type and mode of an operand saved in an owned sum. Lend the saved sum in its native read form. Do not convert its original arm a second time. Pass inline cells through callInput for both receivers and ordinary arguments. Treat a wider whole backing like a saved sum at the call boundary. Only the selected owner needs lending. A read input uses readInput with the delivered type. An already saved read of a narrower sum needs no second loan. */
 function writeCall(
     reading: Reading,
     frame: mut<Frame>,

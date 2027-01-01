@@ -89,7 +89,7 @@ function satisfies(program: Program, layout: Layout, type: TypeId, trait: string
     const number = scalar(kind);
     const plain = number || kind.same(kindString);
     if (trait === "Copyable") {
-        return plain || program.implicit(type) || layout.bits.has(type);
+        return plain || layout.copyable(program, type);
     }
     if (trait === "ImplicitlyCopyable") {
         return plain || scalarUnion(program, type);

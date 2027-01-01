@@ -1,9 +1,17 @@
+/** [lld] Decide the right to transfer the original union from the access of the source. An owned copy of a proven subset may read a whole union even when some excluded alternative is move-only. */
+/** [lld] Read a kept constant by calling its declaring accessor. Pass a literal's site to its backing when needed. */
+/** [lld] When a single selected optional field must leave a record that remains whole, use the native empty shell operation instead of a partial move from the record. */
+/** [lld] Select a nested field from its own home if its parent has been split. A move with an owned field path opens the necessary intermediate records once, from the outside in. */
+/** [lld] A permanent move from a saved expression result splits its owned record after evaluating the base and before selecting its field. Use the same field homes as for a named local. Keep field reads and refilled places intact. */
+/** [lld] Include the frame representation in the decision whether the value is a fresh owner. */
+/** [lld] For a zero-filled value preserve its original type when a host parameter is in scope. */
 /** [lld] For a narrowing of an implicitly copied read, select the arm through a read even when the place stores an owner. Copy the selected result, without taking the place. */
 /** [lld]
  * Owns: The value of an expression whose operands are already written.
  * Excludes: The order and the writing of the operands.
  */
 
+import type { CapturedOrigins } from "../types/receiver.js";
 import { design } from "../../../design.js";
 import { Literal, Read, Fill } from "@core/bodies/expressions";
 import type { ExpressionRef } from "@core/bodies/structure";
@@ -72,21 +80,17 @@ export function functionValue(
     frame: mut<Frame>,
     id: ExpressionRef,
     values: IdList<Expression>,
+    origins: CapturedOrigins,
 ): ExpressionId {
     design();
 }
 
 /** [lld] Whether nobody else holds the value of an operand. */
-export function computedValue(reading: Reading, use: Use): boolean {
+export function computedValue(reading: Reading, frame: Frame, use: Use): boolean {
     design();
 }
 
 /** [lld] An array with one repeated constant. */
 export function writeFill(reading: Reading, frame: mut<Frame>, id: ExpressionRef, node: Fill): ExpressionId | null {
-    design();
-}
-
-/** [lld] Whether a call reads the place of an input that a later change could reach. */
-export function readsPlaces(reading: Reading, frame: Frame, node: Call<Use, Invocation>): boolean {
     design();
 }

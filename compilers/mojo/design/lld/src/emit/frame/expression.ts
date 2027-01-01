@@ -103,6 +103,11 @@ export function method0(tree: mut<Tree>, value: ExpressionId, name: string): Exp
     design();
 }
 
+/** [lld] Invoke a parameterless accessor whose result is a place. */
+export function callPlace(tree: mut<Tree>, callee: ExpressionId): ExpressionId {
+    design();
+}
+
 /** [lld] A call of a runtime method that shows a place inside value: the content of a Keep, a box or an optional. The Invoke says that it returns a place. The name of a method never says it, because an author can use the same name for a method that makes a new value. */
 export function shown(tree: mut<Tree>, value: ExpressionId, name: string): ExpressionId {
     design();

@@ -20,6 +20,10 @@ class NumberName implements ImplicitlyCopyable {
 
 export type { Intrinsic, NumberName };
 
+export const intrinsicMovable = new Intrinsic("Movable");
+export const intrinsicCopyable = new Intrinsic("Copyable");
+export const intrinsicImplicitlyCopyable = new Intrinsic("ImplicitlyCopyable");
+export const intrinsicDeinitable = new Intrinsic("Deinitable");
 export const intrinsicBool = new Intrinsic("Bool");
 export const intrinsicInt8 = new Intrinsic("Int8");
 export const intrinsicInt16 = new Intrinsic("Int16");
@@ -42,12 +46,15 @@ export const intrinsicStaticString = new Intrinsic("StaticString");
 export const intrinsicNever = new Intrinsic("Never");
 
 // Names of Mojo's library that every module has.
+export const intrinsicSwap = new Intrinsic("swap");
 export const intrinsicOptional = new Intrinsic("Optional");
 export const intrinsicTuple = new Intrinsic("Tuple");
 export const intrinsicList = new Intrinsic("List");
 export const intrinsicArray = new Intrinsic("Array");
 export const intrinsicSpan = new Intrinsic("Span");
 export const intrinsicUntracked = new Intrinsic("MutUntrackedOrigin");
+export const intrinsicReceiver = new Intrinsic("self");
+export const intrinsicUntrackedRead = new Intrinsic("ImmUntrackedOrigin");
 export const intrinsicTypeOf = new Intrinsic("type_of");
 export const intrinsicPointer = new Intrinsic("Pointer");
 export const intrinsicNoneType = new Intrinsic("NoneType");
@@ -63,6 +70,8 @@ export const intrinsicUInt = new Intrinsic("UInt");
 export const intrinsicStringSpan = new Intrinsic("StringSpan");
 // The wildcards for loans, and the origin of static memory.
 export const intrinsicRebind = new Intrinsic("rebind");
+export const intrinsicRebindVar = new Intrinsic("rebind_var");
+export const intrinsicStaticOrigin = new Intrinsic("ImmStaticOrigin");
 export const intrinsicRead = new Intrinsic("ImmUnsafeAnyOrigin");
 export const intrinsicChange = new Intrinsic("MutUnsafeAnyOrigin");
 
@@ -84,6 +93,7 @@ export const numberFloat64 = new NumberName("float64");
 // Whether a binding with this name hides the one of Mojo.
 export function intrinsicName(name: string): boolean {
     return (
+        name === "swap" ||
         name === "Writable" ||
         name === "conforms_to" ||
         name === "print" ||
@@ -112,10 +122,13 @@ export function intrinsicName(name: string): boolean {
         name === "List" ||
         name === "Array" ||
         name === "Span" ||
+        name === "origin_of" ||
+        name === "self" ||
         name === "type_of" ||
         name === "Pointer" ||
         name === "NoneType" ||
         name === "rebind" ||
+        name === "rebind_var" ||
         name === "range" ||
         name === "chr" ||
         name === "len" ||
@@ -124,6 +137,7 @@ export function intrinsicName(name: string): boolean {
         name === "MutUnsafeAnyOrigin" ||
         name === "ImmStaticOrigin" ||
         name === "MutUntrackedOrigin" ||
+        name === "ImmUntrackedOrigin" ||
         name === "ImmOrigin" ||
         name === "MutOrigin" ||
         name === "Movable" ||

@@ -34,17 +34,23 @@ Read each selected kind at its actual statement or operand position. [The forty 
 - For a generated binding without a source name reserve a local symbol in the surrounding scope.
 - An arrow with fewer inputs than its type has all inputs in core. The ones that are left out are declared without a name of the program.
 
-**Generic code.** Emit only closed instances. What each part of the language for generic code is here:
+**Generic code.** Check and select closed instances. Apply rule 62 to the definitions that Mojo writes. What each part of the language for generic code is here:
 
 | Part | In Mojo |
 | --- | --- |
-| instance of a function, a class, a record | a function or a struct of its own ([part 2](02-values.md#2-the-form-of-each-type)), using the allocated name ([part 1](01-output.md#6-names)) |
+| instance of a function, a class, a record | one function or struct per native family ([part 2](02-values.md#2-the-form-of-each-type)), using the allocated name ([part 1](01-output.md#6-names)) |
 | copy before a call | bind the observed value before later effects, using a scalar only under part 3 §3 |
 | default of a type parameter, types that follow from a claim | nothing. The instance has the types that were found. |
 | `...xs` as a list of types | nothing. The instance has one input for each. |
 | union as a bound, `typefn` with an entry for each arm or each type of numbers | nothing. The instance has the arm or the type that was chosen, and the operation of this type. |
 | higher kinds, `F<_>` | nothing. `F<int32>` is closed in each instance, and uses that type’s representation. |
 | several constructors, methods or static functions with one name | [part 2](02-values.md#3-classes-and-records) |
+
+### Static requirements
+
+A method chosen through a variable's declared interface constraint uses the ordinary method of each selected struct. Use a Mojo trait for the operations actually reached through that constraint. Bind by declaration, receiver and member. Keep the closed method, including its name, passing convention and precise failure behavior, for a direct call. A trait with a throwing method accepts a total implementation. The trait signature uses the final shared failure of the member. At a call use the failure of that occurrence in its family. Only shared can prove direct propagation from a total witness through the caller. Preserve every already selected handler and release.
+
+Give each qualifying struct the conformance and bind the variable to the trait alongside its independent storage capabilities. Share identical demands for the same contract. A static call uses the existing receiver, without a descriptor, lookup or second body. Keep separate definitions whenever a witness lacks a native method, has a different native name or calling convention, or the bound cannot express every selected type and effect.
 
 ## 4. Order of reading
 
@@ -59,6 +65,10 @@ Mojo passes a variable by reference and reads it when the function or the operat
 | `o.inner.value + replace(o)` | 51 | 6 |
 | `a[0] + set(…)` with a change through another loan | 71 | 11 |
 
+**Collection construction.** A list built without operands or staged cleanup may go straight to an owned destination. It has no earlier element or failing append to protect. The same rule does not apply to a receiver saved for a later transfer, a loan or a suspended frame. Finish the construction event once and retain observation and handoff.
+
+**Initial reads.** Use the shared binding's `lendInitial` proof for a constant initialized from a native place. A local reference retains the same address and observes the declaration's handoff and completion exactly once. It needs an identical representation, with no conversion, saved operand or frame slot. Keep value semantics for a converted read view, a computed temporary or a source without that proof. All subsequent access and transfer decisions still belong to the selected body.
+
 **Order.** Use.observe, save, selectors, support and activation fix the cuts. Place an operand inline only when Mojo reads it at the named observation and the failure and ownership boundaries stay unchanged. For the examples above, save the old scalar, projected value or text before the changing sibling. An arm-local Prefix remains inside the arm.
 
 For `Pair(owner, fail())`, if MoveValue precedes fail the prepared owner follows its failed departure. If the transfer instead belongs to handoff, leave the earlier owner live up to that cut.
@@ -70,6 +80,7 @@ For `Pair(owner, fail())`, if MoveValue precedes fail the prepared owner follows
 | Input | Declared | At the call |
 | --- | --- | --- |
 | read | `x: T` | the place, or a value |
+| synchronous read of text without an address demand | `x: StringSpan` | literal, text place or existing span |
 | read of a union | the form selected by [part 3](03-loans-and-releases.md#4-loans-that-can-be-missing) | lend the stored arm or pass on its loan |
 | read, a native class or an owner that must keep its address | `ref[r] x: T` with the actual read origin r ([part 3](03-loans-and-releases.md#3-which-form-a-loan-gets)) | the original place |
 | `mut<T>` | `mut x: T` | the place, `rows[i]` for an element with the base taken once, `p[]` for a stored loan for change |
@@ -77,6 +88,29 @@ For `Pair(owner, fail())`, if MoveValue precedes fail the prepared owner follows
 | `Slice<T>`, `mut<Slice<T>>` | `x: Span[T, o]` with the actual read or change origin o | a part, or the whole |
 
 - Reuse a prefix for growth only at its Event.giveTo store.
+Use the text loan representation in §2 for concrete read inputs and
+results. An argument requiring the original String address keeps that
+object through all forwarders. A constructor that stores the text takes
+the span with the class origin. A helper that stores it only in its own
+locals takes a span as well. The writer of an input and each of its
+callers ask the same rule, so a caller never copies a text that it holds
+as a span. Preserve the common signature of an
+indirect call and its implementations. Apply the same rule to library
+routines and the executable. Keep an actual copy at its observation.
+Only shared `readOnlyInput` for the formal together with
+`sourceUnchanged` for the use permits lending the source instead of its
+selected copy.
+
+Keep each native preparation at its operand. If a later operand needs a statement, first evaluate the pending earlier expressions in source order. A selected save already owns that evaluation. A prepared place, literal or final transfer out of its home needs no second evaluation. Apply the rule to the callee, receiver, arguments, text parts, indices and both sides of an eager operation. A conditional arm keeps its own preparations. Never move an end, activate a loan early or take a prepared owner before its handoff.
+
+For example, when the second interpolation needs a native check, the first call has to precede that check.
+
+```mojo
+var first = shown(path)
+var second = shown(paths[checked])
+return String("Both ", first, " and ", second)
+```
+
 - Visit Call.callee, then Call.receiver, then Call.inputs in order. A receiver does not shift the formal positions in Invocation.suppliers or Submissions.launches.
 - A result that is a loan has the form of [part 3](03-loans-and-releases.md#3-which-form-a-loan-gets): a `Pointer` with the access that the signature states, the loan of a union, a view, or the value of a number.
 - Prepare disjoint projected addresses from the granted supports before using `mut`. Never lend a whole base instead of its two disjoint parts.
@@ -87,7 +121,11 @@ For `Pair(owner, fail())`, if MoveValue precedes fail the prepared owner follows
 
 Use Call.target's selected Invocation. Its target, signature and domain fix the direct, dispatch, machine, known callable, dynamic or external invocation. Handle an Expression.kernel Forward on either Call or FunctionValue by its host number. Use Submissions.launches at formal positions. Bind device calls by Invocation.device. Never scan callee bodies to find suppliers.
 
-Define a direct synchronous receiver method in the object's own struct. Bind the first input to `self` with the original access, then pass the other inputs in order. Keep the source name in that scope. Exclude published functions, specializations, callbacks, hooks and receiver types whose native declaration belongs elsewhere. Do not emit a second forwarding function.
+Define a direct synchronous receiver method in the object's own struct. A direct loan field keeps this rule when the body can use its native origin. An optional or tagged loan wraps the pointer inside a carrier. Its field type then depends on the receiver origin even if its payload has no origin parameter. Two independent mutable pointer fields also cannot share the receiver's abstract mutable origin at a joint call. Mojo treats their projections as overlapping, even when the native pointers denote disjoint places. These receivers need the closed receiver parameter described below. Do not discard either address, copy a mutable input or cast away its origin. A field whose own type takes origin parameters can expose a nested type with the enclosing struct's origin. Mojo does not equate that nested type with the closed type required by the selected body. In that case keep one module function with the selected receiver parameter and its original passing mode. Do not cast the origin or add a forwarding method. Mojo infers the receiver type from its enclosing struct and the struct's origin parameters. Read and mutable methods retain the same field origins as the corresponding ordinary argument. Distinct instantiated owner structs can each use the same authored method name. Bind the first input to `self` with the original access, then pass the other inputs in order. Keep the source name in that scope. Exclude published functions, specializations, callbacks, hooks and receiver types whose native declaration belongs elsewhere. Do not emit a second forwarding function.
+
+When a method's own requirement fixes a class argument through an associated type, place a free generic function immediately after the struct in the same module because Mojo 1.3.0 rejects a specialized self and does not use a where equality to convert the class argument to that associated type. Keep the source name unless the receiver cannot distinguish overloads and the name collides. For example, `run[R: Rule & Merge](mut data: Forward[R.Key, R.Value], rule: R, ...)` binds both arguments through R. Retest the method form on the next Mojo version.
+
+An interface type parameter supplied by a varying argument of the enclosing declaration becomes an associated type of the native trait. Resolve the parameter by its declaration and position. A witness struct defines the associated type once. In a requirement use `Self.Key`, in its caller use `R.Key`. Declare and supply R once. A second trait can make the same demand of R. The associated names and types must then agree. Two independent receivers cannot stand for a single argument unless Mojo proves their equality. Fixed arguments retain their closed types. Refine where the representation, projection or equality is unavailable.
 
 ### Two changes in a call
 
@@ -234,7 +272,7 @@ The call of a consumed function value ends its environment on every way out of t
 
 Read the old value of a simple scalar destination directly in a calculation made only of reads, literals and scalar arithmetic. Snapshot before a possible change, a suspension or an aliased write. A computed owner in a local temporary already has a home. Reuse it at an identical save without an independent lifetime. When its new home is a wider type, transfer the original to the payload constructor before borrowing the wider value.
 
-For a formal already passed by read, a call may borrow a stable original when shared gives `sourceUnchanged` and the argument needs no save or end of its own. Turning a value formal into a read would additionally require `readOnlyInput`. A copy made inside the callee to retain the input is independent of passing the argument.
+For a formal already passed by read, a call may borrow a stable original, including an immutable module constant or a plain field, when shared gives `sourceUnchanged` and the argument needs no save or end of its own. Turning a value formal into a read would additionally require `readOnlyInput`. A copy made inside the callee to retain the input is independent of passing the argument.
 
 Visit Branch.test once, with effects and any required boolean observation. Visit Choose.subject once. Use native match for compatible literal labels with no intervening effect or unrepresented fallthrough. Use sequential tests for effectful cases. A selected default keeps its actual position. Group labels without duplicating a shared arm. Use an arm index if control falls through to the next arm.
 
@@ -320,12 +358,32 @@ Mojo rejects field moves out of a local even when every field moves.
 For a type with a checked complete unpack or a field split give the declaring struct one consuming
 method if a field needs to move, also if the fields hold loans or have a
 planned release. A type with a hook is never taken apart. The method takes `deinit self` and returns the field
-or a tuple of the fields in layout order. Mojo permits only one
+or a tuple of the fields in layout order, with the exception below. Mojo permits only one
 `out` parameter. Bind all tuple members in one declaration before
 giving any one of them to the checked destinations. Reserve the method
 name in the same scope as the user's methods and fields. Plain scalar
 reads and the separate plan for explicit ends stay unchanged. Only a
 complete unpack may call the consuming method.
+
+Mojo 1.3.0 refuses a tuple of several fields with the same mutable origin and can abandon the temporary of a tuple with several planned ends. Recheck both cases with the next Mojo version.
+Count each field that carries a mutable loan or needs a planned end once.
+Only when there are at least two such fields, give each of those fields
+its own empty `Optional` at the caller, named for the field. The method
+takes these by `mut` in field order and fills each once, preserving
+the field's declared origins. Return the remaining fields as above,
+or return nothing if none remain. Take each filled variable once and
+end it empty before the first checked destination, even when a later
+assignment can fail. No operation that can fail intervenes in this transfer.
+
+```mojo
+var reader = Optional[Reader]()
+var writer = Optional[Writer]()
+pair^.unpack(reader, writer)
+var input = reader.take()
+reader^.deinit_assert_empty()
+var output = writer.take()
+writer^.deinit_assert_empty()
+```
 
 A destructuring of an owned record or object and the spread of an owned
 value into a construction are complete unpacks: the shared compiler
@@ -343,6 +401,8 @@ var t_1, t_2 = row^.unpack()
 var handle: Handle = t_1^
 var count: Int32 = t_2
 ```
+
+When preparation of a later argument unpacks an owner, an earlier pending field read still refers to that field. Name it through the new field binding on this path, including a split inside a nested argument. Follow only checked field steps from the original location. Do not repeat evaluation of an input or substitute a field for an existing save. Preserve the selected call convention and the whole owner on paths without a split.
 
 A function that takes over its receiver and moves single fields out of it
 becomes a method with `deinit self` on the struct. There Mojo permits
@@ -363,7 +423,7 @@ def close(deinit self):
 
 - Use Signature.fails for a synchronous routine and Invocation.fails and the event outcomes for the actual call. Locate a check at its own event. A handler reached solely through cleanup is still a real handler.
 - At a failed language check select the exact string by check kind from the language faults. For example zero division uses `Division by zero`. Store immutable text and the operation origin in Failure. No provider prefix. Forward the same error across callback, await, cleanup and rethrow.
-- ErrorAction constructs the typed Failure at the source site. Message reads it without consuming it or changing its offer state. Keep native conversion at the boundary. Preserve the original payload and identity with an optional uint32 kind and an int32, string or absent code. The package checks the kind range and rejects a code without a kind. Project only the active code arm into the two native optional fields. Explicit host detail precedes native cause and errno. Keep zero, empty text and absence distinct. Use the selected host and claim ids where required. Transfer the complete error through each handler. A new failure supersedes and ends the displaced one. All copies share one atomic claim cell. Claim before the first offer, including a rejected one. Claim a listener’s replacement before propagation.
+- ErrorAction constructs the typed Failure at the source site. Message reads it without consuming it or changing its offer state. Keep native conversion at the boundary. Preserve the original payload and identity with an optional uint32 kind and an int32, string or absent code. The package checks the kind range and rejects a code without a kind. Project only the active code arm into the two native optional fields. The failure owns its text code. Copy the selected bytes into a String when reading a span. Explicit host detail precedes native cause and errno. Keep zero, empty text and absence distinct. Use the selected host and claim ids where required. Transfer the complete error through each handler. A new failure supersedes and ends the displaced one. All copies share one atomic claim cell. Claim before the first offer, including a rejected one. Claim a listener’s replacement before propagation.
 - [P10](../measurements.md) compares the cost of raising `Failure` with Mojo’s `Error`.
 - For a provider error use part 6, Errors. Preserve the text even when a provider supplied no message.
 - **What nobody caught** is in [part 5](05-tasks-and-threads.md#11-an-entry-that-waits).

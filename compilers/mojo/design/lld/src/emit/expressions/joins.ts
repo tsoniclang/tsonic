@@ -1,14 +1,20 @@
+/** [lld] Use the exact signature origin for the local that joins alternatives of a returned read. Apply the same result projection on each branch as on a direct return. */
+/** [lld] The join uses the standard storage form, so a borrowed text selects a descriptor on either branch, including a suspended branch. Do not extract an address from a span. */
+import type { Variable } from "../../tree/statement.js";
 /** [lld] The selected order supplies the waits of a branch. */
 /** [lld]
  * Owns: The variable of a choice, its common mode and the value of each arm.
  * Excludes: The test of a choice and the order of its events.
  */
 
+import type { Id } from "@base/identity/id";
+import type { Type } from "../../tree/type.js";
 import { design } from "../../../design.js";
 import type { BindingRef, ExpressionRef, StatementRef } from "@core/bodies/structure";
 import type { mut } from "@platform/core";
 import type { Use } from "@program/targets/control/events";
-import type { PassingMode } from "@types/rows/type-rows";
+import type { PassingMode, TypeId } from "@types/rows/type-rows";
+import type { Coalesce } from "@core/bodies/expressions";
 import type { Block } from "../../tree/block.js";
 import type { Frame } from "../frame/frame.js";
 import type { ExpressionId } from "../frame/expression.js";
@@ -25,6 +31,7 @@ export function joinPlace(
     frame: mut<Frame>,
     id: ExpressionRef,
     access: PassingMode,
+    owners: Id<Type> | null,
 ): ExpressionId | null {
     design();
 }
@@ -41,7 +48,15 @@ export class Join {
     readonly kept: boolean;
     readonly expression: ExpressionRef;
     readonly access: PassingMode;
-    constructor(target: ExpressionId | null, kept: boolean, expression: ExpressionRef, access: PassingMode) {
+    /** [lld] The joined origin of a loan, or null for a value and for the erased origin. */
+    readonly owners: Id<Type> | null;
+    constructor(
+        target: ExpressionId | null,
+        kept: boolean,
+        expression: ExpressionRef,
+        access: PassingMode,
+        owners: Id<Type> | null,
+    ) {
         design();
     }
     /** [lld] Store the value of one arm. */
@@ -71,5 +86,42 @@ export function movedArm(reading: Reading, use: Use): BindingRef | null {
 
 /** [lld] One way of the choice has moved the value out of an Optional with a planned release. The other way ends the empty one first. Nothing changes for a local of the source, a loan or a Keep. */
 export function endOther(reading: Reading, frame: mut<Frame>, taken: BindingRef | null, other: Block): Block {
+    design();
+}
+
+/** [lld] When the declaration of a join goes away, use its native optional type on the empty arm. A typed destination can supply the same type and use plain absence. Keep the condition and both operands lazy in either form. */
+export function choice(
+    frame: mut<Frame>,
+    variable: Variable,
+    test: ExpressionId,
+    yes: ExpressionId,
+    no: ExpressionId,
+): ExpressionId {
+    design();
+}
+
+/** [lld] An arm can use an expression only when its entire body assigns the result once. */
+export function simpleArm(frame: Frame, body: Block, result: ExpressionId): ExpressionId | null {
+    design();
+}
+
+/** [lld] For a choice with no reachable fallback, complete the acquisition, present installation and decision in order. */
+export function completePresent(reading: Reading, frame: mut<Frame>, node: Coalesce<Use>): void {
+    design();
+}
+
+/** [lld] Use a native conditional for an immediate scalar, owned text or owned Optional. Both arms must assign only the result through simpleArm. A loan needs its place, a suspended result its Keep, and an arm with cleanup its own block. */
+export function inlineResult(reading: Reading, join: Join): boolean {
+    design();
+}
+
+/** [lld] The joined origin of both sides of ??, or null without a name for each supplier. */
+export function coalescedOwners(
+    reading: Reading,
+    frame: mut<Frame>,
+    node: Coalesce<Use>,
+    target: TypeId,
+    left: TypeId,
+): Id<Type> | null {
     design();
 }

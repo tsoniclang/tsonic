@@ -1,3 +1,4 @@
+import { sliceUnits, unitLength } from "@platform/strings";
 import { concat } from "../platform/format.js";
 import { rowAt } from "@platform/list";
 import type { Tree } from "../tree/tree.js";
@@ -8,6 +9,7 @@ import { Uint32Vector, zeros } from "@base/identity/uint32-vector";
 import { Error, type mut, type uint32 } from "@platform/core";
 import { numberedName } from "@base/text/digits";
 import type { Binding } from "../tree/binding.js";
+import type { Import } from "../tree/item.js";
 import { intrinsicName } from "../tree/intrinsic.js";
 import { plain } from "./words.js";
 import type { Rows } from "../tree/rows.js";
@@ -53,7 +55,8 @@ export class Names {
     }
 
     private hide(this: mut<Names>, wanted: string | null): void {
-        if (wanted === null || !intrinsicName(wanted)) {
+        // A keyword is a name only between its marks, which already tell it apart.
+        if (wanted === null || !intrinsicName(wanted) || !plain(wanted)) {
             return;
         }
         const word = this.word(wanted);
@@ -157,11 +160,12 @@ export class Names {
     }
 
     allocate(this: mut<Names>, tree: Tree): void {
-        for (let pass: uint32 = 0; pass < 2; pass += 1) {
+        for (let pass: uint32 = 0; pass < 3; pass += 1) {
             for (let i: uint32 = 0; i < this.planned.count(); i += 1) {
                 const id = this.planned.at(i);
-                const authored = tree.bindings.at(id).wanted !== null;
-                if (authored === (pass === 0)) {
+                const binding = tree.bindings.at(id);
+                const priority: uint32 = binding.wanted === null ? 2 : binding.wanted === binding.suggestion ? 0 : 1;
+                if (priority === pass) {
                     this.give(id, tree);
                 }
             }
@@ -173,12 +177,55 @@ export class Names {
         }
     }
 
+    // The name that the author gave to the import. If it is taken, the own name of the definition
+    // tells two forms of one generic declaration apart. Otherwise take words of the module path.
+    imported(this: mut<Names>, item: Import, tree: Tree): void {
+        const module = item.module;
+        const id = item.binding;
+        let stem = stemOf(tree.bindings.at(id));
+        const wanted = this.word(stem);
+        const own = this.word(item.name);
+        if (this.taken.at(wanted) !== 0 && this.taken.at(own) === 0) {
+            stem = item.name;
+        }
+        let end = unitLength(module);
+        while (end > 0) {
+            const key = this.word(stem);
+            if (this.taken.at(key) === 0) {
+                break;
+            }
+            let start = end;
+            while (start > 0) {
+                const unit = sliceUnits(module, start - 1, start);
+                if (unit !== null && unit === ".") {
+                    break;
+                }
+                start -= 1;
+            }
+            const word = sliceUnits(module, start, end);
+            if (word === null) {
+                throw new Error("Invalid import path component");
+            }
+            stem = concat(word, concat("_", stem));
+            end = start === 0 ? 0 : start - 1;
+        }
+        this.assignName(id, tree, stem);
+    }
+
     give(this: mut<Names>, id: Id<Binding>, tree: Tree): void {
+        this.assignName(id, tree, stemOf(tree.bindings.at(id)));
+    }
+
+    private assignName(this: mut<Names>, id: Id<Binding>, tree: Tree, proposed: string): void {
         const binding = tree.bindings.at(id);
-        let stem = stemOf(binding);
+        let stem = proposed;
         let base = this.word(stem);
         if (stem === "self" && this.taken.at(base) !== 0) {
             stem = "_self";
+            base = this.word(stem);
+        }
+        if (binding.wanted !== null && binding.wanted !== binding.suggestion && this.taken.at(base) !== 0) {
+            stem = concat(stem, "_value");
             base = this.word(stem);
         }
         const alternatives = binding.alternatives;

@@ -2,7 +2,6 @@
 
 
 from .block import freeblock, makeblock
-from .place import Around, Change, Read
 
 
 @always_inline
@@ -12,37 +11,37 @@ def objectof[T: AnyType, //, O: ImmOrigin](ref[O] place: T) -> Pointer[NoneType,
 
 
 @always_inline
-def noobject() -> Pointer[NoneType, Read]:
+def noobject() -> Pointer[NoneType, ImmUntrackedOrigin]:
     """For a function without an environment."""
     # An absent receiver is never dereferenced.
-    return Pointer[NoneType, Read].unsafe_dangling()
+    return Pointer[NoneType, ImmUntrackedOrigin].unsafe_dangling()
 
 
-def newobject[T: Movable](var value: T) -> Pointer[NoneType, Read]:
+def newobject[T: Movable](var value: T) -> Pointer[NoneType, ImmUntrackedOrigin]:
     """The object in a block of its own."""
     # The concrete drop entry travels with the erased owned block.
-    return makeblock(value^).unsafe_bitcast[NoneType]().unsafe_mut_cast[False]().unsafe_origin_cast[Read]()
+    return makeblock(value^).unsafe_bitcast[NoneType]()
 
 
 @always_inline
-def known[T: AnyType](object: Pointer[NoneType, _]) -> Pointer[T, Change]:
+def known[O: Origin, //, T: AnyType](object: Pointer[NoneType, O]) -> type_of(object.unsafe_bitcast[T]().unsafe_mut_cast[True]()):
     """The object with its own type."""
     # Dispatch selects the concrete receiver and its permitted access.
-    return object.unsafe_bitcast[T]().unsafe_mut_cast[True]().unsafe_origin_cast[Change]()
+    return object.unsafe_bitcast[T]().unsafe_mut_cast[True]()
 
 
 @always_inline
-def viewobject[T: AnyType](view: Span[T, _]) -> Pointer[NoneType, Read]:
+def viewobject[T: AnyType, //, O: Origin](view: Span[T, O]) -> Pointer[NoneType, ImmOrigin(O)]:
     """The first element of a slice without its type. The count is stored beside it."""
     # The borrowed slice carries its element count separately.
-    return view.unsafe_ptr().unsafe_mut_cast[False]().unsafe_bitcast[NoneType]().unsafe_origin_cast[Read]()
+    return view.unsafe_ptr().unsafe_mut_cast[False]().unsafe_bitcast[NoneType]()
 
 
 @always_inline
-def knownview[T: AnyType](object: Pointer[NoneType, _], count: UInt32) -> Span[T, Read]:
+def knownview[O: Origin, //, T: AnyType](object: Pointer[NoneType, O], count: UInt32) -> Span[T, ImmOrigin(O)]:
     """The slice with its own type."""
     # The adapter supplies the same element type and extent as the original view.
-    return Span[T, Read](unsafe_ptr=object.unsafe_bitcast[T]().unsafe_mut_cast[False]().unsafe_origin_cast[Read](), length=Int(count))
+    return Span[T, ImmOrigin(O)](unsafe_ptr=object.unsafe_bitcast[T]().unsafe_mut_cast[False](), length=Int(count))
 
 
 def takeobject[T: Movable](object: Pointer[NoneType, _]) -> T:

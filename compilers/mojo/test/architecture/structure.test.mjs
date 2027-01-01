@@ -233,6 +233,65 @@ test("only the owners of loans make them, and no output casts one", async () => 
     assert.doesNotMatch(await readFile("src/tree/intrinsic.ts", "utf8"), /cast/);
 });
 
+function interiorHelper(line) {
+    return /\bruntimeWithin(?:mut|text)?\b|["']within(?:mut|text)?["']/.test(line);
+}
+
+test("a second caller or direct runtime name cannot escape the interior loan inventory", () => {
+    assert.ok(interiorHelper("return applied(link, runtimeWithinmut, other, field)"));
+    assert.ok(interiorHelper('new RuntimeName(file, "withinmut", false)'));
+    assert.ok(interiorHelper("return runtimeCall2(link, runtimeWithin, other, field)"));
+    assert.ok(!interiorHelper("runtimeLendmut"));
+});
+
+test("only the one writer of named origins can request the interior loan helpers", async () => {
+    const uses = [];
+    for (const path of (await filesOf("src")).filter(file => file.endsWith(".ts")).sort()) {
+        for (const line of (await readFile(path, "utf8")).split("\n")) {
+            if (interiorHelper(line)) {
+                uses.push([path, line.trim()]);
+            }
+        }
+    }
+    assert.deepEqual(uses, [
+        [
+            "src/emit/expressions/origins.ts",
+            'import { runtimeWithin, runtimeWithinmut, runtimeWithintext } from "../../runtime/catalog.js";',
+        ],
+        ["src/emit/expressions/origins.ts", "const text = applied(link, runtimeWithintext, origin, span);"],
+        [
+            "src/emit/expressions/origins.ts",
+            "return applied(link, held.same(heldChange) ? runtimeWithinmut : runtimeWithin, origin, value);",
+        ],
+        ["src/runtime/catalog.ts", 'export const runtimeWithinmut = new RuntimeName(placeFile, "withinmut", false);'],
+        ["src/runtime/catalog.ts", 'export const runtimeWithintext = new RuntimeName(placeFile, "withintext", false);'],
+        ["src/runtime/catalog.ts", 'export const runtimeWithin = new RuntimeName(placeFile, "within", false);'],
+    ]);
+});
+
+test("only the present optional can widen a read in the native runtime", async () => {
+    const uses = [];
+    for (const path of (await filesOf("runtime")).filter(file => file.endsWith(".mojo"))) {
+        for (const line of (await readFile(path, "utf8")).split("\n")) {
+            if (/\bwithin(?:mut|text)?\b/.test(line)) {
+                uses.push([path, line.trim()]);
+            }
+        }
+    }
+    assert.deepEqual(uses, [
+        [
+            "runtime/storage/place.mojo",
+            "def within[O: ImmOrigin, T: AnyType, P: ImmOrigin](ref[P] place: T) -> Pointer[T, O]:",
+        ],
+        [
+            "runtime/storage/place.mojo",
+            "def withinmut[O: MutOrigin, T: AnyType, P: MutOrigin](ref[P] place: T) -> Pointer[T, O]:",
+        ],
+        ["runtime/storage/place.mojo", "def withintext[O: ImmOrigin](text: StringSpan) -> StringSpan[O]:"],
+        ["runtime/storage/place.mojo", "return within[O](place.value())"],
+    ]);
+});
+
 test("lowering §22.1 and §22.1.2 reserve untracked origins for raw pointers", async () => {
     const uses = [];
     for (const path of (await filesOf("src")).filter(file => file.endsWith(".ts")).sort()) {
@@ -250,6 +309,9 @@ test("lowering §22.1 and §22.1.2 reserve untracked origins for raw pointers", 
         [runtime, 'import { intrinsicInt, intrinsicUntracked } from "../../tree/intrinsic.js";'],
         [runtime, "origins.append(link.plain(intrinsicUntracked));"],
         [typing, "intrinsicUntracked,"],
+        [typing, "intrinsicUntrackedRead,"],
+        // The object of a function value is a block of its own. Its release is written.
+        [typing, "const from = link.plain(intrinsicUntrackedRead);"],
         [typing, "const from = link.plain(intrinsicUntracked);"],
         // The type of a raw pointer in the signature that a native function has to have.
         [
@@ -257,7 +319,9 @@ test("lowering §22.1 and §22.1.2 reserve untracked origins for raw pointers", 
             'return element === "" ? "" : around("Pointer", concat(element, ", MutUntrackedOrigin"));',
         ],
         [names, 'export const intrinsicUntracked = new Intrinsic("MutUntrackedOrigin");'],
+        [names, 'export const intrinsicUntrackedRead = new Intrinsic("ImmUntrackedOrigin");'],
         [names, 'name === "MutUntrackedOrigin" ||'],
+        [names, 'name === "ImmUntrackedOrigin" ||'],
     ]);
     assert.match(
         await readFile(runtime, "utf8"),
@@ -280,6 +344,29 @@ test("the installed runtime contains every module imported by the catalog and ru
         const text = await readFile(folder + "/" + file, "utf8");
         for (const [, name] of text.matchAll(/^\s*from \.(\w+) import/gm)) {
             assert.ok(names.has(name + ".mojo"), file + " imports " + name);
+        }
+    }
+});
+
+test("native projections preserve the origin of their storage", async () => {
+    for (const [module, names] of [
+        ["collections/slice", ["viewlist", "viewarray"]],
+        ["sharing/block", ["at", "lendmaybebox"]],
+        ["storage/place", ["lend", "lendmut", "placeas", "lendmaybe", "_lendinterior", "_lendstate"]],
+        ["storage/arm", ["unionarm"]],
+        ["storage/object", ["objectof", "known", "viewobject", "knownview"]],
+        ["storage/packed", ["packedat"]],
+        ["storage/slots", ["readslot", "editslot", "inspectcell", "accesscell", "exclusivecell"]],
+    ]) {
+        const path = "runtime/" + module + ".mojo";
+        const lines = (await readFile(path, "utf8")).split("\n");
+        for (const name of names) {
+            const [line] = lines.filter(row => row.trimStart().startsWith("def " + name + "["));
+            assert.ok(line, path + " " + name);
+            assert.match(line, /\bO: (?:Imm|Mut)?Origin\b/);
+            assert.doesNotMatch(line, /AnyOrigin|UntrackedOrigin|\b(?:Around|Read|Change)\b/);
+            const result = line.split(" -> ")[1];
+            assert.match(result, /\bO\b|^type_of\(/);
         }
     }
 });

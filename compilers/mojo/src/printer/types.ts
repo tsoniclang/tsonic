@@ -6,6 +6,11 @@ import { Intrinsic, NumberName } from "../tree/intrinsic.js";
 import type { Run } from "../tree/run.js";
 import type { Tree } from "../tree/tree.js";
 import {
+    LoanOrigin,
+    OriginOf,
+    OriginOfPlaces,
+    ReadReference,
+    VariableName,
     InteriorOrigin,
     Associated,
     TraitPair,
@@ -42,11 +47,72 @@ export class TypePrinter {
         this.out.text(this.names.intrinsic(name));
     }
 
+    private origin(this: mut<TypePrinter>, name: OriginOf): void {
+        if (name.immutable) {
+            this.intrinsic("ImmOrigin");
+            this.out.text("(");
+        }
+        this.intrinsic("origin_of");
+        this.out.text("(");
+        if (name.receiver) {
+            this.out.text("self");
+        }
+        for (let i: uint32 = 0; i < name.inputs.count; i += 1) {
+            if (name.receiver || i !== 0) {
+                this.out.text(", ");
+            }
+            const input = this.tree.bindings.item(name.inputs, i);
+            this.name(input);
+        }
+        this.out.text(name.immutable ? "))" : ")");
+    }
+
+    private places(this: mut<TypePrinter>, name: OriginOfPlaces): void {
+        if (name.immutable) {
+            this.intrinsic("ImmOrigin");
+            this.out.text("(");
+        }
+        this.intrinsic("origin_of");
+        this.out.text("(");
+        for (let i: uint32 = 0; i < name.places.count; i += 1) {
+            if (i !== 0) {
+                this.out.text(", ");
+            }
+            const place = this.tree.types.item(name.places, i);
+            this.type(place);
+        }
+        this.out.text(name.immutable ? "))" : ")");
+    }
+
     type(this: mut<TypePrinter>, id: Id<Type>): void {
         const row = this.tree.types.at(id);
         const name = row.name;
         if (is<Id<Binding>>(name)) {
             this.name(name);
+        } else if (is<LoanOrigin>(name)) {
+            this.intrinsic("type_of");
+            this.out.text("(");
+            this.name(name.source);
+            if (name.optional) {
+                this.out.text(".value()");
+            }
+            this.out.text(").");
+            const arm = name.arm;
+            this.out.text(arm === null ? "origin" : arm.name);
+        } else if (is<OriginOf>(name)) {
+            this.origin(name);
+        } else if (is<OriginOfPlaces>(name)) {
+            this.places(name);
+        } else if (is<ReadReference>(name)) {
+            this.out.text("ref[");
+            this.type(name.origin);
+            this.out.text("] ");
+            this.type(name.target);
+        } else if (is<VariableName>(name)) {
+            if (name.member) {
+                this.out.text("Self.");
+            }
+            this.name(name.binding);
         } else if (is<TraitPair>(name)) {
             this.type(name.first);
             this.out.text(" & ");
@@ -58,8 +124,8 @@ export class TypePrinter {
         } else if (is<InteriorOrigin>(name)) {
             this.intrinsic("type_of");
             this.out.text("(");
-            this.intrinsic("Pointer");
-            this.out.text("(to=self.");
+            this.intrinsic(name.span ? "StringSpan" : "Pointer");
+            this.out.text(name.span ? "(self." : "(to=self.");
             identifier(this.out, name.field);
             const arm = name.arm;
             if (name.scheduled) {

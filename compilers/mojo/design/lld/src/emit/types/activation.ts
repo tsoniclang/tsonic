@@ -1,3 +1,4 @@
+/** [lld] A suspended execution returns its owned carrier. No synchronous loan crosses that boundary. */
 /** [lld]
  * Owns: Typed step and activation storage.
  * The wrapper and step use the same input read conversion when filling a separate owned home.

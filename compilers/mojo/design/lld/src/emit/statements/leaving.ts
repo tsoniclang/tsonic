@@ -1,3 +1,6 @@
+/** [lld] A changing return derives the explicit origin from the checked root's native binding. Require mutable access and one projection as the sole runtime argument to withinmut. */
+/** [lld] Use within only for a read returned through a stable projection of the owner in the selected result binding. Require that exact owner at the root of the selected path before writing the call. */
+/** [lld] Lend the place for a whole result. Never first turn it into an arm view. */
 /** [lld]
  * Owns: Loop tests, returns, throws, jumps and the close of a sequence body.
  * Excludes: The order of ends on an exit, which the cleanup entries supply.

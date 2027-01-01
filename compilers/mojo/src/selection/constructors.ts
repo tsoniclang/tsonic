@@ -1,3 +1,4 @@
+import { Representatives } from "@program/targets/definitions";
 import { Cleanup } from "@core/storage/layout";
 import { AggregateConstant } from "@core/storage/constant";
 import { appendRow, createList, type List, rowAt, rowCount } from "@platform/list";
@@ -24,7 +25,7 @@ export class Constructors {
     // By type how many it has, and one if it is assembled from fields.
     private counts: Uint32Vector;
 
-    constructor(program: Program, order: OutputOrder, records: RecordUses) {
+    constructor(program: Program, order: OutputOrder) {
         const count = program.instances();
         this.types = zeros(count);
         this.numbers = zeros(count);
@@ -46,11 +47,6 @@ export class Constructors {
             this.numbers.replace(position, number);
             this.counts.replace(type, number + 1);
         }
-        for (let i: uint32 = 0; i < program.types.count(); i += 1) {
-            if (this.counts.at(i) !== 0 && !records.builds(new Id<TypeRow>(i))) {
-                this.counts.replace(i, 0);
-            }
-        }
         for (let position = count; position > 0; position -= 1) {
             const type = this.types.at(position - 1);
             if (type === 0) {
@@ -60,6 +56,23 @@ export class Constructors {
             this.rest.replace(position - 1, next);
             this.heads.replace(type - 1, position);
         }
+    }
+
+    // All members of a shared definition have its constructors, also the one that takes every field.
+    share(this: mut<Constructors>, groups: Representatives, records: RecordUses): void {
+        const count = this.counts.count();
+        let built = zeros(count);
+        for (let i: uint32 = 0; i < count; i += 1) {
+            if (records.builds(new Id<TypeRow>(i))) {
+                built.replace(groups.layout(new Id<TypeRow>(i)).position, 1);
+            }
+        }
+        let shared = zeros(count);
+        for (let i: uint32 = 0; i < count; i += 1) {
+            const first = groups.layout(new Id<TypeRow>(i)).position;
+            shared.replace(i, built.at(first) === 0 ? 0 : this.counts.at(first));
+        }
+        this.counts = move(shared);
     }
 
     // The type of the object that the function makes, or null if it is no constructor.

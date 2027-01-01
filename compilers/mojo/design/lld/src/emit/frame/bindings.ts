@@ -1,3 +1,5 @@
+/** [lld] For a stored generic value use its declared parameter or applied type with unchanged ownership. */
+import type { Spelling } from "../../selection/spelling.js";
 /** [lld] Use the order already selected for this body when recording saves, jumps and finalizers. */
 /** [lld]
  * Owns: Native homes for the selected declarations, implicit inputs and storage obligations.
@@ -130,6 +132,6 @@ export function adoptArrow(link: mut<Link>, arrow: ClosureId, storage: mut<List<
 
 /** [lld] Keep the actual field spelling on its storage home so construction, resume and departure use the same member. Reserve the frame protocol and cleanup flags, then authored names and finally generated storage. */
 /** [lld] Give authored fields their names before generated ones. Try all shared candidates for a generated field before using a suffix. */
-export function nameFields(body: SelectedBody, cleanup: Cleanup, storage: mut<List<Home>>): void {
+export function nameFields(body: SelectedBody, cleanup: Cleanup, storage: mut<List<Home>>, spelling: Spelling): void {
     design();
 }

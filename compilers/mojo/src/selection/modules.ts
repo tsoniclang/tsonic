@@ -1,3 +1,6 @@
+import { Spelling } from "./spelling.js";
+import { OrderedPositions } from "@base/order/order";
+import { concat } from "../platform/format.js";
 import { Id } from "@base/identity/id";
 import { IdList } from "@base/identity/list";
 import { TextIndex } from "@base/text/text-index";
@@ -75,12 +78,21 @@ export class OutputModules {
         }
         // A file cannot have the name of a folder beside it.
         let known = new TextIndex(0xffff_fff0);
+        let authored = new TextIndex(0xffff_fff0);
+        let ready = new TextIndex(0xffff_fff0);
+        const exact = new Spelling(false);
         for (let position: uint32 = 0; position < count; position += 1) {
             if (groups.at(position) === 0) {
                 continue;
             }
             const id = new Id<ModuleKey>(position);
-            folders(known, pathOf(order.selection.facts.names.path(id)));
+            const source = order.selection.facts.names.path(id);
+            const wanted = pathOf(source, order.spelling);
+            if (wanted === pathOf(source, exact)) {
+                ready.intern(wanted);
+            }
+            folders(known, wanted);
+            authored.intern(wanted);
         }
         for (let position: uint32 = 0; position < count; position += 1) {
             if (groups.at(position) === 0) {
@@ -88,7 +100,10 @@ export class OutputModules {
             }
             const id = new Id<ModuleKey>(position);
             const file = rowCount(this.rows);
-            const path = freePath(known, pathOf(order.selection.facts.names.path(id)));
+            const source = order.selection.facts.names.path(id);
+            const wanted = pathOf(source, order.spelling);
+            const reserved = ready.lookup(wanted) !== null && wanted !== pathOf(source, exact);
+            const path = freePath(known, authored, wanted, order.spelling.enabled, reserved);
             appendRow(this.rows, new OutputModule(id, path));
             this.positions.replace(position, file + 1);
         }
@@ -147,11 +162,33 @@ export class OutputModules {
     }
 }
 
-function freePath(known: mut<TextIndex>, wanted: string): string {
-    let path = wanted;
-    for (let number: uint32 = 1; known.lookup(path) !== null; number += 1) {
-        path = numberedName(wanted, number);
+function freePath(
+    known: mut<TextIndex>,
+    authored: TextIndex,
+    wanted: string,
+    styled: boolean,
+    reserved: boolean,
+): string {
+    if (!reserved && known.lookup(wanted) === null) {
+        known.intern(wanted);
+        return wanted;
+    }
+    const module = concat(wanted, styled ? "_module" : "Module");
+    let path = module;
+    if (known.lookup(path) !== null || authored.lookup(path) !== null) {
+        path = concat(wanted, styled ? "_file" : "File");
+    }
+    for (let number: uint32 = 1; known.lookup(path) !== null || authored.lookup(path) !== null; number += 1) {
+        path = numberedName(module, number);
     }
     known.intern(path);
     return path;
+}
+
+export function sourceOrder(positions: Uint32Vector): OrderedPositions {
+    return new OrderedPositions(positions.count(), (a, b) => {
+        const first = positions.at(a);
+        const second = positions.at(b);
+        return first === second ? 0 : first < second ? -1 : 1;
+    });
 }

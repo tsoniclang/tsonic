@@ -1,3 +1,17 @@
+/** [lld] Use the same native movement and release bounds on an associated type as on an ordinary parameter. Bind the remaining variables in their original order. */
+/** [lld] Combine the static traits demanded by a routine parameter with the independently selected copy, movement and release constraints at that original formal position. */
+/** [lld] For the two declarations of a shared tagged union bind the same varying parameters from the source alias or open definition, falling back to projected arm names. Place native bounds on each varying parameter in front of the existing origin parameters. */
+/** [lld] Read Definitions.formals separately for the owner and routine. Take a name by original position before projecting varying positions. Style the declared name as a type, and bind every use to the same native parameter. */
+/** [lld] Select the trait Planned or Failing for a varying planned owner. Native values use the required copy or move capability together with Deinitable. */
+/** [lld] For a free generic method allocate the varying owner variables followed by the varying method variables. Count original owner positions before projecting the method variables. */
+/** [lld] Allocate parameters in original declaration order for exactly the positions varying in this family. Keep the positions of a free method independent of its owner layout. */
+import type { owned } from "@platform/core";
+/** [lld] An item or plain type name delivered for storage moves into its destination without a borrowed whole-union conversion. */
+/** [lld] Select native constraints from the same representation requirement used when separating declarations. */
+import type { Run } from "../../tree/run.js";
+/** [lld] Intern functions and types by their final representative. Keep the actual arguments of individual references separate from that binding. */
+/** [lld] Preserve the exported symbol. Apply the type convention to imported type aliases and the value convention to imported operations and constants. */
+import type { Origin } from "@core/storage/origin";
 /** [lld]
  * Owns: Module bindings, native dependency requests and source locations.
  * Excludes: Data flow or call selection.
@@ -21,7 +35,7 @@ import { Binding } from "../../tree/binding.js";
 import type { Expression } from "../../tree/expression.js";
 import type { Item } from "../../tree/item.js";
 import { Tree } from "../../tree/tree.js";
-import { Type, type TypeName } from "../../tree/type.js";
+import { Type, type TypeName, TypeParameter } from "../../tree/type.js";
 
 export function placeText(program: Program, site: SourceSite): string {
     design();
@@ -46,7 +60,16 @@ export class Link {
     readonly program: borrow<Program, program>;
     readonly layout: borrow<Layout, layout>;
     readonly names: borrow<OutputNames, names>;
+    variables: Run<TypeParameter> | null;
+    genericOwner: TypeId | null;
+    genericRoutine: InstanceId | null;
+    genericContract: uint32 | null;
+    constraint(this: mut<Link>, type: TypeId): Id<Type> {
+        design();
+    }
     inside: boolean;
+    /** [lld] The class whose constructor is written. The records it makes take the origins of that class, so `self.data = Rows[Self.origin_r]()`. */
+    making: TypeId | null;
     /** [lld] The first field that a move takes out of a Keep whose type Mojo ends by itself. `emitModule` refuses the module there with MOJO_MOVE. */
     hole: SourceSite | null;
     localAdapters: PairIndex;
@@ -63,7 +86,20 @@ export class Link {
         design();
     }
 
-    item(this: mut<Link>, item: Item): void {
+    /** [lld] Give the following items the source offset of the declaration, or the final position for support without a declaration. */
+    parameters(this: mut<Link>, owner: TypeId | null, routine: InstanceId | null): void {
+        design();
+    }
+    begin(this: mut<Link>, origin: Origin | null): void {
+        design();
+    }
+
+    /** [lld] Keep the source name of a local as ownership evidence. Give the target spelling to the scope allocator. */
+    localName(this: mut<Link>, name: string | null): Id<Binding> {
+        design();
+    }
+
+    item(this: mut<Link>, item: owned<Item>): void {
         design();
     }
 
@@ -119,6 +155,11 @@ export class Link {
         design();
     }
 
+    /** [lld] Use the text of Program.importName in the importing module and reserve explicit renames before ordinary imports. The source of a re-export and any local rename are independent. Keep one binding per native definition. Runtime helpers have no declaration. */
+    namedLibrary(this: mut<Link>, module: string, name: string, declaration: Origin | TypeId | null): Id<Binding> {
+        design();
+    }
+
     library(this: mut<Link>, module: string, name: string): Id<Binding> {
         design();
     }
@@ -147,7 +188,7 @@ export class Link {
         design();
     }
 
-    plain(this: mut<Link>, name: TypeName): Id<Type> {
+    plain(this: mut<Link>, name: owned<TypeName>): Id<Type> {
         design();
     }
 
@@ -167,6 +208,7 @@ export class Link {
         design();
     }
 
+    /** [lld] Put imports first. Apply the stable source order to all declaration groups without changing reference identities. */
     finish(this: mut<Link>): void {
         design();
     }

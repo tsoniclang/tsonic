@@ -8,6 +8,10 @@ continue this sequence. See [part 2A](hld/02a-alternatives.md) for
 alternative representation and recursive value destruction and
 [part 3](hld/03-loans-and-releases.md) for ends and origins.
 
+The names of union fields and consuming methods in §30.1 are defined in
+[part 2A](hld/02a-alternatives.md#names-of-fields-and-consuming-methods).
+Both use the name allocated for the arm in its union.
+
 ## 16. Shared native providers (21)
 
 The shared command owns editor paths under part 21 §§8 and 12.

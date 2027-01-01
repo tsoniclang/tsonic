@@ -1,3 +1,4 @@
+/** [lld] An owned value, a descriptor of borrowed text, a read pointer and a mutable pointer are separate storage forms. To store a text read, lend its bytes or pass the existing descriptor. Exposing the stored descriptor identifies the expression as a span and emits no dereference. */
 /** [lld]
  * Owns: The forms in which a place holds a value, a loan or a change, and the conversions between them.
  * Excludes: The locals of a body.
@@ -9,6 +10,9 @@ import type { ImplicitlyCopyable, mut, uint32 } from "@platform/core";
 import type { PassingMode, TypeId } from "@types/rows/type-rows";
 import type { ExpressionId } from "./expression.js";
 import type { Link } from "./link.js";
+import type { Intrinsic } from "../../tree/intrinsic.js";
+import type { Binding } from "../../tree/binding.js";
+import type { Inferred, Variable } from "../../tree/statement.js";
 import type { Type } from "../../tree/type.js";
 
 /** [lld] Native carrier for the selected passing mode. */
@@ -30,6 +34,8 @@ export const heldValue = new Held("value");
 /** [lld] Immutable native loan. */
 export const heldRead = new Held("read");
 
+export const heldSpan = new Held("span");
+
 /** [lld] Mutable native loan. */
 export const heldChange = new Held("change");
 
@@ -40,6 +46,11 @@ export function heldAs(link: Link, type: TypeId, content: PassingMode): Held {
 
 /** [lld] Read PlaceForm.projection. Reuse a projected pointer only with equal loan mode. Otherwise form the required carrier. The helper result has the original origin. Reuse an existing matching projection without reborrowing it through a wildcard. */
 export function holding(link: mut<Link>, value: ExpressionId, held: Held): ExpressionId {
+    design();
+}
+
+/** [lld] The value in the declared type of a variable, without a copy. The types differ only in their origins. */
+export function converted(link: mut<Link>, type: Id<Type>, value: ExpressionId): ExpressionId {
     design();
 }
 
@@ -55,5 +66,21 @@ export function flagField(scope: uint32, position: uint32): string {
 
 /** [lld] A frame field is declared with Self origins. The maker and every caller use one exact specialization. When the field has origins use the standard compile-time checked rebind to expose that same concrete field by reference inside a generic method. No pointer conversion or change of ownership. A field without origins is already concrete. */
 export function concreteField(link: mut<Link>, type: Id<Type>, place: ExpressionId): ExpressionId {
+    design();
+}
+
+/** [lld] Write the standard rebind for a place or rebind_var for an owned value. The Mojo compiler checks that both types are equal except for their origins. Use it where a constructor stores a loan of a record with origins of its own, and where an owned value enters a native entry with one closed signature. */
+export function rebound(link: mut<Link>, name: Intrinsic, type: Id<Type>, place: ExpressionId): ExpressionId {
+    design();
+}
+
+/** [lld] The declaration of a local with its first value. Mojo infers the origins from that value. A local that receives another loan later needs a declared type. */
+export function initialized(
+    link: Link,
+    name: Id<Binding>,
+    type: Id<Type>,
+    value: ExpressionId,
+    changes: boolean,
+): Variable | Inferred {
     design();
 }

@@ -1,3 +1,4 @@
+import { threads } from "../../build/native-command.mjs";
 import { execFile, spawnSync } from "node:child_process";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync } from "node:fs";
 import { join } from "node:path";
@@ -204,7 +205,7 @@ function sourceWarning(line, source) {
 // Builds a program and gives its path. Every other warning fails.
 export function buildMojo(source, options = [], expected = []) {
     const program = source.replace(/\.mojo$/, "");
-    const { code, errors } = limited(mojo, ["build", "-j", String(cores), ...options, source, "-o", program]);
+    const { code, errors } = limited(mojo, ["build", "--num-threads", threads, ...options, source, "-o", program]);
     const missing = new Set(expected);
     const remaining = errors
         .split("\n")

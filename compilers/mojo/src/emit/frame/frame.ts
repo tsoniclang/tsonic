@@ -6,7 +6,7 @@ import { IdList } from "@base/identity/list";
 import { PairIndex } from "@base/identity/pair-index";
 import { Uint32Vector, zeros } from "@base/identity/uint32-vector";
 import { samePoint, StatementRef, BindingRef } from "@core/bodies/structure";
-import type { ScopeRef, Point } from "@core/bodies/structure";
+import type { ExpressionRef, ScopeRef, Point } from "@core/bodies/structure";
 import type { ConstantId } from "@core/storage/constant";
 import type { ClosureId } from "@core/storage/key";
 import { Error, is, move } from "@platform/core";
@@ -20,15 +20,15 @@ import { passed } from "./ends.js";
 import { eventAt } from "./events.js";
 import { integer, binary, truth, member, reference, invoke0, temporaryName, shown } from "./expression.js";
 import type { ExpressionId } from "./expression.js";
-import { heldAs, exposed, concreteField } from "./held.js";
+import { heldAs, exposed, concreteField, converted } from "./held.js";
 import type { Link } from "./link.js";
-import { valueType } from "../types/typing.js";
+import { exactOrigins, valueType } from "../types/typing.js";
 import type { PackedValue } from "../values/packed.js";
 import { runtimeUnreached, runtimeBase } from "../../runtime/catalog.js";
 import type { Loose, Splits } from "../../selection/splits.js";
-import { Binding, temporary } from "../../tree/binding.js";
+import { type Binding, temporary } from "../../tree/binding.js";
 import type { Block } from "../../tree/block.js";
-import { receiver, Reference, Take } from "../../tree/expression.js";
+import { receiver, Receiver, Reference, Take } from "../../tree/expression.js";
 import type { Expression } from "../../tree/expression.js";
 import { AbsentLiteral } from "../../tree/literal.js";
 import { operatorAnd, operatorOr, operatorEqual } from "../../tree/operator.js";
@@ -142,6 +142,8 @@ export class Frame {
     raises: boolean;
     // The number of places so far that can raise in Mojo.
     loud: uint32;
+    resultOrigin: Id<Type> | null;
+    returning: ExpressionRef | null;
     loop: ExpressionId | null;
     pendingReturn: ReturnSlot | null;
     aliasesUsed: Uint32Vector;
@@ -150,14 +152,14 @@ export class Frame {
     // By binding: one if its name is a native reference and not a pointer.
     references: Uint32Vector;
     /** By binding: one for an operand that owns in the program and here is the loan of a constant. */
-    views: Uint32Vector;
+    private views: Uint32Vector;
     outer: Uint32Vector;
     environment: ExpressionId | null;
     private segments: Uint32Vector;
     private resumes: Uint32Vector;
     fields: Uint32Vector;
     outstanding: BindingRef | null;
-    // Holder, field and name of each part of the objects under construction, the innermost object last.
+    // Kind of parent (binding or expression), parent, field and home, innermost last.
     private unbuilt: Uint32Vector;
     private blockParts: Uint32Vector;
     splits: Splits | null;
@@ -168,9 +170,21 @@ export class Frame {
     grown: IdList<Expression>;
 
     // The name of a part of an object that is not finished yet.
-    unfinished(root: BindingRef, field: uint32): ExpressionId | null {
-        for (let i = this.unbuilt.count(); i > 0; i -= 3) {
-            if (this.unbuilt.at(i - 3) === root.position && this.unbuilt.at(i - 2) === field) {
+    unfinished(root: BindingRef | ExpressionId, field: uint32): ExpressionId | null {
+        let nested = false;
+        let position: uint32;
+        if (is<BindingRef>(root)) {
+            position = root.position;
+        } else {
+            nested = true;
+            position = root.position;
+        }
+        for (let i = this.unbuilt.count(); i > 0; i -= 4) {
+            if (
+                (this.unbuilt.at(i - 4) === 1) === nested &&
+                this.unbuilt.at(i - 3) === position &&
+                this.unbuilt.at(i - 2) === field
+            ) {
                 return new Id<Expression>(this.unbuilt.at(i - 1));
             }
         }
@@ -178,22 +192,26 @@ export class Frame {
     }
     buildPart(this: mut<Frame>, root: BindingRef, field: uint32, value: ExpressionId): ExpressionId {
         const name = this.temporary(value, false);
-        this.unbuilt.append(root.position);
-        this.unbuilt.append(field);
-        this.unbuilt.append(name.position);
+        this.part(root, field, name);
         return name;
     }
     // A field with a variable of its own from here to the end of the block.
-    part(this: mut<Frame>, root: BindingRef, field: uint32, value: ExpressionId): void {
-        this.unbuilt.append(root.position);
+    part(this: mut<Frame>, root: BindingRef | ExpressionId, field: uint32, value: ExpressionId): void {
+        if (is<BindingRef>(root)) {
+            this.unbuilt.append(0);
+            this.unbuilt.append(root.position);
+        } else {
+            this.unbuilt.append(1);
+            this.unbuilt.append(root.position);
+        }
         this.unbuilt.append(field);
         this.unbuilt.append(value.position);
     }
     // The object of the constructor is whole, and `self` reaches its fields from here on.
     joined(this: mut<Frame>, root: BindingRef): void {
-        for (let i: uint32 = 0; i < this.unbuilt.count(); i += 3) {
-            if (this.unbuilt.at(i) === root.position) {
-                this.unbuilt.replace(i, 0xffff_ffff);
+        for (let i: uint32 = 0; i < this.unbuilt.count(); i += 4) {
+            if (this.unbuilt.at(i) === 0 && this.unbuilt.at(i + 1) === root.position) {
+                this.unbuilt.replace(i + 1, 0xffff_ffff);
             }
         }
     }
@@ -219,6 +237,25 @@ export class Frame {
         this.outer.replace(position, kept ? 1 : 2);
         return true;
     }
+    // Whether the name can be used at this point.
+    declared(id: BindingRef): boolean {
+        const position = id.position;
+        return (
+            this.names.at(position) !== 0 ||
+            this.aliases.at(position) !== 0 ||
+            rowAt(this.storage, position).field !== null
+        );
+    }
+
+    useView(this: mut<Frame>, id: BindingRef, view: boolean): void {
+        this.views.replace(id.position, view ? 1 : 2);
+    }
+
+    hasView(id: BindingRef): boolean {
+        const mode = this.views.at(id.position);
+        return mode === 0 ? this.body.binding(id).mode.read() : mode === 1;
+    }
+
     kept(id: BindingRef): boolean {
         if (this.aliases.at(id.position) !== 0) {
             return this.captured.at(id.position) !== 0;
@@ -231,12 +268,13 @@ export class Frame {
         return rowAt(this.storage, id.position).arrow;
     }
     proposed(this: mut<Frame>, names: Suggestion): Id<Binding> {
-        let binding = temporary(valueName(names, 0), initialSuffix(names));
+        let binding = temporary(this.link.names.spelling.value(valueName(names, 0)), initialSuffix(names));
         const count = names.count();
         if (count > 1) {
             const start = rowCount(this.link.tree.alternatives);
             for (let i: uint32 = 1; i < count; i += 1) {
-                appendRow(this.link.tree.alternatives, valueName(names, i));
+                const word = this.link.names.spelling.value(valueName(names, i));
+                appendRow(this.link.tree.alternatives, word);
             }
             binding.alternatives = new Run<string>(start, count - 1);
         }
@@ -250,7 +288,7 @@ export class Frame {
             return new Id<Binding>(known - 1);
         }
         const choices = row.names;
-        const name = row.name === null ? this.proposed(choices) : this.link.tree.bindings.add(new Binding(row.name));
+        const name = row.name === null ? this.proposed(choices) : this.link.localName(row.name);
         this.names.replace(id.position, name.position + 1);
         return name;
     }
@@ -299,7 +337,7 @@ export class Frame {
     temporary(this: mut<Frame>, value: ExpressionId, loan: boolean): ExpressionId {
         const row = this.link.tree.expressions.at(value);
         // `None` alone has no type that a name could keep. A value that leaves a temporary name can stay under it.
-        if (is<AbsentLiteral>(row)) {
+        if (is<AbsentLiteral>(row) || (loan && is<Reference | Receiver>(row))) {
             return value;
         }
         if (is<Take>(row) && !loan && temporaryName(this.link.tree, row.place)) {
@@ -372,6 +410,8 @@ export class Frame {
         this.raises = false;
         this.loud = 0;
         this.failureRead = false;
+        this.resultOrigin = null;
+        this.returning = null;
         this.loop = null;
         this.environment = null;
         this.pendingReturn = null;
@@ -398,7 +438,27 @@ export class Frame {
         this.prefix.append(statement);
     }
     statement(this: mut<Frame>, value: owned<Statement>): void {
-        this.statements.append(this.link.tree.addStatement(move(value)));
+        if (is<Variable>(value) && exactOrigins(this.link, value.type)) {
+            this.exactVariable(value);
+        } else if (is<Assign>(value)) {
+            this.assign(value);
+        } else {
+            this.statements.append(this.link.tree.addStatement(move(value)));
+        }
+    }
+
+    private exactVariable(this: mut<Frame>, row: Variable): void {
+        this.link.tree.markExact(row.binding, row.type);
+        const given = row.value;
+        const value = given === null ? null : converted(this.link, row.type, given);
+        this.statements.append(this.link.tree.addStatement(new Variable(row.binding, row.type, value)));
+    }
+
+    private assign(this: mut<Frame>, row: Assign): void {
+        const target = this.link.tree.expressions.at(row.target);
+        const type = is<Reference>(target) ? this.link.tree.exactType(target.binding) : null;
+        const value = type === null ? row.value : converted(this.link, type, row.value);
+        this.statements.append(this.link.tree.addStatement(new Assign(row.target, value)));
     }
     // Take a single declaration, retaining the complete sequence otherwise.
     takeDeclaration(this: mut<Frame>, start: uint32): Variable | null {
@@ -560,10 +620,12 @@ export class LoopBoundary {
     readonly loop: StatementRef;
     readonly signal: Id<Binding>;
     crossings: List<Crossing>;
+    advance: Assign | null;
     constructor(loop: StatementRef, signal: Id<Binding>) {
         this.loop = loop;
         this.signal = signal;
         this.crossings = createList<Crossing>();
+        this.advance = null;
     }
 }
 

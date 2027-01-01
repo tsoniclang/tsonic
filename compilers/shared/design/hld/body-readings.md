@@ -123,7 +123,7 @@ The failed open lies outside F's live suffix. The Rust label and the C# exceptio
 
 ## 4. The lock in retire
 
-Use [broker.ts](../../../../libs/common/src/executor/broker.ts#L292), from the declaration of guard through the store of zero. On entry both outer collections already exist. Name their cleanup entry O. It ends notifications and then pending, including the case where the first end fails. Name the lock scope L. The lock is acquired inside the block. Its release is infallible and observable.
+Use [broker.ts](../../../../libs/common/src/executor/broker.ts#L396), from the declaration of guard through the store of zero. On entry both outer collections already exist. Name their cleanup entry O. It ends notifications and then pending, including the case where the first end fails. Name the lock scope L. The lock is acquired inside the block. Its release is infallible and observable.
 
 | Owner | Answer |
 | --- | --- |

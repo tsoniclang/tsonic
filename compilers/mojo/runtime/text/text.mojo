@@ -1,7 +1,7 @@
 # Read one scalar at a known UTF-8 boundary and advance by its width.
 
 
-def characterat(text: String, at: Int) -> UInt32:
+def characterat(text: StringSpan, at: Int) -> UInt32:
     """The character whose first byte is there."""
     var bytes = text.as_bytes()
     # Valid UTF-8 supplies every continuation byte after the leading byte.

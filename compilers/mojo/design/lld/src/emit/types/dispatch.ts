@@ -20,6 +20,7 @@ export function requirement(link: Link, type: TypeId, position: uint32): CallSig
 }
 
 /** [lld] Use the same read and change origin parameters as the selected layout for receiver views. Their pointer is read-only but their payload can itself contain a change origin. A host closure with nonempty signature.captures owns exactly one environment. Take its typed record on the selected consuming end, including a record containing loans alone. A zero-capture alternative holds no object. */
+/** [lld] Declare the native argument wrapper beside the callable that supplies its payload. Resolve it as a companion even when a source alias moves that callable out of the shared type module. */
 export function writeDispatch(link: mut<Link>, type: TypeId): void {
     design();
 }

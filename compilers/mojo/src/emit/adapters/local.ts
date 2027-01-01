@@ -1,3 +1,4 @@
+import { copyValue } from "../values/arm.js";
 import { type RuntimeRole, roleFailureHost } from "@source/facts";
 import { Id } from "@base/identity/id";
 import { IdList } from "@base/identity/list";
@@ -10,8 +11,7 @@ import { Choice, type Expression, Specialize } from "../../tree/expression.js";
 import { runtimeFailure } from "../../runtime/catalog.js";
 import { faultFile } from "../../runtime/files.js";
 import { absent } from "../../tree/literal.js";
-import { armTag } from "../../layout/union.js";
-import { armPlace, UnionBase } from "../values/unions.js";
+import { armPlace, holdsArm, UnionBase } from "../values/unions.js";
 import type { TypeId } from "@types/rows/type-rows";
 import { intrinsicInt, intrinsicOptional } from "../../tree/intrinsic.js";
 import { FunctionItem } from "../../tree/item.js";
@@ -27,10 +27,8 @@ import {
     invoke0,
     invoke1,
     invoke3,
-    member,
     named,
     reference,
-    method0,
     typeValue,
 } from "../frame/expression.js";
 import type { Link } from "../frame/link.js";
@@ -81,11 +79,10 @@ function detail(link: mut<Link>, code: ExpressionId, union: TypeId, kind: Kind):
         if (!link.program.types.kind(type).same(kind)) {
             continue;
         }
-        const tag = member(link.tree, code, "tag");
-        const number = integer(link.tree, armTag(link.program, type));
-        const present = binary(link.tree, operatorEqual, tag, number);
-        const payload = armPlace(link, new UnionBase(union, code, true), type);
-        const owned = kind.same(kindString) ? method0(link.tree, payload, "copy") : payload;
+        const base = new UnionBase(union, code, true);
+        const present = holdsArm(link, base, type);
+        const payload = armPlace(link, base, type);
+        const owned = copyValue(link, type, payload);
         const value = valueType(link, type);
         const optional = link.typeOf1(intrinsicOptional, value);
         const make = typeValue(link.tree, optional);

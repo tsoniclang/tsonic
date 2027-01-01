@@ -22,9 +22,9 @@ import { checkAttributes } from "../selection/attributes.js";
 import { checkArguments } from "../selection/arguments.js";
 import { selectLinks } from "../selection/select.js";
 import { filePath } from "../selection/qualification.js";
-import { OutputNames } from "../selection/names.js";
+import { checkPublic, OutputNames } from "../selection/names.js";
 import type { MojoOptions } from "./options.js";
-import { publicTypes, typesModule } from "../selection/structs.js";
+import { typesModule } from "../selection/structs.js";
 import { identityFile, MojoFile } from "./files.js";
 import { ExportName, MojoExport, MojoManifest, MojoType } from "./manifest.js";
 import { startModule } from "./start.js";
@@ -148,7 +148,7 @@ export function emitProject(assembly: mut<Assembly>, options: MojoOptions): Mojo
     if (is<SelectionIssue>(selection)) {
         return refused(exportIssue(program, options.entries, selection));
     }
-    const order = new OutputOrder(program, selection);
+    const order = new OutputOrder(program, selection, options.styleNames);
     return emitSelected(program, order, options);
 }
 
@@ -183,7 +183,11 @@ export function emitSelected(program: Program, order: OutputOrder, options: Mojo
     if (is<Refusal>(functions)) {
         return refused(functions);
     }
-    const layout = new Layout(program, selection, functions.calls(), order.bodies);
+    const layout = new Layout(program, selection, functions.calls(), order.bodies, order.types);
+    const conflict = checkPublic(program, order);
+    if (conflict !== null) {
+        return refused(conflict);
+    }
     const invalid = checkArguments(program, layout, order, options.links);
     if (invalid !== null) {
         return refused(invalid);
@@ -193,7 +197,6 @@ export function emitSelected(program: Program, order: OutputOrder, options: Mojo
     if (problem !== null) {
         return refused(problem);
     }
-    const visible = publicTypes(program, layout.contents, entries);
     let descriptors = new Descriptors(options.test, program.types.count());
     let files = createList<MojoFile>();
     let identity = false;
@@ -206,7 +209,7 @@ export function emitSelected(program: Program, order: OutputOrder, options: Mojo
         appendRow(files, new MojoFile(filePath(names.modules.at(file).path), printModule(tree)));
     }
     if (names.structs.common() || layout.steps.any() || names.frames.stepped(program, layout)) {
-        const types = emitTypes(program, layout, names, descriptors, visible);
+        const types = emitTypes(program, layout, names, descriptors, names.visible);
         if (types.items.count() !== 0) {
             identity = identity || types.usesIdentity;
             appendRow(files, new MojoFile(filePath(typesModule), printModule(types)));
@@ -228,7 +231,7 @@ export function emitSelected(program: Program, order: OutputOrder, options: Mojo
         program.main !== null,
         move(paths),
         move(exports),
-        definitions(program, layout.contents, names, visible),
+        definitions(program, layout.contents, names, names.visible),
     );
     return new MojoEmission(new MojoProject(move(files), move(manifest)), null);
 }

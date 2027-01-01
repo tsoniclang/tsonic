@@ -1,3 +1,5 @@
+/** [lld] Seed storage facts from the selected definition bits. Do not reinterpret other demand subjects as definitions. Propagate through the existing place graph. */
+import type { Uint32Vector } from "@base/identity/uint32-vector";
 /** [lld]
  * Owns: Keep scalar constants in registers only for address-independent reads.
  * Excludes: Recomputing the selected set or traversing a proof body.
@@ -34,7 +36,7 @@ export const homeKept = new ConstantHome("kept");
 
 export class Bits {
     /** [lld] Classify native bit layout from the selected types. For a text constant read Selection.constantLoanEscapes on its module constant ID. Keep the value if any of its owning module constants needs a lasting address. Never walk loan edges here. */
-    constructor(program: Program, selection: Selection, places: Graph, boxes: Boxes) {
+    constructor(program: Program, selection: Selection, places: Graph, boxes: Boxes, definitions: Uint32Vector) {
         design();
     }
 

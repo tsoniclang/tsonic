@@ -38,7 +38,7 @@ export function writeBody(
     guardJumps(link, body, storage);
     guardFinalizers(link, body, cleanup, storage);
     if (suspended) {
-        nameFields(body, cleanup, storage);
+        nameFields(body, cleanup, storage, link.names.spelling);
     }
     const reading = new Reading(program, body, move(cleanup));
     const splits = splitsOf(body, link.names.records.order(body), loose);
@@ -77,7 +77,9 @@ export function writeBody(
         frame.begin();
         frame.statement(new Protect(code, new Handler(failure, caught), null));
         const wrapped = frame.end();
-        return sourceRoutine(frame.link, body, inputs, wrapped);
+        const from = frame.resultOrigin;
+        return sourceRoutine(frame.link, body, inputs, wrapped, from);
     }
-    return sourceRoutine(frame.link, body, inputs, code);
+    const from = frame.resultOrigin;
+    return sourceRoutine(frame.link, body, inputs, code, from);
 }

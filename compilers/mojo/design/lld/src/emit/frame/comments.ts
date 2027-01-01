@@ -1,3 +1,4 @@
+/** [lld] Transfer blankBefore independently of the number of source comments. */
 import { design } from "../../../design.js";
 import type { Id } from "@base/identity/id";
 import type { mut } from "@platform/core";

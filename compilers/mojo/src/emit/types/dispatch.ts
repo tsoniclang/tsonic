@@ -16,7 +16,6 @@ import { Error, is, move } from "@platform/core";
 import type { borrow, ImplicitlyCopyable, mut, uint32 } from "@platform/core";
 import { rowAt, rowCount } from "@platform/list";
 import type { Program } from "@program/rows/program";
-import { Host } from "@program/targets/control/bodies";
 import { kindNever, kindSlice, kindVoid } from "@types/domains/domains";
 import type { PassingMode, TypeId } from "@types/rows/type-rows";
 import { applied, applied2, caught } from "../adapters/apply.js";
@@ -36,22 +35,33 @@ import {
     text,
 } from "../frame/expression.js";
 import type { ExpressionId } from "../frame/expression.js";
-import { heldChange, heldRead, holding } from "../frame/held.js";
+import { heldRead, holding, rebound } from "../frame/held.js";
 import type { Link } from "../frame/link.js";
 import { ending, structForm } from "../releases/ending.js";
 import { movedOut } from "../slots/moved.js";
 import { holdsExecutor, nativeCode, nativeEnd, nativeReceiver, nativeRecord } from "./callbacks.js";
-import { captureCount, endObject, endsLooped, endsPlanned, environmentType, objectName } from "./environment.js";
+import {
+    captureCount,
+    endObject,
+    endsLooped,
+    endsPlanned,
+    environmentType,
+    objectName,
+    keepsAddress,
+    capturedArgument,
+} from "./environment.js";
 import { receiverFields, readSubject } from "./receiver.js";
 import {
     changesLoans,
     inputForm,
     loopInput,
     loopParameter,
+    objectPointer,
     pointerTo,
     readsLoans,
     resultType,
     valueType,
+    closedInput,
 } from "./typing.js";
 import { plainType } from "../../layout/shape.js";
 import { releaseName } from "../../layout/view.js";
@@ -64,13 +74,18 @@ import {
     runtimeUnreached,
 } from "../../runtime/catalog.js";
 import type { Callable } from "../../selection/callables.js";
-import { needsFrame } from "../../selection/frames.js";
 import { ArchiveLink, RuntimeLink } from "../../selection/links.js";
 import type { Edge } from "../../selection/links.js";
 import { Binding, temporary } from "../../tree/binding.js";
 import { receiver } from "../../tree/expression.js";
 import type { Expression } from "../../tree/expression.js";
-import { intrinsicNever, intrinsicNoneType, intrinsicUInt32 } from "../../tree/intrinsic.js";
+import {
+    intrinsicNever,
+    intrinsicNoneType,
+    intrinsicRebindVar,
+    intrinsicUInt32,
+    intrinsicRebind,
+} from "../../tree/intrinsic.js";
 import {
     copyBits,
     copyNever,
@@ -85,7 +100,7 @@ import { operatorEqual } from "../../tree/operator.js";
 import { Routine } from "../../tree/routine.js";
 import { Assign, Evaluate, Handler, If, Protect, Raise, Return, Variable } from "../../tree/statement.js";
 import type { Statement } from "../../tree/statement.js";
-import { Parameter, conventionEnd, conventionPlace, conventionRead, Outcome } from "../../tree/type.js";
+import { Parameter, conventionEnd, conventionOwn, conventionPlace, conventionRead, Outcome } from "../../tree/type.js";
 import type { Convention, Type } from "../../tree/type.js";
 
 export const codeName = "code";
@@ -161,9 +176,23 @@ class Dispatch {
             if (incoming && parameter.convention.same(conventionPlace)) {
                 inputs.append(holding(this.link, name, heldRead));
             } else {
-                inputs.append(this.owned.at(position) === 0 ? name : take(this.link.tree, name));
+                const value = this.owned.at(position) === 0 ? name : take(this.link.tree, name);
+                inputs.append(incoming ? this.closed(parameter, value) : value);
             }
         }
+    }
+
+    // A native entry behind the value has one closed signature. The types differ only in their origins, which Mojo checks.
+    private closed(this: mut<Dispatch>, parameter: Parameter, value: ExpressionId): ExpressionId {
+        const type = closedInput(this.link, parameter.type);
+        if (type.same(parameter.type)) {
+            return value;
+        }
+        const owned = parameter.convention.same(conventionOwn);
+        if (!owned && !parameter.convention.same(conventionRead)) {
+            return value;
+        }
+        return rebound(this.link, owned ? intrinsicRebindVar : intrinsicRebind, type, value);
     }
 
     // self.code or self.object
@@ -327,11 +356,6 @@ function demandsLoop(link: Link, target: ClosureId | InstanceId | DeliveryId | E
     return is<Id<ExternalKey>>(target) && link.program.external(target).rules.effects.needsExecutor;
 }
 
-function suspends(link: Link, target: ClosureId): boolean {
-    const body = link.layout.selected.body(link.layout.bodies.closure(target), new Host());
-    return needsFrame(body);
-}
-
 // The call of a value that it consumes: the environment leaves its block, and ends on every way out of the body.
 //     var environment = takeobject[work_captures](self.object)
 //     try: result = work(lendmut(environment)) except failure: environment^.release(); raise failure^
@@ -433,16 +457,18 @@ function calling(link: mut<Link>, type: TypeId, name: string): Method {
             const closure = program.closure(target);
             const captures = captureCount(dispatch.link, target);
             const count = closure.signature.inputs.count;
-            const consumed = captures !== 0 && consumes && !suspends(dispatch.link, target);
+            const consumed = captures !== 0 && consumes && !keepsAddress(dispatch.link, target);
             let environment: Id<Binding> | null = null;
             if (consumed) {
                 environment = dispatch.link.tree.bindings.add(new Binding("environment"));
                 const held = reference(dispatch.link.tree, environment);
-                inputs.append(holding(dispatch.link, held, heldChange));
+                inputs.append(capturedArgument(dispatch.link, target, held));
             } else if (captures !== 0) {
                 const object = dispatch.part(objectName);
                 const form = environmentType(dispatch.link, target);
-                inputs.append(applied(dispatch.link, runtimeKnown, form, object));
+                const place = applied(dispatch.link, runtimeKnown, form, object);
+                const captured = load(dispatch.link.tree, place, true);
+                inputs.append(capturedArgument(dispatch.link, target, captured));
             }
             giveLoop(dispatch, inputs, dispatch.link.layout.looped(dispatch.link.layout.bodies.closure(target)));
             dispatch.passes(inputs, count, false);
@@ -666,7 +692,7 @@ function callbackEnd(link: mut<Link>, type: TypeId): Method {
 
 // Only the argument of a native call carries the trait and the obligation to end it.
 function writeEdge(link: mut<Link>, type: TypeId, edge: Edge): void {
-    const binding = link.common(edge.name);
+    const binding = link.companion(type, edge.name);
     const trait = link.library(edge.trait.module, edge.trait.name);
     const end = edge.owned ? new StructEnd(null, null, null) : null;
     const holds = holdsExecutor(link, type, edge.owned);
@@ -712,7 +738,7 @@ function dispatchFields(
         }
         link.inside = true;
         const nothing = link.plain(intrinsicNoneType);
-        const pointer = pointerTo(link, nothing, false);
+        const pointer = callable ? objectPointer(link) : pointerTo(link, nothing, false);
         link.inside = false;
         fields.append(link.tree.fields.add(new StructField(objectName, pointer)));
         if (link.layout.views.counts(type)) {

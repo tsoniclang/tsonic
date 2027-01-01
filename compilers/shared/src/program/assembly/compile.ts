@@ -398,7 +398,11 @@ function publishDeclarations(bindings: Bindings, headers: Headers, rows: mut<Pro
         ) {
             continue;
         }
-        if (parameters !== null && kind.same(kindUnion) && !omittedAlias(syntax, definition)) {
+        if (
+            parameters !== null &&
+            (kind.same(kindUnion) || kind.same(kindRecord)) &&
+            !omittedAlias(syntax, definition)
+        ) {
             name(bindings, id, rows);
             continue;
         }

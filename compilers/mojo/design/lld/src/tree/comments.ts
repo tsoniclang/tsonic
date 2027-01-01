@@ -1,3 +1,4 @@
+/** [lld] Record a requested break before the first surviving statement independently of any comment. */
 import { design } from "../../design.js";
 import type { Id } from "@base/identity/id";
 import type { borrow, mut } from "@platform/core";
@@ -12,6 +13,12 @@ export class Comments<Row> {
         design();
     }
     at(owner: Id<Row>, trailing: boolean): borrow<List<string>, this> {
+        design();
+    }
+    separate(this: mut<Comments<Row>>, owner: Id<Row>): void {
+        design();
+    }
+    blank(owner: Id<Row>): boolean {
         design();
     }
     has(owner: Id<Row>): boolean {

@@ -7,7 +7,7 @@ import { projectsOf } from "../support/emission.mjs";
 import { runOutput } from "../support/output.mjs";
 
 for (const captures of [false, true]) {
-    test(`shared cells carry the origins of a stored callback into enclosing records (captures ${captures})`, async () => {
+    test(`a stored callback without a loan gives no origin to its shared cell and records (captures ${captures})`, async () => {
         const source = `import { Arc } from "common:arc";
 
 class Job {
@@ -34,8 +34,8 @@ export function main(): void {
 `;
         const output = await emitInstalled("arc-callback", { "main.ts": source });
         const code = generated(output) + generated(output, "tsonic_types");
-        const check = captures ? assert.match : assert.doesNotMatch;
-        check(code, /var job: Arc_\w+\[Self\.origin_r\]/);
+        assert.match(code, /var job: Arc\w*$/m);
+        assert.doesNotMatch(code, /struct (?:Arc|Job|Queue)\w*\[[^\n]*origin_r/);
         const result = limited(await buildInstalled(output, ["-O3"]), []);
         assert.equal(result.code, 0, result.errors);
         assert.equal(result.out, "");
@@ -306,9 +306,9 @@ export function main(): void {
     if (a.f(5) !== 15 || b.f(5) !== 6) throw new Error("function number");
 }`;
     const { files } = projectsOf({ source }).projects[0];
-    const types = files.find(file => file.path === "tsonic_types.mojo").text;
-    assert.match(types, /var code: UInt32/);
-    assert.doesNotMatch(files.map(file => file.text).join("\n"), /noobject|var object:|UnsafeAnyOrigin/);
+    const code = files.map(file => file.text).join("\n");
+    assert.match(code, /var code: UInt32/);
+    assert.doesNotMatch(code, /noobject|var object:|UnsafeAnyOrigin/);
     assert.equal(runOutput(files, "closed-functions"), "");
 });
 

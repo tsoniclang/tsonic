@@ -1,3 +1,6 @@
+import type { ModuleConstantId } from "@core/storage/key";
+import type { ExpressionRef } from "@core/bodies/structure";
+import type { Reading } from "../frame/source.js";
 import { activeType } from "@program/types/type-contents";
 import { Id } from "@base/identity/id";
 import { IdList } from "@base/identity/list";
@@ -22,7 +25,8 @@ import {
 } from "@names/declarations/standard";
 import { Error, is, move, type mut, type uint32 } from "@platform/core";
 import { appendScalar, createText, finishText, type TextPieces } from "@platform/unicode";
-import type { Program } from "@program/rows/program";
+import { unitLength } from "@platform/strings";
+import type { Program, SourceSite } from "@program/rows/program";
 import {
     floating,
     kindArray,
@@ -53,20 +57,21 @@ import {
     runtimeNan32,
     runtimeNan64,
 } from "../../runtime/catalog.js";
-import type { Binding } from "../../tree/binding.js";
+import { Binding } from "../../tree/binding.js";
 import { type Expression, Specialize } from "../../tree/expression.js";
 import { ConstantItem, FunctionItem } from "../../tree/item.js";
 import { absent, FloatLiteral, IntegerLiteral } from "../../tree/literal.js";
-import { intrinsicInt128, intrinsicUInt128 } from "../../tree/intrinsic.js";
+import { intrinsicInt128, intrinsicStaticOrigin, intrinsicUInt128 } from "../../tree/intrinsic.js";
 import { operatorBitOr, operatorNegate, operatorShiftLeft } from "../../tree/operator.js";
 import { Routine } from "../../tree/routine.js";
 import { Return, type Statement } from "../../tree/statement.js";
-import { type Parameter, Outcome, TextName, type Type } from "../../tree/type.js";
+import { type Parameter, Outcome, ReadReference, TextName, type Type } from "../../tree/type.js";
 import { applied, newObject, requireLoanType, runtimeCall, runtimeCalls } from "../adapters/apply.js";
 import { widenValue } from "./arm.js";
 import { plainFunction } from "../types/receiver.js";
 import {
     binary,
+    callPlace,
     type ExpressionId,
     integer,
     invoke0,
@@ -202,23 +207,43 @@ export function constantValue(link: mut<Link>, program: Program, id: ConstantId)
     throw new Error("A body of an instance has a constant of a template");
 }
 
-// The same constant has one address across modules, even when their makers differ.
-export function kept(frame: mut<Frame>, maker: Id<Binding>, id: ConstantId, type: TypeId): ExpressionId {
-    const binding = frame.link.runtime(runtimeConstantplace);
-    const prefix = frame.link.library(identityModule, identityName);
-    let types = new IdList<Type>();
-    types.append(valueType(frame.link, type));
-    types.append(frame.link.plain(new TextName(concat("constant_", decimal(id.position)), prefix)));
-    types.append(frame.link.plain(maker));
-    const args = frame.link.tree.types.run(types);
-    const callee = frame.link.tree.addExpression(new Specialize(binding, args));
-    const pointer = invoke0(frame.link.tree, callee);
-    return load(frame.link.tree, pointer, false);
+// Only the declaration spells out the publication key. Clients import the accessor.
+export function writeAccessor(link: mut<Link>, binding: Id<Binding>, id: ModuleConstantId, value: ExpressionId): void {
+    const row = link.program.constant(id);
+    const name = link.names.constant(id);
+    const qualified = concat(concat(link.names.modules.path(row.module), "."), name);
+    const key =
+        row.owner === null
+            ? qualified
+            : concat(concat(qualified, ":"), link.layout.selected.facts.names.type(row.type));
+    publish(link, binding, key, row.type, value);
 }
 
-// The initializer owns its result until publication.
-export function writeMaker(link: mut<Link>, binding: Id<Binding>, type: TypeId, value: ExpressionId): void {
+function publish(link: mut<Link>, binding: Id<Binding>, key: string, type: TypeId, value: ExpressionId): void {
+    const name = link.tree.bindings.at(binding).suggestion;
+    const maker = link.tree.bindings.add(new Binding(concat("make_", name)));
     const result = valueType(link, type);
+    returning(link, maker, result, value);
+    const origin = link.plain(intrinsicStaticOrigin);
+    const lent = link.plain(new ReadReference(origin, result));
+    const place = kept(link, maker, key, result);
+    returning(link, binding, lent, place);
+}
+
+function kept(link: mut<Link>, maker: Id<Binding>, key: string, result: Id<Type>): ExpressionId {
+    const binding = link.runtime(runtimeConstantplace);
+    const prefix = link.library(identityModule, identityName);
+    let types = new IdList<Type>();
+    types.append(result);
+    types.append(link.plain(new TextName(key, prefix)));
+    types.append(link.plain(maker));
+    const args = link.tree.types.run(types);
+    const callee = link.tree.addExpression(new Specialize(binding, args));
+    const pointer = invoke0(link.tree, callee);
+    return load(link.tree, pointer, false);
+}
+
+function returning(link: mut<Link>, binding: Id<Binding>, result: Id<Type>, value: ExpressionId): void {
     const last = link.tree.addStatement(new Return(value));
     let statements = new IdList<Statement>();
     statements.append(last);
@@ -227,8 +252,33 @@ export function writeMaker(link: mut<Link>, binding: Id<Binding>, type: TypeId, 
     link.item(new FunctionItem(binding, new Routine(parameters, new Outcome(result, null), body, false, null)));
 }
 
+function literalKey(link: Link, site: SourceSite, type: TypeId): string {
+    const instance = concat(concat(decimal(unitLength(site.instance)), ":"), site.instance);
+    const place = concat(concat("literal:", instance), site.source);
+    const span = concat(concat(decimal(site.start), "-"), decimal(site.end));
+    const suffix = concat(concat(":", span), concat(":", link.layout.selected.facts.names.type(type)));
+    return concat(place, suffix);
+}
+
+export function declaredPlace(frame: mut<Frame>, id: ModuleConstantId, loan: boolean): ExpressionId {
+    const binding = frame.link.constant(id);
+    const row = frame.link.program.constant(id);
+    const home = frame.link.layout.bits.home(frame.link.program, row.value);
+    if (home.same(homeStatic)) {
+        return inMemory(frame.link, binding);
+    }
+    const value = reference(frame.link.tree, binding);
+    if (home.same(homeKept)) {
+        return callPlace(frame.link.tree, value);
+    }
+    if (loan && frame.link.program.types.kind(row.type).same(kindString)) {
+        return textPlace(frame, row.value, row.type, value);
+    }
+    return value;
+}
+
 // A text literal and a module text both have to become a String before the program takes an address.
-export function textPlace(frame: mut<Frame>, id: ConstantId, type: TypeId, value: ExpressionId): ExpressionId {
+function textPlace(frame: mut<Frame>, id: ConstantId, type: TypeId, value: ExpressionId): ExpressionId {
     if (!frame.link.program.types.storageKind(type).same(kindString)) {
         throw new Error("A text loan requires a String");
     }
@@ -239,44 +289,47 @@ export function textPlace(frame: mut<Frame>, id: ConstantId, type: TypeId, value
 // A constant as a place. The caller takes its address only for a loan that is stored as a pointer.
 export function constantLoan(
     frame: mut<Frame>,
-    program: Program,
+    reading: Reading,
     id: ConstantId,
-    type: TypeId,
+    expression: ExpressionRef,
     confined: boolean,
 ): ExpressionId {
-    if (loanForm(program, type, false).whole) {
-        return constantOperand(frame.link, program, id);
+    const type = reading.body.expression(expression).type;
+    if (loanForm(reading.program, type, false).whole) {
+        return constantOperand(frame.link, reading.program, id);
     }
-    const row = program.value(id);
+    const row = reading.program.value(id);
     if (is<AggregateConstant>(row)) {
         requireLoanType(frame.link, row.type, type);
     } else if (is<FilledConstant>(row)) {
         requireLoanType(frame.link, row.type, type);
     }
-    const home = frame.link.layout.bits.home(program, id);
+    const home = frame.link.layout.bits.home(reading.program, id);
     if (home.same(homeKept) || (!confined && is<TextConstant>(row))) {
         if (confined) {
             const form = valueType(frame.link, type);
-            const value = constantValue(frame.link, program, id);
+            const value = constantValue(frame.link, reading.program, id);
             return frame.constantPlace(id, form, value);
         }
         const known = frame.link.knownValue(id);
-        const maker = known === null ? frame.link.value(id) : known;
+        const accessor = known === null ? frame.link.value(id) : known;
         if (known === null) {
-            const made = constantValue(frame.link, program, id);
-            writeMaker(frame.link, maker, type, made);
+            const key = literalKey(frame.link, reading.body.expression(expression).site, type);
+            const made = constantValue(frame.link, reading.program, id);
+            publish(frame.link, accessor, key, type, made);
         }
-        return kept(frame, maker, id, type);
+        const callee = reference(frame.link.tree, accessor);
+        return callPlace(frame.link.tree, callee);
     }
     if (home.same(homeStatic)) {
-        return shared(frame.link, program, id, type);
+        return shared(frame.link, reading.program, id, type);
     }
-    const value = constantValue(frame.link, program, id);
+    const value = constantValue(frame.link, reading.program, id);
     return textPlace(frame, id, type, value);
 }
 
 // global_constant[name](), the place of a constant of numbers.
-export function inMemory(link: mut<Link>, name: Id<Binding>): ExpressionId {
+function inMemory(link: mut<Link>, name: Id<Binding>): ExpressionId {
     const callee = link.library("std.builtin.globals", "global_constant");
     const value = link.plain(name);
     let types = new IdList<Type>();
@@ -384,7 +437,7 @@ export function objectValue(link: mut<Link>, type: TypeId, parts: IdList<Express
         }
         fields.append(fieldInput(link, type, position, parts.at(position)));
     }
-    return newObject(link, type, move(fields));
+    return newObject(link, type, null, move(fields));
 }
 
 // changed(Array[Int32, 5](), [1, 3], [7, 8])

@@ -42,6 +42,21 @@ test("a row, a matching path or an unknown spelling cannot grant permission", ()
     assert.equal(inventory(path, "bitcast[DType.uint64](v)")[0].status, "checked");
 });
 
+test("only the process constant maker accounts for its retained allocation and both operations stay pending", () => {
+    const make = "def _makeconstant():\n    return owner^.unsafe_take_allocation().unsafe_leak()";
+    const rows = (path, text) => inventory(path, text, true).map(site => [site.row, site.status]);
+    assert.deepEqual(rows("storage/place.mojo", make), [
+        [15, "blocked"],
+        [15, "blocked"],
+    ]);
+    const unknown = [
+        [null, "blocked"],
+        [null, "blocked"],
+    ];
+    assert.deepEqual(rows("storage/place.mojo", make.replace("_makeconstant", "other")), unknown);
+    assert.deepEqual(rows("other.mojo", make), unknown);
+});
+
 test("only the two slot relocations classify a consuming write in row 15", () => {
     const source = ["transferslots", "slideslots", "other"]
         .map(name => "def " + name + "[T: Movable]():\n    target.unsafe_write_move_from(source)")
@@ -134,7 +149,7 @@ test("read rounds keep the owner, the item and both exit paths", () => {
     const code = projects[0].files.find(f => f.path.endsWith("/entry.mojo")).text;
     assert.match(code, /\by\.value\(\)/);
     assert.match(code, /for x in xs:[\s\S]*break[\s\S]*for z in ys:[\s\S]*continue[\s\S]*z \* x/);
-    assert.match(code, /for q in ys:[\s\S]*var a: Int32 = q[\s\S]*a \+= Int32\(1\)/);
+    assert.match(code, /for q in ys:[\s\S]*var a: Int32 = q[\s\S]*a \+= 1\n/);
     assert.doesNotMatch(code, /unsafe_|UnsafeAnyOrigin|lend\(|len\(|while /);
 });
 

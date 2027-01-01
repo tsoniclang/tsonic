@@ -12,8 +12,7 @@ import { conventionPlace, conventionRead, MethodType, Parameter, SignatureInput 
 import { applied } from "../adapters/apply.js";
 import { type ExpressionId, invoke, load, member, reference } from "../frame/expression.js";
 import type { Link } from "../frame/link.js";
-import { intrinsicNoneType } from "../../tree/intrinsic.js";
-import { origin, pointerTo } from "./typing.js";
+import { closedInput, pointerTo, objectPointer } from "./typing.js";
 
 // Local alternatives are numbered from zero by the selected rows. The last UInt32 is never a row.
 export const nativeCode: uint32 = 0xffff_ffff;
@@ -25,14 +24,10 @@ export function holdsExecutor(link: Link, type: TypeId, owned: boolean): boolean
 
 // A stored function has a concrete signature. A ref parameter would leave its origin generic.
 export function nativeRecord(link: mut<Link>, type: TypeId, methods: IdList<Method>): void {
-    const nothing = link.plain(intrinsicNoneType);
-    const pointer = pointerTo(link, nothing, false);
+    const pointer = objectPointer(link);
     const receiver = new SignatureInput(conventionRead, pointer);
     let fields = new IdList<StructField>();
-    link.inside = true;
-    const context = pointerTo(link, nothing, false);
-    link.inside = false;
-    fields.append(link.tree.fields.add(new StructField("context", context)));
+    fields.append(link.tree.fields.add(new StructField("context", pointer)));
     for (let i: uint32 = 0; i < methods.count(); i += 1) {
         const row = link.tree.methods.at(methods.at(i));
         const name = row.name;
@@ -42,15 +37,12 @@ export function nativeRecord(link: mut<Link>, type: TypeId, methods: IdList<Meth
         for (let j: uint32 = 0; j < inputs.count; j += 1) {
             const id = link.tree.parameters.item(inputs, j);
             const input = link.tree.parameters.at(id);
-            if (input.convention.same(conventionPlace)) {
-                const binding = input.binding;
-                const type = input.type;
-                const address = pointerTo(link, type, false);
-                const parameter = new Parameter(conventionRead, binding, address);
-                parameters.append(link.tree.parameters.add(parameter));
-            } else {
-                parameters.append(id);
-            }
+            const place = input.convention.same(conventionPlace);
+            const binding = input.binding;
+            const convention = place ? conventionRead : input.convention;
+            const closed = closedInput(link, input.type);
+            const form = place ? pointerTo(link, closed, false) : closed;
+            parameters.append(link.tree.parameters.add(new Parameter(convention, binding, form)));
         }
         const argumentsOfEntry = link.tree.parameters.run(parameters);
         const signature = new MethodType(receiver, argumentsOfEntry, outcome, true);
@@ -58,7 +50,7 @@ export function nativeRecord(link: mut<Link>, type: TypeId, methods: IdList<Meth
         fields.append(link.tree.fields.add(new StructField(name, form)));
     }
     const name = link.nativeRecord(type);
-    const form = new StructForm(true, false, copyNever, null, null);
+    const form = new StructForm(false, false, copyNever, null, null);
     const all = link.tree.fields.run(fields);
     const empty = link.tree.methods.run(new IdList<Method>());
     link.item(new StructItem(name, form, all, empty, null));
@@ -73,8 +65,7 @@ export function nativeReceiver(
     body: mut<IdList<Statement>>,
 ): ExpressionId {
     const name = link.nativeRecord(type);
-    const from = origin(link, false);
-    const form = link.typeOf1(name, from);
+    const form = link.plain(name);
     if (!consume) {
         const pointer = applied(link, runtimeKnown, form, object);
         return load(link.tree, pointer, false);

@@ -4,17 +4,33 @@ from std.collections.string.string_span import get_static_string
 from std.ffi import _get_global
 from std.memory import MaybeUninit, OwnedPointer
 from std.atomic import Atomic, Ordering
+from .fault import Failure
 
 comptime Read = ImmUnsafeAnyOrigin
-comptime Change = MutUnsafeAnyOrigin
-# The wildcard for a place inside something. With an exact origin Mojo refuses to move the owner later while another loan lives.
-comptime Around[mutable: Bool] = UnsafeAnyOrigin[mut=mutable]
 
 
 @always_inline
 def lend[T: AnyType, //, O: ImmOrigin](ref[O] place: T) -> Pointer[T, O]:
     """Read through the origin of the borrowed place."""
     return Pointer(to=place)
+
+
+@always_inline
+def within[O: ImmOrigin, T: AnyType, P: ImmOrigin](ref[P] place: T) -> Pointer[T, O]:
+    """Shared proves that the owners of O keep this interior place live and stable."""
+    return Pointer(to=place).unsafe_origin_cast[O]()
+
+
+@always_inline
+def withinmut[O: MutOrigin, T: AnyType, P: MutOrigin](ref[P] place: T) -> Pointer[T, O]:
+    """Shared grants the stable projection of the exact mutable owners of O."""
+    return Pointer(to=place).unsafe_origin_cast[O]()
+
+
+@always_inline
+def withintext[O: ImmOrigin](text: StringSpan) -> StringSpan[O]:
+    """Only the same valid UTF-8 bytes kept stable by the proven owners of O may use this read origin."""
+    return StringSpan(unsafe_from_utf8=text.as_bytes().unsafe_origin_cast[O]())
 
 
 def _makeconstant[T: Movable, make: def() thin -> T]() -> Optional[Pointer[NoneType, MutUntrackedOrigin]]:
@@ -27,11 +43,12 @@ def _keepconstant(place: Optional[Pointer[NoneType, MutUntrackedOrigin]]):
     pass
 
 
-def constantplace[T: Movable, name: StaticString, make: def() thin -> T]() -> Pointer[T, Read]:
+def constantplace[T: Movable, name: StaticString, make: def() thin -> T]() -> Pointer[T, ImmStaticOrigin]:
     # A key that the compiler joins is otherwise built on the heap at every access.
     var slot = _get_global[get_static_string[name](), _makeconstant[T, make], _keepconstant]()
     ref value = slot.value().unsafe_bitcast[T]()[]
-    return lend(value)
+    # _keepconstant retains the published allocation for the entire process.
+    return lend(value).unsafe_origin_cast[ImmStaticOrigin]()
 
 
 @always_inline
@@ -41,7 +58,7 @@ def lendmut[T: AnyType, //, O: MutOrigin](ref[O] place: T) -> Pointer[T, O]:
 
 
 @always_inline
-def _lendstate[T: Movable & Deinitable](ref place: Atomic[T]) -> Pointer[Atomic[T], Change]:
+def _lendstate[T: Movable & Deinitable, //, O: Origin](ref[O] place: Atomic[T]) -> type_of(Pointer(to=place).unsafe_mut_cast[True]()):
     # The caller can only use the atomic operations of this cell.
     return Pointer(to=place).unsafe_mut_cast[True]()
 
@@ -56,7 +73,7 @@ struct Interior[T: Movable](Movable, Deinitable where conforms_to(T, Deinitable)
 
 
 @always_inline
-def _lendinterior[T: Movable](ref cell: Interior[T]) -> Pointer[T, Change]:
+def _lendinterior[T: Movable, //, O: Origin](ref[O] cell: Interior[T]) -> type_of(Pointer(to=cell.value).unsafe_mut_cast[True]()):
     # The author of the raw access excludes conflicting grants until the last use.
     return Pointer(to=cell.value).unsafe_mut_cast[True]()
 
@@ -115,12 +132,11 @@ def sameobject[T: AnyType](first: T, second: T) -> Bool:
 
 
 @always_inline
-def lendmaybe[T: Movable](ref place: Optional[T]) -> Optional[Pointer[T, Read]]:
+def lendmaybe[T: Movable, //, O: ImmOrigin](ref[O] place: Optional[T]) -> Optional[Pointer[T, O]]:
     """The loan of `T | null`: of what is inside, or `None`."""
     if place is None:
         return None
-    var inside: Pointer[T, Read] = lend(place.value())
-    return inside
+    return within[O](place.value())
 
 
 @always_inline
@@ -132,8 +148,8 @@ def copymaybe[T: Copyable, //, O: ImmOrigin](loan: Optional[Pointer[T, O]]) -> O
 
 
 @always_inline
-def placeas[S: AnyType, //, T: AnyType](ref place: S) -> ref[Around[origin_of(place).mut]] T:
-    """The same object with the wildcards for its loans, as the functions of the program take it."""
+def placeas[S: AnyType, O: Origin, //, T: AnyType](ref[O] place: S) -> ref[O] T:
+    """The same storage with its selected type, access and origin."""
     # The verifier supplies the same storage layout for both views.
     return Pointer(to=place).unsafe_bitcast[T]()[]
 
@@ -220,7 +236,7 @@ struct Space[T: Movable](Movable):
         self.value^.unsafe_forget()
 
     @always_inline
-    def at(ref self) -> ref[Around[origin_of(self).mut]] Self.T:
+    def at[O: Origin, //](ref[O] self) -> ref[O] Self.T:
         # The current control path has initialized this slot.
         return Pointer(to=self.value.unsafe_assume_init())[]
 
@@ -236,18 +252,20 @@ struct Space[T: Movable](Movable):
 
 
 trait Planned(Movable):
-    """A type whose release has a moment in the program. `Error` is `Failure`, or `Never` if the release cannot fail."""
+    """A type whose release has a moment in the program and cannot fail."""
 
-    comptime Error: Movable & Deinitable
-
-    def release(deinit self) raises Self.Error:
+    def release(deinit self):
         ...
 
 
-# If one of several releases fails, the others still run, and the last error goes on.
+trait Failing(Movable):
+    """A type whose release has a moment in the program and can fail."""
+
+    def release(deinit self) raises Failure:
+        ...
 
 
-def releasemaybe[T: Planned](var value: Optional[T]) raises T.Error:
+def releasemaybe[T: Planned](var value: Optional[T]):
     if value is None:
         value^.deinit_assert_empty()
         return
@@ -256,8 +274,24 @@ def releasemaybe[T: Planned](var value: Optional[T]) raises T.Error:
     inside^.release()
 
 
-def releaselist[T: Planned](var value: List[T]) raises T.Error:
-    var pending: Optional[T.Error] = None
+def releasemaybe[T: Failing](var value: Optional[T]) raises Failure:
+    if value is None:
+        value^.deinit_assert_empty()
+        return
+    var inside = value.take()
+    value^.deinit_assert_empty()
+    inside^.release()
+
+
+def releaselist[T: Planned](var value: List[T]):
+    while len(value) > 0:
+        value.pop().release()
+    value^.deinit_with(forget[T])
+
+
+# If one of several releases fails, the others still run, and the last error goes on.
+def releaselist[T: Failing](var value: List[T]) raises Failure:
+    var pending: Optional[Failure] = None
     while len(value) > 0:
         var last = value.pop()
         try:
@@ -269,8 +303,14 @@ def releaselist[T: Planned](var value: List[T]) raises T.Error:
         raise pending.take()
 
 
-def releasearray[T: Planned, count: Int](var value: Array[T, count]) raises T.Error:
-    var pending: Optional[T.Error] = None
+def releasearray[T: Planned, count: Int](var value: Array[T, count]):
+    for j in range(count):
+        takefrom(value[count - 1 - j]).release()
+    forget(value^)
+
+
+def releasearray[T: Failing, count: Int](var value: Array[T, count]) raises Failure:
+    var pending: Optional[Failure] = None
     for j in range(count):
         try:
             takefrom(value[count - 1 - j]).release()

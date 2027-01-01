@@ -62,6 +62,27 @@ export function valueOf(
     design();
 }
 
+/** [lld] The origins of everything that an arrow captures as a loan. An arrow without a loan gives the static origin. */
+export class CapturedOrigins implements ImplicitlyCopyable {
+    readonly read: Id<Type> | null;
+    readonly change: Id<Type> | null;
+
+    constructor(read: Id<Type> | null, change: Id<Type> | null) {
+        design();
+    }
+}
+
+/** [lld] A function value with the origins of its captures, Compare[origin_of(names)](7, newobject(...)). */
+export function functionObject(
+    link: mut<Link>,
+    type: TypeId,
+    number: uint32,
+    object: ExpressionId,
+    origins: CapturedOrigins,
+): ExpressionId {
+    design();
+}
+
 export function plainFunction(link: mut<Link>, type: TypeId, number: uint32): ExpressionId {
     design();
 }

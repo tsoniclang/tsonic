@@ -1,5 +1,7 @@
 /** [lld]
  * Owns: Mojo storage and ABI choices using selection.facts.index, contents and outside.
+ * Only loans give a struct an origin parameter. The environment of a function value is a block of
+ * its own, so a stored function without a captured loan adds none to the types that hold it.
  * Excludes: A separate frame or callable reachability analysis. Read executable content only through selected.body.
  */
 
@@ -42,7 +44,13 @@ export class Layout {
 
     readonly native: NativeCalls;
 
-    constructor(program: Program, selection: Selection, externals: owned<NativeCalls>, order: Uint32Vector) {
+    constructor(
+        program: Program,
+        selection: Selection,
+        externals: owned<NativeCalls>,
+        order: Uint32Vector,
+        definitions: Uint32Vector,
+    ) {
         design();
     }
 
@@ -63,6 +71,15 @@ export class Layout {
         design();
     }
     changes(type: TypeId): boolean {
+        design();
+    }
+    /** [lld] Whether a value of the type holds two or more loans for change, counted through its contents. They share the one origin parameter of the struct, and Mojo refuses a call that changes one of two places with the same origin. Such a struct therefore gets MutUnsafeAnyOrigin for this parameter at its construction and in every input: Resolver[_, MutUnsafeAnyOrigin]. The erased origin also keeps every owner alive while the object lives. A struct with one loan for change and all read loans keep their exact origins. */
+    erasesChanges(type: TypeId): boolean {
+        design();
+    }
+
+    /** [lld] A native struct can supply Copyable for a language copy or a layout that admits bitwise copying. The same guarantee controls the struct declaration, parameter bound and native calls. It does not grant source-level copy rights. */
+    copyable(program: Program, type: TypeId): boolean {
         design();
     }
 

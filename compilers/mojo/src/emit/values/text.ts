@@ -1,10 +1,11 @@
+import { operatorAdd } from "../../tree/operator.js";
 import { domainBFloat16, domainFloat16, domainFloat32 } from "@names/declarations/standard";
 import { floating, kindBoolean, kindChar, numeric } from "@types/domains/domains";
 import type { TypeId } from "@types/rows/type-rows";
 import { runtimeTextof16, runtimeTextof32, runtimeTextof64 } from "../../runtime/catalog.js";
 import { Choice, type Expression, Take } from "../../tree/expression.js";
 import { intrinsicChr, intrinsicInt, intrinsicString } from "../../tree/intrinsic.js";
-import { invoke, typeValue, text, type ExpressionId } from "../frame/expression.js";
+import { binary, invoke, typeValue, text, type ExpressionId } from "../frame/expression.js";
 import { plainInvoke } from "../adapters/view.js";
 import { runtimeCall } from "../adapters/apply.js";
 import { typed } from "./number.js";
@@ -13,8 +14,11 @@ import type { Frame } from "../frame/frame.js";
 import { IdList } from "@base/identity/list";
 
 // The constructor of String reads its parts. A transfer into it would have no effect.
-export function join(frame: mut<Frame>, given: IdList<Expression>): ExpressionId {
+export function join(frame: mut<Frame>, given: IdList<Expression>, texts: boolean): ExpressionId {
     const parts = readParts(frame, given);
+    if (texts && parts.count() === 2) {
+        return binary(frame.link.tree, operatorAdd, parts.at(0), parts.at(1));
+    }
     const type = frame.link.plain(intrinsicString);
     const callee = typeValue(frame.link.tree, type);
     return invoke(frame.link.tree, callee, parts);

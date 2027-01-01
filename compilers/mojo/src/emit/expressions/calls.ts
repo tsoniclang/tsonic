@@ -1,8 +1,14 @@
+import { received, sameTag, inspectOperand, deliverOperand, wholeOperand } from "./use.js";
+import { fieldChoice } from "../values/fields.js";
+import { copiedRead, deliveredType, earlier, readInput, readsOriginal, splitRead } from "./places.js";
+import { typedInput, convertRead } from "../values/union.js";
+import { movedOut, followed } from "../slots/moved.js";
+import type { Expression as SelectedExpression } from "@program/targets/control/bodies";
 import { Id } from "@base/identity/id";
 import { IdList } from "@base/identity/list";
-import { Literal, Read } from "@core/bodies/expressions";
+import { Cast, Literal, Read } from "@core/bodies/expressions";
 import type { Call, ExpressionKind } from "@core/bodies/expressions";
-import { BindingRef } from "@core/bodies/structure";
+import { BindingRef, ExpressionRef } from "@core/bodies/structure";
 import { MachineTarget } from "@core/operations/machine";
 import { TextConstant } from "@core/storage/constant";
 import type { ExternalKey, InstanceKey, ClosureKey, ClosureId } from "@core/storage/key";
@@ -10,13 +16,8 @@ import { CallSignature } from "@core/storage/signature";
 import { Error, is } from "@platform/core";
 import type { ImplicitlyCopyable, borrow, uint32, mut } from "@platform/core";
 import { rowCount, rowAt } from "@platform/list";
-import { Device, Callable, DispatchSlot, Forward } from "@program/targets/control/bodies";
-import type {
-    Target,
-    Submissions,
-    Expression as SelectedExpression,
-    Invocation,
-} from "@program/targets/control/bodies";
+import { Host, Device, Callable, DispatchSlot, Forward } from "@program/targets/control/bodies";
+import type { Target, Submissions, Invocation } from "@program/targets/control/bodies";
 import { Immediate, MoveValue, CopyValue, SavedIndex } from "@program/targets/control/events";
 import type { Activation, Use, Suspension, Location } from "@program/targets/control/events";
 import type { PassingMode, TypeId } from "@types/rows/type-rows";
@@ -28,13 +29,23 @@ import type { ExpressionId } from "../frame/expression.js";
 import type { Frame } from "../frame/frame.js";
 import { heldRead, holding, exposed, heldAs, heldValue } from "../frame/held.js";
 import type { Reading } from "../frame/source.js";
-import { cellInput, valueType, contentType } from "../types/typing.js";
+import { infersOrigins } from "../types/carried.js";
+import {
+    directBody,
+    wholeUnion,
+    cellInput,
+    inferredType,
+    declaredType,
+    contentType,
+    textInput,
+} from "../types/typing.js";
 import { temporary } from "../../tree/binding.js";
-import type { Expression } from "../../tree/expression.js";
+import { Specialize, type Expression } from "../../tree/expression.js";
+import type { Type } from "../../tree/type.js";
 import { Variable } from "../../tree/statement.js";
 
 // The type and the access that a call wants for one input.
-export class Formal implements ImplicitlyCopyable {
+class Formal implements ImplicitlyCopyable {
     readonly type: TypeId;
     readonly owned: boolean;
     readonly lent: boolean;
@@ -46,7 +57,7 @@ export class Formal implements ImplicitlyCopyable {
 }
 
 // The signature of a machine operation is only its result type. Its target names the type of an input that it stores.
-export function formalInput(reading: Reading, call: Call<Use, Invocation>, position: uint32): Formal | null {
+function formalInput(reading: Reading, call: Call<Use, Invocation>, position: uint32): Formal | null {
     const signature = call.target.signature;
     if (is<CallSignature>(signature)) {
         const offset = signature.receiver && call.receiver !== null ? position + 1 : position;
@@ -61,6 +72,177 @@ export function formalInput(reading: Reading, call: Call<Use, Invocation>, posit
     }
     const type = reading.program.types.parameterType(signature, position);
     return new Formal(type, reading.program.types.parameterAccess(signature, position));
+}
+
+function guarded(frame: Frame, input: Use): boolean {
+    const saved = input.save;
+    return input.mode.owned() && saved !== null && frame.kept(saved);
+}
+
+// Only the location changes when the next argument unpacks an owner. Keep the earlier observation.
+export function beforeArguments(
+    reading: Reading,
+    frame: mut<Frame>,
+    start: uint32,
+    call: Call<Use, Invocation>,
+    items: mut<IdList<Expression>>,
+): void {
+    if (frame.written() === start) {
+        return;
+    }
+    const receiver: borrow<Use | null> = call.receiver;
+    for (let i = items.count(); i > 0; i -= 1) {
+        const position = i - 1;
+        const item = items.at(position);
+        if (position === 0 && receiver !== null) {
+            const place = splitRead(reading, frame, receiver);
+            const ready =
+                place === null
+                    ? earlier(reading, frame, start, receiver, item)
+                    : callInput(reading, frame, call, receiver, place);
+            items.replace(position, ready);
+        } else {
+            const index = receiver === null ? position : position - 1;
+            const input = rowAt(call.inputs, index);
+            const place = splitRead(reading, frame, input);
+            const ready =
+                place === null
+                    ? earlier(reading, frame, start, input, item)
+                    : argumentValue(reading, frame, call, index, place);
+            items.replace(position, ready);
+        }
+    }
+}
+
+// A guarded take cannot precede a call that could abandon the value before handoff.
+export function beforeHandoff(
+    reading: Reading,
+    frame: mut<Frame>,
+    call: Call<Use, Invocation>,
+    position: uint32,
+    value: ExpressionId,
+): ExpressionId {
+    const input = rowAt(call.inputs, position);
+    if (input.save !== null || !input.mode.owned() || followed(frame.link.tree, value)) {
+        return value;
+    }
+    const receiver: borrow<Use | null> = call.receiver;
+    let pending = receiver !== null && guarded(frame, receiver);
+    for (let i: uint32 = 0; i < position && !pending; i += 1) {
+        pending = guarded(frame, rowAt(call.inputs, i));
+    }
+    if (!pending) {
+        return value;
+    }
+    const prepared = frame.temporary(value, false);
+    return movedOut(frame.link, deliveredType(reading, input), prepared);
+}
+
+function takesWhole(frame: Frame, call: Call<Use, Invocation>, position: uint32, type: TypeId): boolean {
+    const body = directBody(frame.link, call.target);
+    if (body === null) {
+        return false;
+    }
+    const index = call.receiver === null ? position : position + 1;
+    return wholeUnion(frame.link, type, frame.link.layout.selected.unions.input(body, index));
+}
+
+export function argumentDemand(reading: Reading, frame: Frame, call: Call<Use, Invocation>, position: uint32): uint32 {
+    const input = rowAt(call.inputs, position);
+    if (input.sourceUnchanged || input.save !== null) {
+        const formal = formalInput(reading, call, position);
+        if (formal !== null && formal.lent && takesWhole(frame, call, position, formal.type)) {
+            return wholeOperand;
+        }
+    }
+    return deliverOperand;
+}
+
+export function readDestination(
+    reading: Reading,
+    frame: Frame,
+    call: Call<Use, Invocation>,
+    position: uint32,
+): TypeId | null {
+    const input = rowAt(call.inputs, position);
+    const node = reading.body.expression(input.expression);
+    const kind: borrow<ExpressionKind<Use, Invocation, Suspension>> = node.kind;
+    if (!is<Cast<Use>>(kind) || !sameTag(reading, frame, input, kind)) {
+        return null;
+    }
+    const formal = formalInput(reading, call, position);
+    if (
+        formal === null ||
+        !formal.lent ||
+        formal.type.same(node.type) ||
+        !fieldChoice(frame.link, formal.type) ||
+        takesWhole(frame, call, position, formal.type)
+    ) {
+        return null;
+    }
+    return formal.type;
+}
+
+export function deliverRead(
+    reading: Reading,
+    frame: mut<Frame>,
+    input: Use,
+    to: TypeId,
+    given: ExpressionId,
+): ExpressionId {
+    const node = reading.body.expression(input.expression);
+    const kind: borrow<ExpressionKind<Use, Invocation, Suspension>> = node.kind;
+    if (!is<Cast<Use>>(kind)) {
+        throw new Error("Missing narrowed union input");
+    }
+    const loan = readInput(reading, frame, kind.value, given);
+    complete(reading, frame, kind.value.handoff);
+    const observed = received(reading, frame, input, loan, inspectOperand);
+    const source = deliveredType(reading, kind.value);
+    return convertRead(frame, source, node.type, to, observed);
+}
+
+function receivesSpan(frame: Frame, call: Call<Use, Invocation>, position: uint32): boolean {
+    const number = directBody(frame.link, call.target);
+    if (number === null) {
+        return false;
+    }
+    const body = frame.link.layout.selected.body(number, new Host());
+    if (position >= rowCount(body.signature.parameters)) {
+        return false;
+    }
+    return textInput(frame.link, body, rowAt(body.signature.parameters, position));
+}
+
+export function argumentValue(
+    reading: Reading,
+    frame: mut<Frame>,
+    call: Call<Use, Invocation>,
+    position: uint32,
+    given: ExpressionId,
+): ExpressionId {
+    const input = rowAt(call.inputs, position);
+    const formal = formalInput(reading, call, position);
+    const actual = deliveredType(reading, input);
+    const widening =
+        formal !== null && formal.lent && !actual.same(formal.type) && !takesWhole(frame, call, position, formal.type);
+    const value =
+        frame.link.tree.form(given).textSpan && !widening && !receivesSpan(frame, call, position)
+            ? copiedRead(reading, frame, actual, given, false)
+            : given;
+    if (formal === null) {
+        return callInput(reading, frame, call, input, value);
+    }
+    if (formal.lent && takesWhole(frame, call, position, formal.type)) {
+        const payload =
+            !actual.same(formal.type) && readsOriginal(reading, frame, input)
+                ? copiedRead(reading, frame, actual, value, false)
+                : value;
+        return typedInput(frame, actual, formal.type, true, payload);
+    }
+    const operand = formal.lent ? readInput(reading, frame, input, value) : value;
+    const delivered = typedInput(frame, actual, formal.type, formal.owned, operand);
+    return actual.same(formal.type) ? callInput(reading, frame, call, input, delivered) : delivered;
 }
 
 // The captures of a direct arrow, which a call lends. A call of a `once` arrow takes them over as its own operand.
@@ -151,6 +333,17 @@ export function separateElements(
     }
 }
 
+// The type of the new object as the caller writes it, with the type variables of the caller.
+export function declaredOwner(frame: Frame, call: Call<Use, Invocation>): TypeId | null {
+    const caller = frame.body.id;
+    const node = call.invoke.node;
+    if (frame.link.variables === null || !is<Id<InstanceKey>>(caller) || !is<ExpressionRef>(node)) {
+        return null;
+    }
+    const source = frame.link.names.families.source.call(caller, node);
+    return source === null ? null : source.owner;
+}
+
 export function prepareCall(
     callee: ExpressionId | null,
     frame: mut<Frame>,
@@ -174,8 +367,17 @@ export function prepareCall(
     }
     if (is<Id<InstanceKey>>(target)) {
         const built = frame.link.names.constructors.type(target);
+        const caller = frame.body.id;
+        const id = call.invoke.node;
+        const source =
+            frame.link.variables !== null && is<Id<InstanceKey>>(caller) && is<ExpressionRef>(id)
+                ? frame.link.names.families.source.call(caller, id)
+                : null;
         if (built !== null) {
-            const type = valueType(frame.link, built);
+            const owner = source === null ? null : source.owner;
+            const type = infersOrigins(frame.link, target)
+                ? inferredType(frame.link, owner, built)
+                : declaredType(frame.link, owner, built);
             return typeValue(frame.link.tree, type);
         }
         const method = frame.link.names.methods.name(target);
@@ -183,6 +385,33 @@ export function prepareCall(
             return member(frame.link.tree, values.at(0), method);
         }
         const binding = frame.link.instance(target);
+        if (frame.link.names.families.routine(target)) {
+            const key = frame.link.program.instance(target).application;
+            let argumentsList = new IdList<Type>();
+            const owner = key.owner;
+            if (owner !== null) {
+                const declared = source === null ? null : source.owner;
+                for (let i: uint32 = 0; i < frame.link.program.types.argumentCount(owner); i += 1) {
+                    if (frame.link.names.families.variable(owner, target, i) === null) {
+                        continue;
+                    }
+                    const open = declared === null ? null : frame.link.program.types.argument(declared, i);
+                    const actual = frame.link.program.types.argument(owner, i);
+                    argumentsList.append(declaredType(frame.link, open, actual));
+                }
+            }
+            const offset: uint32 = owner === null ? 0 : frame.link.program.types.argumentCount(owner);
+            for (let i: uint32 = 0; i < key.actuals.count; i += 1) {
+                if (frame.link.names.families.variable(owner, target, offset + i) === null) {
+                    continue;
+                }
+                const open = source === null ? null : frame.link.program.types.argument(source.actuals, i);
+                const actual = frame.link.program.at(key.actuals, i);
+                argumentsList.append(declaredType(frame.link, open, actual));
+            }
+            const run = frame.link.tree.types.run(argumentsList);
+            return frame.link.tree.addExpression(new Specialize(binding, run));
+        }
         return reference(frame.link.tree, binding);
     }
     if (is<Id<ClosureKey>>(target)) {

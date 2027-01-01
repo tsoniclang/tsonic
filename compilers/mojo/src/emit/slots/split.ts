@@ -1,4 +1,8 @@
-import type { Field } from "@core/storage/layout";
+import { intrinsicSwap } from "../../tree/intrinsic.js";
+import { absent } from "../../tree/literal.js";
+import { onlyArm } from "../../layout/union.js";
+import { valueType } from "../types/typing.js";
+import { Cleanup, type Field } from "@core/storage/layout";
 import { Uint32Vector } from "@base/identity/uint32-vector";
 import { IdList } from "@base/identity/list";
 import { BindingRef, type StatementRef } from "@core/bodies/structure";
@@ -8,13 +12,13 @@ import { fieldAt, fieldRun } from "../../layout/class.js";
 import { captureIndex } from "../../selection/frames.js";
 import type { Order } from "../../selection/order.js";
 import type { Loose, Splits } from "../../selection/splits.js";
-import { Binding } from "../../tree/binding.js";
+import type { Binding } from "../../tree/binding.js";
 import { type Expression, Receiver, Reference } from "../../tree/expression.js";
-import { Assign, Destructure, Evaluate, Inferred, Variable } from "../../tree/statement.js";
+import { Assign, Evaluate, Variable } from "../../tree/statement.js";
 import {
     type ExpressionId,
     invoke0,
-    method0,
+    invoke2,
     method1,
     reference,
     take,
@@ -24,6 +28,7 @@ import {
 import type { Frame } from "../frame/frame.js";
 import type { Reading } from "../frame/source.js";
 import { PackedValue, storedField } from "../values/packed.js";
+import { bindParts } from "./parts.js";
 import { movable, movedOut } from "./moved.js";
 import { newObject } from "../adapters/apply.js";
 import { projectField } from "../expressions/places.js";
@@ -46,10 +51,20 @@ export function splitRecords(reading: Reading, frame: mut<Frame>, statement: Sta
         const owner = splits.at(i, statement);
         if (owner !== null) {
             owners.append(owner);
+            owners.append(splits.path(i) ?? 0xffff_ffff);
         }
     }
-    for (let i: uint32 = 0; i < owners.count(); i += 1) {
-        splitRecord(reading, frame, new BindingRef(reading.body.owner, owners.at(i)));
+    for (let i: uint32 = 0; i < owners.count(); i += 2) {
+        const root = new BindingRef(reading.body.owner, owners.at(i));
+        splitRecord(reading, frame, root);
+        const path = owners.at(i + 1);
+        if (path !== 0xffff_ffff && frame.unfinished(root, 0) !== null) {
+            const expression = rowAt(frame.link.names.records.order(frame.body).paths, path);
+            const place: borrow<Location | null> = reading.body.expression(expression).place;
+            if (place !== null && rowCount(place.path) > 1) {
+                splitPath(reading, frame, place);
+            }
+        }
     }
 }
 
@@ -77,12 +92,26 @@ function splitRecord(reading: Reading, frame: mut<Frame>, id: BindingRef): void 
     if (!(is<Reference>(row) || (some && is<Receiver>(row))) || !movable(frame.link.tree, object)) {
         return;
     }
+    bindRecord(frame, id, type, object, name);
+}
+
+function bindRecord(
+    frame: mut<Frame>,
+    id: BindingRef | ExpressionId,
+    type: TypeId,
+    object: ExpressionId,
+    name: string,
+): void {
+    const cleanup = frame.link.program.cleanup(type);
+    if (is<Cleanup>(cleanup) && cleanup.hook !== null) {
+        return;
+    }
     const count = fieldRun(frame.link.program, type).count;
     let bindings = new IdList<Binding>();
     let places = new IdList<Expression>();
     for (let i: uint32 = 0; i < count; i += 1) {
         const field = fieldAt(frame.link.program, type, i);
-        const binding = frame.link.tree.bindings.add(new Binding(field.name));
+        const binding = frame.link.localName(field.name);
         const place = reference(frame.link.tree, binding);
         if (is<PackedValue>(storedField(frame.link, type, i, place, field.type))) {
             return;
@@ -91,16 +120,19 @@ function splitRecord(reading: Reading, frame: mut<Frame>, id: BindingRef): void 
         places.append(place);
     }
     const owner = take(frame.link.tree, object);
-    const call = method0(frame.link.tree, owner, name);
-    if (count === 1) {
-        frame.statement(new Inferred(bindings.at(0), call, false));
-    } else {
-        const names = frame.link.tree.bindings.run(bindings);
-        frame.statement(new Destructure(names, call));
-    }
+    bindParts(frame, type, owner, name, bindings);
     for (let i: uint32 = 0; i < count; i += 1) {
         const place = places.at(i);
-        if (loosely(frame, id, i)) {
+        const previous = frame.unfinished(id, i);
+        if (previous !== null) {
+            const field = fieldAt(frame.link.program, type, i);
+            const next = field.content.owned() ? movedOut(frame.link, field.type, place) : place;
+            frame.statement(new Assign(previous, next));
+            const child = frame.link.names.methods.transfer(field.type);
+            if (child !== null && frame.unfinished(previous, 0) !== null) {
+                bindRecord(frame, previous, field.type, previous, child);
+            }
+        } else if (is<BindingRef>(id) && loosely(frame, id, i)) {
             const field = fieldAt(frame.link.program, type, i);
             const home = partKeep(frame, field);
             const value = movedOut(frame.link, field.type, place);
@@ -110,6 +142,106 @@ function splitRecord(reading: Reading, frame: mut<Frame>, id: BindingRef): void 
         } else {
             frame.part(id, i, place);
         }
+    }
+}
+
+// Each enclosing field already has a variable before its own unpack.
+export function splitPath(reading: Reading, frame: mut<Frame>, place: Location): ExpressionId | null {
+    const root = place.root;
+    if (!is<BindingRef>(root) || frame.link.inDevice() || reading.body.canSuspend) {
+        return null;
+    }
+    const binding = reading.body.binding(root);
+    if (!binding.storage.partial || !binding.mode.owned()) {
+        return null;
+    }
+    if (binding.name === null || frame.link.names.records.order(frame.body).refilled.at(root.position) === 0) {
+        splitRecord(reading, frame, root);
+    }
+    let parent: ExpressionId | null = null;
+    let type = binding.type;
+    for (let i: uint32 = 0; i < rowCount(place.path); i += 1) {
+        const step = rowAt(place.path, i);
+        if (!is<FieldPath>(step)) {
+            return null;
+        }
+        if (parent === null) {
+            parent = frame.unfinished(root, step.index);
+        } else {
+            if (frame.unfinished(parent, step.index) === null) {
+                const method = frame.link.names.methods.transfer(type);
+                if (method === null || !movable(frame.link.tree, parent)) {
+                    return null;
+                }
+                bindRecord(frame, parent, type, parent, method);
+            }
+            parent = frame.unfinished(parent, step.index);
+        }
+        if (parent === null) {
+            return null;
+        }
+        type = step.type;
+    }
+    return parent;
+}
+
+// A later whole use needs the original record again, but one branch can leave without refilling this optional.
+export function leaveEmpty(
+    reading: Reading,
+    frame: mut<Frame>,
+    place: Location,
+    value: ExpressionId,
+): ExpressionId | null {
+    const root = place.root;
+    if (!is<BindingRef>(root) || rowCount(place.path) !== 1 || frame.link.inDevice() || reading.body.canSuspend) {
+        return null;
+    }
+    const owner = reading.body.binding(root);
+    if (!owner.mode.owned() || !owner.storage.partial || frame.unfinished(root, 0) !== null || frame.kept(root)) {
+        return null;
+    }
+    const order: borrow<Order> = frame.link.names.records.order(frame.body);
+    if (order.whole.at(root.position) === 0 || order.refilled.at(root.position) === 0) {
+        return null;
+    }
+    const step = rowAt(place.path, 0);
+    if (!is<FieldPath>(step) || onlyArm(reading.program, step.type) === null) {
+        return null;
+    }
+    const cleanup = reading.program.cleanup(owner.type);
+    if (is<Cleanup>(cleanup) && cleanup.hook !== null) {
+        return null;
+    }
+    const field = fieldAt(reading.program, owner.type, step.index);
+    if (!field.content.owned()) {
+        return null;
+    }
+    const name = frame.link.localName(field.name);
+    const type = valueType(frame.link, step.type);
+    const none = frame.link.tree.addExpression(absent);
+    frame.statement(new Variable(name, type, none));
+    const other = reference(frame.link.tree, name);
+    const swap = frame.link.plain(intrinsicSwap);
+    const operation = typeValue(frame.link.tree, swap);
+    const exchange = invoke2(frame.link.tree, operation, other, value);
+    frame.statement(new Evaluate(exchange, true));
+    return other;
+}
+
+export function refreshParts(reading: Reading, frame: mut<Frame>, place: Location | null): void {
+    if (place === null || rowCount(place.path) !== 0 || !is<BindingRef>(place.root)) {
+        return;
+    }
+    const root = place.root;
+    const first = frame.unfinished(root, 0);
+    if (first === null || frame.link.tree.keptIn(first) !== null) {
+        return;
+    }
+    const type = reading.body.binding(root).type;
+    const name = frame.link.names.methods.transfer(type);
+    if (name !== null) {
+        const object = frame.local(root);
+        bindRecord(frame, root, type, object, name);
     }
 }
 
@@ -126,7 +258,7 @@ function loosely(frame: Frame, id: BindingRef, field: uint32 | null): boolean {
 function partKeep(frame: mut<Frame>, field: Field): ExpressionId {
     const form = contentType(frame.link, field.type, field.content);
     const keep = keepType(frame.link, field.type, form);
-    const name = frame.link.tree.bindings.add(new Binding(field.name));
+    const name = frame.link.localName(field.name);
     const make = typeValue(frame.link.tree, keep);
     const empty = invoke0(frame.link.tree, make);
     frame.statement(new Variable(name, keep, empty));
@@ -208,7 +340,7 @@ export function wholeParts(frame: mut<Frame>, type: TypeId, place: Location): Ex
         }
         values.append(movedOut(frame.link, field.type, part));
     }
-    return newObject(frame.link, type, move(values));
+    return newObject(frame.link, type, frame.body.binding(root).declared, move(values));
 }
 
 // self.left = left.take(): the constructor ends, and its object has all fields.

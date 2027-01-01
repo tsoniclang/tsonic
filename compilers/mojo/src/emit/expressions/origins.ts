@@ -1,0 +1,391 @@
+import { CapturedOrigins } from "../types/receiver.js";
+import { projectField } from "./places.js";
+import { IdList } from "@base/identity/list";
+import { Uint32Vector } from "@base/identity/uint32-vector";
+import { Id } from "@base/identity/id";
+import type { Call, FunctionValue } from "@core/bodies/expressions";
+import { BindingRef } from "@core/bodies/structure";
+import type { ClosureKey } from "@core/storage/key";
+import { CallSignature } from "@core/storage/signature";
+import type { Invocation } from "@program/targets/control/bodies";
+import { type borrow, type ImplicitlyCopyable, is, type mut, type uint32 } from "@platform/core";
+import { rowAt, rowCount } from "@platform/list";
+import { Deref, FieldPath, type Location, type Use } from "@program/targets/control/events";
+import { mutablePassing, type PassingMode, readPassing, type TypeId } from "@types/rows/type-rows";
+import { loanMaybe, loanUnion, loanView, loanWide, loanForm } from "../../layout/loan.js";
+import { absence, onlyArm, scalar } from "../../layout/union.js";
+import { runtimeWithin, runtimeWithinmut, runtimeWithintext } from "../../runtime/catalog.js";
+import type { Binding } from "../../tree/binding.js";
+import { intrinsicReceiver, intrinsicStaticOrigin } from "../../tree/intrinsic.js";
+import { absent } from "../../tree/literal.js";
+import { Member, Receiver, Reference, type Expression } from "../../tree/expression.js";
+import { Associated, OriginOfPlaces, originRead, type Type } from "../../tree/type.js";
+import type { Tree } from "../../tree/tree.js";
+import { applied } from "../adapters/apply.js";
+import type { ExpressionId } from "../frame/expression.js";
+import type { Frame } from "../frame/frame.js";
+import { type Held, heldAs, heldChange, heldRead, heldSpan, heldValue, holding } from "../frame/held.js";
+import type { Link } from "../frame/link.js";
+import type { Reading } from "../frame/source.js";
+import { captureSlot, lends } from "../types/environment.js";
+import { interfaceLoan } from "../types/carried.js";
+import { changesLoans, loanRecord, readsLoans } from "../types/typing.js";
+
+// The places that one loan can refer to.
+export class Owners {
+    private readonly mode: PassingMode;
+    private names: IdList<Expression>;
+    // The records with the loans that lead to a place: one for the receiver, or the binding.
+    private records: Uint32Vector;
+    private changing: boolean;
+    private known: boolean;
+
+    constructor(mode: PassingMode) {
+        this.mode = mode;
+        this.names = new IdList<Expression>();
+        this.records = new Uint32Vector(0xffff_ffff);
+        this.changing = false;
+        this.known = !mode.owned();
+    }
+
+    // One branch of a choice.
+    branch(this: mut<Owners>, reading: Reading, frame: mut<Frame>, use: Use, type: TypeId, source: TypeId): void {
+        if (!joins(frame.link, type, source)) {
+            this.known = false;
+        } else if (!absence(reading.program, source)) {
+            this.add(reading, frame, use);
+        }
+    }
+
+    // The suppliers of one loan. Shared names them by their place in this body.
+    add(this: mut<Owners>, reading: Reading, frame: mut<Frame>, use: Use): void {
+        const count = rowCount(use.support);
+        for (let i: uint32 = 0; i < count; i += 1) {
+            this.place(reading, frame, rowAt(use.support, i).backing);
+        }
+        const place: borrow<Location | null> = use.place;
+        if (count !== 0 || use.literalLoanEscapes) {
+            return;
+        }
+        if (place === null) {
+            this.known = false;
+        } else {
+            this.place(reading, frame, place);
+        }
+    }
+
+    // The loans that a record brings along: reader.origin_r
+    carried(this: mut<Owners>, reading: Reading, frame: mut<Frame>, use: Use): void {
+        const place: borrow<Location | null> = use.place;
+        if (place === null || !is<BindingRef>(place.root) || !frame.declared(place.root)) {
+            this.known = false;
+            return;
+        }
+        const type = reading.body.binding(place.root).type;
+        if (!loanRecord(frame.link, type) || !readsLoans(frame.link, type)) {
+            this.known = false;
+            return;
+        }
+        const home = frame.home(place.root);
+        const record = frame.link.tree.expressions.at(home);
+        this.bring(record);
+    }
+
+    private place(this: mut<Owners>, reading: Reading, frame: mut<Frame>, location: Location): void {
+        const root = location.root;
+        if (!is<BindingRef>(root)) {
+            // A constant lives as long as the program.
+            return;
+        }
+        if (!frame.declared(root)) {
+            this.known = false;
+            return;
+        }
+        const home = frame.home(root);
+        const row = reading.body.binding(root);
+        for (let i: uint32 = 0; i < rowCount(location.path); i += 1) {
+            if (is<Deref>(rowAt(location.path, i))) {
+                const record = frame.link.tree.expressions.at(home);
+                this.follow(frame.link, record, row.type);
+                return;
+            }
+        }
+        if (interfaceLoan(frame.link, row.type, row.mode)) {
+            const value = frame.link.tree.expressions.at(home);
+            this.follow(frame.link, value, row.type);
+            return;
+        }
+        this.changing = this.changing || !row.mode.read();
+        const place = fieldsOf(frame, location, row.type, home);
+        if (!this.has(frame.link, place)) {
+            this.names.append(place);
+        }
+    }
+
+    private has(link: Link, place: ExpressionId): boolean {
+        for (let i: uint32 = 0; i < this.names.count(); i += 1) {
+            if (samePlace(link.tree, this.names.at(i), place)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    // A loan behind a stored one has the origin that the record carries: types.origin_r
+    private follow(this: mut<Owners>, link: Link, place: Expression, type: TypeId): void {
+        if (this.mode.mutable() || !loanRecord(link, type) || !readsLoans(link, type) || changesLoans(link, type)) {
+            this.known = false;
+        } else {
+            this.bring(place);
+        }
+    }
+
+    private bring(this: mut<Owners>, place: Expression): void {
+        if (is<Receiver>(place)) {
+            this.carry(1);
+        } else if (is<Reference>(place)) {
+            this.carry(place.binding.position + 2);
+        } else {
+            this.known = false;
+        }
+    }
+
+    private carry(this: mut<Owners>, record: uint32): void {
+        for (let i: uint32 = 0; i < this.records.count(); i += 1) {
+            if (this.records.at(i) === record) {
+                return;
+            }
+        }
+        this.records.append(record);
+    }
+
+    // origin_of(rows, spare)
+    origin(link: mut<Link>): Id<Type> | null {
+        const change = this.mode.mutable();
+        if (!this.known) {
+            return null;
+        }
+        if (this.names.count() === 0 && this.records.count() === 0) {
+            return change ? null : link.plain(intrinsicStaticOrigin);
+        }
+        let places = new IdList<Type>();
+        for (let i: uint32 = 0; i < this.records.count(); i += 1) {
+            places.append(carriedRead(link, this.records.at(i)));
+        }
+        if (this.names.count() === 0 && places.count() === 1) {
+            return places.at(0);
+        }
+        for (let i: uint32 = 0; i < this.names.count(); i += 1) {
+            const place = placeName(link, this.names.at(i));
+            if (place === null) {
+                return null;
+            }
+            places.append(place);
+        }
+        const run = link.tree.types.run(places);
+        return link.plain(new OriginOfPlaces(run, this.changing && !change));
+    }
+}
+
+function carriedRead(link: mut<Link>, record: uint32): Id<Type> {
+    if (record === 1) {
+        return link.plain(originRead);
+    }
+    const owner = link.plain(new Id<Binding>(record - 2));
+    return link.plain(new Associated(owner, originRead.name));
+}
+
+// Whether a branch can give its loan in the type with the joined origin.
+function joins(link: Link, type: TypeId, source: TypeId): boolean {
+    const form = loanForm(link.program, type, false);
+    if (link.inDevice() || form.same(loanUnion) || form.same(loanWide) || form.same(loanView)) {
+        return false;
+    }
+    if (readsLoans(link, type) || changesLoans(link, type)) {
+        // The record names its own loans in the same type.
+        return false;
+    }
+    return source.same(type) ? !form.whole : form.same(loanMaybe) && armOf(link, type, source) !== null;
+}
+
+function armOf(link: Link, type: TypeId, source: TypeId): TypeId | null {
+    const arm = onlyArm(link.program, type);
+    return arm !== null && (absence(link.program, source) || source.same(arm)) ? arm : null;
+}
+
+// The fields of the path up to the first element, payload or other step that Mojo follows by itself.
+function fieldsOf(frame: mut<Frame>, location: Location, root: TypeId, home: ExpressionId): ExpressionId {
+    let type = root;
+    let place = home;
+    for (let i: uint32 = 0; i < rowCount(location.path); i += 1) {
+        const step = rowAt(location.path, i);
+        if (!is<FieldPath>(step) || frame.unfinished(place, step.index) !== null) {
+            return place;
+        }
+        const field = projectField(frame, type, step.index, place);
+        if (!is<Member>(frame.link.tree.expressions.at(field))) {
+            return place;
+        }
+        place = field;
+        type = step.type;
+    }
+    return place;
+}
+
+function samePlace(tree: Tree, left: ExpressionId, right: ExpressionId): boolean {
+    const a = tree.expressions.at(left);
+    const b = tree.expressions.at(right);
+    if (is<Member>(a)) {
+        return is<Member>(b) && a.name === b.name && samePlace(tree, a.value, b.value);
+    }
+    if (is<Reference>(a)) {
+        return is<Reference>(b) && a.binding.same(b.binding);
+    }
+    return is<Receiver>(a) && is<Receiver>(b);
+}
+
+// self.rows. Null for a place without a name of its own.
+function placeName(link: mut<Link>, value: ExpressionId): Id<Type> | null {
+    const kept = link.tree.keptIn(value);
+    const row = link.tree.expressions.at(kept ?? value);
+    if (is<Receiver>(row)) {
+        return link.plain(intrinsicReceiver);
+    }
+    if (is<Reference>(row)) {
+        return link.plain(row.binding);
+    }
+    if (!is<Member>(row)) {
+        return null;
+    }
+    const name = row.name;
+    const holder = link.tree.keptIn(row.value);
+    if (holder !== null) {
+        // The local is not the value itself but a Keep around it.
+        return placeName(link, holder);
+    }
+    const owner = placeName(link, row.value);
+    return owner === null ? null : link.plain(new Associated(owner, name));
+}
+
+// Whether the value is the only place of the origin, so that a plain loan has it already.
+function exact(tree: Tree, origin: Id<Type>, value: ExpressionId): boolean {
+    const name = tree.types.at(origin).name;
+    return is<OriginOfPlaces>(name) && name.places.count === 1 && named(tree, tree.types.item(name.places, 0), value);
+}
+
+function named(tree: Tree, place: Id<Type>, value: ExpressionId): boolean {
+    const name = tree.types.at(place).name;
+    const row = tree.expressions.at(value);
+    if (is<Associated>(name)) {
+        return is<Member>(row) && row.name === name.name && named(tree, name.owner, row.value);
+    }
+    if (is<Id<Binding>>(name)) {
+        return is<Reference>(row) && row.binding.same(name);
+    }
+    return is<Receiver>(row);
+}
+
+// Shared proves that the owners keep the place. The loan gets their origin.
+export function grant(link: mut<Link>, origin: Id<Type>, value: ExpressionId, held: Held): ExpressionId {
+    if (held.same(heldSpan)) {
+        const span = holding(link, value, heldSpan);
+        const text = applied(link, runtimeWithintext, origin, span);
+        return link.tree.asSpan(text);
+    }
+    if ((!held.same(heldRead) && !held.same(heldChange)) || exact(link.tree, origin, value)) {
+        return holding(link, value, held);
+    }
+    return applied(link, held.same(heldChange) ? runtimeWithinmut : runtimeWithin, origin, value);
+}
+
+// The loan that all branches give.
+export class JoinedLoan implements ImplicitlyCopyable {
+    readonly type: TypeId;
+    readonly mode: PassingMode;
+    readonly origin: Id<Type>;
+
+    constructor(type: TypeId, mode: PassingMode, origin: Id<Type>) {
+        this.type = type;
+        this.mode = mode;
+        this.origin = origin;
+    }
+}
+
+// The loan of one branch. Mojo makes the optional from its arm or from `None` by itself.
+export function granted(link: mut<Link>, joined: JoinedLoan, source: TypeId, value: ExpressionId): ExpressionId {
+    if (absence(link.program, source)) {
+        return link.tree.addExpression(absent);
+    }
+    const arm = armOf(link, joined.type, source);
+    const held = heldAs(link, arm === null ? joined.type : arm, joined.mode);
+    return grant(link, joined.origin, value, held);
+}
+
+// A frame and a captured record with loans keep the erased origins.
+export function capturedOrigins(reading: Reading, frame: mut<Frame>, node: FunctionValue<Use>): CapturedOrigins {
+    const none = new CapturedOrigins(null, null);
+    const target = node.functionId;
+    if (!is<Id<ClosureKey>>(target) || frame.link.inDevice() || reading.body.canSuspend) {
+        return none;
+    }
+    let reads = new Owners(readPassing);
+    let changes = new Owners(mutablePassing);
+    for (let i: uint32 = 0; i < rowCount(node.captures); i += 1) {
+        const slot = captureSlot(frame.link, target, i);
+        const held = heldAs(frame.link, slot.type, slot.content);
+        if (readsLoans(frame.link, slot.type) || changesLoans(frame.link, slot.type)) {
+            return none;
+        }
+        if (held.same(heldValue)) {
+            if (!slot.content.owned() && !scalar(reading.program.types.kind(slot.type))) {
+                return none;
+            }
+            continue;
+        }
+        const capture = rowAt(node.captures, i);
+        if (held.same(heldChange)) {
+            changes.add(reading, frame, capture);
+        } else {
+            reads.add(reading, frame, capture);
+        }
+    }
+    // An arrow without a loan can share its type with one that has a loan.
+    const read = lends(frame.link, target, false) ? reads.origin(frame.link) : frame.link.plain(intrinsicStaticOrigin);
+    const change = lends(frame.link, target, true) ? changes.origin(frame.link) : null;
+    if (read === null || (lends(frame.link, target, true) && change === null)) {
+        return none;
+    }
+    return new CapturedOrigins(read, change);
+}
+
+// The suppliers of the loan that a call gives, from the origins of its signature.
+export function calledOrigin(
+    reading: Reading,
+    frame: mut<Frame>,
+    call: Call<Use, Invocation>,
+    mode: PassingMode,
+    held: Held,
+): Id<Type> | null {
+    const signature = call.target.signature;
+    if (frame.link.inDevice() || !is<CallSignature>(signature) || held.same(heldValue)) {
+        return null;
+    }
+    if (mode.mutable() || readsLoans(frame.link, signature.result) || changesLoans(frame.link, signature.result)) {
+        // Mojo refuses a second element of the same list for change in one call.
+        return null;
+    }
+    const origins = reading.program.types.binding(signature.origins);
+    const receiver: borrow<Use | null> = call.receiver;
+    let owners = new Owners(mode);
+    for (let i: uint32 = 0; i < origins.count(); i += 1) {
+        const position = origins.at(i).parameter;
+        if (position !== null) {
+            owners.add(reading, frame, rowAt(call.inputs, position));
+        } else if (receiver !== null) {
+            owners.add(reading, frame, receiver);
+        } else {
+            return null;
+        }
+    }
+    return owners.origin(frame.link);
+}

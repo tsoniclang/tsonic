@@ -8,17 +8,22 @@ function storage(name, text) {
         const shapes = {
             text: /^    var (\w+): Keep\[Optional\[String\]\]$/gm,
             position: /^    var (\w+): Keep\[Optional\[Position\]\]$/gm,
-            shared: /^    var (\w+): KeepMaybe\[Arc_[a-f0-9]+\]$/gm,
+            shared: /^    var (\w+): KeepMaybe\[(\w+)\]$/gm,
             list: /^    var (\w+): KeepMaybe\[List\[Token\]\]$/gm,
         };
-        const frame = text.match(/^struct read_frame\(Suspended\):\n(?:[ \t].*\n|\n)+/m)?.[0];
+        const frame = text.match(/^struct ReadFrame\((Suspended|Stepped)\):\n(?:[ \t].*\n|\n)+/m);
+        assert.equal(frame?.[1], name.endsWith("-yield") ? "Stepped" : "Suspended", name);
         assert.ok(frame, name);
-        const slots = [...frame.matchAll(shapes[type])];
+        const slots = [...frame[0].matchAll(shapes[type])];
         assert.equal(slots.length, 1, name);
+        if (type === "shared") {
+            const arc = text.match(/\b(ArcToken(?:_\d+)?)(?: as (\w+))?\b/);
+            assert.ok(arc, name);
+            assert.equal(slots[0][2], arc[2] ?? arc[1], name);
+        }
         const slot = "self." + slots[0][1];
-        const moves = type === "shared" || type === "list";
-        assert.equal(frame.split("takeoption(" + slot + ".take())").length - 1, moves ? 1 : 0, name);
-        assert.equal(frame.split(slot + ".at().value(").length - 1, moves ? 0 : 1, name);
+        assert.equal(frame[0].split("takeoption(" + slot + ".take())").length - 1, 1, name);
+        assert.equal(frame[0].split(slot + ".at().value(").length - 1, 0, name);
     }
     if (name.startsWith("ownership/transfers/spare-text:")) {
         const copy = /\bvar\s+\w+\s*:\s*String\s*=\s*self\.source\.copy\(\)/;

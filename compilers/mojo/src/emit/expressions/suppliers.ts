@@ -1,0 +1,167 @@
+import type { Id } from "@base/identity/id";
+import type { IdList } from "@base/identity/list";
+import { zeros } from "@base/identity/uint32-vector";
+import type { Call } from "@core/bodies/expressions";
+import type { InstanceKey } from "@core/storage/key";
+import { CallSignature } from "@core/storage/signature";
+import { type borrow, type ImplicitlyCopyable, is, move, type mut, type uint32 } from "@platform/core";
+import { appendRow, createList, type List, rowAt, rowCount } from "@platform/list";
+import type { Invocation, Target } from "@program/targets/control/bodies";
+import type { Use } from "@program/targets/control/events";
+import { type PassingMode, readPassing, type TypeId } from "@types/rows/type-rows";
+import { loanForm, loanMaybe } from "../../layout/loan.js";
+import { absence } from "../../layout/union.js";
+import type { Expression } from "../../tree/expression.js";
+import { intrinsicRebind, intrinsicRebindVar } from "../../tree/intrinsic.js";
+import type { Type } from "../../tree/type.js";
+import { type ExpressionId, typeValue } from "../frame/expression.js";
+import type { Frame } from "../frame/frame.js";
+import { heldSpan, rebound } from "../frame/held.js";
+import type { Reading } from "../frame/source.js";
+import { infersOrigins } from "../types/carried.js";
+import { openInput, outsideContent, outsideType, readFrom, readsLoans, spanArm } from "../types/typing.js";
+import { declaredOwner } from "./calls.js";
+import { grant, Owners } from "./origins.js";
+import { deliveredType } from "./places.js";
+
+// An input of a constructor call that gives the object a loan.
+class Supplier implements ImplicitlyCopyable {
+    readonly input: uint32;
+    readonly type: TypeId;
+    readonly mode: PassingMode;
+    // The loans inside the value of the input go into the object, and not a loan of the value.
+    readonly carried: boolean;
+
+    constructor(input: uint32, type: TypeId, mode: PassingMode, carried: boolean) {
+        this.input = input;
+        this.type = type;
+        this.mode = mode;
+        this.carried = carried;
+    }
+}
+
+// One row for each input, also if it gives several loans.
+function suppliersOf(reading: Reading, call: Call<Use, Invocation>, signature: CallSignature): List<Supplier> {
+    const origins = reading.program.types.binding(signature.origins);
+    const offset: uint32 = signature.receiver ? 1 : 0;
+    let seen = zeros(rowCount(call.inputs));
+    let result = createList<Supplier>();
+    for (let i: uint32 = 0; i < origins.count(); i += 1) {
+        const row = origins.at(i);
+        const position = row.parameter;
+        if (position === null || (!row.carried && row.fieldCount() === 0) || seen.at(position) !== 0) {
+            continue;
+        }
+        seen.replace(position, 1);
+        const input = reading.program.input(reading.program.at(signature.inputs, position + offset));
+        appendRow(result, new Supplier(position, input.type, input.content, row.carried));
+    }
+    return move(result);
+}
+
+function givesRead(frame: Frame, supplier: Supplier): boolean {
+    return supplier.carried ? readsLoans(frame.link, supplier.type) : supplier.mode.read();
+}
+
+function optionalLoan(frame: Frame, supplier: Supplier): boolean {
+    return !supplier.carried && loanForm(frame.link.program, supplier.type, supplier.mode.mutable()).same(loanMaybe);
+}
+
+// Mojo infers one origin from one input. It infers nothing from an arm or from `None`, and it joins no origins.
+function inferred(
+    reading: Reading,
+    frame: Frame,
+    call: Call<Use, Invocation>,
+    rows: List<Supplier>,
+    built: TypeId,
+): boolean {
+    let reads: uint32 = 0;
+    for (let i: uint32 = 0; i < rowCount(rows); i += 1) {
+        const supplier = rowAt(rows, i);
+        const given = deliveredType(reading, rowAt(call.inputs, supplier.input));
+        if (optionalLoan(frame, supplier) && !given.same(supplier.type)) {
+            return false;
+        }
+        if (supplier.carried && frame.link.layout.erasesChanges(built)) {
+            return false;
+        }
+        if (givesRead(frame, supplier)) {
+            reads += 1;
+        }
+    }
+    return reads < 2;
+}
+
+function joinedReads(
+    reading: Reading,
+    frame: mut<Frame>,
+    call: Call<Use, Invocation>,
+    rows: List<Supplier>,
+): Id<Type> | null {
+    let owners = new Owners(readPassing);
+    for (let i: uint32 = 0; i < rowCount(rows); i += 1) {
+        const supplier = rowAt(rows, i);
+        const input = rowAt(call.inputs, supplier.input);
+        if (!givesRead(frame, supplier) || absence(reading.program, deliveredType(reading, input))) {
+            continue;
+        }
+        if (supplier.carried) {
+            owners.carried(reading, frame, input);
+        } else {
+            owners.add(reading, frame, input);
+        }
+    }
+    return owners.origin(frame.link);
+}
+
+// The argument with the origin of the object, where Mojo does not convert it by itself.
+function supplied(frame: mut<Frame>, supplier: Supplier, origin: Id<Type> | null, value: ExpressionId): ExpressionId {
+    if (!supplier.carried && supplier.mode.read() && spanArm(frame.link, supplier.type)) {
+        return origin === null ? value : grant(frame.link, origin, value, heldSpan);
+    }
+    if (!supplier.carried && !optionalLoan(frame, supplier)) {
+        return value;
+    }
+    const closed = outsideContent(frame.link, supplier.type, supplier.mode);
+    const form = readFrom(frame.link, closed, origin, null);
+    return rebound(frame.link, supplier.mode.owned() ? intrinsicRebindVar : intrinsicRebind, form, value);
+}
+
+// Reader[origin_of(rows, names), MutUnsafeAnyOrigin]. Null if Mojo infers the origins of the object.
+export function suppliedObject(
+    reading: Reading,
+    frame: mut<Frame>,
+    call: Call<Use, Invocation>,
+    values: mut<IdList<Expression>>,
+): ExpressionId | null {
+    const target: borrow<Target> = call.target.target;
+    const signature = call.target.signature;
+    if (!is<Id<InstanceKey>>(target) || !is<CallSignature>(signature) || frame.link.inDevice()) {
+        return null;
+    }
+    const built = frame.link.names.constructors.type(target);
+    if (built === null || !infersOrigins(frame.link, target)) {
+        return null;
+    }
+    const rows = suppliersOf(reading, call, signature);
+    if (inferred(reading, frame, call, rows, built)) {
+        return null;
+    }
+    const origin = joinedReads(reading, frame, call, rows);
+    const offset: uint32 = call.receiver === null ? 0 : 1;
+    for (let i: uint32 = 0; i < rowCount(rows); i += 1) {
+        const supplier = rowAt(rows, i);
+        const position = supplier.input + offset;
+        const given = values.at(position);
+        const value = supplied(frame, supplier, origin, given);
+        values.replace(position, value);
+    }
+    const source = declaredOwner(frame, call);
+    const closed = outsideType(frame.link, source, built);
+    if (origin === null) {
+        return typeValue(frame.link.tree, closed);
+    }
+    const named = readFrom(frame.link, closed, origin, null);
+    const type = openInput(frame.link, named);
+    return typeValue(frame.link.tree, type);
+}

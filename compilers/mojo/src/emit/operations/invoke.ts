@@ -1,3 +1,4 @@
+import type { Block } from "../../tree/block.js";
 import { viewCall } from "../values/view.js";
 import { Id } from "@base/identity/id";
 import { IdList } from "@base/identity/list";
@@ -30,7 +31,7 @@ import {
     SliceAction,
     Storage,
 } from "@core/operations/machine";
-import type { ExternalId, ExternalKey, InstanceKey } from "@core/storage/key";
+import { type ExternalId, type ExternalKey, type InstanceKey, ClosureKey } from "@core/storage/key";
 import { Error, is } from "@platform/core";
 import type { borrow, mut, uint32, ImplicitlyCopyable } from "@platform/core";
 import { rowCount } from "@platform/list";
@@ -51,13 +52,12 @@ import { member, reference, truth, invoke0, invoke, binary, method0, load } from
 import type { ExpressionId } from "../frame/expression.js";
 import { RemovedRange } from "../frame/frame.js";
 import type { Frame } from "../frame/frame.js";
-import { holding, heldChange } from "../frame/held.js";
 import type { Reading } from "../frame/source.js";
 import { partCall, part, plainCall, size, pop, append, removeContents, inputType, listCall } from "./list.js";
 import { exchange, interiorName, construct, storage, scalar } from "./machine.js";
 import { wordCall } from "./word.js";
 import { callResult } from "../statements/exits.js";
-import { captureName } from "../types/environment.js";
+import { captureName, capturedArgument } from "../types/environment.js";
 import { valueType } from "../types/typing.js";
 import { armOut } from "../values/arm.js";
 import { absence } from "../../layout/union.js";
@@ -241,7 +241,7 @@ export function writeTarget(
 ): ExpressionId | null {
     const invocation: borrow<Invocation> = call.target;
     const chosen: borrow<Target> = invocation.target;
-    let result: ExpressionId | null = null;
+    let result: ExpressionId | Block | null = null;
     if (is<MachineTarget>(chosen)) {
         result = machineCall(frame, call, values, chosen, prepared.site);
     } else if (is<Device>(invocation.domain)) {
@@ -260,8 +260,8 @@ export function writeTarget(
             }
         }
         const captured = prepared.direct ? prepared.callee : null;
-        if (captured !== null) {
-            args.append(holding(frame.link, captured, heldChange));
+        if (captured !== null && is<Id<ClosureKey>>(chosen)) {
+            args.append(capturedArgument(frame.link, chosen, captured));
         }
         const slot = is<DispatchSlot>(chosen);
         if (slot && receiver !== null) {
@@ -305,7 +305,7 @@ export function machineList(
     call: Call<Use, Invocation>,
     values: IdList<Expression>,
     row: ListAction,
-): ExpressionId | null {
+): ExpressionId | Block | null {
     const action = row.action;
     if (is<Resize>(action)) {
         return changeLength(frame, call, values, action);
@@ -358,7 +358,7 @@ function changeLength(
     call: Call<Use, Invocation>,
     values: IdList<Expression>,
     action: Resize,
-): ExpressionId | null {
+): ExpressionId | Block | null {
     const type = inputType(frame, call, 0);
     const element = frame.link.program.types.argument(type, 0);
     const plain = !frame.link.layout.releasing.has(element);
@@ -376,9 +376,14 @@ function changeLength(
     let body = new IdList<Statement>();
     body.append(frame.link.tree.addStatement(new Evaluate(push, true)));
     const block = frame.link.tree.block(body);
+    frame.begin();
     frame.statement(new While(grow, block));
     const rest = runtimeCall2(frame.link, runtimeDetachafter, list, desired);
-    return removeContents(frame, call, rest);
+    const end = removeContents(frame, call, rest);
+    if (end !== null) {
+        frame.statement(new Evaluate(end, true));
+    }
+    return frame.end();
 }
 
 // The shared row already selected the closed clone and its executor effect.
@@ -413,7 +418,7 @@ export function machineCall(
     values: IdList<Expression>,
     target: MachineTarget,
     site: SourceSite,
-): ExpressionId | null {
+): ExpressionId | Block | null {
     const call: borrow<Invocation> = node.target;
     const row = target.operation;
     if (is<Atomic>(row)) {
@@ -421,7 +426,7 @@ export function machineCall(
     }
     if (is<Storage>(row) || is<Interior>(row)) {
         if (is<Storage>(row) && row.action.same(storageAllocate)) {
-            return construct(frame, call, values, target);
+            return construct(frame, node, values, target);
         }
         if (is<Storage>(row)) {
             const action = storage(frame, target, values, row, site);
@@ -437,7 +442,7 @@ export function machineCall(
             return action;
         }
         if (row.action.same(interiorEnclose)) {
-            return construct(frame, call, values, target);
+            return construct(frame, node, values, target);
         }
         if (row.action.same(interiorOpen)) {
             const cell = values.at(0);

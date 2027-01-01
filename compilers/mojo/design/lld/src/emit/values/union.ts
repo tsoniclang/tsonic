@@ -1,3 +1,8 @@
+/** [lld] A bare absent argument supplies a typed empty optional with no reference. A present one retains the injected origin. */
+/** [lld] Name the source of an arm conversion once. Project common origins in target declaration order for all branches. A scalar or absent injection carries no loan. */
+/** [lld] Supply text bytes at the selected read origin before a constructor widens the arm. Do not request the address of a String from its span. */
+/** [lld] Keep the union identity at every membership test, including a numeric test of a typed owner. Ask the family for its tag. */
+/** [lld] Resolve an abstract pointer field of self to its declared read pointer before the enclosing optional or union constructor. Use the original pointer and its selected lifetime, with no cast or copy of the payload. */
 /** [lld]
  * Owns: Native tags and selected conversions.
  * Excludes: Inferring membership by testing source names.
@@ -13,7 +18,7 @@ import type { Use } from "@program/targets/control/events";
 import type { TypeId } from "@types/rows/type-rows";
 import type { Link } from "../frame/link.js";
 
-/** [lld] Compare the actual closed arm against the supplied identities. Equal cardinality does not prove membership. For a singleton evaluate the input for effects and give the constant membership result. A nullable sum checks presence against the requested alternatives. A tagged sum uses the native tag. For a Read of a binding narrowed by a preceding test, inspect the actual binding's representation. A field-based read view stores the original tag. Only the owner of a native Variant uses payload.isa. */
+/** [lld] Compare the actual closed arm against the supplied identities. Equal cardinality does not prove membership. For a singleton evaluate the input for effects and give the constant membership result. A nullable sum checks presence against the requested alternatives. A tagged sum uses the native tag. For a Read of a binding narrowed by a preceding test, inspect the actual binding's representation. Test a borrowed Variant with the selector of its declared loan, and an owned Variant with the selector of its stored value. */
 export function test(
     reading: Reading,
     frame: mut<Frame>,
@@ -35,7 +40,7 @@ export function widen(
     design();
 }
 
-/** [lld] At a typed boundary read the actual expression type and the selected formal or element type. For different function types or different interface types use convertView once on the delivered descriptor. When they differ and the destination is a sum, use the same native repacking as an explicit widening. Apply the selected destination mode. Lend an address-bearing arm from the evaluated place directly. A subscript or dereference remains a place even though Mojo cannot track a destructive move there. No stack copy may become a loan backing. The same rule applies at a cast, declaration, call and return. No overload or arm selection by names. For two field-based sums materialize a computed source read once and use readFields. A sum is never the tag of one of its arms. When a field sum narrows to one optional arm, forward the selected optional field itself, including absence. Never pass a field read to the runtime packed union helper. For a computed read view passed between field sums or narrowed to one optional field, give the source its selected read type at the normal input boundary before forwarding any optional fields. A pointer conversion inside nested Optional is not a permitted implicit conversion. No additional owner or copy is created. */
+/** [lld] At a typed boundary read the actual expression type and the selected formal or element type. For different function types or different interface types use convertView once on the delivered descriptor. When they differ and the destination is a sum, use the same native repacking as an explicit widening. Apply the selected destination mode. Lend an address-bearing arm from the evaluated place directly. A subscript or dereference remains a place even though Mojo cannot track a destructive move there. No stack copy may become a loan backing. The same rule applies at a cast, declaration, call and return. No overload or arm selection by names. Bind a computed view once with its declared origins before testing the alternatives. Select only a common arm with isa and its typed subscript. Narrow to one optional by testing for its present arm and constructing either that loan or an empty optional. Resolve an arm origin before implicit construction of the Variant. */
 export function typedInput(
     frame: mut<Frame>,
     source: TypeId,
@@ -48,5 +53,16 @@ export function typedInput(
 
 /** [lld] Whether a union with `null` has a value. An Optional is compared with None and a choice tests its absent alternative. `read` tells the read of an owned union from its owner. */
 export function presentTest(link: mut<Link>, type: TypeId, value: ExpressionId, read: boolean): ExpressionId {
+    design();
+}
+
+/** [lld] Bind the original read once if needed. Visit only alternatives of the supplied intermediate type common to source and target. When there is no narrowing the intermediate is the source. */
+export function convertRead(
+    frame: mut<Frame>,
+    source: TypeId,
+    through: TypeId,
+    target: TypeId,
+    value: ExpressionId,
+): ExpressionId {
     design();
 }

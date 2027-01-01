@@ -1,4 +1,4 @@
-import { UnionAliases } from "./union-aliases.js";
+import { AliasUses } from "./alias-uses.js";
 import { TypeKeys } from "./identities.js";
 import type { HiddenStorage, NativeSlots } from "../../source/facts.js";
 import { BitIndex } from "../../base/identity/bit-index.js";
@@ -92,7 +92,7 @@ import { Scalar } from "../domains/value.js";
 import { QuotedArguments } from "./quotations.js";
 
 export class Types {
-    unionAliases: UnionAliases;
+    aliasUses: AliasUses;
     bounds: TypeBounds;
     layouts: OriginLayouts;
     // The arrows that calls give to `ast` parameters.
@@ -137,7 +137,7 @@ export class Types {
     private recordTypes: PairIndex;
 
     constructor() {
-        this.unionAliases = new UnionAliases();
+        this.aliasUses = new AliasUses();
         this.bounds = new TypeBounds();
         this.layouts = new OriginLayouts();
         this.quoted = new QuotedArguments();

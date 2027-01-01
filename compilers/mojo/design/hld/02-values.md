@@ -11,12 +11,24 @@ How each closed type is represented in Mojo. `layout` decides it once for the wh
     var items: Array[Row, 2] = [first^, second^]
     var next = same if done else same + 1
 
-Each array element with an existing temporary stays there until construction. If evaluating a later element fails, cleanup sees the same live owner. An element that still needs evaluation gets its own storage at its evaluation point. A scalar conditional with one assignment per arm and no intervening work can use the native conditional expression, which evaluates only the chosen arm.
+Each array element with an existing temporary stays there until construction. If evaluating a later element fails, cleanup sees the same live owner. An element that still needs evaluation gets its own storage at its evaluation point. A scalar or owned text conditional with just the result assignment in each arm and no suspension uses a native conditional expression. Mojo evaluates only the chosen arm. Keep preparations, deliveries and cleanup inside their own branches when either arm needs statements. A read of text joins the borrowed bytes.
+
+    var production: String = "Interface" if required else "Class" if named else "Parameters"
 
 ## Taking ownership from a read
 
     var message: Optional[String] = String(reason)
     var selected = local.copy() if local is not None else other^
+
+A read-only loan of concrete text uses `StringSpan[o]` on the host.
+The same descriptor carries the bytes through an input, local, field,
+optional, tagged alternative, capture or result. An element borrowed
+from a list or map and a borrowed map key refer to the bytes of the
+stored String. A selected copy, clone or transfer to owned storage
+produces the String once, at its observation. A mutable loan needs
+the original object. A type parameter, device operation or native
+interface keeps its declared representation. When such a consumer
+requires the original String, retain its address at the supplier.
 
 A named compile-time text becomes a native String at an owned read. Copying the compile-time descriptor alone leaves the wrong type. A coalescing expression whose result remains optional gives the selected container to its destination. Copy it when the source remains live and the result owns its value. A loan stays a loan, and a transfer remains a single transfer. A newly computed owned optional with no other home can move intact to an optional destination even if its content has no release plan.
 
@@ -44,11 +56,11 @@ A named compile-time text becomes a native String at an owned read. Copying the 
 | --- | --- | --- |
 | Int8, Int16, Int32, Int64, UInt8, UInt16, UInt32, UInt64, Float16, BFloat16, Float32, Float64 | Mojo scalar of that exact name | the same |
 | `boolean` | `Bool` | the same |
-| `string` | Mojo `String` (§7) | `String` |
+| `string` | Mojo `String` for storage, `StringSpan` for a proven read (§7) | `String` |
 | class, also with `@reference`; record | a struct in place | the same |
 | `T[N]` | `Array[T, N]` in place | the same |
 | `T[]` | `List[T]` | the same |
-| `Slice<T>` | `Span[T, wildcard]` | `Span[T, origin]` |
+| `Slice<T>` | `Span[T, origin]` | `Span[T, origin]` |
 | `T \| null` | `Optional` of the stored arm, including its box if required | the same |
 | tagged scalar unions | a struct with a single typed `Variant` payload | the same |
 | other host unions | tag and one typed optional per payload | tagged structure |
@@ -71,7 +83,7 @@ Discriminate by the fields, declarations, values and entry points. A StaticValue
 ## 3. Classes and records
 
 - **Fields** have the written order in a class. In a record they have the order of `RecordLayout`, which is sorted by name. In the generated struct, `layout/class` prefixes `field_` to `copy`, `release`, `Error`, to names starting with `__` and to names starting with `field_` itself. Thus `copy` and `field_copy` remain distinct from each other and from Mojo’s generated method. Use that spelling also for construction, reads, writes, device fields and release. Preserve the names of native provider fields and source metadata.
-- **Trait members.** Mojo 1.3.0 supplies only `copy` as a plain method on Copyable, ImplicitlyCopyable and TrivialRegisterPassable. Movable and Deinitable add no plain methods. Planned adds `release` and the type `Error`. Device mirrors use the same field rule. Other wrappers have their own fields. Stepped and Suspended reserve `step`, Suspended also `drop`. Callback wrappers have `invoke` and `end`, kernels `submit`, and combiners `call` and the type `T`. None of those methods takes a source field name.
+- **Trait members.** Mojo 1.3.0 supplies only `copy` as a plain method on Copyable, ImplicitlyCopyable and TrivialRegisterPassable. Movable and Deinitable add no plain methods. Planned and Failing add `release`. Device mirrors use the same field rule. Other wrappers have their own fields. Stepped and Suspended reserve `step`, Suspended also `drop`. Callback wrappers have `invoke` and `end`, kernels `submit`, and combiners `call` and the type `T`. None of those methods takes a source field name.
 - **A record** is a struct like a class. One closed record type has one struct, whatever modules use it, and it stands in `tsonic_types.mojo`. Two records of the same type are therefore the same type in Mojo. The structs of a class and of a record have no functions of the program except constructors: a method is a function of its module, whose first input is the object.
 - **An object of a `@reference` class** is in place too: it has one owner, a move carries it to the new place, and two loans refer to the same object if their addresses are equal. While a loan exists the object cannot move.
 - **A class without fields** has no payload. A distinct allocation or a reference owner supplies identity where the source requires it. Do not compare addresses of empty values to recover identity.
@@ -87,7 +99,7 @@ row.output.write(piece)
 
 - **Several constructors.** Each is an instance with its own number. Mojo chooses an `__init__` by the types and the names of its inputs, and two of ours can have equal inputs in Mojo: two enums, or a loan and a copy of a number. So the first one is `__init__(out self, …)`, and every further one gets a first input that only names it: `__init__(out self, which: Which[1], …)`, called as `Point(Which[1](), …)`. `Which` has no fields and costs nothing. A constant has the values of all fields and not the inputs of a constructor. So a class with constructors that has constants gets one more, `__init__(out self, which: Which[n], var x: …, var y: …)`, which takes every field. A construction field by field, such as the one in `clone`, calls it too: `Owner(Which[1](), …)`. Use positions for this explicit initializer because local parameter names may differ from field names. If the order differs, save the inputs in source order before arranging them by field position. Without the first input Mojo would look for a written constructor with these names. Two methods or static functions with one name are functions of the module with a number in their name, like every other pair of functions.
 
-- **A struct with loans** has parameters for their origins ([part 3](03-loans-and-releases.md#2-the-forms-of-a-loan)). A function of the program gets such an object with the wildcards. So a constructor names them too, `def __init__(out self: View_1[Read], …)`, and a hook that `release` calls gets the object through a pointer to this type.
+- **A struct with loans** names the stored origins ([part 3](03-loans-and-releases.md#2-the-forms-of-a-loan)). Its constructor takes the corresponding references, such as `ref[Self.origin_r] message: Message`. Each call supplies its actual owner. A release hook receives the receiver with those same origins.
 
 **Recursive layout.** Use inline edges from `Selection.facts.contents`. Break remaining physical cycles with an owned block, e.g. `Optional[Box[Node]]`. Preserve the same arm through widening. Read the optional payload, constant arm and binding path terminal from that same view.
 
@@ -116,7 +128,7 @@ For like word layouts copy only the occupied representation, through equal-lengt
 
 Use a native Variant where copying is sufficient and each alternative has a distinct representation. Wrap coincident native alternatives by nominal type. Select only the active arm by its checked correspondence. Host payloads requiring moves or explicit cleanup use [typed fields](02a-alternatives.md). A device value always follows [part 9](09-kernels.md).
 
-- **The tag** is zero for absence. Other arms use one plus the type index throughout the program. `A | B` and `A | B | null` have separate generated structs with the same tags for `A` and `B`. Read the unique payload, resolved constant arm and conversion correspondence from shared structure. Do not identify the payload by position.
+- The tag of an arm is zero for absence, otherwise one plus the closed type index of the corresponding arm in the union's REPRESENTATIVE. A union that shares its definition with no other is its own representative. Read the unique payload, resolved constant arm and conversion correspondence from shared structure. Do not identify the payload by position.
 - **From a value that is only `null`** a union needs nothing. What gave it, such as a call of a function whose result is `null`, still runs: it is a statement of its own at its place, and the union is `None` or `noarm`.
 - A union of only numbers and truth values has the trait `ImplicitlyCopyable`, because its bits are the whole value.
 - **A test** is `x is not None` or a comparison of the tag. A test with several arms, such as `has<{ name: string }>(x)`, compares the tag with each of them. Combine the equalities with `or`. For example, Mojo 1.3.0 at `-O3` on Linux x86-64 compiles the three `UInt32` tests for 4, 5 and 6 to a single unsigned range check, `tag - 4 < 3`.
@@ -165,7 +177,7 @@ Choose `Array[T, N]` in place for every closed fixed extent, including zero. Onl
 
 ## 6. Lists and slices
 
-A slice is always a loan in the checked program. The emitter gets its type from the form of that loan. A flat list is `List[T]` of Mojo and a slice is a `Span[T, wildcard]`: a pointer and a count. A list of planned owners is the same `List`, and its release goes through the runtime, because Mojo must not free its elements.
+A slice is always a loan in the checked program. The emitter gets its type from the form of that loan. A flat list is `List[T]` of Mojo and a slice is a `Span[T, origin]`: a pointer and a count. A list of planned owners is the same `List`, and its release goes through the runtime, because Mojo must not free its elements.
 
 [Part 10 §2](10-machine.md#2-actions) specifies the full action set. For Len convert the native length once to UInt32. Push and Insert use checked addition and the native append or insert. An insertion checks its position with `splitcheck` at the bounds point of the call. This stands behind the inputs and before the handoff, so a failure still finds the item with its owner. The native insertion after it cannot fail and stands in no `try`. Append from a slice reserves for the slice and later single elements. AppendOwned uses consuming List.extend for a list and initialized moves for an array. Materialize each literal with its declared element type before moving it into a conditional cell. In `[a,...b,c]` construct the prefix and handle each spread at its own cut.
 
@@ -208,6 +220,15 @@ For `xs=[...xs,...xs.slice(1)]` read the old suffix into independent storage or 
 
 Use Mojo String and compare UTF-8 bytes for equality and scalar order. Iterate by scalar as in [part 4](04-functions.md#9-loops-over-values). ScalarUnit belongs to part 10. Package text operations are ordinary calls.
 
+A synchronous read of text can use the UTF-8 bytes of the caller's text
+through `StringSpan`. A literal supplies its static bytes. A local or field of
+type `String` lends its bytes for the call. Neither conversion copies the text.
+Keep the view through comparisons, joins and calls with the same input form.
+Construct `String(view)` at the use that requires ownership. A span has no
+address of a `String` to lend. A stored or returned loan therefore keeps the
+original place and origin under [part 3](03-loans-and-releases.md).
+[Part 4](04-functions.md#5-calls-and-results) selects the parameter form.
+
 Use the standard variadic String constructor for a Join. The argument
 order is the order of the source parts. Each argument has one read
 and one conversion. Keep saved operands where shared placement requires
@@ -221,7 +242,10 @@ are not the language contract.
 When a proven append needs one converted suffix, use the same rule.
 Evaluate all possibly overlapping or effectful suffixes before the first
 mutation. For a replacement that reads its own target, preserve the
-ordinary saved value before assigning. A constructor that has already
+ordinary saved value before assigning. In particular, Mojo can construct
+the result of `+` directly in the destination. If either text still reads
+that storage, finish the sum in a local and move the result into place.
+Do not copy the operand or turn a prepend into an append. A constructor that has already
 produced an owned string retains no loan of its parts. No private byte
 allocation, size pass or write through a pointer is needed.
 
@@ -236,7 +260,7 @@ failed later operand, append to self and a field of a receiver.
 
 For `s=s+s` perform the second read at its checked cut. Take `Event.giveTo` for the matching store as supplied. Never infer it from that read.
 
-**Operands that an operation only reads.** A sum of texts, an interpolation and a comparison read their operands. Write the place itself and never a copy of it, also when shared marks the use as a copied value: `s + x` prints `String(s, x)`. Shared gives a use its own saved value when a later operand can change the place.
+**Operands that an operation only reads.** A sum of texts, an interpolation and a comparison read their operands. Write the place itself and never a copy of it, also when shared marks the use as a copied value. A sum or interpolation of exactly two texts uses native `s + x`. Keep `String(...)` for mixed types and longer sequences. Preserve the checked observation order and a single allocation for the result. Shared gives a use its own saved value when a later operand can change the place.
 
 **Numeric text.** Format interpolation in `number_text`. Use the exact interval of the closed width for the shortest decimal. Preserve sign and negative zero. Never print a half through an already rounded decimal of another format.
 
@@ -258,7 +282,7 @@ A clone hook or made structural body is an ordinary selected call under [part 4 
 
 ## 11. Constants
 
-For a loan leaving its activation, keep one immutable typed owner per selected constant for the process. Keep it in the global table of the Mojo runtime, `std.ffi._get_global`, under a key identifying both the compiled program and the constant. Use a key such as `programkey + "constant_17"` for constant 17. A module alias or maker name cannot identify the value across modules. Compute it once from a 64-bit hash of the ordered Mojo files, including the lengths of paths and text, before inserting the name declaration. Share that key across modules. Publish once and lend a read-only address without an executor. A failed publication is an installation failure. The process owner can hold a value with planned cleanup, even when another arm of its type would need an explicit release. The constant stays live until process exit, and its end in the global table does nothing. `std.ffi._Global` frees the block of the value at exit without the memory the value owns, while another thread may still read the constant. The memory check ignores what `_makeconstant` allocates, and nothing else.
+For a loan leaving its activation, keep one immutable typed owner per selected constant for the process. Keep it in the global table of the Mojo runtime, `std.ffi._get_global`, under a key identifying both the compiled program and the constant. Compute `programkey` once from a 64-bit hash of the ordered Mojo files, including the lengths of paths and text, before inserting the name declaration. A named constant has one accessor in its declaring module. Return a read reference to the published value. Use the accessor, for example `terminal.same(token_less())`, at every read, including imports. Only the accessor names the key. Qualify the declared name by the unique module path (including the package instance) and include the selected type for a class member. A maker is an initializer, never an identity. Unnamed scalar and text literals stand directly wherever a lasting address is unnecessary. For an unnamed escaping value, use a separate key space and its source module, span and selected type. Publish once and lend a read-only address without an executor. A failed publication is an installation failure. The process owner can hold a value with planned cleanup, even when another arm of its type would need an explicit release. The constant stays live until process exit, and its end in the global table does nothing. `std.ffi._Global` frees the block of the value at exit without the memory the value owns, while another thread may still read the constant. The memory check ignores what `_makeconstant` allocates, and nothing else.
 
 Pass the joined key through `get_static_string` in `storage/place.mojo`. Mojo builds a `StaticString` that is joined at compile time on the heap at every use, so each read of the constant would allocate, and the block would never be released.
 
@@ -353,7 +377,7 @@ Do not inspect the following operation to construct an address at the check. A s
 
 ## Values without a copy
 
-A text made of parts reads its parts. Pass each part as it stands, never as `part.copy()`. The same holds for each operand that an operation only reads. A comparison with a union reads it through `ref` and does not copy it. A module constant is lent, and copied only where the program needs an owner.
+A text made of parts reads its parts. Pass each part as it stands, never as `part.copy()`. The same holds for each operand that an operation only reads. A comparison with a union reads it through `ref` and does not copy it. A module constant or a plain field of it can be lent in place at a read formal when shared proves `sourceUnchanged` and no save or end is required. Preserve a copy that gives the program a separate owner.
 
 An owned rest of an object or an array contains only the parts that no other name took. A part without a name is ended when it has something to end, and otherwise left out.
 

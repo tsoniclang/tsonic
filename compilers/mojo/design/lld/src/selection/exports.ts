@@ -1,3 +1,5 @@
+/** [lld] Rules 36, 38, 40 and 78. Only a TypeRow whose demand reason is Type marks a definition and can request its native provider. A more specific use does not consume a later Type row. Supply this single bit set to module selection and storage layout. */
+import { Spelling } from "./spelling.js";
 /** [lld]
  * Owns: Entry selection and stable ordering of reached declarations.
  * Excludes: Selecting additional bodies or building a new demand index.
@@ -21,6 +23,7 @@ export function selectExports(assembly: mut<Assembly>, entries: List<Choice>): S
 }
 
 export class OutputOrder {
+    readonly spelling: Spelling;
     readonly selection: borrow<Selection, selection>;
     readonly constants: Uint32Vector;
     readonly types: Uint32Vector;
@@ -30,7 +33,7 @@ export class OutputOrder {
     readonly origins: List<Origin>;
     readonly providers: Uint32Vector;
 
-    constructor(program: Program, selection: Selection) {
+    constructor(program: Program, selection: Selection, styleNames: boolean) {
         design();
     }
 }

@@ -1,3 +1,4 @@
+/** [lld] Quote type_of as a reserved token in all identifier positions. Styling can produce this token from a source name. */
 import { design } from "../../design.js";
 import { type mut } from "@platform/core";
 import type { Writer } from "./writer.js";

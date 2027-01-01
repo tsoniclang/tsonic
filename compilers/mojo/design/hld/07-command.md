@@ -62,6 +62,8 @@ manifest or task and invokes no platform command.
 
 ## 4. Check and build
 
+Use one Mojo compilation thread for the test harness and the native command build. Independent jobs keep their normal resource limits. For each new Mojo version compare elapsed time, CPU time and peak resident memory on the same complete input and flags before choosing the thread count again.
+
 | Function of `Target` | Here |
 | --- | --- |
 | `name`, `program`, `sourceEnding` | `mojo`, `tsonic-mojo` with its version, `.mojo` |

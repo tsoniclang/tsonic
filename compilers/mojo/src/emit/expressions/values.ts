@@ -1,3 +1,4 @@
+import { leaveEmpty, splitPath } from "../slots/split.js";
 import { Id } from "@base/identity/id";
 import { IdList } from "@base/identity/list";
 import {
@@ -22,13 +23,12 @@ import type { ExpressionRef } from "@core/bodies/structure";
 import type { InstanceKey, ClosureKey } from "@core/storage/key";
 import { Error, is } from "@platform/core";
 import type { borrow, uint32, mut } from "@platform/core";
-import { rowAt, rowCount } from "@platform/list";
 import { Forward } from "@program/targets/control/bodies";
 import type { Submissions, Invocation } from "@program/targets/control/bodies";
-import { MoveValue, SelectOnly, CopyValue, Lend } from "@program/targets/control/events";
-import type { Suspension, Use } from "@program/targets/control/events";
+import { MoveValue, SelectOnly, Lend } from "@program/targets/control/events";
+import type { Location, Suspension, Use } from "@program/targets/control/events";
 import { opDivide, opRemainder, opShiftLeft, opShiftRight, opShiftRightUnsigned } from "@syntax/tokens/operators";
-import { kindUnion, kindString, floating, kindArray, kindList } from "@types/domains/domains";
+import { kindUnion, floating, kindArray, kindList } from "@types/domains/domains";
 import { division } from "../adapters/checks.js";
 import { nativeCallee } from "../adapters/foreign.js";
 import { deviceNumber } from "../adapters/numeric.js";
@@ -37,7 +37,7 @@ import {
     takeOwner,
     deliveredType,
     deliveredRead,
-    readsOriginal,
+    borrowedValue,
     readInput,
     projectField,
     backingOwner,
@@ -52,20 +52,18 @@ import { exposed, heldAs } from "../frame/held.js";
 import type { Reading } from "../frame/source.js";
 import { checkedOperation } from "../statements/exits.js";
 import { fixedLayout } from "../types/fixed.js";
-import { plainFunction, valueOf } from "../types/receiver.js";
+import { plainFunction, functionObject, CapturedOrigins } from "../types/receiver.js";
 import { valueType } from "../types/typing.js";
-import { armOut, copiedArm } from "../values/arm.js";
+import { armOut, copyLoan } from "../values/arm.js";
 import { filled } from "../values/array.js";
 import { settleCaptures } from "../values/captures.js";
-import { constantLoan, kept, inMemory, textPlace, constantOperand } from "../values/constant.js";
+import { constantLoan, declaredPlace, constantOperand } from "../values/constant.js";
 import { typedAs, single, convert, arithmetic } from "../values/number.js";
 import { typedInput, widen } from "../values/union.js";
 import { UnionBase, armPlace, sharedPlace } from "../values/unions.js";
 import { view } from "../values/view.js";
 import { fieldAt } from "../../layout/class.js";
-import { homeKept, homeStatic } from "../../layout/constant.js";
 import { loanForm } from "../../layout/loan.js";
-import { plainType } from "../../layout/shape.js";
 import { absence } from "../../layout/union.js";
 import type { Expression } from "../../tree/expression.js";
 import { absent } from "../../tree/literal.js";
@@ -85,7 +83,7 @@ export function writeLiteral(
         (!use.mode.owned() || (use.save !== null && !reading.body.binding(use.save).mode.owned())) &&
         !loanForm(reading.program, actual, false).whole
     ) {
-        return constantLoan(frame, reading.program, node.constant, actual, !use.literalLoanEscapes);
+        return constantLoan(frame, reading, node.constant, id, !use.literalLoanEscapes);
     }
     const value = constantOperand(frame.link, reading.program, node.constant);
     if (!frame.link.tree.form(value).literal) {
@@ -100,20 +98,7 @@ export function writeRead(frame: mut<Frame>, id: ExpressionRef, node: Read, use:
     if (is<BindingRef>(root)) {
         return frame.local(root);
     }
-    const binding = frame.link.constant(root);
-    const row = frame.link.program.constant(root);
-    const home = frame.link.layout.bits.home(frame.link.program, row.value);
-    if (home.same(homeKept)) {
-        return kept(frame, binding, row.value, row.type);
-    }
-    if (home.same(homeStatic)) {
-        return inMemory(frame.link, binding);
-    }
-    const value = reference(frame.link.tree, binding);
-    if (use !== null && !use.mode.owned() && frame.link.program.types.kind(row.type).same(kindString)) {
-        return textPlace(frame, row.value, row.type, value);
-    }
-    return value;
+    return declaredPlace(frame, root, use !== null && !use.mode.owned());
 }
 
 // The variable of a field whose record has been taken apart.
@@ -133,8 +118,22 @@ export function projected(
     const type = reading.body.expression(node.base.expression).type;
     const part: borrow<Field | SharedField | ArmValue | Element<Use> | ThroughLoan> = node.part;
     if (is<Field>(part)) {
+        let home: ExpressionId | null = null;
+        if (use !== null && is<MoveValue>(use.access)) {
+            const place: borrow<Location | null> = reading.body.expression(use.expression).place;
+            if (place !== null) {
+                home = splitPath(reading, frame, place);
+                if (home === null) {
+                    const field = projectField(frame, type, part.position, base);
+                    home = leaveEmpty(reading, frame, place, field) ?? field;
+                }
+            }
+        }
         const value =
-            ownPart(reading, frame, node.base, part.position) ?? projectField(frame, type, part.position, base);
+            home ??
+            ownPart(reading, frame, node.base, part.position) ??
+            frame.unfinished(base, part.position) ??
+            projectField(frame, type, part.position, base);
         const kind = reading.program.types.kind(type);
         if (kind.same(kindList) || kind.same(kindArray)) {
             return value;
@@ -182,7 +181,7 @@ export function castValue(
     const from = deliveredType(reading, node.value);
     const reads =
         node.value.mode.read() && reading.program.types.kind(from).same(kindUnion) && reading.program.implicit(from);
-    const shows = moves && (reads || deliveredRead(reading, frame, node.value));
+    const shows = moves && (reads || borrowedValue(reading, frame, node.value));
     const leaves = moves && !shows;
     const value = leaves ? takeOwner(reading, frame, node.value, given) : given;
     const expression = reading.body.expression(id);
@@ -208,7 +207,7 @@ export function castValue(
             result = widen(frame, from, expression.type, owned, operand);
             if (shows && reading.program.types.kind(expression.type).same(kindUnion)) {
                 const form = loanForm(reading.program, expression.type, false);
-                result = copiedArm(frame.link, expression.type, form, result);
+                result = copyLoan(frame, expression.type, form, result);
             }
         }
     }
@@ -259,6 +258,7 @@ export function functionValue(
     frame: mut<Frame>,
     id: ExpressionRef,
     values: IdList<Expression>,
+    origins: CapturedOrigins,
 ): ExpressionId {
     const expr = reading.body.expression(id);
     const selection: borrow<Forward | Submissions | null> = expr.kernel;
@@ -289,8 +289,8 @@ export function functionValue(
         if (values.count() === 0) {
             return plainFunction(frame.link, expr.type, number);
         }
-        const object = settleCaptures(frame, target, values);
-        return valueOf(frame.link, expr.type, number, object, null);
+        const object = settleCaptures(frame, target, values, origins);
+        return functionObject(frame.link, expr.type, number, object, origins);
     }
     if (is<Id<InstanceKey>>(target)) {
         const name = frame.link.instance(target);
@@ -300,23 +300,12 @@ export function functionValue(
 }
 
 // Whether the value comes from a call or a choice and nobody else holds it.
-export function computedValue(reading: Reading, use: Use): boolean {
+export function computedValue(reading: Reading, frame: Frame, use: Use): boolean {
     const kind: borrow<ExpressionKind<Use, Invocation, Suspension>> = reading.body.expression(use.expression).kind;
     const made = is<Call<Use, Invocation>>(kind) || is<Conditional<Use>>(kind) || is<Coalesce<Use>>(kind);
-    return made && !readCarrier(reading, use);
+    return made && !readCarrier(reading, frame, use);
 }
 
 export function writeFill(reading: Reading, frame: mut<Frame>, id: ExpressionRef, node: Fill): ExpressionId | null {
-    return filled(frame, reading.body.expression(id).type);
-}
-
-export function readsPlaces(reading: Reading, frame: Frame, node: Call<Use, Invocation>): boolean {
-    for (let i: uint32 = 0; i < rowCount(node.inputs); i += 1) {
-        const input = rowAt(node.inputs, i);
-        const type = reading.body.expression(input.expression).type;
-        if (is<CopyValue>(input.access) && !plainType(reading.program, type) && readsOriginal(reading, frame, input)) {
-            return true;
-        }
-    }
-    return false;
+    return filled(frame, reading.body.expression(id).type, null);
 }

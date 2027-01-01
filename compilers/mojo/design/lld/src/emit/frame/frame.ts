@@ -1,3 +1,8 @@
+/** [lld] Record the single signature origin and the current return expression while writing it. Only a local that joins this expression uses the signature origin. */
+/** [lld] A binding can keep its default representation, expose a view of an owned declaration, or refer directly to a borrowed whole union. */
+/** [lld] The advance of a local continue is the already selected simple assignment, or null when the loop header handles the transfer. */
+/** [lld] Field homes live on the block stack. Distinguish roots by source binding from nested parents by their actual native field expression. Reuse the same home for every subsequent projection within that scope. */
+/** [lld] For authored local bindings and fallback suggestions pass the selected spelling to the native binding. Retain the source stem for scope priority. */
 import type { Suggestion } from "@program/targets/selection/suggestions";
 /** [lld] Use the checked binding name on a declaration and shared suggestion and first suffix on a save. An additional native save without a shared expression takes the name of its function in the native operation. Reuse a direct reference when neither storage nor separate evaluation is required. */
 /** [lld]
@@ -11,7 +16,7 @@ import type { IdList } from "@base/identity/list";
 import { PairIndex } from "@base/identity/pair-index";
 import { Uint32Vector } from "@base/identity/uint32-vector";
 import { StatementRef } from "@core/bodies/structure";
-import type { ScopeRef, BindingRef, Point } from "@core/bodies/structure";
+import type { ExpressionRef, ScopeRef, BindingRef, Point } from "@core/bodies/structure";
 import type { ConstantId } from "@core/storage/constant";
 import type { ClosureId } from "@core/storage/key";
 import type { ImplicitlyCopyable, mut, uint32, borrow, owned } from "@platform/core";
@@ -26,7 +31,7 @@ import type { Loose, Splits } from "../../selection/splits.js";
 import { Binding } from "../../tree/binding.js";
 import type { Block } from "../../tree/block.js";
 import type { Expression } from "../../tree/expression.js";
-import type { Statement, Variable } from "../../tree/statement.js";
+import type { Assign, Statement, Variable } from "../../tree/statement.js";
 import type { Type } from "../../tree/type.js";
 
 /** [lld] The physical representation chosen once for this binding. */
@@ -125,6 +130,8 @@ export class Frame {
     /** [lld] The number of places written so far that can raise in Mojo. A `try` compares it before and after its body. A native function without `raises` does not count. */
     loud: uint32;
     /** [lld] Native executor supplied by the selected signature. */
+    resultOrigin: Id<Type> | null;
+    returning: ExpressionRef | null;
     loop: ExpressionId | null;
     /** [lld] Native scalar destination during a synchronous protected suite that ends with a return. Clear before rendering its finalizer so a replacing error or suspension supersedes the pending return. A return, break or continue cannot leave the finalizer. */
     pendingReturn: ReturnSlot | null;
@@ -135,7 +142,7 @@ export class Frame {
     /** [lld] By binding: one if its name is a native reference. A read of it is the name itself, without `[]`. */
     references: Uint32Vector;
     /** [lld] By binding: one for an operand that owns in the program and here is the loan of a constant. */
-    views: Uint32Vector;
+    private views: Uint32Vector;
     /** [lld] Native Keep locals reserved before alternatives for the selected result's backing roots. Only describes emitted storage. */
     outer: Uint32Vector;
     /** [lld] Environment input of the active closure. */
@@ -145,7 +152,7 @@ export class Frame {
     /** [lld] During the paused close, Resumption.outstanding denotes the child already consumed by the runtime close chain. */
     outstanding: BindingRef | null;
     /** [lld] The name of a part of an object under construction, or null. Read by selectPlace at the first field. */
-    unfinished(root: BindingRef, field: uint32): ExpressionId | null {
+    unfinished(root: BindingRef | ExpressionId, field: uint32): ExpressionId | null {
         design();
     }
     /** [lld] Name a part that an end can reach before the object is complete. */
@@ -163,7 +170,7 @@ export class Frame {
     /** [lld] The calls that append to that place and wait for the store. */
     grown: IdList<Expression>;
     /** [lld] A field that has its own variable from here to the end of the block. `end` drops it with the block. */
-    part(this: mut<Frame>, root: BindingRef, field: uint32, value: ExpressionId): void {
+    part(this: mut<Frame>, root: BindingRef | ExpressionId, field: uint32, value: ExpressionId): void {
         design();
     }
     /** [lld] Drop the parts of this root: the object is whole, and its own name reaches the fields from here on. */
@@ -183,6 +190,19 @@ export class Frame {
         design();
     }
     /** [lld] One check for Keep access, whether selected as guarded storage or reserved as a Keep in the enclosing block. An ordinary reserved local uses assignment and keeps its native origin. A capture alias with Storage.movesOutOfCapture names the cell in the environment itself. Use the same at, take and fill as for other guarded owners. All other aliases are exposed native operands. */
+    useView(this: mut<Frame>, id: BindingRef, view: boolean): void {
+        design();
+    }
+
+    /** [lld] Whether the binding has a name, an alias or a field at this point, so that an origin can name it. */
+    declared(id: BindingRef): boolean {
+        design();
+    }
+
+    hasView(id: BindingRef): boolean {
+        design();
+    }
+
     kept(id: BindingRef): boolean {
         design();
     }
@@ -214,7 +234,7 @@ export class Frame {
     choice(this: mut<Frame>, test: ExpressionId): ExpressionId {
         design();
     }
-    /** [lld] Evaluate once at this point, preserving a loan when requested. */
+    /** [lld] Evaluate once at this point. A loan of a plain reference or receiver already has its address. Use it directly. A dependent place still needs a reference and an owned observation still needs a value. */
     temporary(this: mut<Frame>, value: ExpressionId, loan: boolean): ExpressionId {
         design();
     }
@@ -308,6 +328,7 @@ export class LoopBoundary {
     readonly loop: StatementRef;
     readonly signal: Id<Binding>;
     crossings: List<Crossing>;
+    advance: Assign | null;
     constructor(loop: StatementRef, signal: Id<Binding>) {
         design();
     }

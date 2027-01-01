@@ -1,3 +1,7 @@
+/** [lld] Construct a present read optional from the span at its byte origin. Keep ownership explicit when constructing an owned optional. */
+/** [lld] Before borrowing the payload of a computed optional, give its owner a home when the expression has no storage. Preserve a projection of an existing place. A text option tests and projects the same evaluated expression. */
+/** [lld] Convert an optional owner to an optional span by testing for presence before lending the bytes. The reverse conversion constructs a String only on the present branch. Keep a nontrivial operand in a single save. */
+/** [lld] Use the source union for inspecting a tag and the destination union for constructing one. A raw carrier can only be reused under identical encodings. */
 import { design } from "../../../design.js";
 import { type mut } from "@platform/core";
 import type { TypeId } from "@types/rows/type-rows";
@@ -10,6 +14,14 @@ export function inUnion(link: mut<Link>, union: TypeId, parts: ExpressionId): Ex
     design();
 }
 
+/** [lld] Copy a projected read into an owned value. Pass implicit scalars as values, construct String from a span or static bytes, and use the native copy method for other payloads. */
+export function copyValue(link: mut<Link>, type: TypeId, value: ExpressionId): ExpressionId {
+    design();
+}
+
+export function copyLoan(frame: mut<Frame>, type: TypeId, form: LoanForm, value: ExpressionId): ExpressionId {
+    design();
+}
 export function copiedArm(link: mut<Link>, type: TypeId, form: LoanForm, value: ExpressionId): ExpressionId {
     design();
 }
@@ -18,7 +30,7 @@ export function noArm(link: mut<Link>): ExpressionId {
     design();
 }
 
-export function typedNumber(link: mut<Link>, arm: TypeId): ExpressionId {
+export function typedNumber(link: mut<Link>, union: TypeId, arm: TypeId): ExpressionId {
     design();
 }
 
@@ -49,6 +61,9 @@ export function maybeValue(
 }
 
 /** [lld] Convert an owner to its native read representation once. An indirect optional lends the present payload. A tagged owner lends its fields. An arm already represented by value needs no operation. */
+export function readLoan(frame: mut<Frame>, type: TypeId, form: LoanForm, value: ExpressionId): ExpressionId {
+    design();
+}
 export function lentValue(link: mut<Link>, type: TypeId, form: LoanForm, value: ExpressionId): ExpressionId {
     design();
 }

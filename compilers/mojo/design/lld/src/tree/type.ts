@@ -1,3 +1,10 @@
+/** [lld] LoanOrigin projects the origin of a bound pointer, span, optional payload or a named origin parameter on a view. This projection evaluates no term. */
+/** [lld] A formal that supplies a retained place holds the explicit native reference origin. Other parameters use their existing convention. */
+/** [lld] OriginOf holds the native receiver and the exact allocated bindings whose places back this result. Narrow mutable access only at a read boundary. */
+/** [lld] Use the origin of the bytes for a StringSpan arm of a read view. A pointer arm uses the origin of the stored place. */
+import type { owned } from "@platform/core";
+/** [lld] The type owns its incoming name and stores it once. */
+/** [lld] Represent a declared type parameter by its binding in a local scope and its qualification by Self inside its owner. */
 import { design } from "../../design.js";
 import type { Id } from "@base/identity/id";
 import type { ImplicitlyCopyable, uint32 } from "@platform/core";
@@ -76,7 +83,18 @@ export class Outcome implements ImplicitlyCopyable {
     }
 }
 
+/** [lld] Only a type parameter pairs a name with a required native constraint. A trait import remains a binding and a conjunction remains a type expression. */
+export class TypeParameter implements ImplicitlyCopyable {
+    readonly binding: Id<Binding>;
+    readonly constraint: Id<Type>;
+
+    constructor(binding: Id<Binding>, constraint: Id<Type>) {
+        design();
+    }
+}
+
 export class Parameter implements ImplicitlyCopyable {
+    referenceOrigin: Id<Type> | null;
     defaultNone: boolean;
     readonly convention: Convention;
     readonly binding: Id<Binding>;
@@ -116,7 +134,37 @@ export class TraitPair implements ImplicitlyCopyable {
     }
 }
 
+export class LoanOrigin implements ImplicitlyCopyable {
+    readonly source: Id<Binding>;
+    readonly optional: boolean;
+    readonly arm: OriginName | null;
+    constructor(source: Id<Binding>, optional: boolean, arm: OriginName | null) {
+        design();
+    }
+}
+
+export class OriginOf implements ImplicitlyCopyable {
+    readonly receiver: boolean;
+    readonly inputs: Run<Binding>;
+    readonly immutable: boolean;
+
+    constructor(receiver: boolean, inputs: Run<Binding>, immutable: boolean) {
+        design();
+    }
+}
+
+/** [lld] The origin of a loan inside a body. Each place is a name or a field of a place. */
+export class OriginOfPlaces implements ImplicitlyCopyable {
+    readonly places: Run<Type>;
+    readonly immutable: boolean;
+
+    constructor(places: Run<Type>, immutable: boolean) {
+        design();
+    }
+}
+
 export class InteriorOrigin implements ImplicitlyCopyable {
+    readonly span: boolean;
     readonly field: string;
 
     readonly indirect: boolean;
@@ -124,12 +172,33 @@ export class InteriorOrigin implements ImplicitlyCopyable {
 
     readonly arm: Id<Type> | null;
 
-    constructor(field: string, indirect: boolean, scheduled: boolean, arm: Id<Type> | null) {
+    constructor(field: string, indirect: boolean, scheduled: boolean, arm: Id<Type> | null, span: boolean) {
+        design();
+    }
+}
+
+export class VariableName implements ImplicitlyCopyable {
+    readonly binding: Id<Binding>;
+    readonly member: boolean;
+    constructor(binding: Id<Binding>, member: boolean) {
+        design();
+    }
+}
+
+export class ReadReference implements ImplicitlyCopyable {
+    readonly origin: Id<Type>;
+    readonly target: Id<Type>;
+    constructor(origin: Id<Type>, target: Id<Type>) {
         design();
     }
 }
 
 export type TypeName =
+    | ReadReference
+    | VariableName
+    | LoanOrigin
+    | OriginOf
+    | OriginOfPlaces
     | InteriorOrigin
     | TraitPair
     | Associated
@@ -147,7 +216,7 @@ export class Type implements ImplicitlyCopyable {
     readonly name: TypeName;
     readonly inputs: Run<Type>;
 
-    constructor(name: TypeName, inputs: Run<Type>) {
+    constructor(name: owned<TypeName>, inputs: Run<Type>) {
         design();
     }
 }

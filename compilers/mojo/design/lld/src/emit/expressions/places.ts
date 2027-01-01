@@ -1,3 +1,23 @@
+/** [lld] An initialized borrowed optional retains the inferred payload type. */
+/** [lld] Let the actual loan determine the origin parameters of an initialized read view. */
+/** [lld] Infer the type of initialized owned class locals with loan parameters from their initializer. Preserve explicit types for uninitialized storage. */
+/** [lld] Copy a projected value with the same native operation as other reads, including a span whose bytes must become owned. */
+/** [lld] A local read of concrete text uses the same typed descriptor as a field or return. Reserve references to original places for pointer loans. */
+/** [lld] Only an owning observation of a span materializes the bytes. A local read save holds the descriptor, with no pointer to a temporary string and no repeated projection. */
+/** [lld] A widened text read passes on a span. A read of a text arm tests its presence and uses the span directly. */
+/** [lld] Use the final native representatives for stored and interface loans. An input kept by one member preserves the same backing and calling convention for the whole family. */
+/** [lld] Make an owned String from a text span where the program takes ownership. Copy a native String with its own copy method. */
+/** [lld] Reuse an unchanged place directly if it already supplies the whole union. If a whole union is required and the place supplies a copied arm, construct the owner from that selected copy. Do not construct a read view first. */
+/** [lld] A generated loan of a plain local or receiver uses that native place directly. The selected binding still records its representation and its lifetime. Preserve every source declaration. Select projections, subscripts and calls once with a reference because their address may depend on earlier evaluation. */
+/** [lld] Classify a direct whole result as a place, even when its signature specifies a read. A view still carries an arm. */
+/** [lld] A whole read uses the tag and fields of the original union. Preserve exact saved and declared references when shared and the selected storage allow. */
+/** [lld] Use the declaring accessor for a location rooted at a kept constant before selecting fields. */
+/** [lld] A cleanup or later store follows nested split field homes in order, beginning at the source binding. A refill writes its own field variable. */
+/** [lld] The source proof that a local may be lent does not extend the lifetime of a native field across an unpack. Retain the selected value for a local initialized from a record still due to split. A field already in its own home may be lent normally. */
+/** [lld] Keep a proven local initialized by Lend or implicit copy as a reference to its stable place. Record a read carrier for a union independently of the declared value mode. Resolve subsequent reads and projections from that same binding. */
+/** [lld] A read join has a loan carrier even when no single place describes the result. Supply its payload once at owned observation. Before later operand effects, preserve the address of a standing read exactly as for a mutable place. An owned expression still requires its value. */
+/** [lld] Decide whether the binding can be a reference before requesting a pointer-producing helper. An operand bound directly has no pointer conversion or import. */
+/** [lld] A selected declaration loan may name the same native place when both representations agree. Share the ordinary reference declaration path and retain the selected copy if the source is a computed value or a loan view. */
 /** [lld] An implicitly copied union returned on loan stays a read until a consuming observation copies it. The transfer of the result does not take the source of the loan. */
 /** [lld] Reuse the existing temporary on a same-type owning save when a scalar value or the result of an explicit transfer has no independent storage or cleanup obligation. Bind the saved reference to the existing home and preserve all events. */
 /** [lld]
@@ -47,6 +67,16 @@ export function save(reading: Reading, frame: mut<Frame>, id: BindingRef, value:
 }
 
 /** [lld] Put a value into the variable of a binding: a constant alias, a filled Keep, a field of the frame, an enclosing native variable or a new native name. A loan that stays a place becomes a native reference (`ref name = place`), because Mojo keeps a value alive as long as a named pointer to it can meet a loan without an origin. The caller that needs to read the variable uses `save`. */
+export function lendInitial(
+    reading: Reading,
+    frame: mut<Frame>,
+    id: BindingRef,
+    use: Use,
+    value: ExpressionId,
+): boolean {
+    design();
+}
+
 export function settle(reading: Reading, frame: mut<Frame>, id: BindingRef, value: ExpressionId): void {
     design();
 }
@@ -62,16 +92,20 @@ export function projectField(frame: mut<Frame>, type: TypeId, position: uint32, 
 }
 
 /** [lld] Native representation before observing a use. Bindings, fields and call results follow their declared content. Casts and joins follow the selected input mode. Reading an owned place does not change its representation. */
-export function readCarrier(reading: Reading, use: Use): boolean {
+/** [lld] Recognize direct union read results independently of whether their representation is a pointer or a view. */
+export function borrowedUnionCall(reading: Reading, use: Use): boolean {
+    design();
+}
+export function readCarrier(reading: Reading, frame: Frame, use: Use): boolean {
     design();
 }
 
-/** [lld] A constant with a place of its own that a call reads as a union. savedOperand makes the loan of the union directly from that place, binds the operand to it and marks it in Frame.views. An owned union would copy the constant, and nobody would release it. */
+/** [lld] A constant with a place of its own that a call reads as a union. The observation makes the loan of the union directly from that place, binds the operand to it and marks it in Frame.views. An owned union would copy the constant, and nobody would release it. */
 export function lentConstant(reading: Reading, frame: Frame, use: Use, id: BindingRef): boolean {
     design();
 }
 
-/** [lld] Reserve each owned local in Use.support whose backing has no earlier native home. For an unguarded synchronous local outside a handler without an explicit end, declare the native variable before the choice and assign it in the selected arm. Otherwise use reserveHome. Keep the loan valid through the shared handoff. Never compute support by scanning either branch. */
+/** [lld] Reserve each owned local in Use.support whose backing has no earlier native home. When the borrowed result is a union that carries pointers into the selected owners, use reserveHome to initialize an empty home before the choice. Fill only on the selected path. For a direct loan of an unguarded synchronous local outside a handler without an explicit end, declare the native variable before the choice and assign it in the selected arm. Otherwise use reserveHome. Keep the loan valid through the shared handoff. Never compute support by scanning either branch. */
 export function reserveBackings(reading: Reading, frame: mut<Frame>, use: Use | null): void {
     design();
 }
@@ -118,11 +152,38 @@ export function deliveredType(reading: Reading, use: Use): TypeId {
 }
 
 /** [lld] After observation, a selected sum save determines the native carrier. A copy or move delivers an owner. Other accesses retain the original carrier. An operand in Frame.views is a loan although its binding owns. */
+/** [lld] Whether the selected value is supplied by a read. A reference to a complete union and an arm view confer identical read rights. */
+export function borrowedValue(reading: Reading, frame: Frame, use: Use): boolean {
+    design();
+}
+
+/** [lld] Whether addressing this read requires its distinct loan representation. */
 export function deliveredRead(reading: Reading, frame: Frame, use: Use): boolean {
     design();
 }
 
 /** [lld] Lend an owner once at a read boundary. Preserve an existing read view. Declarations, stores, returns, conversions and direct call inputs all use this rule before typedInput. */
+/** [lld] Test whether the selected union read keeps its original storage throughout the local or iteration binding. */
+export function wholePlace(
+    reading: Reading,
+    frame: Frame,
+    id: BindingRef,
+    source: TypeId,
+    value: ExpressionId,
+): boolean {
+    design();
+}
+
+export function wholeLocal(
+    reading: Reading,
+    frame: mut<Frame>,
+    id: BindingRef,
+    source: TypeId,
+    value: ExpressionId,
+): boolean {
+    design();
+}
+
 export function readInput(reading: Reading, frame: mut<Frame>, use: Use, value: ExpressionId): ExpressionId {
     design();
 }
@@ -134,6 +195,33 @@ function staysPlace(reading: Reading, frame: Frame, id: BindingRef, value: Expre
 
 /** [lld] Decide whether the native scalar name at an observation can also name its save. Only a direct Read of a nonmutable scalar binding, emitted as a native reference of exactly the saved type, qualifies. Reject a mutable loan, move, computed expression, projected place, cell, addressable backing, capture or retained home. Require an ordinary unguarded local save with no independent storage demand. Never search later siblings for possible writes. */
 function stableScalar(reading: Reading, frame: Frame, use: Use, id: BindingRef, value: ExpressionId): boolean {
+    design();
+}
+
+/** [lld] Keep an evaluated operand before subsequent native preparation. Preserve its place or selected save. A Keep payload already points at its evaluated owner. Do not stage the accessor as an independent value when preparing a later operand. A final transfer still belongs to the consumer. */
+export function earlier(
+    reading: Reading,
+    frame: mut<Frame>,
+    start: uint32,
+    use: Use,
+    value: ExpressionId,
+): ExpressionId {
+    design();
+}
+
+/** [lld] Resolve a pending read through the field names introduced by a later unpack. No save, owned transfer, index or computed source can be replayed. */
+export function splitRead(reading: Reading, frame: mut<Frame>, use: Use): ExpressionId | null {
+    design();
+}
+
+/** [lld] Evaluate preceding operands before statements for the next one. Visit the unfinished suffix in reverse insertion order at the same boundary. */
+export function beforeParts(
+    reading: Reading,
+    frame: mut<Frame>,
+    start: uint32,
+    parts: List<Use>,
+    items: mut<IdList<Expression>>,
+): void {
     design();
 }
 
@@ -165,7 +253,13 @@ export function readsOriginal(reading: Reading, frame: Frame, use: Use): boolean
 }
 
 /** [lld] The loan of the original place in the type of the input. A narrower value gets no copy of its own for that. */
-export function originalRead(reading: Reading, frame: mut<Frame>, use: Use, value: ExpressionId): ExpressionId {
+export function originalRead(
+    reading: Reading,
+    frame: mut<Frame>,
+    use: Use,
+    value: ExpressionId,
+    whole: boolean,
+): ExpressionId {
     design();
 }
 

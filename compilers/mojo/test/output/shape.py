@@ -109,10 +109,10 @@ class Shape:
         items = []
         for row in tree.body:
             if isinstance(row, ast.ImportFrom):
-                name = row.names[0]
-                own = name.asname or name.name
-                if row.module == "std.prelude": self.scopes[0][own] = name.name
-                else: items.append(["import", self.declare(own), row.module, name.name])
+                for name in row.names:
+                    own = name.asname or name.name
+                    if row.module == "std.prelude": self.scopes[0][own] = name.name
+                    else: items.append(["import", self.declare(own), row.module, name.name])
             else: items.append((self.declare(row.name if isinstance(row, ast.FunctionDef) else row.target.id), row))
         return [row if isinstance(row, list) else self.item(*row) for row in items]
 

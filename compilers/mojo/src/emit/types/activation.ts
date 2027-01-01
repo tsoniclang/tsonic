@@ -259,7 +259,8 @@ function wrapper(reading: Reading, frame: mut<Frame>, inputs: Run<Parameter>, lo
         const task = invoke3(frame.link.tree, callee, value, number, argument);
         frame.statement(new Return(task));
         const initial = frame.end();
-        return sourceRoutine(frame.link, body, inputs, initial);
+        const from = frame.resultOrigin;
+        return sourceRoutine(frame.link, body, inputs, initial, from);
     }
     const address = runtimeCall2(frame.link, runtimeMakeframe, value, number);
     const target = frame.temporary(address, false);
@@ -282,7 +283,8 @@ function wrapper(reading: Reading, frame: mut<Frame>, inputs: Run<Parameter>, lo
     const result = invoke1(frame.link.tree, type, target);
     frame.statement(new Return(result));
     const code = frame.end();
-    return sourceRoutine(frame.link, body, inputs, code);
+    const from = frame.resultOrigin;
+    return sourceRoutine(frame.link, body, inputs, code, from);
 }
 function inputField(
     reading: Reading,

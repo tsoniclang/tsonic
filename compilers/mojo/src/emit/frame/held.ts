@@ -1,18 +1,21 @@
+import type { Binding } from "../../tree/binding.js";
+import { Inferred, Variable } from "../../tree/statement.js";
 import { Id } from "@base/identity/id";
 import { IdList } from "@base/identity/list";
-import type { ImplicitlyCopyable, mut, uint32 } from "@platform/core";
+import { type ImplicitlyCopyable, is, type mut, type uint32 } from "@platform/core";
 import type { PassingMode, TypeId } from "@types/rows/type-rows";
 import { runtimeCall } from "../adapters/apply.js";
-import { typeValue, load } from "./expression.js";
+import { typeValue, load, invoke1 } from "./expression.js";
 import type { ExpressionId } from "./expression.js";
 import type { Link } from "./link.js";
-import { wildcard } from "../types/typing.js";
+import { spanArm, wildcard } from "../types/typing.js";
 import { loanForm } from "../../layout/loan.js";
 import { concat, decimal } from "../../platform/format.js";
 import { runtimeLend, runtimeLendmut } from "../../runtime/catalog.js";
 import { Invoke } from "../../tree/expression.js";
 import type { Expression } from "../../tree/expression.js";
-import { intrinsicRebind } from "../../tree/intrinsic.js";
+import { type Intrinsic, intrinsicRebind, intrinsicRebindVar, intrinsicStringSpan } from "../../tree/intrinsic.js";
+import { AbsentLiteral } from "../../tree/literal.js";
 import type { Type } from "../../tree/type.js";
 
 class Held implements ImplicitlyCopyable {
@@ -34,6 +37,8 @@ export const heldValue = new Held("value");
 // A pointer for reading, or for change.
 export const heldRead = new Held("read");
 
+export const heldSpan = new Held("span");
+
 export const heldChange = new Held("change");
 
 // How a slot or a field holds something of this type.
@@ -45,12 +50,23 @@ export function heldAs(link: Link, type: TypeId, content: PassingMode): Held {
     ) {
         return heldValue;
     }
+    if (content.read() && spanArm(link, type)) {
+        return heldSpan;
+    }
     return content.mutable() ? heldChange : heldRead;
 }
 
 export function holding(link: mut<Link>, value: ExpressionId, held: Held): ExpressionId {
     if (held.same(heldValue)) {
         return value;
+    }
+    if (held.same(heldSpan)) {
+        if (link.tree.form(value).textSpan) {
+            return value;
+        }
+        const name = link.tree.addExpression(intrinsicStringSpan);
+        const span = invoke1(link.tree, name, value);
+        return link.tree.asSpan(span);
     }
     const change = held.same(heldChange);
     const row = link.tree.form(value).place.projection;
@@ -64,6 +80,9 @@ export function exposed(link: mut<Link>, value: ExpressionId, held: Held): Expre
     if (held.same(heldValue)) {
         return value;
     }
+    if (held.same(heldSpan)) {
+        return link.tree.asSpan(value);
+    }
     return load(link.tree, value, held.same(heldChange));
 }
 
@@ -76,10 +95,31 @@ export function concreteField(link: mut<Link>, type: Id<Type>, place: Expression
         return place;
     }
     // The maker instantiates the parameterized field with this exact type.
-    const form = link.typeOf1(intrinsicRebind, type);
+    return rebound(link, intrinsicRebind, type, place);
+}
+
+// The same value with other origins in its type. Mojo refuses it if anything else differs.
+export function rebound(link: mut<Link>, name: Intrinsic, type: Id<Type>, place: ExpressionId): ExpressionId {
+    const form = link.typeOf1(name, type);
     const callee = typeValue(link.tree, form);
     let argumentsList = new IdList<Expression>();
     argumentsList.append(place);
     const argumentsRun = link.tree.expressions.run(argumentsList);
     return link.tree.addExpression(new Invoke(callee, argumentsRun, true));
+}
+
+// The value in the declared type of a variable.
+export function converted(link: mut<Link>, type: Id<Type>, value: ExpressionId): ExpressionId {
+    return is<AbsentLiteral>(link.tree.expressions.at(value)) ? value : rebound(link, intrinsicRebindVar, type, value);
+}
+
+// Mojo infers the origins of a local from its value. A local that receives another loan later needs a declared type.
+export function initialized(
+    link: Link,
+    name: Id<Binding>,
+    type: Id<Type>,
+    value: ExpressionId,
+    changes: boolean,
+): Variable | Inferred {
+    return !changes && wildcard(link, type) ? new Inferred(name, value, false) : new Variable(name, type, value);
 }

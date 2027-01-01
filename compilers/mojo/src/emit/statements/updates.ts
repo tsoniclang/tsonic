@@ -1,3 +1,4 @@
+import { refreshParts } from "../slots/split.js";
 import { writtenSignal, signalReplacement } from "@program/targets/control/bodies";
 import { bindParts, splitOwner, replace, storeInput } from "./stores.js";
 import { checkedOperation, checkSplit } from "./exits.js";
@@ -111,6 +112,7 @@ function storeValue(
     if (!replace(reading, frame, node, place, value)) {
         complete(reading, frame, node.install);
     }
+    refreshParts(reading, frame, node.place.place);
 }
 
 export function writeStore(reading: Reading, frame: mut<Frame>, id: StatementRef, node: Store<Use>): void {
@@ -203,7 +205,7 @@ function privateUpdate(reading: Reading, frame: Frame, node: Update<Use>, saved:
         !current.sharedCell &&
         !current.suspended &&
         !current.escapes &&
-        !current.storedLoan &&
+        !frame.link.names.families.groups.storedLoan(current) &&
         !current.requiresBacking &&
         !frame.kept(kind.root) &&
         !next.addressRequired &&

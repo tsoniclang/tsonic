@@ -1,3 +1,7 @@
+import { TypeTest, type ExpressionKind } from "@core/bodies/expressions";
+import type { Invocation } from "@program/targets/control/bodies";
+import type { Suspension } from "@program/targets/control/events";
+import { absence } from "../../layout/union.js";
 import type { Arm, Choose } from "@core/bodies/statements";
 import type { Point } from "@core/bodies/structure";
 import { AbsentConstant, ScalarConstant, TextConstant } from "@core/storage/constant";
@@ -14,20 +18,20 @@ import type { TypeId } from "@types/rows/type-rows";
 import { complete } from "../cleanup/entries.js";
 import { required } from "../expressions/expression.js";
 import { eventAt, outcomesAt } from "../frame/events.js";
-import { binary, load, integer, member, shown, negated, truth } from "../frame/expression.js";
+import { binary, negated, truth } from "../frame/expression.js";
 import type { ExpressionId } from "../frame/expression.js";
 import type { Frame } from "../frame/frame.js";
 import { decide } from "../frame/signals.js";
 import type { Reading } from "../frame/source.js";
 import { resumed } from "../suspension/resume.js";
-import { nativeChoice, readChoice, testChoice } from "../values/choice.js";
+import { nativeChoice } from "../values/choice.js";
 import { constantOperand } from "../values/constant.js";
 import { fieldChoice } from "../values/fields.js";
-import { UnionBase, armPlace } from "../values/unions.js";
-import { loanForm } from "../../layout/loan.js";
-import { onlyArm, armTag } from "../../layout/union.js";
+import { type UnionBase, armPlace, holdsArm } from "../values/unions.js";
+import { presentTest } from "../values/union.js";
+import { onlyArm } from "../../layout/union.js";
 import { absent, TruthLiteral } from "../../tree/literal.js";
-import { operatorAnd, operatorEqual, operatorIs, operatorIsNot, operatorOr } from "../../tree/operator.js";
+import { operatorAnd, operatorEqual, operatorIsNot, operatorOr } from "../../tree/operator.js";
 import { Evaluate, Assign, If } from "../../tree/statement.js";
 
 export function constantChoice(node: Choose<Use>): boolean {
@@ -65,13 +69,10 @@ export function lastDecision(arm: Arm<Use>): Point | null {
 
 // The value that the labels are compared with, and whether an earlier label has excluded `null`.
 export class LabelSubject implements ImplicitlyCopyable {
-    readonly type: TypeId;
-    readonly value: ExpressionId;
+    readonly base: UnionBase;
     readonly present: boolean;
-
-    constructor(type: TypeId, value: ExpressionId, present: boolean) {
-        this.type = type;
-        this.value = value;
+    constructor(base: UnionBase, present: boolean) {
+        this.base = base;
         this.present = present;
     }
 }
@@ -79,6 +80,24 @@ export class LabelSubject implements ImplicitlyCopyable {
 export function namesNull(reading: Reading, labels: List<ConstantId>): boolean {
     for (let i: uint32 = 0; i < rowCount(labels); i += 1) {
         if (is<AbsentConstant>(reading.program.value(rowAt(labels, i)))) {
+            return true;
+        }
+    }
+    return false;
+}
+
+export function excludesNull(reading: Reading, arm: Arm<Use>): boolean {
+    if (arm.guard !== null) {
+        return false;
+    }
+    const labels: borrow<List<ConstantId> | null> = arm.constants;
+    if (labels !== null) {
+        return namesNull(reading, labels);
+    }
+    for (let i: uint32 = 0; i < rowCount(arm.keys); i += 1) {
+        const key = rowAt(arm.keys, i);
+        const kind: borrow<ExpressionKind<Use, Invocation, Suspension>> = reading.body.expression(key.expression).kind;
+        if (is<TypeTest<Use>>(kind) && rowCount(kind.types) === 1 && absence(reading.program, rowAt(kind.types, 0))) {
             return true;
         }
     }
@@ -98,18 +117,10 @@ function labelArm(reading: Reading, type: TypeId, label: ConstantId): TypeId {
     throw new Error("A label without an arm of the union");
 }
 
-// `x.tag == 5 and x.item_5.value() == 1`
+// Test the declared alternative before projecting its loan or scalar.
 function fieldLabel(frame: mut<Frame>, subject: LabelSubject, arm: TypeId, key: ExpressionId): ExpressionId {
-    if (nativeChoice(frame.link, subject.type)) {
-        const held = testChoice(frame.link, subject.type, subject.value, arm);
-        const value = readChoice(frame.link, subject.type, subject.value, arm);
-        const equal = binary(frame.link.tree, operatorEqual, value, key);
-        return binary(frame.link.tree, operatorAnd, held, equal);
-    }
-    const tag = member(frame.link.tree, subject.value, "tag");
-    const number = integer(frame.link.tree, armTag(frame.link.program, arm));
-    const there = binary(frame.link.tree, operatorEqual, tag, number);
-    const base = new UnionBase(subject.type, subject.value, true);
+    const base = subject.base;
+    const there = holdsArm(frame.link, base, arm);
     const item = armPlace(frame.link, base, arm);
     const same = binary(frame.link.tree, operatorEqual, item, key);
     return binary(frame.link.tree, operatorAnd, there, same);
@@ -118,33 +129,35 @@ function fieldLabel(frame: mut<Frame>, subject: LabelSubject, arm: TypeId, key: 
 // `x is None`, `x == 1`, or `x is not None and x.value()[] == "one"` where `null` is still possible.
 function oneLabel(reading: Reading, frame: mut<Frame>, subject: LabelSubject, label: ConstantId): ExpressionId {
     const key = constantOperand(frame.link, reading.program, label);
-    const arm = onlyArm(reading.program, subject.type);
-    if (arm === null && storedArms(reading, frame, subject) && !is<AbsentConstant>(reading.program.value(label))) {
-        const held = labelArm(reading, subject.type, label);
+    const base = subject.base;
+    const arm = onlyArm(reading.program, base.type);
+    if (!storedArms(reading, frame, subject)) {
+        return binary(frame.link.tree, operatorEqual, base.value, key);
+    }
+    if (is<AbsentConstant>(reading.program.value(label))) {
+        const present = presentTest(frame.link, base.type, base.value, base.read);
+        return negated(frame.link.tree, present);
+    }
+    if (arm === null) {
+        const held = labelArm(reading, base.type, label);
         return fieldLabel(frame, subject, held, key);
     }
-    if (arm === null || is<AbsentConstant>(reading.program.value(label))) {
-        return binary(frame.link.tree, arm === null ? operatorEqual : operatorIs, subject.value, key);
-    }
-    let inside = shown(frame.link.tree, subject.value, "value");
-    if (!loanForm(reading.program, arm, false).whole) {
-        inside = load(frame.link.tree, inside, false);
-    }
+    const inside = armPlace(frame.link, base, arm);
     const same = binary(frame.link.tree, operatorEqual, inside, key);
     if (subject.present) {
         return same;
     }
     const none = frame.link.tree.addExpression(absent);
-    const there = binary(frame.link.tree, operatorIsNot, subject.value, none);
+    const there = binary(frame.link.tree, operatorIsNot, base.value, none);
     return binary(frame.link.tree, operatorAnd, there, same);
 }
 
 // Whether the label has to be compared with one stored arm of the union.
 export function storedArms(reading: Reading, frame: Frame, subject: LabelSubject): boolean {
     return (
-        onlyArm(reading.program, subject.type) !== null ||
-        fieldChoice(frame.link, subject.type) ||
-        nativeChoice(frame.link, subject.type)
+        onlyArm(reading.program, subject.base.type) !== null ||
+        fieldChoice(frame.link, subject.base.type) ||
+        nativeChoice(frame.link, subject.base.type)
     );
 }
 

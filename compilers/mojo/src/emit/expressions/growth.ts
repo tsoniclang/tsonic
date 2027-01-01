@@ -1,8 +1,11 @@
+import type { List } from "@platform/list";
+import { FieldPath, type Location } from "@program/targets/control/events";
+import { kindList } from "@types/domains/domains";
 import type { InstallValue } from "@program/targets/control/cleanup";
 import { immediateInstall } from "../cleanup/entries.js";
 import type { Id } from "@base/identity/id";
 import { IdList } from "@base/identity/list";
-import { AppendRange, Cast, Coalesce, Conditional, Read } from "@core/bodies/expressions";
+import { Initializer, AppendRange, Cast, Coalesce, Conditional, Read } from "@core/bodies/expressions";
 import type { Construct, ExpressionKind, Interpolate } from "@core/bodies/expressions";
 import { Store } from "@core/bodies/statements";
 import type { StatementKind } from "@core/bodies/statements";
@@ -94,6 +97,39 @@ export function growsInside(reading: Reading, frame: Frame, id: ExpressionRef): 
     );
 }
 
+export function fixedLiteral(reading: Reading, node: Construct<Use>): boolean {
+    if (rowCount(node.parts) === 0 || reading.body.binding(node.receiver).storage.partial) {
+        return false;
+    }
+    for (let i: uint32 = 0; i < rowCount(node.parts); i += 1) {
+        if (!is<Initializer<Use>>(rowAt(node.parts, i))) {
+            return false;
+        }
+    }
+    return true;
+}
+export function emptyLiteral(frame: Frame, node: Construct<Use>, use: Use | null): boolean {
+    if (
+        rowCount(node.parts) !== 0 ||
+        use === null ||
+        !use.mode.owned() ||
+        use.convert !== null ||
+        frame.body.canSuspend ||
+        frame.kept(node.receiver) ||
+        frame.outer.at(node.receiver.position) !== 0
+    ) {
+        return false;
+    }
+    const receiver = frame.body.binding(node.receiver);
+    const saved = use.save;
+    return (
+        frame.link.program.types.kind(receiver.type).same(kindList) &&
+        !receiver.storage.partial &&
+        !frame.link.layout.releasing.has(receiver.type) &&
+        (saved === null || (saved.position === node.receiver.position && samePoint(use.handoff, use.observe)))
+    );
+}
+
 export function growsList(reading: Reading, frame: Frame, id: ExpressionRef, node: Construct<Use>): uint32 {
     if (rowCount(node.parts) === 0 || frame.link.layout.releasing.requiresPlan(reading.body.expression(id).type)) {
         return growsNot;
@@ -132,6 +168,66 @@ export function growsText(reading: Reading, frame: Frame, id: ExpressionRef, nod
         : growsNot;
 }
 
+// A Mojo sum may be constructed in its destination while both operands are still borrowed.
+function sameStorage(target: Location | null, source: Location | null): boolean {
+    if (target === null || source === null) {
+        return false;
+    }
+    const left = target.root;
+    const right = source.root;
+    if (is<BindingRef>(left)) {
+        if (!is<BindingRef>(right) || left.position !== right.position) {
+            return false;
+        }
+    } else if (is<BindingRef>(right) || !left.same(right)) {
+        return false;
+    }
+    for (let i: uint32 = 0; i < rowCount(target.path) && i < rowCount(source.path); i += 1) {
+        const a = rowAt(target.path, i);
+        const b = rowAt(source.path, i);
+        if (is<FieldPath>(a) && is<FieldPath>(b) && a.index !== b.index) {
+            return false;
+        }
+    }
+    return true;
+}
+
+function overlapping(target: Use, source: Use): boolean {
+    return (
+        sameStorage(target.place, source.place) ||
+        sameStorage(target.wholeBacking, source.place) ||
+        sameStorage(target.place, source.wholeBacking) ||
+        sameStorage(target.wholeBacking, source.wholeBacking)
+    );
+}
+
+export function readsDestination(
+    reading: Reading,
+    frame: Frame,
+    id: ExpressionRef,
+    parts: List<Use>,
+    receiver: Use | null,
+): boolean {
+    const growing = frame.growing;
+    if (growing === null) {
+        return false;
+    }
+    const row: borrow<StatementKind<Use, Suspension, ItemDelivery>> = reading.body.statement(growing.store).kind;
+    if (!is<Store<Use>>(row) || resultOf(reading, row.value.expression, id) === growsNot) {
+        return false;
+    }
+    const target: borrow<Use> = row.place;
+    if (receiver !== null && overlapping(target, receiver)) {
+        return true;
+    }
+    for (let i: uint32 = 0; i < rowCount(parts); i += 1) {
+        if (overlapping(target, rowAt(parts, i))) {
+            return true;
+        }
+    }
+    return false;
+}
+
 export function heldPart(frame: mut<Frame>, value: ExpressionId): ExpressionId {
     const form = frame.link.tree.form(value);
     return form.literal || form.place.followed || form.place.projection !== null
@@ -147,7 +243,7 @@ export function growTarget(frame: mut<Frame>, way: uint32, type: TypeId): Expres
     if (way !== growsArm) {
         return growing.place;
     }
-    const empty = filled(frame, type);
+    const empty = filled(frame, type, null);
     const taken = runtimeCall2(frame.link, runtimeExchangeplace, growing.place, empty);
     return frame.temporary(taken, false);
 }

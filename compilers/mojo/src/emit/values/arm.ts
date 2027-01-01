@@ -1,7 +1,13 @@
+import { kindString } from "@types/domains/domains";
+import { plainType } from "../../layout/shape.js";
+import { intrinsicOptional, intrinsicString, intrinsicStringSpan } from "../../tree/intrinsic.js";
+import { operatorIsNot } from "../../tree/operator.js";
+import { plainInvoke } from "../adapters/view.js";
+import { followed } from "../slots/moved.js";
 import { Error, type mut, type uint32 } from "@platform/core";
 import type { TypeId } from "@types/rows/type-rows";
 import { type LoanForm, loanForm, loanPointer, loanMaybe, loanUnion, loanWide } from "../../layout/loan.js";
-import { absence, armTag, dispatched, onlyArm, tagged } from "../../layout/union.js";
+import { absence, dispatched, onlyArm, tagged } from "../../layout/union.js";
 import {
     runtimeLendmaybe,
     runtimeLendmaybebox,
@@ -16,13 +22,23 @@ import {
 import { Evaluate } from "../../tree/statement.js";
 import { Choice } from "../../tree/expression.js";
 import { absent } from "../../tree/literal.js";
-import { applied, applied2, runtimeCall } from "../adapters/apply.js";
-import { type ExpressionId, integer, invoke0, invoke1, method0, reference, typeValue } from "../frame/expression.js";
+import { applied, applied2, runtimeCall, hasStorage } from "../adapters/apply.js";
+import {
+    binary,
+    shown,
+    type ExpressionId,
+    integer,
+    invoke0,
+    invoke1,
+    method0,
+    reference,
+    typeValue,
+} from "../frame/expression.js";
 import type { Frame } from "../frame/frame.js";
 import type { Link } from "../frame/link.js";
 import { fieldChoice, insertField, takeName } from "./fields.js";
 import { makeChoice, nativeChoice, presentChoice, readChoice, recordChoice } from "./choice.js";
-import { armType, valueType } from "../types/typing.js";
+import { spanArm, armType, valueType } from "../types/typing.js";
 
 // Union_a1b2c3d4(parts)
 export function inUnion(link: mut<Link>, union: TypeId, parts: ExpressionId): ExpressionId {
@@ -34,9 +50,59 @@ export function inUnion(link: mut<Link>, union: TypeId, parts: ExpressionId): Ex
     return invoke1(link.tree, callee, parts);
 }
 
+// Borrowing needs storage. Testing and projecting a text option also needs one evaluation.
+function stableOption(
+    frame: mut<Frame>,
+    type: TypeId,
+    form: LoanForm,
+    value: ExpressionId,
+    read: boolean,
+): ExpressionId {
+    if (form.same(loanMaybe) && !followed(frame.link.tree, value)) {
+        if (read && !hasStorage(frame.link, value)) {
+            return frame.temporary(value, false);
+        }
+        const arm = onlyArm(frame.link.program, type);
+        if (arm !== null && spanArm(frame.link, arm)) {
+            return frame.temporary(value, read);
+        }
+    }
+    return value;
+}
+
+function textOption(link: mut<Link>, type: TypeId, value: ExpressionId, read: boolean): ExpressionId {
+    const none = link.tree.addExpression(absent);
+    const there = binary(link.tree, operatorIsNot, value, none);
+    const inside = shown(link.tree, value, "value");
+    const text = plainInvoke(link, read ? intrinsicStringSpan : intrinsicString, inside);
+    const target = read ? link.plain(intrinsicOptional) : valueType(link, type);
+    const callee = typeValue(link.tree, target);
+    const some = invoke1(link.tree, callee, text);
+    return link.tree.addExpression(new Choice(there, some, none));
+}
+
+export function copyValue(link: mut<Link>, type: TypeId, value: ExpressionId): ExpressionId {
+    if (plainType(link.program, type)) {
+        return value;
+    }
+    const native = link.tree.form(value);
+    if ((native.staticText || native.textSpan) && link.program.types.storageKind(type).same(kindString)) {
+        return plainInvoke(link, intrinsicString, value);
+    }
+    return method0(link.tree, value, "copy");
+}
+
 // A loan containing the arm itself needs no conversion. Other loans must supply the stored payload.
+export function copyLoan(frame: mut<Frame>, type: TypeId, form: LoanForm, value: ExpressionId): ExpressionId {
+    const saved = stableOption(frame, type, form, value, false);
+    return copiedArm(frame.link, type, form, saved);
+}
 export function copiedArm(link: mut<Link>, type: TypeId, form: LoanForm, value: ExpressionId): ExpressionId {
     if (form.same(loanMaybe)) {
+        const arm = onlyArm(link.program, type);
+        if (arm !== null && spanArm(link, arm)) {
+            return textOption(link, type, value, false);
+        }
         return runtimeCall(link, runtimeCopymaybe, value);
     }
     if (form.same(loanUnion) || form.same(loanWide)) {
@@ -51,17 +117,18 @@ export function noArm(link: mut<Link>): ExpressionId {
     return invoke0(link.tree, callee);
 }
 
-export function typedNumber(link: mut<Link>, arm: TypeId): ExpressionId {
-    return integer(link.tree, armTag(link.program, arm));
+export function typedNumber(link: mut<Link>, union: TypeId, arm: TypeId): ExpressionId {
+    return integer(link.tree, link.names.families.tag(link.program, union, arm));
 }
 
 // The value of an arm out of its union, which is gone afterwards.
 export function armOut(link: mut<Link>, union: TypeId, arm: TypeId, value: ExpressionId): ExpressionId {
     if (fieldChoice(link, union)) {
-        return method0(link.tree, value, takeName(arm));
+        const taking = takeName(link, union, arm);
+        return method0(link.tree, value, taking);
     }
     if (nativeChoice(link, union)) {
-        return readChoice(link, union, value, arm);
+        return readChoice(link, union, value, arm, false);
     }
     let inside = value;
     if (onlyArm(link.program, union) !== null) {
@@ -80,7 +147,7 @@ export function widenValue(link: mut<Link>, from: TypeId, to: TypeId, value: Exp
         if (fieldChoice(link, from) || nativeChoice(link, from) || onlyArm(link.program, from) !== null) {
             return presentChoice(link, from, to, value);
         }
-        return recordChoice(link, to) ? makeChoice(link, to, from, value) : insertField(link, to, false, from, value);
+        return recordChoice(link, to) ? makeChoice(link, to, from, value) : insertField(link, to, from, value);
     }
     if (nativeChoice(link, to)) {
         if (fieldChoice(link, from) || nativeChoice(link, from) || onlyArm(link.program, from) !== null) {
@@ -105,7 +172,7 @@ export function widenValue(link: mut<Link>, from: TypeId, to: TypeId, value: Exp
             return inUnion(link, to, parts);
         }
         const type = armType(link, narrow);
-        const tag = typedNumber(link, narrow);
+        const tag = typedNumber(link, from, narrow);
         return applied2(link, runtimeOptionalof, type, parts, tag);
     }
     const only = onlyArm(link.program, from);
@@ -114,7 +181,7 @@ export function widenValue(link: mut<Link>, from: TypeId, to: TypeId, value: Exp
             throw new Error("Expected a tagged union when widening an optional value");
         }
         const type = armType(link, only);
-        const tag = typedNumber(link, only);
+        const tag = typedNumber(link, to, only);
         const parts = applied2(link, runtimeMaybearm, type, value, tag);
         return inUnion(link, to, parts);
     }
@@ -134,7 +201,7 @@ export function widenValue(link: mut<Link>, from: TypeId, to: TypeId, value: Exp
         const callee = typeValue(link.tree, union);
         return invoke1(link.tree, callee, inside);
     }
-    const tag = typedNumber(link, from);
+    const tag = typedNumber(link, to, from);
     const parts = applied2(link, runtimeArmof, type, inside, tag);
     return inUnion(link, to, parts);
 }
@@ -178,9 +245,16 @@ export function maybeValue(
     return frame.link.tree.addExpression(new Choice(there, given, missing));
 }
 
+export function readLoan(frame: mut<Frame>, type: TypeId, form: LoanForm, value: ExpressionId): ExpressionId {
+    const saved = stableOption(frame, type, form, value, true);
+    return lentValue(frame.link, type, form, saved);
+}
 export function lentValue(link: mut<Link>, type: TypeId, form: LoanForm, value: ExpressionId): ExpressionId {
     if (form.same(loanMaybe)) {
         const arm = onlyArm(link.program, type);
+        if (arm !== null && spanArm(link, arm)) {
+            return textOption(link, type, value, true);
+        }
         if (arm === null || !loanForm(link.program, arm, false).same(loanPointer)) {
             throw new Error("Expected an arm whose loan is a pointer");
         }

@@ -1,3 +1,9 @@
+import { Call } from "@core/bodies/expressions";
+import { Use } from "@program/targets/control/events";
+import { Id } from "@base/identity/id";
+import { InstanceKey } from "@core/storage/key";
+import { ExpressionRef } from "@core/bodies/structure";
+import { declaredType } from "../types/typing.js";
 import { IdList } from "@base/identity/list";
 import {
     projection,
@@ -22,7 +28,7 @@ import {
     storageTransfer,
 } from "@core/operations/machine";
 import type { MachineTarget } from "@core/operations/machine";
-import { Error } from "@platform/core";
+import { Error, is } from "@platform/core";
 import type { mut } from "@platform/core";
 import type { SourceSite } from "@program/rows/program";
 import type { Invocation } from "@program/targets/control/bodies";
@@ -32,7 +38,6 @@ import type { ExpressionId } from "../frame/expression.js";
 import type { Frame } from "../frame/frame.js";
 import { plainCall } from "./list.js";
 import { released } from "../releases/ending.js";
-import { valueType } from "../types/typing.js";
 import {
     runtimeAccesscell,
     runtimeCheckedscalar,
@@ -107,13 +112,20 @@ export function interiorName(row: Interior): RuntimeName {
     return runtimeAccesscell;
 }
 
+// Slots[Row[Self.V]](UInt32(0))
 export function construct(
     frame: mut<Frame>,
-    call: Invocation,
+    node: Call<Use, Invocation>,
     values: IdList<Expression>,
     target: MachineTarget,
 ): ExpressionId {
-    const type = valueType(frame.link, target.type);
+    const caller = frame.body.id;
+    const at = node.invoke.node;
+    const source =
+        frame.link.variables !== null && is<Id<InstanceKey>>(caller) && is<ExpressionRef>(at)
+            ? frame.link.names.families.source.expression(caller, at)
+            : null;
+    const type = declaredType(frame.link, source, target.type);
     const make = typeValue(frame.link.tree, type);
     const item = values.at(0);
     return invoke1(frame.link.tree, make, item);

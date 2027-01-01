@@ -1,3 +1,4 @@
+import { Spelling } from "./spelling.js";
 import { Id } from "@base/identity/id";
 import { IdList } from "@base/identity/list";
 import { Uint32Vector, zeros } from "@base/identity/uint32-vector";
@@ -62,6 +63,7 @@ export function exportIssue(program: Program, entries: List<Choice>, result: Sel
 
 // Indices for Mojo file and binding order. A definition with several demand reasons is written once.
 export class OutputOrder {
+    readonly spelling: Spelling;
     readonly selection: borrow<Selection, selection>;
     readonly constants: Uint32Vector;
     readonly types: Uint32Vector;
@@ -72,8 +74,9 @@ export class OutputOrder {
     // Positions in selection.facts.demand for first uses of native classes and calls, interleaved.
     readonly providers: Uint32Vector;
 
-    constructor(program: Program, selection: Selection) {
+    constructor(program: Program, selection: Selection, styleNames: boolean) {
         this.selection = selection;
+        this.spelling = new Spelling(styleNames);
         let instances = zeros(program.instances());
         let constants = zeros(program.constants());
         let types = zeros(program.types.count());
@@ -88,7 +91,7 @@ export class OutputOrder {
             const row = rowAt(selection.facts.demand, i);
             const key = row.subject;
             if (is<Id<TypeRow>>(key)) {
-                if (types.at(key.position) !== 0) {
+                if (row.reason !== "Type" || types.at(key.position) !== 0) {
                     continue;
                 }
                 types.replace(key.position, 1);

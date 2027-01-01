@@ -1,3 +1,4 @@
+/** [lld] A text span parameter names bytes, so taking its address cannot supply a pointer to String. */
 import { design } from "../../../design.js";
 import type { Id } from "@base/identity/id";
 import { IdList } from "@base/identity/list";
@@ -28,6 +29,10 @@ export function applied2(
     design();
 }
 
+/** [lld] Follow all place-preserving projections to one storage root. A value-producing call, including a selected copy, is not a place. */
+export function hasStorage(link: Link, input: ExpressionId): boolean {
+    design();
+}
 export function requirePlace(link: Link, input: ExpressionId): void {
     design();
 }

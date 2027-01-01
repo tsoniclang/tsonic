@@ -39,7 +39,7 @@ pixi run npx tsonic build
 Then run the printed Mojo command inside Pixi and start the executable.
 
 ```sh
-pixi run mojo build -I out/mojo out/mojo/start.mojo -o app
+pixi run mojo build --num-threads 1 -I out/mojo out/mojo/start.mojo -o app
 ./app
 ```
 
@@ -65,6 +65,13 @@ npm ci --ignore-scripts
 npm run build
 npm test
 ```
+
+The native command and test builds use `--num-threads 1`. With Mojo
+1.3.0 on Linux x64, a complete compiler build without optimization took
+23 min 48 s (22.54 GiB peak RSS, 99% CPU). An earlier four-thread build
+ran for more than 90 min. The one-thread run took under 27% of that
+time. The runs alone do not isolate the cause. Compare thread counts on
+identical source and settings with every new Mojo release.
 
 See the [command design](design/hld/07-command.md#release-archives)
 for the native build and npm archive checks.

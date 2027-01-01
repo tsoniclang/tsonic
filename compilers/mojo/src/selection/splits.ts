@@ -9,10 +9,16 @@ import type { Order } from "./order.js";
 export class Splits {
     private readonly statements: Uint32Vector;
     private readonly bindings: Uint32Vector;
+    private readonly paths: Uint32Vector;
 
-    constructor(statements: owned<Uint32Vector>, bindings: owned<Uint32Vector>) {
+    constructor(statements: owned<Uint32Vector>, bindings: owned<Uint32Vector>, paths: owned<Uint32Vector>) {
         this.statements = move(statements);
         this.bindings = move(bindings);
+        this.paths = move(paths);
+    }
+    path(row: uint32): uint32 | null {
+        const path = this.paths.at(row);
+        return path === 0xffff_ffff ? null : path;
     }
     count(): uint32 {
         return this.bindings.count();
@@ -66,18 +72,54 @@ export function splitsOf(body: SelectedBody, walk: Order, loose: Loose): Splits 
     }
     let statements = new Uint32Vector(0xffff_ffff);
     let bindings = new Uint32Vector(0xffff_ffff);
-    for (let i: uint32 = 0; i < walk.sites.count(); i += 4) {
+    let paths = new Uint32Vector(0xffff_ffff);
+    for (let i: uint32 = 0; i < walk.sites.count(); i += 6) {
         const owner = walk.sites.at(i + 1);
         if (
             candidate(body, owner, loose) &&
-            walk.refilled.at(owner) < bound(walk, owner, walk.sites.at(i + 2)) &&
+            leaves(walk, owner, walk.sites.at(i + 4), walk.sites.at(i + 2)) &&
             (walk.sites.at(i + 3) !== 0 || walk.whole.at(owner) < bound(walk, owner, walk.sites.at(i + 2)))
         ) {
             statements.append(walk.sites.at(i));
             bindings.append(owner);
+            paths.append(walk.sites.at(i + 3) !== 0 ? walk.sites.at(i + 5) : 0xffff_ffff);
         }
     }
-    return bindings.count() === 0 ? null : new Splits(move(statements), move(bindings));
+    return bindings.count() === 0 ? null : new Splits(move(statements), move(bindings), move(paths));
+}
+
+// Keep a refilled field in place. A distinct sibling can be refilled in its own local.
+function leaves(walk: Order, owner: uint32, field: uint32, start: uint32): boolean {
+    const first = bound(walk, owner, start);
+    if (walk.refilled.at(owner) < first) {
+        return true;
+    }
+    for (let i: uint32 = 0; i < walk.writes.count(); i += 3) {
+        const at = walk.writes.at(i + 2);
+        if (walk.writes.at(i) !== owner || at < first) {
+            continue;
+        }
+        const written = walk.writes.at(i + 1);
+        if (
+            written === field ||
+            (written === 0xffff_ffff &&
+                !(at > start && walk.whole.at(owner) < start) &&
+                !nextIteration(walk, start, at))
+        ) {
+            return false;
+        }
+    }
+    return true;
+}
+
+// A whole replacement on the back edge still assigns the original binding.
+function nextIteration(walk: Order, start: uint32, at: uint32): boolean {
+    for (let i: uint32 = 0; i < walk.loops.count(); i += 3) {
+        if (walk.loops.at(i + 1) <= start && start < at && at <= walk.loops.at(i + 2)) {
+            return true;
+        }
+    }
+    return false;
 }
 
 // The first order that a way through this statement can reach again.

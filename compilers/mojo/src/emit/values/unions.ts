@@ -1,10 +1,11 @@
+import { spanArm } from "../types/typing.js";
 import { Error, move, type ImplicitlyCopyable, type mut, type uint32 } from "@platform/core";
 import { appendRow, createList, rowAt, rowCount, type List } from "@platform/list";
 import { Member, type SharedField } from "@core/bodies/expressions";
 import type { TypeId } from "@types/rows/type-rows";
-import { fieldAt, fieldName } from "../../layout/class.js";
+import { fieldAt } from "../../layout/class.js";
 import { loanForm } from "../../layout/loan.js";
-import { armTag, onlyArm } from "../../layout/union.js";
+import { onlyArm } from "../../layout/union.js";
 import { Choice } from "../../tree/expression.js";
 import { operatorEqual } from "../../tree/operator.js";
 import { type Frame } from "../frame/frame.js";
@@ -13,7 +14,7 @@ import { binary, integer, load, member, type ExpressionId, shown } from "../fram
 import type { Link } from "../frame/link.js";
 import { followed } from "../slots/moved.js";
 import { nativeChoice, readChoice, recordChoice, testChoice } from "./choice.js";
-import { fieldValue } from "./fields.js";
+import { fieldValue, fieldChoice, ownerPlace } from "./fields.js";
 
 export class UnionBase implements ImplicitlyCopyable {
     readonly type: TypeId;
@@ -29,16 +30,21 @@ export class UnionBase implements ImplicitlyCopyable {
 
 export function armPlace(link: mut<Link>, base: UnionBase, type: TypeId): ExpressionId {
     if (nativeChoice(link, base.type) || (!base.read && recordChoice(link, base.type))) {
-        return readChoice(link, base.type, base.value, type);
+        return readChoice(link, base.type, base.value, type, false);
     }
     const source =
         onlyArm(link.program, base.type) !== null
             ? shown(link.tree, base.value, "value")
-            : fieldValue(link, base.value, type);
+            : base.read && fieldChoice(link, base.type)
+              ? readChoice(link, base.type, base.value, type, true)
+              : fieldValue(link, base.type, base.value, type);
+    if (base.read && spanArm(link, type)) {
+        return link.tree.asSpan(source);
+    }
     if (base.read && !loanForm(link.program, type, false).whole) {
         return load(link.tree, source, false);
     }
-    return link.layout.boxes.has(type) ? shown(link.tree, source, "at") : source;
+    return base.read ? source : ownerPlace(link, base.type, type, source);
 }
 
 // The members that can be the value here. The checked test of a shape has excluded those without the field.
@@ -56,18 +62,19 @@ function present(field: SharedField): List<Member> {
 function memberAddress(link: mut<Link>, base: UnionBase, type: TypeId, position: uint32): ExpressionId {
     const item = armPlace(link, base, type);
     const row = fieldAt(link.program, type, position);
-    const name = fieldName(link.program, type, row.name);
+    const name = link.names.structs.field(type, row.name);
     const stored = member(link.tree, item, name);
     const representation = heldAs(link, row.type, row.content);
     return exposed(link, stored, representation);
 }
 
-function holdsArm(link: mut<Link>, base: UnionBase, variant: boolean, type: TypeId): ExpressionId {
-    if (variant) {
-        return testChoice(link, base.type, base.value, type);
+export function holdsArm(link: mut<Link>, base: UnionBase, type: TypeId): ExpressionId {
+    const view = base.read && fieldChoice(link, base.type);
+    if (view || nativeChoice(link, base.type) || recordChoice(link, base.type)) {
+        return testChoice(link, base.type, base.value, type, view);
     }
     const tag = member(link.tree, base.value, "tag");
-    const expected = integer(link.tree, armTag(link.program, type));
+    const expected = integer(link.tree, link.names.families.tag(link.program, base.type, type));
     return binary(link.tree, operatorEqual, tag, expected);
 }
 
@@ -76,7 +83,6 @@ export function sharedPlace(frame: mut<Frame>, base: UnionBase, field: SharedFie
     const count = rowCount(arms);
     const once = count === 1 || followed(frame.link.tree, base.value) ? base.value : frame.temporary(base.value, true);
     const source = new UnionBase(base.type, once, base.read);
-    const variant = !source.read && recordChoice(frame.link, source.type);
     let address: ExpressionId | null = null;
     for (let i: uint32 = count; i > 0; i -= 1) {
         const arm = rowAt(arms, i - 1);
@@ -92,7 +98,7 @@ export function sharedPlace(frame: mut<Frame>, base: UnionBase, field: SharedFie
         if (address === null) {
             address = pointer;
         } else {
-            const test = holdsArm(frame.link, source, variant, arm.type);
+            const test = holdsArm(frame.link, source, arm.type);
             address = frame.link.tree.addExpression(new Choice(test, pointer, address));
         }
     }

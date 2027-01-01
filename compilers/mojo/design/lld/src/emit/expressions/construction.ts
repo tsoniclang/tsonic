@@ -1,3 +1,4 @@
+/** [lld] When a record stores a read field, adapt a whole native union to the read representation of the field before storing it. Retain an existing view, the original owner and any selected reordering. Apply the same rule to spread fields. */
 /** [lld]
  * Owns: The parts of a constructed object, list and array: fields, runs of elements and their events.
  * Excludes: The operands and their order, which expression.ts owns.
@@ -61,7 +62,39 @@ export class RecordInputs {
         design();
     }
 
-    add(frame: mut<Frame>, field: Initializer<Use>, value: ExpressionId, fields: mut<IdList<Expression>>): void {
+    add(
+        reading: Reading,
+        frame: mut<Frame>,
+        field: Initializer<Use>,
+        value: ExpressionId,
+        fields: mut<IdList<Expression>>,
+    ): void {
         design();
     }
+}
+
+/** [lld] Preserve a saved or literal leading operand. Hold other values until the group is ready. */
+export function listOperand(reading: Reading, frame: mut<Frame>, use: Use, value: ExpressionId): ExpressionId {
+    design();
+}
+
+/** [lld] Keep each prepared fixed array element in its own named home up to literal consumption. An existing temporary move already has such a home. */
+export function arrayOperand(
+    reading: Reading,
+    frame: mut<Frame>,
+    use: Use,
+    element: TypeId,
+    value: ExpressionId,
+): ExpressionId {
+    design();
+}
+
+/** [lld] Install the prepared leading group in order on the settled receiver. The caller completes the one group event after all fields. */
+export function installLeading(
+    reading: Reading,
+    frame: mut<Frame>,
+    node: Construct<Use>,
+    items: IdList<Expression>,
+): void {
+    design();
 }

@@ -1,3 +1,4 @@
+/** [lld] Use the named selection’s public type set for both shared types and exports. */
 /** [lld]
  * Owns: One selection for the whole project, followed by emission against its immutable program.
  * Excludes: Constructing a second assembly or issuing body identities in the target.

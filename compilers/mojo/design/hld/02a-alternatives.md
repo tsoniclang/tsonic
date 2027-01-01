@@ -1,5 +1,71 @@
 # 2A. Typed alternatives
 
+### Shared definitions
+
+Use the same type parameters on the owner and its read companion, before
+any origins. Choose the first binding that is consistent across all the
+applications in a family.
+
+1. Use the source alias, with its parameter names and order. For example,
+   `Frame<K, V>` has an arm of type `GuardFrame<K, V>`. Its Mojo owner
+   declares `Frame[K, V]` with the required bounds and stores
+   `Optional[GuardFrame[Self.K, Self.V]]` for that arm.
+2. For a union in an open definition, use the parameters that occur in the
+   arms, in declaration order.
+3. If neither binding is consistent, bind each varying payload under the
+   name of its arm, in representative order.
+
+Read the binder, pattern and application arguments through
+`Definitions.union`. In the last case project each payload through
+`Definitions.arm`. Match the representative's arm order when applying
+the native Variant, including when a new substitution sorts differently.
+A reference inside the union uses its own type parameters. A reference
+from another declaration uses the arguments of that occurrence. Never
+infer them by comparing closed types. Separate incompatible bounds, origins,
+boxes and release paths. Ambiguous arm correspondence requires separate
+definitions.
+
+A native optional has no separate declaration. Keep its open payload
+when the box decision, loan form and native release agree. Closing the
+optional separately for each use would also split all enclosing classes.
+On a read input infer the contained origin at the call, for example
+`Optional[Pointer[Item, _]]`. This is a parameter of the routine.
+An absent argument supplies a typed empty optional with static origin
+because it has no loan. A present argument supplies its actual origin.
+An initialized optional of a loan infers its type from the value.
+
+### Read-only text arms
+
+Carry a read-only text arm as `StringSpan[o]` in a read companion and
+as `Optional[StringSpan[o]]` when absence is the other arm. The origin
+belongs to the bytes. For a field `s` of a stored owner use
+`type_of(StringSpan(self.s)).origin`. The origin of the enclosing
+String can differ. A span passes through a widening unchanged. A String
+or literal lends its bytes there. When constructing a Variant or an
+Optional first bind the span at the chosen origin if the constructor
+would otherwise require two implicit conversions. Preserve the tag,
+evaluate the source once and project the span without a dereference.
+Build a String for a transfer into owned storage. A mutable loan still
+addresses the original String.
+
+### Names of fields and consuming methods
+
+Allocate a name for each closed arm in the scope of its union. Use the
+type name with its closed arguments and resolve collisions there once.
+The owned struct, its read companion and every projection or cleanup
+use that same entry. Use the [representative tag rule](02-values.md#4-absence-and-unions) for the
+checked arm. Resolve a shared arm through its open declaration and then the
+representative. A conversion that changes the encoding must construct the
+target from the selected payload. Never reinterpret a different set of tags.
+
+```mojo
+var item_Row: Optional[Row]
+var item_Boolean: Optional[Bool]
+def take_Row(deinit self) -> Row:
+    self.item_Boolean^.deinit_assert_empty()
+    return self.item_Row.take()
+```
+
 ### Distinct scalar arms
 
 A union of two or more different numeric or Boolean types uses a Mojo `Variant`. Include `NoneType` when absence is also possible. Keep the ordinary optional for one type and absence. A nominal shell with one payload preserves the shared type name and implicit copy convention. The only discriminator is the one in the payload. No second tag, word buffer, erased loan, ownership method or fallback conversion to bytes is part of this form.
@@ -27,12 +93,27 @@ two arms coincide. Zero means absence, with all fields empty. Otherwise
 exactly the named field is present. A zero-size object is present too.
 The ordinary one-payload optional keeps its own representation.
 
-The companion for a read has that same tag and one Optional per arm,
-this time of its read form. Give it a fresh name after public names have
-been reserved. It owns nothing. Lend from the active field in place.
+The companion for a read stores one native Variant. The active
+alternative is a typed pointer for a borrowed place, the read form for
+a self-contained loan or scalar, and NoneType for absence. Keep the
+same nominal distinction between colliding scalar arms as in the
+owning Variant. The payload provides the only discriminator. Test with
+isa and project by the same type. No inactive arm occupies a field.
+Give the companion a fresh name after public names have been reserved.
+It owns nothing. Lend from the active field in place.
 Keep the origin of the backing object on the loan, the element origin
 on a span and the original receiver on a call. A mutable view stays a
 reference to the whole owner. A field read follows the selected tag.
+
+A read parameter accepts the origins of the actual view. Give each
+borrowed arm its slot in declaration order, using the shared arm
+correspondence. Keep typed tests and projection of these arms on the
+view, where Self names the actual origin of each payload. When widening
+a single loan, use its origin. For a conversion, name the evaluated
+source once and project the origin of each common arm from its type.
+The absent and scalar arms and arms without a source carry no reference,
+so use the static origin only for positions with no loan. Both branches
+of a conversion construct the same destination type.
 Never convert a loan by copying its owner.
 
 Construct from one evaluated argument. To widen or narrow, bind the
@@ -58,7 +139,7 @@ read origin parameter for each field whose read is a pointer. For a
 read of stored fields, name each exact origin from the type of a pointer
 to the corresponding value. These are compile-time queries. Only the
 live branch may call the value accessor at run time. When there is only
-one supplied backing origin, all inactive fields can use it too. A
+one supplied backing origin, the other origin parameters can use it too. A
 pointer already in the view passes on unchanged. Neither an origin
 cast nor a second backing copy is part of the conversion.
 
@@ -122,10 +203,29 @@ same child a second time. Do not split a group between this traversal
 and an enclosing release that still depends on stable addresses.
 Check a chain, siblings, taking an arm, and a read before the end.
 
-### Pass a typed union read by value
+### Borrow a whole union or pass a typed view
 
-A read of a stored union is a small copyable view. Pass that view
-by value at a call. Its tag and the selected loan travel together.
+For each read input use shared's union suppliers at the selected body and position, counting the receiver first. If every supplier provides the same whole union or a moved or copied arm with an owned backing, pass the whole union by native read. A caller with an existing owner supplies it directly. A transferred arm enters the selected whole backing once. Preserve that reference through exact forwards and local read aliases. An escaping loan still needs its checked backing. The native reference neither grants ownership nor justifies a new copy.
+
+A lent alternative, a smaller union or an unknown supplier requires the general view even when other suppliers deliver the whole union. Keep the same contract at the declaration and the direct call. A saved view and a whole reference have different native types. Choose the representation of each binding from its suppliers and its storage, preserving saves, lifetime, origins and waits. A whole read uses the owner's tag and payload when selecting an arm. Construct a view only at a boundary that takes one.
+
+For a direct read result, apply the same supply proof at the result
+position. A whole read leaves the routine as a typed pointer to the
+original owner. Read it as a place at the call, including after a
+protected call. Only a consumer of an arm view constructs a view.
+Use the declared loan for an unresolved result or a result that can
+refer to an individual arm. A later conversion to an owned value copies from the pointed-to owner when shared requests a copy. Never take its contents through the read pointer. A label chain can exclude absence on either a constant path or a mixed path after an unguarded null arm.
+
+A read narrowed on a proven edge and immediately widened into a call
+needs one conversion. Evaluate the original read once and construct
+the destination from just the alternatives common to the original,
+the proven subset and the formal. The subset still excludes arms even
+when the destination admits them. Reuse a read of the destination
+type as it stands. Keep both observation and handoff events. A saved
+intermediate, a transfer, or another checked delivery still has its
+own boundary.
+
+Pass a typed view by value at a call. Its tag and the selected loan travel together.
 The callee owns only the view and never the value it names. Retain
 the origin and read-only rights of the referenced arm. A stored
 view can be used again. Do not change a mutable or owning input.
@@ -155,24 +255,27 @@ One rule decides each step between an owned union, its read and one of its arms.
 
 | From | To | Form |
 | --- | --- | --- |
-| owned union with fields | its read | `Union_aRead[…](tag, Optional[Pointer[T, ImmUnsafeAnyOrigin]](lend(self.item_1.value())), None)`. The method `lent` writes the type of each optional, also where only one origin exists. |
-| read of a union | a smaller or larger read | the fields that both have, one by one. A nullable loan of one arm needs a test first: `Read(tag, x, None) if x is not None else Read(0, None, None)`. |
+| owned union with fields | its read | `RowOrBooleanRead[…](Pointer(to=self.item_row.value()))`. Use the exact interior origin in the result. When the selected input requires a wider origin, bind the pointer to its declared type before constructing the Variant. |
+| read of a union | a smaller or larger read | Evaluate once. Test only common alternatives and repack the selected loan. For a nullable loan of one arm use `Read(x.value()) if x is not None else Read(NoneType())`. |
 | read of a union | owned union or owned arm | `copied()` of the read, or `copy()` of the arm. A value that is a read by itself never becomes an owner without it. |
 | view of an interface or a function | nullable view | `Optional[S[ImmUnsafeAnyOrigin]](view)` |
 | owned union | one arm | the arm is taken once, after its tag is known. A type test on an owned union reads the tag of the place and copies nothing. |
 
 A label test and a comparison use the arm: `x.value()[] == "one"`. If no earlier test excludes the absent arm, the tag is tested first.
 
-A label test reads a named subject by its name. So the type of its left side is the type of the binding, and not the type that the subject delivers after an earlier label has excluded `null`. For `const word: string | null` and `switch (word) { case null: … case "one": … }` the second test is `word is not None and word.value() == "one"`, although the delivered type there is `string`. A subject without a name has the delivered type.
+A label test reads a named subject by its name. Carry the representation of that subject through the complete chain of labels. A whole owner uses its own Variant or stored tag. A read view uses its loan Variant. A null label on a tagged alternative tests absence without comparing the container to None. On an optional, dereference only a payload that stores a pointer. So the type of its left side is the type of the binding, and not the type that the subject delivers after an earlier label has excluded `null`. For `const word: string | null` and `switch (word) { case null: … case "one": … }` the second test is `word is not None and word.value() == "one"`, although the delivered type there is `string`. A subject without a name has the delivered type.
 
-A test of a narrowed read uses the original tag when both read layouts store the same global arm numbers. Reading the tag needs no construction of the smaller view. Keep the observation, conversion and handoff events. Converting a saved operand, a value or a different encoding still requires the selected representation.
+Test a narrowed read in its original representation when it still
+contains the tested alternatives. Look up the selector in that
+representation. No smaller view is needed for the test. Keep the
+observation, conversion and handoff events.
 
 ```mojo
-if value.tag == 811: return 1
-if value.tag == 812: return 2
+if value.payload.isa[Pointer[First, ImmUnsafeAnyOrigin]](): return 1
+if value.payload.isa[Pointer[Second, ImmUnsafeAnyOrigin]](): return 2
 ```
 
-Owning the result of a narrowing does not give ownership of the field or element it reads. When the selected input is an implicit copy, read the selected alternative and copy it into the result. The same rule applies to a read returned by a call or saved for a wider constructor. Keep the constructor input in its declared representation.
+Access and representation are independent. A parameter or a return pointing to the entire union is still a loan. A narrowing that yields an owned, copyable subset copies only that subset even if the source union as a whole cannot be copied. An owned source with a selected move can transfer its payload. Owning the result of a narrowing does not give ownership of the field or element it reads. When the selected input is an implicit copy, read the selected alternative and copy it into the result. The same rule applies to a read returned by a call or saved for a wider constructor. Keep the constructor input in its declared representation.
 
 ```mojo
 var prior = row.current.lent()

@@ -1,3 +1,11 @@
+/** [lld] For a read optional bind its payload origin as an inferred input parameter. */
+/** [lld] Keep immediate read view origin parameters inferred when receiving a whole view rather than the owner. */
+/** [lld] Read the selected constructor result binding. Bind retained formal places to the class origin and stored text views to StringSpan of that origin. */
+/** [lld] Resolve the shared result binding against the receiver and declared source parameters after generated prefixes. Preserve carried origins independently of the containing input. */
+/** [lld] Use the selected formal's text span form for synchronous inputs. Record its native form before creating the first reference. */
+/** [lld] Use the pointer result type only for a proven whole read. Keep the declared parameter in a generic result. */
+/** [lld] Select the whole union input by shared body and receiver-inclusive position. Mark the binding as a direct reference for all projections. */
+/** [lld] Use the declared input and result for a generic host routine. Preserve the calling convention, including an origin for a returned pointer. */
 /** [lld]
  * Owns: Mojo signatures and assembly of native routines from completed blocks.
  * Excludes: Writing statements, closure bodies and binding layout.
@@ -10,7 +18,8 @@ import type { SelectedBody, Signature } from "@program/targets/control/bodies";
 import type { Block } from "../tree/block.js";
 import type { Routine } from "../tree/routine.js";
 import type { Run } from "../tree/run.js";
-import type { Parameter } from "../tree/type.js";
+import type { Id } from "@base/identity/id";
+import type { Type, Parameter } from "../tree/type.js";
 import type { Frame } from "./frame/frame.js";
 import type { Link } from "./frame/link.js";
 
@@ -20,7 +29,13 @@ export function bindInputs(reading: Reading, frame: mut<Frame>): Run<Parameter> 
 }
 
 /** [lld] Use signature.result and fails, or the selected task result convention. Attach definition.site and the cost hint without changing identity. */
-export function sourceRoutine(link: mut<Link>, body: SelectedBody, inputs: Run<Parameter>, code: Block): Routine {
+export function sourceRoutine(
+    link: mut<Link>,
+    body: SelectedBody,
+    inputs: Run<Parameter>,
+    code: Block,
+    from: Id<Type> | null,
+): Routine {
     design();
 }
 

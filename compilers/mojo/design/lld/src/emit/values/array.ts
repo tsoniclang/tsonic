@@ -1,3 +1,6 @@
+import type { BindingRef, ExpressionRef } from "@core/bodies/structure";
+/** [lld] For an open list use the template of the expression at its original position, then the receiver binding when no expression was retained. Never infer the variable by matching closed element types. */
+/** [lld] Construct a list in the type declared by its selected receiver, preserving the scope of an element parameter. */
 /** [lld]
  * Owns: Native fixed storage.
  * Excludes: Inventing a fill operand or evaluating a source extent.
@@ -10,6 +13,10 @@ import type { ExpressionId } from "../frame/expression.js";
 import type { TypeId } from "@types/rows/type-rows";
 
 /** [lld] Build the closed shape from zero-valued elements, including nested and empty arrays. */
-export function filled(frame: mut<Frame>, type: TypeId): ExpressionId {
+export function constructed(frame: mut<Frame>, id: ExpressionRef, receiver: BindingRef): ExpressionId {
+    design();
+}
+
+export function filled(frame: mut<Frame>, type: TypeId, source: TypeId | null): ExpressionId {
     design();
 }

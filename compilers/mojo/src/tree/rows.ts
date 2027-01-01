@@ -1,3 +1,4 @@
+import { move, type owned } from "@platform/core";
 import { Arena } from "@base/identity/arena";
 import { Id } from "@base/identity/id";
 import type { IdList } from "@base/identity/list";
@@ -18,8 +19,8 @@ export class Rows<Row extends ImplicitlyCopyable> {
     count(): uint32 {
         return this.rows.count();
     }
-    add(this: mut<Rows<Row>>, row: Row): Id<Row> {
-        return this.rows.add(row);
+    add(this: mut<Rows<Row>>, row: owned<Row>): Id<Row> {
+        return this.rows.add(move(row));
     }
     at(id: Id<Row>): origins<Row, this> {
         return this.rows.at(id);

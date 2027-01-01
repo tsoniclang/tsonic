@@ -15,7 +15,7 @@ export function nativeCallee(link: mut<Link>, id: ExternalId, object: Expression
     design();
 }
 
-/** [lld] Keep the receiver call and its evaluated inputs. Forward the selected worker entry only for a bounded receiver transfer. */
+/** [lld] Keep the receiver call and its evaluated inputs. Forward the selected worker entry only for a bounded receiver transfer. Resolve a callback wrapper in the defining module of its selected input type. */
 export function foreignCall(
     link: mut<Link>,
     caller: ExpressionId | null,

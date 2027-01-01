@@ -1,3 +1,7 @@
+import { calledOrigin } from "../expressions/origins.js";
+import { grant } from "../expressions/origins.js";
+import { readsDestination } from "../expressions/growth.js";
+import { Block } from "../../tree/block.js";
 import { Id } from "@base/identity/id";
 import { Call } from "@core/bodies/expressions";
 import type { ExpressionKind } from "@core/bodies/expressions";
@@ -39,11 +43,11 @@ import { integer, binary, reference } from "../frame/expression.js";
 import type { ExpressionId } from "../frame/expression.js";
 import { DeferredExit } from "../frame/frame.js";
 import type { Frame, CatchBoundary } from "../frame/frame.js";
-import { heldAs, exposed, holding } from "../frame/held.js";
+import { type Held, initialized, heldAs, exposed, holding, heldRead } from "../frame/held.js";
 import type { Link } from "../frame/link.js";
 import { failing, handled, disposition } from "../frame/signals.js";
 import type { Reading } from "../frame/source.js";
-import { valueType, contentType } from "../types/typing.js";
+import { valueType, contentType, directBody, wholeResult, resultPointer, readFrom } from "../types/typing.js";
 import { typedInput } from "../values/union.js";
 import { runtimeCheckindex, runtimeSplitcheck } from "../../runtime/catalog.js";
 import { temporary } from "../../tree/binding.js";
@@ -129,7 +133,8 @@ export function leaving(reading: Reading, frame: mut<Frame>, leave: Leave): bool
                 } else if (mode.owned()) {
                     const name = frame.link.tree.bindings.add(temporary("payload", 1));
                     const form = contentType(frame.link, reading.body.binding(payload).type, mode);
-                    frame.statement(new Variable(name, form, value));
+                    const declared = initialized(frame.link, name, form, value, false);
+                    frame.statement(declared);
                     const held = reference(frame.link.tree, name);
                     frame.bind(payload, held);
                 } else {
@@ -237,11 +242,79 @@ function givenMode(reading: Reading, call: Invocation): PassingMode {
     return access.read() ? readPassing : access.mutable() ? mutablePassing : ownedPassing;
 }
 
+function protectedBody(
+    frame: mut<Frame>,
+    block: Block | null,
+    value: ExpressionId | null,
+    result: ExpressionId | null,
+    stops: boolean,
+): Block {
+    if (block !== null) {
+        return block;
+    }
+    if (value === null) {
+        throw new Error("Missing invocation");
+    }
+    frame.begin();
+    if (result === null) {
+        frame.statement(callStatement(value, stops));
+    } else {
+        frame.statement(new Assign(result, value));
+    }
+    return frame.end();
+}
+
+// A variable for the result of a call, and the value that it gets.
+class CallStorage {
+    readonly form: Id<Type> | null;
+    readonly value: ExpressionId | null;
+
+    constructor(form: Id<Type> | null, value: ExpressionId | null) {
+        this.form = form;
+        this.value = value;
+    }
+}
+
+// What a call gives, and how it arrives.
+class GivenResult implements ImplicitlyCopyable {
+    readonly type: TypeId;
+    readonly mode: PassingMode;
+    readonly held: Held;
+    readonly whole: boolean;
+
+    constructor(type: TypeId, mode: PassingMode, held: Held, whole: boolean) {
+        this.type = type;
+        this.mode = mode;
+        this.held = held;
+        this.whole = whole;
+    }
+}
+
+function callStorage(
+    reading: Reading,
+    frame: mut<Frame>,
+    call: Call<Use, Invocation>,
+    given: GivenResult | null,
+    value: ExpressionId | null,
+): CallStorage {
+    if (given === null) {
+        return new CallStorage(null, value);
+    }
+    const form = given.whole ? resultPointer(frame.link, given.type) : contentType(frame.link, given.type, given.mode);
+    const origin = value === null ? null : calledOrigin(reading, frame, call, given.mode, given.held);
+    if (origin === null || value === null) {
+        return new CallStorage(form, value);
+    }
+    const named = readFrom(frame.link, form, origin, origin);
+    const place = exposed(frame.link, value, given.held);
+    return new CallStorage(named, grant(frame.link, origin, place, given.held));
+}
+
 export function callResult(
     reading: Reading,
     frame: mut<Frame>,
     point: Point,
-    value: ExpressionId | null,
+    operation: ExpressionId | Block | null,
     fails: boolean,
 ): ExpressionId | null {
     const node = point.node;
@@ -258,9 +331,12 @@ export function callResult(
     const type = is<CallSignature>(signature) ? signature.result : expression.type;
     const target: borrow<Target> = call.target.target;
     const mode = givenMode(reading, call.target);
-    const held = heldAs(frame.link, type, mode);
+    const body = directBody(frame.link, call.target);
+    const whole = wholeResult(frame.link, body, type, mode);
+    const held = whole ? heldRead : heldAs(frame.link, type, mode);
     const kind = frame.link.program.types.kind(type);
     const returns = !kind.same(kindVoid) && !kind.same(kindNever);
+    const arrives = returns ? new GivenResult(type, mode, held, whole) : null;
     // The author of a native function chooses its Mojo result, so only our own functions give `Never`.
     const stops = kind.same(kindNever) && !is<Id<ExternalKey>>(target);
     const event = eventAt(reading.body, point);
@@ -270,6 +346,8 @@ export function callResult(
     const device = is<Device>(call.target.domain);
     const native =
         failure !== null && !device && raisesNative(frame.link, target) ? frame.link.place(event.site) : null;
+    const block = is<Block>(operation) ? operation : null;
+    const value = is<Block>(operation) ? null : operation;
     let result = value;
     // The native function has no `raises`, so nothing around the call can catch its error.
     const silent = device || (is<Id<ExternalKey>>(target) && !frame.link.names.functions.raises(target));
@@ -285,25 +363,19 @@ export function callResult(
         failure !== null &&
         is<Path>(failure) &&
         (grouped(reading, frame, event) || !passThrough(reading, frame, failure.transfer)) &&
-        result !== null
+        (block !== null || result !== null)
     ) {
-        const actual = result;
-        const name = frame.link.tree.bindings.add(temporary("result", 1));
-        if (returns) {
-            const form = contentType(frame.link, type, mode);
+        const storage = callStorage(reading, frame, call, arrives, block === null ? result : null);
+        const form = storage.form;
+        if (form === null) {
+            result = null;
+        } else {
+            const name = frame.link.tree.bindings.add(temporary("result", 1));
             frame.statement(new Variable(name, form, null));
             result = reference(frame.link.tree, name);
             named = true;
-        } else {
-            result = null;
         }
-        frame.begin();
-        if (result === null) {
-            frame.statement(callStatement(actual, stops));
-        } else {
-            frame.statement(new Assign(result, actual));
-        }
-        const nativeCall = frame.end();
+        const nativeCall = protectedBody(frame, block, storage.value, result, stops);
         const handler = failureHandler(reading, frame, event, failure.transfer, native);
         frame.statement(new Protect(nativeCall, handler, null));
     } else {
@@ -316,13 +388,16 @@ export function callResult(
                 frame.raises = raises;
             }
         }
-        if (result !== null && provedCall(reading, frame, call, failure)) {
-            const form = returns ? contentType(frame.link, type, mode) : null;
-            result = unraised(frame, form, result);
+        if (block !== null) {
+            frame.include(block);
+        } else if (result !== null && provedCall(reading, frame, call, failure)) {
+            const storage = callStorage(reading, frame, call, arrives, result);
+            result = unraised(frame, storage.form, storage.value ?? result);
             named = returns;
         } else if (native !== null && value !== null) {
-            const form = returns ? contentType(frame.link, type, mode) : null;
-            result = translated(frame, form, result ?? value, native);
+            const answer = result ?? value;
+            const storage = callStorage(reading, frame, call, arrives, answer);
+            result = translated(frame, storage.form, storage.value ?? answer, native);
             named = returns;
         } else if (!returns && value !== null) {
             frame.statement(callStatement(value, stops));
@@ -334,6 +409,7 @@ export function callResult(
         result !== null &&
         !named &&
         (replacement !== null ||
+            (mode.owned() && readsDestination(reading, frame, node, call.inputs, call.receiver)) ||
             (outcomes.completed !== null &&
                 is<Path>(outcomes.completed) &&
                 !passThrough(reading, frame, outcomes.completed.transfer)))

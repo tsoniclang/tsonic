@@ -24,7 +24,15 @@ export async function pair(group) {
             cpSync(pathOf(controls, name), pathOf(folder, name));
         }
     }
-    return { folder };
+    const manifest = JSON.parse(readFileSync(join(folder, "manifest.json"), "utf8"));
+    const entries = new Map(manifest.exports.map(row => [row.name, row]));
+    function symbol(name) {
+        const row = entries.get(name);
+        assert.ok(row, "missing measured function " + name);
+        assert.equal(row.module, "tsonic_program.project.main");
+        return row.symbol;
+    }
+    return { folder, symbol };
 }
 
 // Each pair takes the same input. A null limit records a cost without a ratio check.
@@ -96,7 +104,7 @@ function given(input) {
     return value === "text" ? "text" : `${type}(external_call["tsonic_unknown", Int](${value}))`;
 }
 
-function measurement(functions) {
+function measurement(functions, symbol) {
     const names = functions.map(([name]) => name);
     const part = ([name, inputs], whose, callee) => `
     best = UInt.max
@@ -112,7 +120,7 @@ function measurement(functions) {
         .map(row => {
             const [name] = row;
             return (
-                part(row, "ours", name) +
+                part(row, "ours", symbol(name)) +
                 part(row, "hand", "hand_" + name) +
                 (name === "largeCut" ? part(row, "raw", "offsets") : "")
             );
@@ -122,7 +130,7 @@ function measurement(functions) {
 from std.time import perf_counter_ns
 from tsonic_runtime.fault import Failure
 from hand import ${names.map(name => name + " as hand_" + name).join(", ")}${names.includes("largeCut") ? ", offsets" : ""}
-from tsonic_program.project.main import ${names.join(", ")}
+from tsonic_program.project.main import ${names.map(symbol).join(", ")}
 
 
 def run() raises Failure:
@@ -147,7 +155,7 @@ async function measured(group, functions) {
     if (group === "waits") {
         return waitProgram(sharedSource(group), functions, rounds, options);
     }
-    const { folder } = await pair(group);
+    const { folder, symbol } = await pair(group);
     if (group === "growth") {
         const source = readFileSync(join(folder, "tsonic_program/project/main.mojo"), "utf8");
         assert.match(source, /\n        output\.write\(piece\)/);
@@ -155,7 +163,7 @@ async function measured(group, functions) {
         assert.doesNotMatch(source, /exchangeplace\(/);
         assert.doesNotMatch(source, /\bjoin\(/);
     }
-    write(folder, "measure.mojo", measurement(functions));
+    write(folder, "measure.mojo", measurement(functions, symbol));
     return buildMojo(join(folder, "measure.mojo"), ["-I", folder, ...options]);
 }
 

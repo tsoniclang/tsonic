@@ -1,6 +1,6 @@
-import { createList, type List } from "@platform/list";
+import { move, type owned } from "@platform/core";
+import { appendRow, createList, type List, replaceRow, rowAt } from "@platform/list";
 import { Comments } from "./comments.js";
-import { Arena } from "@base/identity/arena";
 import { PairIndex } from "@base/identity/pair-index";
 import { Id } from "@base/identity/id";
 import { is, type ImplicitlyCopyable, type mut, type uint32 } from "@platform/core";
@@ -15,7 +15,7 @@ import { Rows } from "./rows.js";
 import type { Deprecation } from "./routine.js";
 import { Run } from "./run.js";
 import type { MatchCase, Statement } from "./statement.js";
-import type { Parameter, Type } from "./type.js";
+import type { Parameter, Type, TypeParameter } from "./type.js";
 
 export class PlaceForm implements ImplicitlyCopyable {
     readonly followed: boolean;
@@ -33,12 +33,14 @@ export class NativeForm implements ImplicitlyCopyable {
     readonly literal: boolean;
     readonly contextual: boolean;
     readonly staticText: boolean;
+    readonly textSpan: boolean;
     // How Mojo reaches the place that the expression names.
     readonly place: PlaceForm;
-    constructor(literal: boolean, contextual: boolean, staticText: boolean, place: PlaceForm) {
+    constructor(literal: boolean, contextual: boolean, staticText: boolean, textSpan: boolean, place: PlaceForm) {
         this.literal = literal;
         this.contextual = contextual;
         this.staticText = staticText;
+        this.textSpan = textSpan;
         this.place = place;
     }
 }
@@ -52,11 +54,14 @@ export class Tree {
     bindings: Rows<Binding>;
     alternatives: List<string>;
     expressions: Rows<Expression>;
-    private forms: Arena<NativeForm>;
+    private forms: List<NativeForm>;
     private texts: PairIndex;
     private lent: PairIndex;
+    private erased: PairIndex;
+    private exact: PairIndex;
     // The Keep behind an expression that shows its content.
     private keeps: PairIndex;
+    private typed: PairIndex;
     // The names that an expression uses.
     private uses: PairIndex;
     parameters: Rows<Parameter>;
@@ -64,6 +69,7 @@ export class Tree {
     methods: Rows<Method>;
     cases: Rows<MatchCase>;
     types: Rows<Type>;
+    typeParameters: Rows<TypeParameter>;
     private statements: Rows<Statement>;
     /** True as soon as an emitted import requests the project identity. */
     usesIdentity: boolean;
@@ -79,16 +85,20 @@ export class Tree {
         this.bindings = new Rows<Binding>();
         this.alternatives = createList<string>();
         this.expressions = new Rows<Expression>();
-        this.forms = new Arena<NativeForm>();
+        this.forms = createList<NativeForm>();
         this.texts = new PairIndex();
         this.lent = new PairIndex();
+        this.erased = new PairIndex();
+        this.exact = new PairIndex();
         this.keeps = new PairIndex();
+        this.typed = new PairIndex();
         this.uses = new PairIndex();
         this.parameters = new Rows<Parameter>();
         this.fields = new Rows<StructField>();
         this.methods = new Rows<Method>();
         this.cases = new Rows<MatchCase>();
         this.types = new Rows<Type>();
+        this.typeParameters = new Rows<TypeParameter>();
         this.statements = new Rows<Statement>();
         this.items = new Rows<Item>();
         this.notes = new Rows<Deprecation>();
@@ -97,11 +107,26 @@ export class Tree {
     used(binding: Id<Binding>): boolean {
         return this.uses.lookup(binding.position, 0) !== null;
     }
-    markText(this: mut<Tree>, binding: Id<Binding>): void {
-        this.texts.insert(binding.position, 0, 1);
+    markText(this: mut<Tree>, binding: Id<Binding>, span: boolean): void {
+        this.texts.insert(binding.position, 0, span ? 2 : 1);
     }
     markLent(this: mut<Tree>, binding: Id<Binding>): void {
         this.lent.insert(binding.position, 0, 1);
+    }
+    markErased(this: mut<Tree>, binding: Id<Binding>): void {
+        this.erased.insert(binding.position, 0, 1);
+    }
+    // Whether the struct always gets MutUnsafeAnyOrigin for its loans for change.
+    erasesChanges(binding: Id<Binding>): boolean {
+        return this.erased.lookup(binding.position, 0) !== null;
+    }
+    // The declared type of a variable that Mojo does not convert other origins to.
+    markExact(this: mut<Tree>, binding: Id<Binding>, type: Id<Type>): void {
+        this.exact.insert(binding.position, 0, type.position);
+    }
+    exactType(binding: Id<Binding>): Id<Type> | null {
+        const type = this.exact.lookup(binding.position, 0);
+        return type === null ? null : new Id<Type>(type);
     }
     markKept(this: mut<Tree>, content: Id<Expression>, home: Id<Expression>): void {
         this.keeps.insert(content.position, 0, home.position);
@@ -109,6 +134,13 @@ export class Tree {
     keptIn(content: Id<Expression>): Id<Expression> | null {
         const home = this.keeps.lookup(content.position, 0);
         return home === null ? null : new Id<Expression>(home);
+    }
+    markTyped(this: mut<Tree>, value: Id<Expression>, short: Id<Expression>): void {
+        this.typed.insert(value.position, 0, short.position);
+    }
+    withTarget(value: Id<Expression>): Id<Expression> {
+        const short = this.typed.lookup(value.position, 0);
+        return short === null ? value : new Id<Expression>(short);
     }
     // Unwrap only the literal constructor for a type already fixed by its context.
     contextual(id: Id<Expression>, expected: string): Id<Expression> {
@@ -126,17 +158,29 @@ export class Tree {
     }
 
     form(id: Id<Expression>): NativeForm {
-        return this.forms.at(new Id<NativeForm>(id.position));
+        return rowAt(this.forms, id.position);
     }
-    addExpression(this: mut<Tree>, row: Expression): Id<Expression> {
+    asSpan(this: mut<Tree>, id: Id<Expression>): Id<Expression> {
+        const form = this.form(id);
+        if (!form.textSpan) {
+            const span = new NativeForm(form.literal, form.contextual, false, true, form.place);
+            replaceRow(this.forms, id.position, span);
+        }
+        return id;
+    }
+
+    addExpression(this: mut<Tree>, row: owned<Expression>): Id<Expression> {
         const literal =
             is<IntegerLiteral>(row) || is<FloatLiteral>(row) || is<TextLiteral>(row) || is<TruthLiteral>(row);
         let text = is<TextLiteral>(row);
+        let span = false;
         let followed = is<Reference>(row) || is<Receiver>(row);
         let lent = false;
         let projection: Load | null = null;
         if (is<Reference>(row)) {
-            text = this.texts.lookup(row.binding.position, 0) !== null;
+            const form = this.texts.lookup(row.binding.position, 0) ?? 0;
+            span = form === 2;
+            text = form === 1;
             this.uses.insert(row.binding.position, 0, 1);
             lent = this.lent.lookup(row.binding.position, 0) !== null;
         } else if (is<Choice>(row)) {
@@ -149,11 +193,14 @@ export class Tree {
             projection = row;
         }
         const contextual = literal || is<ListLiteral>(row) || text;
-        this.forms.add(new NativeForm(literal, contextual, text, new PlaceForm(followed, lent, projection)));
-        return this.expressions.add(row);
+        appendRow(
+            this.forms,
+            new NativeForm(literal, contextual, text, span, new PlaceForm(followed, lent, projection)),
+        );
+        return this.expressions.add(move(row));
     }
-    addStatement(this: mut<Tree>, statement: Statement): Id<Statement> {
-        return this.statements.add(statement);
+    addStatement(this: mut<Tree>, statement: owned<Statement>): Id<Statement> {
+        return this.statements.add(move(statement));
     }
 
     statementAt(id: Id<Statement>): Statement {

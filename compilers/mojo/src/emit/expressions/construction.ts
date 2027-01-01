@@ -1,7 +1,10 @@
+import { heldPart } from "./growth.js";
+import { valueType } from "../types/typing.js";
+import { Take } from "../../tree/expression.js";
 import { IdList } from "@base/identity/list";
 import { type AppendRange, type Construct, type FieldGroup, Initializer } from "@core/bodies/expressions";
 import type { BindingRef } from "@core/bodies/structure";
-import { is } from "@platform/core";
+import { Error, is } from "@platform/core";
 import type { uint32, mut } from "@platform/core";
 import { rowCount, rowAt } from "@platform/list";
 import { MoveValue } from "@program/targets/control/events";
@@ -11,13 +14,13 @@ import type { TypeId } from "@types/rows/type-rows";
 import { runtimeCall2, runtimeCall3 } from "../adapters/apply.js";
 import { viewed } from "../adapters/view.js";
 import { complete } from "../cleanup/entries.js";
-import { save, projectField, deliveredType, settle } from "./places.js";
-import { integer, method1 } from "../frame/expression.js";
+import { save, projectField, deliveredType, settle, readInput } from "./places.js";
+import { integer, method1, temporaryName, reference } from "../frame/expression.js";
 import type { ExpressionId } from "../frame/expression.js";
 import type { Frame } from "../frame/frame.js";
-import { heldAs, holding } from "../frame/held.js";
+import { initialized, heldAs, holding } from "../frame/held.js";
 import type { Reading } from "../frame/source.js";
-import { movedOut } from "../slots/moved.js";
+import { movedOut, onward } from "../slots/moved.js";
 import { leaveParts, ownedParts } from "../slots/parts.js";
 import { fieldInput } from "../values/packed.js";
 import { typedInput } from "../values/union.js";
@@ -129,10 +132,17 @@ export class RecordInputs {
         this.reordered = reordered(frame, type, node);
     }
 
-    add(frame: mut<Frame>, field: Initializer<Use>, value: ExpressionId, fields: mut<IdList<Expression>>): void {
+    add(
+        reading: Reading,
+        frame: mut<Frame>,
+        field: Initializer<Use>,
+        value: ExpressionId,
+        fields: mut<IdList<Expression>>,
+    ): void {
         const row = fieldAt(frame.link.program, this.type, field.position);
         const held = heldAs(frame.link, row.type, row.content);
-        const given = holding(frame.link, value, held);
+        const operand = row.content.read() ? readInput(reading, frame, field.value, value) : value;
+        const given = holding(frame.link, operand, held);
         if (!this.reordered) {
             fields.append(fieldInput(frame.link, this.type, field.position, given));
             return;
@@ -144,5 +154,51 @@ export class RecordInputs {
             fields.append(input);
         }
         fields.replace(field.position, input);
+    }
+}
+
+export function listOperand(reading: Reading, frame: mut<Frame>, use: Use, value: ExpressionId): ExpressionId {
+    if (use.save !== null || frame.link.tree.form(value).literal) {
+        return value;
+    }
+    const source = deliveredType(reading, use);
+    const item = heldPart(frame, value);
+    return onward(frame.link, source, item);
+}
+
+export function arrayOperand(
+    reading: Reading,
+    frame: mut<Frame>,
+    use: Use,
+    element: TypeId,
+    value: ExpressionId,
+): ExpressionId {
+    const source = deliveredType(reading, use);
+    const item = typedInput(frame, source, element, true, value);
+    const row = frame.link.tree.expressions.at(item);
+    if (is<Take>(row) && temporaryName(frame.link.tree, row.place)) {
+        return item;
+    }
+    const expression = reading.body.expression(use.expression);
+    const name = frame.proposed(expression.names);
+    const form = valueType(frame.link, element);
+    const declared = initialized(frame.link, name, form, item, false);
+    frame.statement(declared);
+    const place = reference(frame.link.tree, name);
+    return movedOut(frame.link, element, place);
+}
+
+export function installLeading(
+    reading: Reading,
+    frame: mut<Frame>,
+    node: Construct<Use>,
+    items: IdList<Expression>,
+): void {
+    for (let i: uint32 = 0; i < items.count(); i += 1) {
+        const part = rowAt(node.parts, i);
+        if (!is<Initializer<Use>>(part)) {
+            throw new Error("A leading list element must be an initializer");
+        }
+        installField(reading, frame, node.receiver, part, items.at(i));
     }
 }

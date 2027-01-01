@@ -1,3 +1,5 @@
+import { loanForm, loanMaybe } from "../layout/loan.js";
+import { intrinsicPointer, intrinsicStringSpan, intrinsicStaticOrigin, intrinsicReceiver } from "../tree/intrinsic.js";
 import { settle } from "./expressions/places.js";
 import { movedOut } from "./slots/moved.js";
 import { type Frame } from "./frame/frame.js";
@@ -7,6 +9,7 @@ import {
     type Signature,
     Device,
     Host,
+    Ordinary,
     Executor,
     ConstructorBody,
     type SelectedBody,
@@ -15,11 +18,45 @@ import { type borrow, Error, is, type uint32, type mut } from "@platform/core";
 import { fixedCapture } from "./types/fixed.js";
 import type { ClosureKey, InstanceKey } from "@core/storage/key";
 import { Binding } from "../tree/binding.js";
-import { conventionOwn, conventionRead, Outcome, Parameter } from "../tree/type.js";
+import {
+    type Type,
+    OriginOf,
+    originRead,
+    originChange,
+    Associated,
+    conventionOwn,
+    conventionRead,
+    SignatureInput,
+    Outcome,
+    Parameter,
+    OriginOfPlaces,
+} from "../tree/type.js";
 import { load, member, reference, type ExpressionId } from "./frame/expression.js";
 import { capturedInput, capturedName, captureName } from "./types/environment.js";
 import { needsFrame } from "../selection/frames.js";
-import { whichType, cellInput, inputForm, loopParameter, resultType } from "./types/typing.js";
+import { carriedInput, interfaceLoan } from "./types/carried.js";
+import {
+    loanRecord,
+    inferredType,
+    closedInput,
+    openInput,
+    inferredView,
+    readFrom,
+    readsLoans,
+    changesLoans,
+    whichType,
+    cellInput,
+    boundContent,
+    declaredInput,
+    storedAccess,
+    textInput,
+    declaredType,
+    wholeUnion,
+    wholeResult,
+    resultPointer,
+    loopParameter,
+    resultType,
+} from "./types/typing.js";
 import { Id } from "@base/identity/id";
 import { IdList } from "@base/identity/list";
 import type { BindingRef } from "@core/bodies/structure";
@@ -63,9 +100,7 @@ export function bindInputs(reading: Reading, frame: mut<Frame>): Run<Parameter> 
         if (!is<Id<ClosureKey>>(identity)) {
             throw new Error("Host captures require a selected closure");
         }
-        const pointer = capturedInput(frame.link, identity, inputs);
-        const value = load(frame.link.tree, pointer, true);
-        frame.environment = value;
+        frame.environment = capturedInput(frame.link, identity, inputs);
     }
     for (let i: uint32 = 0; i < rowCount(sig.implicit); i += 1) {
         const input = rowAt(sig.implicit, i);
@@ -88,7 +123,7 @@ export function bindInputs(reading: Reading, frame: mut<Frame>): Run<Parameter> 
             const self = frame.link.tree.addExpression(receiver);
             frame.bind(object, self);
         } else {
-            parameter(reading, frame, object, inputs);
+            parameter(reading, frame, object, inputs, 0);
         }
     }
     const form = reading.body.form;
@@ -117,9 +152,12 @@ export function bindInputs(reading: Reading, frame: mut<Frame>): Run<Parameter> 
         }
     }
     for (let i: uint32 = 0; i < rowCount(sig.parameters); i += 1) {
-        parameter(reading, frame, rowAt(sig.parameters, i), inputs);
+        parameter(reading, frame, rowAt(sig.parameters, i), inputs, object === null ? i : i + 1);
     }
-    return frame.link.tree.parameters.run(inputs);
+    const parameters = frame.link.tree.parameters.run(inputs);
+    const from = resultOrigin(frame.link, reading.body, parameters);
+    frame.resultOrigin = from;
+    return parameters;
 }
 
 // Whether a suspended body reads a capture that has no field of its own in the frame. The frame then keeps the environment.
@@ -143,14 +181,161 @@ function framedEnvironment(frame: mut<Frame>): ExpressionId {
     return load(frame.link.tree, field, true);
 }
 
-export function sourceRoutine(link: mut<Link>, body: SelectedBody, inputs: Run<Parameter>, code: Block): Routine {
+// Source parameters are the suffix after any generated environment, loop or constructor selector.
+function inputName(link: Link, inputs: Run<Parameter>, at: uint32): Id<Binding> {
+    const id = link.tree.parameters.item(inputs, at);
+    return link.tree.parameters.at(id).binding;
+}
+
+function listed(names: IdList<Binding>, binding: Id<Binding>): boolean {
+    for (let index: uint32 = 0; index < names.count(); index += 1) {
+        if (names.at(index).same(binding)) {
+            return true;
+        }
+    }
+    return false;
+}
+
+function resultOrigin(link: mut<Link>, body: SelectedBody, inputs: Run<Parameter>): Id<Type> | null {
+    const signature: borrow<Signature> = body.signature;
+    const result = signature.result;
+    if (result.mode.owned() || !is<Host>(body.domain) || !is<Ordinary>(body.form)) {
+        return null;
+    }
+    const key = body.id;
+    const method = is<Id<InstanceKey>>(key) && link.names.methods.name(key) !== null;
+    const first = inputs.count - rowCount(signature.parameters);
+    let receiver = false;
+    let mutable = false;
+    let names = new IdList<Binding>();
+    // The interface values, whose loans carry their origin.
+    let values = new IdList<Binding>();
+    const origins = link.program.types.binding(result.origins);
+    for (let i: uint32 = 0; i < origins.count(); i += 1) {
+        const row = origins.at(i);
+        const position = row.parameter;
+        const source = position === null ? signature.receiver : rowAt(signature.parameters, position);
+        if (source === null) {
+            throw new Error("Result origin has no receiver");
+        }
+        const self = position === null && method;
+        mutable = mutable || body.binding(source).mode.mutable();
+        if (row.carried && origins.count() === 1) {
+            if (self) {
+                return link.plain(result.mode.mutable() ? originChange : originRead);
+            }
+            const name = inputName(link, inputs, position === null ? first - 1 : first + position);
+            const owner = link.plain(name);
+            const record = loanRecord(link, body.binding(source).type);
+            return link.plain(new Associated(owner, record ? originRead.name : "origin"));
+        }
+        if (self) {
+            receiver = true;
+        } else {
+            const name = inputName(link, inputs, position === null ? first - 1 : first + position);
+            const given = body.binding(source);
+            if (interfaceLoan(link, given.type, given.mode)) {
+                values.append(name);
+            } else if (!listed(names, name)) {
+                names.append(name);
+            }
+        }
+    }
+    if (values.count() !== 0) {
+        return joinedValues(link, values, names, receiver);
+    }
+    if (!receiver && names.count() === 0) {
+        return link.plain(intrinsicStaticOrigin);
+    }
+    const run = link.tree.bindings.run(names);
+    return link.plain(new OriginOf(receiver, run, mutable && result.mode.read()));
+}
+
+// source.origin_r, or origin_of(source.origin_r, rows)
+function joinedValues(link: mut<Link>, values: IdList<Binding>, names: IdList<Binding>, receiver: boolean): Id<Type> {
+    let places = new IdList<Type>();
+    for (let i: uint32 = 0; i < values.count(); i += 1) {
+        const owner = link.plain(values.at(i));
+        places.append(link.plain(new Associated(owner, originRead.name)));
+    }
+    if (places.count() === 1 && names.count() === 0 && !receiver) {
+        return places.at(0);
+    }
+    if (receiver) {
+        places.append(link.plain(intrinsicReceiver));
+    }
+    for (let i: uint32 = 0; i < names.count(); i += 1) {
+        places.append(link.plain(names.at(i)));
+    }
+    const run = link.tree.types.run(places);
+    return link.plain(new OriginOfPlaces(run, true));
+}
+
+// A loan from inside one record also has the origins that this record carries: `Pointer[Row[this.origin_r], origin_of(this)]`.
+function carriedResult(link: mut<Link>, body: SelectedBody, inputs: Run<Parameter>, type: Id<Type>): Id<Type> {
+    const signature: borrow<Signature> = body.signature;
+    const origins = link.program.types.binding(signature.result.origins);
+    if (origins.count() !== 1 || origins.at(0).carried) {
+        return type;
+    }
+    const position = origins.at(0).parameter;
+    const source = position === null ? signature.receiver : rowAt(signature.parameters, position);
+    if (source === null) {
+        return type;
+    }
+    const owner = body.binding(source).type;
+    if (!loanRecord(link, owner)) {
+        return type;
+    }
+    const key = body.id;
+    const method = is<Id<InstanceKey>>(key) && link.names.methods.name(key) !== null;
+    let read = link.plain(originRead);
+    let change = link.plain(originChange);
+    if (position !== null || !method) {
+        const first = inputs.count - rowCount(signature.parameters);
+        const name = inputName(link, inputs, position === null ? first - 1 : first + position);
+        const record = link.plain(name);
+        read = link.plain(new Associated(record, originRead.name));
+        change = link.plain(new Associated(record, originChange.name));
+    }
+    const reads = readsLoans(link, owner) ? read : null;
+    const changes = changesLoans(link, owner) ? change : null;
+    return readFrom(link, type, reads, changes);
+}
+
+export function sourceRoutine(
+    link: mut<Link>,
+    body: SelectedBody,
+    inputs: Run<Parameter>,
+    code: Block,
+    from: Id<Type> | null,
+): Routine {
     const result = body.signature.result;
-    const output = is<ConstructorBody>(body.form)
-        ? null
-        : resultType(link, result.type, result.mode.owned(), result.mode.mutable());
+    const key = body.id;
+    const declared =
+        link.variables !== null && is<Id<InstanceKey>>(key) ? link.names.families.source.result(key) : null;
+    let output: Id<Type> | null = null;
+    if (!is<ConstructorBody>(body.form)) {
+        if (declared !== null && link.program.types.at(declared).open) {
+            output = boundContent(link, declared, result.type, result.mode, from);
+        } else if (wholeResult(link, body.number, result.type, result.mode)) {
+            if (from === null) {
+                output = resultPointer(link, result.type);
+            } else {
+                const value = declaredType(link, null, result.type);
+                output = link.typeOf2(intrinsicPointer, value, from);
+            }
+        } else if (from !== null) {
+            output = boundContent(link, null, result.type, result.mode, from);
+        } else {
+            output = resultType(link, result.type, result.mode.owned(), result.mode.mutable());
+        }
+    }
+    if (from !== null && output !== null) {
+        output = carriedResult(link, body, inputs, output);
+    }
     const error = body.signature.fails && is<Host>(body.domain) ? link.runtimeType(runtimeFailure) : null;
     const outcome = new Outcome(output, error);
-    const key = body.id;
     if (!is<Id<InstanceKey>>(key) || link.program.attributes.count() === 0) {
         return new Routine(inputs, outcome, code, false, null);
     }
@@ -179,7 +364,18 @@ export function sourceRoutine(link: mut<Link>, body: SelectedBody, inputs: Run<P
     return new Routine(inputs, outcome, code, inline, labels);
 }
 
-function parameter(reading: Reading, frame: mut<Frame>, id: BindingRef, inputs: mut<IdList<Parameter>>): ExpressionId {
+function retained(frame: mut<Frame>, id: BindingRef): Id<Type> | null {
+    const change = storedAccess(frame.link, frame.body, id);
+    return change === null ? null : frame.link.plain(change ? originChange : originRead);
+}
+
+function parameter(
+    reading: Reading,
+    frame: mut<Frame>,
+    id: BindingRef,
+    inputs: mut<IdList<Parameter>>,
+    position: uint32,
+): ExpressionId {
     const row = reading.body.binding(id);
     if (row.supplier !== null) {
         const type = rowAt(frame.storage, id.position).type;
@@ -193,11 +389,48 @@ function parameter(reading: Reading, frame: mut<Frame>, id: BindingRef, inputs: 
         frame.bind(id, value);
         return value;
     }
-    const form = inputForm(frame.link, row.type, row.mode);
+    const whole =
+        row.mode.read() &&
+        wholeUnion(frame.link, row.type, frame.link.layout.selected.unions.input(reading.body.number, position));
+    if (whole) {
+        frame.useView(id, false);
+    }
+    const origin = row.mode.owned() ? null : retained(frame, id);
+    const span = textInput(frame.link, reading.body, id);
+    const form = span
+        ? new SignatureInput(conventionRead, frame.link.plain(intrinsicStringSpan))
+        : whole
+          ? new SignatureInput(conventionRead, declaredType(frame.link, row.declared, row.type))
+          : declaredInput(frame.link, row.declared, row.type, row.mode);
     const local = rowAt(frame.storage, id.position).field === null;
     const kept = local && row.mode.owned() && frame.kept(id);
-    const name = kept ? frame.link.tree.bindings.add(new Binding(row.name)) : frame.name(id);
-    const item = frame.link.tree.parameters.add(new Parameter(form.convention, name, form.type));
+    const name = kept ? frame.link.localName(row.name) : frame.name(id);
+    if (span) {
+        frame.link.tree.markText(name, true);
+    }
+    const maybe = origin !== null && loanForm(reading.program, row.type, row.mode.mutable()).same(loanMaybe);
+    // A record with an own address comes as a pointer to it.
+    const record =
+        loanRecord(frame.link, row.type) &&
+        !cellInput(frame.link, row.type, row.mode) &&
+        !carriedInput(frame.link, reading.body, id);
+    const view = row.mode.read() && form.convention.same(conventionOwn);
+    const type =
+        span && origin !== null
+            ? frame.link.typeOf1(intrinsicStringSpan, origin)
+            : maybe
+              ? boundContent(frame.link, row.declared, row.type, row.mode, origin)
+              : record
+                ? inferredType(frame.link, row.declared, row.type)
+                : view
+                  ? inferredView(frame.link, row.type, row.declared)
+                  : form.type;
+    const offered = span ? type : kept ? closedInput(frame.link, type) : openInput(frame.link, type);
+    let formal = new Parameter(form.convention, name, offered);
+    if (!span && !maybe && origin !== null) {
+        formal.referenceOrigin = origin;
+    }
+    const item = frame.link.tree.parameters.add(formal);
     inputs.append(item);
     const value = reference(frame.link.tree, name);
     if (kept) {

@@ -2,7 +2,8 @@ import { Atomic } from "../atomic";
 import { Mutex } from "../mutex";
 import { Rc } from "../rc";
 import { executor, slot } from "../threads";
-import { type Endpoint, close } from "platform:io";
+import type { Endpoint } from "platform:io";
+import { close } from "../executor/broker";
 import { signalSource, releaseSignal as restore } from "./host";
 import { nativeCode } from "./native-code";
 

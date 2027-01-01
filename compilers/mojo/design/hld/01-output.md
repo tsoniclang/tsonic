@@ -2,6 +2,12 @@
 
 [The checked program](../../../shared/design/HLD.md#5-core-program) defines meaning. [The target interface](../../../shared/design/hld/writers.md) supplies target queries. From `Assembly` to the files that `mojo build` reads: `src/tree`, `src/printer`, `src/runtime`, `src/selection` and `src/project`. The form of values is in [part 2](02-values.md), the translation of functions in [part 4](04-functions.md).
 
+## Native generic declarations
+
+Rule 62 uses the [shared writer interface](../../../shared/design/hld/writers.md). Start from the host selection once. Refine its representatives by the native storage and passing requirements, including the distinction between a value, a whole view and a pointer. Split an owner when its selected constructors or operations taking the owner apart cannot share a native declaration. An ordinary method specific to one application can be an ordinary function whose first input names that application. Keep the struct generic. A method emitted outside the struct declares the owner's parameters on the function and receives them at the call. Distinguish the native passing forms: a text, a plain number, a value behind a pointer and a value that is its own loan. Copyable and move-only arguments share a definition. The member with the weakest bounds represents it, so a parameter asks for `Copyable` only when every member offers it. A shared struct whose copy depends on its arguments says so: `struct Row[K: Movable & Deinitable, V: Movable & Deinitable](Movable, Copyable where conforms_to(K, Copyable) and conforms_to(V, Copyable))`. Public concrete names, native entries and device specializations must keep their selected ABI. The representative identifies the declaration. Give a shared generic class its declared name and module. A local alias of one application never supplies the name or home of the whole family. Each reference supplies its own arguments. A Deinitable parameter admits arguments whose destruction Mojo handles natively. A planned release is a bound as well. `Planned` has `release` without an error, `Failing` has `release` that raises Failure, and every struct with a standalone release has exactly one of them. So `Map<string, Table>` and `Map<string, DocModule>` share one definition whose value parameter is Planned. Keep a concrete argument only when its release needs an executor or runs by steps, because no method supplies it. The order of work inside the release of an argument never separates a definition.
+
+Name each varying parameter from the corresponding shared formal. Apply type styling and local conflict resolution to its binding once. Give unnamed parameters a generated name. Use the original declared type at each field, binding, call and result to distinguish a parameter from a fixed type. An owned list of elements uses the native list of the parameter. A parameter inside the struct belongs to Self. A function parameter belongs to the function. Preserve the selected copy, transfer or read when forming that value. Do not add open types to the cache for closed native types.
+
 ## 1. Directory structure
 Each folder holds at most 20 direct units. Files sharing a stem, including `.test.mjs` companions, count once. Subfolders have their own counts. The same limit applies to tests, scripts and the native platform. Files have at most 1,050 lines. Prefer 500 and split by subject. Functions have at most five explicit inputs and span at most 120 lines.
 
@@ -39,11 +45,14 @@ The [file disposition](writer.md#file-disposition) lists the transitions. This i
           route.ts               The way of an exit to its target and the groups that share one way
         expressions/
           calls.ts               The operands of a call in their order and form
+          coalesce.ts            The left side of `??` where it is present
           construction.ts        The installation of fields, elements and runs of elements
           expression.ts          Typed expression recursion and the consumption of each operand at its use
           growth.ts              An existing list or text that takes the parts of its own replacement
           joins.ts               The variable of a choice, its common mode and the value of each arm
+          origins.ts             The origin of a loan with several possible owners
           places.ts              Prepared Mojo lvalues and observations
+          suppliers.ts           The origins of a constructor call with several owners
           use.ts                 The observation, save and transfer of a written value
           values.ts              The value of an expression whose operands are written
         frame/                the state of the writer for one body
@@ -53,6 +62,7 @@ The [file disposition](writer.md#file-disposition) lists the transitions. This i
           events.ts              Direct phase and context reads in the current activation
           expression.ts         short names for making rows of the tree
           frame.ts               The native routine, current block and named joins under construction
+          returning.ts           Check result owners for direct returns and their alternatives
           held.ts                The forms in which a place holds a value, a loan or a change
           kernel.ts              Output names for selected device instances and launch adapters
           link.ts                Module bindings, native dependency requests and source locations
@@ -91,6 +101,7 @@ The [file disposition](writer.md#file-disposition) lists the transitions. This i
           activation.ts          Typed step and activation storage
           arrow.ts               Attach an emitted closure routine to its native environment
           callbacks.ts          typed native callbacks and release methods
+          carried.ts            Inputs that bring along the origins of the object or the result
           carrier.ts            Block, UnsafeCell and Word layout
           device.ts              ABI conversion of the prepared launch values
           dispatch.ts            Function and interface adapters over selected native alternatives
@@ -102,6 +113,7 @@ The [file disposition](writer.md#file-disposition) lists the transitions. This i
           sequence.ts            A typed sequence adapter and offer storage
           struct.ts              Type declarations, consuming methods and requested structural initializers
           traversal.ts           The native producer interface and request entry
+          contracts.ts           Static trait signatures and conforming structs
           typing.ts              Native types and constrained origins for selected signatures and inputs
           variant.ts            the struct of a union with a tag
         values/               operations on values and places
@@ -123,6 +135,8 @@ The [file disposition](writer.md#file-disposition) lists the transitions. This i
         class.ts              the struct of a class or a record: fields, traits
         constant.ts            Keep scalar constants in registers only for address-independent reads
         environment.ts         Storage of closed environments from supplied captures
+        contracts.ts           Static requirement projections for native methods
+        definitions.ts         Shared representatives and Mojo representation splits
         layout.ts              Mojo storage and ABI choices using selection.facts.index, contents and outside
         loan.ts                Native pointer, view and independent scalar representation
         pending.ts              storage groups for recursive release traversal
@@ -273,6 +287,8 @@ The [file disposition](writer.md#file-disposition) lists the transitions. This i
         structure.test.mjs
       output/
         control.test.mjs      output and behavior of ordinary control
+        names.test.mjs        grouped imports, authored aliases and native clients in both naming modes
+        origins.test.mjs      the origins of results, locals and inputs
         positions.test.mjs    positions across calls, suspension and restoration
         device-methods.test.mjs  device methods and captures
         safety.mjs            inventory of native operations
@@ -380,16 +396,16 @@ The target folders are ordered `tree`, `runtime`, `printer`, `layout`, `selectio
 | `src/emit` | `body.ts`, `module.ts`, `routine.ts` |
 | `src/emit/adapters` | `apply.ts`, `checks.ts`, `combine.ts`, `driver.ts`, `foreign.ts`, `hidden.ts`, `kernel.ts`, `library.ts`, `numeric.ts`, `roots.ts`, `runtime.ts`, `slice.ts`, `view.ts`, `worker.ts` |
 | `src/emit/cleanup` | `ends.ts`, `entries.ts`, `ordered.ts`, `route.ts` |
-| `src/emit/expressions` | `expression.ts`, `growth.ts`, `joins.ts`, `places.ts` |
+| `src/emit/expressions` | `expression.ts`, `growth.ts`, `joins.ts`, `origins.ts`, `places.ts` |
 | `src/emit/statements` | `exits.ts`, `statement.ts` |
 | `src/emit/suspension` | `resume.ts` |
-| `src/emit/frame` | `bindings.ts`, `comments.ts`, `ends.ts`, `events.ts`, `expression.ts`, `frame.ts`, `held.ts`, `kernel.ts`, `link.ts`, `signals.ts`, `source.ts` |
+| `src/emit/frame` | `bindings.ts`, `comments.ts`, `ends.ts`, `events.ts`, `expression.ts`, `frame.ts`, `held.ts`, `kernel.ts`, `link.ts`, `returning.ts`, `signals.ts`, `source.ts` |
 | `src/emit/operations` | `invoke.ts` |
 | `src/emit/releases` | `ending.ts`, `pending.ts`, `step.ts`, `stepped.ts` |
 | `src/emit/slots` | `moved.ts`, `parts.ts`, `split.ts` |
-| `src/emit/types` | `activation.ts`, `arrow.ts`, `callbacks.ts`, `device.ts`, `dispatch.ts`, `environment.ts`, `fixed.ts`, `frames.ts`, `receiver.ts`, `sequence.ts`, `struct.ts`, `typing.ts`, `variant.ts` |
+| `src/emit/types` | `activation.ts`, `arrow.ts`, `callbacks.ts`, `carried.ts`, `contracts.ts`, `device.ts`, `dispatch.ts`, `environment.ts`, `fixed.ts`, `frames.ts`, `receiver.ts`, `sequence.ts`, `struct.ts`, `typing.ts`, `variant.ts` |
 | `src/emit/values` | `arm.ts`, `array.ts`, `captures.ts`, `choice.ts`, `constant.ts`, `fields.ts`, `guard.ts`, `number.ts`, `packed.ts`, `text.ts`, `union.ts`, `unions.ts`, `view.ts` |
-| `src/layout` | `class.ts`, `constant.ts`, `layout.ts`, `loan.ts`, `pending.ts`, `raising.ts`, `release.ts`, `shape.ts`, `step.ts`, `union.ts`, `view.ts` |
+| `src/layout` | `class.ts`, `constant.ts`, `contracts.ts`, `definitions.ts`, `layout.ts`, `loan.ts`, `pending.ts`, `raising.ts`, `release.ts`, `shape.ts`, `step.ts`, `union.ts`, `view.ts` |
 | `src/printer` | `module.ts` |
 | `src/project` | `emission.ts`, `manifest.ts`, `options.ts` |
 | `src/runtime` | `catalog.ts`, `files.ts` |
@@ -442,11 +458,11 @@ Each output module has one `Tree`. Rows refer to each other by position. Lists o
 | expression | reference, receiver, intrinsic, literal including `None`, member, load (`p[]`), byte range ([part 2](02-values.md#7-text)), call, named argument, specialization, type as a function, unary, binary, choice (`a if c else b`), move (`x^`), list |
 | statement | evaluate or discard a result, declare a variable with or without a value, assign, return, raise, if, match with ordered cases and a default, while, break, continue, try with an `except`, a `finally` or both |
 | type | name with arguments, a computed count, a number, truth value or text as an argument, origin parameter, wildcard, thin method signature |
-| item | import, struct with parameters, traits, fields and functions, function, `comptime` constant or type alias |
+| item | import, static trait with required methods, struct with parameters, traits, fields and functions, function, `comptime` constant or type alias |
 
 A function value uses its named dispatch struct as described in [part 4](04-functions.md#6-function-values). A computed count such as `unionwords[A, B]()` uses a named binding and a list of type arguments.
 
-**A struct** is `StructItem(binding, form, fields, methods)` with a run of `StructField(name, type)` in `Tree.fields`. The run follows the order of the fields also if other rows come between them in the pool. A field uses the member spelling from part 2 §3 and takes no name of the module. An empty run represents a type without fields. If the body has no other declaration, print the native empty statement ([part 2](02-values.md#3-classes-and-records)). The other parts of a struct are its form (`StructForm`: origin parameters, whether it can be copied, whether its release is planned and the single trait for a frame or a native callback, if any) and a run of `Method` entries. Generated methods include constructors, release, dispatch and callback methods. Ordinary methods of a Tsonic class become module functions.
+**A struct** is `StructItem(binding, form, fields, methods)` with a run of `StructField(name, type)` in `Tree.fields`. The run follows the order of the fields also if other rows come between them in the pool. A field uses the member spelling from part 2 §3 and takes no name of the module. An empty run represents a type without fields. If the body has no other declaration, print the native empty statement ([part 2](02-values.md#3-classes-and-records)). The other parts of a struct are its form (`StructForm`: origin parameters, whether it can be copied, whether its release is planned and the single trait for a frame or a native callback, if any) and a run of `Method` entries. Generated methods include constructors, release, dispatch and callback methods. The struct also names its static conformances. An eligible receiver method stays in its struct under part 4.
 
 Represent the optional caller slot, a callable parameter and a typed nested function with its capture conventions in the tree. Part 5 §§2,7 owns their choice. A nested function has its own binding scope. After any raises clause, print a read capture for an immutable input and change access only where permitted. Never store fragments of native code.
 
@@ -483,6 +499,16 @@ Shared supplies the path, declaring module, stem of each type and function insta
 
 A single closed application of `Stack` is `Stack`. With both integer and text stacks in that module, use `Stack_int32` and `Stack_string`. Count applications in the native scope, including methods in the same struct. Distinguish equal expanded names by a number only when needed.
 
+Name a source file beside an equally named directory with the role `Module` after its stem. For `ast.ts` and `ast/node.ts` write `astModule.mojo` and `ast/node.mojo`. Reserve the paths of actual files and packages before assigning a generated name. If the author already used `astModule`, try `astFile` before a number. Exports, imports, entry and re-exports all use the same selected path.
+
+Use the importing module's selected local spelling from the shared program. Keep the public spelling on the export. Allocate explicit local renames before ordinary imports. A renamed re-export by itself gives an ordinary local spelling. Apply target style once in the role of the imported declaration.
+
+Group bindings from the same module in first-use order, retaining each binding's public spelling and local alias. A long group may span several lines. Resolve a colliding import in the importing file. Add the nearest module component, then successive enclosing package components if needed. The declaration and unrelated files keep their own name. Include hidden prelude names only when referenced. For example, a module with a local `Entry` importing two functions and a second `Entry` from the parser can write
+
+```mojo
+from project.parser import parse, Entry as parser_Entry, token
+```
+
 Reserve definitions referenced from other modules before helpers and imports. A helper named `present` in the same module as the authored `present` takes a suffix. A read companion and secondary names use the home of the selected type.
 
 For direct growth the store itself finishes the expression. Use the old place once and install the queued writes there. No intermediate binding receives a copy of the growing text or list.
@@ -502,6 +528,7 @@ Use the input or expression itself when its only use can stay in place. Keep sto
 - **Between modules.** Keep each root and exported spelling. In the defining module allocate the function once and publish its actual symbol for all reexports. Resolve public collisions by stable source identity.
 - **A constant of a class** is a constant of the module with the name of both: `Math.PI` is `Math_PI`. So two classes can have a constant with the same name, and a caller in Mojo recognises it. `Program` gives the class beside the name. If a name is taken, it gets a number like every other.
 - **Arrows.** `selection/closures` uses the enclosing function's name with `_closure` for the function and `_captures` for its environment. A collision adds a number.
+- Take each tagged payload stem from `Definitions.unionName`. Shared selects the alias or derives the name from the source. Apply Mojo casing and allocate the result alongside the other types in its scope. Use that allocation for the declaration, imports and references. Keep the read companion suffix and optional wrapper in Mojo. The [typed alternatives](02a-alternatives.md) allocate each arm within its union.
 - Use the shared type name and home. Preserve the declaration in its own source module. Forward additional public aliases. For distinct applications prefer argument names to a number. Only structures with no declaring module and shared native support belong in `tsonic_types.mojo`.
 - Place instances and constants by module, closures by owner. Use the manifest to report the actual native names.
 - Map the empty language module to `tsonic_program/library.mojo`. Escape colliding paths by source identity.
@@ -608,6 +635,20 @@ The command prints the entire line after a build ([part 7](07-command.md#4-check
 
 A typed upper bound supplies the domain of a zero-based range. For a literal upper bound with no type preserve the typed start. Use a typed ascending range for a local counter with a stable upper bound and exactly one unit advance. The final advance to an exclusive bound cannot overflow. Keep the ordinary loop when a mutation, a borrow, a suspension or a transfer of control could make the two forms differ.
 
+A continue in a range takes the native step. In a pre-test loop with
+a single local arithmetic advance, write the advance on fallthrough
+and immediately before a continue to that loop. Use the destination
+of the transfer after the selected cleanup. If a finalizer could
+intervene, the step requires statements, the test comes after the
+body or execution can resume there, keep a single shared step at the
+next entry. Do not move a step before a pending finalizer.
+
+A traversal by element index or scalar offset tests its current limit
+in the while header when the request emits no work before the test and
+exhaustion only leaves the loop. Test the limit anew on every request.
+Keep an explicit exit in the body when exhaustion has cleanup or when
+resumption must skip the request.
+
 Keep a literal bare when the declared type or the other operand fixes its exact native domain. Keep one typed operand when both are literals. A conversion between distinct domains stays explicit.
 
 
@@ -645,13 +686,22 @@ Shared selects comments for each source site and removes directives. The writer 
     var read_row_result = readRow()
     var entry: RecordCostItem = makeEntry()
 
-Keep authored identifiers unchanged. Assign them before unnamed saves in the same lexical scope. For each save try the shared proposals in order. Use the authored spelling when present and join generated words with underscores. A later proposal wins over a numeric suffix. Suspended frame fields follow the same rule after the frame protocol names have been reserved. Join generated type components in upper camel case. A source type stem remains unchanged when adding generic arguments. An anonymous record gets its field words from the shared stem.
+Use the target spelling of each authored identifier, retaining the source spelling when styling is off. Assign authored names before unnamed saves in the same lexical scope. Reserve only bindings that receive a name in the output. An unused declaration still evaluates its initializer, but a discard cannot consume a spelling. This applies independently to each field of a destructuring declaration. For each save try the shared proposals in order. Use the authored spelling when present and join generated words with underscores. A later proposal wins over a numeric suffix. Suspended frame fields follow the same rule after the frame protocol names have been reserved. Join generated type components in upper camel case. Use the same type style for a closed stem and its descriptive arguments. An anonymous record gets its field words from the shared stem.
 
 ### Keyword spelling and proof
 
     from `if` import `if` as Item
     var `while`: Int32 = Item(7).`if`
 
-The [identifier and keyword reference](https://mojolang.static.modular.com/docs/reference/keywords/) distinguishes words of the language and input conventions. Record their spelling rules for the pinned compiler in the writer. Use the original word in backticks wherever that form preserves identity. If a position rejects it, reserve a prefixed name in the declaration's scope and carry that choice to each reference. The source compiler never invokes Mojo to choose a name.
+The [identifier and keyword reference](https://mojolang.static.modular.com/docs/reference/keywords/) distinguishes words of the language and input conventions. Record their spelling rules for the pinned compiler in the writer. Use the original word in backticks wherever that form preserves identity. If a position rejects it, reserve a prefixed name in the declaration's scope and carry that choice to each reference. The source compiler never invokes Mojo to choose a name. The pinned compiler parses `type_of` as a built-in operation. Quote that token in definitions, imports and references, including when produced by styling.
 
 One generated program exercises every reserved spelling across files, imports, types, fields, calls and local references. Construct it as output trees so that an input-language keyword can also serve as a target identifier. Compile and execute it with the pinned compiler in the writer's tests.
+
+## Departures from the generated code rules
+
+The [shared rules for generated code](../../../shared/design/hld/output.md) govern this writer. The numbers below refer to that document.
+
+| Rule | Native constraint | Count and scope |
+|---|---|---|
+| 41, 45 | A borrowed union view cannot outlive the owner evaluated on the chosen edge. Keep the conditional owner in one initialized home until the view ends, as described in [part 3](03-loans-and-releases.md). | One extra owner home in the coalescing regression. This count is specific to that program. |
+| 20, 29 | Mojo reserves the program entry named `main` and does not accept the selected typed failure there. The entry adapter calls the source routine under its selected name. | One adapter per executable, none for a library. |

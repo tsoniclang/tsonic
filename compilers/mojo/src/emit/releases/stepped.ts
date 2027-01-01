@@ -1,3 +1,4 @@
+import { move, type owned } from "@platform/core";
 import type { Id } from "@base/identity/id";
 import { IdList } from "@base/identity/list";
 import { Error, type mut } from "@platform/core";
@@ -12,8 +13,8 @@ import { type ExpressionId, integer, invoke, invoke2, member, reference } from "
 import type { Link } from "../frame/link.js";
 import { valueType } from "../types/typing.js";
 
-export function add(link: mut<Link>, statements: mut<IdList<Statement>>, statement: Statement): void {
-    statements.append(link.tree.addStatement(statement));
+export function add(link: mut<Link>, statements: mut<IdList<Statement>>, statement: owned<Statement>): void {
+    statements.append(link.tree.addStatement(move(statement)));
 }
 
 export function call(link: mut<Link>, statements: mut<IdList<Statement>>, value: ExpressionId): void {

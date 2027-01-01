@@ -8,8 +8,8 @@ import { rowAt } from "@platform/list";
 import type { Suspension, Use } from "@program/targets/control/events";
 import { kindNever } from "@types/domains/domains";
 import { complete } from "../cleanup/entries.js";
-import { required, writeUse } from "../expressions/expression.js";
-import { readInput, deliveredType, reserveHome, settle } from "../expressions/places.js";
+import { required, initialValue, writeExpression, writeUse } from "../expressions/expression.js";
+import { readInput, deliveredRead, wholeLocal, deliveredType, reserveHome, settle } from "../expressions/places.js";
 import { take } from "../frame/expression.js";
 import type { Frame } from "../frame/frame.js";
 import type { Reading } from "../frame/source.js";
@@ -42,16 +42,25 @@ export function writeDeclare(reading: Reading, frame: mut<Frame>, id: StatementR
             complete(reading, frame, node.complete);
             return;
         }
-        const value = writeUse(reading, frame, initial);
-        if (value === null) {
+        const source = writeExpression(reading, frame, initial.expression, initial);
+        if (source === null) {
             return;
         }
-        const input = deliveredType(reading, initial);
-        const target = reading.body.binding(node.binding);
-        const loan = !target.mode.owned() && !target.mode.mutable();
-        const operand = loan ? readInput(reading, frame, initial, value) : value;
-        const given = typedInput(frame, input, target.type, target.mode.owned(), operand);
-        settle(reading, frame, node.binding, given);
+        const value = initialValue(reading, frame, node.binding, initial, source);
+        if (value !== null) {
+            const input = deliveredType(reading, initial);
+            const target = reading.body.binding(node.binding);
+            const loan = !target.mode.owned() && !target.mode.mutable();
+            if (
+                !loan ||
+                deliveredRead(reading, frame, initial) ||
+                !wholeLocal(reading, frame, node.binding, input, value)
+            ) {
+                const operand = loan ? readInput(reading, frame, initial, value) : value;
+                const given = typedInput(frame, input, target.type, target.mode.owned(), operand);
+                settle(reading, frame, node.binding, given);
+            }
+        }
         if (!samePoint(initial.handoff, node.complete)) {
             complete(reading, frame, initial.handoff);
         }

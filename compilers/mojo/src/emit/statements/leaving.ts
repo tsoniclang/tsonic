@@ -1,3 +1,4 @@
+import { returned, returnedArm } from "../frame/returning.js";
 import { leaving, Leave } from "./exits.js";
 import { follow, complete } from "../cleanup/entries.js";
 import { loopJump } from "../cleanup/route.js";
@@ -20,11 +21,11 @@ import { readInput, deliveredType } from "../expressions/places.js";
 import type { Block } from "../../tree/block.js";
 import { Evaluate as Discard, If, Jump, Raise, Return, Variable, jumpBreak } from "../../tree/statement.js";
 import { ReturnSlot, type Frame } from "../frame/frame.js";
-import { holding, heldAs } from "../frame/held.js";
+import { heldAs, heldRead } from "../frame/held.js";
 import { finishStep } from "../cleanup/route.js";
 import { typedInput } from "../values/union.js";
 import { temporary } from "../../tree/binding.js";
-import { valueType } from "../types/typing.js";
+import { valueType, wholeResult } from "../types/typing.js";
 import { required, writeUse } from "../expressions/expression.js";
 import { Error, type borrow, is, type mut } from "@platform/core";
 import { outcomesAt, eventAt } from "../frame/events.js";
@@ -137,20 +138,26 @@ export function writeReturnValue(reading: Reading, frame: mut<Frame>, id: Statem
                 return;
             }
         } else {
+            frame.returning = result.expression;
             const observed = writeUse(reading, frame, result);
+            frame.returning = null;
             if (observed === null) {
                 return;
             }
             const output = reading.body.signature.result;
             const source = deliveredType(reading, result);
-            const loan = !output.mode.owned() && !output.mode.mutable();
+            const whole = wholeResult(frame.link, reading.body.number, output.type, output.mode);
+            const loan = output.mode.read() && !whole;
             const operand = loan ? readInput(reading, frame, result, observed) : observed;
-            // A task gives the value that its type names, and that value is always owned.
-            const given = is<Ordinary>(reading.body.form)
-                ? typedInput(frame, source, output.type, output.mode.owned(), operand)
-                : typedInput(frame, source, reading.program.types.argument(output.type, 0), true, observed);
-            const held = heldAs(frame.link, output.type, output.mode);
-            value = holding(frame.link, given, held);
+            value = returnedArm(reading, frame, result, source, operand);
+            if (value === null) {
+                // A task gives the value that its type names, and that value is always owned.
+                const given = is<Ordinary>(reading.body.form)
+                    ? typedInput(frame, source, output.type, whole || output.mode.owned(), operand)
+                    : typedInput(frame, source, reading.program.types.argument(output.type, 0), true, observed);
+                const held = whole ? heldRead : heldAs(frame.link, output.type, output.mode);
+                value = returned(reading, frame, result, given, held);
+            }
         }
     }
     if (!leaving(reading, frame, new Leave(node.leave, node.install, value, constant))) {

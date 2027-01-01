@@ -4,6 +4,8 @@
  */
 
 import { design } from "../../../design.js";
+import type { Call } from "@core/bodies/expressions";
+import type { Use } from "@program/targets/control/events";
 import type { Interior, Storage } from "@core/operations/machine";
 import type { RuntimeName } from "../../runtime/catalog.js";
 import { IdList } from "@base/identity/list";
@@ -30,10 +32,10 @@ export function exchange(frame: mut<Frame>, operation: Invocation, values: IdLis
     design();
 }
 
-/** [lld] The runtime object that a machine operation makes. */
+/** [lld] The runtime object that a machine operation makes. A generic body writes its open type: Slots[Row[Self.V]](UInt32(0)). */
 export function construct(
     frame: mut<Frame>,
-    call: Invocation,
+    node: Call<Use, Invocation>,
     values: IdList<Expression>,
     target: MachineTarget,
 ): ExpressionId {

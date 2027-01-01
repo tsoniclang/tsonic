@@ -301,13 +301,13 @@ class Origins {
     }
 
     // Replace the transient slot numbers by indexes into the common answer rows.
-    bindings(this: mut<Origins>, program: Program, facts: Facts, bindings: mut<PairIndex>): void {
-        for (let i: uint32 = 0; i < bindings.count(); i += 1) {
-            const number = bindings.leftAt(i);
-            const id = new Id<Slot>(bindings.valueAt(i));
+    bindings(this: mut<Origins>, program: Program, facts: Facts, slots: mut<PairIndex>): void {
+        for (let i: uint32 = 0; i < slots.count(); i += 1) {
+            const number = slots.leftAt(i);
+            const id = new Id<Slot>(slots.valueAt(i));
             const node = facts.loans.nodes.slot(number, id);
             this.include(node, facts.bodies.code(program, number).body.slot(id).type);
-            bindings.replaceAt(i, this.index(node));
+            slots.replaceAt(i, this.index(node));
         }
     }
 
