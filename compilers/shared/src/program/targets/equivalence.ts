@@ -20,22 +20,25 @@ import {
     Complete,
     ProofOnly,
 } from "../../core/bodies/structure.js";
-import { is, type borrow, type uint32 } from "../../platform/core.js";
+import { is, type borrow, type ImplicitlyCopyable, type uint32 } from "../../platform/core.js";
 import { rowAt, rowCount, type List } from "../../platform/list.js";
 import type { Fault, NumericOperation } from "../../types/domains/operators.js";
 import { sameTypeId, type TypeId } from "../../types/rows/type-rows.js";
-import { type EntryOrder, sameSite, location, components } from "./control/cleanup.js";
-import { points, binding } from "./control/correspondence.js";
+import { sameSite, location, components } from "./control/cleanup.js";
+import { binding, points, sameArrival, sameArrivals, samePending, samePoints } from "./correspondence.js";
 import type { SourceSite } from "../rows/program.js";
 import {
     type Access,
     type Activation,
     AlwaysCheck,
     BoundCheck,
+    type Context,
     ContinueHere,
     CopyValue,
     Deferred,
+    type Departure,
     type Event,
+    Finish,
     Immediate,
     Impossible,
     Lend,
@@ -46,6 +49,7 @@ import {
     Outcomes,
     Path,
     Proven,
+    Raise,
     ReturnResult,
     SelectOnly,
     Simultaneous,
@@ -163,7 +167,46 @@ function site(a: SourceSite | null, b: SourceSite | null): boolean {
     return sameSite(a, b);
 }
 
-function outcome(a: Outcome | null, b: Outcome | null, order: EntryOrder): boolean {
+// The finally blocks that still wait, and the closing points, where two bodies reach the same place.
+function context(a: Context, b: Context): boolean {
+    if (!samePoints(a.closing, b.closing) || rowCount(a.waiting) !== rowCount(b.waiting)) {
+        return false;
+    }
+    for (let i: uint32 = 0; i < rowCount(a.waiting); i += 1) {
+        const x = rowAt(a.waiting, i);
+        const y = rowAt(b.waiting, i);
+        if (
+            !points(x.protect, y.protect) ||
+            !samePending(x.pending, y.pending) ||
+            !sameArrivals(x.resume, y.resume) ||
+            !samePoints(x.closing, y.closing)
+        ) {
+            return false;
+        }
+    }
+    return true;
+}
+
+// Where control goes. What it ends on the way follows from the types at these places.
+function departure(a: Departure, b: Departure): boolean {
+    if (
+        rowCount(a.crossed) !== rowCount(b.crossed) ||
+        !samePending(a.pending, b.pending) ||
+        !sameArrival(a.arrival, b.arrival) ||
+        !sameArrivals(a.continuation, b.continuation) ||
+        !context(a.context, b.context)
+    ) {
+        return false;
+    }
+    for (let i: uint32 = 0; i < rowCount(a.crossed); i += 1) {
+        if (rowAt(a.crossed, i).position !== rowAt(b.crossed, i).position) {
+            return false;
+        }
+    }
+    return true;
+}
+
+function outcome(a: Outcome | null, b: Outcome | null): boolean {
     if (a === null || b === null) {
         return a === null && b === null;
     }
@@ -173,32 +216,45 @@ function outcome(a: Outcome | null, b: Outcome | null, order: EntryOrder): boole
     if (is<ContinueHere>(a)) {
         return is<ContinueHere>(b) && points(a.next, b.next);
     }
-    if (!is<Path>(b) || !site(a.fault, b.fault)) {
+    return is<Path>(b) && site(a.fault, b.fault) && departure(a.transfer, b.transfer);
+}
+
+// Whether an error leaves the function without reaching a handler or a finally block.
+function escapes(row: Outcome): boolean {
+    if (!is<Path>(row)) {
         return false;
     }
-    return order.sameDeparture(a.transfer, b.transfer);
+    const transfer: borrow<Departure> = row.transfer;
+    return (
+        is<Raise>(transfer.pending.reason) &&
+        is<Finish>(transfer.arrival) &&
+        rowCount(transfer.continuation) === 0 &&
+        rowCount(transfer.context.waiting) === 0 &&
+        rowCount(transfer.context.closing) === 0
+    );
 }
 
-function failure(a: Outcome | null, b: Outcome | null, order: EntryOrder): boolean {
-    if (is<Path>(a) && b === null) {
-        return order.propagates(0, a.transfer.entry);
+// Only the function that a requirement selects can fail in one body and not in the other.
+function failure(a: Outcome | null, b: Outcome | null, requirement: boolean): boolean {
+    if (requirement && a !== null && b === null) {
+        return escapes(a);
     }
-    if (is<Path>(b) && a === null) {
-        return order.propagates(1, b.transfer.entry);
+    if (requirement && b !== null && a === null) {
+        return escapes(b);
     }
-    return outcome(a, b, order);
+    return outcome(a, b);
 }
 
-// What the result of both bodies is, and the correspondence of their cleanup.
-class Pairing {
+// What the result of both bodies is, and whether a requirement selects the called function.
+export class Pairing implements ImplicitlyCopyable {
     readonly first: TypeId | null;
     readonly second: TypeId | null;
-    readonly order: borrow<EntryOrder, order>;
+    readonly requirement: boolean;
 
-    constructor(first: TypeId | null, second: TypeId | null, order: EntryOrder) {
+    constructor(first: TypeId | null, second: TypeId | null, requirement: boolean) {
         this.first = first;
         this.second = second;
-        this.order = order;
+        this.requirement = requirement;
     }
 }
 
@@ -223,7 +279,6 @@ function everyOutcome(a: Event, b: Event, pairing: Pairing): boolean {
 function outcomes(a: Outcomes, b: Outcomes, pairing: Pairing): boolean {
     const first = pairing.first;
     const second = pairing.second;
-    const order: borrow<EntryOrder> = pairing.order;
     // Only a return can deliver its checked result in this subset. The caller
     // has already compared both result types with their parameters restored.
     if (a.delivered !== null || b.delivered !== null) {
@@ -242,19 +297,16 @@ function outcomes(a: Outcomes, b: Outcomes, pairing: Pairing): boolean {
         }
     }
     return (
-        order.sameContext(a.context, b.context) &&
+        context(a.context, b.context) &&
         a.completesReceiver === b.completesReceiver &&
         a.conditionalReceiver === b.conditionalReceiver &&
-        (a.replacement === null
-            ? b.replacement === null
-            : b.replacement !== null && order.same(a.replacement, b.replacement)) &&
-        outcome(a.completed, b.completed, order) &&
-        failure(a.failed, b.failed, order) &&
-        outcome(a.left, b.left, order) &&
-        outcome(a.yes, b.yes, order) &&
-        outcome(a.no, b.no, order) &&
-        outcome(a.exhausted, b.exhausted, order) &&
-        outcome(a.closed, b.closed, order)
+        outcome(a.completed, b.completed) &&
+        failure(a.failed, b.failed, pairing.requirement) &&
+        outcome(a.left, b.left) &&
+        outcome(a.yes, b.yes) &&
+        outcome(a.no, b.no) &&
+        outcome(a.exhausted, b.exhausted) &&
+        outcome(a.closed, b.closed)
     );
 }
 
@@ -316,17 +368,10 @@ function phase(a: Phase, b: Phase): boolean {
     );
 }
 
-export function events(
-    a: List<Event>,
-    b: List<Event>,
-    first: TypeId | null,
-    second: TypeId | null,
-    order: EntryOrder,
-): boolean {
+export function events(a: List<Event>, b: List<Event>, pairing: Pairing): boolean {
     if (rowCount(a) !== rowCount(b)) {
         return false;
     }
-    const pairing = new Pairing(first, second, order);
     for (let i: uint32 = 0; i < rowCount(a); i += 1) {
         const x = rowAt(a, i);
         const y = rowAt(b, i);

@@ -50,8 +50,3 @@ export class Order {
 export function commonOrder(all: Cleanup, ref: GeneralRef, retained: Uint32Vector): Order | null {
     design();
 }
-
-/** [lld] Match the sites, guards, active points, changes, end work and failure of every ordered duty. */
-export function sameOrdered(a: Ordered, b: Ordered): boolean {
-    design();
-}

@@ -1,5 +1,5 @@
 import { Uint32Vector, zeros } from "../../../base/identity/uint32-vector.js";
-import { type ScopeRef, type Point, Enter } from "../../../core/bodies/structure.js";
+import type { ScopeRef } from "../../../core/bodies/structure.js";
 import { type borrow, is, move, type mut, type owned, type uint32 } from "../../../platform/core.js";
 import { appendRow, createList, type List, rowAt, rowCount } from "../../../platform/list.js";
 import {
@@ -10,16 +10,11 @@ import {
     type GeneralRef,
     Guarded,
     Install,
-    type Ordered,
-    sameChanges,
-    sameSite,
-    sameWork,
     sameEnd,
     sameGuard,
     sameResidual,
     StepRef,
 } from "./cleanup.js";
-import { points } from "./correspondence.js";
 import { type Departure, EntryKey, type Guard } from "./events.js";
 
 export class Order {
@@ -299,32 +294,4 @@ export function commonOrder(all: Cleanup, ref: GeneralRef, retained: Uint32Vecto
     const onward = move(residuals.onward);
     residuals.onward = move(emptyOnward);
     return new Order(move(starts), move(ends), move(conditions), move(failures), move(onward));
-}
-
-function active(a: Enter | Point | null, b: Enter | Point | null): boolean {
-    if (is<Enter>(a) || is<Enter>(b)) {
-        return is<Enter>(a) && is<Enter>(b);
-    }
-    return points(a, b);
-}
-
-export function sameOrdered(a: Ordered, b: Ordered): boolean {
-    if (rowCount(a.ends) !== rowCount(b.ends)) {
-        return false;
-    }
-    for (let i: uint32 = 0; i < rowCount(a.ends); i += 1) {
-        const x = rowAt(a.ends, i);
-        const y = rowAt(b.ends, i);
-        if (
-            x.fails !== y.fails ||
-            !sameSite(x.site, y.site) ||
-            !active(x.activeFrom, y.activeFrom) ||
-            !sameGuard(x.condition, y.condition) ||
-            !sameChanges(x.before, y.before) ||
-            !sameWork(x.work, y.work, true)
-        ) {
-            return false;
-        }
-    }
-    return true;
 }

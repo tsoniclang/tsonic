@@ -196,6 +196,16 @@ its effects and its order. A method that differs only in the end, copy, hash or 
 is also written once, with that operation as a static requirement. A second method needs a genuine
 native difference that type parameters cannot express.
 
+Shared therefore does not compare the cleanup of two bodies of one definition. Both come from the
+same source, so their cleanup can differ only by the types at the same places. For example,
+`replace(key, value)` of a map ends the old value first. With `Map<string, File>` this closes a
+file, with `Map<string, uint32>` nothing happens. Both are one method with the line `End(old)`, and
+the type selects what `End` does. Shared still compares where control goes: handlers, finally
+blocks, results, and failures other than those of a selected operation. Each target chooses the
+application that ends the most as the one it writes, and states the end as its own static
+requirement. It keeps two definitions only where neither covers the ends of the other, or where
+its language cannot state the requirement, and names that case in its design.
+
 For every routine, shared identifies the selected ends and the sites of copies, comparisons
 and calls. Read the open position and the closed witness at the same site. A library hash is
 a call to a selected function, including its selected overload. Its name carries no special

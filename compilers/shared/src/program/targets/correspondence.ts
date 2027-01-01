@@ -1,7 +1,7 @@
 // The rows of two bodies of one template correspond by their positions.
-import { type BindingRef, ExpressionRef, Point } from "../../../core/bodies/structure.js";
-import { is, type uint32 } from "../../../platform/core.js";
-import { type List, rowAt, rowCount } from "../../../platform/list.js";
+import { type BindingRef, ExpressionRef, Point } from "../../core/bodies/structure.js";
+import { is, type uint32 } from "../../platform/core.js";
+import { type List, rowAt, rowCount } from "../../platform/list.js";
 import {
     type Arrival,
     BreakTo,
@@ -14,7 +14,7 @@ import {
     type Pending,
     Raise,
     ReturnResult,
-} from "./events.js";
+} from "./control/events.js";
 
 export function binding(a: BindingRef | null, b: BindingRef | null): boolean {
     return a === null ? b === null : b !== null && a.position === b.position;

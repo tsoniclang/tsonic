@@ -582,63 +582,14 @@ export function location(a: Location | null, b: Location | null): boolean {
     design();
 }
 
-/** [lld] Compare selected work within a body or at corresponding template positions. In the latter case derive structural end types from the paired locations. Preserve explicit hook identity. */
-export function sameWork(a: Work, b: Work, template: boolean): boolean {
+/** [lld] Compare selected work within a body. Preserve explicit hook identity. */
+export function sameWork(a: Work, b: Work): boolean {
     design();
 }
 export function sameChanges(a: List<Change>, b: List<Change>): boolean {
     design();
 }
-/** [lld] Use exact location identity within a body. Check local positions, phases and occupancy at corresponding template positions. */
-export function sameInstallation(a: InstallValue | null, b: InstallValue | null, template: boolean): boolean {
+/** [lld] Use exact location identity within a body. Check occupancy, point and source. */
+export function sameInstallation(a: InstallValue | null, b: InstallValue | null): boolean {
     design();
-}
-
-/** [lld]
- * Entry correspondence for two instances of one retained template.
- * Record unpaired entries only for direct propagation of an owned error
- * from a retained requirement to the routine exit. Require an empty
- * continuation and context. Record each crossed scope once, in order.
- * The cleanup comparison validates the complete chain and pairs every
- * other entry in order before any reference is compared. With no such
- * chains use local positions directly. No entry can pair with a skipped one.
- */
-export class EntryOrder {
-    constructor() {
-        design();
-    }
-    omit(this: mut<EntryOrder>, side: uint32, transfer: Departure): boolean {
-        design();
-    }
-    right(left: uint32): uint32 | null {
-        design();
-    }
-    same(left: EntryKey, right: EntryKey): boolean {
-        design();
-    }
-
-    /** [lld] Only the head of a checked propagation chain can account for a missing failed arm. */
-    propagates(side: uint32, entry: EntryKey): boolean {
-        design();
-    }
-
-    /** [lld]
-     * Validate every unpaired entry against its scope. Require NoWork and
-     * PassOn with no samples, changes, installation or failure action.
-     * Success must be the next entry of this same chain or its final arrival.
-     * Pair all remaining entries in order, rejecting a length mismatch.
-     */
-    align(this: mut<EntryOrder>, a: Cleanup, b: Cleanup): boolean {
-        design();
-    }
-
-    /** [lld] Match what waits where two bodies of one template reach the same place. Pair every finalizer that still waits with the one of the same body, pending payload, resume path and closing points. */
-    sameContext(a: Context, b: Context): boolean {
-        design();
-    }
-
-    /** [lld] Match a template departure at a cleanup or ordinary transfer. Preserve pending payload and mode, crossed scopes, entry, destination and context. A definition with a finally block is shared like any other. */
-    sameDeparture(x: Departure, y: Departure): boolean {
-        design();
-    }
 }

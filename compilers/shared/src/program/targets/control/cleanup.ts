@@ -27,7 +27,6 @@ import type { ConstantId } from "../../../core/storage/constant.js";
 import { InstanceKey, type InstanceId, type ExternalId } from "../../../core/storage/key.js";
 import { sameTypeId, type TypeId } from "../../../types/rows/type-rows.js";
 import type { SourceSite } from "../../rows/program.js";
-import { binding, points, sameArrival, sameArrivals, samePending, samePoints } from "./correspondence.js";
 import {
     ArmPath,
     type Change,
@@ -45,12 +44,10 @@ import {
     type Location,
     type Outcome,
     Outcomes,
-    Finish,
     Raise,
     SavedIndex,
     sameContinuation,
     sameLocalTransfer,
-    type Waiting,
 } from "./events.js";
 
 export class PassOn implements ImplicitlyCopyable {}
@@ -533,14 +530,14 @@ function sameLocation(a: Location, b: Location, template: boolean): boolean {
     return path(a.path, b.path, template);
 }
 
-export function sameWork(a: Work, b: Work, template: boolean): boolean {
+export function sameWork(a: Work, b: Work): boolean {
     if (is<EndValue>(a)) {
         if (
             !is<EndValue>(b) ||
             a.storageOnly !== b.storageOnly ||
             a.mayWait !== b.mayWait ||
-            (!template && !a.type.same(b.type)) ||
-            !sameLocation(a.value, b.value, template)
+            !a.type.same(b.type) ||
+            !sameLocation(a.value, b.value, false)
         ) {
             return false;
         }
@@ -558,13 +555,12 @@ export function sameWork(a: Work, b: Work, template: boolean): boolean {
         return (
             is<EndRange>(b) &&
             a.source.position === b.source.position &&
-            (template ? points(a.bounds, b.bounds) : samePoint(a.bounds, b.bounds)) &&
-            // A template has one open element type, and its source has been compared with it.
-            (template || a.element.same(b.element))
+            samePoint(a.bounds, b.bounds) &&
+            a.element.same(b.element)
         );
     }
     if (is<EndOffer>(a)) {
-        return !template && is<EndOffer>(b) && a.value.position === b.value.position;
+        return is<EndOffer>(b) && a.value.position === b.value.position;
     }
     return is<ReleaseStorage>(a) && is<ReleaseStorage>(b) && a.binding.position === b.binding.position;
 }
@@ -578,7 +574,7 @@ export function sameEnd(a: Action, b: Action): boolean {
         sameSite(a.site, b.site) &&
         (a.failure === null) === (b.failure === null) &&
         sameChanges(a.before, b.before) &&
-        sameWork(a.work, b.work, false)
+        sameWork(a.work, b.work)
     );
 }
 
@@ -600,7 +596,7 @@ export function sameChanges(a: List<Change>, b: List<Change>): boolean {
     return true;
 }
 
-export function sameInstallation(a: InstallValue | null, b: InstallValue | null, template: boolean): boolean {
+export function sameInstallation(a: InstallValue | null, b: InstallValue | null): boolean {
     if (a === null || b === null) {
         return a === null && b === null;
     }
@@ -609,12 +605,7 @@ export function sameInstallation(a: InstallValue | null, b: InstallValue | null,
     if (is<Guard>(left) ? !is<Guard>(right) || !sameGuard(left, right) : is<Guard>(right) || left !== right) {
         return false;
     }
-    if (
-        (template
-            ? a.frameOccupancy !== null || b.frameOccupancy !== null || !points(a.at, b.at)
-            : !samePoint(a.at, b.at)) ||
-        !sameLocation(a.destination, b.destination, template)
-    ) {
+    if (!samePoint(a.at, b.at) || !sameLocation(a.destination, b.destination, false)) {
         return false;
     }
     const x = a.source;
@@ -712,7 +703,7 @@ class Comparison {
         }
         const first = rowAt(this.all.entries, x.entry.position);
         const second = rowAt(this.all.entries, y.entry.position);
-        return first.install !== null && sameInstallation(first.install, second.install, false);
+        return first.install !== null && sameInstallation(first.install, second.install);
     }
 
     // Each pair of plans uses its own step indices. A failed end can
@@ -758,7 +749,7 @@ class Comparison {
             return false;
         }
         if (
-            !sameInstallation(a.install, b.install, false) ||
+            !sameInstallation(a.install, b.install) ||
             !this.failure(a.failure, b.failure) ||
             rowCount(a.sample) !== rowCount(b.sample) ||
             !sameChanges(a.changes, b.changes) ||
@@ -871,155 +862,4 @@ export function components(a: List<Component>, b: List<Component>): boolean {
 
 export function location(a: Location | null, b: Location | null): boolean {
     return a === null ? b === null : b !== null && sameLocation(a, b, true);
-}
-
-function propagates(entry: Entry, scope: uint32, last: boolean): boolean {
-    const next = entry.success;
-    return (
-        entry.scope !== null &&
-        entry.scope.position === scope &&
-        is<NoWork>(entry.start) &&
-        is<PassOn>(entry.failure) &&
-        rowCount(entry.sample) === 0 &&
-        rowCount(entry.changes) === 0 &&
-        entry.install === null &&
-        entry.onFailure === null &&
-        (last ? is<Arrive>(next) : !is<Arrive>(next) && next.position === entry.key.position + 1)
-    );
-}
-
-export class EntryOrder {
-    private scopes: PairIndex;
-    private ends: PairIndex;
-    private pairs: PairIndex;
-
-    constructor() {
-        this.scopes = new PairIndex();
-        this.ends = new PairIndex();
-        this.pairs = new PairIndex();
-    }
-
-    omit(this: mut<EntryOrder>, side: uint32, transfer: Departure): boolean {
-        const count = rowCount(transfer.crossed);
-        if (
-            count === 0 ||
-            !is<Raise>(transfer.pending.reason) ||
-            transfer.pending.payload === null ||
-            !transfer.pending.mode.owned() ||
-            !is<Finish>(transfer.arrival) ||
-            rowCount(transfer.continuation) !== 0 ||
-            rowCount(transfer.context.waiting) !== 0 ||
-            rowCount(transfer.context.closing) !== 0
-        ) {
-            return false;
-        }
-        const start = transfer.entry.position;
-        for (let i: uint32 = 0; i < count; i += 1) {
-            if (this.scopes.insert(side, start + i, rowAt(transfer.crossed, i).position) !== null) {
-                return false;
-            }
-        }
-        this.ends.insert(side, start + count - 1, 1);
-        return true;
-    }
-
-    right(left: uint32): uint32 | null {
-        return this.scopes.count() === 0 ? left : this.pairs.lookup(left, 0);
-    }
-
-    same(left: EntryKey, right: EntryKey): boolean {
-        return this.pair(left.position, right.position);
-    }
-
-    private pair(left: uint32, right: uint32): boolean {
-        const match = this.right(left);
-        return match !== null && match === right;
-    }
-
-    propagates(side: uint32, entry: EntryKey): boolean {
-        const position = entry.position;
-        return (
-            this.scopes.lookup(side, position) !== null &&
-            (position === 0 ||
-                this.scopes.lookup(side, position - 1) === null ||
-                this.ends.lookup(side, position - 1) !== null)
-        );
-    }
-
-    align(this: mut<EntryOrder>, a: Cleanup, b: Cleanup): boolean {
-        const left = rowCount(a.entries);
-        const right = rowCount(b.entries);
-        if (this.scopes.count() === 0) {
-            return left === right;
-        }
-        let i: uint32 = 0;
-        let j: uint32 = 0;
-        let skipped: uint32 = 0;
-        while (i < left || j < right) {
-            const x = this.scopes.lookup(0, i);
-            const y = this.scopes.lookup(1, j);
-            if (x !== null) {
-                if (i === left || !propagates(rowAt(a.entries, i), x, this.ends.lookup(0, i) !== null)) {
-                    return false;
-                }
-                i += 1;
-                skipped += 1;
-            } else if (y !== null) {
-                if (j === right || !propagates(rowAt(b.entries, j), y, this.ends.lookup(1, j) !== null)) {
-                    return false;
-                }
-                j += 1;
-                skipped += 1;
-            } else {
-                if (i === left || j === right) {
-                    return false;
-                }
-                this.pairs.insert(i, 0, j);
-                i += 1;
-                j += 1;
-            }
-        }
-        return skipped === this.scopes.count();
-    }
-
-    // A finally block that the transfer runs before it goes on.
-    private sameWaiting(a: Waiting, b: Waiting): boolean {
-        return (
-            points(a.protect, b.protect) &&
-            this.pair(a.entry, b.entry) &&
-            samePending(a.pending, b.pending) &&
-            sameArrivals(a.resume, b.resume) &&
-            samePoints(a.closing, b.closing)
-        );
-    }
-
-    // The finally blocks that still wait, and the closing points, where two bodies reach the same place.
-    sameContext(a: Context, b: Context): boolean {
-        if (!samePoints(a.closing, b.closing) || rowCount(a.waiting) !== rowCount(b.waiting)) {
-            return false;
-        }
-        for (let i: uint32 = 0; i < rowCount(a.waiting); i += 1) {
-            if (!this.sameWaiting(rowAt(a.waiting, i), rowAt(b.waiting, i))) {
-                return false;
-            }
-        }
-        return true;
-    }
-
-    sameDeparture(x: Departure, y: Departure): boolean {
-        if (
-            !this.same(x.entry, y.entry) ||
-            rowCount(x.crossed) !== rowCount(y.crossed) ||
-            !sameArrivals(x.continuation, y.continuation) ||
-            !this.sameContext(x.context, y.context)
-        ) {
-            return false;
-        }
-        for (let i: uint32 = 0; i < rowCount(x.crossed); i += 1) {
-            if (rowAt(x.crossed, i).position !== rowAt(y.crossed, i).position) {
-                return false;
-            }
-        }
-        return samePending(x.pending, y.pending) && sameArrival(x.arrival, y.arrival);
-    }
 }

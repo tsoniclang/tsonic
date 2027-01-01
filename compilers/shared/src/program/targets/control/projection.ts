@@ -6,18 +6,10 @@ import { BindingRef, type Enter, Point, type ScopeRef } from "../../../core/bodi
 import { type borrow, Error, is, move, type mut, type owned, type uint32 } from "../../../platform/core.js";
 import { appendRow, createList, editRow, type List, rowAt, rowCount } from "../../../platform/list.js";
 import {
-    sameChanges,
-    sameGuard,
-    sameInstallation,
-    sameSite,
-    sameWork,
-    Handler,
-    PassOn,
     Action,
     Arrive,
     startsHere,
     Cleanup,
-    type EntryOrder,
     type End,
     EndOffer,
     EndRange,
@@ -43,7 +35,6 @@ import {
     StepRef,
     type Work,
 } from "./cleanup.js";
-import { points } from "./correspondence.js";
 import {
     type Arrival,
     type Change,
@@ -57,7 +48,7 @@ import {
     Transfer,
     Waiting,
 } from "./events.js";
-import { commonOrder, sameOrdered, type Order } from "./order.js";
+import { commonOrder, type Order } from "./order.js";
 
 function members(rows: List<Member>): List<Member> {
     let result = createList<Member>();
@@ -869,10 +860,6 @@ export class CleanupPlan {
         return move(result);
     }
 
-    equivalent(other: CleanupPlan, order: mut<EntryOrder>): boolean {
-        return templateCleanup(this.all, other.all, order);
-    }
-
     project(retained: List<BindingRef>, through: Uint32Vector | null): Cleanup {
         let bindings = zeros(rowCount(this.acquisitions));
         let count: uint32 = 0;
@@ -897,149 +884,4 @@ export class CleanupPlan {
         const plans = layouts(this.all, keep);
         return new Projection(this.all, plans, keep, this.acquisitions).build();
     }
-}
-
-function failure(a: Failure | null, b: Failure | null, order: EntryOrder): boolean {
-    if (a === null || b === null) {
-        return a === null && b === null;
-    }
-    if (is<EnterCleanup>(a)) {
-        return is<EnterCleanup>(b) && a.scope.position === b.scope.position && order.same(a.entry, b.entry);
-    }
-    return (is<PassOn>(a) && is<PassOn>(b)) || (is<Handler>(a) && is<Handler>(b));
-}
-
-function failed(a: Departure | null, b: Departure | null, order: EntryOrder): boolean {
-    return a === null ? b === null : b !== null && order.sameDeparture(a, b);
-}
-
-function nextStep(a: StepRef | null, b: StepRef | null): boolean {
-    return a === null ? b === null : b !== null && a.plan.position === b.plan.position && a.position === b.position;
-}
-
-function steps(a: Step, b: Step, order: EntryOrder): boolean {
-    if (is<Guarded>(a)) {
-        return (
-            is<Guarded>(b) &&
-            sameGuard(a.sample, b.sample) &&
-            nextStep(a.yes, b.yes) &&
-            nextStep(a.no, b.no) &&
-            nextStep(a.join, b.join)
-        );
-    }
-    if (
-        !is<Action>(b) ||
-        !sameSite(a.site, b.site) ||
-        !sameChanges(a.before, b.before) ||
-        !nextStep(a.success, b.success) ||
-        !failed(a.failure, b.failure, order)
-    ) {
-        return false;
-    }
-    const x: borrow<Work> = a.work;
-    const y: borrow<Work> = b.work;
-    return is<Install>(x) ? is<Install>(y) && order.same(x.entry, y.entry) : sameWork(x, y, true);
-}
-
-function initial(a: List<InitialFlag>, b: List<InitialFlag>): boolean {
-    if (rowCount(a) !== rowCount(b)) {
-        return false;
-    }
-    for (let i: uint32 = 0; i < rowCount(a); i += 1) {
-        const x = rowAt(a, i);
-        const y = rowAt(b, i);
-        if (
-            !sameGuard(x.guard, y.guard) ||
-            x.value !== y.value ||
-            x.initialRead !== y.initialRead ||
-            x.rewritten !== y.rewritten
-        ) {
-            return false;
-        }
-    }
-    return true;
-}
-
-function entry(a: Entry, b: Entry, order: EntryOrder): boolean {
-    const l = a.scope;
-    const r = b.scope;
-    const left = a.success;
-    const right = b.success;
-    if (
-        !order.same(a.key, b.key) ||
-        (l === null ? r !== null : r === null || l.position !== r.position) ||
-        (is<Arrive>(left) ? !is<Arrive>(right) : is<Arrive>(right) || !order.same(left, right)) ||
-        rowCount(a.sample) !== rowCount(b.sample) ||
-        !sameChanges(a.changes, b.changes) ||
-        !failed(a.onFailure, b.onFailure, order) ||
-        !failure(a.failure, b.failure, order) ||
-        !sameInstallation(a.install, b.install, true)
-    ) {
-        return false;
-    }
-    for (let i: uint32 = 0; i < rowCount(a.sample); i += 1) {
-        if (!sameGuard(rowAt(a.sample, i), rowAt(b.sample, i))) {
-            return false;
-        }
-    }
-    const x = a.start;
-    const y = b.start;
-    if (is<NoWork>(x)) {
-        return is<NoWork>(y);
-    }
-    if (is<OrderedStart>(x)) {
-        return is<OrderedStart>(y) && x.index === y.index;
-    }
-    return is<StepRef>(y) && nextStep(x, y);
-}
-
-function templateCleanup(a: Cleanup, b: Cleanup, order: mut<EntryOrder>): boolean {
-    if (
-        !order.align(a, b) ||
-        rowCount(a.regions) !== rowCount(b.regions) ||
-        rowCount(a.generals) !== rowCount(b.generals)
-    ) {
-        return false;
-    }
-    for (let i: uint32 = 0; i < rowCount(a.entries); i += 1) {
-        const j = order.right(i);
-        if (j !== null && !entry(rowAt(a.entries, i), rowAt(b.entries, j), order)) {
-            return false;
-        }
-    }
-    for (let i: uint32 = 0; i < rowCount(a.regions); i += 1) {
-        const x = rowAt(a.regions, i);
-        const y = rowAt(b.regions, i);
-        if (x === null || y === null) {
-            if (x !== null || y !== null) {
-                return false;
-            }
-            continue;
-        }
-        const l: borrow<Ordered | GeneralRef> = x.form;
-        const r: borrow<Ordered | GeneralRef> = y.form;
-        if (
-            x.scope.position !== y.scope.position ||
-            !points(x.enter, y.enter) ||
-            !initial(x.initial, y.initial) ||
-            (is<GeneralRef>(l)
-                ? !is<GeneralRef>(r) || l.position !== r.position
-                : !is<Ordered>(r) || !sameOrdered(l, r))
-        ) {
-            return false;
-        }
-    }
-    for (let i: uint32 = 0; i < rowCount(a.generals); i += 1) {
-        const x = rowAt(a.generals, i);
-        const y = rowAt(b.generals, i);
-        if (rowCount(x.steps) !== rowCount(y.steps)) {
-            return false;
-        }
-        for (let j: uint32 = 0; j < rowCount(x.steps); j += 1) {
-            if (!steps(rowAt(x.steps, j), rowAt(y.steps, j), order)) {
-                return false;
-            }
-        }
-    }
-    return true;
 }

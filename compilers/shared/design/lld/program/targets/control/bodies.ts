@@ -29,7 +29,7 @@ import type { SourceSite } from "../../rows/program.js";
 import type { Event, ItemDelivery, Location, Outcome, Outcomes, Support, Suspension, Use } from "./events.js";
 import type { DeviceSupplier } from "../selection/demand.js";
 import type { LoanNeeds, StorageNeeds } from "../selection/storage.js";
-import type { EntryOrder, Cleanup, End, NativeGroup } from "./cleanup.js";
+import type { Cleanup, End, NativeGroup } from "./cleanup.js";
 import type { CleanupPlan } from "./projection.js";
 
 /** [lld] Select ordinary host execution. */
@@ -894,11 +894,6 @@ export class SelectedBody {
 
     /** [lld] Return the selected ends for the requirements of this body without imposing a retention policy. */
     endingUses(): List<End> {
-        design();
-    }
-
-    /** [lld] Compare all unprojected cleanup entries, including empty exits and direct installations. Reject unaccounted work. */
-    sameCleanup(other: SelectedBody, order: mut<EntryOrder>): boolean {
         design();
     }
 

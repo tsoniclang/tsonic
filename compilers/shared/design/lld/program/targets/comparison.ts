@@ -2,7 +2,8 @@
  * Compare two selections from the same retained template. Positions are local to each
  * body. The source stamp supplies corresponding syntax and ordering. Require the same
  * selected storage, argument delivery, control outcomes and static dispatch under the
- * current partition. Reject missing correspondence, unsupported rows and hidden cleanup.
+ * current partition. Reject missing correspondence and unsupported rows. Leave the cleanup
+ * out: it follows from the types at the same places (HLD output, Storage and operations).
  * Cover each selected kind by narrowing to a typed last case. A new variant must require
  * a decision before this comparison compiles. Compare projection paths, construction
  * parts, order of effects, arms and installations, narrowing witnesses, fixed numeric

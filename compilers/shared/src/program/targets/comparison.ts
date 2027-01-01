@@ -57,8 +57,8 @@ import {
     type ClosureKey,
     RequirementKey,
 } from "../../core/storage/key.js";
-import { is, type borrow, type mut, type uint32 } from "../../platform/core.js";
-import { type List, rowAt, rowCount } from "../../platform/list.js";
+import { is, type borrow, type uint32 } from "../../platform/core.js";
+import { rowAt, rowCount } from "../../platform/list.js";
 import {
     kindAbsence,
     kindInterface,
@@ -85,12 +85,12 @@ import {
     Callable,
     DispatchSlot,
 } from "./control/bodies.js";
-import { type Use, type Suspension, Outcomes, Path, type Outcome } from "./control/events.js";
+import { type Use, type Suspension } from "./control/events.js";
 import type { Selection } from "./control/select.js";
 import { statement } from "./statements.js";
-import { support, events, uses, operands, arithmetic } from "./equivalence.js";
-import { location, EntryOrder } from "./control/cleanup.js";
-import { binding, points } from "./control/correspondence.js";
+import { arithmetic, events, operands, Pairing, support, uses } from "./equivalence.js";
+import { location } from "./control/cleanup.js";
+import { binding, points } from "./correspondence.js";
 
 function sameLoans(a: Storage, b: Storage): boolean {
     return a.storedLoan === b.storedLoan && a.interfaceLoan === b.interfaceLoan;
@@ -164,7 +164,6 @@ function bindings(a: Binding, b: Binding, joinLoans: boolean): boolean {
         !x.captured &&
         !y.captured &&
         x.conditional === y.conditional &&
-        x.partial === y.partial &&
         !x.suspended &&
         !y.suspended &&
         x.escapes === y.escapes &&
@@ -351,38 +350,6 @@ function machine(a: MachineTarget, b: MachineTarget): boolean {
     }
     const replace: ReplaceValue = x;
     return is<ReplaceValue>(y) && sameTypeId(replace.view, y.view);
-}
-
-// Only a retained requirement can introduce a propagation path absent
-// from the other application. The unprojected plan checks each of its entries.
-function routes(order: mut<EntryOrder>, a: Expression, b: Expression): boolean {
-    const x: borrow<ExpressionKind<Use, Invocation, Suspension>> = a.kind;
-    const y: borrow<ExpressionKind<Use, Invocation, Suspension>> = b.kind;
-    if (!is<Call<Use, Invocation>>(x) || !is<Call<Use, Invocation>>(y)) {
-        return false;
-    }
-    if (x.target.fails === y.target.fails) {
-        return true;
-    }
-    const left = rowAt(a.events, x.invoke.phase);
-    const right = rowAt(b.events, y.invoke.phase);
-    const u: borrow<Outcomes | List<Outcomes>> = left.outcomes;
-    const v: borrow<Outcomes | List<Outcomes>> = right.outcomes;
-    if (
-        !left.reachable ||
-        !right.reachable ||
-        !points(left.point, x.invoke) ||
-        !points(right.point, y.invoke) ||
-        !is<Outcomes>(u) ||
-        !is<Outcomes>(v)
-    ) {
-        return false;
-    }
-    const first: borrow<Outcome | null> = u.failed;
-    const second: borrow<Outcome | null> = v.failed;
-    return x.target.fails
-        ? is<Path>(first) && second === null && order.omit(0, first.transfer)
-        : is<Path>(second) && first === null && order.omit(1, second.transfer);
 }
 
 function observesSupplier(types: Types, invocation: Invocation, input: uint32): boolean {
@@ -826,7 +793,7 @@ export class Comparison {
         );
     }
 
-    private expression(open: TemplateTypes, i: uint32, a: Expression, b: Expression, order: EntryOrder): boolean {
+    private expression(open: TemplateTypes, i: uint32, a: Expression, b: Expression): boolean {
         if (
             a.reachable !== b.reachable ||
             a.kernel !== null ||
@@ -835,7 +802,7 @@ export class Comparison {
             b.deviceLayout !== null ||
             !this.type(open.expressions.at(i), a.type, b.type) ||
             !location(a.place, b.place) ||
-            !events(a.events, b.events, null, null, order)
+            !events(a.events, b.events, new Pairing(null, null, is<RequirementKey>(rowAt(open.calls, i))))
         ) {
             return false;
         }
@@ -1008,29 +975,17 @@ export class Comparison {
                 return false;
             }
         }
-        let order = new EntryOrder();
-        for (let i: uint32 = 0; i < rowCount(open.calls); i += 1) {
-            if (
-                is<RequirementKey>(rowAt(open.calls, i)) &&
-                !routes(order, a.expression(a.expressionRef(i)), b.expression(b.expressionRef(i)))
-            ) {
-                return false;
-            }
-        }
-        if (!a.sameCleanup(b, order)) {
-            return false;
-        }
         for (let i: uint32 = 0; i < rowCount(tree.statements); i += 1) {
             const x = a.statement(new StatementRef(a.owner, i));
             const y = b.statement(new StatementRef(b.owner, i));
-            if (!statement(x, y, a.signature.result.type, b.signature.result.type, order)) {
+            if (!statement(x, y, a.signature.result.type, b.signature.result.type)) {
                 return false;
             }
         }
         for (let i: uint32 = 0; i < rowCount(tree.expressions); i += 1) {
             const x = a.expression(new ExpressionRef(a.owner, i));
             const y = b.expression(new ExpressionRef(b.owner, i));
-            if (!this.expression(open, i, x, y, order)) {
+            if (!this.expression(open, i, x, y)) {
                 return false;
             }
         }

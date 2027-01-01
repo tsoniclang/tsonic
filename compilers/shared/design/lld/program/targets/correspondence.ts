@@ -1,11 +1,11 @@
 /** [lld]
  * Owns: The correspondence of positions, pending transfers and arrivals between two bodies of one template.
- * Excludes: The cleanup entries, which cleanup.ts pairs, and the types, which the comparison reads.
+ * Excludes: The cleanup, which follows from the types, and the types themselves, which comparison.ts reads.
  */
-import { design } from "../../../design.js";
-import type { BindingRef, Point } from "../../../core/bodies/structure.js";
-import type { List } from "../../../platform/list.js";
-import type { Arrival, Pending } from "./events.js";
+import { design } from "../../design.js";
+import type { BindingRef, Point } from "../../core/bodies/structure.js";
+import type { List } from "../../platform/list.js";
+import type { Arrival, Pending } from "./control/events.js";
 
 /** [lld] Compare local positions only within a proven correspondence between two instances of one template. */
 export function binding(a: BindingRef | null, b: BindingRef | null): boolean {

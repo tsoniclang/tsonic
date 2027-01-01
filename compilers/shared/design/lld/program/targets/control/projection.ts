@@ -9,7 +9,7 @@ import { design } from "../../../design.js";
 import type { BindingRef, Enter, Point } from "../../../core/bodies/structure.js";
 import type { mut, owned } from "../../../platform/core.js";
 import type { List } from "../../../platform/list.js";
-import type { EntryOrder, Cleanup, End } from "./cleanup.js";
+import type { Cleanup, End } from "./cleanup.js";
 
 /** [lld]
  * One private plan for this selected body. Keep the verified work, its scope
@@ -40,17 +40,6 @@ export class CleanupPlan {
 
     /** [lld] Collect the end operations once per action in the unfiltered general steps, before projection selects ordered regions and retained storage. Exclude guards and installations. These are requirements, not a schedule. */
     endingUses(): List<End> {
-        design();
-    }
-
-    /** [lld]
-     * Compare unfiltered plans in template order. Match each entry and region by local
-     * position, including initial, sampled and changed guards, ordered ends, graph steps,
-     * both failure routes and installation destinations. Require corresponding storage
-     * and end work. For a structural end the location determines its type. Keep explicit
-     * hooks identical. Reject frame occupancy, continuations and unsupported work.
-     */
-    equivalent(other: CleanupPlan, order: mut<EntryOrder>): boolean {
         design();
     }
 
