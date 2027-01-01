@@ -26,6 +26,8 @@ import {
     resizeElements,
     swapElements,
 } from "../../types/builtins/operations.js";
+import type { Types } from "../../types/formation/formation.js";
+import { insideAt } from "../../types/domains/domains.js";
 import type { PassingMode, TypeRange, TypeId } from "../../types/rows/type-rows.js";
 import type { Id } from "../../base/identity/id.js";
 import { move, type owned, type ImplicitlyCopyable, is, type uint32 } from "../../platform/core.js";
@@ -227,4 +229,14 @@ export function machineElementUse(target: MachineTarget): ElementAccess | null {
         return new ElementAccess(type, resizeElements, false, false);
     }
     return null;
+}
+
+// The call itself releases these values, even when it only borrows the collection.
+export function releasedElement(types: Types, call: Call): TypeId | null {
+    const target = elementUse(call.target);
+    if (target === null || !target.use.releases) {
+        return null;
+    }
+    const at = insideAt(types.kind(target.type));
+    return at === null ? null : types.argument(target.type, at);
 }

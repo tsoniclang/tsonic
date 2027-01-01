@@ -145,6 +145,7 @@ export function writtenDefinitions(api) {
     assert.notEqual(separated[left], separated[right]);
     assert.deepEqual(base, api.writtenDefinitions(assembly, selected, null, null));
     supplierDefinitions(api);
+    elementEndings(api);
     cleanupDefinitions(api);
     forwardedRule(api);
     requirementEffects(api);
@@ -158,6 +159,96 @@ export function writtenDefinitions(api) {
     listDefinitions(api);
     literalDefinitions(api);
     checkedOperations(api);
+}
+
+// An operation can finish its invocation and then fail while ending the
+// range. The collection itself is borrowed throughout.
+function elementEndings(api) {
+    function check(source, name, invocation, ends) {
+        const body = api.textBody(selection(api, { library: true, source }, "run"), name, null);
+        const calls = body.rows.expressions.filter(row => api.variantExpression(row.kind) === "Call");
+        assert.equal(calls.length, 1, name);
+        assert.equal(calls[0].kind.value.target.fails, invocation, source);
+        assert.equal(body.signature.fails, invocation || ends.includes(true), source);
+        const plan = api.textCleanup(body);
+        const ranges = [];
+        for (const region of plan.regions) {
+            if (region && api.variantRegion(region.form) === "Ordered") {
+                for (const end of region.form.value.ends) {
+                    if (api.variantWork(end.work) === "EndRange") {
+                        ranges.push(end.fails);
+                    }
+                }
+            }
+        }
+        for (const step of plan.generals.flatMap(item => item.steps)) {
+            if (api.variantStep(step) === "Action" && api.variantWork(step.value.work) === "EndRange") {
+                ranges.push(step.value.failure !== null);
+            }
+        }
+        assert.deepEqual(ranges, ends, source);
+    }
+
+    const block = `
+        import { Block, end } from "lang:storage";
+        import { unsafe } from "lang:unsafe";
+        function finish<T>(rows: mut<Block<T>>): void { unsafe(() => end(rows, 0)); }
+    `;
+    const tasks = "tasks: Task<void>[]; constructor() { this.tasks = []; }";
+    for (const [member, ends] of [
+        ["", []],
+        ["@drop close(this: mut<Item>): void {}", [false]],
+        [tasks, [true]],
+    ]) {
+        check(
+            `${block}
+            class Item { ${member} }
+            export function run(rows: mut<Block<Item>>): void { finish<Item>(rows); }
+        `,
+            "finish",
+            false,
+            ends,
+        );
+    }
+
+    // A field whose callable type admits a failing end has no environment
+    // in this selection. A block does not itself own its initialized rows.
+    check(
+        `${block}
+        import { allocate, put } from "lang:storage";
+        type Read = () => int32;
+        class Item { readonly cb: origins<Read, cb>; constructor(cb: owned<Read>) { this.cb = move(cb); } }
+        function read(): int32 { return 1; }
+        function use(cb: owned<Read>): void {
+            let rows = allocate<Item>(1);
+            unsafe(() => put(rows, 0, new Item(move(cb))));
+            finish<Item>(rows);
+        }
+        export function run(): void { use(read); }
+    `,
+        "finish",
+        false,
+        [],
+    );
+
+    for (const clone of [false, true]) {
+        for (const release of [false, true]) {
+            check(
+                `
+                class Item implements Clone {
+                    [operators.clone](this: Item): Item { ${clone ? 'throw new Error("clone");' : "return new Item();"} }
+                    ${release ? tasks : "@drop close(this: mut<Item>): void {}"}
+                }
+                export function run(items: mut<Item[]>, size: uint32, seed: Item): void {
+                    items.resize(size, seed);
+                }
+            `,
+                "run",
+                clone,
+                [release],
+            );
+        }
+    }
 }
 
 function supplierDefinitions(api) {

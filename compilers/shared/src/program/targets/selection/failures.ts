@@ -8,6 +8,7 @@ import { Slot } from "../../../core/storage/slot.js";
 import type { Body } from "../../../core/bodies/body.js";
 import { type FailurePaths, type FailureStep, type Verified } from "../../../core/bodies/verified.js";
 import { bodyOfTarget, Call, SlotTarget, ValueTarget } from "../../../core/operations/call.js";
+import { cloneOf, machineFails, MachineTarget } from "../../../core/operations/machine.js";
 import type { OperationId, OperationRow } from "../../../core/operations/operation.js";
 import type { ExternalKey, InstanceKey } from "../../../core/storage/key.js";
 import type { Requirement } from "../../../core/storage/layout.js";
@@ -29,6 +30,14 @@ function premise(program: Program, nodes: Nodes, rows: Body, row: Call): uint32 
     const known = bodyOfTarget(target);
     if (known !== null) {
         return is<Id<InstanceKey>>(known) ? known.position : new BodyList(program).closure(known);
+    }
+    // A failed invocation and a failed shortening are separate verified
+    // edges. The latter already carries the element release in FailureStep.
+    if (is<MachineTarget>(target) && !machineFails(target.operation, row.inputs.count)) {
+        const clone = cloneOf(target.operation);
+        if (clone !== null) {
+            return clone.position;
+        }
     }
     if (is<ValueTarget>(target) && target.known === null) {
         const type = valueType(program, rows, target.callee);

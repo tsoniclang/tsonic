@@ -28,7 +28,7 @@ import { BindingRef, Enter, type Point, ScopeRef, StatementRef } from "../../../
 import { ClosingBody, Raising } from "../../../core/bodies/ways.js";
 import type { OperationId } from "../../../core/operations/operation.js";
 import { Cleanup as Duty } from "../../../core/storage/layout.js";
-import { bit, frameOccupancy, lexical } from "./exits.js";
+import { bit, frameOccupancy, lexical, rangeElement } from "./exits.js";
 import { Write as Store } from "../../../core/operations/transfer.js";
 import { CaptureSlot, InputSlot, Slot, type SlotId } from "../../../core/storage/slot.js";
 import {
@@ -42,7 +42,6 @@ import {
     type ImplicitlyCopyable,
 } from "../../../platform/core.js";
 import { appendRow, createList, editRow, type List, popRow, rowAt, rowCount } from "../../../platform/list.js";
-import { insideAt } from "../../../types/domains/domains.js";
 import type { TypeId } from "../../../types/rows/type-rows.js";
 import { siteOf, type SourceSite } from "../../rows/program.js";
 import {
@@ -318,14 +317,10 @@ function duty(request: Request, id: ActionId): Work {
     if (is<EndRemaining>(work)) {
         const live = code.remaining(work.parts).live;
         if (is<Range>(live)) {
-            const at = insideAt(view.program.types.kind(type));
-            if (at === null) {
-                throw new Error("Shortened collection has no element");
-            }
             return new EndRange(
                 local,
                 view.point(code.body.structure().link(live.bounds).point),
-                view.program.types.argument(type, at),
+                rangeElement(view.program, code, live),
             );
         }
     }

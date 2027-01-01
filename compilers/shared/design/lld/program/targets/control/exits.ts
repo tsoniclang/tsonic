@@ -15,6 +15,7 @@ import {
     type Context,
     Flag,
     FlagChange,
+    type Range,
     type RemainingPartsId,
     type Start,
     type StartId,
@@ -33,6 +34,15 @@ import type { Program } from "../../rows/program.js";
 import type { Facts } from "../selection/facts.js";
 
 export type Retained = TypeId | PlaceId | RemainingPartsId | ActionId;
+
+/** [lld]
+ * Read the released element of the checked operation bounding this range.
+ * Use it both for selected end effects and for the element in the plan.
+ * The collection slot still identifies the storage that holds the range.
+ */
+export function rangeElement(program: Program, code: Verified, live: Range): TypeId {
+    design();
+}
 
 /** [lld] Use the body number of this selection for slot-specific decisions. */
 export class ActionScope {
@@ -54,7 +64,9 @@ export class Actions {
 
     /** [lld]
      * Classify using the selected end supplier, effect and duty before native
-     * retention. A required install or observable end survives every layout.
+     * retention. For EndRemaining of a range use the duty, visibility
+     * and failure of its element. Whole values keep their own type.
+     * A required install or observable end survives every layout.
      * A closure with no observable end of its own or of any selected
      * capture contributes no observable end. A retained environment alone is
      * not an end effect. Preserve required guard changes independently.
