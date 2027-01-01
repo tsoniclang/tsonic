@@ -30,7 +30,7 @@ import type { PassingMode } from "@types/rows/type-rows";
 import { kindUnion, kindVoid } from "@types/domains/domains";
 import type { TypeId, TypeRow } from "@types/rows/type-rows";
 import { proceed } from "../cleanup/entries.js";
-import { borrowPlace, readsUnion } from "./places.js";
+import { borrowPlace, readsUnion, sharedReference } from "./places.js";
 import { separate } from "./separate.js";
 import { eventAt } from "../frame/events.js";
 import type { ExpressionId, Frame } from "../frame/frame.js";
@@ -53,6 +53,7 @@ import {
     Indirect,
     Invoke,
     Load,
+    Method,
     Variable,
     Chosen,
     IfValue,
@@ -334,10 +335,10 @@ function directReference(frame: Frame, value: ExpressionId, changing: boolean): 
         return value;
     }
     const source = frame.tree.expressionAt(address.place);
-    if (!is<Load>(source) || !source.safe || !frame.tree.isReference(source.pointer)) {
+    if (!is<Load>(source) || !frame.tree.isReference(source.pointer)) {
         return value;
     }
-    if (changing) {
+    if (changing || !source.safe) {
         const root = frame.tree.expressionAt(source.pointer);
         if (!is<Variable>(root) || root.take) {
             return value;
@@ -495,7 +496,9 @@ function finishInputs(
             if (use.save === null) {
                 continue;
             }
-            const direct = adjacentInput(frame, page, use, values.at(i));
+            const argument = values.at(i);
+            const optional = optionalInput(frame, page, use, argument);
+            const direct = optional.same(argument) ? adjacentInput(frame, page, use, argument) : optional;
             values.replace(i, direct);
         }
     }
@@ -529,6 +532,87 @@ function transferablePrefix(
         }
     }
     return values.count();
+}
+
+// Keep a payload borrow in the call. An owned temporary lives through
+// the statement. Its referent cannot be returned by this invocation.
+function optionalInput(frame: mut<Frame>, page: Source, use: Use, value: ExpressionId): ExpressionId {
+    const saved = use.save;
+    if (
+        saved === null ||
+        !use.mode.read() ||
+        use.separated !== null ||
+        jointGrant(page, use) !== null ||
+        is<Deferred>(use.activation)
+    ) {
+        return value;
+    }
+    const argument = frame.tree.expressionAt(value);
+    const view = is<Method>(argument) && argument.name === "as_ref";
+    const supplied = is<Method>(argument) && view ? argument.value : is<Optional>(argument) ? argument.value : null;
+    if (supplied === null) {
+        return value;
+    }
+    const row = page.body.binding(saved);
+    const storage = rowAt(frame.storage, saved.position);
+    const source = frame.tree.expressionAt(supplied);
+    if (
+        !is<Variable>(source) ||
+        !source.name.same(frame.name(saved)) ||
+        source.write ||
+        source.take ||
+        frame.tree.mixed(source.name) ||
+        frame.tree.reads(source.name) !== 1 ||
+        storage.explicitEnd ||
+        storage.guardedLoan ||
+        row.mutable ||
+        row.storage.captured ||
+        row.storage.suspended ||
+        row.storage.escapes ||
+        row.storage.requiresBacking ||
+        frame.lentArm(saved)
+    ) {
+        return value;
+    }
+    const held = frame.held(source.name);
+    if (held === null) {
+        return value;
+    }
+    const inner = frame.tree.expressionAt(held);
+    if (view) {
+        if (
+            !is<Optional>(inner) ||
+            inner.payload !== null ||
+            !row.mode.owned() ||
+            page.layout.ends(row.type) ||
+            page.layout.carriesLoan(row.type)
+        ) {
+            return value;
+        }
+        const payload = inner.value;
+        if (payload !== null && frame.tree.isReference(payload)) {
+            return value;
+        }
+        if (frame.unhold(source.name, true) === null) {
+            return value;
+        }
+        const item = payload === null ? null : sharedReference(frame, payload);
+        return frame.expression(new Optional(item));
+    }
+    if (
+        is<Optional>(argument) &&
+        argument.payload === null &&
+        is<Address>(inner) &&
+        !inner.mutable &&
+        inner.reference &&
+        directBase(frame, inner.place, false) !== null
+    ) {
+        const input = frame.unhold(source.name, true);
+        if (input !== null) {
+            return frame.expression(new Optional(input));
+        }
+    }
+    return value;
 }
 
 // The only consumer takes the value here. Never cross a statement or

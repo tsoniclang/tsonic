@@ -689,3 +689,29 @@ test("an adjacent call stays under the short circuit in receiver, argument and f
         "fn main(){ assert!(!library::run(false,-1).unwrap()); assert!(library::run(true,-1).is_err()); assert!(library::run(true,3).unwrap()); assert!(!library::run(true,4).unwrap()); }",
     );
 });
+
+test("a direct optional argument borrows its payload at the call and skips an absent save", () => {
+    const { project, diagnostic } = emit(
+        "class Count { readonly n:int32; constructor(n:int32){this.n=n;} }\n" +
+            'function read(n:int32):Count { if(n<0) throw new Error("negative"); return new Count(n); }\n' +
+            "function add(a:int32, value:Count|null):int32 { if(value===null) return a; return a+value.n; }\n" +
+            "export function run(n:int32):int32 { const count=new Count(2); const a=add(1,null); const b=add(a,count); return add(b,read(n)); }",
+    );
+    assert.equal(diagnostic, null);
+    const text = project.files.find(row => row.path === "app/main.rs").text;
+    assert.match(text, /add\(1(?:i32)?, None\)/);
+    assert.match(text, /add\(a, Some\(&count\)\)/);
+    assert.match(text, /add\(b, Some\(&read\(n\)\?\)\)/);
+    runClient(project, "fn main(){assert_eq!(library::run(39).unwrap(),42);assert!(library::run(-1).is_err());}");
+});
+
+test("an optional scalar shadows its last subject without borrowing the scalar type as a name", () => {
+    const { project, diagnostic } = emit(
+        "function index(offset:uint32|null):uint32 { if(offset===null) return 0; return offset+1; }\n" +
+            "export function run():uint32 { return index(41)+index(null); }",
+    );
+    assert.equal(diagnostic, null);
+    const text = project.files.find(row => row.path === "app/main.rs").text;
+    assert.match(text, /let Some\(offset\) = &?offset else/);
+    runClient(project, "fn main(){assert_eq!(library::run(),42);}");
+});

@@ -1,13 +1,26 @@
 import { concat } from "../platform/format.js";
-import { type Remap, Load, Binary, Field, Variable, Truth } from "../tree/expression.js";
+import { TextIndex } from "@base/text/text-index";
+import {
+    Address,
+    Cloned,
+    Invoke,
+    Method,
+    Optional,
+    type Remap,
+    Load,
+    Binary,
+    Field,
+    Variable,
+    Truth,
+} from "../tree/expression.js";
 import { binding, pattern, openVariant, closeVariant, payloadBinding } from "./names.js";
 import type { Block } from "../tree/block.js";
-import { Branch, Group, type ConditionChain } from "../tree/statement.js";
+import { type CheckedPayload, Branch, Group, type ConditionChain } from "../tree/statement.js";
 import { Literal } from "../tree/literal.js";
 import { is, type uint32 } from "@platform/core";
 import type { Id } from "@base/identity/id";
 import type { mut } from "@platform/core";
-import type { Expression, IfValue } from "../tree/expression.js";
+import { type Expression, IfValue } from "../tree/expression.js";
 import type { Tree } from "../tree/tree.js";
 import type { Writer } from "./writer.js";
 
@@ -60,9 +73,147 @@ export function optionalPredicate(tree: Tree, row: IfValue): Id<Expression> | nu
     return is<Variable>(receiver) || is<Field>(receiver) ? place : null;
 }
 
+// Only expression forms with no exit from the enclosing routine can
+// be evaluated in an or_else closure. A failing operand also rules it out.
+function localFallback(tree: Tree, id: Id<Expression>): boolean {
+    const row = tree.expressionAt(id);
+    if (is<Variable>(row)) {
+        const slot = tree.bindings.at(row.name);
+        return !row.take && !row.write && !slot.manual && !slot.redirected && slot.capture === null;
+    }
+    if (is<Field>(row)) {
+        return row.storage === "direct" && localFallback(tree, row.object);
+    }
+    if (is<Load>(row)) {
+        return row.safe && localFallback(tree, row.pointer);
+    }
+    if (is<Address>(row)) {
+        return !row.mutable && localFallback(tree, row.place);
+    }
+    if (is<Cloned>(row)) {
+        return localFallback(tree, row.value);
+    }
+    if (is<Method>(row)) {
+        return localFallback(tree, row.value);
+    }
+    if (is<Optional>(row)) {
+        const value = row.value;
+        return value === null || localFallback(tree, value);
+    }
+    if (is<Invoke>(row) && !row.fails) {
+        for (let i: uint32 = 0; i < row.inputs.count; i += 1) {
+            if (!localFallback(tree, tree.expressions.item(row.inputs, i))) {
+                return false;
+            }
+        }
+        return true;
+    }
+    return tree.quiet(id);
+}
+
+function consecutive(tree: Tree, first: CheckedPayload, next: CheckedPayload): boolean {
+    if (first.byReference !== next.byReference || tree.reference(first.name) !== tree.reference(next.name)) {
+        return false;
+    }
+    const left = tree.expressionAt(first.value);
+    const right = tree.expressionAt(next.value);
+    if (
+        !is<Variable>(left) ||
+        !is<Variable>(right) ||
+        !left.name.same(right.name) ||
+        left.take ||
+        left.write ||
+        right.take ||
+        right.write
+    ) {
+        return false;
+    }
+    const slot = tree.bindings.at(left.name);
+    return !slot.manual && slot.capture === null && !slot.redirected && !tree.mixed(left.name);
+}
+
+function payloadMatch(out: mut<Writer>, tree: Tree, row: IfValue, propagate: boolean, render: Print): void {
+    const first = tree.checkedPayload(row.test);
+    const yes = row.yes;
+    if (first === null || yes === null) {
+        return;
+    }
+    out.text("match ");
+    const subject = patternInput(out, tree, first.value, first.byReference);
+    render(out, tree, subject, true);
+    out.text(" {");
+    out.depth += 1;
+    out.line();
+    payloadBinding(out, tree, first);
+    out.text(" => ");
+    render(out, tree, first.taken ? yes : row.no, propagate);
+    out.text(",");
+    out.line();
+    let absent = first.taken ? row.no : yes;
+    const other = tree.otherPayload(row.test);
+    const initial = first.tag;
+    if (other !== null) {
+        payloadBinding(out, tree, other);
+    } else if (initial === null) {
+        out.text("None");
+    } else {
+        if (is<IfValue>(tree.expressionAt(absent))) {
+            let seen = new TextIndex(0xffff_fff0);
+            seen.intern(initial.path);
+            while (true) {
+                const choice = tree.expressionAt(absent);
+                if (
+                    !is<IfValue>(choice) ||
+                    tree.chain(choice.test) !== null ||
+                    tree.otherPayload(choice.test) !== null
+                ) {
+                    break;
+                }
+                const next = tree.checkedPayload(choice.test);
+                const selected = choice.yes;
+                if (next === null || selected === null || !consecutive(tree, first, next)) {
+                    break;
+                }
+                const tag = next.tag;
+                if (tag === null || tag.optional !== initial.optional || seen.lookup(tag.path) !== null) {
+                    break;
+                }
+                seen.intern(tag.path);
+                payloadBinding(out, tree, next);
+                out.text(" => ");
+                render(out, tree, next.taken ? selected : choice.no, propagate);
+                out.text(",");
+                out.line();
+                absent = next.taken ? choice.no : selected;
+            }
+        }
+        out.text("_");
+    }
+    out.text(" => ");
+    render(out, tree, absent, propagate);
+    out.text(",");
+    out.depth -= 1;
+    out.line();
+    out.text("}");
+}
+
 export function conditional(out: mut<Writer>, tree: Tree, row: IfValue, propagate: boolean, render: Print): void {
     const yes = row.yes;
     if (yes === null) {
+        if (row.keepOption && row.present === null && row.applied === null && localFallback(tree, row.no)) {
+            const receiver = tree.expressionAt(row.test);
+            const plain = is<Variable | Field | Invoke | Method | Cloned>(receiver);
+            if (!plain) {
+                out.text("(");
+            }
+            render(out, tree, row.test, true);
+            if (!plain) {
+                out.text(")");
+            }
+            out.text(is<Variable>(tree.expressionAt(row.no)) ? ".or(" : ".or_else(|| ");
+            render(out, tree, row.no, false);
+            return out.text(")");
+        }
         out.text("match ");
         render(out, tree, row.test, true);
         out.text(row.keepOption ? " { value @ Some(_) => " : " { Some(value) => ");
@@ -94,9 +245,7 @@ export function conditional(out: mut<Writer>, tree: Tree, row: IfValue, propagat
         }
         const payload = tree.checkedPayload(row.test);
         if (payload !== null) {
-            const other = tree.otherPayload(row.test);
             const present = payload.taken ? yes : row.no;
-            const absent = payload.taken ? row.no : yes;
             const receiver = optionalPredicate(tree, row);
             if (receiver !== null) {
                 render(out, tree, receiver, true);
@@ -106,28 +255,7 @@ export function conditional(out: mut<Writer>, tree: Tree, row: IfValue, propagat
                 render(out, tree, present, propagate);
                 return out.text(")");
             }
-            out.text("match ");
-            const subject = patternInput(out, tree, payload.value, payload.byReference);
-            render(out, tree, subject, true);
-            out.text(" {");
-            out.depth += 1;
-            out.line();
-            payloadBinding(out, tree, payload);
-            out.text(" => ");
-            render(out, tree, present, propagate);
-            out.text(",");
-            out.line();
-            if (other === null) {
-                out.text(payload.tag === null ? "None" : "_");
-            } else {
-                payloadBinding(out, tree, other);
-            }
-            out.text(" => ");
-            render(out, tree, absent, propagate);
-            out.text(",");
-            out.depth -= 1;
-            out.line();
-            return out.text("}");
+            return payloadMatch(out, tree, row, propagate, render);
         }
         out.text("if ");
         render(out, tree, row.test, true);

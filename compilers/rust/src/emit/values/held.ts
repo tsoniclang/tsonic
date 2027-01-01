@@ -1,5 +1,5 @@
 import { absence } from "../../layout/union.js";
-import { rowCount } from "@platform/list";
+import { rowAt, rowCount } from "@platform/list";
 import { BindingRef } from "@core/bodies/structure";
 import { type ExpressionKind, Literal, Read } from "@core/bodies/expressions";
 import { type borrow, is, type mut } from "@platform/core";
@@ -15,7 +15,7 @@ import {
     CopyValue,
 } from "@program/targets/control/events";
 import { SliceAction } from "@core/operations/machine";
-import { Address, Grown, Instruction, Variable } from "../../tree/expression.js";
+import { Address, Grown, Instruction, Optional, Variable } from "../../tree/expression.js";
 import { projectionPlace } from "../expressions/places.js";
 import type { ExpressionId, Frame } from "../frame/frame.js";
 import type { Source } from "../frame/source.js";
@@ -92,6 +92,23 @@ export function sharedInput(frame: Frame, page: Source, use: Use, value: Express
 
 // Whether a saved value needs no name of its own, because every read of it can write the expression again.
 export function inPlace(frame: Frame, page: Source, use: Use, temporary: BindingRef, value: ExpressionId): boolean {
+    const literal = frame.tree.expressionAt(value);
+    if (is<Optional>(literal) && literal.value === null && is<Literal>(page.body.expression(use.expression).kind)) {
+        const saved = page.body.binding(temporary);
+        const home = rowAt(frame.storage, temporary.position);
+        return (
+            !saved.mutable &&
+            !saved.mode.mutable() &&
+            !saved.storage.addressRequired &&
+            !saved.storage.suspended &&
+            !saved.storage.captured &&
+            !saved.storage.escapes &&
+            !saved.storage.requiresBacking &&
+            !home.explicitEnd &&
+            !home.guardedLoan &&
+            use.separated === null
+        );
+    }
     if (sharedInput(frame, page, use, value)) {
         const saved = page.body.binding(temporary);
         const storage: borrow<Storage> = saved.storage;

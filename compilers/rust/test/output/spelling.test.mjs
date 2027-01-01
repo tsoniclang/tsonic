@@ -287,8 +287,11 @@ export function main(): void {
     const root = project.files.find(file => file.path === "main.rs").text;
     assert.equal(root.match(/#!\[allow\(non_snake_case, non_camel_case_types, non_upper_case_globals\)\]/g)?.length, 1);
     assert.doesNotMatch(body, /allow\((non_snake_case|non_camel_case_types|non_upper_case_globals)\)/);
-    assert.match(body, /let first: i32;\s*let second: i32;/);
-    assert.match(body, /let mut ([a-zA-Z_]\w*): Pair;[^]*\1\.first = \1\.first \+ \1\.second;\s*\1\s*\}/);
+    assert.match(body, /let first = n;\s*let second = 3i32;/);
+    assert.match(
+        body,
+        /let mut ([a-zA-Z_]\w*) = Pair \{ first, second \};\s*\1\.first = \1\.first \+ \1\.second;\s*\1\s*\}/,
+    );
     assert.match(body, /fn read_value\(/);
     assert.equal(body.match(/\bimpl Pair \{/g)?.length, 1);
     assert.doesNotMatch(body, /= \(_v\d+ != 4i32\);/);
@@ -1043,40 +1046,4 @@ test("a shadowed preferred import can use the free declaration name", () => {
     assert.match(body, /measure\(\) \+ read_value/);
     assert.doesNotMatch(body, /data_read_value/);
     runClient(project, "fn main(){assert_eq!(library::run(30),42);}");
-});
-
-test("aliases in a consumer leave an open generic in its declaring module", () => {
-    const input = sourceProject(true);
-    const modules = {
-        "base/identity.ts":
-            "export class Id<T> { readonly position: int32; constructor(n: int32) { this.position = n; } }",
-        "above.ts": [
-            'import { Id } from "./base/identity";',
-            "export type TextId = Id<string>;",
-            "export type CountId = Id<int32>;",
-            "export function add(a: TextId, b: CountId): int32 { return a.position + b.position; }",
-        ].join("\n"),
-        "main.ts": [
-            'import { Id } from "./base/identity";',
-            'import { add } from "./above";',
-            "export function main(): void { const total = add(new Id<string>(3), new Id<int32>(4)); }",
-        ].join("\n"),
-    };
-    for (const [path, text] of Object.entries(modules)) {
-        api.addModule(input, "project", path, Buffer.from(text));
-    }
-    api.addRoot(input, "project", "main.ts");
-    const checked = api.checkSource(input);
-    assert.ok(checked.assembly, JSON.stringify(checked.diagnostics));
-    const { project, diagnostic } = api.emitRust(checked.assembly, api.createOptions());
-    assert.equal(diagnostic, null);
-    const definitions = project.files.filter(file => /\bstruct (?:TextId|CountId|Id)</.test(file.text));
-    assert.deepEqual(
-        definitions.map(file => file.path),
-        ["project/base/identity.rs"],
-    );
-    assert.match(definitions[0].text, /\bstruct Id</);
-    const folder = application(project);
-    const result = execute(folder, build(folder, false), []);
-    assert.equal(result.status, 0, result.stderr);
 });

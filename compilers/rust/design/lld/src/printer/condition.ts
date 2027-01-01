@@ -2,6 +2,7 @@ import type { Remap } from "../tree/expression.js";
 import type { Block } from "../tree/block.js";
 import type { Branch } from "../tree/statement.js";
 /** [lld]
+ * Combine consecutive fallback patterns only for distinct tags of a single stable subject under one access. Render whole-option fallbacks with or or or_else only for a local alternative or a computation with no control transfer, failure or separate statements.
  * Group equal short circuit operators into one measured sequence. Keep mixed operators in their original tree. A pattern chain can split before each && without leaving the tested scope.
  * Export the members with remaining continuation demand, in condition order. One result has no tuple.
  * Owns: Native conditions and choices resulting in an expression.

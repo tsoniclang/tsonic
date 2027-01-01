@@ -842,3 +842,35 @@ test("a mutable field below an optional borrows that field and uses the local ty
     );
     checkClient(project, "assert_eq!(library::run(), 5);");
 });
+
+test("a chain of different tags on a stable local uses one match", () => {
+    const { body, project } = example(
+        [
+            "type First={a:int32}; type Second={b:int32}; type Third={c:int32};",
+            "function score(row:First|Second|Third):int32 {",
+            "    return is<First>(row)?row.a:is<Second>(row)?row.b:0;",
+            "}",
+            "export function run():int32 {",
+            "    const a:First={a:19}; const b:Second={b:23}; const c:Third={c:0};",
+            "    return score(a)+score(b)+score(c);",
+            "}",
+        ].join("\n"),
+    );
+    assert.equal(body.match(/\bmatch &?row \{/g)?.length, 1);
+    assert.match(body, /::First\(\w+\) => [^,]+,\s*\w+::Second\(\w+\) =>/);
+    checkClient(project, "assert_eq!(library::run(),42);");
+});
+
+test("whole optional alternatives keep fallible calls in the caller", () => {
+    const { body, project } = example(
+        [
+            "function fallback(n:int32):int32|null {if(n<0) throw new Error('negative'); return n;}",
+            "function choose(a:int32|null,b:int32|null):int32|null { return a??b; }",
+            "function checked(a:int32|null,n:int32):int32|null { return a??fallback(n); }",
+            "export function run(n:int32):int32 {return checked(choose(null,42),n)??0;}",
+        ].join("\n"),
+    );
+    assert.match(body, /a\.or\(b\)/);
+    assert.match(body, /None => fallback\(n\)\?/);
+    checkClient(project, "assert_eq!(library::run(-1).unwrap(),42);");
+});

@@ -863,7 +863,7 @@ export function run(): int32 {
 }`);
     assert.equal(diagnostic, null);
     const text = project.files.find(row => row.path === "app/main.rs").text;
-    assert.equal(text.match(/out\.update\(delta, (?:&mut \*)?other\)/g)?.length, 2);
+    assert.equal(text.match(/out\.update\(delta, other\)/g)?.length, 2);
     checkClient(project, "assert_eq!(library::run(), 12);");
 });
 

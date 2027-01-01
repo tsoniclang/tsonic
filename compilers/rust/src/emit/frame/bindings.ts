@@ -1,4 +1,5 @@
 import { Temporary } from "../../tree/binding.js";
+import { startsAt, sliceUnits, unitLength } from "@platform/strings";
 import { Error } from "@platform/core";
 import { type Suggestion, valueRole } from "@program/targets/selection/suggestions";
 import { type PassingMode, readPassing } from "@types/rows/type-rows";
@@ -12,6 +13,7 @@ import { Id } from "@base/identity/id";
 import { concat } from "../../platform/format.js";
 import { BindingRef, type ExpressionRef } from "@core/bodies/structure";
 import type { Expression } from "../../tree/expression.js";
+import type { Source } from "./source.js";
 import type { Tree } from "../../tree/tree.js";
 import type { Layout } from "../../layout/layout.js";
 import type { Program } from "@program/rows/program";
@@ -34,6 +36,40 @@ export class Origins {
         this.keys.insert(id.position, 1, rowCount(this.suggestions));
         appendRow(this.suggestions, names);
     }
+    narrow(this: mut<Origins>, id: Id<Name>, subject: Id<Name>, reads: uint32): void {
+        this.keys.insert(id.position, 2, subject.position);
+        this.keys.insert(id.position, 3, reads);
+    }
+
+    narrowed(tree: Tree, names: mut<RustNames>, at: uint32): string | null {
+        const subject = this.keys.lookup(at, 2);
+        if (subject === null) {
+            return null;
+        }
+        const id = new Id<Name>(subject);
+        const row = tree.bindings.at(id);
+        const source = row.local;
+        if (
+            source === null ||
+            !source.authored ||
+            row.capture !== null ||
+            row.manual ||
+            row.redirected ||
+            row.parts !== null ||
+            tree.inlined(id) ||
+            tree.receiver(id)
+        ) {
+            return null;
+        }
+        const reads = this.keys.lookup(at, 3);
+        if (reads !== null && !tree.mixed(id) && tree.reads(id) === reads) {
+            return source.word;
+        }
+        const word = source.word;
+        const stem = startsAt(word, 0, "r#") ? (sliceUnits(word, 2, unitLength(word)) ?? word) : word;
+        return names.available(concat("present_", stem));
+    }
+
     suggested(at: uint32): Suggestion | null {
         const row = this.keys.lookup(at, 1);
         return row === null ? null : rowAt(this.suggestions, row);
@@ -46,15 +82,17 @@ export class Origins {
 
 // Keep selection facts in the emitter. The tree retains only the chosen Rust identifier.
 function suggestedWord(
-    body: SelectedBody | null,
+    page: Source | null,
     homes: uint32,
     origins: Origins | null,
     at: uint32,
     choice: uint32,
-    styleNames: boolean,
 ): string | null {
-    const word = sourceOf(body, homes, origins, at, choice);
-    return word === null ? null : valueWord(word, styleNames);
+    if (page === null) {
+        return null;
+    }
+    const word = sourceOf(page.body, homes, origins, at, choice);
+    return word === null ? null : valueWord(word, page.layout.styleNames);
 }
 
 function sourceOf(
@@ -108,10 +146,9 @@ export function localWord(choices: Suggestion, position: uint32): string | null 
 export function spellings(
     tree: mut<Tree>,
     first: uint32,
-    body: SelectedBody | null,
+    page: Source | null,
     homes: uint32,
     origins: Origins | null,
-    styleNames: boolean,
 ): void {
     const fallback = primaryWord(valueRole.names(null));
     let names = new RustNames();
@@ -136,7 +173,7 @@ export function spellings(
                 caller = true;
             }
         } else {
-            names.reserve("", suggestedWord(body, homes, origins, i, 0, styleNames) ?? row.wanted ?? fallback);
+            names.reserve("", suggestedWord(page, homes, origins, i, 0) ?? row.wanted ?? fallback);
         }
     }
     let executor: string | null = null;
@@ -165,10 +202,11 @@ export function spellings(
                 const primary =
                     source !== null
                         ? source.word
-                        : (suggestedWord(body, homes, origins, i, 0, styleNames) ?? row.wanted ?? fallback);
-                let word = names.available(primary);
+                        : (suggestedWord(page, homes, origins, i, 0) ?? row.wanted ?? fallback);
+                const payload = origins === null ? null : origins.narrowed(tree, names, i);
+                let word = payload ?? names.available(primary);
                 for (let choice: uint32 = 1; source === null && word === null; choice += 1) {
-                    const alternative = suggestedWord(body, homes, origins, i, choice, styleNames);
+                    const alternative = suggestedWord(page, homes, origins, i, choice);
                     if (alternative === null) {
                         break;
                     }

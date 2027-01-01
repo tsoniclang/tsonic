@@ -1,6 +1,7 @@
 import type { Suggestion } from "@program/targets/selection/suggestions";
 import { type PassingMode, readPassing } from "@types/rows/type-rows";
 /** [lld]
+ * For a proved optional projection remember the local and the number of reads up to the pattern. Only a stable last use can shadow the local. Otherwise choose a distinct name for the present payload.
  * Style the selected noun of a generated local in the same way in reservation and resolution. A noun may itself be an authored identifier.
  * Mark direct open read inputs as references even for a scalar representative.
  * A non-conditional owned input with a carried lifetime and Binding.mutable needs a local lifetime at its home.
@@ -19,6 +20,8 @@ import { Binding as Name } from "../../tree/binding.js";
 import type { Id } from "@base/identity/id";
 import { BindingRef, type ExpressionRef } from "@core/bodies/structure";
 import type { Expression } from "../../tree/expression.js";
+import type { RustNames } from "../../selection/names.js";
+import type { Source } from "./source.js";
 import type { Tree } from "../../tree/tree.js";
 import type { Layout } from "../../layout/layout.js";
 import type { Program } from "@program/rows/program";
@@ -37,6 +40,14 @@ export class Origins {
     suggest(this: mut<Origins>, id: Id<Name>, names: Suggestion): void {
         design();
     }
+    /** [lld] Record a named optional when a pattern binds its present value. */
+    narrow(this: mut<Origins>, id: Id<Name>, subject: Id<Name>, reads: uint32): void {
+        design();
+    }
+    /** [lld] Return an unambiguous local spelling for that pattern, or leave the choice to ordinary suggestions. */
+    narrowed(tree: Tree, names: mut<RustNames>, at: uint32): string | null {
+        design();
+    }
     /** [lld] Get projection candidates for the given binding. */
     suggested(at: uint32): Suggestion | null {
         design();
@@ -51,10 +62,9 @@ export class Origins {
 export function spellings(
     tree: mut<Tree>,
     first: uint32,
-    body: SelectedBody | null,
+    page: Source | null,
     homes: uint32,
     origins: Origins | null,
-    styleNames: boolean,
 ): void {
     design();
 }

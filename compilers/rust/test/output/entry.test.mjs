@@ -7,7 +7,7 @@ import * as api from "@tsonic/rust";
 import { sourceProject } from "../support/adapter.mjs";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
-import { runtime, execute, runClient } from "../support/build.mjs";
+import { runtime, application, build, execute, runClient } from "../support/build.mjs";
 import assert from "node:assert/strict";
 import test from "node:test";
 import { emit } from "./source.mjs";
@@ -783,4 +783,40 @@ test("a selected file declares its own directory children with and without targe
         assert.ok(project.manifest.files.includes(`project/ast/${node}/weight.rs`));
         runClient(project, "fn main() { assert_eq!(library::run(), 42); }");
     }
+});
+
+test("aliases in a consumer leave an open generic in its declaring module", () => {
+    const input = sourceProject(true);
+    const modules = {
+        "base/identity.ts":
+            "export class Id<T> { readonly position: int32; constructor(n: int32) { this.position = n; } }",
+        "above.ts": [
+            'import { Id } from "./base/identity";',
+            "export type TextId = Id<string>;",
+            "export type CountId = Id<int32>;",
+            "export function add(a: TextId, b: CountId): int32 { return a.position + b.position; }",
+        ].join("\n"),
+        "main.ts": [
+            'import { Id } from "./base/identity";',
+            'import { add } from "./above";',
+            "export function main(): void { const total = add(new Id<string>(3), new Id<int32>(4)); }",
+        ].join("\n"),
+    };
+    for (const [path, text] of Object.entries(modules)) {
+        api.addModule(input, "project", path, Buffer.from(text));
+    }
+    api.addRoot(input, "project", "main.ts");
+    const checked = api.checkSource(input);
+    assert.ok(checked.assembly, JSON.stringify(checked.diagnostics));
+    const { project, diagnostic } = api.emitRust(checked.assembly, api.createOptions());
+    assert.equal(diagnostic, null);
+    const definitions = project.files.filter(file => /\bstruct (?:TextId|CountId|Id)</.test(file.text));
+    assert.deepEqual(
+        definitions.map(file => file.path),
+        ["project/base/identity.rs"],
+    );
+    assert.match(definitions[0].text, /\bstruct Id</);
+    const folder = application(project);
+    const result = execute(folder, build(folder, false), []);
+    assert.equal(result.status, 0, result.stderr);
 });

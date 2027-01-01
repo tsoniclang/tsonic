@@ -457,6 +457,7 @@ function checked(frame: mut<Frame>, page: Source, use: Use, owner: ArmSource, ar
             return null;
         }
     }
+    const subject = frame.tree.expressionAt(owner.value);
     const choices = armNames(
         page.program,
         page.layout.selection.facts.names,
@@ -479,6 +480,9 @@ function checked(frame: mut<Frame>, page: Source, use: Use, owner: ArmSource, ar
         const binding = previous === null ? referenceHome(frame.tree, hint) : previous.name;
         if (previous === null) {
             frame.origins.suggest(binding, choices);
+            if (single !== null && is<Variable>(subject)) {
+                frame.origins.narrow(binding, subject.name, frame.tree.reads(subject.name));
+            }
         }
         term.payload = new CheckedPayload(owner.value, tag, binding, address, term.taken);
         consumeParent(frame.tree, test, owner.value);
@@ -489,6 +493,9 @@ function checked(frame: mut<Frame>, page: Source, use: Use, owner: ArmSource, ar
     }
     const name = moving ? frame.fresh() : referenceHome(frame.tree, hint);
     frame.origins.suggest(name, choices);
+    if (single !== null && is<Variable>(subject)) {
+        frame.origins.narrow(name, subject.name, frame.tree.reads(subject.name));
+    }
     const pattern = new CheckedPayload(value, tag, name, address, proof.taken);
     const key = frame.tree.payloads.add(pattern);
     frame.tree.payloadIndex.insert(pos, opposite ? 1 : 0, key.position);

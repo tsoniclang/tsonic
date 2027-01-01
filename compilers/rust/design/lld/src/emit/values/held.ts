@@ -1,4 +1,5 @@
 /** [lld]
+ * An empty literal has no payload and needs no backing save when neither its address nor its lifetime escapes. Preserve all conversion events.
  * Consult the final family storage proof when eliminating a saved operand. A stored loan in any application rules out the substitution.
  * Owns: Which uses of a source place can meet a changing loan below an arm, and which saved numbers need no name.
  * An immediate loan of an immutable ordinary local may form its shared address at the use. Keep a home for captured or changing places, snapshots and loans that cross a suspension.

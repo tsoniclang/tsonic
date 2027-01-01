@@ -620,15 +620,19 @@ A synthetic read of that same formal on the way to its borrowed result inherits 
 
 ### Generic declarations and applications
 
-An open nominal definition belongs in the declaring module and takes its
-name from that declaration. An alias can name a closed application in its
-own scope. It cannot rename a family or move it into a consumer.
+An open nominal definition belongs in the declaring module and takes its name from that declaration. An alias can name a closed application in its own scope. It cannot rename a family or move it into a consumer.
 
 ### Constructor declarations and temporary names
 
 Rules 1, 4, 18, 22 and 31. Allocate provisional places for the receiver and fields while visiting the selected operations. Prefer construction directly in installation order. Otherwise initialize each unconditionally installed field at its first assignment in the same straight-line block. An assembly that dominates all uses of the complete receiver declares that receiver. Keep a separate declaration across a choice, a guarded end or a scope boundary. Retain the exact evaluation point of every initializer and every subsequent operation. Do not change the authored source locations.
 
 Apply local style to the shared suggestion, including an exact source noun used for a generated temporary. Use the same spelling in the reservation and all later choices. Keep source spelling in a project with style conversion disabled.
+
+### Optional payloads and call inputs
+
+A pattern that narrows a named optional may shadow the stable local at its final read. Record the subject and its read count at the pattern. At naming time compare the complete routine. If the optional remains live, reserve a distinct name qualified by its presence. The pattern binds only inside the successful branch. Preserve an independent name for a captured, reassigned or indirectly addressed owner.
+
+At a direct, non-lending call, the parameter supplies the type of an absent argument. A generated, immutable save of literal absence needs no address or local type annotation there. A single adjacent saved optional whose payload is borrowed only for the call may supply that borrow inside Some at the point of evaluation. Never move a release, an activation or a fallible computation past another operation.
 
 ### Transfer of an adjacent input
 
@@ -932,6 +936,8 @@ field read moves into the closure. Leave preparations, transfers, failures
 and nonlocal control in their own arms. An explicit match on an optional
 value names the absent arm with `None`.
 
+For consecutive alternatives of a conditional expression, print one match when the failed arm tests the same stable local with the same access and a different tag. Each success retains its own binding. Stop at an intervening computation, a different subject, a guarded test or a repeated tag. A fallback that preserves the entire option can use or for a plain value and or_else for an independent infallible expression. A transfer of control or failure belongs to the outer function and stays in a match.
+
 A selected move from an immutable, unshared local may bind the payload
 directly in a branch pattern if the move is the first evaluation on that
 edge. The same applies immediately after a guard exits on the opposite
@@ -970,11 +976,7 @@ The type of an owned argument, mutable argument or fixed result continues to
 follow its selected representation. Keep indirect signatures, unproved
 representations and public entry points separate. A direct call supplies
 an existing reference or borrows the completed operand at handoff.
-For a direct reference formal, pass the local reference itself when
-Rust supplies the selected reborrow. Keep the explicit operation for
-a mutable input with a saved place, a loan in the result, a conversion,
-a simultaneous grant or a deferred activation. An indirect call has no
-such permission. A shared read of a safe load keeps the proven address.
+For a direct reference formal, pass the local reference itself when Rust supplies the selected reborrow. Keep the explicit operation for a mutable input with a saved place, a loan in the result, a conversion, a simultaneous grant or a deferred activation. An indirect call has no such permission. A shared read of a safe load keeps the proven address. A load of a typed local reference also carries this proof, independently of the flag used to distinguish projections through boxes.
 
 Within a refined family, quantify exactly the routine and receiver
 parameters that vary among the selected instances. Compare each slot
