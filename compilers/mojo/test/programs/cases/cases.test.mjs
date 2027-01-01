@@ -225,6 +225,26 @@ test("first and subsequent reads of an empty boundary leave no case allocations"
     assert.equal(ran, rows.length);
 });
 
+test("the case printer handles a list and a failing call with a planned result together", async () => {
+    const source = `
+        import { drop } from "lang:classes";
+        class Owner { @drop end(this: mut<Owner>): void {} }
+        export function numbers(): int32[] { return [12, 34]; }
+        export function fail(): Owner { throw new Error("unavailable"); }
+    `;
+    const calls = [
+        { call: "numbers", gives: [12, 34] },
+        { call: "fail", throws: "unavailable" },
+    ];
+    const row = {
+        name: "supported list and planned result",
+        content: { source, calls, library: true, accepted: ["numbers", "fail"] },
+    };
+    const { ran, wrong } = await runCalls(compiler(), [row], { runAll });
+    assert.deepEqual(wrong, []);
+    assert.equal(ran, 1);
+});
+
 test("two early returns sharing a producer end execute its visible tail once", async () => {
     const source = [
         'import { record, notes } from "./boundary";',
