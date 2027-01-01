@@ -11,10 +11,10 @@ import { Arena } from "../../base/identity/arena.js";
 import { Id } from "../../base/identity/id.js";
 import { PairIndex } from "../../base/identity/pair-index.js";
 import { Table } from "../../base/identity/table.js";
-import { Call as InvocationNode, type ExpressionKind } from "../../core/bodies/expressions.js";
+import { Call as InvocationNode, Literal, type ExpressionKind } from "../../core/bodies/expressions.js";
 import type { Child, ExpressionRow, Pause, OpenScalar, OpenQuotation } from "../../core/bodies/links.js";
 import { Call, CopyTarget, type Target, type EvaluationTarget, RequirementTarget } from "../../core/operations/call.js";
-import { type Body, type Branch, TemplateTypes } from "../../core/bodies/body.js";
+import { type Body, type Branch, TemplateTypes, TypeIdentity } from "../../core/bodies/body.js";
 import {
     AbsentConstant,
     CallableConstant,
@@ -22,6 +22,7 @@ import {
     ScalarConstant,
     storedType,
     TextConstant,
+    TypeKeyConstant,
 } from "../../core/storage/constant.js";
 import type { BodyRows } from "../../core/bodies/body.js";
 import {
@@ -575,6 +576,7 @@ class Filling {
             slots.append(body.rows.slots.at(new Id<Slot>(i)).type);
         }
         let declared = new IdList<TypeRow>();
+        let identities = createList<TypeIdentity>();
         let calls = createList<InstanceKey | RequirementKey | null>();
         const expressions: borrow<List<ExpressionRow>> = body.structure().expressions;
         for (let i: uint32 = 0; i < rowCount(expressions); i += 1) {
@@ -583,6 +585,12 @@ class Filling {
                 expressions,
                 i,
             ).kind;
+            if (is<Literal>(kind)) {
+                const value = this.shared.constants.at(kind.constant);
+                if (is<TypeKeyConstant>(value) && types.open(value.subject)) {
+                    appendRow(identities, new TypeIdentity(i, value.subject));
+                }
+            }
             const key = is<InvocationNode<Child, Target>>(kind) ? kind.target : null;
             if (is<CopyTarget>(key)) {
                 appendRow<InstanceKey | RequirementKey | null>(calls, copyOwner(key, map, demand, types));
@@ -608,6 +616,7 @@ class Filling {
             );
         }
         let template = new TemplateTypes(body, move(choices), move(steps), move(slots), move(declared));
+        template.identities = move(identities);
         template.calls = move(calls);
         return move(template);
     }

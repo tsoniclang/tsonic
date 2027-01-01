@@ -1,3 +1,4 @@
+import { identityDefinitions } from "./identity-definitions.mjs";
 import { supplierDefinitions } from "./supplier-definitions.mjs";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
@@ -243,6 +244,7 @@ export function genericCases() {
         frameDefinitions,
         ambiguousArms,
         listDefinitions,
+        identityDefinitions,
         literalDefinitions,
         checkedOperations,
         branchEnds,

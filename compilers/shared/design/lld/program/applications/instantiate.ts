@@ -4,6 +4,8 @@
  * Owns: Reserve the projected calls of a template, and in a second step materialize its closed rows
  * Use the inferred environment of the selected static operation for its instance arguments.
  * Build the declared step and slot prefixes and the paired expression type and call columns from the same selected source. Pass them to substitution before retention changes any position.
+ * Pair each open type key in the source constants with the expression that reads it.
+ * Keep its subject before substitution. The closed literal remains the sole source of its value.
  * Excludes: Typing its syntax
  * At each original invocation retain either its direct application or the
  * typed interface requirement from its open target. Scalar families and

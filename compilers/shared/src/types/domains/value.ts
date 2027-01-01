@@ -1,8 +1,8 @@
 import { scalarAt, unitLength } from "../../platform/strings.js";
 import { unitWidth } from "../../platform/text.js";
-import { Kind, kindAbsence, kindBoolean, kindChar } from "./domains.js";
+import { Kind, kindAbsence, kindBoolean, kindChar, kindUInt32 } from "./domains.js";
 import { domainUInt32, type NumericDomain } from "../../names/declarations/standard.js";
-import { type ImplicitlyCopyable, type uint32 } from "../../platform/core.js";
+import { Error, type ImplicitlyCopyable, type uint32 } from "../../platform/core.js";
 import { NumericBits } from "../../platform/bits.js";
 
 // A literal in a char position must contain exactly one Unicode scalar.
@@ -29,6 +29,12 @@ export class Scalar implements ImplicitlyCopyable {
     }
     static typeKey(position: uint32): Scalar {
         return Scalar.number(domainUInt32, new NumericBits(0, 0, 0, position));
+    }
+    typeKeyPosition(): uint32 {
+        if (!this.kind.same(kindUInt32) || this.bits.word0 !== 0 || this.bits.word1 !== 0 || this.bits.word2 !== 0) {
+            throw new Error("A type identity must fit in one uint32");
+        }
+        return this.bits.word3;
     }
     static character(value: uint32): Scalar {
         return new Scalar(kindChar, new NumericBits(0, 0, 0, value));

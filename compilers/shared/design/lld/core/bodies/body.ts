@@ -39,8 +39,20 @@ export class Branch implements ImplicitlyCopyable {
     }
 }
 
+/** [lld] Open subject of a typeid literal at its current expression position.
+ * Store only parameter-dependent sites, in increasing expression order. */
+export class TypeIdentity implements ImplicitlyCopyable {
+    readonly expression: uint32;
+    readonly subject: TypeId;
+
+    constructor(expression: uint32, subject: TypeId) {
+        design();
+    }
+}
+
 export class TemplateTypes {
     readonly choices: List<Branch>;
+    identities: List<TypeIdentity>;
     calls: List<InstanceKey | RequirementKey | null>;
     /** [lld] Declared types in the original place-step prefix. Substitution appends synthesized steps outside it. The retained declared steps stay a prefix after compaction. */
     readonly steps: IdList<TypeRow>;

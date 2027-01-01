@@ -34,6 +34,11 @@ export class Scalar implements ImplicitlyCopyable {
     static typeKey(position: uint32): Scalar {
         design();
     }
+    /** [lld] Invert typeKey. A selected key must be a uint32 with all three
+     * higher words clear. Reject any other representation before grouping. */
+    typeKeyPosition(): uint32 {
+        design();
+    }
     static character(value: uint32): Scalar {
         design();
     }

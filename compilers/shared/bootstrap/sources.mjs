@@ -266,6 +266,7 @@ export const sources = [
     "program/targets/parameters/subject.ts",
     "program/targets/parameters/uses.ts",
     "program/targets/family-loans.ts",
+    "program/targets/type-keys.ts",
     "program/targets/unions.ts",
     "program/assembly/packed-layouts.ts",
     "program/assembly/packed-addresses.ts",
