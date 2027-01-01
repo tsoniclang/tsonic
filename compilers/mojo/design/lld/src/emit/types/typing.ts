@@ -1,4 +1,6 @@
-/** [lld] A read view parameter of an ordinary input infers the origin arguments from its caller. Retain explicit generic arguments of the source union. */
+/** [lld] A read view parameter of an ordinary input infers the origin arguments from its caller. Retain explicit generic arguments of the source union.
+ * A generic application supplied by a library uses its imported type name with the declared arguments. Only a struct emitted by this project has a local specialization.
+ */
 /** [lld] Let Mojo infer a class reference parameter or constructor origin from its input. Preserve all application type arguments and keep stored fields fully typed. */
 /** [lld] A bound loan uses its supplied origin in pointers, spans, union views and optional contents. Never cache a type containing routine bindings by source type alone. */
 /** [lld] Before selecting a closed type or variable consult the associated position of the enclosing function. Use the declared receiver and member binding. Descend through generic layouts as for ordinary variables. */
@@ -124,7 +126,7 @@ export function loanRecord(link: Link, type: TypeId): boolean {
     design();
 }
 
-/** [lld] The type at a constructor call or an input. Mojo infers its origins. Loans for change that the type holds twice have the erased origin: Resolver[_, MutUnsafeAnyOrigin]. Mojo would otherwise treat them as one place and refuse two of them in one call. */
+/** [lld] Infer the origins of a constructor or input from its actual operands. Generic names in scope remain variables. A bare parameter that has been specialized to a native or user class contributes no argument list. Use the arguments of the selected class in that case. */
 export function inferredType(link: mut<Link>, source: TypeId | null, type: TypeId): Id<Type> {
     design();
 }
@@ -236,10 +238,6 @@ export function openInput(link: mut<Link>, type: Id<Type>): Id<Type> {
 }
 /** [lld] How many origins a view of the union carries: one for each alternative with a loan. */
 export function viewOrigins(link: Link, union: TypeId): uint32 {
-    design();
-}
-/** [lld] The type with an open origin for change in place of the parameter of the struct. A struct without that parameter stores only loans for reading: course: Course[Self.origin_r, _]. */
-export function openChange(link: mut<Link>, type: Id<Type>): Id<Type> {
     design();
 }
 

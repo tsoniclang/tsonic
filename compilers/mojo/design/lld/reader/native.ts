@@ -75,6 +75,7 @@ export function structOf(module: DocModule, name: string): borrow<DocStruct | nu
  * or function returns that origin only from a declared provider. Use the
  * documented ref binding or a matching input application. Omit origins from
  * the requirements and ordinals for explicit source type arguments.
+ * An input pointer origin written as _ is reported by Mojo doc as origin. Match that spelling in the pointer origin position only, without equating a fixed origin with an inferred one.
  */
 export function implement(declaration: Declaration, module: DocModule, binding: NativeLink): NativeLink | string {
     design();

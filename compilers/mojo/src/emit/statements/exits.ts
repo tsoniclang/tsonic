@@ -48,7 +48,15 @@ import { type Held, exposed, heldOf, heldRead, holding, initialized } from "../f
 import type { Link } from "../frame/link.js";
 import { failing, handled, disposition } from "../frame/signals.js";
 import type { Reading } from "../frame/source.js";
-import { valueType, contentType, directBody, wholeResult, resultPointer, readFrom } from "../types/typing.js";
+import {
+    valueType,
+    declaredContent,
+    contentType,
+    directBody,
+    wholeResult,
+    resultPointer,
+    readFrom,
+} from "../types/typing.js";
 import { typedInput } from "../values/union.js";
 import { runtimeCheckindex, runtimeSplitcheck } from "../../runtime/catalog.js";
 import { temporary } from "../../tree/binding.js";
@@ -278,12 +286,14 @@ class CallStorage {
 
 // What a call gives, and how it arrives.
 class GivenResult implements ImplicitlyCopyable {
+    readonly declared: TypeId | null;
     readonly type: TypeId;
     readonly mode: PassingMode;
     readonly held: Held;
     readonly whole: boolean;
 
-    constructor(type: TypeId, mode: PassingMode, held: Held, whole: boolean) {
+    constructor(declared: TypeId | null, type: TypeId, mode: PassingMode, held: Held, whole: boolean) {
+        this.declared = declared;
         this.type = type;
         this.mode = mode;
         this.held = held;
@@ -301,7 +311,9 @@ function callStorage(
     if (given === null) {
         return new CallStorage(null, value);
     }
-    const form = given.whole ? resultPointer(frame.link, given.type) : contentType(frame.link, given.type, given.mode);
+    const form = given.whole
+        ? resultPointer(frame.link, given.type)
+        : declaredContent(frame.link, given.declared, given.type, given.mode);
     const origin = value === null ? null : calledOrigin(reading, frame, call, given.mode, given.held);
     if (origin === null || value === null) {
         return new CallStorage(form, value);
@@ -338,7 +350,7 @@ export function callResult(
     const held = whole ? heldRead : heldOf(frame.link, declared, type, mode);
     const kind = frame.link.program.types.kind(type);
     const returns = !kind.same(kindVoid) && !kind.same(kindNever);
-    const arrives = returns ? new GivenResult(type, mode, held, whole) : null;
+    const arrives = returns ? new GivenResult(declared, type, mode, held, whole) : null;
     // The author of a native function chooses its Mojo result, so only our own functions give `Never`.
     const stops = kind.same(kindNever) && !is<Id<ExternalKey>>(target);
     const event = eventAt(reading.body, point);

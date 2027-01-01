@@ -15,8 +15,7 @@ import { operatorEqual, operatorNotEqual } from "../../tree/operator.js";
 import { Routine } from "../../tree/routine.js";
 import { Evaluate, If, Inferred, type Statement, While } from "../../tree/statement.js";
 import { conventionChange, conventionEnd, conventionOwn, Outcome, Parameter, type Type } from "../../tree/type.js";
-import { runtimeCall } from "../adapters/apply.js";
-import { damaged } from "../adapters/runtime.js";
+import { damaged, runtimeCall } from "../adapters/apply.js";
 import {
     binary,
     type ExpressionId,

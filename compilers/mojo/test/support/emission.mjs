@@ -59,6 +59,11 @@ function emitted(assembly, positions, styleNames) {
     if (diagnostic !== null) {
         return { diagnostic };
     }
+    for (const file of project.files) {
+        if (/\bunsafe_mut_cast\b/.test(file.text)) {
+            throw new Error("A generated file changes the mutability of an origin");
+        }
+    }
     return { project: { ...project, files: boundaryFiles(project.files, used) }, diagnostic };
 }
 

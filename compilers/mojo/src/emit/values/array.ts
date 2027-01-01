@@ -1,8 +1,9 @@
+import { runtimeEmptyChange } from "../../runtime/catalog.js";
 import { Id } from "@base/identity/id";
 import type { InstanceKey } from "@core/storage/key";
 import { is } from "@platform/core";
 import type { BindingRef, ExpressionRef } from "@core/bodies/structure";
-import { declaredType } from "../types/typing.js";
+import { declaredType, readFrom, usesOrigin } from "../types/typing.js";
 import { list, typeValue, invoke0, type ExpressionId } from "../frame/expression.js";
 import { IdList } from "@base/identity/list";
 import type { Expression } from "../../tree/expression.js";
@@ -33,6 +34,20 @@ export function constructed(frame: mut<Frame>, id: ExpressionRef, receiver: Bind
     const declared = constructedType(frame, id, receiver);
     const type = frame.body.expression(id).type;
     return filled(frame, type, declared);
+}
+
+export function emptyList(frame: mut<Frame>, id: ExpressionRef, receiver: BindingRef): ExpressionId {
+    const source = constructedType(frame, id, receiver);
+    const type = frame.body.expression(id).type;
+    const form = declaredType(frame.link, source, type);
+    let exact = form;
+    if (usesOrigin(frame.link, form, true)) {
+        const name = frame.link.runtime(runtimeEmptyChange);
+        const empty = frame.link.plain(name);
+        exact = readFrom(frame.link, form, null, empty);
+    }
+    const callee = typeValue(frame.link.tree, exact);
+    return invoke0(frame.link.tree, callee);
 }
 
 export function filled(frame: mut<Frame>, type: TypeId, source: TypeId | null): ExpressionId {

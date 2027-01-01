@@ -1,6 +1,9 @@
+/** [lld] Write the exact bound argument of a closed constructor input. Its inner loans are independent of the outer reference. */
+/** [lld] Use the same order.writesThrough fact for a record in a routine as for an input lent again before its storage in a constructor. */
+/** [lld] A writable record input without a retained origin requires mutable origins for its change positions, including nested ones. Retained inputs keep their exact relationship to the output. */
 /** [lld] For a read optional bind its payload origin as an inferred input parameter. */
 /** [lld] Keep immediate read view origin parameters inferred when receiving a whole view rather than the owner. */
-/** [lld] Read the selected constructor result binding. Bind retained formal places to the class origin and stored text views to StringSpan of that origin. */
+/** [lld] Read the selected constructor result binding. Project retained union views and retained formal places onto the class origins and stored text views to StringSpan of that origin. */
 /** [lld] Resolve the shared result binding against the receiver and declared source parameters after generated prefixes. Preserve carried origins independently of the containing input. */
 /** [lld] Use the selected formal's text span form for synchronous inputs. Record its native form before creating the first reference. */
 /** [lld] Use the pointer result type only for a proven whole read. Keep the declared parameter in a generic result. */
@@ -8,6 +11,7 @@
 /** [lld] Use the declared input and result for a generic host routine. Preserve the calling convention, including an origin for a returned pointer. */
 /** [lld]
  * Owns: Mojo signatures and assembly of native routines from completed blocks.
+ * A projected returned loan retains the positions of the supplied result path. Read the selected return places through frame/origins. A missing path or disagreement retains the whole source.
  * Excludes: Writing statements, closure bodies and binding layout.
  */
 

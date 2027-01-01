@@ -1,6 +1,6 @@
 import type { Contracts } from "../layout/contracts.js";
 
-import { Families } from "../layout/definitions.js";
+import { Families, FamilySelection } from "../layout/definitions.js";
 import type { Uint32Vector } from "@base/identity/uint32-vector";
 import type { TypeNames } from "@program/types/public-names";
 import { Refusal, siteOf } from "@program/targets/refusal";
@@ -46,6 +46,44 @@ function traitNames(program: Program, families: Families, names: mut<TakenNames>
 
 // The name of each function and constant in its module. They are fixed before the first module is written, because a module
 // imports the others by them. A library function keeps its name ahead of any private method.
+function publicNames(
+    program: Program,
+    order: OutputOrder,
+    names: mut<TakenNames>,
+    instances: mut<List<string | null>>,
+): void {
+    const spelling = order.spelling;
+    if (program.main === null) {
+        let publicStems = new Stems();
+        let exported = new IdList<InstanceKey>();
+        for (let position: uint32 = 0; position < program.instances(); position += 1) {
+            const id = new Id<InstanceKey>(position);
+            if (order.selection.facts.index.entry(id)) {
+                const item = program.instance(id);
+                publicStems.request(
+                    item.module.position,
+                    spelling.routine(item.name),
+                    spelling.value(order.selection.facts.names.instance(id)),
+                    item.name,
+                );
+                exported.append(id);
+            }
+        }
+        for (let i: uint32 = 0; i < exported.count(); i += 1) {
+            const id = exported.at(i);
+            const item = program.instance(id);
+            const name = publicStems.choose(
+                names,
+                item.module.position,
+                spelling.routine(item.name),
+                spelling.value(order.selection.facts.names.instance(id)),
+                item.name,
+            );
+            exchangeRow<string | null>(instances, id.position, name);
+        }
+    }
+}
+
 export class OutputNames {
     readonly traitNames: List<string>;
     readonly families: origins<Families, program | layout>;
@@ -83,47 +121,15 @@ export class OutputNames {
         for (let position: uint32 = 0; position < program.instances(); position += 1) {
             appendRow<string | null>(this.instances, null);
         }
-        if (program.main === null) {
-            let publicStems = new Stems();
-            let exported = new IdList<InstanceKey>();
-            for (let position: uint32 = 0; position < program.instances(); position += 1) {
-                const id = new Id<InstanceKey>(position);
-                if (order.selection.facts.index.entry(id)) {
-                    const item = program.instance(id);
-                    publicStems.request(
-                        item.module.position,
-                        spelling.routine(item.name),
-                        spelling.value(order.selection.facts.names.instance(id)),
-                        item.name,
-                    );
-                    exported.append(id);
-                }
-            }
-            for (let i: uint32 = 0; i < exported.count(); i += 1) {
-                const id = exported.at(i);
-                const item = program.instance(id);
-                const name = publicStems.choose(
-                    names,
-                    item.module.position,
-                    spelling.routine(item.name),
-                    spelling.value(order.selection.facts.names.instance(id)),
-                    item.name,
-                );
-                exchangeRow<string | null>(this.instances, id.position, name);
-            }
-        }
+        publicNames(program, order, names, this.instances);
         const visible = publicTypes(program, layout.contents, order.selection.facts.entries);
         const candidates = new Candidates(program, layout, order);
-        let families = new Families(
+        const families = new Families(
             program,
             layout,
-            order.types,
-            visible,
-            candidates.witnesses,
-            records.uses,
+            new FamilySelection(order.types, visible, candidates.witnesses),
             functions.uniform(program, order.externals),
         );
-        families.limit(program, layout, order.types);
         constructors.share(families, records);
         const structs = new OutputStructs(program, order, layout, names, families);
         this.visible = move(visible);

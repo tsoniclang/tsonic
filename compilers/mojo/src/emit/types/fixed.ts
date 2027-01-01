@@ -80,7 +80,7 @@ function form(link: mut<Link>, fixed: uint32, count: uint32, invoked: boolean): 
         fields.append(link.tree.fields.add(new StructField(captureName(i), type)));
     }
     const binding = link.tree.bindings.add(new Binding("DeviceEnvironment"));
-    const form = new StructForm(false, false, packed ? copyWritten : copyBits, null, null);
+    const form = new StructForm(false, null, packed ? copyWritten : copyBits, null, null);
     const data = link.tree.fields.run(fields);
     const methods = link.tree.methods.run(new IdList<Method>());
     link.item(new StructItem(binding, form, data, methods, null));

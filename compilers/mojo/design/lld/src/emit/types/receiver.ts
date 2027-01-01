@@ -5,9 +5,19 @@ import { design } from "../../../design.js";
 import { IdList } from "@base/identity/list";
 import { type mut, type uint32 } from "@platform/core";
 import { type TypeId } from "@types/rows/type-rows";
-import { StructField } from "../../tree/item.js";
+import { type Method, StructField } from "../../tree/item.js";
 import { type ExpressionId } from "../frame/expression.js";
 import type { Link } from "../frame/link.js";
+
+/** [lld] In dispatch order generate an initializer per subject where two subjects carry mutable positions. */
+export function receiverConstructors(
+    link: mut<Link>,
+    type: TypeId,
+    fields: IdList<StructField>,
+    methods: mut<IdList<Method>>,
+): void {
+    design();
+}
 
 export function receiverFields(
     link: mut<Link>,
@@ -18,7 +28,9 @@ export function receiverFields(
     design();
 }
 
-/** [lld] Build an interface read with the ordinary immutable loan of the chosen receiver. A branch can hold that receiver in a guarded local. Use a single receiver-field type for declaration and construction. Infer the pointer origin only in the absence of nested receiver loans. Otherwise specialize the interface and its optional slot by their declared storage parameters, retaining the selected pointer or span and the verified lifetime. */
+/** [lld] Build an interface read with the ordinary immutable loan of the chosen receiver. A branch can hold that receiver in a guarded local. Use a single receiver-field type for declaration and construction. Infer the pointer origin only in the absence of nested receiver loans. Otherwise specialize the interface and its optional slot by their declared storage parameters, retaining the selected pointer or span and the verified lifetime.
+ * Declare receiver pointers with the shared mutable positions of the interface. Infer occupied positions from the active pointer. When two alternatives carry mutable positions, initialize only the selected payload and fill the other fields with absence.
+ */
 export function readView(
     link: mut<Link>,
     type: TypeId,
@@ -41,11 +53,6 @@ export function subject(
 }
 
 export function readSubject(link: mut<Link>, count: uint32, number: uint32, concrete: TypeId): ExpressionId {
-    design();
-}
-
-/** [lld] The object behind an interface value as a function takes it. One with several loans for change gets the erased origin. */
-export function erasedSubject(link: mut<Link>, concrete: TypeId, value: ExpressionId): ExpressionId {
     design();
 }
 

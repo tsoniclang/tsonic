@@ -1,3 +1,4 @@
+import { headerChanges } from "../frame/origins.js";
 import { copyValue } from "../values/arm.js";
 import { intrinsicBool } from "../../tree/intrinsic.js";
 
@@ -15,19 +16,20 @@ import { copyNever, copySilent, copyWritten, Method, StructField, StructForm, St
 import { absent } from "../../tree/literal.js";
 import { operatorEqual } from "../../tree/operator.js";
 import { Routine } from "../../tree/routine.js";
-import { Evaluate, If, Inferred, Return, type Statement } from "../../tree/statement.js";
+import { Assign, Evaluate, If, Inferred, Return, type Statement } from "../../tree/statement.js";
 import {
+    conventionMake,
+    conventionOwn,
     conventionEnd,
     conventionRead,
+    SignatureInput,
     Outcome,
-    type Parameter,
+    Parameter,
     InteriorOrigin,
     readOrigin,
-    originChange,
     Type,
 } from "../../tree/type.js";
-import { runtimeCall } from "../adapters/apply.js";
-import { damaged } from "../adapters/runtime.js";
+import { damaged, runtimeCall } from "../adapters/apply.js";
 import {
     binary,
     type ExpressionId,
@@ -68,7 +70,16 @@ import {
 import { releaseName } from "../../layout/view.js";
 import { closeEnd, ending, openEnd, planned, structForm } from "../releases/ending.js";
 import { loopParameter } from "../frame/arguments.js";
-import { changesLoans, loanType, readsLoans, spanArm, payloadType, unionInputs, receiverType } from "./typing.js";
+import {
+    whichType,
+    changesLoans,
+    loanType,
+    readsLoans,
+    spanArm,
+    payloadType,
+    unionInputs,
+    receiverType,
+} from "./typing.js";
 
 // Lowering §30.1. Native optionals own each arm and its empty state.
 
@@ -182,7 +193,7 @@ function wideArm(link: mut<Link>, arm: TypeId, place: ExpressionId): ExpressionI
     const type = loanType(link, arm, false);
     if (!loanForm(link.program, arm, false).whole) {
         const pointer = holding(link, place, heldRead);
-        return readsLoans(link, arm) || changesLoans(link, arm) ? concreteField(link, type, pointer) : pointer;
+        return readsLoans(link, arm) && !changesLoans(link, arm) ? concreteField(link, type, pointer) : pointer;
     }
     return concreteField(link, type, place);
 }
@@ -270,10 +281,79 @@ function query(link: mut<Link>, type: TypeId, arm: TypeId, test: boolean): Metho
     return method(link, name, false, result, body);
 }
 
+function appendChanges(link: mut<Link>, type: TypeId, origins: mut<IdList<Type>>): void {
+    const row = headerChanges(link, type);
+    for (let i: uint32 = 0; row !== null && i < row.count; i += 1) {
+        origins.append(link.tree.types.item(row, i));
+    }
+}
+
+// Even None aliases its mutable payload at a fieldwise call. Only the active payload crosses this boundary.
+export function activeConstructor(
+    link: mut<Link>,
+    fields: IdList<StructField>,
+    number: uint32,
+    active: string | null,
+    content: SignatureInput,
+): Method {
+    let inputs = new IdList<Parameter>();
+    const which = link.tree.bindings.add(temporary("which", 1));
+    const label = whichType(link, number);
+    inputs.append(link.tree.parameters.add(new Parameter(conventionRead, which, label)));
+    const part = link.tree.bindings.add(temporary("payload", 1));
+    inputs.append(link.tree.parameters.add(new Parameter(content.convention, part, content.type)));
+    let body = new IdList<Statement>();
+    const self = link.tree.addExpression(receiver);
+    const discriminant = link.tree.fields.at(fields.at(0)).name;
+    const tag = member(link.tree, self, discriminant);
+    const literal = integer(link.tree, number);
+    body.append(link.tree.addStatement(new Assign(tag, literal)));
+    for (let i: uint32 = 1; i < fields.count(); i += 1) {
+        const field = link.tree.fields.at(fields.at(i)).name;
+        const target = member(link.tree, self, field);
+        let value: ExpressionId;
+        if (active !== null && field === active) {
+            const input = reference(link.tree, part);
+            value = content.convention.same(conventionOwn) ? take(link.tree, input) : input;
+        } else {
+            value = link.tree.addExpression(absent);
+        }
+        body.append(link.tree.addStatement(new Assign(target, value)));
+    }
+    const parameters = link.tree.parameters.run(inputs);
+    const block = link.tree.block(body);
+    const routine = new Routine(parameters, new Outcome(null, null), block, false, null);
+    return new Method("__init__", conventionMake, null, routine);
+}
+
+function armConstructors(
+    link: mut<Link>,
+    type: TypeId,
+    fields: IdList<StructField>,
+    methods: mut<IdList<Method>>,
+): void {
+    for (let i: uint32 = 0; i < link.program.types.memberCount(type); i += 1) {
+        const arm = link.program.types.member(type, i);
+        const number = link.names.families.tag(link.program, type, arm);
+        const none = absence(link.program, arm);
+        const name = none ? null : itemName(link, type, arm);
+        link.inside = true;
+        const content = none
+            ? link.plain(intrinsicNoneType)
+            : link.layout.boxes.has(arm)
+              ? boxedType(link, type, arm)
+              : payloadType(link, type, arm);
+        link.inside = false;
+        const make = activeConstructor(link, fields, number, name, new SignatureInput(conventionOwn, content));
+        methods.append(link.tree.methods.add(make));
+    }
+}
+
 function writeFields(link: mut<Link>, type: TypeId, binding: Id<Binding>, companion: Id<Binding>, read: boolean): void {
     let fields = new IdList<StructField>();
     const native = read || recordChoice(link, type);
     const changes = changesLoans(link, type);
+    const separate = !native && link.names.families.changes.separate(type);
     link.inside = read;
     const payload = native ? choiceType(link, type, read) : link.plain(intrinsicUInt32);
     link.inside = false;
@@ -312,7 +392,7 @@ function writeFields(link: mut<Link>, type: TypeId, binding: Id<Binding>, compan
                     origins.append(link.plain(new InteriorOrigin(name, boxed, scheduled, null, span)));
                 }
                 if (count === 0 && changes) {
-                    origins.append(link.plain(originChange));
+                    appendChanges(link, type, origins);
                 }
             }
             count += 1;
@@ -326,6 +406,9 @@ function writeFields(link: mut<Link>, type: TypeId, binding: Id<Binding>, compan
         const optional = link.typeOf1(intrinsicOptional, content);
         link.inside = false;
         fields.append(link.tree.fields.add(new StructField(fieldName, optional)));
+    }
+    if (separate) {
+        armConstructors(link, type, fields, methods);
     }
     if (
         !read &&
@@ -346,14 +429,14 @@ function writeFields(link: mut<Link>, type: TypeId, binding: Id<Binding>, compan
         const from = own ? link.plain(readOrigin(0)) : link.plain(intrinsicRead);
         origins.append(from);
         if (changes) {
-            origins.append(link.plain(originChange));
+            appendChanges(link, type, origins);
         }
     }
     const params = link.tree.types.run(origins);
     const wide = !read && !native && count !== 0 && (readsLoans(link, type) || changes);
     const result = read
         ? receiverType(link, type)
-        : wide
+        : wide && !changes
           ? loanType(link, type, false)
           : link.tree.types.add(new Type(companion, params));
     const conversion = convert(link, type, result, new Conversion(!read, wide));
@@ -361,7 +444,9 @@ function writeFields(link: mut<Link>, type: TypeId, binding: Id<Binding>, compan
         methods.append(link.tree.methods.add(conversion));
     }
     const copies = link.program.implicit(type) ? copyWritten : copyNever;
-    let form = read ? new StructForm(true, changes, copySilent, null, null) : structForm(link, type, copies);
+    let form = read
+        ? new StructForm(true, headerChanges(link, type), copySilent, null, null)
+        : structForm(link, type, copies);
     if (read && count > 1) {
         form.readOrigins = count;
     }

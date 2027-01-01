@@ -312,6 +312,8 @@ export class Contracts {
             }
             const body = layout.selected.body(i, new Host());
             const first = groups.routine(id);
+            const owner = program.instance(id).application.owner;
+            const offset: uint32 = owner === null ? 0 : program.types.argumentCount(owner);
             let demands = createList<Projection>();
             for (let j: uint32 = 0; j < body.expressionCount(); j += 1) {
                 const ref = body.expressionRef(j);
@@ -323,8 +325,6 @@ export class Contracts {
                     continue;
                 }
                 const formal = program.types.at(key.owner).shape;
-                const owner = program.instance(id).application.owner;
-                const offset: uint32 = owner === null ? 0 : program.types.argumentCount(owner);
                 if (!is<Variable>(formal) || positions.lookup(first.position, offset + formal.position) === null) {
                     continue;
                 }

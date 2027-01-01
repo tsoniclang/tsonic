@@ -1,4 +1,3 @@
-import type { ValueUses } from "../layout/exposure.js";
 import type { PairIndex } from "@base/identity/pair-index";
 import type { Families } from "../layout/definitions.js";
 import type { SelectedBody } from "@program/targets/control/bodies";
@@ -49,8 +48,6 @@ export class Constructors {
 }
 
 export class RecordUses {
-    uses: ValueUses;
-
     /** [lld] Visit each selected body once, by domain and number. Record aggregate constants, whole constructions, owned spreads and destructures, partial field moves and the fields of a device zero. */
     constructor(program: Program, selection: Selection) {
         design();

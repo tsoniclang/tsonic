@@ -30,6 +30,11 @@
  * representative. Use the same answer at a call decision and when writing the native bridge.
  * Partition every attested operation by selected executor demand. Use one representative
  * within each partition, including the applications whose demand differs from the first.
+ * Refine each routine by its selected type keys under reason 2. Pass only this
+ * distinction through ordinary open calls, independently of the other reasons for separating
+ * the callee. Revisit callers until both the key classes and the representatives are stable.
+ * For a key distinction the position of UnrepresentableParameter is the first contributing
+ * expression. For a static argument it is the argument position.
  */
 import { design } from "../../design.js";
 import type { Result, Storage, SelectedBody } from "./control/bodies.js";

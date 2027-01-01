@@ -103,14 +103,15 @@ export class StructForm implements ImplicitlyCopyable {
     associated: Run<StructField> | null;
     copied: Run<TypeParameter> | null;
     readOrigins: uint32;
-    readonly changes: boolean;
+    /** [lld] The complete ordered native origin parameters for change. Null when the header needs none. */
+    readonly changes: Run<Type> | null;
     readonly copies: CopyForm;
     readonly end: StructEnd | null;
     readonly trait: Id<Binding> | ElementTrait | null;
 
     constructor(
         reads: boolean,
-        changes: boolean,
+        changes: Run<Type> | null,
         copies: CopyForm,
         end: StructEnd | null,
         trait: Id<Binding> | ElementTrait | null,

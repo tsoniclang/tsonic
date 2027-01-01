@@ -1,3 +1,4 @@
+import { protocolChanges } from "../frame/origins.js";
 import { DeviceVariant } from "../frame/kernel.js";
 import { type Uint32Vector, zeros } from "@base/identity/uint32-vector";
 import { Id } from "@base/identity/id";
@@ -300,7 +301,13 @@ function submission(link: mut<Link>, program: Program, layout: Layout, index: ui
     const routine = new Routine(parameters, new Outcome(null, error), body, false, null);
     let methods = new IdList<Method>();
     methods.append(link.tree.methods.add(new Method("submit", conventionRead, null, routine)));
-    const form = new StructForm(id !== null && lends(link, id, false), id !== null, copyNever, null, trait);
+    const form = new StructForm(
+        id !== null && lends(link, id, false),
+        protocolChanges(link, id !== null),
+        copyNever,
+        null,
+        trait,
+    );
     const data = link.tree.fields.run(fields);
     const functions = link.tree.methods.run(methods);
     link.item(new StructItem(binding, form, data, functions, null));

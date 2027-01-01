@@ -23,8 +23,8 @@ import type { DeliveryId } from "@core/storage/key";
 export function view(frame: mut<Frame>, delivery: DeliveryId, value: ExpressionId, owned: boolean): ExpressionId {
     const row = frame.link.program.delivery(delivery);
     const slice = frame.link.program.types.kind(row.concrete).same(kindSlice);
-    const kept = slice && frame.link.names.callables.receivers(row.seen) === 0 ? frame.temporary(value, false) : value;
-    if (slice || frame.link.names.callables.receivers(row.seen) !== 0) {
+    const kept = slice && frame.link.layout.views.receivers(row.seen) === 0 ? frame.temporary(value, false) : value;
+    if (slice || frame.link.layout.views.receivers(row.seen) !== 0) {
         return viewAs(frame, delivery, row.seen, kept, slice);
     }
     const own = owned && frame.link.names.callables.owns(delivery);
@@ -39,7 +39,7 @@ function viewAs(
     slice: boolean,
 ): ExpressionId {
     const number = frame.link.names.callables.delivery(delivery);
-    if (frame.link.names.callables.receivers(target) !== 0) {
+    if (frame.link.layout.views.receivers(target) !== 0) {
         if (!slice) {
             requirePlace(frame.link, value);
         }
@@ -67,7 +67,7 @@ function objectView(
 }
 
 export function convertView(frame: mut<Frame>, source: TypeId, target: TypeId, value: ExpressionId): ExpressionId {
-    const arms = frame.link.names.callables.receivers(source);
+    const arms = frame.link.layout.views.receivers(source);
     if (arms === 0) {
         const callable = frame.link.program.types.kind(source).same(kindCallable);
         const payload = !callable || frame.link.layout.functionObject(source);

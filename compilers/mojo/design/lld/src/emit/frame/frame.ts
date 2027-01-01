@@ -234,6 +234,16 @@ export class Frame {
     choice(this: mut<Frame>, test: ExpressionId): ExpressionId {
         design();
     }
+    /** [lld] Look up a stable read in the active native suite. Discard the association on leaving the suite. */
+    previousRead(binding: Id<Binding>): ExpressionId | null {
+        design();
+    }
+
+    /** [lld] Name a shared reborrow after the supplied place and remember stable input bindings for this suite only. */
+    nameRead(this: mut<Frame>, binding: Id<Binding> | null, value: ExpressionId): ExpressionId {
+        design();
+    }
+
     /** [lld] Evaluate once at this point. A loan of a plain reference or receiver already has its address. Use it directly. A dependent place still needs a reference and an owned observation still needs a value. */
     temporary(this: mut<Frame>, value: ExpressionId, loan: boolean): ExpressionId {
         design();

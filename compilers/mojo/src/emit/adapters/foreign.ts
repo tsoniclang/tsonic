@@ -193,14 +193,23 @@ function invocation(
     return link.tree.addExpression(new Invoke(callee, run, true));
 }
 
+export class ForeignSite {
+    readonly source: InstanceKey | null;
+    readonly worker: InstanceId | null;
+
+    constructor(source: InstanceKey | null, worker: InstanceId | null) {
+        this.source = source;
+        this.worker = worker;
+    }
+}
+
 // The closed effect alone selects the trailing executor input.
 export function foreignCall(
     link: mut<Link>,
     caller: ExpressionId | null,
     id: ExternalId,
-    source: InstanceKey | null,
     given: IdList<Expression>,
-    scopedWorker: InstanceId | null,
+    site: ForeignSite | null,
 ): ExpressionId {
     const loop = callerExecutor(link.program.external(id).rules.effects.needsExecutor, caller);
     const binding = link.names.functions.binding(id);
@@ -210,14 +219,14 @@ export function foreignCall(
     if (is<RuntimeLink>(binding)) {
         return runtimeExpression(link, id, binding.role, given, loop);
     }
-    let inputs = nativeInputs(link, caller, id, given, scopedWorker);
+    let inputs = nativeInputs(link, caller, id, given, site === null ? null : site.worker);
     if (loop !== null) {
         inputs.append(loop);
     }
     const row = link.names.functions.at(id);
     const signature = link.program.external(id).signature;
     const object = signature.receiver ? given.at(0) : null;
-    const value = invocation(link, id, source, object, inputs);
+    const value = invocation(link, id, site === null ? null : site.source, object, inputs);
     if (link.program.types.kind(signature.result).same(kindSequence)) {
         const at = method0(link.tree, value, "leave");
         const sequence = valueType(link, signature.result);

@@ -59,6 +59,7 @@ import { familyLoans, RequirementFailures } from "./family-loans.js";
 import { Written } from "./publication/written.js";
 import type { Selection } from "./publication/select.js";
 import { arm, families, SharedShape } from "./families.js";
+import { TypeKeys } from "./type-keys.js";
 import { UnionNames } from "./unions.js";
 
 export type Subject = InstanceId | TypeId;
@@ -587,12 +588,19 @@ function dependency(path: mut<Decisions>, known: Partition, position: uint32, si
     path.add(group, reason === null || is<BranchChoice>(reason) || is<ExitChoice>(reason) ? site : reason);
 }
 
-function calls(scope: DefinitionScope, path: mut<Decisions>, body: SelectedBody, prior: Partition): void {
+function calls(
+    scope: DefinitionScope,
+    path: mut<Decisions>,
+    body: SelectedBody,
+    prior: Partition,
+    identities: mut<TypeKeys>,
+): void {
     const id = new Id<InstanceKey>(body.number);
     const open: borrow<TemplateTypes | null> = scope.program.instance(id).code.body.rows.template;
     if (open === null || rowCount(open.calls) !== body.expressionCount()) {
         throw new Error("Missing open call positions");
     }
+    identities.start(scope.program, body, open);
     for (let i: uint32 = 0; i < body.expressionCount(); i += 1) {
         const ref = body.expressionRef(i);
         const row = body.expression(ref);
@@ -612,6 +620,7 @@ function calls(scope: DefinitionScope, path: mut<Decisions>, body: SelectedBody,
         if (is<Id<InstanceKey>>(target)) {
             const source = rowAt(open.calls, i);
             if (!is<RequirementKey>(source)) {
+                identities.forward(i, target.position);
                 const key = scope.program.instance(target).application;
                 // Without quotation arguments the owner and actual types identify
                 // one application of the declaration selected by the open call.
@@ -639,16 +648,20 @@ function calls(scope: DefinitionScope, path: mut<Decisions>, body: SelectedBody,
 class Solver {
     private readonly scope: borrow<DefinitionScope, scope>;
     private readonly keys: borrow<Uint32Vector | null, keys>;
+    private identities: Uint32Vector;
     changed: boolean;
 
     constructor(scope: DefinitionScope, keys: Uint32Vector | null) {
         this.scope = scope;
         this.keys = keys;
+        this.identities = zeros(scope.program.instances());
         this.changed = false;
     }
 
     pass(this: mut<Solver>, prior: Partition): Partition {
         this.changed = false;
+        let identities = new TypeKeys(this.identities);
+        let selected = zeros(prior.groups.count());
         let paths = new Decisions();
         let next = new Partition(prior.groups.count());
         let origins = new PairIndex();
@@ -660,7 +673,13 @@ class Solver {
             const body = this.scope.selected.body(position, new Host());
             paths.start(first);
             choices(this.scope, body, id, paths);
-            calls(this.scope, paths, body, prior);
+            calls(this.scope, paths, body, prior, identities);
+            const identity = identities.key();
+            selected.replace(position, identity);
+            if (identity !== this.identities.at(position)) {
+                this.changed = true;
+            }
+            paths.add(identity, identity === 0 ? null : new UnrepresentableParameter(identities.first));
             if (keys !== null) {
                 const key = keys.at(position);
                 paths.add(key, key === 0 ? null : new TargetLimit(key));
@@ -677,6 +696,7 @@ class Solver {
                 exchangeRow<Split | null>(next.reasons, position, reason);
             }
         }
+        this.identities = move(selected);
         return move(next);
     }
 }

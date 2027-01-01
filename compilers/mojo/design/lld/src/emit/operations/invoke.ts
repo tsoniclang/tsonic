@@ -2,6 +2,7 @@ import type { Block } from "../../tree/block.js";
 /** [lld] Return a block for an invocation implemented by several statements. Keep already evaluated operands outside it. Include the entire growth loop so that a throwing clone takes the same failure transfer as a single call. Leave detached owner cleanup to the selected replacement. */
 /** [lld]
  * Owns: The call itself: a function, a machine operation, a native function and a device operation.
+ * Use the same direct closure identity for the capture operand and executor. A direct arrow whose declared target is a callable still receives its capture environment before the executor.
  * Excludes: The operands and the outcomes of the call.
  */
 

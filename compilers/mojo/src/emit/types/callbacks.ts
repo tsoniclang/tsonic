@@ -53,7 +53,7 @@ export function nativeRecord(link: mut<Link>, type: TypeId, methods: IdList<Meth
         fields.append(link.tree.fields.add(new StructField(name, form)));
     }
     const name = link.nativeRecord(type);
-    const form = new StructForm(false, false, copyNever, null, null);
+    const form = new StructForm(false, null, copyNever, null, null);
     const all = link.tree.fields.run(fields);
     const empty = link.tree.methods.run(new IdList<Method>());
     link.item(new StructItem(name, form, all, empty, null));

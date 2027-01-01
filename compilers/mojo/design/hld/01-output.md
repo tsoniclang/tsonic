@@ -41,7 +41,7 @@ The text comes from the application with the most planned ends, because its body
 
     def end[E: Raised = Never, T: Movable](var value: T) raises E
 
-`end` calls `release` of a `Planned` type and the destructor of every other type. `E` is part of every `release`, also where no end inside can fail, so one trait covers all types. A list whose elements are `Deinitable` frees its block by itself and needs no loop. Our structs implement the trait themselves. `List`, `Optional` and `Array` get it by an extension in the runtime. The `release` of a type that can own itself starts the work list of [part 3 §9](03-loans-and-releases.md#9-deep-structures) and runs it to the end. A step that is already in such a list adds its parts to it and does not call `release`.
+`end` uses the native destructor whenever the type is `Deinitable`. Otherwise it calls `release` of the `Planned` type. `E` is part of every `release`, also where no end inside can fail, so one trait covers all types. A list whose elements are `Deinitable` frees its block by itself and needs no loop. Our structs implement the trait themselves. `List`, `Optional`, `Array` and `Interior` get it by an extension in the runtime. A cell with a native end keeps it. For a planned end, consume the cell once with `opencell` and pass its only occupant to `end[E]`. This applies also when the cell itself is a type argument. The `release` of a type that can own itself starts the work list of [part 3 §9](03-loans-and-releases.md#9-deep-structures) and runs it to the end. A step that is already in such a list adds its parts to it and does not call `release`.
 
 **Failures of an end.** `E` is `Never` where the closed call cannot fail and `Failure` where it can. A method that ends a value of a parameter type takes `E` and hands it on:
 
@@ -134,6 +134,7 @@ The [file disposition](writer.md#file-disposition) lists the transitions. This i
           held.ts                The forms in which a place holds a value, a loan or a change
           kernel.ts              Output names for selected device instances and launch adapters
           link.ts                Module bindings, native dependency requests and source locations
+          origins.ts             Names of declared origins and field positions from layout/changes.ts
           signals.ts             The outcomes of an event that the written code handles
           source.ts              The body read for both host and device code
         operations/           operations of the checked body
@@ -197,7 +198,6 @@ The [file disposition](writer.md#file-disposition) lists the transitions. This i
           number.ts              Render the selected operation, domain and arithmetic policy
           packed.ts             vector values and operations
           text.ts                String assembly
-        subject.ts             the parameters of a body and the places that a type names
           union.ts               Native tags and selected conversions
           unions.ts              places of arms and fields inside a union
           view.ts                Typed receiver representation and requirement calls
@@ -533,16 +533,16 @@ The target folders are ordered `tree`, `runtime`, `printer`, `layout`, `selectio
 | `src/emit` | `body.ts`, `module.ts`, `routine.ts` |
 | `src/emit/adapters` | `apply.ts`, `checks.ts`, `combine.ts`, `driver.ts`, `foreign.ts`, `hidden.ts`, `kernel.ts`, `library.ts`, `numeric.ts`, `roots.ts`, `runtime.ts`, `slice.ts`, `view.ts`, `worker.ts` |
 | `src/emit/cleanup` | `ends.ts`, `entries.ts`, `ordered.ts`, `route.ts` |
-| `src/emit/expressions` | `expression.ts`, `growth.ts`, `joins.ts`, `origins.ts`, `places.ts` |
+| `src/emit/expressions` | `declared.ts`, `expression.ts`, `growth.ts`, `joins.ts`, `origins.ts`, `places.ts` |
 | `src/emit/statements` | `exits.ts`, `statement.ts` |
 | `src/emit/suspension` | `resume.ts` |
-| `src/emit/frame` | `arguments.ts`, `bindings.ts`, `comments.ts`, `ends.ts`, `events.ts`, `expression.ts`, `frame.ts`, `held.ts`, `kernel.ts`, `link.ts`, `returning.ts`, `signals.ts`, `source.ts` |
+| `src/emit/frame` | `arguments.ts`, `bindings.ts`, `comments.ts`, `ends.ts`, `events.ts`, `expression.ts`, `frame.ts`, `held.ts`, `kernel.ts`, `link.ts`, `origins.ts`, `returning.ts`, `signals.ts`, `source.ts` |
 | `src/emit/operations` | `invoke.ts` |
 | `src/emit/releases` | `ending.ts`, `pending.ts`, `step.ts`, `stepped.ts` |
 | `src/emit/slots` | `moved.ts`, `parts.ts`, `split.ts` |
 | `src/emit/types` | `activation.ts`, `arrow.ts`, `callbacks.ts`, `carried.ts`, `chooser.ts`, `contracts.ts`, `device.ts`, `dispatch.ts`, `environment.ts`, `fixed.ts`, `frames.ts`, `parameters.ts`, `receiver.ts`, `sequence.ts`, `struct.ts`, `typing.ts`, `variant.ts` |
 | `src/emit/values` | `arm.ts`, `array.ts`, `captures.ts`, `choice.ts`, `constant.ts`, `fields.ts`, `guard.ts`, `number.ts`, `packed.ts`, `text.ts`, `union.ts`, `unions.ts`, `view.ts` |
-| `src/layout` | `class.ts`, `constant.ts`, `contracts.ts`, `definitions.ts`, `layout.ts`, `loan.ts`, `pending.ts`, `raising.ts`, `release.ts`, `shape.ts`, `step.ts`, `union.ts`, `view.ts` |
+| `src/layout` | `class.ts`, `constant.ts`, `contracts.ts`, `definitions.ts`, `generic.ts`, `layout.ts`, `loan.ts`, `pending.ts`, `raising.ts`, `release.ts`, `shape.ts`, `step.ts`, `union.ts`, `view.ts` |
 | `src/printer` | `module.ts` |
 | `src/project` | `emission.ts`, `manifest.ts`, `options.ts` |
 | `src/runtime` | `catalog.ts`, `files.ts` |
@@ -564,6 +564,10 @@ The target folders are ordered `tree`, `runtime`, `printer`, `layout`, `selectio
 - `tree/intrinsic` owns prelude names that bindings can hide. The runtime catalog owns names imported from `tsonic_runtime`. The printer owns fixed syntax.
 
 ## 3. What is read from Program
+
+`layout/definitions.ts` owns the settled bounds in `Families`. It builds them once and passes the chosen groups and body positions to `layout/bounds.ts` to settle them before publishing the families.
+
+Layout uses `Subject` and `routineSubject` from shared `program/targets/parameters/subject.ts`. Shared owns the order and identity of the parameters of each body. The Mojo layout module `generic.ts` supplies `genericClass`, `openField` and `Generics` to selection and emission.
 Call `select(assembly, choices)` with the original Assembly. Keep its single Selection alive for the whole project. The [writer LLD](writer.md) gives the visit order. [All forty decisions](body-answers.md) identify the exact read and the Mojo choice. Use Program for declarations, layouts, contracts, constant data and source sites. Selection.facts supplies the closed demand. The sole executable input is Selection.body(number, domain).
 
 | Consumer | Shared input | Mojo decision |
@@ -842,3 +846,5 @@ The [shared rules for generated code](../../../shared/design/hld/output.md) gove
 |---|---|---|
 | 41, 45 | A borrowed union view cannot outlive the owner evaluated on the chosen edge. Keep the conditional owner in one initialized home until the view ends, as described in [part 3](03-loans-and-releases.md). | One extra owner home in the coalescing regression. This count is specific to that program. |
 | 20, 29 | Mojo reserves the program entry named `main` and does not accept the selected typed failure there. The entry adapter calls the source routine under its selected name. | One adapter per executable, none for a library. |
+
+`emit/frame/origins.ts` names the positions declared by a type. `emit/expressions/origins.ts` selects the origin of a value at its use.

@@ -193,6 +193,12 @@ bodies separately by reason for the whole compiler. List named limits separately
 fields, calls and recursive groups until stable. Propagate a split only where a caller cannot forward the
 difference statically. Keep every actual argument and runtime type identity.
 
+A retained `typeid<X>()` with a parameter in `X` selects a constant for the closed application.
+When two applications need different constants, separate their bodies under reason 2. Carry that
+distinction through direct calls, even when the open call supplies the type arguments. A closed
+subject, an unreachable read or a change of type argument that preserves the key adds no distinction.
+Keep the class shared.
+
 For a machine call, an input's callback suppliers constrain sharing when the operation projects a
 loan into its result or retains the input. Use the selected projection and stored input facts of
 both calls. Preserve all operand modes, operations, outcomes and executor requirements. A real

@@ -7,11 +7,13 @@ import {
     intrinsicImplicitlyCopyable,
     intrinsicInt,
     intrinsicMovable,
+    intrinsicOrigin,
+    intrinsicChangeOrigin,
     intrinsicReadOrigin,
     intrinsicStaticOrigin,
     intrinsicStaticString,
 } from "../../tree/intrinsic.js";
-import { move, type owned } from "@platform/core";
+import { type ImplicitlyCopyable, move, type owned } from "@platform/core";
 import type { Origin } from "@core/storage/origin";
 import { sourceOrder } from "../../selection/modules.js";
 import { type DeviceVariant, KernelOutput } from "./kernel.js";
@@ -44,7 +46,18 @@ import { Import, type Item } from "../../tree/item.js";
 import { TextLiteral } from "../../tree/literal.js";
 import type { Run } from "../../tree/run.js";
 import { Tree } from "../../tree/tree.js";
-import { TraitPair, Type, type TypeName, TypeParameter } from "../../tree/type.js";
+import { OriginOfPlaces, TraitPair, Type, type TypeName, TypeParameter } from "../../tree/type.js";
+
+class ChangeInput implements ImplicitlyCopyable {
+    readonly input: uint32;
+    readonly position: uint32;
+    readonly value: Id<Type>;
+    constructor(input: uint32, position: uint32, value: Id<Type>) {
+        this.input = input;
+        this.position = position;
+        this.value = value;
+    }
+}
 
 // How many forms a type of the program can have in the output: a value, a loan for reading and one for change, each outside of
 // a struct, inside of one and in a constructor.
@@ -88,6 +101,7 @@ export class Link {
     readonly names: borrow<OutputNames, names>;
     // Whether the types belong to a struct, whose fields cannot name a wildcard.
     variables: Run<TypeParameter> | null;
+    constructorArguments: Run<Type> | null;
     genericOwner: TypeId | null;
     // The method whose body is written inside a struct.
     memberRoutine: InstanceId | null;
@@ -137,6 +151,7 @@ export class Link {
     private readonly nothing: Run<Type>;
 
     // The origins of the function that is written.
+    private changeInputs: List<ChangeInput>;
     private origins: IdList<TypeParameter>;
     private choosers: PairIndex;
 
@@ -151,6 +166,7 @@ export class Link {
         this.layout = layout;
         this.hole = null;
         this.variables = null;
+        this.constructorArguments = null;
         this.genericOwner = null;
         this.memberRoutine = null;
         this.genericRoutine = null;
@@ -185,6 +201,7 @@ export class Link {
         this.descriptors = new IdList<TypeRow>();
         this.libraryNames = new TextIndex(0xffff_fff0);
         this.libraryBindings = new IdList<Binding>();
+        this.changeInputs = createList<ChangeInput>();
         this.origins = new IdList<TypeParameter>();
         this.choosers = new PairIndex();
         this.nothing = this.tree.types.run(new IdList<Type>());
@@ -260,6 +277,70 @@ export class Link {
         return this.plain(binding);
     }
 
+    argumentOrigin(this: mut<Link>, change: boolean): Id<Type> {
+        const name = concat("origin_argument_", decimal(this.origins.count()));
+        const binding = this.tree.bindings.add(new Binding(name));
+        const bound = this.plain(change ? intrinsicOrigin : intrinsicReadOrigin);
+        this.origins.append(this.tree.typeParameters.add(new TypeParameter(binding, bound, null)));
+        return this.plain(binding);
+    }
+
+    writableOrigin(this: mut<Link>, position: uint32): Id<Type> {
+        const name = concat("origin_write_", decimal(position));
+        const binding = this.tree.bindings.add(new Binding(name));
+        const bound = this.plain(intrinsicChangeOrigin);
+        this.origins.append(this.tree.typeParameters.add(new TypeParameter(binding, bound, null)));
+        return this.plain(binding);
+    }
+
+    changeInput(this: mut<Link>, input: uint32, position: uint32): Id<Type> {
+        const count = rowCount(this.changeInputs);
+        for (let i: uint32 = 0; i < count; i += 1) {
+            const row = rowAt(this.changeInputs, i);
+            if (row.input === input && row.position === position) {
+                return row.value;
+            }
+        }
+        const binding = this.tree.bindings.add(new Binding(concat("origin_change_", decimal(count))));
+        const bound = this.plain(intrinsicChangeOrigin);
+        this.origins.append(this.tree.typeParameters.add(new TypeParameter(binding, bound, null)));
+        const value = this.plain(binding);
+        appendRow(this.changeInputs, new ChangeInput(input, position, value));
+        return value;
+    }
+
+    retainChange(this: mut<Link>, input: uint32, position: uint32, value: Id<Type>): void {
+        for (let i: uint32 = 0; i < rowCount(this.changeInputs); i += 1) {
+            const row = rowAt(this.changeInputs, i);
+            if (row.position === position && row.value.same(value)) {
+                return;
+            }
+        }
+        appendRow(this.changeInputs, new ChangeInput(input, position, value));
+    }
+
+    joinsChanges(): boolean {
+        return rowCount(this.changeInputs) !== 0;
+    }
+
+    joinedChange(this: mut<Link>, position: uint32, declared: Id<Type>): Id<Type> {
+        let values = new IdList<Type>();
+        for (let i: uint32 = 0; i < rowCount(this.changeInputs); i += 1) {
+            const input = rowAt(this.changeInputs, i);
+            if (input.position === position) {
+                values.append(input.value);
+            }
+        }
+        if (values.count() === 0) {
+            return declared;
+        }
+        if (values.count() === 1) {
+            return values.at(0);
+        }
+        const set = this.tree.types.run(values);
+        return this.plain(new OriginOfPlaces(set, false));
+    }
+
     // The parameters of a function that is finished: its types, then the origins of its loans.
     signature(this: mut<Link>, variables: Run<TypeParameter> | null): Run<TypeParameter> | null {
         if (this.origins.count() === 0) {
@@ -272,6 +353,7 @@ export class Link {
         for (let i: uint32 = 0; i < this.origins.count(); i += 1) {
             all.append(this.origins.at(i));
         }
+        this.changeInputs = createList<ChangeInput>();
         this.origins.truncate(0);
         return this.tree.typeParameters.run(all);
     }

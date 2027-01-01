@@ -435,10 +435,22 @@ test("a native listener can register the same type during a call and during rele
     const { code, out, errors } = builtBy(at, memoryCheck());
     assert.equal(code, 0, errors);
     assert.equal(out, "2\n1\n0\n4\n1\n0\n");
-    const types = readFileSync(join(at, "out/mojo/tsonic_types.mojo"), "utf8");
-    // Both listeners have one type, and the native file gets one edge for it.
-    assert.equal(types.match(/^struct Callable\b/gm)?.length, 1);
-    assert.equal(types.match(/^struct Edge_\d+/gm)?.length, 1);
+    const program = join(at, "out/mojo/tsonic_program");
+    const types = readFileSync(join(program, "tsonic/common/executor/turns.mojo"), "utf8");
+    const main = readFileSync(join(program, "project/main.mojo"), "utf8");
+    // The native edge belongs to the same module as its callback. Both registrations must use that pair.
+    const edges = [...types.matchAll(/^struct (Edge_\d+)\(Tick, .*\n    var f: (\w+)$/gm)];
+    assert.equal(edges.length, 1);
+    const [, edge, callback] = edges[0];
+    assert.equal(types.match(new RegExp("^struct " + callback + "\\b", "gm"))?.length, 1);
+    const registrations = [...main.matchAll(/\blisten\((\w+)\((\w+)\(/g)];
+    assert.deepEqual(
+        registrations.map(match => match.slice(1)),
+        [
+            [edge, callback],
+            [edge, callback],
+        ],
+    );
 });
 
 test("native callback bounds require an invoke method", () => {
@@ -543,6 +555,33 @@ export async function main(): Task<void> {
     );
     const { code, errors } = builtBy(at);
     assert.equal(code, 0, errors);
+});
+
+const typeApplications = `import { Box } from "./box";
+import { Camera } from "./model";
+export function main(): void {
+    let box = new Box<int32>();
+    const count = box.echo<int32>(9);
+    const item = box.echo<Camera>(new Camera(4));
+    if (count !== 9 || item.n !== 4) throw new Error("native method parameter");
+}
+`;
+
+test("two types on the same native method keep its own parameter independent of the receiver", () => {
+    const at = placed("own-parameter", "test/command/types", []);
+    writeFileSync(join(at, "src/main.ts"), typeApplications);
+    const { code, errors } = builtBy(at);
+    assert.equal(code, 0, errors);
+});
+
+test("a native method cannot specialize a result to the first application", () => {
+    const at = placed("fixed-result", "test/command/types", [], "src/box.mojo", text =>
+        text.replace("-> V:\n        return value^", "-> Int32:\n        return 9"),
+    );
+    writeFileSync(join(at, "src/main.ts"), typeApplications);
+    const { code, errors } = run(at, "build");
+    assert.notEqual(code, 0);
+    assert.match(errors, /MOJO_LINK .*echo/);
 });
 
 test("a native generic class accepts an argument with its own documented trait", () => {

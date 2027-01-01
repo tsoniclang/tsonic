@@ -65,6 +65,7 @@ export class Link {
     readonly layout: borrow<Layout, layout>;
     readonly names: borrow<OutputNames, names>;
     variables: Run<TypeParameter> | null;
+    constructorArguments: Run<Type> | null;
     genericOwner: TypeId | null;
     /** [lld] The method whose body is written inside a struct. */
     memberRoutine: InstanceId | null;
@@ -100,6 +101,33 @@ export class Link {
     }
     /** [lld] The origin of a read loan of a parameter: [origin_key: ImmOrigin = ImmStaticOrigin]. A number has none, so the default counts there. */
     loanOrigin(this: mut<Link>, name: string): Id<Type> {
+        design();
+    }
+
+    /** [lld] Name an origin inside an applied class argument for this constructor only.
+     * Its input and explicit receiver use the same name. Leave the owner's loan slots alone. */
+    argumentOrigin(this: mut<Link>, change: boolean): Id<Type> {
+        design();
+    }
+    /** [lld] Require a separate MutOrigin parameter of the routine without joining the origin to any result. */
+    writableOrigin(this: mut<Link>, position: uint32): Id<Type> {
+        design();
+    }
+
+    /** [lld] Give each constructor input its own mutable origin at a shared position of a recursive object. Reuse it on every spelling of the same input. */
+    changeInput(this: mut<Link>, input: uint32, position: uint32): Id<Type> {
+        design();
+    }
+    /** [lld] Associate an input origin with each position that may retain it. Repeated contributions of the same origin to the same position count once. */
+    retainChange(this: mut<Link>, input: uint32, position: uint32, value: Id<Type>): void {
+        design();
+    }
+    /** [lld] Whether the current constructor needs a result with explicit origin joins. */
+    joinsChanges(): boolean {
+        design();
+    }
+    /** [lld] Join the inputs supplying one result position. A position supplied by only one field keeps its original declaration. */
+    joinedChange(this: mut<Link>, position: uint32, declared: Id<Type>): Id<Type> {
         design();
     }
 

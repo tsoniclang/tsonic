@@ -17,9 +17,9 @@ import {
 } from "@program/targets/control/bodies";
 import type { Suspension, Use } from "@program/targets/control/events";
 import type { Definitions } from "@program/targets/definitions";
-import { Dependence, Needs } from "@program/targets/parameters/dependence";
+import { Dependence, instanceTarget, Needs } from "@program/targets/parameters/dependence";
 import { routineSubject, type Subject } from "@program/targets/parameters/subject";
-import { copiesWhole, movesValue, typedEquality, typedText, type ValueUses } from "@program/targets/parameters/uses";
+import { copiesWhole, movesValue, typedEquality, typedText, ValueUses } from "@program/targets/parameters/uses";
 import { kindRecord, kindStaticValue, kindString, kindUnion } from "@types/domains/domains";
 import { type TypeId, Variable } from "@types/rows/type-rows";
 import { fieldRun } from "./class.js";
@@ -30,20 +30,45 @@ import { plainType } from "./shape.js";
 import { onlyArm, scalar } from "./union.js";
 
 // The marks of Mojo: which parameters a body needs in their closed form. Shared carries them to the callers.
-export function dependence(
-    program: Program,
-    layout: Layout,
-    generics: Generics,
-    source: Definitions,
-    uses: ValueUses,
-): Dependence {
-    const scope = new Scope(program, layout, generics, source, uses);
+export function dependence(program: Program, layout: Layout, generics: Generics, source: Definitions): Dependence {
+    const scope = new Scope(program, layout, generics, source);
     let needs = new Needs(program.instances());
     for (let i: uint32 = 0; i < program.instances(); i += 1) {
         const id = new Id<InstanceKey>(i);
         const subject = routineSubject(program, layout.selected, id);
-        if (subject.count !== 0 && layout.demand.body(i)) {
-            collect(scope, needs, id, subject);
+        if (subject.count === 0 || !layout.demand.body(i)) {
+            continue;
+        }
+        const body = layout.selected.body(id.position, new Host());
+        const owner = subject.owner;
+        let marks = zeros(subject.count);
+        for (let j: uint32 = 0; j < marks.count(); j += 1) {
+            // The value of a static argument is written into the code. Only a generic class has its parameters in Mojo.
+            const fixed = j < subject.offset && owner !== null && !genericClass(program, owner);
+            if (fixed || program.types.kind(subject.actual(program, j)).same(kindStaticValue)) {
+                marks.replace(j, 1);
+            }
+        }
+        const receiver = body.signature.receiver;
+        // A partly moved receiver has a slot for each field. The constructor fills the fields of its own object.
+        let closed =
+            body.canSuspend || (receiver !== null && parted(body.binding(receiver)) && !is<ConstructorBody>(body.form));
+        const result = source.result(id);
+        closed = closed || !generics.written(program, layout, result, body.signature.result.type, null);
+        if (result !== null && (!body.signature.result.mode.owned() || recorded(program, result))) {
+            shown(program, subject, result, body.signature.result.type, marks);
+        }
+        closed = closed || slots(scope, body, subject, marks) || values(scope, body, id, subject, marks);
+        if (closed) {
+            needs.close(id.position);
+        }
+        if (!lends(program, body)) {
+            needs.hide(id.position);
+        }
+        for (let j: uint32 = 0; j < marks.count(); j += 1) {
+            if (marks.at(j) !== 0) {
+                needs.mark(id.position, j);
+            }
         }
     }
     return new Dependence(program, layout.selected, source, move(needs));
@@ -55,52 +80,12 @@ class Scope {
     readonly layout: borrow<Layout, layout>;
     readonly generics: borrow<Generics, generics>;
     readonly source: borrow<Definitions, source>;
-    readonly uses: borrow<ValueUses, uses>;
 
-    constructor(program: Program, layout: Layout, generics: Generics, source: Definitions, uses: ValueUses) {
+    constructor(program: Program, layout: Layout, generics: Generics, source: Definitions) {
         this.program = program;
         this.layout = layout;
         this.generics = generics;
         this.source = source;
-        this.uses = uses;
-    }
-}
-
-function collect(scope: Scope, needs: mut<Needs>, id: InstanceId, subject: Subject): void {
-    const program: borrow<Program> = scope.program;
-    const layout: borrow<Layout> = scope.layout;
-    const generics: borrow<Generics> = scope.generics;
-    const source: borrow<Definitions> = scope.source;
-    const body = layout.selected.body(id.position, new Host());
-    const owner = subject.owner;
-    let marks = zeros(subject.count);
-    for (let i: uint32 = 0; i < marks.count(); i += 1) {
-        // The value of a static argument is written into the code. Only a generic class has its parameters in Mojo.
-        const fixed = i < subject.offset && owner !== null && !genericClass(program, owner);
-        if (fixed || program.types.kind(subject.actual(program, i)).same(kindStaticValue)) {
-            marks.replace(i, 1);
-        }
-    }
-    const receiver = body.signature.receiver;
-    // A partly moved receiver has a slot for each field. The constructor fills the fields of its own object.
-    let closed =
-        body.canSuspend || (receiver !== null && parted(body.binding(receiver)) && !is<ConstructorBody>(body.form));
-    const result = source.result(id);
-    closed = closed || !generics.written(program, layout, result, body.signature.result.type, null);
-    if (result !== null && (!body.signature.result.mode.owned() || recorded(program, result))) {
-        shown(program, subject, result, body.signature.result.type, marks);
-    }
-    closed = closed || slots(scope, body, subject, marks) || values(scope, body, id, subject, marks);
-    if (closed) {
-        needs.close(id.position);
-    }
-    if (!lends(program, body)) {
-        needs.hide(id.position);
-    }
-    for (let i: uint32 = 0; i < marks.count(); i += 1) {
-        if (marks.at(i) !== 0) {
-            needs.mark(id.position, i);
-        }
     }
 }
 
@@ -139,11 +124,13 @@ function values(scope: Scope, body: SelectedBody, id: InstanceId, subject: Subje
     const program: borrow<Program> = scope.program;
     const layout: borrow<Layout> = scope.layout;
     const source: borrow<Definitions> = scope.source;
+    let uses = new ValueUses();
+    uses.collect(body);
     for (let i: uint32 = 0; i < body.expressionCount(); i += 1) {
         const ref = body.expressionRef(i);
         const row = body.expression(ref);
         if (row.reachable) {
-            required(program, source, subject, body, ref, marks);
+            required(scope, subject, body, ref, marks);
         }
         const declared = row.reachable ? source.expression(id, ref) : null;
         if (declared === null || !program.types.at(declared).open) {
@@ -152,14 +139,26 @@ function values(scope: Scope, body: SelectedBody, id: InstanceId, subject: Subje
         if (!scope.generics.written(program, layout, declared, row.type, null)) {
             return true;
         }
+        // An operation such as value.clone() can select a method of the closed T.
+        // Its concrete receiver cannot be supplied as ReadOf[T, o].
+        const target = instanceTarget(row.kind);
+        if (
+            target !== null &&
+            is<Variable>(program.types.at(declared).shape) &&
+            source.call(id, ref) === null &&
+            source.requirement(id, ref) === null &&
+            program.instance(target).application.owner !== null
+        ) {
+            subject.mark(program, declared, marks);
+        }
         // A number has no move of its own: its copy is the move of every other type.
-        const gives = scope.uses.given.lookup(id.position, ref.position);
+        const gives = uses.given.lookup(id.position, ref.position);
         const moves =
             gives !== null && (gives === movesValue || (gives === copiesWhole && plainType(program, row.type)));
         if (!recorded(program, declared) && (moves || supplied(layout, body, ref))) {
             continue;
         }
-        const use: uint32 = scope.uses.formed.lookup(id.position, ref.position) ?? 0;
+        const use: uint32 = uses.formed.lookup(id.position, ref.position) ?? 0;
         const kind = program.types.kind(row.type);
         if (use === typedText || (use === typedEquality && !kind.same(kindString) && !scalar(kind))) {
             exposed(program, declared, subject, marks, false);
@@ -183,16 +182,15 @@ function lends(program: Program, body: SelectedBody): boolean {
 
 // rule.score(n) needs the object itself. An input is the object, rule: R. A loan that lives on shows it only as ReadOf[R, o].
 function required(
-    program: Program,
-    source: Definitions,
+    scope: Scope,
     subject: Subject,
     body: SelectedBody,
     ref: ExpressionRef,
     marks: mut<Uint32Vector>,
 ): void {
     const id = subject.routine;
-    const key = id === null ? null : source.requirement(id, ref);
-    const position = key === null ? null : subject.position(program, key.owner);
+    const key = id === null ? null : scope.source.requirement(id, ref);
+    const position = key === null ? null : subject.position(scope.program, key.owner);
     if (key === null || position === null) {
         return;
     }

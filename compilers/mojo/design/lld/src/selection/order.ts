@@ -24,6 +24,8 @@ export class Order {
     whole: Uint32Vector;
     /** [lld] By binding: the number of the last store into it, or zero. */
     refilled: Uint32Vector;
+    /** [lld] A direct write or mutable argument rooted here requires writable access. A retained field initializer alone does not. */
+    writesThrough: Uint32Vector;
     /** [lld] The owner of every field that leaves. */
     moves: Uint32Vector;
     /** [lld] The places whose value goes to a new owner, each with 1 for a move, 2 for a copy of a whole variable and 3 for any other copy. */
@@ -53,6 +55,8 @@ export class Order {
     changes: Uint32Vector;
     /** [lld] By binding: one if an operand is saved in it. */
     saved: Uint32Vector;
+    /** [lld] Reachable returns and stores in constructors for projecting result origins. Preserve the original references and visit nested branches and loops in the same walk. */
+    retained: List<StatementRef>;
     /** [lld] The reachable finalizers. */
     finalizers: List<StatementRef>;
     /** [lld] The number of waits so far. */

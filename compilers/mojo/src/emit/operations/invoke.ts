@@ -32,7 +32,7 @@ import {
     SliceAction,
     Storage,
 } from "@core/operations/machine";
-import { type ExternalId, type ExternalKey, type InstanceKey, ClosureKey } from "@core/storage/key";
+import { type ExternalId, type ExternalKey, type InstanceKey } from "@core/storage/key";
 import { Error, is } from "@platform/core";
 import type { borrow, mut, uint32, ImplicitlyCopyable } from "@platform/core";
 import { rowCount, rowAt } from "@platform/list";
@@ -45,7 +45,7 @@ import { whichConstructor, runtimeCall, runtimeCall2, runtimeCall3 } from "../ad
 import { devicePlace, noted } from "../adapters/checks.js";
 import { combine } from "../adapters/combine.js";
 import { callerExecutor } from "../adapters/driver.js";
-import { converted, nativeCallee, foreignCall } from "../adapters/foreign.js";
+import { converted, nativeCallee, foreignCall, ForeignSite } from "../adapters/foreign.js";
 import { counted } from "../adapters/view.js";
 import { directCallee } from "../expressions/places.js";
 import { outcomesAt, eventAt } from "../frame/events.js";
@@ -258,7 +258,7 @@ export function writeTarget(
         result = deviceCall(frame, invocation, values, prepared);
     } else if (is<Id<ExternalKey>>(chosen)) {
         const source = calledSource(frame, call);
-        result = foreignCall(frame.link, frame.loop, chosen, source, values, invocation.scopedWorker);
+        result = foreignCall(frame.link, frame.loop, chosen, values, new ForeignSite(source, invocation.scopedWorker));
     } else {
         let args = new IdList<Expression>();
         const receiver: borrow<Use | null> = call.receiver;
@@ -270,15 +270,15 @@ export function writeTarget(
                 args.append(whichConstructor(frame.link, number));
             }
         }
-        const captured = prepared.direct ? prepared.callee : null;
-        if (captured !== null && is<Id<ClosureKey>>(chosen)) {
-            args.append(capturedArgument(frame.link, chosen, captured));
+        const arrow = prepared.direct ? directCallee(reading, frame, call) : null;
+        const captured = prepared.callee;
+        if (captured !== null && arrow !== null) {
+            args.append(capturedArgument(frame.link, arrow, captured));
         }
         const slot = is<DispatchSlot>(chosen);
         if (slot && receiver !== null) {
             args.append(values.at(0));
         }
-        const arrow = prepared.direct ? directCallee(reading, frame, call) : null;
         const looped =
             arrow === null
                 ? invocation.requiresExecutor
@@ -453,7 +453,7 @@ export function machineCall(
         }
         if (is<Storage>(row)) {
             const element = openElement(frame, node);
-            const action = storage(frame, target, values, row, site, element);
+            const action = storage(frame, target, values, site, element);
             if (row.action.same(storageEnd)) {
                 const event = eventAt(frame.body, node.invoke);
                 const replacement = outcomesAt(event, frame.contextAt(event)).replacement;

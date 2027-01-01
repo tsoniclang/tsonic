@@ -11,10 +11,10 @@ import { Arena } from "../../base/identity/arena.js";
 import { Id } from "../../base/identity/id.js";
 import { PairIndex } from "../../base/identity/pair-index.js";
 import { Table } from "../../base/identity/table.js";
-import { Call as InvocationNode, type ExpressionKind } from "../../core/bodies/expressions.js";
+import { Call as InvocationNode, Literal, type ExpressionKind } from "../../core/bodies/expressions.js";
 import type { Child, ExpressionRow, Pause, OpenScalar, OpenQuotation } from "../../core/bodies/links.js";
-import { Call, type Target, type EvaluationTarget, RequirementTarget } from "../../core/operations/call.js";
-import { type Body, type Branch, TemplateTypes } from "../../core/bodies/body.js";
+import { Call, CopyTarget, type Target, type EvaluationTarget, RequirementTarget } from "../../core/operations/call.js";
+import { type Body, type Branch, TemplateTypes, TypeIdentity } from "../../core/bodies/body.js";
 import {
     AbsentConstant,
     CallableConstant,
@@ -22,6 +22,7 @@ import {
     ScalarConstant,
     storedType,
     TextConstant,
+    TypeKeyConstant,
 } from "../../core/storage/constant.js";
 import type { BodyRows } from "../../core/bodies/body.js";
 import {
@@ -57,7 +58,8 @@ import { shapeField } from "../../signatures/relations/shapes.js";
 import type { Specialization } from "../../signatures/headers/specialize.js";
 import type { Span } from "../../source/span.js";
 import type { Types } from "../../types/formation/formation.js";
-import type { TypeId, TypeRow } from "../../types/rows/type-rows.js";
+import { noArguments, type TypeId, type TypeRow } from "../../types/rows/type-rows.js";
+import { kindNominal } from "../../types/domains/domains.js";
 import { Selected } from "../../typing/rows/targets.js";
 import { bind, Methods, NestedCalls, ObservedCall, CallProjection, signature } from "../projection/applications.js";
 import { Decisions } from "../projection/decisions.js";
@@ -104,6 +106,27 @@ export class Shared {
         this.externals = new Externals();
         this.deliveries = new Deliveries();
     }
+}
+
+// Keep the written arguments of a copy without selecting a clone a second time.
+function copyOwner(key: CopyTarget, map: Relocation, demand: Demand, types: Types): InstanceKey | null {
+    const owner = key.type;
+    if (!types.kind(owner).same(kindNominal) || !types.open(owner) || types.argumentCount(owner) === 0) {
+        return null;
+    }
+    const target = map.copy(map.type(owner), key.converting);
+    if (target === null) {
+        return null;
+    }
+    const closed = demand.key(target.position).owner;
+    if (
+        closed === null ||
+        !types.kind(closed).same(kindNominal) ||
+        !types.nominalOwner(owner).same(types.nominalOwner(closed))
+    ) {
+        return null;
+    }
+    return new InstanceKey(null, owner, noArguments, null);
 }
 
 // Writes what one application contains of a template.
@@ -538,7 +561,7 @@ class Filling {
         this.answers(application.key, demand, map, output.constants);
     }
 
-    private origins(code: Code): TemplateTypes {
+    private origins(code: Code, map: Relocation, demand: Demand, types: Types): TemplateTypes {
         const body: borrow<Body> = code.body;
         let choices = createList<Branch>();
         for (let i: uint32 = 0; i < rowCount(code.choices); i += 1) {
@@ -553,6 +576,7 @@ class Filling {
             slots.append(body.rows.slots.at(new Id<Slot>(i)).type);
         }
         let declared = new IdList<TypeRow>();
+        let identities = createList<TypeIdentity>();
         let calls = createList<InstanceKey | RequirementKey | null>();
         const expressions: borrow<List<ExpressionRow>> = body.structure().expressions;
         for (let i: uint32 = 0; i < rowCount(expressions); i += 1) {
@@ -561,7 +585,17 @@ class Filling {
                 expressions,
                 i,
             ).kind;
+            if (is<Literal>(kind)) {
+                const value = this.shared.constants.at(kind.constant);
+                if (is<TypeKeyConstant>(value) && types.open(value.subject)) {
+                    appendRow(identities, new TypeIdentity(i, value.subject));
+                }
+            }
             const key = is<InvocationNode<Child, Target>>(kind) ? kind.target : null;
+            if (is<CopyTarget>(key)) {
+                appendRow<InstanceKey | RequirementKey | null>(calls, copyOwner(key, map, demand, types));
+                continue;
+            }
             if (is<RequirementTarget>(key)) {
                 const head = key.head;
                 if (is<Id<TypeRow>>(head)) {
@@ -582,6 +616,7 @@ class Filling {
             );
         }
         let template = new TemplateTypes(body, move(choices), move(steps), move(slots), move(declared));
+        template.identities = move(identities);
         template.calls = move(calls);
         return move(template);
     }
@@ -612,7 +647,10 @@ class Filling {
                 const fields = new SharedFields(headers.types(), shapes);
                 const code = this.part.code(i);
                 const change = new BodySpecialization(fields, map);
-                appendRow(bodies, substitute(change, code, this.origins(code), selected, stamps));
+                appendRow(
+                    bodies,
+                    substitute(change, code, this.origins(code, map, demand, headers.types()), selected, stamps),
+                );
                 appendRow(ways, move(selected));
             } else {
                 valid = false;

@@ -337,6 +337,7 @@ export class SlotState {
     advance: SlotId | null;
     escapes: boolean;
     stable: boolean;
+    sole: boolean;
     written: boolean;
     rights: List<ProofSupport>;
     demands: uint32;
@@ -355,6 +356,7 @@ export class SlotState {
         this.advance = null;
         this.escapes = false;
         this.stable = true;
+        this.sole = false;
         this.written = false;
         this.rights = createList<ProofSupport>();
         this.demands = 0;
@@ -560,6 +562,7 @@ class StorageFacts {
             state.suspended = selected.lifetimes.suspended(node);
             state.written = selected.loans.changed(node) || selected.loans.replaced(node);
             state.stable = points.valid && !state.written;
+            state.sole = makers.original(slot) || makers.source(slot) !== null;
             if (state.stable) {
                 state.initialLoan = initial.sources(program, selected, slot);
             }

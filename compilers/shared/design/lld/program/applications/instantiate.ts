@@ -1,8 +1,11 @@
 /** [lld]
  * Preserve the unsubstituted application of each direct call, including a native declaration from the external application table, at its expression position. A call projected to a different application has no correspondence. Record the call keys before compaction. Project the exits and compact the body with the same selection returned by substitution.
+ * For CopyTarget, read the selected clone from the relocation of the closed input. Keep a copy key with the open owner and no method arguments only for matching nominal declarations with an open application. A bare parameter supplies no receiver arguments.
  * Owns: Reserve the projected calls of a template, and in a second step materialize its closed rows
  * Use the inferred environment of the selected static operation for its instance arguments.
  * Build the declared step and slot prefixes and the paired expression type and call columns from the same selected source. Pass them to substitution before retention changes any position.
+ * Pair each open type key in the source constants with the expression that reads it.
+ * Keep its subject before substitution. The closed literal remains the sole source of its value.
  * Excludes: Typing its syntax
  * At each original invocation retain either its direct application or the
  * typed interface requirement from its open target. Scalar families and

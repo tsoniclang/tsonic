@@ -154,6 +154,13 @@ export function originalTypes(assembly: Assembly, selected: Selection, number: u
             appendRow(result, requirement.signature.position);
             appendRow(result, requirement.actuals.count);
         }
+        if (call !== null && call.made()) {
+            const copied = call.owner;
+            if (copied === null || !program.types.open(copied) || call.actuals.count !== 0) {
+                throw new Error("Expected the open owner of a copy");
+            }
+            appendRow(result, copied.position);
+        }
         if (call !== null && call.actuals.count !== 0) {
             const type = definitions.expression(id, ref);
             if (type !== null) {

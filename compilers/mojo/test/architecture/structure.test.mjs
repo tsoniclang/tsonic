@@ -233,6 +233,14 @@ test("only the owners of loans make them, and no output casts one", async () => 
     assert.doesNotMatch(await readFile("src/tree/intrinsic.ts", "utf8"), /cast/);
 });
 
+test("the empty mutable origin can name no place", async () => {
+    const source = await readFile("runtime/storage/place.mojo", "utf8");
+    assert.deepEqual(
+        source.split("\n").filter(line => /\bEmptyChange\b/.test(line)),
+        ["comptime EmptyChange = origin_of().unsafe_mut_cast[True]()"],
+    );
+});
+
 function interiorHelper(line) {
     return /\bruntimeWithin(?:mut|text)?\b|["']within(?:mut|text)?["']/.test(line);
 }
@@ -256,7 +264,7 @@ test("only the one writer of named origins can request the interior loan helpers
     assert.deepEqual(uses, [
         [
             "src/emit/expressions/origins.ts",
-            'import { runtimeWithin, runtimeWithinmut, runtimeWithintext } from "../../runtime/catalog.js";',
+            'import { runtimeLendany, runtimeWithin, runtimeWithinmut, runtimeWithintext } from "../../runtime/catalog.js";',
         ],
         ["src/emit/expressions/origins.ts", "const text = applied(link, runtimeWithintext, origin, span);"],
         [

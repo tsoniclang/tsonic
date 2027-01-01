@@ -1,3 +1,4 @@
+import { damaged } from "./apply.js";
 import { Id } from "@base/identity/id";
 import { IdList } from "@base/identity/list";
 import type { ExternalId } from "@core/storage/key";
@@ -16,7 +17,6 @@ import { Outcome, Parameter, TextName, type Type } from "../../tree/type.js";
 import { binary, type ExpressionId, invoke, method0, reference, text } from "../frame/expression.js";
 import type { Link } from "../frame/link.js";
 import { inputForm, valueType } from "../types/typing.js";
-import { damaged } from "./runtime.js";
 import { plainInvoke } from "./view.js";
 
 // Lowering §23.1. One checked declaration, one fixed system call.

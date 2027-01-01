@@ -7,7 +7,7 @@ import { samePoint } from "@core/bodies/structure";
 import { is, Error } from "@platform/core";
 import type { borrow, mut, uint32 } from "@platform/core";
 import type { Invocation } from "@program/targets/control/bodies";
-import { MoveValue, SelectOnly, CopyValue, Lend } from "@program/targets/control/events";
+import { MoveValue, SelectOnly, Lend } from "@program/targets/control/events";
 import type { Suspension, Use } from "@program/targets/control/events";
 import { kindArray, kindList, kindUnion } from "@types/domains/domains";
 import { complete } from "../cleanup/entries.js";
@@ -15,6 +15,7 @@ import {
     deliveredType,
     deliveredRead,
     readCarrier,
+    backingOwner,
     borrowedUnionCall,
     copiedRead,
     loanBacking,
@@ -77,11 +78,12 @@ export function received(
     const observed = extracted ? value : observe(reading, frame, use, value);
     const saved = use.save;
     let result = observed;
+    const backing = saved === null && use.wholeBacking !== null ? backingOwner(reading, use) : null;
     if (
         saved === null &&
         !use.mode.owned() &&
-        (is<CopyValue>(use.access) || is<MoveValue>(use.access)) &&
-        use.wholeBacking !== null
+        ((backing !== null && (!is<Lend>(use.access) || !frame.declared(backing))) ||
+            (is<Lend>(use.access) && use.mode.read() && use.convert !== null && demand !== wholeOperand))
     ) {
         result = readsOriginal(reading, frame, use)
             ? originalRead(reading, frame, use, observed, demand === wholeOperand)

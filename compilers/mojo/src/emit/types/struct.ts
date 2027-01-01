@@ -1,3 +1,4 @@
+import { bindArguments, finishArguments, resultOrigins } from "../frame/origins.js";
 import type { Contracts } from "../../layout/contracts.js";
 import { associations, conformances } from "./contracts.js";
 import { attach } from "../frame/comments.js";
@@ -32,11 +33,10 @@ import {
     conventionMake,
     conventionOwn,
     conventionRead,
-    originChange,
     originRead,
 } from "../../tree/type.js";
 import { releaseName } from "../../layout/view.js";
-import { closeEnd, endField, Endings, hooked, openEnd, opens, planned, structForm } from "../releases/ending.js";
+import { closeEnd, Endings, hooked, openEnd, opens, planned, structForm } from "../releases/ending.js";
 import {
     type ExpressionId,
     invoke,
@@ -54,7 +54,16 @@ import { pendingFields } from "../releases/pending.js";
 import { movedOut } from "../slots/moved.js";
 import { writeBody } from "../body.js";
 import { loopParameter } from "../frame/arguments.js";
-import { contentType, fieldType, readFrom, separatePart, separateParts, valueType, whichType } from "./typing.js";
+import {
+    fieldType,
+    readFrom,
+    ownReads,
+    receiverType,
+    separatePart,
+    separateParts,
+    valueType,
+    whichType,
+} from "./typing.js";
 
 // Pointer comparison needs nonempty, addressable storage for every owner.
 function emptyReference(link: Link, type: TypeId): boolean {
@@ -129,7 +138,7 @@ function releasing(link: mut<Link>, type: TypeId): Method {
             continue;
         }
         const name = link.names.structs.field(type, field.name);
-        endField(link, endings, name, declared, inside, loop);
+        endings.endField(link, name, declared, inside, loop);
     }
     const statements = endings.finish(link);
     const body = link.tree.block(statements);
@@ -137,6 +146,12 @@ function releasing(link: mut<Link>, type: TypeId): Method {
     const parameters = link.tree.parameters.run(inputs);
     const routine = new Routine(parameters, new Outcome(null, error), body, false, null);
     return named === null ? new Method(releaseName, conventionEnd, null, routine) : closeEnd(link, named, routine);
+}
+
+function constructedType(link: mut<Link>, type: TypeId, receiver: Id<Type>): Id<Type> {
+    const reads = ownReads(link, type) ? link.plain(originRead) : null;
+    const viewed = readFrom(link, receiver, reads, null);
+    return resultOrigins(link, type, viewed);
 }
 
 // def __init__(out self, which: Which[1], …)
@@ -148,7 +163,12 @@ function making(link: mut<Link>, program: Program, layout: Layout, id: InstanceI
     const routine = writeBody(link, program, layout.selected, layout.bodies.instance(id), new Host());
     link.memberRoutine = null;
     const initialized = emptyReference(link, type) ? withIdentity(link, routine) : routine;
-    let method = new Method("__init__", conventionMake, null, initialized);
+    let result: Id<Type> | null = null;
+    if (link.joinsChanges()) {
+        const receiver = receiverType(link, type);
+        result = constructedType(link, type, receiver);
+    }
+    let method = new Method("__init__", conventionMake, result, initialized);
     method.variables = link.signature(null);
     method.conditions = conditions(link, type, id);
     return method;
@@ -181,19 +201,19 @@ function closedMaking(link: mut<Link>, program: Program, layout: Layout, id: Ins
     link.variables = null;
     link.genericOwner = null;
     // The object keeps its own origins: out self: Row[String, StringSpan[Self.origin_r], Self.origin_r].
-    const reading = link.names.families.generics.reads(program, built);
-    const changing = link.names.families.generics.changes(program, built);
-    const reads = reading ? link.plain(originRead) : null;
-    const changes = changing ? link.plain(originChange) : null;
     const closed = valueType(link, built);
-    const self = readFrom(link, closed, reads, changes);
+    bindArguments(link, built, closed);
     link.memberRoutine = id;
     const routine = writeBody(link, program, layout.selected, layout.bodies.instance(id), new Host());
     link.memberRoutine = null;
     const initialized = emptyReference(link, built) ? withIdentity(link, routine) : routine;
     link.variables = variables;
     link.genericOwner = owner;
-    return new Method("__init__", conventionMake, self, initialized);
+    const applied = finishArguments(link, built, closed);
+    const self = constructedType(link, built, applied);
+    let method = new Method("__init__", conventionMake, self, initialized);
+    method.variables = link.signature(null);
+    return method;
 }
 
 // What a field gives up. A value of a parameter type moves for every argument.

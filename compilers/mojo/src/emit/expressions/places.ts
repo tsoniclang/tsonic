@@ -6,7 +6,6 @@ import { fieldChoice } from "../values/fields.js";
 import { loanRecord, wholeResult, directBody, wholeUnion, readsLoans, valueType } from "../types/typing.js";
 import {
     Read,
-    Scalar,
     SharedField,
     Cast,
     Conditional,
@@ -72,7 +71,7 @@ import { scalar, dispatched, onlyArm } from "../../layout/union.js";
 import type { IdList } from "@base/identity/list";
 import type { Expression } from "../../tree/expression.js";
 import { AbsentLiteral } from "../../tree/literal.js";
-import { Binary, Invoke, Load, Member, Receiver, Reference, Subscript, Take } from "../../tree/expression.js";
+import { Invoke, Load, Member, Receiver, Reference, Subscript, Take } from "../../tree/expression.js";
 import { absent } from "../../tree/literal.js";
 import { operatorAnd, operatorIs, operatorIsNot, operatorOr } from "../../tree/operator.js";
 import { Inferred, Assign, Evaluate, Variable } from "../../tree/statement.js";
@@ -700,7 +699,10 @@ export function reserveHome(frame: mut<Frame>, root: BindingRef): void {
 export function loanBacking(reading: Reading, frame: mut<Frame>, use: Use, value: ExpressionId): ExpressionId {
     const owner = backingOwner(reading, use);
     if (owner === null) {
-        return use.save === null ? value : frame.temporary(value, false);
+        const source = reading.body.expression(use.expression).type;
+        const address =
+            is<Lend>(use.access) && owned(frame.link, value) && !loanForm(reading.program, source, false).whole;
+        return use.save === null && !address ? value : frame.temporary(value, false);
     }
     const type = reading.body.expression(use.expression).type;
     const target = reading.body.binding(owner).type;
@@ -718,7 +720,8 @@ export function loanBacking(reading: Reading, frame: mut<Frame>, use: Use, value
 }
 
 export function backingOwner(reading: Reading, use: Use): BindingRef | null {
-    if (use.mode.owned() || !(is<CopyValue>(use.access) || is<MoveValue>(use.access))) {
+    const lends = is<Lend>(use.access);
+    if (use.mode.owned() || !(lends || is<CopyValue>(use.access) || is<MoveValue>(use.access))) {
         return null;
     }
     const backing: borrow<Location | null> = use.wholeBacking;
@@ -728,7 +731,8 @@ export function backingOwner(reading: Reading, use: Use): BindingRef | null {
         is<BindingRef>(backing.root) &&
         (saved === null || backing.root.position !== saved.position) &&
         rowCount(backing.path) === 0 &&
-        reading.body.binding(backing.root).mode.owned()
+        reading.body.binding(backing.root).mode.owned() &&
+        (!lends || (reading.body.binding(backing.root).temporary && !use.sourceUnchanged))
     ) {
         return backing.root;
     }

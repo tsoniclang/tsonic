@@ -8,7 +8,7 @@ import { design } from "../../../design.js";
 import type { Id } from "@base/identity/id";
 import type { BindingRef } from "@core/bodies/structure";
 import type { InstanceKey } from "@core/storage/key";
-import type { Binding as SelectedBinding, SelectedBody } from "@program/targets/control/bodies";
+import type { SelectedBody } from "@program/targets/control/bodies";
 import type { PassingMode, TypeId } from "@types/rows/type-rows";
 import type { Link } from "../frame/link.js";
 
@@ -34,15 +34,7 @@ export function storedContent(link: mut<Link>, source: TypeId | null, type: Type
     design();
 }
 /** [lld] The form of an input whose loans go into the object of a constructor: source: Reader[Self.origin_r]. An origin that the object does not have stays open. */
-export function storedInput(link: mut<Link>, body: SelectedBody, input: SelectedBinding): SignatureInput {
-    design();
-}
-/** [lld] Whether the object of the constructor has several loans for change, whose origins are erased. */
-export function storesErased(link: Link, body: SelectedBody): boolean {
-    design();
-}
-/** [lld] Whether the type of a constructor input names the origin for change of its object: facts: Facts[_, Self.origin_m]. */
-export function namesChange(link: Link, body: SelectedBody, id: BindingRef): boolean {
+export function storedInput(link: mut<Link>, body: SelectedBody, id: BindingRef): SignatureInput {
     design();
 }
 /** [lld] Whether the constructor keeps the view of a union. The input has the origins of the object, because the view carries them and not a place: form: FormRead[Self.origin_r, Self.origin_m]. */

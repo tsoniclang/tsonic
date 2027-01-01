@@ -1,3 +1,4 @@
+import { protocolChanges } from "../frame/origins.js";
 import { Id } from "@base/identity/id";
 import { IdList } from "@base/identity/list";
 import type { ExternalId, InstanceId } from "@core/storage/key";
@@ -165,9 +166,10 @@ function transfer(link: mut<Link>, id: ExternalId, operation: TypeId, scopedWork
     link.inside = false;
     const answer = workerResult(link, result);
     const associated = new ElementTrait(link.runtime(runtimeTransfer), answer, "Result", null);
+    const mutableLoans = changesLoans(link, operation);
     const form = new StructForm(
         readsLoans(link, operation),
-        changesLoans(link, operation),
+        protocolChanges(link, mutableLoans),
         copyNever,
         null,
         associated,

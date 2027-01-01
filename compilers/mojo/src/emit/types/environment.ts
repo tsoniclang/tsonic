@@ -1,3 +1,4 @@
+import { protocolChanges } from "../frame/origins.js";
 import { needsFrame } from "../../selection/frames.js";
 import { Host } from "@program/targets/control/bodies";
 import { holding } from "../frame/held.js";
@@ -12,7 +13,7 @@ import { applied } from "../adapters/apply.js";
 import { member, method0, method1, reference, load } from "../frame/expression.js";
 import type { ExpressionId } from "../frame/expression.js";
 import type { Link } from "../frame/link.js";
-import { endField, ending, Endings } from "../releases/ending.js";
+import { ending, Endings } from "../releases/ending.js";
 import { loopParameter } from "../frame/arguments.js";
 import { contentType, origin, pointerTo, storeType, openInput } from "./typing.js";
 import { releaseName } from "../../layout/view.js";
@@ -113,7 +114,7 @@ function releasing(link: mut<Link>, id: ClosureId): Method {
             const fails = link.layout.releasing.throws(fieldType);
             endings.add(link, guard, fails);
         } else {
-            endField(link, endings, name, null, fieldType, loop);
+            endings.endField(link, name, null, fieldType, loop);
         }
     }
     const statements = endings.finish(link);
@@ -149,9 +150,10 @@ export function writeEnvironment(link: mut<Link>, id: ClosureId): void {
         const method = releasing(link, id);
         methods.append(link.tree.methods.add(method));
     }
+    const mutableLoans = lends(link, id, true);
     const form = new StructForm(
         lends(link, id, false),
-        lends(link, id, true),
+        protocolChanges(link, mutableLoans),
         copyNever,
         planned ? new StructEnd(null, null, null) : null,
         null,

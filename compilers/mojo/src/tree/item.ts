@@ -120,7 +120,7 @@ export class StructForm implements ImplicitlyCopyable {
     associated: Run<StructField> | null;
     // It contains loans for reading, or for change.
     readOrigins: uint32;
-    readonly changes: boolean;
+    readonly changes: Run<Type> | null;
     readonly copies: CopyForm;
     // The parameters whose arguments must be copyable for the struct to be copyable. Null if no argument decides it.
     copied: Run<TypeParameter> | null;
@@ -131,7 +131,7 @@ export class StructForm implements ImplicitlyCopyable {
 
     constructor(
         reads: boolean,
-        changes: boolean,
+        changes: Run<Type> | null,
         copies: CopyForm,
         end: StructEnd | null,
         trait: Id<Binding> | ElementTrait | null,

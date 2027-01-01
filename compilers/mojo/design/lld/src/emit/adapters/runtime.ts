@@ -7,10 +7,6 @@ import { type Expression } from "../../tree/expression.js";
 import { type ExpressionId } from "../frame/expression.js";
 import type { Link } from "../frame/link.js";
 
-export function damaged(link: mut<Link>, message: ExpressionId): ExpressionId {
-    design();
-}
-
 export function runtimeExpression(
     link: mut<Link>,
     id: ExternalId,

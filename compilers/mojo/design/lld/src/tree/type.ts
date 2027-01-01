@@ -55,6 +55,11 @@ export function readOrigin(position: uint32): OriginName {
     design();
 }
 
+/** [lld] A field with a mutable loan accepts its actual Origin in an owner and the immutable form of that origin in a shared view. Opaque mutable protocols retain MutOrigin. */
+export function changeOrigin(name: string): OriginName {
+    design();
+}
+
 export const originChange = new OriginName("origin_m", "MutOrigin");
 
 export class ComputedName implements ImplicitlyCopyable {

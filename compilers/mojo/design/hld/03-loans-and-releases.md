@@ -76,11 +76,44 @@ For suspension or a loan returned by a producer keep the actual owner and select
 
 **A struct with two or more loans for change.** Mojo treats two inputs with one mutable origin as one place and refuses them in one call. So each stored loan for change has an origin parameter of its own. They stand in the order of the fields: first the origin of the loan itself, then those of the type behind it. Each takes the name of its field, `table_origin`, with the names of the enclosing fields in front if two would be equal.
 
-    struct Facts[origin_r: ImmOrigin, table_origin: MutOrigin, index_origin: MutOrigin]:
+    struct Facts[origin_r: ImmOrigin, table_origin: Origin, index_origin: Origin]:
         var table: Pointer[Table, Self.table_origin]
         var index: Pointer[Index, Self.index_origin]
 
-`layout/changes.ts` owns their number, their names and the position that each field and union arm has in them. Two origins are joined only where the values meet: the elements of a list, the same position of the arms of a union, and a recursive group, which repeats its finite positions once. A function value has one. Loans for reading stay joined in `origin_r`. An input leaves the parameters open, `facts: Facts[...]`, and Mojo infers them. A part of `self` passes on as it is, without `rebind`. An erased origin stays in three places: the word of an interface value, the captures of a function value, and a frame that outlives its call.
+`layout/changes.ts` owns their number, their names and the position that each field and union arm has in them. Two origins are joined only where the values meet: the elements of a list, the same position of the arms of a union, and a recursive group, which repeats its finite positions once. A function value has one. Loans for reading stay joined in `origin_r`. An input leaves the parameters open, `facts: Facts[...]`, and Mojo infers them. A part of `self` passes on as it is, without `rebind`. An erased origin stays in three places: the word of an opaque interface value, the captures of a function value, and a frame that outlives its call.
+
+**Reading an object that contains mutable loans.** A record with such a field, even inside another field, admits either mutability for that position (`Origin`). The constructor takes the address at its actual origin with `Pointer(to=place)`. An input that can write through these positions requires `MutOrigin` for each. A shared input takes a reference to the same record with the same arguments and lifetimes, with mutable positions viewed as immutable. For example, `Positions` holds mutable loans of a header and a report, and the header itself holds a loan of the names.
+
+    def more[h: MutOrigin, n: MutOrigin, r: MutOrigin](mut at: Positions[h, n, r]):
+        at.headers[].names[].count += 1
+
+    ref found = rules(at.headers[])[]
+    ref atRead = rebind[Positions[ImmOrigin(origin_of(at.headers_origin)),
+                                  ImmOrigin(origin_of(at.headers_names_origin)),
+                                  ImmOrigin(origin_of(at.reports_origin))]](at)
+    return warn(atRead, found)
+
+The loans of the names can overlap for reading. Mojo refuses a write through `atRead`. Bind a repeated read of one stable argument once in its suite. Evaluate a nontrivial argument just once at its original position. Never reuse the reference across a replacement of the owner. A type without mutable loans passes unchanged. A read preserves existing immutable origins. Neither a copy of the record nor a cast to an unknown origin is needed.
+
+**Constructing with write access.** If a routine writes a place or supplies it as a mutable argument, its signature must prove that access. This also holds in a constructor before the loan enters the object. For example, `Outer` can first lend two rows to a resolver that changes them and then keep both loans.
+
+    def __init__[a: MutOrigin, b: MutOrigin](out self: Outer[a, b],
+                                            ref[a] declared: Rows, ref[b] reports: Rows):
+        ...
+
+Use the same selected places and input modes for constructors and other routines. A constructor that simply stores a loan can keep `ref[Self.declared_origin]`. An input with an existing read origin keeps its exact lifetime in a shared argument, for example `ImmOrigin(origin_of(value.origin_r))`.
+
+**Constructing a union.** A union with two or more alternatives that carry a mutable origin has a constructor for each alternative taking just its payload and the existing `Which[tag]` argument. Mojo counts even an empty optional as lending the origins of its type at a call. Initialize absent fields to `None` inside the constructor. Other field unions retain their fieldwise constructor.
+
+Mojo infers the occupied positions from the type of the active payload. An unoccupied mutable position has `EmptyChange`, the empty set of origins. Its one definition takes `origin_of()` without arguments and changes only the mutability of this empty set. No storage is reachable through it. A read view carries the interior origin of each payload and the same mutable positions as the owner.
+
+**Interface subjects.** A local read interface that keeps typed pointers to its receivers gets the positions of the complete set of subjects published by shared. A single subject retains its own positions. Several subjects share positions in order, as alternatives do. The widest subject determines the width. If any subject can change a position, that position is mutable. The loan of the receiver itself stays a read. Only the active subject contributes origins to a value. Missing mutable positions are empty. The selected set and the access of every required method determine whether an interface keeps typed receivers. A first use cannot decide this.
+
+**A borrowed result.** Name only the positions reached by the selected path from the input to the result. Retain the whole input where shared publishes no path. Never infer the path from a parameter name or field order. A result drawn from a field can use its own origin only if every reachable return has the same published input and field path.
+
+**A nested constructor.** In `Course(first, second)`, the declaration of `inner: origins<Inner, first | second>` allows both inputs at both places. The store `this.inner = new Inner(first, second)` passes the first input to the parameter that supplies `inner.first`, and the second to the one that supplies `inner.second`. Each input takes that place's origin. Follow the selected stores, actual inputs and result bindings of the called constructor together. Every reachable store to the field, including stores in branches and loops, must agree. Use only a completed answer from a nested constructor. A cycle, conflicting answers or missing evidence retains every possible origin at the affected places. Count these conservative results. Mojo owns this projection of shared facts while it is the only consumer. If a second target needs it, shared owns the answer.
+
+**A recursive field.** An input that supplies an origin already supplied by another input has its own origin parameter. Join the suppliers by position on the result, preserving each lifetime. An empty list supplies no loan. When only the constructor fixes its element type, infer that type from the constructor. If several inputs determine the field, use its joined positions.
 
 **A constructor names only origins that its struct has.** `Escapes(course)` that keeps one loan for reading of a `Course` takes `course: Course[Self.origin_r, _]`. A view of a union that the object keeps comes as a value, so its input has the type with the origins of the object and no `ref`: `form: FormRead[Self.origin_r, Self.origin_m]`.
 
@@ -94,7 +127,7 @@ For suspension or a loan returned by a producer keep the actual owner and select
 | --- | --- |
 | loan for an optional input | The input is `var member: Optional[Pointer[Name, _]]`, and the call writes `Optional(lend(name))`. |
 | read of one union as another | One function in a module for each source, each set of arms that are still possible and each target takes the view: `selection_read(apply.target.lent())`. The caller keeps no view and repeats no origin. In a shared definition and in device code the conversion stays in the expression, because a function at module scope has no variables of the class and no device variant. |
-| local object that holds a loan, or a local reference into another local, in a body with an erased origin | The owner stands in a `Keep` if it moves after that local is declared: `total(rows.take())`. A reference counts up to the end of its scope, also `ref item = item_at(items, 0)[]` that one call reads. The variable `rows` stays, so that each way through the body is right without a mark. Shared names the owners behind each local (`Storage.support`). A body has an erased origin if it holds a type with two loans for change, or a `Keep` of any type with a loan for change: the `Keep` is declared before its value, so its type cannot name the owner. |
+
 
 **A joined loan names only filled places.** `origin_of(first, second)` counts as a use of both. An owner that only one branch fills stands in a `Keep` that the surrounding block declares. After `var visit, path = project^.unpack()` the origin names `visit.id` and no longer `project.visit.id`.
 
@@ -102,9 +135,9 @@ For suspension or a loan returned by a producer keep the actual owner and select
 
 **Structs that contain loans.** Parameterize a struct by the origins its stored fields need. Supply the proven read and change origins at construction, use and release. For example,
 
-    struct Env[origin_r: ImmOrigin, origin_m: MutOrigin]:
+    struct Env[origin_r: ImmOrigin, count_origin: MutOrigin]:
         var view: View[Self.origin_r]
-        var count: Pointer[Int32, Self.origin_m]
+        var count: Pointer[Int32, Self.count_origin]
 
     def run[r: ImmOrigin, m: MutOrigin](mut env: Env[r, m]) -> …
 

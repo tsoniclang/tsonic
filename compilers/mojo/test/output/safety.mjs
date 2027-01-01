@@ -242,10 +242,15 @@ export async function outstanding(files, packages) {
     for (const [key, count] of [...counts].sort()) {
         const [area, path, row, word, text] = key.split("\t");
         const file = [area, path, row].join("\t");
-        if (!groups.has(file)) {
-            groups.set(file, []);
+        // A compile-time cast needs its own review of the exact operand.
+        if (area === "runtime" && word === "unsafe_mut_cast" && text.startsWith("comptime ")) {
+            groups.set(key, { file, sites: [[word, text, count]] });
+            continue;
         }
-        groups.get(file).push([word, text, count]);
+        if (!groups.has(file)) {
+            groups.set(file, { file, sites: [] });
+        }
+        groups.get(file).sites.push([word, text, count]);
     }
-    return [...groups].map(([file, sites]) => file + "\t" + JSON.stringify(sites));
+    return [...groups.values()].map(({ file, sites }) => file + "\t" + JSON.stringify(sites));
 }

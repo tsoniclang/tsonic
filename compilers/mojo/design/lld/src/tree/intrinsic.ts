@@ -91,4 +91,6 @@ export function intrinsicName(name: string): boolean {
     design();
 }
 
+export const intrinsicOrigin = new Intrinsic("Origin");
+export const intrinsicChangeOrigin = new Intrinsic("MutOrigin");
 export const intrinsicReadOrigin = new Intrinsic("ImmOrigin");

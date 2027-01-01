@@ -17,6 +17,11 @@ export function constructed(frame: mut<Frame>, id: ExpressionRef, receiver: Bind
     design();
 }
 
+/** [lld] An empty list literal provides the empty mutable origin in every change position. Populated lists retain the origins of their operands. */
+export function emptyList(frame: mut<Frame>, id: ExpressionRef, receiver: BindingRef): ExpressionId {
+    design();
+}
+
 export function filled(frame: mut<Frame>, type: TypeId, source: TypeId | null): ExpressionId {
     design();
 }

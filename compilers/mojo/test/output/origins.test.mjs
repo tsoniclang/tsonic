@@ -74,3 +74,653 @@ test("all applications of a class with a type function share one struct", () => 
     assert.match(code, /^struct Tag\[ItemStorage: /m);
     assert.equal(runOutput(files, "type-function"), "");
 });
+
+const counters = `
+    class Count {
+        n: int32;
+        constructor(n: int32) { this.n = n; }
+    }
+    function advance(left: mut<Count>, right: mut<Count>): void {
+        left.n += 1;
+        right.n += 2;
+    }
+    class Pair {
+        left: mut<Count, left>;
+        right: mut<Count, right>;
+        constructor(left: mut<Count>, right: mut<Count>) {
+            this.left = left;
+            this.right = right;
+        }
+        apply(this: mut<Pair>): void { advance(this.left, this.right); }
+    }
+`;
+
+function changeParameters(code, type) {
+    const header = code.split("\n").find(line => line.startsWith("struct " + type + "["));
+    assert.ok(header, "Missing " + type + " in " + code);
+    return [...header.matchAll(/(\w+): Origin\b/g)].map(match => match[1]);
+}
+
+test("nested copies of the same field layout keep four independent origins", () => {
+    const source =
+        counters +
+        `
+        class Both {
+            first: origins<Pair, first>;
+            second: origins<Pair, second>;
+            constructor(first: owned<Pair>, second: owned<Pair>) {
+                this.first = move(first);
+                this.second = move(second);
+            }
+            apply(this: mut<Both>): void {
+                advance(this.first.left, this.second.left);
+                advance(this.first.right, this.second.right);
+            }
+        }
+        export function main(): void {
+            let a = new Count(0); let b = new Count(1);
+            let c = new Count(2); let d = new Count(3);
+            {
+                let both = new Both(new Pair(a,b), new Pair(c,d));
+                both.apply();
+            }
+            if (a.n !== 1 || b.n !== 2 || c.n !== 4 || d.n !== 5) throw new Error("nested");
+        }
+    `;
+    const { files, code } = fileOf(source);
+    assert.deepEqual(changeParameters(code, "Pair"), ["left_origin", "right_origin"]);
+    assert.deepEqual(changeParameters(code, "Both"), [
+        "first_left_origin",
+        "first_right_origin",
+        "second_left_origin",
+        "second_right_origin",
+    ]);
+    assert.match(code, /var first: Pair\[Self\.first_left_origin, Self\.first_right_origin\]/);
+    assert.match(code, /var second: Pair\[Self\.second_left_origin, Self\.second_right_origin\]/);
+    assert.equal(runOutput(files, "nested-mutable-origins"), "");
+});
+
+test("the shorter alternative reuses the first position of a union", () => {
+    const source =
+        counters +
+        `
+        class One {
+            value: mut<Count, value>;
+            constructor(value: mut<Count>) { this.value = value; }
+        }
+        type Either = One | Pair;
+        function read(value: Either): int32 {
+            if (is<One>(value)) return value.value.n;
+            return value.left.n + value.right.n;
+        }
+        export function main(): void {
+            let a = new Count(1); let b = new Count(3);
+            { const one: Either = new One(a); if (read(one) !== 1) throw new Error("one"); }
+            { const pair: Either = new Pair(a,b); if (read(pair) !== 4) throw new Error("pair"); }
+        }
+    `;
+    const { files, code } = fileOf(source);
+    assert.equal(changeParameters(code, "Either").length, 2);
+    assert.match(code, /Either\[_, EmptyChange\]/);
+    assert.match(code, /Either\[_, _\]/);
+    assert.doesNotMatch(code, /MutUnsafeAnyOrigin|unsafe_mut_cast/);
+    assert.equal(runOutput(files, "unequal-mutable-origins"), "");
+});
+
+test("the active loan in a shorter union arm lasts as long as the stored field", () => {
+    const source =
+        counters +
+        `
+        class One {
+            value: mut<Count, value>;
+            constructor(value: mut<Count>) { this.value = value; }
+        }
+        type Either = One | Pair;
+        class Holder {
+            item: origins<Either, item>;
+            constructor(item: owned<Either>) { this.item = move(item); }
+        }
+        export function main(): void {
+            let a = new Count(1);
+            const stored = new Holder(new One(a));
+            a.n += 1;
+            if (is<One>(stored.item) && stored.item.value.n !== 1) throw new Error("loan");
+        }`;
+    const valid = source.replace("a.n += 1;", "");
+    const { files } = fileOf(valid);
+    assert.equal(runOutput(files, "retained-short-arm"), "");
+    assert.throws(() => fileOf(source), /The case is refused: .*LOAN02/);
+});
+
+test("a read interface shares positions across one and two mutable subjects", () => {
+    const source =
+        counters +
+        `
+        interface Evidence { total(): int32; }
+        class One implements Evidence {
+            value: mut<Count, value>;
+            constructor(value: mut<Count>) { this.value = value; }
+            total(): int32 { return this.value.n; }
+        }
+        class Two implements Evidence {
+            left: mut<Count, left>;
+            right: mut<Count, right>;
+            constructor(left: mut<Count>, right: mut<Count>) { this.left = left; this.right = right; }
+            total(): int32 { return this.left.n + this.right.n; }
+        }
+        function sum(one: Evidence, two: Evidence): int32 { return one.total() + two.total(); }
+        export function main(): void {
+            let a = new Count(1); let b = new Count(2); let c = new Count(3);
+            const one = new One(a);
+            const two = new Two(b, c);
+            if (sum(one, two) !== 6 || sum(two, one) !== 6) throw new Error("evidence");
+        }`;
+    const { files, code } = fileOf(source);
+    assert.equal(changeParameters(code, "Evidence").length, 2);
+    assert.doesNotMatch(code, /MutUnsafeAnyOrigin|unsafe_mut_cast/);
+    assert.equal(runOutput(files, "read-interface-origins"), "");
+});
+
+test("recursive storage reuses the finite origins of the component", () => {
+    const source =
+        counters +
+        `
+        class Chain {
+            left: mut<Count, left>;
+            right: mut<Count, right>;
+            next: origins<Chain[], next>;
+            constructor(left: mut<Count>, right: mut<Count>, next: owned<Chain[]>) {
+                this.left = left; this.right = right; this.next = move(next);
+            }
+            apply(this: mut<Chain>): void { advance(this.left, this.right); }
+        }
+        export function main(): void {
+            let a = new Count(1); let b = new Count(2);
+            { let node = new Chain(a,b,[]); node.apply(); }
+            if (a.n !== 2 || b.n !== 4) throw new Error("chain");
+        }
+    `;
+    const { files, code } = fileOf(source);
+    assert.deepEqual(changeParameters(code, "Chain"), ["left_origin", "right_origin"]);
+    assert.match(code, /out self: Chain\[origin_of\([^)]+, [^)]+\), origin_of\([^)]+, [^)]+\)\]/);
+    assert.doesNotMatch(code, /unsafe_mut_cast/);
+    assert.equal(runOutput(files, "recursive-mutable-origins"), "");
+});
+
+test("a borrowed callback in a constructor has a live owner on both exits", () => {
+    const source = `
+        class Numbers {
+            n: uint32;
+            constructor(n: uint32) { this.n = n; }
+        }
+        type Compare = (a: uint32, b: uint32) => int32;
+        class Order {
+            result: int32;
+            constructor(n: uint32, compare: Compare) {
+                this.result = compare(1, 2);
+                if (n === 0) throw new Error("zero");
+            }
+        }
+        function order(numbers: Numbers): Order {
+            return new Order(numbers.n, (a, b) => numbers.n === a ? -1 : 1);
+        }
+        export function main(): void {
+            const answer = order(new Numbers(1));
+            if (answer.result !== -1) throw new Error("order");
+            let failed = false;
+            try { order(new Numbers(0)); } catch { failed = true; }
+            if (!failed) throw new Error("missing failure");
+        }`;
+    const { files } = fileOf(source);
+    assert.equal(runOutput(files, "borrowed-constructor-callback"), "");
+});
+
+test("one application keeps the record and function parameters", () => {
+    const source = `
+        type Envelope<T> = { payload: T, stamp: uint32 };
+        function wrap<T>(value: owned<T>): origins<Envelope<T>, value> {
+            return { payload: move(value), stamp: 5 };
+        }
+        export function main(): void {
+            const entry = wrap<string>("letter");
+            if (entry.payload !== "letter" || entry.stamp !== 5) throw new Error("record");
+        }`;
+    const { files, code } = fileOf(source);
+    assert.equal(code.match(/^struct Envelope\w*\[/gm)?.length, 1);
+    assert.match(code, /var payload: Self\.T\b/);
+    assert.match(code, /def wrap\[T: [^\n]+\].*-> Envelope\w*\[T\]/);
+    assert.equal(runOutput(files, "one-envelope"), "");
+});
+
+test("ReadOf crosses an input, a result and a field for a number, a text and an object", () => {
+    const source = `
+        class Point { readonly x: int32; constructor(x: int32) { this.x = x; } }
+        type View<T> = { item: borrow<T> };
+        function observe<T>(value: T): borrow<T, value> { return value; }
+        function view<T>(value: T): origins<View<T>, value> { return { item: value }; }
+        export function main(): void {
+            const value: int32 = 7;
+            const tag: string = "key";
+            const point = new Point(11);
+            const a = view<int32>(value);
+            const b = view<string>(tag);
+            const c = view<Point>(point);
+            if (observe<int32>(a.item) !== 7 || observe<string>(b.item) !== "key" || observe<Point>(c.item).x !== 11)
+                throw new Error("view");
+        }`;
+    const { files, code } = fileOf(source);
+    assert.equal(code.match(/^struct View\w*\[/gm)?.length, 1);
+    assert.equal(code.match(/^def observe\w*\[/gm)?.length, 1);
+    assert.match(code, /var item: ReadOf\[Self\.T, Self\.origin_r\]/);
+    assert.match(code, /def observe\[T: .*\]\(value: ReadOf\[T, (\w+)\]\) -> ReadOf\[T, \1\]/);
+    assert.equal(runOutput(files, "record-reads"), "");
+});
+
+test("a method parameter supplied by its receiver aliases the class parameter", () => {
+    const source = `
+        import { NonNull } from "lang:capabilities";
+        class Shelf<T> {
+            item: origins<T, item>;
+            constructor(item: owned<T>) { this.item = move(item); }
+            peek<U extends NonNull>(this: Shelf<U>): borrow<U, this> { return this.item; }
+        }
+        export function main(): void {
+            const a = new Shelf<int32>(17);
+            const b = new Shelf<string>("b");
+            if (a.peek() !== 17 || b.peek() !== "b") throw new Error("alias");
+        }`;
+    const { files, code } = fileOf(source);
+    assert.equal(code.match(/^struct Shelf\w*\[/gm)?.length, 1);
+    assert.equal(code.match(/def peek\b/g)?.length, 1);
+    assert.match(code, /def peek\(self\) -> ReadOf\[Self\.T, origin_of\(self\)\]/);
+    assert.equal(runOutput(files, "method-alias"), "");
+});
+
+test("an owned method input requires a deinit condition on only its applications", () => {
+    const source = `
+        import { drop } from "lang:classes";
+        import { record, notes } from "./boundary";
+        class Ticket {
+            @drop close(this: mut<Ticket>): void { record(5); }
+        }
+        class Bin<T> {
+            item: origins<T, item>;
+            constructor(item: owned<T>) { this.item = move(item); }
+            replace(this: mut<Bin<T>>, item: owned<T>): void { this.item = move(item); }
+        }
+        function exercise(): void {
+            let a = new Bin<string>("old");
+            const b = new Bin<Ticket>(new Ticket());
+            a.replace("new");
+            if (a.item !== "new") throw new Error("replace");
+        }
+        export function main(): void {
+            exercise();
+            const log = notes();
+            if (log.len() !== 1 || log[0] !== 5) throw new Error("release");
+        }`;
+    const { files } = projectsOf({ source, boundary: true }).projects[0];
+    const code = files.map(file => file.text).join("\n");
+    assert.equal(code.match(/^struct Bin\w*\[/gm)?.length, 1);
+    assert.match(code, /def replace\(mut self, [^\n]*where conforms_to\(Self\.T, Deinitable\)/);
+    assert.equal(runOutput(files, "method-condition"), "");
+});
+
+test("a choice function selects the matching overload at compile time in one method", () => {
+    const source = `
+        import { base } from "lang:comptime";
+        type Key = base<string | boolean>;
+        function weight(n: string): int32 { return n === "abc" ? 3 : 2; }
+        function weight(n: boolean): int32 { return n ? 7 : 8; }
+        function score<K extends Key>(key: K): int32 { return weight(base(key)); }
+        class Rated<K extends Key> {
+            key: K;
+            constructor(key: owned<K>) { this.key = move(key); }
+            value(): int32 { return score<K>(this.key); }
+        }
+        export function main(): void {
+            const a = new Rated<boolean>(true);
+            const b = new Rated<string>("abc");
+            if (a.value() + b.value() !== 10) throw new Error("score");
+        }`;
+    const { files, code } = fileOf(source);
+    assert.equal(code.match(/^struct Rated\w*\[/gm)?.length, 1);
+    assert.equal(code.match(/def value\(self\)/g)?.length, 1);
+    assert.match(code, /comptime if \w+ == (Bool|String):/);
+    assert.match(code, /rebind\[StringSpan\[/);
+    assert.match(code, /rebind\[Bool\]/);
+    assert.equal(runOutput(files, "method-choice"), "");
+});
+
+test("an open clone keeps its receiver arguments and a bare parameter uses the selected copy", () => {
+    const source = `
+        import { operators } from "lang:arithmetic";
+        import { Clone } from "lang:capabilities";
+        class Owner { constructor() {} }
+        class Rc<T> implements Clone {
+            readonly n: int32;
+            constructor(n: int32) { this.n = n; }
+            [operators.clone](this: Rc<T>): Rc<T> { return new Rc<T>(this.n + 1); }
+        }
+        function current<T>(value: Rc<T>): Rc<T> { return value.clone(); }
+        function duplicate<T extends Clone>(value: T): T { return value.clone(); }
+        export function main(): void {
+            const a = new Rc<Owner>(2);
+            const b = new Rc<string>(7);
+            if (current<Owner>(a).n !== 3 || current<string>(b).n !== 8) throw new Error("receiver");
+            if (duplicate<Rc<Owner>>(a).n !== 3 || duplicate<string>("text") !== "text") throw new Error("plain");
+        }`;
+    const { files, code } = fileOf(source);
+    assert.match(code, /def current\[T: [^\n]+\].*-> Rc\[T\]/);
+    assert.equal(runOutput(files, "open-clone"), "");
+});
+
+test("clearing a list field requires the element end on the method", () => {
+    const source = `
+        class Batch<T> {
+            items: T[];
+            constructor() { this.items = []; }
+            clear(this: mut<Batch<T>>): void { this.items.clear(); }
+        }
+        export function main(): void {
+            let batch = new Batch<string>();
+            batch.items.push("one");
+            batch.clear();
+            if (batch.items.len() !== 0) throw new Error("clear");
+        }`;
+    const { files } = fileOf(source);
+    assert.equal(runOutput(files, "clear-through-field"), "");
+});
+
+test("a closure with no failure exit calls the nonthrowing application of a generic function", () => {
+    const source = `
+        import { record, notes } from "./boundary";
+        interface Job { close(): void; }
+        class Loud implements Job { close(): void { throw new Error("loud"); } }
+        class Quiet implements Job { close(): void { record(6); } }
+        function retire<T extends Job>(item: owned<T>): void { item.close(); }
+        function invoke(callback: () => void): void { callback(); }
+        export function main(): void {
+            invoke(() => retire<Quiet>(new Quiet()));
+            try { retire<Loud>(new Loud()); }
+            catch (error) {
+                const log = notes();
+                if (log.len() === 1 && log[0] === 6) return;
+            }
+            throw new Error("exit");
+        }`;
+    const { files } = projectsOf({ source, boundary: true }).projects[0];
+    assert.equal(runOutput(files, "closure-without-failure-exit"), "");
+});
+
+test("a read of a wider arm keeps a fresh field once and an existing field in place", () => {
+    const source = `
+        import { record, notes } from "./boundary";
+        class Row { n: int32; constructor(n: int32) { this.n = n; } }
+        class Box { readonly row: Row; constructor(n: int32) { this.row = new Row(n); } }
+        function make(n: int32): Box { record(n); return new Box(n); }
+        function number(item: Row | null): int32 { return item === null ? 0 : item.n; }
+        export function main(): void {
+            const box = new Box(7);
+            const sum = number(make(2).row) + number(box.row) + number(make(3).row);
+            const log = notes();
+            if (sum !== 12 || log.len() !== 2 || log[0] !== 2 || log[1] !== 3) throw new Error("arm");
+        }`;
+    const { files } = projectsOf({ source, boundary: true }).projects[0];
+    assert.equal(runOutput(files, "wider-fresh-member"), "");
+});
+
+test("two return paths keep the entire input, one path keeps just its named mutable field", () => {
+    const source = `
+        class Cell { n: int32; constructor(n: int32) { this.n = n; } }
+        class Pair {
+            left: mut<Cell, left>;
+            right: mut<Cell, right>;
+            constructor(left: mut<Cell>, right: mut<Cell>) { this.left = left; this.right = right; }
+        }
+        function either(pair: Pair, first: boolean): borrow<Cell, pair> {
+            if (first) return pair.left;
+            return pair.right;
+        }
+        function last(pair: Pair): borrow<Cell, pair> { return pair.right; }
+        export function main(): void {
+            let left = new Cell(2);
+            let right = new Cell(3);
+            const pair = new Pair(left, right);
+            if (either(pair, true).n !== 2 || either(pair, false).n !== 3 || last(pair).n !== 3)
+                throw new Error("field");
+        }`;
+    const { files, code } = fileOf(source);
+    assert.match(code, /def either\(.*origin_of\(pair\)/);
+    assert.match(code, /def last\(.*pair\.right_origin/);
+    assert.equal(runOutput(files, "field-or-whole"), "");
+});
+
+test("a nested constructor follows actual inputs and joins both when reachable stores disagree", () => {
+    const source = `
+        class Cell { n: int32; constructor(n: int32) { this.n = n; } }
+        class Pair {
+            left: mut<Cell, left>;
+            right: mut<Cell, right>;
+            constructor(left: mut<Cell>, right: mut<Cell>) { this.left = left; this.right = right; }
+        }
+        class Reversed {
+            readonly pair: origins<Pair, a | b>;
+            constructor(a: mut<Cell>, b: mut<Cell>) { this.pair = new Pair(b, a); }
+        }
+        class Either {
+            readonly pair: origins<Pair, a | b>;
+            constructor(a: mut<Cell>, b: mut<Cell>, flip: boolean) {
+                if (flip) { this.pair = new Pair(b, a); }
+                else { this.pair = new Pair(a, b); }
+            }
+        }
+        function digits(pair: Pair): int32 { return pair.left.n * 10 + pair.right.n; }
+        function check(flip: boolean): int32 {
+            let left = new Cell(3);
+            let right = new Cell(4);
+            const sum = new Either(left, right, flip);
+            return digits(sum.pair);
+        }
+        export function main(): void {
+            let a = new Cell(1);
+            let b = new Cell(2);
+            const reversed = new Reversed(a,b);
+            if (digits(reversed.pair) !== 21 || check(true) !== 43 || check(false) !== 34)
+                throw new Error("stored");
+        }`;
+    const { files, code } = fileOf(source);
+    assert.match(code, /out self: Reversed\[(\w+), (\w+)\], ref\[\2\] a: Cell, ref\[\1\] b: Cell/);
+    assert.match(code, /origin_of\(origin_change_0, origin_change_\d+\)/);
+    assert.equal(runOutput(files, "nested-origins"), "");
+});
+
+test("timeout releases each guard within its own source block on success and failure", () => {
+    const source = `
+        import { drop } from "lang:classes";
+        import { record, notes } from "./boundary";
+        class Guard {
+            readonly id: int32;
+            constructor(id: int32) { this.id = id; }
+            read(stage: int32): int32 {
+                if (this.id === stage) throw new Error("timeout");
+                return this.id;
+            }
+            @drop end(this: mut<Guard>): void { record(this.id); }
+        }
+        function timeout(stage: int32): int32 {
+            let revision: int32 = 0;
+            {
+                const guard = new Guard(1);
+                revision = guard.read(stage);
+            }
+            { const step = revision + 1; record(step); }
+            {
+                const guard = new Guard(3);
+                if (stage === 4) return 0;
+                return guard.read(stage);
+            }
+        }
+        function run(stage: int32): int32 {
+            try { return timeout(stage); } catch { return -1; }
+        }
+        export function main(): void {
+            if (run(0) !== 3 || run(1) !== -1 || run(3) !== -1 || run(4) !== 0) throw new Error("answer");
+            const log = notes();
+            if (log.len() !== 10 || log[0] !== 1 || log[1] !== 2 || log[2] !== 3 || log[3] !== 1 ||
+                log[4] !== 1 || log[5] !== 2 || log[6] !== 3 || log[7] !== 1 || log[8] !== 2 || log[9] !== 3)
+                throw new Error("ends");
+        }`;
+    const { files } = projectsOf({ source, boundary: true }).projects[0];
+    const code = files.map(file => file.text).join("\n");
+    assert.equal(code.match(/^    comptime if True:/gm)?.length, 2);
+    assert.equal(runOutput(files, "two-guards"), "");
+});
+
+test("a nested read shares one view with a loan of the same field and cannot write", () => {
+    const source =
+        counters +
+        `
+        class Positions {
+            headers: mut<Pair, headers>;
+            reports: mut<Count, reports>;
+            constructor(headers: mut<Pair>, reports: mut<Count>) {
+                this.headers = headers;
+                this.reports = reports;
+            }
+        }
+        function more(at: mut<Positions>): void { at.headers.right.n += 2; }
+        function rules(headers: Pair): borrow<Count, headers> { return headers.right; }
+        function warn(at: Positions, found: Count): int32 { return at.reports.n + found.n; }
+        function external(at: Positions): int32 {
+            const found: borrow<Count> = rules(at.headers);
+            return warn(at, found) + warn(at, found);
+        }
+        export function main(): void {
+            let left = new Count(1);
+            let right = new Count(1);
+            let reports = new Count(1);
+            let headers = new Pair(left, right);
+            let at = new Positions(headers, reports);
+            more(at);
+            if (external(at) !== 8) throw new Error("read");
+        }`;
+    const { files, code } = fileOf(source);
+    assert.match(code, /def more\[.*MutOrigin.*\]\(mut at: Positions\[/);
+    assert.equal(code.match(/ref at_read = rebind\[Positions\[/g)?.length, 1);
+    assert.equal(code.match(/warn\(at_read, found\)/g)?.length, 2);
+    assert.doesNotMatch(code, /UnsafeAnyOrigin|unsafe_mut_cast/);
+    assert.equal(runOutput(files, "shared-positions"), "");
+    const broken = files.map(file => ({
+        ...file,
+        text: file.text.replace(
+            /^(    ref at_read = rebind\[Positions\[.*)$/m,
+            "$1\n    at_read.headers[].right[].n += 2",
+        ),
+    }));
+    assert.throws(() => runOutput(broken, "write-shared-positions"), /must be mutable|immutable (value|reference)/);
+});
+
+test("a generic record keeps its element argument when read through a shared view", () => {
+    const source =
+        counters +
+        `
+        class Slot<T> {
+            readonly value: origins<T, value>;
+            here: mut<Count, here>;
+            constructor(value: owned<T>, here: mut<Count>) {
+                this.value = move(value);
+                this.here = here;
+            }
+        }
+        function total<T>(slot: Slot<T>, found: Count): int32 { return slot.here.n + found.n; }
+        function check<T>(slot: Slot<T>): int32 { return total<T>(slot, slot.here); }
+        export function main(): void {
+            let a = new Count(3);
+            let b = new Count(4);
+            const first = new Slot<string>("hello", a);
+            const second = new Slot<int32>(5, b);
+            if (check<string>(first) !== 6 || check<int32>(second) !== 8) throw new Error("slot");
+        }`;
+    const { files, code } = fileOf(source);
+    assert.equal(code.match(/^struct Slot\[/gm)?.length, 1);
+    assert.match(code, /ref slot_read = rebind\[Slot\[\w+, ImmOrigin\(origin_of\(slot\.here_origin\)\)/);
+    assert.equal(runOutput(files, "shared-slot"), "");
+});
+
+test("a constructor which changes a retained argument refuses a shared loan", () => {
+    const source =
+        counters +
+        `
+        function bump(value: mut<Count>): void { value.n += 1; }
+        class Outer {
+            first: mut<Count, first>;
+            other: mut<Count, other>;
+            constructor(first: mut<Count>, other: mut<Count>) {
+                bump(first);
+                this.first = first;
+                this.other = other;
+            }
+        }
+        export function main(): void {
+            let a = new Count(2);
+            let b = new Count(3);
+            const outer = new Outer(a, b);
+            if (outer.first.n !== 3 || outer.other.n !== 3) throw new Error("outer");
+        }`;
+    const { files, code } = fileOf(source);
+    assert.match(
+        code,
+        /def __init__\[(\w+): MutOrigin\]\(out self: Outer\[\1, Self.other_origin\], ref\[\1\] first: Count, ref\[Self.other_origin\] other: Count\)/,
+    );
+    assert.equal(runOutput(files, "constructor-write"), "");
+    const shared = files.map(file => ({
+        ...file,
+        text: file.text
+            .replace("Outer(a, b)", "Outer(lend(a)[], b)")
+            .replace(/^def main_entry/m, "from tsonic_runtime.place import lend\n\ndef main_entry"),
+    }));
+    assert.throws(
+        () => runOutput(shared, "constructor-write-refused"),
+        /mutable|no matching function in initialization/,
+    );
+});
+
+test("a constructor keeps the loan of a class argument out of its own two change positions", () => {
+    const source =
+        counters +
+        `
+        interface Question { closed(): boolean; }
+        class Query implements Question {
+            hit: mut<Count, hit>;
+            constructor(hit: mut<Count>) { this.hit = hit; }
+            closed(): boolean { return this.hit.n === 0; }
+        }
+        class Walk<Q extends Question> {
+            question: mut<Q, question>;
+            reports: mut<Count, reports>;
+            readonly closed: boolean;
+            constructor(question: mut<Q>, reports: mut<Count>) {
+                this.closed = question.closed();
+                this.question = question;
+                this.reports = reports;
+            }
+        }
+        export function main(): void {
+            let hit = new Count(0);
+            let question = new Query(hit);
+            let reports = new Count(7);
+            const walk = new Walk<Query>(question, reports);
+            if (!walk.closed || walk.question.hit.n !== 0 || walk.reports.n !== 7) throw new Error("walk");
+        }`;
+    const { files, code } = fileOf(source);
+    assert.match(
+        code,
+        /struct Walk\[Q: [^,]+, QuestionStorage: [^,]+, question_origin: Origin, reports_origin: Origin\]/,
+    );
+    assert.match(
+        code,
+        /def __init__\[(\w+): Origin\]\(out self: Walk\[Query\[\1\], Pointer\[Query\[\1\], Self.question_origin\], Self.question_origin, Self.reports_origin\], ref\[Self.question_origin\] question: Query\[\1\]/,
+    );
+    assert.equal(runOutput(files, "walk-question"), "");
+});

@@ -2,6 +2,7 @@
 from std.sys import exit
 from std.memory import ArcPointer
 from tsonic_runtime.end import Planned, Raised, ReadOf, copyany, end, lendany, raised
+from tsonic_runtime.place import Interior
 from tsonic_runtime.fault import Failure
 
 
@@ -94,9 +95,24 @@ def total(trace: Trace):
     trace[].clear()
 
 
+def cells(trace: Trace):
+    comptime assert conforms_to(Interior[UInt32], Deinitable)
+    end(Interior[UInt32](UInt32(9)))
+    end(Interior[File](File(trace, 7)))
+    Pair(Interior[File](File(trace, 8)), UInt32(0)).release()
+    try:
+        end[Failure](Interior[Link](Link(trace, -9)))
+        check(False, "the cell lost its failure")
+    except error:
+        check(error.text == "link -9", "the cell preserves the error")
+    check(trace[] == [7, 8, -9], "each cell transfers exactly one occupant")
+    trace[].clear()
+
+
 def main():
     var trace = Trace(List[Int]())
     total(trace)
+    cells(trace)
     try:
         Pair(Link(trace, -1), Pair(Link(trace, -2), Optional(Link(trace, 3)))).release[Failure]()
         check(False, "an end that fails")

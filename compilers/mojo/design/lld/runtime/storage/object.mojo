@@ -5,13 +5,13 @@ def objectof[T: AnyType, //, O: ImmOrigin](ref[O] place: T) -> Pointer[NoneType,
     ...
 
 
-def noobject() -> Pointer[NoneType, ImmStaticOrigin]:
+def noobject() -> Pointer[NoneType, ImmUntrackedOrigin]:
     """No receiver. The address is never read."""
     ...
 
 
-def newobject[T: Movable](var value: T) -> Pointer[NoneType, MutUntrackedOrigin]:
-    """The new allocation belongs to its descriptor until the consuming dispatch."""
+def newobject[T: Movable](var value: T) -> Pointer[NoneType, ImmUntrackedOrigin]:
+    """The new allocation belongs to its descriptor until the consuming dispatch. The descriptor alone gives no grant to write."""
     ...
 
 
@@ -27,4 +27,8 @@ def viewobject[T: AnyType, //, O: Origin](view: Span[T, O]) -> Pointer[NoneType,
 
 def knownview[O: Origin, //, T: AnyType](object: Pointer[NoneType, O], count: UInt32) -> Span[T, ImmOrigin(O)]:
     """Recover exactly that extent with the receiver origin."""
+    ...
+
+def takeobject[T: Movable](object: Pointer[NoneType, _]) -> T:
+    """The consuming adapter owns this exact concrete block. Take its occupant once and free the vacated block."""
     ...

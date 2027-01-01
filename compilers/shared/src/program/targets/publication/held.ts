@@ -94,6 +94,45 @@ export function fixed(code: Verified, points: PointUses, homes: Homes, ref: Expr
     );
 }
 
+// A place that stays the same while the loan of it lasts. The value in it may change through this loan only.
+function located(code: Verified, points: PointUses, homes: Homes, ref: ExpressionRef, site: OperationId): boolean {
+    const id = points.place(ref);
+    const place = id === null ? null : code.body.place(id);
+    const root = place === null ? null : place.root;
+    if (id === null || place === null || !is<Id<Slot>>(root)) {
+        return false;
+    }
+    const slot = code.body.slot(root);
+    const state = homes.state(root);
+    const through = place.steps.count !== 0 && is<TargetStep>(code.body.step(code.body.at(place.steps, 0)));
+    return (
+        (through ? !slot.content.owned() && state.sole : slot.content.owned()) &&
+        plainFields(code, id, through ? 1 : 0) &&
+        (is<InputSlot>(slot.role) || isLocal(slot)) &&
+        !state.partial &&
+        !state.conditional &&
+        homes.outline.within(homes.outline.scope(slot.scope), site)
+    );
+}
+
+// Whether the expression only lends its place.
+function lends(code: Verified, points: PointUses, ref: ExpressionRef, phases: uint32): boolean {
+    let found = false;
+    for (let i: uint32 = 0; i < phases; i += 1) {
+        const at = new Point(ref, i);
+        for (let j: uint32 = 0; j < points.count(at); j += 1) {
+            const id = points.operation(at, j);
+            if (code.reached(id)) {
+                if (!is<Borrow>(code.body.row(id).operation)) {
+                    return false;
+                }
+                found = true;
+            }
+        }
+    }
+    return found;
+}
+
 // Whether the expression has the same value and no effect at every point up to the use. Then the use may evaluate it.
 function steady(code: Verified, points: PointUses, homes: Homes, ref: ExpressionRef, site: OperationId): boolean {
     const tree = code.body.structure();
@@ -106,6 +145,12 @@ function steady(code: Verified, points: PointUses, homes: Homes, ref: Expression
             continue;
         }
         const read = is<Read | Projection<Child>>(row.kind);
+        if (read && lends(code, points, current, rowCount(row.site.phases))) {
+            if (!located(code, points, homes, current, site)) {
+                return false;
+            }
+            continue;
+        }
         if (
             read
                 ? !fixed(code, points, homes, current, site)

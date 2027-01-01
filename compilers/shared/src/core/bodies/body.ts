@@ -101,8 +101,19 @@ export class Branch implements ImplicitlyCopyable {
     }
 }
 
+export class TypeIdentity implements ImplicitlyCopyable {
+    readonly expression: uint32;
+    readonly subject: TypeId;
+
+    constructor(expression: uint32, subject: TypeId) {
+        this.expression = expression;
+        this.subject = subject;
+    }
+}
+
 export class TemplateTypes {
     readonly choices: List<Branch>;
+    identities: List<TypeIdentity>;
     calls: List<InstanceKey | RequirementKey | null>;
     readonly steps: IdList<TypeRow>;
     readonly owner: BodyStamp;
@@ -125,6 +136,7 @@ export class TemplateTypes {
         this.steps = move(steps);
         this.slots = move(slots);
         this.expressions = move(expressions);
+        this.identities = createList<TypeIdentity>();
         this.calls = createList<InstanceKey | RequirementKey | null>();
     }
 }

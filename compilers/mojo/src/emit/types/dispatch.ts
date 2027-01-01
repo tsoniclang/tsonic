@@ -1,3 +1,4 @@
+import { headerChanges, protocolChanges } from "../frame/origins.js";
 import { Id } from "@base/identity/id";
 import { IdList } from "@base/identity/list";
 import { Uint32Vector } from "@base/identity/uint32-vector";
@@ -51,7 +52,7 @@ import {
     keepsAddress,
     capturedArgument,
 } from "./environment.js";
-import { erasedSubject, receiverFields, readSubject } from "./receiver.js";
+import { receiverConstructors, receiverFields, readSubject } from "./receiver.js";
 import { loopInput, loopParameter } from "../frame/arguments.js";
 import {
     changesLoans,
@@ -492,7 +493,7 @@ function calling(link: mut<Link>, type: TypeId, name: string): Method {
         } else if (is<Id<ExternalKey>>(target)) {
             const count = dispatch.link.program.external(target).signature.inputs.count;
             dispatch.passes(inputs, count, false);
-            const value = foreignCall(dispatch.link, dispatch.loop, target, null, inputs, null);
+            const value = foreignCall(dispatch.link, dispatch.loop, target, inputs, null);
             dispatch.calls(row, !incoming && position + 1 === rowCount(rows), value, gives);
             continue;
         }
@@ -560,13 +561,13 @@ function requiring(link: mut<Link>, type: TypeId, position: uint32, signature: C
         giveLoop(dispatch, inputs, dispatch.link.layout.looped(dispatch.link.layout.bodies.instance(id)));
         const taken = first.content.owned();
         const concrete = delivery.concrete;
-        const count = dispatch.link.names.callables.receivers(type);
+        const count = dispatch.link.layout.views.receivers(type);
         const receiver =
             count === 0 ? received(dispatch, concrete, taken) : readSubject(dispatch.link, count, row.number, concrete);
         const method = dispatch.link.names.methods.name(id);
         let name: ExpressionId;
         if (method === null) {
-            inputs.append(count === 0 ? receiver : erasedSubject(dispatch.link, concrete, receiver));
+            inputs.append(receiver);
             const callee = dispatch.link.instance(id);
             name = reference(dispatch.link.tree, callee);
         } else {
@@ -713,7 +714,14 @@ function writeEdge(link: mut<Link>, type: TypeId, edge: Edge): void {
     const end = edge.owned ? new StructEnd(null, null, null) : null;
     const holds = holdsExecutor(link, type, edge.owned);
     const borrowed = holds && !edge.owned;
-    const form = new StructForm(borrowed || readsLoans(link, type), changesLoans(link, type), copyNever, end, trait);
+    const mutableLoans = changesLoans(link, type);
+    const form = new StructForm(
+        borrowed || readsLoans(link, type),
+        protocolChanges(link, mutableLoans),
+        copyNever,
+        end,
+        trait,
+    );
     let fields = new IdList<StructField>();
     link.inside = true;
     const value = valueType(link, type);
@@ -783,9 +791,12 @@ export function writeDispatch(link: mut<Link>, type: TypeId): void {
     const count = seen === null ? null : seen.requirements.count;
     const binding = link.struct(type);
     let fields = new IdList<StructField>();
-    const receivers = link.names.callables.receivers(type);
+    const receivers = link.layout.views.receivers(type);
     dispatchFields(link, type, fields, receivers, count === null);
     let methods = new IdList<Method>();
+    if (receivers > 1 && link.names.families.changes.separate(type)) {
+        receiverConstructors(link, type, fields, methods);
+    }
     if (count === null) {
         const method = calling(link, type, "call");
         methods.append(link.tree.methods.add(method));
@@ -817,7 +828,7 @@ export function writeDispatch(link: mut<Link>, type: TypeId): void {
             ? structForm(link, type, copyBits)
             : new StructForm(
                   readsLoans(link, type),
-                  changesLoans(link, type),
+                  headerChanges(link, type),
                   receivers > 1 ? copySilent : copyBits,
                   null,
                   null,

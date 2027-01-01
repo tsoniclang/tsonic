@@ -151,7 +151,7 @@ function oneField(link: mut<Link>, binding: Id<Binding>, name: string, field: Id
     fields.append(link.tree.fields.add(new StructField(name, field)));
     const all = link.tree.fields.run(fields);
     const methods = link.tree.methods.run(new IdList<Method>());
-    const form = new StructForm(false, false, copySilent, null, null);
+    const form = new StructForm(false, null, copySilent, null, null);
     link.item(new StructItem(binding, form, all, methods, null));
 }
 
@@ -175,7 +175,7 @@ export function deviceUnion(link: mut<Link>, type: TypeId): Id<Type> {
     methods.append(link.tree.methods.add(open));
     const all = link.tree.fields.run(fields);
     const functions = link.tree.methods.run(methods);
-    const form = new StructForm(false, false, copySilent, null, null);
+    const form = new StructForm(false, null, copySilent, null, null);
     link.item(new StructItem(binding, form, all, functions, null));
     return link.plain(binding);
 }

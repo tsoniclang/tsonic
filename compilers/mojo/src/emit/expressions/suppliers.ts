@@ -84,21 +84,12 @@ function optionalLoan(frame: Frame, supplier: Supplier): boolean {
 }
 
 // Mojo infers one origin from one input. It infers nothing from an arm or from `None`, and it joins no origins.
-function inferred(
-    reading: Reading,
-    frame: Frame,
-    call: Call<Use, Invocation>,
-    rows: List<Supplier>,
-    built: TypeId,
-): boolean {
+function inferred(reading: Reading, frame: Frame, call: Call<Use, Invocation>, rows: List<Supplier>): boolean {
     let reads: uint32 = 0;
     for (let i: uint32 = 0; i < rowCount(rows); i += 1) {
         const supplier = rowAt(rows, i);
         const given = deliveredType(reading, rowAt(call.inputs, supplier.input));
         if (optionalLoan(frame, supplier) && !given.same(supplier.type)) {
-            return false;
-        }
-        if (supplier.carried && frame.link.layout.erasesChanges(built)) {
             return false;
         }
         if (givesRead(frame, supplier)) {
@@ -166,7 +157,7 @@ export function suppliedObject(
         return null;
     }
     const rows = suppliersOf(frame.link, reading, call, signature);
-    if (inferred(reading, frame, call, rows, built)) {
+    if (inferred(reading, frame, call, rows)) {
         return null;
     }
     const origin = joinedReads(reading, frame, call, rows);

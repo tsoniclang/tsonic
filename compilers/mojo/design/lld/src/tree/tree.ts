@@ -80,13 +80,6 @@ export class Tree {
     viewOrigins(binding: Id<Binding>): uint32 {
         design();
     }
-    /** [lld] The struct gives its loans for change the erased origin. See Layout.erasesChanges. */
-    markErased(this: mut<Tree>, binding: Id<Binding>): void {
-        design();
-    }
-    erasesChanges(binding: Id<Binding>): boolean {
-        design();
-    }
     /** [lld] The declared type of a variable that Mojo does not convert other origins to. Every assignment converts its value to this type. */
     markExact(this: mut<Tree>, binding: Id<Binding>, type: Id<Type>): void {
         design();

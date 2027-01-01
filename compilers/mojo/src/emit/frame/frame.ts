@@ -1,3 +1,4 @@
+import { concat } from "../../platform/format.js";
 import type { InstanceKey } from "@core/storage/key";
 import { Run } from "../../tree/run.js";
 import type { Suggestion } from "@program/targets/selection/suggestions";
@@ -163,6 +164,7 @@ export class Frame {
     // Kind of parent (binding or expression), parent, field and home, innermost last.
     private unbuilt: Uint32Vector;
     private blockParts: Uint32Vector;
+    private reads: Uint32Vector;
     splits: Splits | null;
     // The records with fields that are there on some ways only.
     loose: Loose | null;
@@ -345,6 +347,31 @@ export class Frame {
     reserveChoice(this: mut<Frame>, value: owned<Statement>): void {
         this.prefix.append(this.link.tree.addStatement(move(value)));
     }
+    previousRead(binding: Id<Binding>): ExpressionId | null {
+        for (let i = this.reads.count(); i !== 0; i -= 3) {
+            if (this.reads.at(i - 1) !== this.starts.count()) {
+                break;
+            }
+            if (this.reads.at(i - 3) === binding.position) {
+                return new Id<Expression>(this.reads.at(i - 2));
+            }
+        }
+        return null;
+    }
+
+    nameRead(this: mut<Frame>, binding: Id<Binding> | null, value: ExpressionId): ExpressionId {
+        const word = binding === null ? "value" : this.link.tree.bindings.at(binding).suggestion;
+        const name = this.link.localName(concat(word, "Read"));
+        this.statement(new Inferred(name, value, true));
+        const view = reference(this.link.tree, name);
+        if (binding !== null) {
+            this.reads.append(binding.position);
+            this.reads.append(view.position);
+            this.reads.append(this.starts.count());
+        }
+        return view;
+    }
+
     temporary(this: mut<Frame>, value: ExpressionId, loan: boolean): ExpressionId {
         const row = this.link.tree.expressions.at(value);
         // `None` alone has no type that a name could keep. A value that leaves a temporary name can stay under it.
@@ -406,6 +433,7 @@ export class Frame {
         this.starts = new Uint32Vector(0xffff_ffff);
         this.unbuilt = new Uint32Vector(0xffff_ffff);
         this.blockParts = new Uint32Vector(0xffff_ffff);
+        this.reads = new Uint32Vector(0xffff_ffff);
         this.splits = null;
         this.loose = null;
         this.growing = null;
@@ -593,6 +621,10 @@ export class Frame {
         this.resumes.pop();
         const start = this.starts.pop();
         this.unbuilt.truncate(this.blockParts.pop());
+        while (this.reads.count() !== 0 && this.reads.at(this.reads.count() - 1) > this.starts.count()) {
+            const left = this.reads.count() - 3;
+            this.reads.truncate(left);
+        }
         let items = new IdList<Statement>();
         if (this.starts.count() === 0) {
             for (let i: uint32 = 0; i < this.prefix.count(); i += 1) {

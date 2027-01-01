@@ -37,9 +37,6 @@ export class Callables {
     delivery(id: DeliveryId): uint32 {
         design();
     }
-    receivers(type: TypeId): uint32 {
-        design();
-    }
 
     owns(id: DeliveryId): boolean {
         design();
