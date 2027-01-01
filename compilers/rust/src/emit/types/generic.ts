@@ -314,7 +314,10 @@ function argument(
             }
             throw new Error("Missing Rust block element");
         }
-        if ((kind.same(kindUnion) || kind.same(kindRecord) || kind.same(kindNominal)) && forms.layout.families.applied(id)) {
+        if (
+            (kind.same(kindUnion) || kind.same(kindRecord) || kind.same(kindNominal)) &&
+            forms.layout.families.applied(id)
+        ) {
             const actuals = typeArguments(tree, forms, scope, open, id);
             const value = application(tree, forms, id, actuals);
             return kind.same(kindUnion) && nullable(forms.program, id)
@@ -517,8 +520,12 @@ function constrains(forms: Forms, id: InstanceId, open: TypeId, closed: TypeId, 
         return value !== null && constrains(forms, id, payload, value, slot);
     }
     if (
-        !kind.same(kindList) && !kind.same(kindBlock) &&
-        !((kind.same(kindNominal) || kind.same(kindRecord) || kind.same(kindUnion)) && forms.layout.families.applied(closed))
+        !kind.same(kindList) &&
+        !kind.same(kindBlock) &&
+        !(
+            (kind.same(kindNominal) || kind.same(kindRecord) || kind.same(kindUnion)) &&
+            forms.layout.families.applied(closed)
+        )
     ) {
         return false;
     }

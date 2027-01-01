@@ -133,7 +133,10 @@ function supportedOpen(program: Program, source: Definitions, open: TypeId, clos
     if (kind.same(kindRecord)) {
         return corresponding(program, source, closed, open);
     }
-    if ((!kind.same(kindList) && !kind.same(kindNominal) && !kind.same(kindBlock)) || !kind.same(program.types.kind(closed))) {
+    if (
+        (!kind.same(kindList) && !kind.same(kindNominal) && !kind.same(kindBlock)) ||
+        !kind.same(program.types.kind(closed))
+    ) {
         return false;
     }
     const count = program.types.argumentCount(open);
@@ -158,8 +161,11 @@ function supported(program: Program, selection: Selection, source: Definitions, 
         for (let i: uint32 = 0; i < fields.count; i += 1) {
             const field = program.field(program.at(fields, i));
             const pattern = program.types.argument(record.pattern, i);
-            if (!supportedOpen(program, source, pattern, field.type) ||
-                (program.types.open(pattern) && (!field.content.owned() || selection.facts.contents.containsLoan(field.type)))) {
+            if (
+                !supportedOpen(program, source, pattern, field.type) ||
+                (program.types.open(pattern) &&
+                    (!field.content.owned() || selection.facts.contents.containsLoan(field.type)))
+            ) {
                 return false;
             }
         }
@@ -357,7 +363,10 @@ function routineRank(program: Program, ends: EndPlan, source: Definitions, id: I
     let least: uint32 = 2;
     const offset: uint32 = owner === null ? 0 : arity(program, source, owner);
     for (let i: uint32 = 0; i < offset + app.actuals.count; i += 1) {
-        const item = owner !== null && i < offset ? argument(program, source, owner, owner, i) : program.at(app.actuals, i - offset);
+        const item =
+            owner !== null && i < offset
+                ? argument(program, source, owner, owner, i)
+                : program.at(app.actuals, i - offset);
         const order = rank(program, ends, item);
         if (order < least) {
             least = order;
@@ -428,7 +437,8 @@ export class Families {
                 ends.stepGroup(type) !== null ||
                 ends.boxes.has(type) ||
                 (!program.types.kind(type).same(kindRecord) &&
-                    (program.implicit(type) !== program.implicit(first) || ends.bitwise(type) !== ends.bitwise(first))) ||
+                    (program.implicit(type) !== program.implicit(first) ||
+                        ends.bitwise(type) !== ends.bitwise(first))) ||
                 !(tagged(program, type)
                     ? supportedChoice(program, source, type, ends.boxes)
                     : supported(program, selection, source, type))

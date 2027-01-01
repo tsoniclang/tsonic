@@ -922,16 +922,25 @@ export function run(key: string, number: int32): boolean {
     return result && pairs.len() === 0;
 }`);
     assert.equal(diagnostic, null, JSON.stringify(diagnostic));
-    const code = project.files.filter(file => file.path.endsWith(".rs")).map(file => file.text).join("\n");
+    const code = project.files
+        .filter(file => file.path.endsWith(".rs"))
+        .map(file => file.text)
+        .join("\n");
     for (const name of ["Map", "Order", "Rows"]) {
         const definitions = [...code.matchAll(new RegExp("pub struct " + name + "\\w*[^\\n{]*", "g"))];
-        assert.deepEqual(definitions.map(match => match[0].trim()), [`pub struct ${name}<T, U>`]);
+        assert.deepEqual(
+            definitions.map(match => match[0].trim()),
+            [`pub struct ${name}<T, U>`],
+        );
     }
     assert.match(code, /data: Block<(?:\w+::)*Row<T, U>>/);
     assert.equal(code.match(/pub struct Row<T, U>/g)?.length, 1);
     assert.match(code, /pub struct Row<T, U> \{[^}]*key: T,[^}]*value: U,/);
-    runClient(project, `fn main() {
+    runClient(
+        project,
+        `fn main() {
         assert!(library::run("word", 42).unwrap());
         assert!(library::run("", -4).unwrap());
-    }`);
+    }`,
+    );
 });
