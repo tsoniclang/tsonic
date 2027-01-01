@@ -25,6 +25,12 @@ def within[Owner: AnyType, T: AnyType, O: ImmOrigin, P: ImmOrigin, //](
     return Pointer(to=place).unsafe_origin_cast[O]()
 
 
+@always_inline
+def withinmut[O: MutOrigin, T: AnyType, P: MutOrigin](ref[P] place: T) -> Pointer[T, O]:
+    """Only at return. Shared grants the stable projection of this exact mutable owner for O."""
+    return Pointer(to=place).unsafe_origin_cast[O]()
+
+
 def _makeconstant[T: Movable, make: def() thin -> T]() -> Optional[Pointer[NoneType, MutUntrackedOrigin]]:
     var owner = OwnedPointer[T](init_with=lambda (): make())
     return owner^.unsafe_take_allocation().unsafe_leak().unsafe_bitcast[NoneType]()

@@ -54,7 +54,7 @@ Use only a permitted origin conversion. A read view of a mutable span has read a
         def __init__(out self, ref[Self.origin_r] message: Message):
             self.message = Pointer(to=message)
 
-Mojo 1.3.0 gives an element of a list and the content of an optional an interior origin of its own and does not widen it to the origin of the owner. `within(owner, place)` of the runtime states this one step for a read. A change states it at the return. Its condition is the binding that shared proved, so use neither for anything that the binding does not name.
+Mojo 1.3.0 gives an element of a list and the content of an optional an interior origin of its own and does not widen it to the origin of the owner. `within(owner, place)` of the runtime states this one step for a read. At a change return use `withinmut[origin_of(rows)](rows[i])`. Only the projection is a runtime argument, so there is no other mutable access to its owner. Its condition is the binding that shared proved, so use neither for anything that the binding does not name.
 
 A caller repeats no origin that Mojo can infer: `var holder = Holder(rows[0])`, `ref message = table.row(key)[]`. A local that several branches fill names the origin of its owner, `Pointer[Message, ImmOrigin(origin_of(rows))]`.
 
@@ -482,8 +482,9 @@ typed representation. Do not exclude the source case.
 
 | Runtime module and lines | Lines | Owner and required form |
 | --- | ---: | --- |
-| `storage/place` 25, 131 | 2 | Only a routine return for the exact owner in the shared result binding and the present arm of `lendmaybe` may use `within`. Check the projection path against this owner, including a loan returned through the projection. Reject a mismatch before output. Keep the address stable for the entire origin, with no move, replacement or incompatible change through any enclosing object and no place behind a growable list across a change. Only the read origin changes. |
-| `storage/place` 30, 41, 43 | 5 | Only `_makeconstant` may transfer and retain its allocation for process lifetime. `constantplace` publishes one allocation of the static type under its unique key. `_keepconstant` never releases it. Only a read pointer with the static origin leaves the accessor. |
+| `storage/place` 25, 137 | 2 | Only a routine return for the exact owner in the shared result binding and the present arm of `lendmaybe` may use `within`. Check the projection path against this owner, including a loan returned through the projection. Reject a mismatch before output. Keep the address stable for the entire origin, with no move, replacement or incompatible change through any enclosing object and no place behind a growable list across a change. Only the read origin changes. |
+| `storage/place` 31 | 1 | Only the return writer may use `withinmut`, for a stable projection with both a mutable result and mutable access in the shared binding. Both origins require change access. Derive the origin argument from the same root of the path, never from a name. Enforce the stability conditions of `within` for the whole loan. |
+| `storage/place` 36, 47, 49 | 5 | Only `_makeconstant` may transfer and retain its allocation for process lifetime. `constantplace` publishes one allocation of the static type under its unique key. `_keepconstant` never releases it. Only a read pointer with the static origin leaves the accessor. |
 | `storage/place` 18, 34, 40 | 3 | Apply G1 and G2. Use a read or mutable reference with its actual origin. A shared Word or cell retains its identity. Only its specified machine operation can change it. No conversion from read to change. |
 | `storage/place` 116, 123, 130, 159, 166 | 5 | Move the actual selected type, take and replenish its typed occupant, consume every field. Do not reinterpret a different type, forget a live owner or use a cast to implement replacement. |
 | `storage/place` 193, 198, 203, 208, 213 | 5 | Apply the storage plan above at creation, entry, projection, installation, take and retirement. An empty home has no T to end. |

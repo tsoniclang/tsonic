@@ -13,6 +13,10 @@ def within[Owner: AnyType, T: AnyType, O: ImmOrigin, P: ImmOrigin, //](ref[O] ow
     """Only the selected interior place kept live and stable by owner may use O."""
     ...
 
+def withinmut[O: MutOrigin, T: AnyType, P: MutOrigin](ref[P] place: T) -> Pointer[T, O]:
+    """At a change return only, pass the origin of the exact root of this stable mutable projection."""
+    ...
+
 def constantplace[T: Movable, name: StaticString, make: def() thin -> T]() -> Pointer[T, ImmStaticOrigin]:
     """The published allocation keeps the same address throughout the process."""
     ...

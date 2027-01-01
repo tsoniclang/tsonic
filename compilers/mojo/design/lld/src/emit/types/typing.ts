@@ -121,6 +121,16 @@ export function unionInputs(link: mut<Link>, type: TypeId, source: TypeId | null
 export function declaredType(link: mut<Link>, source: TypeId | null, type: TypeId): Id<Type> {
     design();
 }
+export function boundContent(
+    link: mut<Link>,
+    source: TypeId | null,
+    type: TypeId,
+    content: PassingMode,
+    from: Id<Type> | null,
+): Id<Type> {
+    design();
+}
+
 export function declaredContent(link: mut<Link>, source: TypeId | null, type: TypeId, content: PassingMode): Id<Type> {
     design();
 }
