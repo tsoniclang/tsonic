@@ -338,7 +338,17 @@ function appliedUnions(program: Program, selected: Selected, families: Families,
     }
 }
 
+function selectorWord(program: Program, families: Families, i: uint32, style: boolean): string {
+    const item = rowAt(families.bounds.chosen, i);
+    return typeWord(concat(program.instance(item.target).name, "Operation"), style);
+}
+
 function reserveContracts(program: Program, families: Families, words: mut<RustNames>, style: boolean): void {
+    for (let i: uint32 = 0; i < rowCount(families.bounds.chosen); i += 1) {
+        if (rowAt(families.bounds.chosen, i).group === i) {
+            reserveType(words, "tsonic_types", selectorWord(program, families, i, style));
+        }
+    }
     for (let i: uint32 = 0; i < rowCount(families.bounds.witnesses); i += 1) {
         if (families.bounds.group(i) === i) {
             reserveType(words, "tsonic_types", contractWord(program, families, i, style));
@@ -353,6 +363,14 @@ function contractNames(
     words: mut<RustNames>,
     style: boolean,
 ): void {
+    for (let i: uint32 = 0; i < rowCount(families.bounds.chosen); i += 1) {
+        const group = rowAt(families.bounds.chosen, i).group;
+        const word: string =
+            group === i
+                ? words.claimType("tsonic_types", selectorWord(program, families, i, style))
+                : rowAt(names.selectors, group);
+        appendRow(names.selectors, word);
+    }
     for (let i: uint32 = 0; i < rowCount(families.bounds.witnesses); i += 1) {
         const first = families.bounds.group(i);
         if (first !== i) {

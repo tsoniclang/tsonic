@@ -35,6 +35,7 @@ import type { PairIndex } from "@base/identity/pair-index";
  * When the body uses no local end, an actual forwarded trait is still required.
  * Project each open read field into the scope of the current body. References keep the selected address and read storage which is already concrete keeps its own form.
  * Obtain each distinct end operation on a retained parameter from Bounds, including ordered native storage.
+ * Print a selected function as a bound on the substituted subject without interface arguments.
  */
 import { design } from "../../../design.js";
 import type { InstanceId } from "@core/storage/key";

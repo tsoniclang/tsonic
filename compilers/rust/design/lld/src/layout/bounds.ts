@@ -31,11 +31,12 @@
  * representative. Carry the actual operation through calls and use the same table for bounds and implementations.
  * A native end already provides Release. Native Drop writes it alongside Drop.
  * Ask for an adapter only when the selected operation is stronger.
+ * Use one Dependence for refinement and bounds. A shared chosen function requested by an open caller uses a static predicate on its actual argument. Intern implementations by declaration and native convention. Forward the subject through the same clause queue as an interface bound.
  */
 import { design } from "../../design.js";
 import type { InstanceId, RequirementKey } from "@core/storage/key";
 import type { Selection } from "@program/targets/publication/select";
-import type { ImplicitlyCopyable, mut, uint32 } from "@platform/core";
+import type { ImplicitlyCopyable, mut, uint32, borrow } from "@platform/core";
 import type { List } from "@platform/list";
 import type { Program } from "@program/rows/program";
 import type { EndPlan } from "./ends.js";
@@ -43,11 +44,6 @@ import type { Dependence } from "@program/targets/parameters/dependence";
 import type { TypeId } from "@types/rows/type-rows";
 import type { Definitions, Representatives } from "@program/targets/definitions";
 import type { PairIndex } from "@base/identity/pair-index";
-
-/** [lld] Mark a parameter where a chosen primitive operation or literal needs the exact representation of that argument. Forward marks through the declared substitutions, preserving unaffected parameters. */
-export function nativeNeeds(program: Program, selected: Selection, source: Definitions): Dependence {
-    design();
-}
 
 /** [lld] Refine one access convention only by the marked positions and selected actuals. */
 export function nativeConvention(
@@ -86,12 +82,30 @@ export class Witness implements ImplicitlyCopyable {
     }
 }
 
+/** [lld] Mark only the exact arguments needed by selected native operations. Forward marks through declared substitutions. */
+export class NativeRequirements {
+    readonly source: borrow<Definitions, source>;
+    readonly needs: Dependence;
+    constructor(program: Program, selected: Selection, source: Definitions) {
+        design();
+    }
+}
+
+export class SelectedFunction implements ImplicitlyCopyable {
+    readonly group: uint32;
+    readonly target: InstanceId;
+    readonly receiver: TypeId;
+    constructor(group: uint32, target: InstanceId, receiver: TypeId) {
+        design();
+    }
+}
+
 export class Bound implements ImplicitlyCopyable {
     readonly routine: InstanceId;
     readonly subject: Term;
-    readonly witness: uint32;
+    readonly witness: uint32 | SelectedFunction;
     readonly first: uint32;
-    constructor(routine: InstanceId, subject: Term, witness: uint32, first: uint32) {
+    constructor(routine: InstanceId, subject: Term, witness: uint32 | SelectedFunction, first: uint32) {
         design();
     }
 }
@@ -121,12 +135,24 @@ export class Variation {
 
 export class Bounds {
     readonly witnesses: List<Witness>;
+    readonly chosen: List<SelectedFunction>;
     readonly arguments: List<Term>;
     readonly clauses: List<Bound>;
-    constructor(program: Program, ends: EndPlan, source: Definitions, groups: Representatives, positions: Variation) {
+    constructor(
+        program: Program,
+        ends: EndPlan,
+        rules: NativeRequirements,
+        groups: Representatives,
+        positions: Variation,
+    ) {
         design();
     }
     /** [lld] Does this application supply an additional ordinary or fallible end to a retained operation? */
+    /** [lld] The selected operation on an open parameter, if any. */
+    choice(target: InstanceId): SelectedFunction | null {
+        design();
+    }
+
     suppliesEnd(type: TypeId, owner: TypeId, fails: boolean): boolean {
         design();
     }

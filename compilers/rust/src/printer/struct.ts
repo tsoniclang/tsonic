@@ -471,9 +471,10 @@ function method(out: mut<Writer>, tree: Tree, row: Trait, i: uint32, dispatch: b
         openCall(out, call.effect);
     }
     out.path(call.path);
-    out.text(row.end !== null && item.receiver === "owned" && !call.forwarded ? "(*self" : "(self");
+    const byValue = call.copyReads !== 0 || (row.end !== null && item.receiver === "owned" && !call.forwarded);
+    out.text(byValue ? "(*self" : "(self");
     for (let n: uint32 = 0; n < call.count; n += 1) {
-        out.text(", a");
+        out.text(n + 1 < call.copyReads ? ", *a" : ", a");
         out.text(decimal(n));
         const effect = call.effect;
         if (is<TaskStart>(effect) && effect.caller && n + 1 === call.count) {

@@ -17,6 +17,7 @@
  * The interface end uses the same tree and step declaration as a concrete queued end.
  * Print the struct declaration once. Print each typed end independently with its own receiver application and its own bounds.
  * Include the selected receiver arguments on the implementation of a thread promise.
+ * Dereference exactly the read arguments of a by-value selected function, excluding any trailing executor.
  */
 
 import { design } from "../../design.js";

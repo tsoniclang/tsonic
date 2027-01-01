@@ -1,7 +1,7 @@
 import { carrierWord } from "@types/rows/carrier";
 import { EndValue, EndRange, EndOffer } from "@program/targets/control/cleanup";
 import { classSubject, routineSubject } from "@program/targets/parameters/subject";
-import { Bounds, Variation, staticCall, nativeNeeds, nativeConvention } from "./bounds.js";
+import { Bounds, Variation, staticCall, NativeRequirements, nativeConvention } from "./bounds.js";
 import type { EndPlan } from "./ends.js";
 import { type FieldNames, fieldTaken } from "./class.js";
 import { concat, decimal } from "../platform/format.js";
@@ -497,13 +497,13 @@ function routineRank(program: Program, ends: EndPlan, source: Definitions, id: I
 function refine(
     program: Program,
     ends: EndPlan,
-    source: Definitions,
+    rules: NativeRequirements,
     layouts: Uint32Vector,
     ranks: Uint32Vector,
 ): Representatives {
+    const source: borrow<Definitions> = rules.source;
     const initial = routineCounts(source.groups, program.instances());
     let keys = new PairIndex();
-    const needs = nativeNeeds(program, ends.selection, source);
     let native = new PairIndex();
     let combined = new PairIndex();
     let bodies = zeros(program.instances());
@@ -512,7 +512,7 @@ function refine(
         const id = new Id<InstanceKey>(i);
         if (initial.at(source.groups.routine(id).position) > 1) {
             const key = convention(program, ends.selection, source, keys, id);
-            const required = nativeConvention(program, ends.selection, needs, native, id);
+            const required = nativeConvention(program, ends.selection, rules.needs, native, id);
             const next = combined.count() + 1;
             bodies.replace(i, combined.insert(key, required, next) ?? next);
             const order = routineRank(program, ends, source, id);
@@ -525,11 +525,12 @@ function refine(
 function representationGroups(
     program: Program,
     ends: EndPlan,
-    source: Definitions,
+    rules: NativeRequirements,
     types: IdList<TypeRow>,
     exposed: uint32,
 ): Representatives {
     const selection: borrow<Selection> = ends.selection;
+    const source: borrow<Definitions> = rules.source;
     let ranks = zeros(program.types.count());
     const initial = layoutCounts(source.groups, program.types.count(), types);
     let layouts = zeros(program.types.count());
@@ -567,7 +568,7 @@ function representationGroups(
             ranks.replace(type.position, order);
         }
     }
-    return refine(program, ends, source, layouts, ranks);
+    return refine(program, ends, rules, layouts, ranks);
 }
 
 function releaseOwners(program: Program, ends: EndPlan, groups: Representatives, types: IdList<TypeRow>): Uint32Vector {
@@ -704,7 +705,8 @@ export class Families {
     private readonly explicitFields: PairIndex;
 
     constructor(program: Program, ends: mut<EndPlan>, source: Definitions, types: IdList<TypeRow>, exposed: uint32) {
-        let groups = representationGroups(program, ends, source, types, exposed);
+        const rules = new NativeRequirements(program, ends.selection, source);
+        let groups = representationGroups(program, ends, rules, types, exposed);
         let positions = variation(program, ends, source, groups);
         let counts = layoutCounts(groups, program.types.count(), types);
         while (true) {
@@ -739,7 +741,7 @@ export class Families {
                 break;
             }
             ends.propagate();
-            groups = representationGroups(program, ends, source, types, exposed);
+            groups = representationGroups(program, ends, rules, types, exposed);
             positions = variation(program, ends, source, groups);
             counts = layoutCounts(groups, program.types.count(), types);
         }
@@ -750,7 +752,7 @@ export class Families {
         this.receivers = releaseOwners(program, ends, groups, types);
         this.layoutsBySlot = layoutVariation(program, ends, source, this.receivers, types);
         this.routines = routineCounts(groups, program.instances());
-        this.bounds = new Bounds(program, ends, source, groups, positions);
+        this.bounds = new Bounds(program, ends, rules, groups, positions);
         this.routinesBySlot = move(positions);
         this.ends = ends;
         this.groups = move(groups);

@@ -464,12 +464,14 @@ export class Arrow implements ImplicitlyCopyable {
 }
 
 export class TraitCall implements ImplicitlyCopyable {
+    copyReads: uint32;
     readonly path: string;
     readonly effect: boolean | TaskStart;
 
     readonly forwarded: boolean;
     readonly count: uint32;
     constructor(path: owned<string>, effect: boolean | TaskStart, forwarded: boolean, count: uint32) {
+        this.copyReads = 0;
         this.count = count;
         this.forwarded = forwarded;
         this.path = path;

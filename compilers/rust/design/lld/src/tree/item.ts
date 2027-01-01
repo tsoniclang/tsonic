@@ -15,6 +15,7 @@ import { type GateMode } from "./choices.js";
  * Step-only structures carry the concrete argument list used by their queue, independently of any generic end.
  * Excludes: Source semantics or an executable copy of shared instructions.
  * A consuming end retains its structural predicates on the implementation, separately from the declaration.
+ * A selected trait call records whether its read arguments must be copied through their references.
  */
 
 import type { Remap } from "./expression.js";
@@ -388,6 +389,7 @@ export class Arrow implements ImplicitlyCopyable {
 }
 
 export class TraitCall implements ImplicitlyCopyable {
+    copyReads: uint32;
     readonly path: string;
     readonly effect: boolean | TaskStart;
 

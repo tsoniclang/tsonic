@@ -1,7 +1,7 @@
 import type { Program } from "@program/rows/program";
 import { DirectField } from "../../tree/choices.js";
 import { Cleanup } from "@core/storage/layout";
-import type { Term } from "../../layout/bounds.js";
+import { SelectedFunction, type Term } from "../../layout/bounds.js";
 import type { Families } from "../../layout/definitions.js";
 import type { Layout } from "../../layout/layout.js";
 import { RustNames, typeWord } from "../../selection/names.js";
@@ -203,12 +203,17 @@ function termType(tree: mut<Tree>, forms: Forms, term: Term, loans: mut<Quantifi
 
 function predicateTrait(tree: mut<Tree>, forms: Forms, index: uint32, loans: mut<Quantifier>): Type {
     const bound = rowAt(forms.layout.families.bounds.clauses, index);
-    const witness = rowAt(forms.layout.families.bounds.witnesses, bound.witness);
+    const key = bound.witness;
+    if (is<SelectedFunction>(key)) {
+        const word = rowAt(forms.layout.structs.selectors, key.group);
+        return new Type(concat("crate::tsonic_types::", word), null, null, null);
+    }
+    const witness = rowAt(forms.layout.families.bounds.witnesses, key);
     const head = forms.program.types.at(witness.requirement.contract).shape;
     if (!is<InterfaceType>(head)) {
         throw new Error("Missing interface of Rust bound");
     }
-    const path = concat("crate::tsonic_types::", rowAt(forms.layout.structs.contracts, bound.witness));
+    const path = concat("crate::tsonic_types::", rowAt(forms.layout.structs.contracts, key));
     tree.usage.name(path);
     let trait = new Type(path, null, null, null);
     if (head.actuals.count !== 0) {

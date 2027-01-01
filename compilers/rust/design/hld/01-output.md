@@ -1004,7 +1004,7 @@ concrete method. Use that method with its actual receiver mode, inputs,
 result, failure convention and executor. Use one trait for a compatible
 set of members and one implementation for each selected witness. Generic
 callers substitute the full subject and trait arguments of each required bound, including applications such as `Union<T>`. Bind fresh loan names locally in each predicate.
-Omit only fixed or duplicate predicates. Call through the receiver bound.
+Omit only fixed or duplicate predicates. Call through the receiver bound. When shared identifies a free function selected by one type argument, use the same static bound for its open callers. The first read is the receiver. Each selected implementation forwards all reads to the concrete function with its own input convention.
 No dynamic interface value, heap allocation or new cleanup route is
 involved. Keep the original direct call when the receiver is fixed.
 Refine the group if the selected methods require different conventions,

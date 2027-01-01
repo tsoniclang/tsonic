@@ -35,6 +35,7 @@ import type { EndPlan } from "./ends.js";
  * Combine the selected access convention with the sequence of native arguments required by the body and its callees. A plain use of a number as storage does not select an arithmetic operation.
  * A record position with no explicit end over all applications of the layout is free
  * even if only one application selected this end. No body or predicate reads its type.
+ * Reuse the native requirements for every end refinement and for the final predicate table. A type-selected operation leaves its reader generic.
  */
 import { design } from "../../design.js";
 import type { IdList } from "@base/identity/list";

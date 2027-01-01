@@ -15,6 +15,7 @@ import type { Families } from "../layout/definitions.js";
  * Give disjoint concrete applications of a generic receiver distinct name scopes. Preserve the words reserved for its open methods.
  * Claim open member names including suffixes before claiming names on any concrete application.
  * Excludes: Rediscovering selection, reachability or effects.
+ * Reserve a trait name from the selected function in the shared type module. All its implementations use one claimed name.
  */
 
 import { design } from "../../design.js";
