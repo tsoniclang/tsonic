@@ -28,6 +28,8 @@
  * An empty or unknown set contributes no decision to the group.
  * Before using an attested native operation compare its selected executor demand with that of the
  * representative. Use the same answer at a call decision and when writing the native bridge.
+ * Partition every attested operation by selected executor demand. Use one representative
+ * within each partition, including the applications whose demand differs from the first.
  */
 import { design } from "../../design.js";
 import type { Result, Storage, SelectedBody } from "./control/bodies.js";
@@ -107,7 +109,7 @@ class DefinitionScope {
     readonly program: borrow<Program, program>;
     readonly selected: borrow<Selection, selected>;
     readonly sources: Uint32Vector;
-    readonly links: ExternalForms | null;
+    readonly links: PairIndex;
     constructor(program: Program, selected: Selection, links: owned<ExternalForms | null>) {
         design();
     }

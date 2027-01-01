@@ -412,6 +412,22 @@ export function changeMode(): PassingMode {
     return mutablePassing;
 }
 
+export function externalHeads(assembly: Assembly, selected: Selection): List<uint32> {
+    let pairs = new PairIndex();
+    for (let i: uint32 = 0; i < assembly.program.externals(); i += 1) {
+        pairs.insert(i, 0, 0);
+    }
+    const definitions = new Definitions(assembly.program, selected, new ExternalForms(assembly.program, pairs));
+    let heads = createList<uint32>();
+    for (let i: uint32 = 0; i < assembly.program.externals(); i += 1) {
+        const head = definitions.external(new Id<ExternalKey>(i));
+        if (head !== null) {
+            appendRow(heads, head.position);
+        }
+    }
+    return move(heads);
+}
+
 export function sharedExternal(assembly: Assembly): boolean {
     let pairs = new PairIndex();
     pairs.insert(0, 0, 0);

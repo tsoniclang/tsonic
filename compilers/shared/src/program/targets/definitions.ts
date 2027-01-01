@@ -191,28 +191,42 @@ export class ExternalForms {
     }
 }
 
+// A native form can have both calling conventions. Choose one representative
+// for each, irrespective of which application the target encountered first.
+function selectedLinks(program: Program, selected: Selection, links: ExternalForms | null): PairIndex {
+    let result = new PairIndex();
+    if (links === null) {
+        return move(result);
+    }
+    let heads = new PairIndex();
+    for (let i: uint32 = 0; i < program.externals(); i += 1) {
+        const id = new Id<ExternalKey>(i);
+        const first = links.representative(id);
+        if (first !== null) {
+            const mode: uint32 = selected.facts.needsExecutorExternal(id) ? 1 : 0;
+            const prior = heads.insert(first.position, mode, i);
+            result.insert(i, 0, prior ?? i);
+        }
+    }
+    return move(result);
+}
+
 class DefinitionScope {
     readonly program: borrow<Program, program>;
     readonly selected: borrow<Selection, selected>;
     readonly sources: Uint32Vector;
-    readonly links: ExternalForms | null;
+    readonly links: PairIndex;
 
     constructor(program: Program, selected: Selection, links: owned<ExternalForms | null>) {
         this.program = program;
         this.selected = selected;
         this.sources = families(program, selected);
-        this.links = move(links);
+        this.links = selectedLinks(program, selected, links);
     }
 
     external(id: ExternalId): ExternalId | null {
-        const links: borrow<ExternalForms | null> = this.links;
-        const first = links === null ? null : links.representative(id);
-        if (first === null || first.same(id)) {
-            return first;
-        }
-        return this.selected.facts.needsExecutorExternal(id) === this.selected.facts.needsExecutorExternal(first)
-            ? first
-            : null;
+        const first = this.links.lookup(id.position, 0);
+        return first === null ? null : new Id<ExternalKey>(first);
     }
 
     argument(subject: Subject, parameter: TypeId): TypeId | null {

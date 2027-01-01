@@ -76,10 +76,23 @@ export function externalModes(api) {
         import { attr, native } from "lang:attributes";
         attr(native({ fails: false, reenters: false, thread: "program", requires: "nothing" }));
         declare function mark<T>(): int32;
-        export function run(): int32 { return mark<int32>() + mark<boolean>(); }
+        export function run(): int32 { return mark<int32>() + mark<boolean>() + mark<string>(); }
     `;
     const assembly = checked(api, { library: true, source });
     assert.equal(api.sharedExternal(assembly), true);
+    const selected = api.textSelection(assembly, "run");
+    const { nodes, marks } = selected.facts.executor;
+    assert.deepEqual(api.externalHeads(assembly, selected), [0, 0, 0]);
+    // Give the second and third application the same different calling convention.
+    for (const modes of [
+        [0, 1, 1],
+        [1, 0, 0],
+    ]) {
+        for (const [index, mode] of modes.entries()) {
+            marks.rows[nodes.types + index] = mode;
+        }
+        assert.deepEqual(api.externalHeads(assembly, selected), [0, 1, 1]);
+    }
     // Keep the declaration, linkage and effect evidence identical. Damage
     // only the second application's return mode in this private assembly.
     const second = api.selectedExternal(assembly, 1);
