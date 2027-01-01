@@ -1,12 +1,14 @@
 # Shared 26. Slot keys are supplied by the checked caller. They are local
 # to the process, actual thread or particular executor selected at reserve.
+from std.collections.string.string_span import _get_kgen_string
 from std.ffi import _Global
 from std.memory import ArcPointer
 from std.memory.alloc import unsafe_alloc
 from std.os import abort
+from std.sys import align_of
 from tsonic_runtime.block import Block
 from tsonic_runtime.fault import Failure
-from tsonic_runtime.inbox import Lock, Raw
+from tsonic_runtime.inbox import Raw
 from tsonic_runtime.pool import publishthread, threadstate, retirethread
 from .allocation import Allocation
 from .threads import _LockState
@@ -101,19 +103,32 @@ struct _Shared[H: Movable, T: Movable](Movable, Defaultable):
 
 
 struct _SharedSlots(Movable):
-    var lock: Lock
-    var slots: _Registry
+    var lock: _LockState
+    var slots: Optional[Pointer[_Registry, MutUntrackedOrigin]]
 
     def __init__(out self):
-        self.lock = Lock()
-        self.slots = _Registry()
+        self.lock = _LockState()
+        self.slots = None
 
 
-def _process() -> Pointer[_SharedSlots, MutUntrackedOrigin]:
-    # Permanent process roots outlive the driver and every detached reader.
-    var table = unsafe_alloc[_SharedSlots](1)
-    table.unsafe_write(_SharedSlots())
-    return table.unsafe_origin_cast[MutUntrackedOrigin]()
+def _process() -> _SharedSlots:
+    # Several factories may run. Only the published gate guards the cell.
+    return _SharedSlots()
+
+
+def _process_storage() -> Pointer[_Registry, MutUntrackedOrigin]:
+    # Mojo destroys _Global before process exit. Detached readers can still
+    # hold slots. The first lookup under the gate writes this cell once.
+    comptime Root = Pointer[_Registry, MutUntrackedOrigin]
+    var cell = __mlir_op.`pop.global_alloc`[
+        name=_get_kgen_string["tsonic.platform.process.table"](),
+        count=Int(1).__mlir_index__(),
+        _type=Root._mlir_kgen_pointer_type,
+        alignment=align_of[_Registry]().__mlir_index__(),
+    ]()
+    var table = Root(kgen_pointer=cell)
+    table.unsafe_write(_Registry())
+    return table
 
 
 comptime _Process = _Global["tsonic.platform.process.slots", _process]
@@ -153,11 +168,15 @@ def reserve_process[S: AnyType, //, H: Movable, T: Movable](
 ) raises Failure -> ProcessReservation[H, T]:
     var table: Pointer[_SharedSlots, MutUntrackedOrigin]
     try:
-        table = _Process.get_or_create_ptr()[]
+        table = _Process.get_or_create_ptr()
     except error:
         raise Failure(String(error), "")
-    table[].lock.enter()
-    var slot = table[].slots.reserve[_Shared[H, T]](key)
+    if not table[].lock.enter():
+        raise Failure("Recursive process registry access", "")
+    if not table[].slots:
+        table[].slots = _process_storage()
+    var slots = table[].slots.value()
+    var slot = slots[].reserve[_Shared[H, T]](key)
     table[].lock.leave()
     return ProcessReservation[H, T](slot)
 
