@@ -136,7 +136,7 @@ def lendmaybe[T: Movable, //, O: ImmOrigin](ref[O] place: Optional[T]) -> Option
     """The loan of `T | null`: of what is inside, or `None`."""
     if place is None:
         return None
-    return within(place, place.value())
+    return within[O](place.value())
 
 
 @always_inline

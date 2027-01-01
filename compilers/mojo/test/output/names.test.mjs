@@ -368,7 +368,7 @@ test("generic text loans keep the element address and a self-reading call finish
     assert.match(code, /def first_message\(rows: List\[Message\]\).* -> Pointer\[Message, origin_of\(rows\)\]/);
     assert.match(code, /def first_string\(rows: List\[String\]\).* -> StringSpan\[origin_of\(rows\)\]/);
     assert.match(code, /return within\[origin_of\(rows\)\]\(rows\[/);
-    assert.match(code, /return withintext\[origin_of\(rows\)\]\(rows\[/);
+    assert.match(code, /return withintext\[origin_of\(rows\)\]\(StringSpan\(rows\[/);
     assert.equal(runOutput(files, "generic-text-loan"), "");
 });
 

@@ -244,7 +244,7 @@ test("a second caller or direct runtime name cannot escape the interior loan inv
     assert.ok(!interiorHelper("runtimeLendmut"));
 });
 
-test("only the checked return writer can request the interior loan helper", async () => {
+test("only the one writer of named origins can request the interior loan helpers", async () => {
     const uses = [];
     for (const path of (await filesOf("src")).filter(file => file.endsWith(".ts")).sort()) {
         for (const line of (await readFile(path, "utf8")).split("\n")) {
@@ -255,12 +255,14 @@ test("only the checked return writer can request the interior loan helper", asyn
     }
     assert.deepEqual(uses, [
         [
-            "src/emit/frame/returning.ts",
+            "src/emit/expressions/origins.ts",
             'import { runtimeWithin, runtimeWithinmut, runtimeWithintext } from "../../runtime/catalog.js";',
         ],
-        ["src/emit/frame/returning.ts", "return applied(frame.link, runtimeWithinmut, origin, given);"],
-        ["src/emit/frame/returning.ts", "const text = runtimeCall2(frame.link, runtimeWithintext, home, given);"],
-        ["src/emit/frame/returning.ts", "return runtimeCall2(frame.link, runtimeWithin, home, given);"],
+        ["src/emit/expressions/origins.ts", "const text = applied(link, runtimeWithintext, origin, span);"],
+        [
+            "src/emit/expressions/origins.ts",
+            "return applied(link, held.same(heldChange) ? runtimeWithinmut : runtimeWithin, origin, value);",
+        ],
         ["src/runtime/catalog.ts", 'export const runtimeWithinmut = new RuntimeName(placeFile, "withinmut", false);'],
         ["src/runtime/catalog.ts", 'export const runtimeWithintext = new RuntimeName(placeFile, "withintext", false);'],
         ["src/runtime/catalog.ts", 'export const runtimeWithin = new RuntimeName(placeFile, "within", false);'],
@@ -277,16 +279,16 @@ test("only the present optional can widen a read in the native runtime", async (
         }
     }
     assert.deepEqual(uses, [
-        ["runtime/storage/place.mojo", "def within[Owner: AnyType, T: AnyType, O: ImmOrigin, P: ImmOrigin, //]("],
+        [
+            "runtime/storage/place.mojo",
+            "def within[O: ImmOrigin, T: AnyType, P: ImmOrigin](ref[P] place: T) -> Pointer[T, O]:",
+        ],
         [
             "runtime/storage/place.mojo",
             "def withinmut[O: MutOrigin, T: AnyType, P: MutOrigin](ref[P] place: T) -> Pointer[T, O]:",
         ],
-        [
-            "runtime/storage/place.mojo",
-            "def withintext[Owner: AnyType, O: ImmOrigin, //](ref[O] owner: Owner, text: StringSpan) -> StringSpan[O]:",
-        ],
-        ["runtime/storage/place.mojo", "return within(place, place.value())"],
+        ["runtime/storage/place.mojo", "def withintext[O: ImmOrigin](text: StringSpan) -> StringSpan[O]:"],
+        ["runtime/storage/place.mojo", "return within[O](place.value())"],
     ]);
 });
 
@@ -307,6 +309,9 @@ test("lowering §22.1 and §22.1.2 reserve untracked origins for raw pointers", 
         [runtime, 'import { intrinsicInt, intrinsicUntracked } from "../../tree/intrinsic.js";'],
         [runtime, "origins.append(link.plain(intrinsicUntracked));"],
         [typing, "intrinsicUntracked,"],
+        [typing, "intrinsicUntrackedRead,"],
+        // The object of a function value is a block of its own. Its release is written.
+        [typing, "const from = link.plain(intrinsicUntrackedRead);"],
         [typing, "const from = link.plain(intrinsicUntracked);"],
         // The type of a raw pointer in the signature that a native function has to have.
         [
@@ -314,7 +319,9 @@ test("lowering §22.1 and §22.1.2 reserve untracked origins for raw pointers", 
             'return element === "" ? "" : around("Pointer", concat(element, ", MutUntrackedOrigin"));',
         ],
         [names, 'export const intrinsicUntracked = new Intrinsic("MutUntrackedOrigin");'],
+        [names, 'export const intrinsicUntrackedRead = new Intrinsic("ImmUntrackedOrigin");'],
         [names, 'name === "MutUntrackedOrigin" ||'],
+        [names, 'name === "ImmUntrackedOrigin" ||'],
     ]);
     assert.match(
         await readFile(runtime, "utf8"),

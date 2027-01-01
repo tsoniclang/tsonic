@@ -251,21 +251,27 @@ export function grant(link: mut<Link>, origin: Id<Type>, value: ExpressionId, he
     return applied(link, held.same(heldChange) ? runtimeWithinmut : runtimeWithin, origin, value);
 }
 
+// The loan that all branches give.
+export class JoinedLoan implements ImplicitlyCopyable {
+    readonly type: TypeId;
+    readonly mode: PassingMode;
+    readonly origin: Id<Type>;
+
+    constructor(type: TypeId, mode: PassingMode, origin: Id<Type>) {
+        this.type = type;
+        this.mode = mode;
+        this.origin = origin;
+    }
+}
+
 // The loan of one branch. Mojo makes the optional from its arm or from `None` by itself.
-export function granted(
-    link: mut<Link>,
-    origin: Id<Type>,
-    type: TypeId,
-    source: TypeId,
-    mode: PassingMode,
-    value: ExpressionId,
-): ExpressionId {
+export function granted(link: mut<Link>, joined: JoinedLoan, source: TypeId, value: ExpressionId): ExpressionId {
     if (absence(link.program, source)) {
         return link.tree.addExpression(absent);
     }
-    const arm = armOf(link, type, source);
-    const held = heldAs(link, arm === null ? type : arm, mode);
-    return grant(link, origin, value, held);
+    const arm = armOf(link, joined.type, source);
+    const held = heldAs(link, arm === null ? joined.type : arm, joined.mode);
+    return grant(link, joined.origin, value, held);
 }
 
 // The origins of everything that an arrow captures as a loan.

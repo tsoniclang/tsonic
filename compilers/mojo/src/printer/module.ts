@@ -215,7 +215,7 @@ function declare(code: mut<Code>, tree: Tree): void {
         for (let position: uint32 = 0; position < count; position += 1) {
             const item = tree.items.row(position);
             if (is<Import>(item) && tree.bindings.at(item.binding).fixed === (pass === 0)) {
-                code.text.names.imported(item.binding, tree, item.module);
+                code.text.names.imported(item, tree);
             }
         }
     }

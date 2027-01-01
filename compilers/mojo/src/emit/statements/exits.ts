@@ -266,10 +266,10 @@ function protectedBody(
 
 // A variable for the result of a call, and the value that it gets.
 class CallStorage {
-    readonly form: Id<Type>;
+    readonly form: Id<Type> | null;
     readonly value: ExpressionId | null;
 
-    constructor(form: Id<Type>, value: ExpressionId | null) {
+    constructor(form: Id<Type> | null, value: ExpressionId | null) {
         this.form = form;
         this.value = value;
     }
@@ -294,9 +294,12 @@ function callStorage(
     reading: Reading,
     frame: mut<Frame>,
     call: Call<Use, Invocation>,
-    given: GivenResult,
+    given: GivenResult | null,
     value: ExpressionId | null,
 ): CallStorage {
+    if (given === null) {
+        return new CallStorage(null, value);
+    }
     const form = given.whole ? resultPointer(frame.link, given.type) : contentType(frame.link, given.type, given.mode);
     const origin = value === null ? null : calledOrigin(reading, frame, call, given.mode, given.held);
     if (origin === null || value === null) {
@@ -333,7 +336,7 @@ export function callResult(
     const held = whole ? heldRead : heldAs(frame.link, type, mode);
     const kind = frame.link.program.types.kind(type);
     const returns = !kind.same(kindVoid) && !kind.same(kindNever);
-    const arrives = new GivenResult(type, mode, held, whole);
+    const arrives = returns ? new GivenResult(type, mode, held, whole) : null;
     // The author of a native function chooses its Mojo result, so only our own functions give `Never`.
     const stops = kind.same(kindNever) && !is<Id<ExternalKey>>(target);
     const event = eventAt(reading.body, point);
@@ -362,18 +365,17 @@ export function callResult(
         (grouped(reading, frame, event) || !passThrough(reading, frame, failure.transfer)) &&
         (block !== null || result !== null)
     ) {
-        let actual = result;
-        if (returns) {
+        const storage = callStorage(reading, frame, call, arrives, block === null ? result : null);
+        const form = storage.form;
+        if (form === null) {
+            result = null;
+        } else {
             const name = frame.link.tree.bindings.add(temporary("result", 1));
-            const storage = callStorage(reading, frame, call, arrives, block === null ? actual : null);
-            actual = storage.value;
-            frame.statement(new Variable(name, storage.form, null));
+            frame.statement(new Variable(name, form, null));
             result = reference(frame.link.tree, name);
             named = true;
-        } else {
-            result = null;
         }
-        const nativeCall = protectedBody(frame, block, actual, result, stops);
+        const nativeCall = protectedBody(frame, block, storage.value, result, stops);
         const handler = failureHandler(reading, frame, event, failure.transfer, native);
         frame.statement(new Protect(nativeCall, handler, null));
     } else {
@@ -389,21 +391,13 @@ export function callResult(
         if (block !== null) {
             frame.include(block);
         } else if (result !== null && provedCall(reading, frame, call, failure)) {
-            if (returns) {
-                const storage = callStorage(reading, frame, call, arrives, result);
-                result = unraised(frame, storage.form, storage.value ?? result);
-            } else {
-                result = unraised(frame, null, result);
-            }
+            const storage = callStorage(reading, frame, call, arrives, result);
+            result = unraised(frame, storage.form, storage.value ?? result);
             named = returns;
         } else if (native !== null && value !== null) {
             const answer = result ?? value;
-            if (returns) {
-                const storage = callStorage(reading, frame, call, arrives, answer);
-                result = translated(frame, storage.form, storage.value ?? answer, native);
-            } else {
-                result = translated(frame, null, answer, native);
-            }
+            const storage = callStorage(reading, frame, call, arrives, answer);
+            result = translated(frame, storage.form, storage.value ?? answer, native);
             named = returns;
         } else if (!returns && value !== null) {
             frame.statement(callStatement(value, stops));

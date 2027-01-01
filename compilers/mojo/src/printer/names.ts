@@ -9,6 +9,7 @@ import { Uint32Vector, zeros } from "@base/identity/uint32-vector";
 import { Error, type mut, type uint32 } from "@platform/core";
 import { numberedName } from "@base/text/digits";
 import type { Binding } from "../tree/binding.js";
+import type { Import } from "../tree/item.js";
 import { intrinsicName } from "../tree/intrinsic.js";
 import { plain } from "./words.js";
 import type { Rows } from "../tree/rows.js";
@@ -175,8 +176,17 @@ export class Names {
         }
     }
 
-    imported(this: mut<Names>, id: Id<Binding>, tree: Tree, module: string): void {
+    // The name that the author gave to the import. If it is taken, the own name of the definition
+    // tells two forms of one generic declaration apart. Otherwise take words of the module path.
+    imported(this: mut<Names>, item: Import, tree: Tree): void {
+        const module = item.module;
+        const id = item.binding;
         let stem = stemOf(tree.bindings.at(id));
+        const wanted = this.word(stem);
+        const own = this.word(item.name);
+        if (this.taken.at(wanted) !== 0 && this.taken.at(own) === 0) {
+            stem = item.name;
+        }
         let end = unitLength(module);
         while (end > 0) {
             const key = this.word(stem);

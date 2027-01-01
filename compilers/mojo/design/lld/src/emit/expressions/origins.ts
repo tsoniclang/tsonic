@@ -68,14 +68,18 @@ export function grant(link: mut<Link>, origin: Id<Type>, value: ExpressionId, he
     design();
 }
 
+/** [lld] The loan that all branches give: its type, its mode and the joined origin. */
+export class JoinedLoan implements ImplicitlyCopyable {
+    readonly type: TypeId;
+    readonly mode: PassingMode;
+    readonly origin: Id<Type>;
+
+    constructor(type: TypeId, mode: PassingMode, origin: Id<Type>) {
+        design();
+    }
+}
+
 /** [lld] The loan of one branch. An optional result takes its arm or None, and Mojo makes the optional. */
-export function granted(
-    link: mut<Link>,
-    origin: Id<Type>,
-    type: TypeId,
-    source: TypeId,
-    mode: PassingMode,
-    value: ExpressionId,
-): ExpressionId {
+export function granted(link: mut<Link>, joined: JoinedLoan, source: TypeId, value: ExpressionId): ExpressionId {
     design();
 }

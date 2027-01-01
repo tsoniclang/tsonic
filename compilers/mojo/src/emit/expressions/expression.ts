@@ -1,3 +1,4 @@
+import { Type } from "../../tree/type.js";
 import { UnionBase, armPlace } from "../values/unions.js";
 import type { BindingRef } from "@core/bodies/structure";
 import { Id } from "@base/identity/id";
@@ -81,7 +82,7 @@ import {
     growsList,
 } from "./growth.js";
 import { choice, completePresent, inlineResult, simpleArm } from "./joins.js";
-import { capturedOrigins, granted, Owners } from "./origins.js";
+import { capturedOrigins, granted, Owners, JoinedLoan } from "./origins.js";
 import { Join, afterEmpty, endOther, joinAccess, joinPlace, joined, movedArm, pauses } from "./joins.js";
 import {
     earlier,
@@ -503,6 +504,19 @@ function writeShortCircuit(
     return result;
 }
 
+function coalescedOwners(
+    reading: Reading,
+    frame: mut<Frame>,
+    node: Coalesce<Use>,
+    target: TypeId,
+    left: TypeId,
+): Id<Type> | null {
+    let suppliers = new Owners(node.fallback.mode);
+    suppliers.branch(reading, frame, node.left, target, left);
+    suppliers.branch(reading, frame, node.fallback, target, deliveredType(reading, node.fallback));
+    return suppliers.origin(frame.link);
+}
+
 function writeCoalesce(
     reading: Reading,
     frame: mut<Frame>,
@@ -568,10 +582,7 @@ function writeCoalesce(
     const present = presentTest(frame.link, type, value, readLeft);
     reserveBackings(reading, frame, use);
     const delivered = payload !== null && needsPayload ? payload : target;
-    let suppliers = new Owners(node.fallback.mode);
-    suppliers.branch(reading, frame, node.left, target, delivered);
-    suppliers.branch(reading, frame, node.fallback, target, deliveredType(reading, node.fallback));
-    const owners = suppliers.origin(frame.link);
+    const owners = coalescedOwners(reading, frame, node, target, delivered);
     const result = joinPlace(reading, frame, id, node.fallback.mode, owners);
     const mode = heldAs(frame.link, target, node.fallback.mode);
     const waits = pauses(frame, id);
@@ -595,7 +606,7 @@ function writeCoalesce(
             ? returned(reading, frame, node.left, inner, mode)
             : owners === null
               ? holding(frame.link, inner, mode)
-              : granted(frame.link, owners, target, delivered, node.fallback.mode, inner);
+              : granted(frame.link, new JoinedLoan(target, node.fallback.mode, owners), delivered, inner);
         join.give(frame, selected);
     }
     if (node.installs.yes !== null) {

@@ -18,7 +18,7 @@ import { returned, returnedArm, returning } from "../frame/returning.js";
 import { boundContent, contentType, runtime1 } from "../types/typing.js";
 import { typedInput } from "../values/union.js";
 import { deliveredType, readInput } from "./places.js";
-import { granted } from "./origins.js";
+import { granted, JoinedLoan } from "./origins.js";
 import type { Type } from "../../tree/type.js";
 import type { Id } from "@base/identity/id";
 import { ArmValue, Cast, Read } from "@core/bodies/expressions";
@@ -134,7 +134,7 @@ export function joined(reading: Reading, frame: mut<Frame>, join: Join, use: Use
     }
     const owners = join.owners;
     if (owners !== null && !returning(frame, join.expression)) {
-        const value = granted(frame.link, owners, result, source, join.access, operand);
+        const value = granted(frame.link, new JoinedLoan(result, join.access, owners), source, operand);
         join.give(frame, value);
         return;
     }
