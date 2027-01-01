@@ -1,3 +1,4 @@
+import { routineSubject } from "@program/targets/parameters/subject";
 import { variableLoan } from "./parameters.js";
 import { Id } from "@base/identity/id";
 import type { BindingRef } from "@core/bodies/structure";
@@ -135,11 +136,21 @@ function returnsInput(link: Link, body: SelectedBody, id: BindingRef): boolean {
     return false;
 }
 
-// Whether the input shows a value of a parameter of this function: key: ReadOf[K, o].
+// Whether the input shows a value of a parameter of this function: key: ReadOf[K, o]. An input with a requirement that no loan
+// outlives is the object itself: rule: R.
 export function parameterInput(link: Link, body: SelectedBody, id: BindingRef): boolean {
     const row = body.binding(id);
     const key = body.id;
-    return row.mode.read() && !link.inDevice() && is<Id<InstanceKey>>(key) && variableLoan(link, key, row.declared);
+    const declared = row.declared;
+    if (!row.mode.read() || link.inDevice() || !is<Id<InstanceKey>>(key) || declared === null) {
+        return false;
+    }
+    if (!variableLoan(link, key, declared)) {
+        return false;
+    }
+    const position = routineSubject(link.program, link.layout.selected, key).position(link.program, declared);
+    const first = link.names.families.groups.routine(key);
+    return position === null || row.storage.escapes || !link.names.families.contracts.bounded(first, position);
 }
 
 // The writer of an input and each of its callers ask here for the form of a text.

@@ -1,4 +1,4 @@
-import { routineSubject } from "../layout/subject.js";
+import { routineSubject } from "@program/targets/parameters/subject";
 import { loanForm, loanValue } from "../layout/loan.js";
 import type { OutputOrder } from "./exports.js";
 import type { Families } from "../layout/definitions.js";
@@ -217,7 +217,7 @@ export class Methods {
             const id = new Id<InstanceKey>(i);
             const owner = candidates.owner(id);
             const type = owner === null ? null : families.groups.layout(owner);
-            const independent = !routineSubject(program, layout, id).plain(program) && families.routine(id);
+            const independent = !routineSubject(program, layout.selected, id).plain(program) && families.routine(id);
             this.firsts.append(families.groups.routine(id));
             if (
                 owner === null ||

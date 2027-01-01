@@ -24,6 +24,8 @@ import type { Reading } from "../frame/source.js";
 import { movedOut, onward } from "../slots/moved.js";
 import { leaveParts, ownedParts } from "../slots/parts.js";
 import { fieldInput } from "../values/packed.js";
+import { grant } from "./origins.js";
+import { intrinsicRead } from "../../tree/intrinsic.js";
 import { typedInput } from "../values/union.js";
 import { fieldAt } from "../../layout/class.js";
 import { runtimeAppendarray, runtimeAppendlist, runtimeAppendcopied } from "../../runtime/catalog.js";
@@ -144,7 +146,12 @@ export class RecordInputs {
         const declared = declaredAt(frame, field.value.expression);
         const held = heldOf(frame.link, declared, row.type, row.content);
         const operand = row.content.read() ? readInput(reading, frame, field.value, value) : value;
-        const given = holding(frame.link, operand, held);
+        // The type of the finished record erases its origins, so each field does the same: key=lendany[ImmUnsafeAnyOrigin](key)
+        const erased = frame.link.plain(intrinsicRead);
+        const given =
+            held.parameter === null || !row.content.read()
+                ? holding(frame.link, operand, held)
+                : grant(frame.link, erased, operand, held);
         if (!this.reordered) {
             fields.append(fieldInput(frame.link, this.type, field.position, given));
             return;

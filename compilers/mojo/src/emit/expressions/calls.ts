@@ -1,4 +1,4 @@
-import { routineSubject } from "../../layout/subject.js";
+import { routineSubject } from "@program/targets/parameters/subject";
 import { type Link } from "../frame/link.js";
 import { runtimeCall } from "../adapters/apply.js";
 import { runtimeLendany } from "../../runtime/catalog.js";
@@ -394,7 +394,7 @@ function calledSource(frame: Frame, call: Call<Use, Invocation>): InstanceKey | 
 // Whether an input names the parameter, so that Mojo finds the argument from it.
 function shownBy(link: Link, target: InstanceId, position: uint32): boolean {
     const body = link.layout.selected.body(link.layout.bodies.instance(target), new Host());
-    const subject = routineSubject(link.program, link.layout, target);
+    const subject = routineSubject(link.program, link.layout.selected, target);
     for (let i: uint32 = 0; i < rowCount(body.signature.parameters); i += 1) {
         const declared = body.binding(rowAt(body.signature.parameters, i)).declared;
         if (declared !== null && subject.names(link.program, declared, position)) {

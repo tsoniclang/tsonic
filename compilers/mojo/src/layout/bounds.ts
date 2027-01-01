@@ -10,14 +10,14 @@ import { kindNominal, kindRecord, kindStaticValue, kindUnion } from "@types/doma
 import { type TypeId, type TypeRow, Variable } from "@types/rows/type-rows";
 import { fieldRun } from "./class.js";
 import type { Families } from "./definitions.js";
-import { instanceTarget } from "./exposure.js";
+import { instanceTarget } from "@program/targets/parameters/dependence";
+import { classSubject, routineSubject, type Subject } from "@program/targets/parameters/subject";
 import { genericClass, type Generics, openField } from "./generic.js";
 import type { Layout } from "./layout.js";
 import { plainType } from "./shape.js";
 import { onlyArm } from "./union.js";
 import { IdList } from "@base/identity/list";
 import type { Definitions } from "@program/targets/definitions";
-import { classSubject, routineSubject, type Subject } from "./subject.js";
 
 // What Mojo may do with a value of this type: 0 only move it, 1 also end it, 3 also copy it without a word.
 export function powers(program: Program, layout: Layout, type: TypeId): uint32 {
@@ -227,7 +227,7 @@ export class Bounds {
                 if (!families.member(id) || !families.groups.routine(id).same(id)) {
                     continue;
                 }
-                const subject = routineSubject(program, layout, id);
+                const subject = routineSubject(program, layout.selected, id);
                 const body = layout.selected.body(i, new Host());
                 const result = source.result(id);
                 moved = this.lowered(program, families, subject, result, body.signature.result.type) || moved;
@@ -267,7 +267,7 @@ export class Bounds {
             const inside = parts.declared(i);
             for (let j: uint32 = 0; start !== 0 && j < subject.offset; j += 1) {
                 const low = this.floors.at(start - 1 + i) !== 0 && this.floor(program, source, owner, j) === 0;
-                if (low && subject.owns(program, families.generics, inside, j)) {
+                if (low && families.generics.ownsPosition(program, subject, inside, j)) {
                     this.floors.replace(start - 1 + i, 0);
                     moved = true;
                 }
@@ -289,7 +289,7 @@ export class Bounds {
                 if ((!member && !families.routine(id)) || !families.groups.routine(id).same(id)) {
                     continue;
                 }
-                const subject = routineSubject(program, layout, id);
+                const subject = routineSubject(program, layout.selected, id);
                 const owner = subject.owner;
                 for (let j: uint32 = 0; j < subject.count; j += 1) {
                     const actual = subject.actual(program, j);
@@ -327,7 +327,7 @@ export class Bounds {
                 continue;
             }
             if (
-                (row.mode.owned() && subject.owns(program, families.generics, declared, position)) ||
+                (row.mode.owned() && families.generics.ownsPosition(program, subject, declared, position)) ||
                 this.asks(program, families, subject, declared, row.type, position)
             ) {
                 return true;
@@ -346,7 +346,7 @@ export class Bounds {
                 continue;
             }
             const first = families.groups.routine(target);
-            const callee = routineSubject(program, layout, first);
+            const callee = routineSubject(program, layout.selected, first);
             const inner = key.owner;
             for (let j: uint32 = 0; j < callee.count; j += 1) {
                 if (!this.ended(first, j) || (j < callee.offset && inner === null)) {
@@ -356,7 +356,7 @@ export class Bounds {
                     j < callee.offset && inner !== null
                         ? program.types.argument(inner, j)
                         : program.types.argument(key.actuals, j - callee.offset);
-                if (subject.owns(program, families.generics, given, position)) {
+                if (families.generics.ownsPosition(program, subject, given, position)) {
                     return true;
                 }
             }
@@ -381,7 +381,7 @@ export class Bounds {
             const inside = parts.declared(i);
             const asking = this.floor(program, families.source, actual, i) !== 0;
             if (
-                (asking && subject.owns(program, families.generics, inside, position)) ||
+                (asking && families.generics.ownsPosition(program, subject, inside, position)) ||
                 this.asks(program, families, subject, inside, parts.actual(i), position)
             ) {
                 return true;

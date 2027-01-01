@@ -19,11 +19,13 @@ import type { SharedShape } from "@program/targets/families";
 import { ClassType, type TypeId, type TypeRow, Variable } from "@types/rows/type-rows";
 import { fieldRun } from "./class.js";
 import { Bounds, powers, recordOwns } from "./bounds.js";
-import { Exposures, type ValueUses, genericOwner, instanceTarget } from "./exposure.js";
+import { type Dependence, instanceTarget } from "@program/targets/parameters/dependence";
+import type { ValueUses } from "@program/targets/parameters/uses";
+import { dependence, genericOwner } from "./exposure.js";
 import { genericClass, Generics, openField } from "./generic.js";
 import type { Layout } from "./layout.js";
 import { loanForm, loanPointer, loanValue, loanMaybe } from "./loan.js";
-import { routineSubject, type Subject } from "./subject.js";
+import { routineSubject, type Subject } from "@program/targets/parameters/subject";
 
 function layoutCounts(groups: Representatives, count: uint32): Uint32Vector {
     let sizes = zeros(count);
@@ -265,7 +267,7 @@ function routineKey(
     program: Program,
     layout: Layout,
     generics: Generics,
-    exposures: Exposures,
+    exposures: Dependence,
     paths: mut<Paths>,
     id: InstanceId,
     source: Definitions,
@@ -293,7 +295,7 @@ function routineKey(
             return 0;
         }
     }
-    const subject = routineSubject(program, layout, id);
+    const subject = routineSubject(program, layout.selected, id);
     let key = paths.step(0, count);
     for (let i: uint32 = 0; i < subject.count; i += 1) {
         if (!exposures.at(id, i)) {
@@ -504,7 +506,7 @@ function openLayouts(
 function openRoutines(
     program: Program,
     layout: Layout,
-    exposures: Exposures,
+    exposures: Dependence,
     groups: Representatives,
     routines: Uint32Vector,
 ): PairIndex {
@@ -514,7 +516,7 @@ function openRoutines(
         if (routines.at(i) <= program.instances() || !groups.routine(id).same(id)) {
             continue;
         }
-        const subject = routineSubject(program, layout, id);
+        const subject = routineSubject(program, layout.selected, id);
         for (let j: uint32 = 0; j < subject.count; j += 1) {
             const kind = program.types.kind(subject.actual(program, j));
             const plain = !kind.same(kindTypeConstructor) && !kind.same(kindStaticValue);
@@ -541,7 +543,7 @@ function openRoutines(
             }
         }
         const offset: uint32 = owner === null ? 0 : program.types.argumentCount(owner);
-        const subject = routineSubject(program, layout, id);
+        const subject = routineSubject(program, layout.selected, id);
         for (let j: uint32 = 0; j < current.actuals.count; j += 1) {
             if (
                 subject.alias(program, offset + j) === null &&
@@ -582,7 +584,7 @@ export class Families {
     private readonly members: Uint32Vector;
     // By representative type: one if an application of it has a planned end.
     private readonly planned: Uint32Vector;
-    private readonly exposures: Exposures;
+    private readonly exposures: Dependence;
     private bounds: Bounds;
 
     constructor(
@@ -624,7 +626,7 @@ export class Families {
                 moved = (record && key === 0 && generics.close(type)) || moved;
             }
         }
-        const exposures = new Exposures(program, layout, generics, source, uses);
+        const exposures = dependence(program, layout, generics, source, uses);
         for (let i: uint32 = 0; i < bodies; i += 1) {
             const id = new Id<InstanceKey>(i);
             let key: uint32 = 0;
@@ -675,7 +677,7 @@ export class Families {
                 owner === null ||
                 !whole ||
                 !layout.demand.body(i) ||
-                !routineSubject(program, layout, id).plain(program) ||
+                !routineSubject(program, layout.selected, id).plain(program) ||
                 !exposures.none(program, id)
             ) {
                 continue;
@@ -696,7 +698,11 @@ export class Families {
         this.generics = move(generics);
         this.opened = zeros(bodies);
         for (let i: uint32 = 0; i < bodies; i += 1) {
-            for (let j: uint32 = 0; j < routineSubject(program, layout, new Id<InstanceKey>(i)).count; j += 1) {
+            for (
+                let j: uint32 = 0;
+                j < routineSubject(program, layout.selected, new Id<InstanceKey>(i)).count;
+                j += 1
+            ) {
                 if (positions.lookup(i, j) !== null) {
                     this.opened.replace(i, 1);
                 }
@@ -725,7 +731,7 @@ export class Families {
 
     // The parameter of the class that an own parameter of the method names.
     alias(program: Program, layout: Layout, id: InstanceId, position: uint32): uint32 | null {
-        return routineSubject(program, layout, id).alias(program, position);
+        return routineSubject(program, layout.selected, id).alias(program, position);
     }
 
     first(body: uint32): uint32 {
@@ -902,7 +908,7 @@ export class Families {
 
     // Whether a value of this declared type only moves in the body of a routine, though its type here is a number.
     passes(program: Program, layout: Layout, id: InstanceId, declared: TypeId): boolean {
-        return this.moves(program, routineSubject(program, layout, id), this.groups.routine(id), declared);
+        return this.moves(program, routineSubject(program, layout.selected, id), this.groups.routine(id), declared);
     }
 
     private moves(program: Program, subject: Subject, first: InstanceId, declared: TypeId): boolean {

@@ -6,6 +6,7 @@ import { is, type mut, type uint32 } from "@platform/core";
 import { rowCount } from "@platform/list";
 import type { Program } from "@program/rows/program";
 import type { Definitions } from "@program/targets/definitions";
+import type { Subject } from "@program/targets/parameters/subject";
 import {
     type Kind,
     kindArray,
@@ -371,7 +372,36 @@ export class Generics {
 
     // Whether a value of the type owns what its argument at this place names.
     stores(program: Program, type: TypeId, position: uint32): boolean {
-        return !program.types.kind(type).same(kindNominal) || this.stored.has(program, type, position);
+        const kind = program.types.kind(type);
+        if (kind.same(kindRecord)) {
+            // { key: borrow<K> } shows a K and owns none.
+            return program.types.fieldAccess(type, position).owned();
+        }
+        return !kind.same(kindNominal) || this.stored.has(program, type, position);
+    }
+
+    // Whether a value of the type owns a value of this one parameter of a body.
+    ownsPosition(program: Program, subject: Subject, type: TypeId, position: uint32): boolean {
+        if (!program.types.open(type)) {
+            return false;
+        }
+        if (is<Variable>(program.types.at(type).shape)) {
+            const place = subject.position(program, type);
+            return place !== null && place === position;
+        }
+        const kind = program.types.kind(type);
+        const union = kind.same(kindUnion);
+        if (!union && !open(kind)) {
+            return false;
+        }
+        const count = union ? program.types.memberCount(type) : program.types.argumentCount(type);
+        for (let i: uint32 = 0; i < count; i += 1) {
+            const inside = union ? program.types.member(type, i) : program.types.argument(type, i);
+            if ((union || this.stores(program, type, i)) && this.ownsPosition(program, subject, inside, position)) {
+                return true;
+            }
+        }
+        return false;
     }
 
     // Whether a value of the type owns a value whose type is a parameter.

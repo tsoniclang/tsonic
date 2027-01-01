@@ -14,9 +14,15 @@ import { Deref, FieldPath, type Location, type Use } from "@program/targets/cont
 import { mutablePassing, type PassingMode, readPassing, type TypeId } from "@types/rows/type-rows";
 import { loanMaybe, loanUnion, loanView, loanWide, loanForm } from "../../layout/loan.js";
 import { absence, dispatched, onlyArm, scalar } from "../../layout/union.js";
-import { runtimeWithin, runtimeWithinmut, runtimeWithintext } from "../../runtime/catalog.js";
+import { runtimeLendany, runtimeWithin, runtimeWithinmut, runtimeWithintext } from "../../runtime/catalog.js";
 import type { Binding } from "../../tree/binding.js";
-import { intrinsicRebindVar, intrinsicReceiver, intrinsicStaticOrigin } from "../../tree/intrinsic.js";
+import {
+    Intrinsic,
+    intrinsicRead,
+    intrinsicRebindVar,
+    intrinsicReceiver,
+    intrinsicStaticOrigin,
+} from "../../tree/intrinsic.js";
 import { absent } from "../../tree/literal.js";
 import { Member, Receiver, Reference, type Expression } from "../../tree/expression.js";
 import { Associated, OriginOfPlaces, originRead, type Type } from "../../tree/type.js";
@@ -409,6 +415,12 @@ export function grant(link: mut<Link>, origin: Id<Type>, value: ExpressionId, he
     }
     const parameter = held.parameter;
     if (parameter !== null) {
+        const name = link.tree.types.at(origin).name;
+        const erased = is<Intrinsic>(name) && name.name === intrinsicRead.name;
+        if (link.tree.loanOf(value) === null && (erased || covers(link.tree, origin, value))) {
+            const lent = applied(link, runtimeLendany, origin, value);
+            return link.tree.asLoan(lent, parameter);
+        }
         const loan = holding(link, value, held);
         const type = readLoan(link, parameter, origin);
         const given = rebound(link, intrinsicRebindVar, type, loan);

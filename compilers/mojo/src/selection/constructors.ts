@@ -1,4 +1,4 @@
-import { ValueUses } from "../layout/exposure.js";
+import { ValueUses } from "@program/targets/parameters/uses";
 import type { Representatives } from "@program/targets/definitions";
 import type { Families } from "../layout/definitions.js";
 import { Cleanup } from "@core/storage/layout";
@@ -184,15 +184,7 @@ export class RecordUses {
             this.made.replace(walk.assemblies.at(i), 1);
         }
         if (is<Host>(body.domain)) {
-            for (let i: uint32 = 0; i < walk.given.count(); i += 2) {
-                this.uses.given.insert(body.number, walk.given.at(i), walk.given.at(i + 1));
-            }
-            for (let i: uint32 = 0; i < walk.compared.count(); i += 1) {
-                this.uses.formed.insert(body.number, walk.compared.at(i), 2);
-            }
-            for (let i: uint32 = 0; i < walk.formed.count(); i += 1) {
-                this.uses.formed.insert(body.number, walk.formed.at(i), 1);
-            }
+            this.uses.collect(body);
             for (let i: uint32 = 0; i < walk.transfers.count(); i += 1) {
                 this.taken.replace(walk.transfers.at(i), 1);
             }

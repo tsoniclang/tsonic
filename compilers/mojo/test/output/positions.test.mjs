@@ -34,7 +34,7 @@ export function main(): void {
 `;
         const output = await emitInstalled("arc-callback", { "main.ts": source });
         const code = generated(output) + generated(output, "tsonic_types");
-        assert.match(code, /var job: Arc\w*$/m);
+        assert.match(code, /var job: Arc\[Job\]$/m);
         assert.doesNotMatch(code, /struct (?:Arc|Job|Queue)\w*\[[^\n]*origin_r/);
         const result = limited(await buildInstalled(output, ["-O3"]), []);
         assert.equal(result.code, 0, result.errors);
@@ -261,7 +261,7 @@ export function main(): void {
     assert.equal(runOutput(files, "indirect-strings"), "");
 });
 
-test("UTF-8 positions accept the end and enforce byte boundaries and text ownership", async () => {
+test("UTF-8 positions accept the end, enforce byte boundaries and are offsets in every text", async () => {
     const source = `
 import { at8, offset8, offset16, slice, start, end as finish } from "common:text";
 function check(s: string, equal: string, different: string): void {
@@ -274,9 +274,7 @@ function check(s: string, equal: string, different: string): void {
     if (first === null || first.compare(start(s)) !== 0 || at8(s, 1) === null) throw new Error("start");
     if (at8(s, 2) !== null || at8(s, 3) !== null || at8(s, 4) !== null) throw new Error("continuation");
     if (at8(s, 7) !== null || at8(s, 4294967295) !== null) throw new Error("outside");
-    try { const value = offset8(different, end); }
-    catch (e) { return; }
-    throw new Error("foreign");
+    if (offset8(different, end) !== 6 || slice(different, b) !== "c") throw new Error("offset");
 }
 export function main(): void { check("a😀b", "a😀" + "b", "a😀c"); }
 `;

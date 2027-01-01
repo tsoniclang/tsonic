@@ -535,11 +535,6 @@ function ranges(s: string, other: string): void {
     if (pos === null || slice(s, pos) !== "π🪴" || slice(s, start(s), pos) !== "a") throw new Error("range");
     if (slice(s, end(s)) !== "" || slice(s, pos, pos) !== "") throw new Error("empty");
     if (slice(s, start(other), end(other)) !== s) throw new Error("equal");
-    let checked = false;
-    const foreign = "another";
-    try { const part = slice(s, end(s), start(foreign)); }
-    catch (error) { checked = error.message === "The position belongs to another text"; }
-    if (!checked) throw new Error("foreign");
     try { const part = slice(s, end(s), start(s)); }
     catch (error) { if (error.message === "The end is before the start") return; }
     throw new Error("order");

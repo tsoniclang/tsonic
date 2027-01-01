@@ -616,108 +616,6 @@ export function reserveBackings(reading: Reading, frame: mut<Frame>, use: Use | 
     }
 }
 
-// The only write of a proved counter is the step after this iteration.
-function induction(frame: Frame, id: BindingRef): boolean {
-    let depth = rowCount(frame.loops);
-    while (depth !== 0) {
-        depth -= 1;
-        const proof = frame.body.statement(rowAt(frame.loops, depth).loop).counted;
-        if (proof !== null && proof.counter.position === id.position) {
-            return true;
-        }
-    }
-    return false;
-}
-
-function stableLeaf(reading: Reading, frame: Frame, use: Use): boolean {
-    const source = reading.body.expression(use.expression);
-    const kind: borrow<ExpressionKind<Use, Invocation, Suspension>> = source.kind;
-    if (is<Literal>(kind)) {
-        return true;
-    }
-    if (!is<Read>(kind) || !is<BindingRef>(kind.root)) {
-        return false;
-    }
-    const root = reading.body.binding(kind.root);
-    const original: borrow<Storage> = root.storage;
-    return (
-        source.type.same(root.type) &&
-        (!root.mutable || induction(frame, kind.root)) &&
-        !root.mode.mutable() &&
-        !original.sharedCell &&
-        !original.addressRequired &&
-        !original.captured &&
-        !original.suspended
-    );
-}
-
-function stableScalar(reading: Reading, frame: Frame, use: Use, id: BindingRef, value: ExpressionId): boolean {
-    const source = reading.body.expression(use.expression);
-    if (use.mode.mutable() || is<MoveValue>(use.access) || !scalar(reading.program.types.kind(source.type))) {
-        return false;
-    }
-    const kind: borrow<ExpressionKind<Use, Invocation, Suspension>> = source.kind;
-    const native = frame.link.tree.expressions.at(value);
-    if (is<Scalar<Use>>(kind) && is<Binary>(native)) {
-        const right: borrow<Use | null> = kind.right;
-        if (right === null || !stableLeaf(reading, frame, kind.left) || !stableLeaf(reading, frame, right)) {
-            return false;
-        }
-    } else if (!is<Reference>(native) || !stableLeaf(reading, frame, use)) {
-        return false;
-    }
-    const given = reading.body.binding(id);
-    if (given.mutable || !given.type.same(source.type)) {
-        return false;
-    }
-    const home = rowAt(frame.storage, id.position);
-    const destination: borrow<Storage> = given.storage;
-    return (
-        home.field === null &&
-        !home.guarded &&
-        !destination.addressRequired &&
-        !destination.sharedCell &&
-        !destination.requiresBacking &&
-        !destination.captured &&
-        !destination.suspended &&
-        !destination.escapes &&
-        !destination.conditional &&
-        !destination.partial &&
-        !frame.link.names.families.groups.storedLoan(destination) &&
-        !frame.link.names.families.groups.interfaceLoan(destination)
-    );
-}
-
-// A module constant lies in static memory. A call that only reads it needs no copy.
-function fixedOperand(reading: Reading, frame: Frame, use: Use, id: BindingRef): boolean {
-    const row = reading.body.expression(use.expression);
-    const kind: borrow<ExpressionKind<Use, Invocation, Suspension>> = row.kind;
-    const home = rowAt(frame.storage, id.position);
-    // A constant keeps its place in the program, and nothing changes or ends it.
-    const constant = is<Literal>(kind) && !loanForm(reading.program, row.type, false).whole;
-    return (
-        (constant || (is<Read>(kind) && !is<BindingRef>(kind.root))) &&
-        (is<Lend>(use.access) || is<SelectOnly>(use.access)) &&
-        reading.body.binding(id).mode.owned() &&
-        !use.mode.mutable() &&
-        home.field === null &&
-        !home.guarded &&
-        !frame.link.layout.releasing.requiresPlan(row.type)
-    );
-}
-
-// The loan of the union shows the constant itself. An owned union would copy it.
-export function lentConstant(reading: Reading, frame: Frame, use: Use, id: BindingRef): boolean {
-    const given = reading.body.expression(use.expression).type;
-    const type = reading.body.binding(id).type;
-    return (
-        reading.program.types.kind(type).same(kindUnion) &&
-        !type.same(given) &&
-        !loanForm(reading.program, given, false).whole &&
-        fixedOperand(reading, frame, use, id)
-    );
-}
-
 export function savedOperand(
     reading: Reading,
     frame: mut<Frame>,
@@ -725,14 +623,6 @@ export function savedOperand(
     id: BindingRef,
     value: ExpressionId,
 ): ExpressionId {
-    if (stableScalar(reading, frame, use, id, value)) {
-        frame.bind(id, value);
-        return value;
-    }
-    if (fixedOperand(reading, frame, use, id)) {
-        frame.bind(id, value);
-        return value;
-    }
     const binding = reading.body.binding(id);
     const held = heldOf(frame.link, binding.declared, binding.type, binding.mode);
     let place = value;
@@ -811,10 +701,6 @@ export function loanBacking(reading: Reading, frame: mut<Frame>, use: Use, value
     const owner = backingOwner(reading, use);
     if (owner === null) {
         return use.save === null ? value : frame.temporary(value, false);
-    }
-    if (stableScalar(reading, frame, use, owner, value)) {
-        frame.bind(owner, value);
-        return value;
     }
     const type = reading.body.expression(use.expression).type;
     const target = reading.body.binding(owner).type;

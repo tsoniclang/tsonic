@@ -61,7 +61,6 @@ import {
     FieldPath,
     type ItemDelivery,
     type Location,
-    CopyValue,
     MoveValue,
     SelectOnly,
     type Suspension,
@@ -77,13 +76,6 @@ export class Order {
     refilled: Uint32Vector;
     // The owner of every field that leaves.
     moves: Uint32Vector;
-    // The places whose value goes to a new owner, each with 1 for a move, 2 for a copy of a whole
-    // variable and 3 for any other copy.
-    given: Uint32Vector;
-    // The operands whose text depends on the native type: of a conversion, of arithmetic, in a text or a capture.
-    formed: Uint32Vector;
-    // The operands of an equality: a text and a number have one under every parameter.
-    compared: Uint32Vector;
     movedFields: Uint32Vector;
     paths: List<ExpressionRef>;
     // Binding, first field (or a whole replacement), order.
@@ -126,9 +118,6 @@ export class Order {
         this.whole = zeros(count);
         this.refilled = zeros(count);
         this.moves = new Uint32Vector(0xffff_ffff);
-        this.given = new Uint32Vector(0xffff_ffff);
-        this.formed = new Uint32Vector(0xffff_ffff);
-        this.compared = new Uint32Vector(0xffff_ffff);
         this.movedFields = new Uint32Vector(0xffff_ffff);
         this.paths = createList<ExpressionRef>();
         this.writes = new Uint32Vector(0xffff_ffff);
@@ -447,8 +436,6 @@ function visitChildren(body: SelectedBody, walk: mut<Order>, node: StatementKind
 
 function written(body: SelectedBody, walk: mut<Order>, target: Use): void {
     // The place of a store is not read.
-    walk.given.append(target.expression.position);
-    walk.given.append(1);
     const place: borrow<Location | null> = body.place(target);
     if (place !== null && is<BindingRef>(place.root)) {
         walk.change(place.root);
@@ -464,11 +451,6 @@ function written(body: SelectedBody, walk: mut<Order>, target: Use): void {
         walk.writes.append(field);
         walk.writes.append(walk.order);
     }
-}
-
-function formed(body: SelectedBody, walk: mut<Order>, input: Use): void {
-    walk.formed.append(input.expression.position);
-    use(body, walk, input);
 }
 
 function optional(body: SelectedBody, walk: mut<Order>, input: Use | null): void {
@@ -495,11 +477,6 @@ function use(body: SelectedBody, walk: mut<Order>, input: Use): void {
     const backing: borrow<Location | null> = input.wholeBacking;
     if (backing !== null && is<BindingRef>(backing.root)) {
         walk.saved.replace(backing.root.position, 1);
-    }
-    const given: borrow<Location | null> = row.place;
-    if (given !== null && (is<MoveValue>(input.access) || is<CopyValue>(input.access))) {
-        walk.given.append(input.expression.position);
-        walk.given.append(is<MoveValue>(input.access) ? 1 : rowCount(given.path) === 0 ? 2 : 3);
     }
     const node: borrow<ExpressionKind<Use, Invocation, Suspension>> = row.kind;
     if (is<Read>(node)) {
@@ -563,19 +540,17 @@ function operands(
             use(body, walk, node.part.selector);
         }
     } else if (is<TypeTest<Use>>(node)) {
-        formed(body, walk, node.value);
+        use(body, walk, node.value);
     } else if (is<Cast<Use>>(node)) {
-        formed(body, walk, node.value);
+        use(body, walk, node.value);
     } else if (is<Negate<Use>>(node)) {
-        formed(body, walk, node.value);
+        use(body, walk, node.value);
     } else if (is<Scalar<Use>>(node)) {
-        formed(body, walk, node.left);
+        use(body, walk, node.left);
         if (node.right !== null) {
-            formed(body, walk, node.right);
+            use(body, walk, node.right);
         }
     } else if (is<Compare<Use>>(node)) {
-        walk.compared.append(node.left.expression.position);
-        walk.compared.append(node.right.expression.position);
         use(body, walk, node.left);
         use(body, walk, node.right);
     } else if (is<Prefix<Use>>(node)) {
@@ -584,8 +559,8 @@ function operands(
     } else if (is<Conditional<Use>>(node)) {
         use(body, walk, node.test);
         const before = walk.waits;
-        formed(body, walk, node.yes);
-        formed(body, walk, node.no);
+        use(body, walk, node.yes);
+        use(body, walk, node.no);
         walk.branched(id.position, 1, before);
     } else if (is<ShortCircuit<Use>>(node)) {
         use(body, walk, node.left);
@@ -593,9 +568,9 @@ function operands(
         use(body, walk, node.right);
         walk.branched(id.position, 1, before);
     } else if (is<Coalesce<Use>>(node)) {
-        formed(body, walk, node.left);
+        use(body, walk, node.left);
         const before = walk.waits;
-        formed(body, walk, node.fallback);
+        use(body, walk, node.fallback);
         walk.branched(id.position, 1, before);
     } else if (is<Construct<Use>>(node)) {
         walk.assemblies.append(body.expression(id).type.position);
@@ -618,11 +593,11 @@ function operands(
         }
     } else if (is<Interpolate<Use>>(node)) {
         for (let i: uint32 = 0; i < rowCount(node.parts); i += 1) {
-            formed(body, walk, rowAt(node.parts, i));
+            use(body, walk, rowAt(node.parts, i));
         }
     } else if (is<FunctionValue<Use>>(node)) {
         for (let i: uint32 = 0; i < rowCount(node.captures); i += 1) {
-            formed(body, walk, rowAt(node.captures, i));
+            use(body, walk, rowAt(node.captures, i));
         }
     } else if (is<Call<Use, Invocation>>(node)) {
         optional(body, walk, node.callee);
