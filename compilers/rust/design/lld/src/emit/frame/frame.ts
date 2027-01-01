@@ -134,7 +134,7 @@ export class Frame {
     directTarget(home: BindingRef): ClosureId | null {
         design();
     }
-    /** [lld] Query the body-local index of scopes that own at least one binding with a declaration. */
+    /** [lld] Open a Rust block only for a scope introducing a declared source binding. A temporary declaration in a synthetic sequence must leave the outer destinations visible. */
     binds(scope: ScopeRef): boolean {
         design();
     }

@@ -89,8 +89,9 @@ function loans(tree: mut<Tree>, selected: PairIndex, count: uint32, first: uint3
     for (let i = limit; i > first; i -= 1) {
         const id = new Id<Expression>(i - 1);
         const row = tree.expressionAt(id);
-        if (is<Method | Presence>(row)) {
-            const receiver = tree.expressionAt(is<Presence>(row) ? row.value : row.value);
+        const subject = is<Method>(row) ? row.value : is<Presence>(row) ? row.value : null;
+        if (subject !== null) {
+            const receiver = tree.expressionAt(subject);
             if (is<Variable>(receiver) && selected.lookup(receiver.name.position, 0) !== null) {
                 return false;
             }

@@ -32,7 +32,7 @@ import { type Uint32Vector, zeros } from "@base/identity/uint32-vector";
 import type { Program } from "@program/rows/program";
 import type { Releasing } from "@program/targets/releasing";
 import { Rows } from "../tree/rows.js";
-import type { RoutineName } from "../tree/routine.js";
+import { intoMethod, tryIntoMethod, releaseMethod, type RoutineName } from "../tree/routine.js";
 import { absence } from "./union.js";
 
 export class RoutineNames {
@@ -343,6 +343,15 @@ export class Layout {
     readonly test: boolean;
     readonly styleNames: boolean;
     lazyConstants: Uint32Vector;
+
+    consumes(type: TypeId, name: string): boolean {
+        return (
+            name === intoMethod.method ||
+            name === tryIntoMethod.method ||
+            (this.ends(type) &&
+                name === releaseMethod(this.releasing.throws(type), this.releaseExecutor(type) !== null).method)
+        );
+    }
 
     ends(type: TypeId): boolean {
         return this.families.ends.ends(type);

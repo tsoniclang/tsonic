@@ -1,4 +1,3 @@
-import { intoMethod, tryIntoMethod, releaseMethod } from "../../tree/routine.js";
 import { Variable as TypeVariable } from "@types/rows/type-rows";
 import type { Tree } from "../../tree/tree.js";
 import { callTypes, ownerTypes } from "../types/generic.js";
@@ -731,15 +730,7 @@ function methodSyntax(tree: Tree, page: Source, receiver: Use | null, invocation
     if (!is<Address>(tree.expressionAt(first)) || tree.isReference(tree.methodReceiver(first))) {
         return true;
     }
-    const name = invocation.item.name;
-    const type = page.body.expression(receiver.expression).type;
-    return (
-        name !== intoMethod.method &&
-        name !== tryIntoMethod.method &&
-        (!page.layout.ends(type) ||
-            name !==
-                releaseMethod(page.layout.releasing.throws(type), page.layout.releaseExecutor(type) !== null).method)
-    );
+    return !page.layout.consumes(page.body.expression(receiver.expression).type, invocation.item.name);
 }
 
 function application(

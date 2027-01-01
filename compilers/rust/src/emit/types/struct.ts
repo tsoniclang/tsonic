@@ -274,7 +274,11 @@ function releaseMethod(
             callerArgument(tree, inputs, false);
         }
         const run = tree.expressions.run(inputs);
-        const call = tree.expressions.add(new Invoke(layout.routines.at(hook), run, false));
+        let invoke = new Invoke(layout.routines.at(hook), run, false);
+        if (!native && layout.consumes(type, invoke.item.name)) {
+            invoke.receiverSyntax = false;
+        }
+        const call = tree.expressions.add(move(invoke));
         body.append(
             tree.addStatement(
                 layout.selection.facts.failures.body(target) ? new Attempt(call, true, false) : new Evaluate(call),
