@@ -207,7 +207,7 @@ export type TypeName =
     | OriginOf
     | OriginOfPlaces
     | InteriorOrigin
-    | FieldType
+    | PlaceType
     | TraitPair
     | Associated
     | MethodType
@@ -250,11 +250,12 @@ export const conventionNamed = new Convention("*, ");
 export const conventionEnd = new Convention("deinit ");
 export const conventionPlace = new Convention("ref ");
 
-export class FieldType implements ImplicitlyCopyable {
+/** [lld] type_of(row), or type_of(row.key) for a projected field. */
+export class PlaceType implements ImplicitlyCopyable {
     readonly owner: Id<Binding>;
-    readonly field: string;
+    readonly field: string | null;
 
-    constructor(owner: Id<Binding>, field: string) {
+    constructor(owner: Id<Binding>, field: string | null) {
         this.owner = owner;
         this.field = field;
     }

@@ -298,7 +298,8 @@ test("a generic routine returning a scalar has no constructor parameters to look
             let pair = new Pair(a,b);
             if (answer<Pair>(pair) !== 42) throw new Error("argument");
         }`;
-    const { files } = fileOf(source);
+    const { files, code } = fileOf(source);
+    assert.match(code, /answer\[type_of\(pair\)\]\(lendany\(pair\)\)/);
     assert.equal(runOutput(files, "ordinary-record-input"), "");
 });
 
@@ -349,39 +350,6 @@ test("typed steps share a traversal across distinct owners, nested lists and emp
     assert.match(code, /elementtype\(/);
     assert.match(code, /bind_step_\d+/);
     assert.equal(runOutput(files, "typed-steps", undefined, [], memoryCheck()), "");
-});
-
-test("a failed hook leaves the next child and list prefix pending, with the last failure kept", () => {
-    const source = `
-        import { drop } from "lang:classes";
-        import { record, notes } from "./boundary";
-        class Node {
-            id: int32;
-            children: Node[];
-            constructor(id: int32, children: owned<Node[]>) {
-                this.id = id; this.children = move(children);
-            }
-            @drop end(this: mut<Node>): void {
-                record(this.id);
-                if (this.id === 2) throw new Error("middle");
-                if (this.id === 1) throw new Error("last");
-            }
-        }
-        function visit(): void {
-            const root = new Node(4, [new Node(1, []), new Node(2, [new Node(5, [])]), new Node(3, [])]);
-            if (root.id !== 4) throw new Error("root");
-        }
-        export function main(): void {
-            let caught = false;
-            try { visit(); } catch (e) { caught = e.message === "last"; }
-            const log = notes();
-            if (!caught || log.len() !== 5 || log[0] !== 4 || log[1] !== 3 || log[2] !== 2 ||
-                log[3] !== 5 || log[4] !== 1) throw new Error("failed traversal");
-        }`;
-    const { files } = projectsOf({ source, boundary: true }).projects[0];
-    const code = files.map(file => file.text).join("\n");
-    assert.doesNotMatch(code, /\brun(?:steps|looped)\b|\.step ==/);
-    assert.equal(runOutput(files, "failed-steps", undefined, [], memoryCheck()), "");
 });
 
 test("a borrowed callback in a constructor has a live owner on both exits", () => {

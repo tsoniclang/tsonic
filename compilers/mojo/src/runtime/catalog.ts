@@ -123,7 +123,6 @@ export const runtimeExchangeplace = new RuntimeName(placeFile, "exchangeplace", 
 export const runtimeTakeOption = new RuntimeName(placeFile, "takeoption", false);
 export const runtimeEndvalue = new RuntimeName(placeFile, "endvalue", false);
 export const runtimeForget = new RuntimeName(placeFile, "forget", false);
-export const runtimeValueas = new RuntimeName(placeFile, "valueas", false);
 export const runtimeEmptyChange = new RuntimeName(placeFile, "EmptyChange", false);
 export const runtimeWhich = new RuntimeName(placeFile, "Which", false);
 export const runtimeSpace = new RuntimeName(placeFile, "Space", false);

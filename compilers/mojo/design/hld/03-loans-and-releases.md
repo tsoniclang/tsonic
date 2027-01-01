@@ -477,7 +477,11 @@ Release through fields, lists, unions, interface values and captures uses typed 
 
 **One answer for call and definition.** A numbered release function is written if the program ends an owner of the type, or if an owned function value of the type goes to a selected native function. In the second case the adapter around the native function ends the value and the program itself names no end. The layout collects these function types from the signatures of the selected native functions.
 
-**Traversal.** `layout/step` assigns a stable identity to each concrete step for the writer. The identity is used only to name generated routines. One stack stores the pending continuations. Each entry has the stable address, a thin function and a UInt32 part cursor. This is 24 bytes on Linux x64 including alignment, measured with Mojo 1.3.0. A push grows only the list. The current step lives in the runner until a continuation is needed. Before invoking an author’s hook, queue the continuation for every remaining part. A hook cannot add work to the list after it raises.
+**Traversal.** `layout/step` assigns a stable identity to each concrete step for the writer. The identity is used only to name generated routines. One stack stores the pending continuations. Each entry has the stable address, a thin function and a UInt32 part cursor. This is 24 bytes on Linux x64 including alignment, measured with Mojo 1.3.0. Only the list grows. Start by appending the first entry. Keep the active callback on the list and copy the address and part for the invocation. Before descending, retain the slot with the next part when the parent has more work. Otherwise the first child reuses that slot. Append subsequent children. Pop the slot after an action that schedules no work, including on failure.
+
+**Cost on Mojo 1.3.0.** Even a recursive root with no children allocates the list buffer. Storing the callback of Releases[E] directly in the same struct, in an inline entry or in an Optional makes the compiler exit 139. Recheck at every Mojo upgrade with the Int case in `.temp/juno/mojo-1.3-callback-field/start.mojo` and its adjacent runtime. The release entry takes the actual field directly and infers the origins from it.
+
+Before invoking an author’s hook, queue the continuation for every remaining part. A hook cannot add work to the list after it raises.
 
 Take each parent once. Save the next part before a hook or a descent, and keep the parent in stable storage while a child borrows it. The continuation runs with the enclosing executor, or with `NoneType` if no executor is needed. The runner keeps the last failure and continues after any failed hook until the stack is empty. Values that end directly keep their direct release paths.
 
@@ -643,6 +647,8 @@ A distinct owned home initialized from a borrowed input stores a copy of the val
 A read whose access moves takes the whole value from its home, also where the home has a wider type: `Keep.take`, `takeoption` and `^` give the value of the home, and the arm is taken from it afterwards. A local that a `Read` names without a place follows the same rule. It never becomes `var t = left`.
 
 An input of a call whose use says `sourceUnchanged` reads the original place, also when the place has a wider type than the value: the loan is then made from the place in the type of the input. A call with a result reads such a place before every later statement, so its result gets a name at once. A call that already writes its successful result into a temporary uses that name. Naming the value again would copy it.
+
+An origin-bearing record supplied to a direct `ReadOf[T, o]` input names `T` by `type_of` of the saved place before lending. Mojo cannot infer the record type backwards through the conditional alias. A saved record that seeds a list supplies its actual type in the same way.
 
 The leading individual elements of a list belong to one ArrayBuild. Evaluate them in order, leaving saved owners in their selected homes until all succeed. A failure releases the saved owners and a suspension resumes with them. Create the list at that shared installation point and transfer the elements in order. Each subsequent spread or append keeps its own installation point.
 

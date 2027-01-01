@@ -1,3 +1,4 @@
+import { PlaceType } from "../../tree/type.js";
 import { design } from "../../../design.js";
 import type { Id } from "@base/identity/id";
 import { IdList } from "@base/identity/list";
@@ -128,5 +129,10 @@ export function method2(
     first: ExpressionId,
     second: ExpressionId,
 ): ExpressionId {
+    design();
+}
+
+/** [lld] The type of an already evaluated local or projected field, before any consuming move. */
+export function placeType(tree: Tree, value: ExpressionId): PlaceType | null {
     design();
 }

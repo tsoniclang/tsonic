@@ -130,20 +130,20 @@ struct ReleaseEntry[E: AnyType](ImplicitlyCopyable, Movable):
 struct Releases[E: AnyType](Movable):
     var entries: List[ReleaseEntry[Self.E]]
     var at: Address
-    var step: ReleaseAction[Self.E]
+    var scheduled: Bool
     var part: UInt32
     var pending: Optional[Failure]
 
     def __init__(out self, at: Address, step: ReleaseAction[Self.E]):
-        """Start at part zero with no pending continuations or failure."""
+        """Store the initial callback at part zero on the list. No failure is pending."""
         ...
 
     def into(mut self, at: Address, step: ReleaseAction[Self.E]):
-        """Queue one payload with the function specialized at enqueue."""
+        """Reuse the active slot on the first descent. Append every subsequent payload."""
         ...
 
     def again(mut self, part: UInt32):
-        """Queue the current address and function with the next part before descending."""
+        """Retain the top entry for the next part before enqueueing children."""
         ...
 
     def run(mut self, executor: Self.E) raises Failure:

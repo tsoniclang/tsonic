@@ -12,7 +12,7 @@ import {
     ReadReference,
     VariableName,
     InteriorOrigin,
-    FieldType,
+    PlaceType,
     Associated,
     TraitPair,
     ComputedName,
@@ -109,12 +109,15 @@ export class TypePrinter {
             this.type(name.origin);
             this.out.text("] ");
             this.type(name.target);
-        } else if (is<FieldType>(name)) {
+        } else if (is<PlaceType>(name)) {
             this.intrinsic("type_of");
             this.out.text("(");
             this.name(name.owner);
-            this.out.text(".");
-            identifier(this.out, name.field);
+            const field = name.field;
+            if (field !== null) {
+                this.out.text(".");
+                identifier(this.out, field);
+            }
             this.out.text(")");
         } else if (is<VariableName>(name)) {
             if (name.member) {

@@ -441,7 +441,9 @@ export function prepareCall(
             return member(frame.link.tree, values.at(0), method);
         }
         const chosen = chooserOf(frame, target, source);
-        return chosen !== null ? choosing(frame.link, target, chosen) : calledRoutine(frame.link, target, source);
+        return chosen !== null
+            ? choosing(frame.link, target, chosen)
+            : calledRoutine(frame.link, target, source, values);
     }
     if (is<Id<ClosureKey>>(target)) {
         const binding = frame.link.closure(target);

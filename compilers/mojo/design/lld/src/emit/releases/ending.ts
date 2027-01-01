@@ -94,6 +94,7 @@ export class Endings {
     }
 }
 
+/** [lld] Transfer the field at its actual origins. The release entry infers them directly. */
 export function fieldEnding(link: mut<Link>, type: TypeId, place: ExpressionId, loop: ExpressionId | null): Statement {
     design();
 }

@@ -138,38 +138,46 @@ struct Releases[E: AnyType](Movable):
 
     var entries: List[ReleaseEntry[Self.E]]
     var at: Address
-    var step: ReleaseAction[Self.E]
+    # Keep the active entry in the list until the first continuation replaces it.
+    var scheduled: Bool
     var part: UInt32
     var pending: Optional[Failure]
 
     def __init__(out self, at: Address, step: ReleaseAction[Self.E]):
         self.entries = List[ReleaseEntry[Self.E]]()
         self.at = at
-        self.step = step
+        self.scheduled = False
+        self.entries.append(ReleaseEntry[Self.E](at, step, 0))
         self.part = 0
         self.pending = None
 
     @always_inline
     def into(mut self, at: Address, step: ReleaseAction[Self.E]):
-        self.entries.append(ReleaseEntry[Self.E](at, step, 0))
+        var entry = ReleaseEntry[Self.E](at, step, 0)
+        if self.scheduled:
+            self.entries.append(entry)
+        else:
+            self.entries[len(self.entries) - 1] = entry
+            self.scheduled = True
 
     @always_inline
     def again(mut self, part: UInt32):
-        self.entries.append(ReleaseEntry[Self.E](self.at, self.step, part))
+        debug_assert(not self.scheduled, "queue the rest of this value before its children")
+        self.entries[len(self.entries) - 1].part = part
+        self.scheduled = True
 
     def run(mut self, executor: Self.E) raises Failure:
-        while True:
-            var current = self.step
+        while len(self.entries) != 0:
+            var entry = self.entries[len(self.entries) - 1]
+            self.at = entry.at
+            self.part = entry.part
+            self.scheduled = False
             try:
-                current(self, executor)
+                entry.step(self, executor)
             except failure:
                 self.pending = failure^
-            if len(self.entries) == 0:
-                break
-            var entry = self.entries.pop()
-            self.at = entry.at
-            self.step = entry.step
-            self.part = entry.part
+            if not self.scheduled:
+                _ = self.entries.pop()
         if self.pending is not None:
             raise self.pending.take()
 

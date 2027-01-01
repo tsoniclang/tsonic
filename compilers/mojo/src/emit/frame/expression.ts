@@ -1,3 +1,4 @@
+import { PlaceType } from "../../tree/type.js";
 import type { Id } from "@base/identity/id";
 import { IdList } from "@base/identity/list";
 import { is, type mut, type uint32 } from "@platform/core";
@@ -165,4 +166,19 @@ export function method2(
 ): ExpressionId {
     const callee = member(tree, value, name);
     return invoke2(tree, callee, first, second);
+}
+
+export function placeType(tree: Tree, value: ExpressionId): PlaceType | null {
+    const expression = tree.expressions.at(value);
+    const row = is<Take>(expression) ? tree.expressions.at(expression.place) : expression;
+    if (is<Reference>(row)) {
+        return new PlaceType(row.binding, null);
+    }
+    if (is<Member>(row) && row.inputs === null) {
+        const base = tree.expressions.at(row.value);
+        if (is<Reference>(base)) {
+            return new PlaceType(base.binding, row.name);
+        }
+    }
+    return null;
 }

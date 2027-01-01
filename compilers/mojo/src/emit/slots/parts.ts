@@ -3,7 +3,7 @@ import { type Id } from "@base/identity/id";
 import { openField } from "../../layout/generic.js";
 import { opens } from "../releases/ending.js";
 import type { Field } from "@core/storage/layout";
-import { Associated, FieldType, type Type } from "../../tree/type.js";
+import { Associated, PlaceType, type Type } from "../../tree/type.js";
 import { Reference, Take } from "../../tree/expression.js";
 import { IdList } from "@base/identity/list";
 import { Error, is, move, type mut, type uint32 } from "@platform/core";
@@ -61,7 +61,7 @@ function partType(
     const word = declared === null ? null : parameterWord(frame.link, type, declared);
     if (word === null) {
         const name = frame.link.names.structs.field(type, field.name);
-        return frame.link.plain(new FieldType(owner, name));
+        return frame.link.plain(new PlaceType(owner, name));
     }
     const value = frame.link.plain(owner);
     return frame.link.plain(new Associated(value, word));

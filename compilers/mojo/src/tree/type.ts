@@ -124,12 +124,12 @@ export class Parameter implements ImplicitlyCopyable {
     }
 }
 
-// The type of a field: type_of(row.key)
-export class FieldType implements ImplicitlyCopyable {
+// A saved place supplies the exact type of a value or one of its fields.
+export class PlaceType implements ImplicitlyCopyable {
     readonly owner: Id<Binding>;
-    readonly field: string;
+    readonly field: string | null;
 
-    constructor(owner: Id<Binding>, field: string) {
+    constructor(owner: Id<Binding>, field: string | null) {
         this.owner = owner;
         this.field = field;
     }
@@ -249,7 +249,7 @@ export type TypeName =
     | OriginOf
     | OriginOfPlaces
     | InteriorOrigin
-    | FieldType
+    | PlaceType
     | TraitPair
     | Associated
     | MethodType

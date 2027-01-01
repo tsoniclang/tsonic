@@ -199,15 +199,6 @@ def forget[T: Movable](var value: T):
     MaybeUninit(value^).unsafe_forget()
 
 
-@always_inline
-def valueas[S: Movable, //, T: Movable](var value: S) -> T:
-    """The same value with the wildcards for its loans."""
-    # The two representations have the same verified layout.
-    var result = takefrom(Pointer(to=value).unsafe_bitcast[T]()[])
-    forget(value^)
-    return result^
-
-
 struct Which[number: Int](TrivialRegisterPassable):
     """Names one of several constructors of a class."""
 
