@@ -13,28 +13,22 @@ import { Id } from "../../base/identity/id.js";
 import type { ModuleKey } from "../../source/project.js";
 import { Constants, Remains } from "../evaluation/constants.js";
 import { Bodies } from "../search/bodies.js";
-import {
-    type ExternalKey,
-    type InstanceId,
-    type InstanceKey,
-    type ModuleConstantKey,
-    RequirementKey,
-} from "../../core/storage/key.js";
-import type { TemplateTypes } from "../../core/bodies/body.js";
+import { type ExternalKey, type InstanceId, type ModuleConstantKey } from "../../core/storage/key.js";
+import { requirements } from "../projection/deliveries.js";
 import { IdList } from "../../base/identity/list.js";
 import { chargePublication } from "../../diagnostics/dimensions.js";
 import type { Reports } from "../../diagnostics/reports.js";
 import { type Declaration, type DeclarationId, omittedAlias, spelling } from "../../names/declarations/declaration.js";
 import { ConstantValue, DeclaredType, Family } from "../../names/declarations/symbol.js";
 import type { Bindings } from "../../names/resolution/scopes.js";
-import { rowAt, rowCount } from "../../platform/list.js";
+import { appendRow, createList } from "../../platform/list.js";
 import { type borrow, Error, is, move, type mut, type owned, type uint32 } from "../../platform/core.js";
 import { moduleQuotes } from "../applications/translation.js";
 import { checkPairedBodies, compareForms } from "../../signatures/relations/form.js";
 import { checkPublicForms } from "../../signatures/relations/portable.js";
 import { kindRecord, kindUnion, kindRefined, kindCallable } from "../../types/domains/domains.js";
 import type { Headers } from "../../signatures/contracts/completed.js";
-import { AliasHeader, InspectedHeaders } from "../../signatures/types/publication.js";
+import { AliasHeader, CallableHeader, InspectedHeaders, InterfaceHeader } from "../../signatures/types/publication.js";
 import { type HeaderTasks, resolveHeaders } from "../../signatures/headers/headers.js";
 import { TypeAlias } from "../../syntax/nodes/declaration.js";
 import type { NodeList } from "../../syntax/nodes/node.js";
@@ -51,6 +45,7 @@ import {
     SelectedCall,
     Signature,
     StaticCalculation,
+    type TypeId,
     type TypeRow,
 } from "../../types/rows/type-rows.js";
 import { checkConstructors } from "../../typing/inputs/construction.js";
@@ -69,7 +64,7 @@ import { Intact } from "../rows/intact.js";
 import { Evaluations } from "../evaluation/outcomes.js";
 import { Made } from "../rows/made.js";
 import { Order } from "../evaluation/prerequisites.js";
-import { AliasName, Assembly, Program, ProgramRows } from "../rows/program.js";
+import { AliasName, Assembly, Program, ProgramRows, StaticContract, StaticMember } from "../rows/program.js";
 import { publishClassForms } from "../types/declarations.js";
 import { Rounds } from "./rounds.js";
 import { prepareKernels } from "./kernels.js";
@@ -292,7 +287,7 @@ function build(
     if (!bodies.finish(0, headers, demand, rows, reports)) {
         return null;
     }
-    publishAliasNames(bindings, headers, rows);
+    publishDeclarations(bindings, headers, rows);
     publishImports(bindings, headers, rows);
     publishClassForms(bindings, headers, rows);
     if (!publishLayouts(bindings, headers, rows, roots, reports)) {
@@ -337,7 +332,32 @@ function publishImports(bindings: Bindings, headers: Headers, rows: mut<ProgramR
     }
 }
 
-function publishAliasNames(bindings: Bindings, headers: Headers, rows: mut<ProgramRows>): void {
+// A constraint can be forwarded without a call and without a runtime
+// interface layout. Keep the declaration, independently of those uses.
+function publishContract(
+    bindings: Bindings,
+    headers: Headers,
+    rows: mut<ProgramRows>,
+    id: DeclarationId,
+    type: TypeId,
+): void {
+    const required = requirements(bindings, id);
+    let members = createList<StaticMember>();
+    name(bindings, id, rows);
+    for (let i: uint32 = 0; i < required.count(); i += 1) {
+        const member = required.at(i);
+        const header = headers.at(member);
+        if (!is<CallableHeader>(header)) {
+            return;
+        }
+        name(bindings, member, rows);
+        appendRow(members, new StaticMember(member, rows.nameOfDeclaration(member), header.receiver, header.signature));
+    }
+    const contract = new StaticContract(type, rows.nameOfDeclaration(id), move(members));
+    rows.addContract(id, move(contract));
+}
+
+function publishDeclarations(bindings: Bindings, headers: Headers, rows: mut<ProgramRows>): void {
     // An alias can supply a spelling even when it is not an export.
     // Publishing it must not make its layout reachable.
     for (let i: uint32 = 0; i < bindings.count(); i += 1) {
@@ -346,7 +366,13 @@ function publishAliasNames(bindings: Bindings, headers: Headers, rows: mut<Progr
         const syntax = bindings.syntax();
         const definition = bindings.definition(id);
         const parameters = typeParameters(syntax, definition);
+        if (is<InterfaceHeader>(header)) {
+            publishContract(bindings, headers, rows, id, header.self);
+        }
         if (parameters !== null) {
+            if (is<CallableHeader>(header)) {
+                rows.addGeneric(definition, id);
+            }
             for (let j: uint32 = 0; j < syntax.childCount(parameters); j += 1) {
                 const type = headers.types().parameterAt(id, j);
                 if (type !== null) {
@@ -434,24 +460,6 @@ function names(bindings: Bindings, types: Types, rows: mut<ProgramRows>): void {
                 }
             }
         }
-    }
-    let required = new IdList<Declaration>();
-    // A static bound need never occur as an interface value.
-    for (let i: uint32 = 0; i < rows.instances.count(); i += 1) {
-        const instance = rows.instances.at(new Id<InstanceKey>(i));
-        const template: borrow<TemplateTypes | null> = instance.code.body.rows.template;
-        if (template !== null) {
-            for (let j: uint32 = 0; j < rowCount(template.calls); j += 1) {
-                const key = rowAt(template.calls, j);
-                if (is<RequirementKey>(key)) {
-                    required.append(types.nominalOwner(key.contract));
-                    required.append(key.member);
-                }
-            }
-        }
-    }
-    for (let i: uint32 = 0; i < required.count(); i += 1) {
-        name(bindings, required.at(i), rows);
     }
     for (let position: uint32 = 0; position < rows.externals.count(); position += 1) {
         const owner = rows.externals.at(new Id<ExternalKey>(position)).declaringClass;

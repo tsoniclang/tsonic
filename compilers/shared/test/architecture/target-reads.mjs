@@ -249,7 +249,7 @@ allow(
 );
 
 allow("program/rows/comments", "SourceComment CommentGroup");
-allow("program/rows/program", "Assembly Program SourceSite");
+allow("program/rows/program", "Assembly Program SourceSite StaticContract StaticMember");
 allow("program/rows/body-list", "BodyList");
 allow("program/rows/kernel-checks", "KernelPlan FeatureUse FeatureGuard KernelAccess FeatureTest CaptureField");
 allow(
@@ -283,7 +283,7 @@ allow("program/types/outside", "Outside");
 allow("program/types/public-names", "TypeNames");
 allow("program/targets/refusal", "unsupported siteOf Refusal SourceSite");
 allow("program/targets/releasing", "Releasing");
-allow("program/targets/definitions", "Definitions Representatives");
+allow("program/targets/definitions", "Definitions Representatives Formal");
 allow("program/targets/unions", "SharedUnion UnionParameter");
 
 // The command has its own roots. The platform declarations come from the host.

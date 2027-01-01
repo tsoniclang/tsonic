@@ -296,7 +296,7 @@ export class SharedUnion {
     readonly name: string | null;
     readonly parameters: List<UnionParameter>;
     private readonly types: borrow<Types, program>;
-    private readonly pattern: TypeId;
+    readonly pattern: TypeId;
 
     constructor(program: Program, source: TypeId) {
         this.types = program.types;
