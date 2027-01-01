@@ -1,4 +1,7 @@
 import {
+    previous,
+    next,
+    code,
     Position,
     end as textEnd,
     endsWith,
@@ -37,11 +40,11 @@ export function dirname(path: string): string {
     }
     const absolute = path.startsWith("/");
     // The separator in front of the last part. The first character is never that one.
-    const before = partStart(path, trimmed(path)).previous();
+    const before = path.previous(partStart(path, trimmed(path)));
     if (before === null || before.compare(path.textStart()) === 0) {
         return absolute ? "/" : ".";
     }
-    if (absolute && (path.textStart().next() ?? path.textStart()).compare(before) === 0) {
+    if (absolute && (path.next(path.textStart()) ?? path.textStart()).compare(before) === 0) {
         return "//";
     }
     return path.slice(path.textStart(), before);
@@ -103,7 +106,7 @@ export function parse(path: string): ParsedPath {
     const base = path.slice(start, end);
     // Node's POSIX parser counts the root slash when testing for a bare "..".
     const ext =
-        absolute && start.compare(path.textStart().next() ?? path.textEnd()) === 0 && base === ".."
+        absolute && start.compare(path.next(path.textStart()) ?? path.textEnd()) === 0 && base === ".."
             ? "."
             : extensionOf(base);
     let name = base;
@@ -115,7 +118,7 @@ export function parse(path: string): ParsedPath {
     }
     let dir = "";
     if (start.compare(path.textStart()) !== 0) {
-        const before = start.previous();
+        const before = path.previous(start);
         if (before !== null) {
             if (before.compare(path.textStart()) === 0) {
                 dir = absolute ? "/" : "";
@@ -167,8 +170,8 @@ export function toNamespacedPath(path: string): string {
 function partStart(path: string, end: Position): Position {
     let place = end;
     while (true) {
-        const before = place.previous();
-        if (before === null || (before.code() ?? 0) === char("/").code) {
+        const before = path.previous(place);
+        if (before === null || (path.code(before) ?? 0) === char("/").code) {
             return place;
         }
         place = before;
@@ -208,8 +211,8 @@ function resolveAll(inputs: Slice<string>): string {
 function trimmed(path: string): Position {
     let place = path.textEnd();
     while (true) {
-        const before = place.previous();
-        if (before === null || (before.code() ?? 0) !== char("/").code) {
+        const before = path.previous(place);
+        if (before === null || (path.code(before) ?? 0) !== char("/").code) {
             return place;
         }
         place = before;

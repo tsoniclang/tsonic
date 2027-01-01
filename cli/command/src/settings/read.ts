@@ -16,14 +16,14 @@ class Cursor {
     }
 
     code(): uint32 | null {
-        return this.at.code();
+        return this.text.code(this.at);
     }
     offset(): uint32 {
         return this.units;
     }
 
     stands(wanted: uint32): boolean {
-        const code = this.at.code();
+        const code = this.text.code(this.at);
         return code !== null && code === wanted;
     }
 
@@ -35,8 +35,8 @@ class Cursor {
     }
 
     next(this: mut<Cursor>): void {
-        const code = this.at.code();
-        const after = this.at.next();
+        const code = this.text.code(this.at);
+        const after = this.text.next(this.at);
         if (code === null || after === null) {
             return;
         }
@@ -45,7 +45,7 @@ class Cursor {
     }
 
     take(this: mut<Cursor>, wanted: uint32): boolean {
-        const code = this.at.code();
+        const code = this.text.code(this.at);
         if (code === null || code !== wanted) {
             return false;
         }
@@ -55,7 +55,7 @@ class Cursor {
 
     skipSpace(this: mut<Cursor>): void {
         while (true) {
-            const code = this.at.code();
+            const code = this.text.code(this.at);
             if (code === null || (code !== 32 && code !== 9 && code !== 10 && code !== 13)) {
                 return;
             }

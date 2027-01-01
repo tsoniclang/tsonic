@@ -1,4 +1,5 @@
 import {
+    after as textAfter,
     contains,
     findLast,
     isEmpty,
@@ -82,7 +83,7 @@ export function age(stat: string, elapsed: float64, ticks: int64): float64 {
     if (end === null || ticks <= 0) {
         malformed();
     }
-    const after = end.after(") ");
+    const after = stat.textAfter(end, ") ");
     if (after === null || !stat.slice(stat.textStart(), end).contains("(")) {
         malformed();
     }

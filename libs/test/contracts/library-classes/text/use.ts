@@ -1,4 +1,6 @@
 import {
+    next,
+    previous,
     start,
     end,
     at8,
@@ -41,18 +43,18 @@ function positions(): void {
     if (text.offset16(p) !== 3 || text.offset8(q) !== 5 || text.byteCount() !== 6) {
         throw new Error("Widths");
     }
-    if (text.characterCount() !== 3 || text.start().previous() !== null || text.end().next() !== null) {
+    if (text.characterCount() !== 3 || text.previous(text.start()) !== null || text.next(text.end()) !== null) {
         throw new Error("Boundaries");
     }
     try {
-        text.slice("other".end());
+        text.slice("too long".end());
     } catch (e) {
-        if (e.message === "The position belongs to another text") {
+        if (e.message === "The position is not at the start of a character of this text") {
             return;
         }
         throw move(e);
     }
-    throw new Error("Foreign position");
+    throw new Error("Past-end position");
 }
 
 function numbers(): void {

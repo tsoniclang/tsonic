@@ -1,22 +1,22 @@
-import { Position, fromCode, slice } from "common:text";
+import { code, next as textNext, Position, fromCode, slice } from "common:text";
 export const endCode: uint32 = 0x110000;
 
-export function advance(at: Position): Position {
-    const next = at.next();
+export function advance(source: string, at: Position): Position {
+    const next = source.textNext(at);
     if (next === null) {
         throw new Error("unexpected end");
     }
     return next;
 }
 
-export function plainEnd(start: Position): Position {
+export function plainEnd(source: string, start: Position): Position {
     let at = start;
     while (true) {
-        const c = at.code();
+        const c = source.code(at);
         if (c === null || c < 32 || c > 127 || c === 34 || c === 92) {
             return at;
         }
-        at = advance(at);
+        at = advance(source, at);
     }
 }
 
@@ -38,14 +38,14 @@ export class Token {
     constructor(source: string, at: Position) {
         this.source = source;
         this.at = at;
-        this.current = at.code() ?? endCode;
+        this.current = source.code(at) ?? endCode;
         this.escaped = false;
     }
 
     take(this: mut<Token>): uint32 {
         const c = this.current;
-        this.at = advance(this.at);
-        this.current = this.at.code() ?? endCode;
+        this.at = advance(this.source, this.at);
+        this.current = this.source.code(this.at) ?? endCode;
         return c;
     }
     expect(this: mut<Token>, c: uint32): void {
@@ -119,10 +119,10 @@ export class Token {
         if (this.current !== 34) {
             throw new Error("unexpected token");
         }
-        const start = advance(this.at);
+        const start = advance(this.source, this.at);
         this.escaped = false;
-        this.at = plainEnd(start);
-        this.current = this.at.code() ?? endCode;
+        this.at = plainEnd(this.source, start);
+        this.current = this.source.code(this.at) ?? endCode;
         if (this.current !== 34) {
             return this.rest(start, read);
         }
@@ -170,8 +170,8 @@ export class Token {
                 }
                 this.take();
             }
-            this.at = plainEnd(this.at);
-            this.current = this.at.code() ?? endCode;
+            this.at = plainEnd(this.source, this.at);
+            this.current = this.source.code(this.at) ?? endCode;
         }
     }
 

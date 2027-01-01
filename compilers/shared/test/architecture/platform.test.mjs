@@ -106,29 +106,28 @@ test("the seed includes the format declaration in path order and maps each front
 // A position in this fixture counts scalars. Each unit conversion walks the same text independently.
 const textModule = `
     export class Position implements Copy {
-        readonly text: string;
         readonly index: uint32;
-        constructor(text: string, index: uint32) { this.text = text; this.index = index; }
+        constructor(index: uint32) { this.index = index; }
+    }
 
-        code(this: Position): uint32 | null {
-            let i: uint32 = 0;
-            for (const c of this.text) {
-                if (i === this.index) return c.code;
-                i += 1;
-            }
-            return null;
+    export function code(this: string, at: Position): uint32 | null {
+        let i: uint32 = 0;
+        for (const c of this) {
+            if (i === at.index) return c.code;
+            i += 1;
         }
+        return null;
+    }
 
-        after(this: Position, part: string): Position | null {
-            const last = new Position(this.text, this.index + part.end().index);
-            return this.text.slice(this, last) === part ? last : null;
-        }
+    export function after(this: string, at: Position, part: string): Position | null {
+        const last = new Position(at.index + part.end().index);
+        return this.slice(at, last) === part ? last : null;
     }
 
     export function end(this: string): Position {
         let count: uint32 = 0;
         for (const c of this) count += 1;
-        return new Position(this, count);
+        return new Position(count);
     }
 
     export function slice(this: string, from: Position, to: Position): string {
@@ -146,8 +145,8 @@ const textModule = `
         let match: Position | null = null;
         const count = text.end().index;
         for (let i = start; i < count; i += 1) {
-            const at = new Position(text, i);
-            if (at.after(part) === null) continue;
+            const at = new Position(i);
+            if (text.after(at, part) === null) continue;
             if (!last) return at;
             match = at;
         }
@@ -165,11 +164,11 @@ const textModule = `
         let units: uint32 = 0;
         let i: uint32 = 0;
         for (const c of text) {
-            if (units === offset) return new Position(text, i);
+            if (units === offset) return new Position(i);
             units += width(c.code, bytes);
             i += 1;
         }
-        return units === offset ? new Position(text, i) : null;
+        return units === offset ? new Position(i) : null;
     }
 
     function measure(text: string, at: Position, bytes: boolean): uint32 {

@@ -1,5 +1,5 @@
 import { Map } from "common:collections";
-import { Position, end, find, offset16, slice, start as textStart, startsWith } from "common:text";
+import { next, Position, end, find, offset16, slice, start as textStart, startsWith } from "common:text";
 import { Copy } from "lang:capabilities";
 
 export class ParseArgsOption implements Copy {
@@ -158,7 +158,7 @@ function shortOptions(
     const arg = args[index];
     let pos = nextPosition(arg, arg.textStart());
     while (true) {
-        const after = pos.next();
+        const after = arg.next(pos);
         if (after === null) {
             break;
         }
@@ -212,7 +212,7 @@ function addPositional(positionals: mut<string[]>, arg: string, allowPositionals
 }
 
 function nextPosition(text: string, at: Position): Position {
-    return at.next() ?? text.end();
+    return text.next(at) ?? text.end();
 }
 
 function recordValue(values: mut<Map<string, string[]>>, name: string, text: string, multiple: boolean): void {

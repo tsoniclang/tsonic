@@ -123,7 +123,7 @@ These private parts live in common/src. They use ordinary ets and no new primiti
 
 ### Scalar text
 
-In private text/scalars.ts, compare(left, right) returns int32 by the first unequal scalar, then the shorter prefix. trim(text) returns the slice between the first and last scalar outside the checked program's whitespace set. Include U+0085 and exclude U+FEFF. No normalization. Use retained positions and the platform scalar step. Record each result boundary as a Position. Keep the input when unchanged. Only trim the ends.
+In private text/scalars.ts, compare(left, right) returns int32 by the first unequal scalar, then the shorter prefix. trim(text) returns the slice between the first and last scalar outside the checked program's whitespace set. Include U+0085 and exclude U+FEFF. No normalization. Use offset positions and the platform scalar step. Return the selected range as an owned string. Keep the input when unchanged. Only trim the ends.
 
 Use the language characterCount and byteCount properties, at16 and offset16. Retain utf8Width for a scalar. Test first, last and invalid positions including the middle of a surrogate pair.
 
@@ -185,7 +185,7 @@ Exercise the common gate with the same events for a synchronous and a suspended 
 
 ### Proof
 
-Test independent expected answers at the boundaries and their immediate neighbors, exact signs, significant leading zeroes, supplementary characters, whitespace exceptions, empty strings and foreign positions. Run the same ets inputs through the source checker and selected target. The source checker executes the compile-time assertions. A failed target case or missing paired measurement keeps the previous implementation in place. No new handwritten native test code.
+Test independent expected answers at the boundaries and their immediate neighbors, exact signs, significant leading zeroes, supplementary characters, whitespace exceptions, empty strings and valid and invalid offsets from other texts. Run the same ets inputs through the source checker and selected target. The source checker executes the compile-time assertions. A failed target case or missing paired measurement keeps the previous implementation in place. No new handwritten native test code.
 
 ## Private platform packages
 

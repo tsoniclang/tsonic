@@ -49,17 +49,17 @@ export function seats(label: string): uint32 {
 
 ## Find a place in a string
 
-A `Position` belongs to a text. Use it only with equal text. In the table `p` and `q` are positions and `n` is a `uint32`.
+A `Position` stores an offset. Use it with its original text. Another string accepts it when the offset is also a valid boundary there. In the table `p` and `q` are positions and `n` is a `uint32`.
 
 | Write | Result |
 | --- | --- |
 | `s.start()`, `s.end()` | Before the first or after the last character |
 | `s.find(t)`, `s.find(t, p)` | First position of `t` from the start or from `p`, or `null` |
 | `s.findLast(t)` | Last position of `t` or `null` |
-| `p.after(t)` | Position after `t` if it begins at `p`, otherwise `null` |
-| `p.next()`, `p.previous()` | One character forwards or back, or `null` at the boundary |
+| `s.after(p, t)` | Position after `t` if it begins at `p`, otherwise `null` |
+| `s.next(p)`, `s.previous(p)` | One character forwards or back, or `null` at the boundary |
 | `p.compare(q)` | An `int32` below, equal to or above zero in the order of the text |
-| `p.code()` | Number of the character following `p`, or `null` at the end |
+| `s.code(p)` | Number of the character following `p`, or `null` at the end |
 | `s.slice(p)`, `s.slice(p, q)` | Text from `p` to the end or up to `q`, excluding `q` |
 | `s.offset8(p)` | Number of UTF-8 bytes before `p` |
 | `s.at8(n)` | Position at that UTF-8 byte boundary, including the end, or `null` |
@@ -70,7 +70,7 @@ A `Position` belongs to a text. Use it only with equal text. In the table `p` an
 export function name(path: string): string {
     const slash = path.findLast("/");
     if (slash === null) { return path; }
-    return path.slice(slash.after("/") ?? path.end());
+    return path.slice(path.after(slash, "/") ?? path.end());
 }
 ```
 

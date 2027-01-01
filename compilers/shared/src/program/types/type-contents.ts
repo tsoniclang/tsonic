@@ -3,7 +3,6 @@ import { Graph } from "../../base/order/graph.js";
 import { Id } from "../../base/identity/id.js";
 import { Uint32Vector, zeros } from "../../base/identity/uint32-vector.js";
 import { neverFails } from "../../core/bodies/verified.js";
-import { type Call, elementUse } from "../../core/operations/call.js";
 import { ClosureBuild } from "../../core/operations/build.js";
 import type { ClosureId, DeliveryId, DeliveryKey, InstanceId, InstanceKey } from "../../core/storage/key.js";
 import { AggregateConstant, type ConstantId, storedType } from "../../core/storage/constant.js";
@@ -37,7 +36,6 @@ import {
     kindVoid,
     fallibleEnd,
     hasSeparateElements,
-    insideAt,
     produces,
 } from "../../types/domains/domains.js";
 import type { Types } from "../../types/formation/formation.js";
@@ -591,14 +589,4 @@ export function bindingType(program: Program, type: TypeId, path: List<uint32>):
         }
     }
     return current;
-}
-
-// The call itself releases these values, even when it only borrows the collection.
-export function releasedElement(types: Types, call: Call): TypeId | null {
-    const target = elementUse(call.target);
-    if (target === null || !target.use.releases) {
-        return null;
-    }
-    const at = insideAt(types.kind(target.type));
-    return at === null ? null : types.argument(target.type, at);
 }

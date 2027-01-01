@@ -1,4 +1,4 @@
-import { end, find, isEmpty, replaceAll, slice, split, start, toLowercase, trim } from "common:text";
+import { next, end, find, isEmpty, replaceAll, slice, split, start, toLowercase, trim } from "common:text";
 import { AsyncSequence } from "lang:sequences";
 import { Compression, type Format, Gzip, Deflate, Raw, Brotli } from "common:compression";
 import { integrityDigest } from "common:network/integrity";
@@ -110,7 +110,7 @@ export async function verified(input: owned<Response>, integrity: owned<string>)
             size = bits;
             allowed = [];
         }
-        const value = item.slice(dash.next() ?? item.end());
+        const value = item.slice(item.next(dash) ?? item.end());
         const hash = value.slice(value.start(), value.find("?") ?? value.end());
         allowed.push(unpad(hash.replaceAll("-", "+").replaceAll("_", "/")));
     }

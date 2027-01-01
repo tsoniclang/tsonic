@@ -1,4 +1,4 @@
-import { end, start } from "../text";
+import { code as textCode, next, end, start } from "../text";
 // Owns the changes of the list of a URLSearchParams.
 import { URLSearchParamsEntry } from "./query";
 
@@ -42,13 +42,13 @@ function comesBefore(a: string, b: string): boolean {
     let left = a.start();
     let right = b.start();
     while (left.compare(a.end()) !== 0 && right.compare(b.end()) !== 0) {
-        const first = left.code() ?? 0;
-        const second = right.code() ?? 0;
+        const first = a.textCode(left) ?? 0;
+        const second = b.textCode(right) ?? 0;
         if (first !== second) {
             return key(first) < key(second);
         }
-        left = left.next() ?? a.end();
-        right = right.next() ?? b.end();
+        left = a.next(left) ?? a.end();
+        right = b.next(right) ?? b.end();
     }
     return left.compare(a.end()) === 0 && right.compare(b.end()) !== 0;
 }

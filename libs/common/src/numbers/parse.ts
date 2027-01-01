@@ -1,9 +1,10 @@
 import { bfloat16 } from "lang:numbers";
-import { Position, start } from "../text/positions";
+import { code as textCode, next, Position, start } from "../text/positions";
 import { Natural } from "./natural";
 import { Ratio } from "./ratio";
 
 class Decimal {
+    private readonly text: borrow<string, text>;
     at: Position;
     ratio: Ratio;
     scale: int64;
@@ -11,6 +12,7 @@ class Decimal {
     sticky: boolean;
 
     constructor(text: string) {
+        this.text = text;
         this.at = text.start();
         this.ratio = new Ratio(new Natural(0));
         this.scale = 0;
@@ -19,10 +21,10 @@ class Decimal {
     }
 
     take(this: mut<Decimal>, code: uint32): boolean {
-        if ((this.at.code() ?? 0) !== code) {
+        if ((this.text.textCode(this.at) ?? 0) !== code) {
             return false;
         }
-        this.at = this.at.next() ?? this.at;
+        this.at = this.text.next(this.at) ?? this.at;
         return true;
     }
 
@@ -37,11 +39,11 @@ class Decimal {
     digits(this: mut<Decimal>, fraction: boolean): boolean {
         const first = this.at;
         while (true) {
-            const code = this.at.code() ?? 0;
+            const code = this.text.textCode(this.at) ?? 0;
             if (code < char("0").code || code > char("9").code) {
                 return first.compare(this.at) !== 0;
             }
-            this.at = this.at.next() ?? this.at;
+            this.at = this.text.next(this.at) ?? this.at;
             if (fraction) {
                 this.scale -= 1;
             }
@@ -73,11 +75,11 @@ class Decimal {
             const first = this.at;
             let power: int64 = 0;
             while (true) {
-                const code = this.at.code() ?? 0;
+                const code = this.text.textCode(this.at) ?? 0;
                 if (code < char("0").code || code > char("9").code) {
                     break;
                 }
-                this.at = this.at.next() ?? this.at;
+                this.at = this.text.next(this.at) ?? this.at;
                 // Beyond the largest possible cancellation by a uint32 text length.
                 if (power < 10000000000) {
                     power = power * 10 + int64(code - char("0").code);
@@ -88,7 +90,7 @@ class Decimal {
             }
             this.scale += minus ? -power : power;
         }
-        return this.at.code() === null;
+        return this.text.textCode(this.at) === null;
     }
 }
 

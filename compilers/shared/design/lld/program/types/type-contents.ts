@@ -7,13 +7,11 @@
 import { design } from "../../design.js";
 import { Graph } from "../../base/order/graph.js";
 import { Id } from "../../base/identity/id.js";
-import { type Call } from "../../core/operations/call.js";
 import type { ClosureId, DeliveryId, InstanceId } from "../../core/storage/key.js";
 import { type ConstantId } from "../../core/storage/constant.js";
 import { type Requirement } from "../../core/storage/layout.js";
 import { type owned, type borrow, type ImplicitlyCopyable, type uint32 } from "../../platform/core.js";
 import { type List } from "../../platform/list.js";
-import type { Types } from "../../types/formation/formation.js";
 import { type PassingMode, type TypeId } from "../../types/rows/type-rows.js";
 import type { Program } from "../rows/program.js";
 
@@ -218,9 +216,5 @@ export function optionalPayload(program: Program, type: TypeId): TypeId | null {
 }
 
 export function bindingType(program: Program, type: TypeId, path: List<uint32>): TypeId | null {
-    design();
-}
-
-export function releasedElement(types: Types, call: Call): TypeId | null {
     design();
 }

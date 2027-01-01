@@ -1,4 +1,4 @@
-import { end, isEmpty, join, slice, split, start as textStart, startsWith } from "../text";
+import { code as textCode, after, end, isEmpty, join, slice, split, start as textStart, startsWith } from "../text";
 import { words } from "../text/tables";
 import { directions, joins, marks } from "./data";
 import { Normalization, lookup } from "./normalize";
@@ -34,7 +34,7 @@ class Checks {
         if (text.isEmpty()) {
             return true;
         }
-        if (lookup(this.mark, text.textStart().code() ?? 0, 0) !== 0 || text.startsWith("xn--")) {
+        if (lookup(this.mark, text.textCode(text.textStart()) ?? 0, 0) !== 0 || text.startsWith("xn--")) {
             return false;
         }
         let label: uint32[] = [];
@@ -74,7 +74,7 @@ class Checks {
         if (label.isEmpty()) {
             return true;
         }
-        const first = lookup(this.bidi, label.textStart().code() ?? 0, 0);
+        const first = lookup(this.bidi, label.textCode(label.textStart()) ?? 0, 0);
         if (first > 2) {
             return false;
         }
@@ -115,7 +115,7 @@ function convert(domain: string, ascii: boolean): string | null {
     for (const source of mapped.split(".")) {
         let label = source;
         if (source.startsWith("xn--")) {
-            const start = source.textStart().after("xn--") ?? source.end();
+            const start = source.after(source.textStart(), "xn--") ?? source.end();
             const decoded = decode(source.slice(start, source.end()));
             if (decoded === null) {
                 return null;

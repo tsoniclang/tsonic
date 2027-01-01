@@ -1,4 +1,4 @@
-import { find, join, start } from "common:text";
+import { next, find, join, start } from "common:text";
 
 export function run(pairs: uint32): uint32 {
     let parts: string[] = [];
@@ -9,7 +9,7 @@ export function run(pairs: uint32): uint32 {
     while (true) {
         const hit = text.find(",", cursor);
         if (hit === null) return count;
-        const after = hit.next();
+        const after = text.next(hit);
         if (after === null) throw new Error("missing boundary after separator");
         cursor = after;
         count += 1;

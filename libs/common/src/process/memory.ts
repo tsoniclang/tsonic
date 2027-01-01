@@ -1,4 +1,4 @@
-import { find, isEmpty, replaceAll, slice, split, start, startsWith, trim } from "../text";
+import { next, after as textAfter, find, isEmpty, replaceAll, slice, split, start, startsWith, trim } from "../text";
 import { parseInt64 } from "../numbers/integer";
 import { kernelText, optionalText } from "./files";
 
@@ -17,7 +17,7 @@ function membership(groups: string, unified: boolean): string | null {
         if (first === null) {
             continue;
         }
-        const names = first.next();
+        const names = line.next(first);
         if (names === null) {
             continue;
         }
@@ -25,7 +25,7 @@ function membership(groups: string, unified: boolean): string | null {
         if (second === null) {
             continue;
         }
-        const after = second.next();
+        const after = line.next(second);
         if (after === null) {
             continue;
         }
@@ -131,7 +131,7 @@ export function hierarchy(groups: string, mounts: string, remaining: boolean): i
         if (separator === null) {
             continue;
         }
-        const after = separator.after(" - ");
+        const after = line.textAfter(separator, " - ");
         if (after === null) {
             continue;
         }

@@ -1,4 +1,4 @@
-import { Position, start as first, end, slice } from "./positions";
+import { next as textNext, code as textCode, Position, start as first, end, slice } from "./positions";
 import { join } from "./join";
 import { lowerData, lowerIndex, upperData, upperIndex, ignoredData, casedData } from "./data";
 import { includes } from "./tables";
@@ -29,14 +29,14 @@ function mappedCharacter(code: uint32, fields: Slice<uint32>, entries: Slice<uin
 
 export class Letters {
     // The original text determines context, even across multi-scalar changes.
-    private follows(start: Position): boolean {
+    private follows(text: string, start: Position): boolean {
         let at = start;
         while (true) {
-            const next = at.next();
+            const next = text.textNext(at);
             if (next === null) {
                 return false;
             }
-            const code = next.code();
+            const code = text.textCode(next);
             if (code === null) {
                 return false;
             }
@@ -53,20 +53,20 @@ export class Letters {
         let at = start;
         let preceded = false;
         while (true) {
-            const code = at.code();
+            const code = text.textCode(at);
             if (code === null) {
                 break;
             }
             let mapped = upper
                 ? mappedCharacter(code, upperData, upperIndex)
                 : mappedCharacter(code, lowerData, lowerIndex);
-            if (!upper && code === 0x3a3 && preceded && !this.follows(at)) {
+            if (!upper && code === 0x3a3 && preceded && !this.follows(text, at)) {
                 mapped = "ς";
             }
             if (!includes(ignoredData, 0, code)) {
                 preceded = includes(casedData, 0, code);
             }
-            const after = at.next() ?? end(text);
+            const after = text.textNext(at) ?? end(text);
             if (mapped !== null) {
                 if (start.compare(at) !== 0) {
                     parts.push(slice(text, start, at));

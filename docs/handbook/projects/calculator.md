@@ -28,7 +28,7 @@ A [position](../basics/characters.md) remembers where to read next. `after` adva
 
 ```ts {file="plus.ts" call='afterPlus("+32")' gives='"32"'}
 export function afterPlus(input: string): string {
-    const next = input.start().after("+");
+    const next = input.after(input.start(), "+");
     if (next === null) {
         throw new Error("Expected +");
     }
@@ -74,7 +74,7 @@ class Parser {
 
     private spaces(this: mut<Parser>): void {
         while (true) {
-            const next = this.at.after(" ");
+            const next = this.text.after(this.at, " ");
             if (next === null) { return; }
             this.at = next;
         }
@@ -82,7 +82,7 @@ class Parser {
 
     private take(this: mut<Parser>, symbol: string): boolean {
         this.spaces();
-        const next = this.at.after(symbol);
+        const next = this.text.after(this.at, symbol);
         if (next === null) { return false; }
         this.at = next;
         return true;
@@ -98,16 +98,16 @@ class Parser {
         }
         const start = this.at;
         while (true) {
-            const digit = this.at.code();
+            const digit = this.text.code(this.at);
             if (digit === null) { break; }
             if (digit < char("0").code || digit > char("9").code) {
                 break;
             }
-            const next = this.at.next();
+            const next = this.text.next(this.at);
             if (next === null) { break; }
             this.at = next;
         }
-        if (this.at === start) {
+        if (this.at.compare(start) === 0) {
             throw new Error(this.message(start, "Expected a number"));
         }
         const value = parseInt32(this.text.slice(start, this.at));
@@ -165,7 +165,7 @@ class Parser {
     read(this: mut<Parser>): int32 {
         const value = this.expression();
         this.spaces();
-        if (this.at !== this.text.end()) {
+        if (this.at.compare(this.text.end()) !== 0) {
             throw new Error(this.message(this.at, "Extra input"));
         }
         return value;

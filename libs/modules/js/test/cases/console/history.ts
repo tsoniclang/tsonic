@@ -1,4 +1,4 @@
-import { Position, end, slice, start } from "common:text";
+import { after, next, Position, end, slice, start } from "common:text";
 import { Clone } from "lang:capabilities";
 
 // Undo and redo: values that go from one list to another, a borrow of the last one, and a union that is copied.
@@ -67,7 +67,7 @@ class Document {
 
 function place(text: string, count: uint32): Position {
     let at = text.start();
-    for (let i: uint32 = 0; i < count; i += 1) at = at.next() ?? text.end();
+    for (let i: uint32 = 0; i < count; i += 1) at = text.next(at) ?? text.end();
     return at;
 }
 
@@ -75,7 +75,7 @@ function applied(text: string, edit: Edit): string {
     const at = place(text, edit.at);
     const before = text.slice(text.start(), at);
     if (is<Insert>(edit)) return before + edit.text + text.slice(at);
-    return before + text.slice(at.after(edit.text) ?? at);
+    return before + text.slice(text.after(at, edit.text) ?? at);
 }
 
 export function main(): void {

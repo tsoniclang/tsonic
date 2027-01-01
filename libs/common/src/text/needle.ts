@@ -1,5 +1,5 @@
 import { Copy } from "lang:capabilities";
-import { Position } from "./positions";
+import { code as textCode, next, Position } from "./positions";
 
 class Hit implements Copy {
     readonly start: Position;
@@ -34,24 +34,24 @@ export class Needle {
     }
 
     // Only the needle is indexed. Both input cursors advance in native coordinates.
-    search(from: Position, last: boolean): Hit | null {
+    search(text: string, from: Position, last: boolean): Hit | null {
         let start = from;
         let at = from;
         let result: Hit | null = null;
         let length: uint32 = 0;
         while (true) {
-            const code = at.code();
+            const code = text.textCode(at);
             if (code === null) {
                 return result;
             }
             while (length !== 0 && (length === this.codes.len() || this.codes[length] !== code)) {
                 const keep = this.prefixes[length - 1];
                 while (length > keep) {
-                    start = start.next() ?? start;
+                    start = text.next(start) ?? start;
                     length -= 1;
                 }
             }
-            at = at.next() ?? at;
+            at = text.next(at) ?? at;
             if (this.codes[length] !== code) {
                 start = at;
                 continue;
@@ -68,8 +68,8 @@ export class Needle {
     }
 }
 
-export function firstMatch(part: string, from: Position): Position | null {
+export function firstMatch(text: string, part: string, from: Position): Position | null {
     const needle = new Needle(part);
-    const found = needle.search(from, false);
+    const found = needle.search(text, from, false);
     return found === null ? null : found.start;
 }

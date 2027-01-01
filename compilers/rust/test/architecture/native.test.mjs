@@ -18,14 +18,14 @@ const approved = [
     [
         "runtime/text/needle.rs",
         73,
-        "25c27b146e47adebcee87e373e20bfa3cfd78b15680f15d573ad18e8ad4a9d85",
-        "Claude B-3336 and B-3337, Ada A-3902, 1 January 2027. Use native String owners and str loans at the selected runtime boundary.",
+        "c02c7e66de41f2d364868e83aee0feb0b4133f365097927e76c5781ebf4d0f67",
+        "Jeswin B-3351, Claude B-3354 and B-3355, Ada A-3930, 1 January 2027. Check scalar offsets on the supplied text.",
     ],
     [
         "runtime/text/position.rs",
-        188,
-        "62646ac215d4b4c37cd6ad45759e4350b6f4eb08b1ca4cf65e0126bc984b91e6",
-        "Claude and Ada, Jeswin B-3276, 2027-01-01. Rust HLD 1 rule 30, site arguments removed, 6d260fb570.",
+        179,
+        "0d77a8686074d68010e293227065301fe2f0e4246165bb12939ad8122b11d277",
+        "Jeswin B-3351, Claude B-3354 and B-3355, Ada A-3930, 1 January 2027. Check scalar offsets on the supplied text.",
     ],
     [
         "runtime/text/split.rs",
@@ -78,8 +78,8 @@ const approved = [
     [
         "runtime/fault.rs",
         199,
-        "047e68005ad3ff44a1b72b64db3df6b0d3f91c765c02192cc6c75b6f6e5d7cc5",
-        "Claude B-3336 and B-3337, Ada A-3902, 1 January 2027. Share literal reports and borrow the message on a read.",
+        "905f55f64f8579017f25e1f1bfa2f9b00f4b998408bc429d54453c0bb019b3cd",
+        "Jeswin B-3351, Claude B-3354 and B-3355, Ada A-3930, 1 January 2027. Check scalar offsets on the supplied text.",
     ],
     [
         "runtime/lib.rs",

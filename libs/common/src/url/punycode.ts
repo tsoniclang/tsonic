@@ -1,4 +1,15 @@
-import { characterCount, end, findLast, fromBytes, fromCode, join, slice, start } from "../text";
+import {
+    next as textNext,
+    code as textCode,
+    characterCount,
+    end,
+    findLast,
+    fromBytes,
+    fromCode,
+    join,
+    slice,
+    start,
+} from "../text";
 // RFC 3492. A scalar gap times a uint32 input length fits in uint64.
 function adapt(delta: uint64, size: uint64, initial: boolean): uint64 {
     let value = initial ? delta / 700 : delta / 2;
@@ -107,7 +118,7 @@ export function decode(payload: string): string | null {
             }
             values.push(c.code);
         }
-        at = delimiter.next() ?? payload.end();
+        at = payload.textNext(delimiter) ?? payload.end();
     }
     if (at.compare(payload.end()) === 0) {
         return null;
@@ -121,12 +132,12 @@ export function decode(payload: string): string | null {
         const limit = (0x110000 - next) * size - 1;
         let weight: uint64 = 1;
         for (let k: uint64 = 36; ; k += 36) {
-            const value = digit(at.code() ?? 0);
+            const value = digit(payload.textCode(at) ?? 0);
             if (value === 36 || i > limit || value > (limit - i) / weight) {
                 return null;
             }
             i += value * weight;
-            at = at.next() ?? payload.end();
+            at = payload.textNext(at) ?? payload.end();
             const t = threshold(k, bias);
             if (value < t) {
                 break;

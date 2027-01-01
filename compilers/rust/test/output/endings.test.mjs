@@ -632,3 +632,29 @@ fn main() {
 }`,
     );
 });
+
+test("an end with unknown callbacks shares the same written storage operation", () => {
+    const { project, diagnostic } = emit(`
+import { Block, end, allocate, put } from "lang:storage";
+import { unsafe } from "lang:unsafe";
+type Read = () => int32;
+class First { readonly cb: origins<Read, cb>; constructor(cb: owned<Read>){this.cb=move(cb);} }
+class Second { readonly cb: origins<Read, cb>; constructor(cb: owned<Read>){this.cb=move(cb);} }
+function finish<T>(rows: mut<Block<T>>):void { unsafe(() => end(rows, 0)); }
+function finishBoth(first: owned<Read>, second: owned<Read>): void {
+    let a = allocate<First>(1);
+    let b = allocate<Second>(1);
+    unsafe(() => put(a, 0, new First(move(first))));
+    unsafe(() => put(b, 0, new Second(move(second))));
+    finish<First>(a);
+    finish<Second>(b);
+}
+function left(): int32 { return 1; }
+function right(): int32 { return 2; }
+export function run(): void { finishBoth(left, right); }
+`);
+    assert.equal(diagnostic, null);
+    const main = project.files.find(file => file.path === "app/main.rs").text;
+    assert.equal(main.match(/\bfn finish(?:_\d+)?[<(]/g)?.length, 1, main);
+    runClient(project, "fn main() { let (): () = library::run(); }");
+});

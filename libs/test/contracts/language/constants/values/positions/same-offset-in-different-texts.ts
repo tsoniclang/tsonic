@@ -1,6 +1,6 @@
 import { start } from "common:text";
 function compare(): string {
-    try { return "abc".start() === "abd".start() ? "equal" : "different"; }
+    try { return "abc".start().compare("abd".start()) === 0 ? "equal" : "different"; }
     catch (e) { return e.message; }
 }
 const result = compare();
