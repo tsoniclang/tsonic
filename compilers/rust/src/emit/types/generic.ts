@@ -1,6 +1,5 @@
 import type { Program } from "@program/rows/program";
 import { DirectField } from "../../tree/choices.js";
-import { Cleanup } from "@core/storage/layout";
 import { SelectedFunction, type Term } from "../../layout/bounds.js";
 import type { Families } from "../../layout/definitions.js";
 import type { Layout } from "../../layout/layout.js";
@@ -42,14 +41,14 @@ import type { Routine } from "../../tree/routine.js";
 import type { Source } from "../frame/source.js";
 import { Forms, valueType, fieldType } from "./typing.js";
 
-function parameter(index: uint32): Type {
+export function parameter(index: uint32): Type {
     const letter = sliceUnits("TUVWXYZABCDEFGHIJKLMNOPQRS", index, index + 1);
     return new Type(letter === null ? concat("T", decimal(index)) : letter, null, null, null);
 }
 
 // Only an actual call to the explicit end trait requires a bound. Native
 // destruction is available at every Rust type and imposes no requirement.
-function endBound(layout: Layout, type: TypeId, ordered: boolean): string | null {
+export function endBound(layout: Layout, type: TypeId, ordered: boolean): string | null {
     if (!layout.ends(type) || (!ordered && layout.nativeEnd(type))) {
         return null;
     }
@@ -58,118 +57,15 @@ function endBound(layout: Layout, type: TypeId, ordered: boolean): string | null
     return executor === null ? name : concat(name, concat("With<", concat(executor, ">")));
 }
 
-export function releaseArguments(tree: mut<Tree>, forms: Forms, owner: TypeId): Run<Type> | null {
-    const families: borrow<Families> = forms.layout.families;
-    const count = families.width(forms.program, owner);
-    const declared = families.arity(forms.program, owner);
-    let partial = count !== declared;
-    for (let i: uint32 = 0; i < count; i += 1) {
-        if (families.fixedRelease(forms.program, owner, i)) {
-            partial = true;
-            break;
-        }
-    }
-    if (!partial) {
-        return null;
-    }
-    let actuals = new IdList<Type>();
-    for (let i: uint32 = 0; i < count; i += 1) {
-        const actual =
-            i >= declared || families.fixedRelease(forms.program, owner, i)
-                ? argument(tree, forms, null, null, families.storageArgument(forms.program, owner, i))
-                : parameter(i);
-        actuals.append(tree.types.add(actual));
-    }
-    return tree.types.run(actuals);
-}
-
-export function releasePredicates(tree: mut<Tree>, forms: Forms, owner: TypeId): Run<Type> | null {
-    const fields = forms.program.fieldsOf(owner);
-    if (fields === null || forms.layout.nativeEnd(owner)) {
-        return null;
-    }
-    let predicates = new IdList<Type>();
-    for (let i: uint32 = 0; i < fields.count; i += 1) {
-        if (!forms.layout.families.nestedEnd(forms.program, owner, i)) {
-            continue;
-        }
-        const field = forms.program.field(forms.program.at(fields, i));
-        const name = endBound(forms.layout, field.type, true);
-        if (name !== null) {
-            let subject = argument(tree, forms, owner, field.declared, field.type);
-            let bounds = new IdList<Type>();
-            bounds.append(tree.types.add(new Type(name, null, null, null)));
-            subject.declared = 0;
-            subject.bounds = tree.types.run(bounds);
-            predicates.append(tree.types.add(subject));
-        }
-    }
-    return predicates.count() === 0 ? null : tree.types.run(predicates);
-}
-
-function witnessSlot(position: uint32, operation: uint32): string {
+export function witnessSlot(position: uint32, operation: uint32): string {
     return concat("End", decimal(position * 4 + operation));
 }
 
-function witnessedTrait(name: string, slot: string): string {
+export function witnessedTrait(name: string, slot: string): string {
     return concat(name, concat("<", concat(slot, ">")));
 }
 
-export function releaseWitness(forms: Forms, owner: TypeId): string {
-    const cleanup = forms.program.cleanup(owner);
-    const hook = is<Cleanup>(cleanup) ? cleanup.hook : null;
-    if (hook === null || forms.layout.nativeEnd(owner)) {
-        return "";
-    }
-    const families: borrow<Families> = forms.layout.families;
-    const first = families.groups.routine(hook);
-    const count = families.arity(forms.program, owner);
-    let result = "";
-    for (let i: uint32 = 0; i < count; i += 1) {
-        if (families.fixedRelease(forms.program, owner, i)) {
-            continue;
-        }
-        for (let action: uint32 = 1; action <= 2; action += 1) {
-            if (families.bounds.witnessed(first, i, action)) {
-                result = concat(result, concat(witnessSlot(i, action), ","));
-            }
-        }
-    }
-    return result === "" ? "" : concat("(", concat(result, ")"));
-}
-
-export function releaseParameters(tree: mut<Tree>, forms: Forms, owner: TypeId): Run<Type> | null {
-    const count = forms.layout.families.arity(forms.program, owner);
-    const cleanup = forms.program.cleanup(owner);
-    const hook = is<Cleanup>(cleanup) && !forms.layout.nativeEnd(owner) ? cleanup.hook : null;
-    let slots = new IdList<Type>();
-    for (let i: uint32 = 0; i < count; i += 1) {
-        if (forms.layout.families.fixedRelease(forms.program, owner, i)) {
-            continue;
-        }
-        let slot = parameter(i);
-        const ordered = forms.layout.families.orderedStorage(forms.program, owner, i);
-        const called = hook === null ? null : endOfParameter(forms.program, forms.layout, hook, i, true);
-        if (called !== null) {
-            slot.requirement = called;
-        } else if (ordered || forms.program.types.kind(owner).same(kindUnion)) {
-            const argument = forms.layout.families.argument(forms.program, owner, owner, i);
-            slot.requirement = endBound(forms.layout, argument, ordered);
-        }
-        slots.append(tree.types.add(slot));
-        if (hook !== null) {
-            const first = forms.layout.families.groups.routine(hook);
-            for (let action: uint32 = 1; action <= 2; action += 1) {
-                if (forms.layout.families.bounds.witnessed(first, i, action)) {
-                    slots.append(tree.types.add(new Type(witnessSlot(i, action), null, null, null)));
-                }
-            }
-        }
-    }
-    return slots.count() === 0 ? null : tree.types.run(slots);
-}
-
-function endOfParameter(
+export function endOfParameter(
     program: Program,
     layout: Layout,
     caller: InstanceId,
@@ -289,6 +185,7 @@ function operationSlots(tree: mut<Tree>, page: Source, id: InstanceId, rows: mut
             const word = witnessSlot(i, action);
             if (mode === 0) {
                 let subject = parameter(i);
+                subject.declared = 0;
                 const name = action === 1 ? "tsonic_runtime::Release" : "tsonic_runtime::TryRelease";
                 let bounds = new IdList<Type>();
                 bounds.append(tree.types.add(new Type(witnessedTrait(name, word), null, null, null)));
@@ -493,7 +390,7 @@ export function contractType(tree: mut<Tree>, forms: Forms, contract: TypeId, op
     return argument(tree, forms, contract, open, closed);
 }
 
-function argument(
+export function argument(
     tree: mut<Tree>,
     forms: Forms,
     scope: InstanceId | TypeId | null,

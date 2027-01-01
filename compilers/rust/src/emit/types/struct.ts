@@ -1,13 +1,6 @@
 import type { Families } from "../../layout/definitions.js";
-import {
-    readParameters,
-    structParameters,
-    fieldStorage,
-    releaseArguments,
-    releaseWitness,
-    releaseParameters,
-    releasePredicates,
-} from "./generic.js";
+import { readParameters, structParameters, fieldStorage } from "./generic.js";
+import { EndApplications } from "./release.js";
 import { definitionHome, type OutputModules } from "../../selection/modules.js";
 import { rowCount } from "@platform/list";
 import { environment } from "./environment.js";
@@ -105,6 +98,7 @@ function declarations(
 ): Refusal | null {
     const typesOf = new Forms(program, forms);
     const suppliers = new Suppliers(typesOf, structs);
+    const applications = new EndApplications(typesOf, structs);
     if (!staticTraits(tree, typesOf)) {
         return internal("static interface requirement", null);
     }
@@ -196,7 +190,7 @@ function declarations(
         if (stepOnly && (forms.stepGroup(type) === null || forms.descendingField(type) !== null)) {
             continue;
         }
-        const end = structureEnd(tree, typesOf, type, row, stepOnly);
+        const end = structureEnd(tree, typesOf, type, row, applications);
         if (is<Refusal>(end)) {
             return end;
         }
@@ -204,6 +198,12 @@ function declarations(
             place(tree, modules, typesOf, owner, end);
         }
     }
+    return environments(tree, typesOf);
+}
+
+function environments(tree: mut<Tree>, typesOf: Forms): Refusal | null {
+    const program: borrow<Program> = typesOf.program;
+    const forms: borrow<Layout> = typesOf.layout;
     for (let i: uint32 = 0; i < program.closures(); i += 1) {
         const id = new Id<ClosureKey>(i);
         if (
@@ -222,8 +222,9 @@ function structureEnd(
     forms: Forms,
     type: TypeId,
     row: Struct,
-    stepOnly: boolean,
+    applications: EndApplications,
 ): TypeEnd | Refusal | null {
+    const stepOnly = !forms.layout.families.releaseOwner(type).same(type);
     const method = releaseMethod(tree, forms.program, forms.layout, type);
     if (method === null || is<Refusal>(method)) {
         return method;
@@ -238,12 +239,7 @@ function structureEnd(
             }
             end.releaseArguments = application.actuals;
         } else {
-            end.releaseArguments = releaseArguments(tree, forms, type);
-            end.releaseParameters = releaseParameters(tree, forms, type);
-            end.witness = releaseWitness(forms, type);
-            if (end.releaseParameters !== null) {
-                end.predicates = releasePredicates(tree, forms, type);
-            }
+            applications.apply(tree, forms, type, end);
         }
     }
     return end;

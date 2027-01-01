@@ -1,5 +1,6 @@
 import { type EndWork, ReleaseWork, NativeWork, VisitWork } from "../../tree/work.js";
-import { structParameters, variantStorage, releaseArguments, releaseParameters } from "./generic.js";
+import { structParameters, variantStorage } from "./generic.js";
+import { releaseArguments, releaseParameters } from "./release.js";
 import { job } from "../releases/work.js";
 import { IdList } from "@base/identity/list";
 import type { mut, uint32 } from "@platform/core";

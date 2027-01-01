@@ -74,6 +74,7 @@ export function whereBounds(out: mut<Writer>, tree: Tree, predicates: Run<Type> 
 export function releaseApplication(out: mut<Writer>, tree: Tree, row: TypeEnd | Enumeration, form: ReleaseForm): void {
     if (is<TypeEnd>(row) && row.introduce) {
         out.line();
+        out.bind(row.name);
         out.text("pub struct ");
         out.text(row.name);
         out.text(";");

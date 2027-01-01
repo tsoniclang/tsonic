@@ -50,6 +50,8 @@ import type { Run } from "../../tree/run.js";
 import type { Type } from "../../tree/type.js";
 import type { Routine } from "../../tree/routine.js";
 import type { Source } from "../frame/source.js";
+import type { Layout } from "../../layout/layout.js";
+import type { Program } from "@program/rows/program";
 import type { Forms } from "./typing.js";
 
 /** [lld] Use the source parameter name for a single direct read field and a name derived from the field otherwise. Select a different Rust word for each field. */
@@ -133,22 +135,44 @@ export function wrapped(tree: mut<Tree>, storage: Type, value: Type): Type {
     design();
 }
 
-/** [lld] Retain fixed arguments as typed Rust values in the implementation target. Leave the target absent for a fully general declaration. */
-export function releaseArguments(tree: mut<Tree>, forms: Forms, owner: TypeId): Run<Type> | null {
+/** [lld] Construct the parameter by declaration position. */
+export function parameter(index: uint32): Type {
     design();
 }
 
-/** [lld] Require the exact consuming operation of an owned field with open arguments. Within the same ownership component keep direct parameter bounds to avoid a circular proof. */
-export function releasePredicates(tree: mut<Tree>, forms: Forms, owner: TypeId): Run<Type> | null {
+/** [lld] Project a closed argument through its originating open type and scope. */
+export function argument(
+    tree: mut<Tree>,
+    forms: Forms,
+    scope: InstanceId | TypeId | null,
+    open: TypeId | null,
+    id: TypeId,
+): Type {
     design();
 }
 
-/** [lld] Bind the end traits on the implementation independently of the arguments on the declaration. Use the selected operation of each varying slot across all members. An explicit release that calls a generic cleanup hook must satisfy the same bound as that method on each varying receiver parameter, including an element ended by the hook inside raw storage. Use the receiver application of the hook, retaining fixed arguments, and propagate the required application through owning storage. Native Drop requires no additional bound. */
-export function releaseWitness(forms: Forms, owner: TypeId): string {
+/** [lld] Identify the trait required by a selected physical end. */
+export function endBound(layout: Layout, type: TypeId, ordered: boolean): string | null {
     design();
 }
 
-/** [lld] Bind the parameters used by the explicit end, including each independent operation witness. */
-export function releaseParameters(tree: mut<Tree>, forms: Forms, owner: TypeId): Run<Type> | null {
+/** [lld] Name an independent witness by the declaration slot and the selected operation. */
+export function witnessSlot(position: uint32, operation: uint32): string {
+    design();
+}
+
+/** [lld] Join the selected end bounds of a parameter. Keep method witnesses on the method and bind explicit end witnesses in the trait. */
+export function endOfParameter(
+    program: Program,
+    layout: Layout,
+    caller: InstanceId,
+    position: uint32,
+    explicit: boolean,
+): string | null {
+    design();
+}
+
+/** [lld] Apply a local operation parameter to a selected end trait. */
+export function witnessedTrait(name: string, slot: string): string {
     design();
 }

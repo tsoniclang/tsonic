@@ -74,6 +74,7 @@ Each folder holds at most 20 units directly, preferably 15. A source, native imp
           interface.ts            The trait of an interface and its impl for each class.
           packing.ts              Physical field declarations and packed alignment.
           promise.ts              Implementations of Send and Sync that a class promises.
+          release.ts              Arguments, bounds and operation witnesses of explicit ends.
           struct.ts               The struct of a class or a record with its release.
           typing.ts               The type of Rust for a value, a loan, an input and a function value.
           variant.ts              The enum of a union, its loan, and the ways between two unions.
@@ -1037,8 +1038,7 @@ Use a type parameter when a bound expresses the operation. Ordinary native drop 
 
 Distinguish explicit fallible or executor-dependent calls when their conventions differ. Keep concrete queued recursive payloads separate. Rank the more general representative first within each compatible group. Rank never joins groups.
 
-Use the selected record pattern for an open structural value. Its
-parameter identities, declaration and field roles come from shared,
+Use the selected record pattern for an open structural value. Its parameter identities, declaration and field roles come from shared,
 including when two arguments have the same closed type. Substitute the
 element of a storage block through that same pattern. Use the ordinary
 Rust block representation, record fields and module naming rules.

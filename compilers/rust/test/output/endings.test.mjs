@@ -596,6 +596,10 @@ export function run(task: owned<Task<int32>>): int32 {
     assert.match(rows, /struct Row<T, U>/);
     assert.match(rows, /impl<U: tsonic_runtime::TryRelease> TryRelease for Row<i32, U>/);
     assert.match(rows, /impl<U: tsonic_runtime::TryRelease> Release for Rows<i32, U>/);
+    runMapEnd(project, "assert_eq!(library::run(pending(&ends, 1, false))?, 42);");
+});
+
+function runMapEnd(project, success) {
     runClient(
         project,
         pending +
@@ -603,14 +607,14 @@ export function run(task: owned<Task<int32>>): int32 {
 fn main() {
     library::case_driver::finish(async {
         let ends = Rc::new(RefCell::new(Vec::new()));
-        assert_eq!(library::run(pending(&ends, 1, false))?, 42);
+        ${success}
         assert!(library::run(pending(&ends, 2, true)).is_err());
         assert_eq!(*ends.borrow(), [1, 2]);
         Ok(())
     }).unwrap();
 }`,
     );
-});
+}
 
 test("a joined map end consumes a plain class and invokes the infallible hook of a second class", () => {
     const { project, diagnostic } = emit(`
@@ -1036,16 +1040,6 @@ export function run(task: owned<Task<int32>>): void {
         if (forward) {
             assert.match(text, /fn store<T, End\d+>/);
         }
-        runClient(
-            project,
-            pending +
-                `fn main() { library::case_driver::finish(async {
-        let ends = Rc::new(RefCell::new(Vec::new()));
-        library::run(pending(&ends, 1, false))?;
-        assert!(library::run(pending(&ends, 2, true)).is_err());
-        assert_eq!(*ends.borrow(), [1, 2]);
-        Ok(())
-    }).unwrap(); }`,
-        );
+        runMapEnd(project, "library::run(pending(&ends, 1, false))?;");
     });
 }

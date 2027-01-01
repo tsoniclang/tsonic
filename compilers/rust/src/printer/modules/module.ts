@@ -137,7 +137,7 @@ export function definitions(
             out.bind(row.name);
             structure(out, tree, row);
         } else if (is<TypeEnd>(row)) {
-            if (row.foreign !== null || tree.usage.names(concat(prefix, row.name))) {
+            if (tree.usage.names(concat(prefix, row.name))) {
                 releaseImpl(out, tree, row);
             }
         } else if (is<StaticValue>(row)) {
@@ -285,7 +285,7 @@ export function printModule(tree: Tree, publicTypes: Tree | null, path: string, 
             out.bind(item.name);
             structure(out, tree, item);
         } else if (is<TypeEnd>(item)) {
-            if (tree.usage.names(concat("crate::", concat(prefix, item.name)))) {
+            if (item.foreign !== null || tree.usage.names(concat("crate::", concat(prefix, item.name)))) {
                 releaseImpl(out, tree, item);
             }
         } else if (is<Module>(item)) {
