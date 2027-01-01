@@ -456,10 +456,10 @@ export function settle(reading: Reading, frame: mut<Frame>, id: BindingRef, valu
         !frame.kept(id) &&
         !(frame.body.canSuspend && binding.declaration !== null) &&
         !held.same(heldValue) &&
-        !held.same(heldSpan) &&
+        !(held.same(heldSpan) && frame.link.tree.form(value).textSpan) &&
         staysPlace(reading, frame, id, value)
     ) {
-        // A reference leaves no extra pointer to keep the owner alive.
+        // A reference leaves no extra pointer to keep the owner alive, and no span of bytes that a use of the list ends.
         referenceLocal(frame, id, value);
         return;
     }

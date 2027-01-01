@@ -275,7 +275,9 @@ export function guardJumps(link: mut<Link>, body: SelectedBody, storage: mut<Lis
 export function guardLent(link: mut<Link>, body: SelectedBody, storage: mut<List<Home>>): void {
     let erased = false;
     for (let i: uint32 = 0; i < rowCount(body.bindings) && !erased; i += 1) {
-        erased = link.layout.erasesChanges(rowAt(body.bindings, i).type);
+        const type = rowAt(body.bindings, i).type;
+        // A Keep is declared before its value, so its type cannot name the owners of the loans in it.
+        erased = link.layout.erasesChanges(type) || (rowAt(storage, i).guarded && link.layout.changes(type));
     }
     if (!erased) {
         return;
@@ -293,6 +295,7 @@ export function guardLent(link: mut<Link>, body: SelectedBody, storage: mut<List
             const owner = backing.root;
             if (
                 is<BindingRef>(owner) &&
+                owner.position !== i &&
                 owns(body, owner, backing) &&
                 changedIn(order, owner.position, order.declared.at(i), order.order)
             ) {

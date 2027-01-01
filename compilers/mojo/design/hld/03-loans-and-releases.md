@@ -88,7 +88,7 @@ For suspension or a loan returned by a producer keep the actual owner and select
 | --- | --- |
 | loan for an optional input | The input is `var member: Optional[Pointer[Name, _]]`, and the call writes `Optional(lend(name))`. |
 | read of one union as another | One function in a module for each source, each set of arms that are still possible and each target takes the view: `selection_read(apply.target.lent())`. The caller keeps no view and repeats no origin. In a shared definition and in device code the conversion stays in the expression, because a function at module scope has no variables of the class and no device variant. |
-| local object that holds a loan, in a body with an erased origin | The owner stands in a `Keep` if it moves after the object is declared: `total(rows.take())`. The variable `rows` stays, so that each way through the body is right without a mark. Shared names the owners behind each local (`Storage.support`). |
+| local object that holds a loan, in a body with an erased origin | The owner stands in a `Keep` if it moves after the object is declared: `total(rows.take())`. The variable `rows` stays, so that each way through the body is right without a mark. Shared names the owners behind each local (`Storage.support`). A body has an erased origin if it holds a type with two loans for change, or a `Keep` of any type with a loan for change: the `Keep` is declared before its value, so its type cannot name the owner. |
 
 **A joined loan names only filled places.** `origin_of(first, second)` counts as a use of both. An owner that only one branch fills stands in a `Keep` that the surrounding block declares. After `var visit, path = project^.unpack()` the origin names `visit.id` and no longer `project.visit.id`.
 
@@ -158,7 +158,7 @@ Bind a native reference after any preceding private check handler. Assign throug
 
 ### Local references
 
-A loan used only as a place stays a place. For a stable local with an initialized declaration, bind `ref name = place` on its successful edge. The declaration of a loan of a local, of an input or of an element follows the same rule: `ref p = xs[i]`. A pointer in a variable is only for a loan that is replaced, lives over a wait or is an element or a field whose place needs a new evaluation. Mojo keeps a value alive as long as a named pointer to it can meet a loan without an origin, so a value with a planned release could not end behind such a pointer. A reference does not do this. Use Storage for mutability, sharing, holes, escape and suspension requirements. There is no scan of definitions. A read through a loan can copy a scalar only under the first row of the table above. Only two mutable elements of one list that are lent to one call need a pointer without a tracked origin, and the call makes it. For results use the given origins. For a projection crossing suspension follow [part 3A](03a-projections.md). A saved coordinate adds no origin parameter of its own.
+A loan used only as a place stays a place. For a stable local with an initialized declaration, bind `ref name = place` on its successful edge. The declaration of a loan of a local, of an input or of an element follows the same rule: `ref p = xs[i]`. This includes a text: `ref command = words[0]`. A `StringSpan` in a variable borrows the bytes inside the string, and Mojo 1.3.0 ends such a borrow at the next use of the list, also at `len(words)`. Only a value that is a span already stays one. A pointer in a variable is only for a loan that is replaced, lives over a wait or is an element or a field whose place needs a new evaluation. Mojo keeps a value alive as long as a named pointer to it can meet a loan without an origin, so a value with a planned release could not end behind such a pointer. A reference does not do this. Use Storage for mutability, sharing, holes, escape and suspension requirements. There is no scan of definitions. A read through a loan can copy a scalar only under the first row of the table above. Only two mutable elements of one list that are lent to one call need a pointer without a tracked origin, and the call makes it. For results use the given origins. For a projection crossing suspension follow [part 3A](03a-projections.md). A saved coordinate adds no origin parameter of its own.
 ## 4. Loans that can be missing
 
 A loan for reading that can be missing is a loan of a union with `null`. Mojo needs a form for the loan of every union, so this section has them all.
@@ -298,12 +298,13 @@ if missing:
     chosen = lend(right.at())
 ```
 
-`Keep[T]` holds an owned variable for one of four reasons only:
+`Keep[T]` holds an owned variable for one of five reasons only:
 
 - A borrowed union carries a pointer into the selected conditional owner beyond its initializing arm. The empty home exists on both paths.
 
 - The storage lives over a wait. Mojo does not follow a field of a frame.
 - The type has a planned release and the end depends on the way. Shared supplies the flags of that end. This includes an operand of a loop test whose two exits both leave its scope.
+- Another local holds a loan of it, it moves later, and the body has an erased origin (section 3). A local that only holds its own value is no reason.
 - It is an owned capture of an arrow whose body takes it out of the environment, or of a function that is called once. A call takes the capture, and the function value can still end without a call.
 
 `there` asks for its content. Take the value whole with `home.take()`. Never take it out of the place that `at()` shows, because the home would still count it as there.

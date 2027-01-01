@@ -80,6 +80,7 @@ export function lendInitial(
     design();
 }
 
+/** [lld] Declare a local with its value. A loan whose place stays is a native reference, also a text. A span stays a span. See part 3. */
 export function settle(reading: Reading, frame: mut<Frame>, id: BindingRef, value: ExpressionId): void {
     design();
 }

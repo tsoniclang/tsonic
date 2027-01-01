@@ -296,6 +296,7 @@ The [file disposition](writer.md#file-disposition) lists the transitions. This i
             after-optional-loan.ts                       an owner that moves after an optional loan of it
             field-after-a-view-behind-another-field.ts   a field that leaves after an object over a borrowed field
             field-beside-an-object-with-a-loan.ts        a field that leaves while an object reads another one
+            owner-beside-a-kept-object.ts                an owner that moves while a conditional object changes another one
             object-before-an-early-return.ts             such an object in a block that returns
             object-in-an-inner-block.ts                  an owner that moves after the block with the object
             outer-copy-inner-move.ts                     a copied operand before one that takes its owner
@@ -345,6 +346,7 @@ The [file disposition](writer.md#file-disposition) lists the transitions. This i
             union-input-of-a-generic-constructor.ts      a lent union into a generic constructor
             union-input-of-an-interface.ts               a lent union through an interface
             union-into-two-applications.ts               a generic constructor that gets a whole union or one alternative
+            word-beside-constants.ts                     a text of a list beside other uses of that list
         device-methods.test.mjs  device methods and captures
         safety.mjs            inventory of native operations
         safety.test.mjs       classification and rejection
