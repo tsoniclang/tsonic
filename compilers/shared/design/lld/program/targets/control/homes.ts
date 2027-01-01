@@ -122,6 +122,8 @@ export class SlotState {
     escapes: boolean;
     /** [lld] No write after the declaration, conflicting mutable use or change through a supporting loan. A declaration installs the first value. */
     stable: boolean;
+    /** [lld] The slot has one value: the one of the input or capture, or the one of its only filling operation (`Fillers`). */
+    sole: boolean;
     written: boolean;
     rights: List<Support>;
     demands: uint32;

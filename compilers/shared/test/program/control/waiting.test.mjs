@@ -61,6 +61,26 @@ for (const [name, text, expected] of [
         "function run(): int32 { let x = new Box(1); return pair(x.count + 1, x.add()); }",
         [false, false],
     ],
+    [
+        "a loan of a local",
+        "function run(): int32 { let x = new Box(1); return grow(x, failing(1)); } function grow(b: mut<Box>, n: int32): int32 { return b.add() + n; }",
+        [false, false],
+    ],
+    [
+        "a loan through an input",
+        "function run(x: mut<Box>): int32 { return grow(x, failing(1)); } function grow(b: mut<Box>, n: int32): int32 { return b.add() + n; }",
+        [false, false],
+    ],
+    [
+        "a loan of a field",
+        "function run(x: mut<Pair>): int32 { return grow(x.left, failing(1)); } class Pair { left: Box; constructor() { this.left = new Box(1); } } function grow(b: mut<Box>, n: int32): int32 { return b.add() + n; }",
+        [false, false],
+    ],
+    [
+        "a loan of an element",
+        "function run(x: mut<Box[]>): int32 { return grow(x[at()], failing(1)); } function grow(b: mut<Box>, n: int32): int32 { return b.add() + n; }",
+        [true, false],
+    ],
     ["two calls", "function run(): int32 { return pair(next(), failing(4)); }", [false, false]],
     ["a later index", "function run(): int32 { const a = [1, 2]; return pair(next(), a[at()]); }", [true, false]],
     [
