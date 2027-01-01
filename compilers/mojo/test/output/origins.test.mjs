@@ -30,7 +30,7 @@ test("an input and a local of a loan type leave the origin to Mojo", () => {
         }
     `;
     const { files, code } = fileOf(source);
-    assert.match(code, /def read\(view: View, other: Optional\[Pointer\[Row, _\]\]\)/);
+    assert.match(code, /def read\(view: View, var other: Optional\[Pointer\[Row, _\]\]\)/);
     assert.doesNotMatch(code, /UnsafeAnyOrigin/);
     assert.equal(runOutput(files, "inferred-input"), "");
 });

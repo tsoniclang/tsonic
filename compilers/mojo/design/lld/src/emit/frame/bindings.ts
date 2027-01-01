@@ -64,7 +64,7 @@ export function guardJumps(link: mut<Link>, body: SelectedBody, storage: mut<Lis
     design();
 }
 
-/** [lld] Give each owner that moves while an object with a loan of it is still in scope a Keep, in a body with an erased origin. See part 3 §3. */
+/** [lld] Give each owner that moves while an object with a loan of it is still in scope a Keep, in a body with an erased origin. An owner whose fields leave one by one gets none, and neither does one that only borrows the place. See part 3 §3. */
 export function guardLent(link: mut<Link>, body: SelectedBody, storage: mut<List<Home>>): void {
     design();
 }

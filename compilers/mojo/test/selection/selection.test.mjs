@@ -822,7 +822,7 @@ export function run(text: string): boolean {
     const code = emit(program, select(program)).files.find(file => file.path.endsWith("/entry.mojo")).text;
     assert.doesNotMatch(code, /row\.current\^|takefrom\((?:items\[|source\()/);
     assert.match(code, /source\(items\)\[\]\.copy\(\)/);
-    const check = code.slice(code.indexOf("def check("), code.indexOf("def field("));
+    const check = /def check\([\s\S]*?\n\n/.exec(code)[0];
     assert.match(check, /ref prior = box\.current/);
     assert.match(check, /return tap\(prior\.lent\(\)\)/);
     assert.doesNotMatch(check, /TokenRead\[|loan(?:_1)?\.(?:tag|item_)/);

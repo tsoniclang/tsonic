@@ -294,6 +294,8 @@ The [file disposition](writer.md#file-disposition) lists the transitions. This i
         loans/
           moves/              one program for each form of an owner that moves after a loan
             after-optional-loan.ts                       an owner that moves after an optional loan of it
+            field-after-a-view-behind-another-field.ts   a field that leaves after an object over a borrowed field
+            field-beside-an-object-with-a-loan.ts        a field that leaves while an object reads another one
             object-before-an-early-return.ts             such an object in a block that returns
             object-in-an-inner-block.ts                  an owner that moves after the block with the object
             outer-copy-inner-move.ts                     a copied operand before one that takes its owner

@@ -39,6 +39,8 @@ import {
     EntryKey,
     type ItemDelivery,
     Suspension,
+    Deref,
+    type Location,
     type Support,
     type Use,
 } from "@program/targets/control/events";
@@ -287,10 +289,11 @@ export function guardLent(link: mut<Link>, body: SelectedBody, storage: mut<List
         }
         const support: borrow<List<Support>> = holder.storage.support;
         for (let j: uint32 = 0; j < rowCount(support); j += 1) {
-            const owner = rowAt(support, j).backing.root;
+            const backing: borrow<Location> = rowAt(support, j).backing;
+            const owner = backing.root;
             if (
                 is<BindingRef>(owner) &&
-                body.binding(owner).mode.owned() &&
+                owns(body, owner, backing) &&
                 changedIn(order, owner.position, order.declared.at(i), order.order)
             ) {
                 marks.replace(owner.position, 1);
@@ -298,6 +301,21 @@ export function guardLent(link: mut<Link>, body: SelectedBody, storage: mut<List
         }
     }
     keepMarked(link, body, marks, storage);
+}
+
+// Whether the local itself owns the place, and not an object that it only borrows. Mojo follows an owner by its fields if
+// they leave it one by one.
+function owns(body: SelectedBody, owner: BindingRef, place: Location): boolean {
+    const row = body.binding(owner);
+    if (!row.mode.owned() || row.storage.partial) {
+        return false;
+    }
+    for (let i: uint32 = 0; i < rowCount(place.path); i += 1) {
+        if (is<Deref>(rowAt(place.path, i))) {
+            return false;
+        }
+    }
+    return true;
 }
 
 function keepMarked(link: mut<Link>, body: SelectedBody, marks: Uint32Vector, storage: mut<List<Home>>): void {
