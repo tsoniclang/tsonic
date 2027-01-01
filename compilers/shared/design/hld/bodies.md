@@ -95,15 +95,17 @@ Each reached instance has its own closed body. A writer emits each instance sepa
 
 At a call, `Invocation.suppliers` gives one set per formal input. Preserve the selected invocation and the executor needs of both calling and ending each supplier. At an individual call an empty set proves absence and null leaves the answer unresolved. In a grouped body only a non-empty set is an answer. Neither null nor an empty set proves absence. `Invocation.retainsTask` says whether to root a pending task at its producer. A direct await needs no independent root. Saving the task across a different await does.
 
-A loan normally requires an address for a fresh whole result. A number,
-Boolean or character computed for one immediate observing input may stay
-in its operand position. Require an unchanged, unconverted value, a
-synchronous call whose result cannot retain this input, and no intervening
-obligation or later saved operand. Keep the verified backing, access,
-support and activation. A selected base or an address needed for later
-work still has its own home. Copying a scalar inside the callee does not
-extend the life of the address. Use the result origins of this input,
-including the receiver, even if the result borrows a different input.
+A loan normally requires an address for a fresh whole result. A fresh
+operand of any type, including an object or text, may stay at its call
+when the value and its loan each have one use and the call reads it
+immediately and synchronously. Neither the callee nor the result may
+retain its address. A conversion qualifies only when its result is the
+value lent and meets the same conditions. Preserve the verified backing,
+access, support, activation and operand order. Keep a home for delayed
+activation, suspension, a selector needed later, a later saved operand
+or an independent end. An implicit scalar copy in the callee does not
+extend the loan. Check the result origins of this input, including a
+receiver, even if the result borrows another input.
 
 A local declaration can keep a read of its initializer instead of making an
 implicit copy only when `Binding.lendInitial` permits it. This describes the
