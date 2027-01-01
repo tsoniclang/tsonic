@@ -1029,7 +1029,7 @@ export function main(): void {
     run(c, 5, false);
     if (c.sum !== 10) throw new Error("count");
 }`);
-    assert.match(code, /\.Record\(1, new Push\(n\), new Start\(\)\)/);
+    assert.match(code, /\.Record\(1, new Push\(n\), new MainStart\(\)\)/);
     assert.match(code, /\.Record\(1, new Pop\(n\), new Stop\(\)\)/);
     assert.doesNotMatch(code, /Operation \w+ = new (?:Push|Pop)\(/);
 });

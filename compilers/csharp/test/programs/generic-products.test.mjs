@@ -152,7 +152,7 @@ export function main(): void {
     if (numbers.rows[0] !== 12 || !flags.rows[0]) throw new Error("rows");
 }`);
     assert.equal([...code.matchAll(/internal struct Bucket/g)].length, 1);
-    assert.match(code, /struct Bucket<T, TItems> where TItems : struct, Items<T>/);
+    assert.match(code, /struct Bucket<T, TItems> where T : struct where TItems : struct, Items<T>/);
     assert.match(code, /ListBlock<T, TItems> _rows;/);
     assert.match(code, /ListBlock<T, TItems>\.Adopt\(\[\]\)/);
     assert.match(code, /new Bucket<int, PlainItems<int>>\(\)/);
