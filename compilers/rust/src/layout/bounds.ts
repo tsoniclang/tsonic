@@ -3,7 +3,7 @@ import { MachineTarget, Storage, storageEnd } from "@core/operations/machine";
 import { BindingRef } from "@core/bodies/structure";
 import { EndValue, EndRange, EndOffer } from "@program/targets/control/cleanup";
 import type { EndPlan } from "./ends.js";
-import { kindUnion, kindRecord } from "@types/domains/domains";
+import { kindUnion, kindRecord, kindArray, kindList } from "@types/domains/domains";
 import { arity, argument, readRecord } from "./union.js";
 import { pointer } from "./loan.js";
 import { Id } from "@base/identity/id";
@@ -179,11 +179,79 @@ class Forwarding implements ImplicitlyCopyable {
     }
 }
 
+// Only a difference in substitution can turn a native operation at
+// the representative into an explicit end for another family member.
+function mixedEnd(ends: EndPlan, a: TypeId, b: TypeId): boolean {
+    return !a.same(b) && (ends.operation(a) !== 0 || ends.operation(b) !== 0);
+}
+
+// A family can contain a native drop and an infallible release. Its
+// parameter then needs the release operation whichever member came first.
+export class Variation {
+    varying: PairIndex;
+    cloning: PairIndex;
+    explicit: PairIndex;
+    places: PairIndex;
+
+    constructor() {
+        this.varying = new PairIndex();
+        this.cloning = new PairIndex();
+        this.explicit = new PairIndex();
+        this.places = new PairIndex();
+    }
+
+    // Shared compares bindings and fields by position, separately from
+    // the arguments. Two arguments can have the same closed type.
+    place(this: mut<Variation>, ends: EndPlan, group: uint32, slot: uint32, a: TypeId, b: TypeId): void {
+        if (mixedEnd(ends, a, b)) {
+            this.places.insert(group, slot, 1);
+        }
+    }
+
+    compare(this: mut<Variation>, ends: EndPlan, group: uint32, slot: uint32, a: TypeId, b: TypeId): void {
+        if (!a.same(b)) {
+            this.varying.insert(group, slot, 1);
+            if (!ends.bitwise(a) || !ends.bitwise(b)) {
+                this.cloning.insert(group, slot, 1);
+            }
+        }
+        if (mixedEnd(ends, a, b)) {
+            this.explicit.insert(group, slot, 1);
+        }
+    }
+
+    // A single element may have an ordinary Rust destructor even when its
+    // container must explicitly visit every live member in reverse order.
+    ordered(program: Program, ends: EndPlan, id: InstanceId, position: uint32): boolean {
+        if (this.explicit.lookup(id.position, position) !== null) {
+            return true;
+        }
+        const body = ends.selection.body(id.position, new Host());
+        for (let i: uint32 = 0; i < rowCount(body.bindings); i += 1) {
+            const binding = rowAt(body.bindings, i);
+            const open = binding.declared;
+            if (open === null || !binding.mode.owned() || ends.operation(binding.type) === 0) {
+                continue;
+            }
+            const kind = program.types.kind(open);
+            if (!kind.same(kindList) && !kind.same(kindArray)) {
+                continue;
+            }
+            const element = program.types.argument(open, 0);
+            const slot = routineSubject(program, ends.selection, id).position(program, element);
+            if (slot !== null && slot === position) {
+                return true;
+            }
+        }
+        return false;
+    }
+}
+
 class Choices {
     readonly program: borrow<Program, program>;
     readonly groups: borrow<Representatives, groups>;
     readonly source: borrow<Definitions, source>;
-    readonly positions: borrow<PairIndex, positions>;
+    readonly positions: borrow<Variation, positions>;
 
     readonly selected: borrow<Selection, selected>;
 
@@ -191,7 +259,7 @@ class Choices {
         program: Program,
         groups: Representatives,
         source: Definitions,
-        positions: PairIndex,
+        positions: Variation,
         selected: Selection,
     ) {
         this.selected = selected;
@@ -203,7 +271,9 @@ class Choices {
 
     slot(id: InstanceId, type: TypeId): uint32 | null {
         const slot = routineSubject(this.program, this.selected, id).position(this.program, type);
-        return slot !== null && this.positions.lookup(this.groups.routine(id).position, slot) !== null ? slot : null;
+        return slot !== null && this.positions.varying.lookup(this.groups.routine(id).position, slot) !== null
+            ? slot
+            : null;
     }
 
     actual(id: InstanceId, arg: TypeId): Term {
@@ -325,7 +395,7 @@ function collect(
         const count = app.actuals.count + width;
         let generic = false;
         for (let j: uint32 = 0; j < count; j += 1) {
-            if (view.positions.lookup(first.position, j) !== null) {
+            if (view.positions.varying.lookup(first.position, j) !== null) {
                 generic = true;
                 break;
             }
@@ -507,7 +577,8 @@ function demand(view: Choices, required: mut<PairIndex>, id: InstanceId, open: T
     }
 }
 
-function releaseDemand(view: Choices, ends: EndPlan, edges: List<Forwarding>, selected: mut<PairIndex>): PairIndex {
+function releaseDemand(view: Choices, ends: EndPlan, edges: List<Forwarding>): PairIndex {
+    let selected = new PairIndex();
     let required = new PairIndex();
     for (let i: uint32 = 0; i < view.program.instances(); i += 1) {
         const id = new Id<InstanceKey>(i);
@@ -561,8 +632,20 @@ function releaseDemand(view: Choices, ends: EndPlan, edges: List<Forwarding>, se
         }
     }
     let before: uint32 = 0;
+    let direct: uint32 = 0;
     while (before !== required.count() + selected.count()) {
         before = required.count() + selected.count();
+        while (direct < required.count()) {
+            const routine = new Id<InstanceKey>(required.leftAt(direct));
+            const position = required.rightAt(direct);
+            const value = view.closed(routine, position);
+            const ordered = ends.nativeEnd(value) && view.positions.ordered(view.program, ends, routine, position);
+            const operation: uint32 = ordered ? 1 : ends.operation(value);
+            if (operation !== 0) {
+                selected.insert(routine.position, position * 4 + operation, value.position);
+            }
+            direct += 1;
+        }
         for (let i: uint32 = 0; i < rowCount(edges); i += 1) {
             const edge = rowAt(edges, i);
             const callee = view.groups.routine(edge.target);
@@ -580,10 +663,8 @@ function releaseDemand(view: Choices, ends: EndPlan, edges: List<Forwarding>, se
                     continue;
                 }
                 // The witnesses with the most demanding ends may differ on the two sides of a call.
-                const actual = view.closed(callee, j);
-                const operation = ends.operation(actual);
                 for (let end: uint32 = 1; end <= 4; end += 1) {
-                    const value = operation === end ? actual.position : selected.lookup(callee.position, j * 4 + end);
+                    const value = selected.lookup(callee.position, j * 4 + end);
                     if (value !== null) {
                         selected.insert(edge.caller.position, slot * 4 + end, value);
                     }
@@ -591,12 +672,12 @@ function releaseDemand(view: Choices, ends: EndPlan, edges: List<Forwarding>, se
             }
         }
     }
-    return move(required);
+    return move(selected);
 }
 
 // End traits live on the argument's type, not on the type using it.
 // Supply only the operations that a retained routine actually requires.
-function endSuppliers(view: Choices, ends: EndPlan, required: PairIndex, forwarded: PairIndex): PairIndex {
+function endSuppliers(view: Choices, ends: EndPlan, required: PairIndex): PairIndex {
     let result = new PairIndex();
     for (let i: uint32 = 0; i < view.program.instances(); i += 1) {
         const id = new Id<InstanceKey>(i);
@@ -608,10 +689,9 @@ function endSuppliers(view: Choices, ends: EndPlan, required: PairIndex, forward
         const owner = app.owner;
         const width: uint32 = owner === null ? 0 : arity(view.program, view.source, owner);
         for (let j: uint32 = 0; j < width + app.actuals.count; j += 1) {
-            if (view.positions.lookup(first.position, j) === null || required.lookup(first.position, j) === null) {
+            if (view.positions.varying.lookup(first.position, j) === null) {
                 continue;
             }
-            const local = ends.operation(view.closed(first, j));
             const argumentType = view.closed(id, j);
             // The runtime implements Option<T> in terms of the same operation on T.
             const type = optionalPayload(view.program, argumentType) ?? argumentType;
@@ -620,10 +700,7 @@ function endSuppliers(view: Choices, ends: EndPlan, required: PairIndex, forward
             }
             const actual: uint32 = ends.consumingEnd(type) && ends.nativeEnd(type) ? 1 : ends.operation(type);
             for (let wanted: uint32 = 1; wanted <= 2; wanted += 1) {
-                if (
-                    actual >= wanted ||
-                    (wanted !== local && forwarded.lookup(first.position, j * 4 + wanted) === null)
-                ) {
+                if (actual >= wanted || required.lookup(first.position, j * 4 + wanted) === null) {
                     continue;
                 }
                 result.insert(type.position, wanted, 1);
@@ -650,17 +727,14 @@ export class Bounds {
     private readonly implementations: Uint32Vector;
     private readonly releases: PairIndex;
     private readonly suppliers: PairIndex;
-    private readonly forwarded: PairIndex;
-    constructor(program: Program, ends: EndPlan, source: Definitions, groups: Representatives, positions: PairIndex) {
+    constructor(program: Program, ends: EndPlan, source: Definitions, groups: Representatives, positions: Variation) {
         const view = new Choices(program, groups, source, positions, ends.selection);
         let witnesses = createList<Witness>();
         let terms = createList<Term>();
         let direct = createList<Bound>();
         const edges = collect(view, ends.selection, witnesses, terms, direct);
-        let forwarded = new PairIndex();
-        const releases = releaseDemand(view, ends, edges, forwarded);
-        this.suppliers = endSuppliers(view, ends, releases, forwarded);
-        this.forwarded = move(forwarded);
+        const releases = releaseDemand(view, ends, edges);
+        this.suppliers = endSuppliers(view, ends, releases);
         this.releases = move(releases);
 
         const implementations = applications(program, witnesses, terms);
@@ -714,14 +788,11 @@ export class Bounds {
         return this.suppliers.lookup(owner.position, 0) === null;
     }
 
-    forwardedEnd(id: InstanceId, position: uint32, operation: uint32): TypeId | null {
-        const actual = this.forwarded.lookup(id.position, position * 4 + operation);
+    requiredEnd(id: InstanceId, position: uint32, operation: uint32): TypeId | null {
+        const actual = this.releases.lookup(id.position, position * 4 + operation);
         return actual === null ? null : new Id<TypeRow>(actual);
     }
 
-    requiresEnd(id: InstanceId, position: uint32): boolean {
-        return this.releases.lookup(id.position, position) !== null;
-    }
     sameSubject(left: uint32, right: uint32): boolean {
         const a = rowAt(this.clauses, left);
         const b = rowAt(this.clauses, right);

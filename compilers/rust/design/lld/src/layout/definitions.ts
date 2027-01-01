@@ -54,10 +54,6 @@ export class Families {
     constructor(program: Program, ends: mut<EndPlan>, source: Definitions, types: IdList<TypeRow>, exposed: uint32) {
         design();
     }
-    /** [lld] Require an explicit end when a member of the routine family requires it for this argument or for an element in ordered local storage. Use the same decision on a call from the release implementation. */
-    orderedElement(program: Program, id: InstanceId, position: uint32): boolean {
-        design();
-    }
     /** [lld] Check the declared storage of a receiver argument and its independent uses at selected end and call sites from shared. The marker itself has no end. */
     usesOwnerArgument(program: Program, id: InstanceId, position: uint32): boolean {
         design();

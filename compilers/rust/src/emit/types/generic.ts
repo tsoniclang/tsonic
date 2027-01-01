@@ -133,26 +133,14 @@ export function releaseParameters(tree: mut<Tree>, forms: Forms, owner: TypeId):
 function endOfParameter(program: Program, layout: Layout, caller: InstanceId, position: uint32): string | null {
     const families: borrow<Families> = layout.families;
     const id = families.groups.routine(caller);
-    if (!families.bounds.requiresEnd(id, position) || !families.usesOwnerArgument(program, id, position)) {
+    if (!families.usesOwnerArgument(program, id, position)) {
         return null;
     }
-    const app = program.instance(id).application;
-    const owner = app.owner;
-    const width: uint32 = owner === null ? 0 : families.arity(program, owner);
-    const type =
-        owner !== null && position < width
-            ? families.argument(program, owner, owner, position)
-            : program.at(app.actuals, position - width);
-    const ordered = layout.nativeEnd(type) && families.orderedElement(program, id, position);
-    let result = endBound(layout, type, ordered);
-    const local: uint32 = ordered ? 1 : families.ends.operation(type);
+    let result: string | null = null;
     for (let action: uint32 = 1; action <= 4; action += 1) {
-        if (action === local) {
-            continue;
-        }
-        const supplied = families.bounds.forwardedEnd(id, position, action);
+        const supplied = families.bounds.requiredEnd(id, position, action);
         if (supplied !== null) {
-            const name = endBound(layout, supplied, false);
+            const name = endBound(layout, supplied, true);
             if (name !== null) {
                 result = result === null ? name : concat(result, concat(" + ", name));
             }

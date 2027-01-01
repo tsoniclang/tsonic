@@ -1,7 +1,7 @@
 import { carrierWord } from "@types/rows/carrier";
 import { EndValue, EndRange, EndOffer } from "@program/targets/control/cleanup";
 import { classSubject, routineSubject } from "@program/targets/parameters/subject";
-import { Bounds, staticCall, nativeNeeds, nativeConvention } from "./bounds.js";
+import { Bounds, Variation, staticCall, nativeNeeds, nativeConvention } from "./bounds.js";
 import type { EndPlan } from "./ends.js";
 import { type FieldNames, fieldTaken } from "./class.js";
 import { concat, decimal } from "../platform/format.js";
@@ -424,48 +424,6 @@ function convention(
     return program.instances() + key * 2 + executor;
 }
 
-// Only a difference in substitution can turn a native operation at
-// the representative into an explicit end for another family member.
-function mixedEnd(ends: EndPlan, a: TypeId, b: TypeId): boolean {
-    return !a.same(b) && (ends.operation(a) !== 0 || ends.operation(b) !== 0);
-}
-
-// A family can contain a native drop and an infallible release. Its
-// parameter then needs the release operation whichever member came first.
-class Variation {
-    varying: PairIndex;
-    cloning: PairIndex;
-    explicit: PairIndex;
-    places: PairIndex;
-
-    constructor() {
-        this.varying = new PairIndex();
-        this.cloning = new PairIndex();
-        this.explicit = new PairIndex();
-        this.places = new PairIndex();
-    }
-
-    // Shared compares bindings and fields by position, separately from
-    // the arguments. Two arguments can have the same closed type.
-    place(this: mut<Variation>, ends: EndPlan, group: uint32, slot: uint32, a: TypeId, b: TypeId): void {
-        if (mixedEnd(ends, a, b)) {
-            this.places.insert(group, slot, 1);
-        }
-    }
-
-    compare(this: mut<Variation>, ends: EndPlan, group: uint32, slot: uint32, a: TypeId, b: TypeId): void {
-        if (!a.same(b)) {
-            this.varying.insert(group, slot, 1);
-            if (!ends.bitwise(a) || !ends.bitwise(b)) {
-                this.cloning.insert(group, slot, 1);
-            }
-        }
-        if (mixedEnd(ends, a, b)) {
-            this.explicit.insert(group, slot, 1);
-        }
-    }
-}
-
 // Only the selected instances of this final group determine the free
 // variables of its implementation. A concrete choice in a sibling group
 // must never become a type parameter here.
@@ -612,29 +570,6 @@ function representationGroups(
     return refine(program, ends, source, layouts, ranks);
 }
 
-// A single element may have an ordinary Rust destructor even when its
-// container must explicitly visit every live member in reverse order.
-function orderedElement(program: Program, ends: EndPlan, id: InstanceId, position: uint32): boolean {
-    const body = ends.selection.body(id.position, new Host());
-    for (let i: uint32 = 0; i < rowCount(body.bindings); i += 1) {
-        const binding = rowAt(body.bindings, i);
-        const open = binding.declared;
-        if (open === null || !binding.mode.owned() || ends.operation(binding.type) === 0) {
-            continue;
-        }
-        const kind = program.types.kind(open);
-        if (!kind.same(kindList) && !kind.same(kindArray)) {
-            continue;
-        }
-        const element = program.types.argument(open, 0);
-        const slot = routineSubject(program, ends.selection, id).position(program, element);
-        if (slot !== null && slot === position) {
-            return true;
-        }
-    }
-    return false;
-}
-
 function releaseOwners(program: Program, ends: EndPlan, groups: Representatives, types: IdList<TypeRow>): Uint32Vector {
     let receivers = zeros(program.types.count());
     let seen = new PairIndex();
@@ -719,9 +654,8 @@ function needsExplicitHook(
         const actual = argument(program, source, owner, owner, j);
         if (
             positions.varying.lookup(hook.position, j) === null ||
-            positions.explicit.lookup(hook.position, j) !== null ||
             ends.operation(actual) !== 0 ||
-            (ends.ends(actual) && orderedElement(program, ends, hook, j))
+            positions.ordered(program, ends, hook, j)
         ) {
             return true;
         }
@@ -788,18 +722,10 @@ export class Families {
         this.receivers = releaseOwners(program, ends, groups, types);
         this.layoutsBySlot = layoutVariation(program, ends, source, this.receivers, types);
         this.routines = routineCounts(groups, program.instances());
-        this.bounds = new Bounds(program, ends, source, groups, positions.varying);
+        this.bounds = new Bounds(program, ends, source, groups, positions);
         this.routinesBySlot = move(positions);
         this.ends = ends;
         this.groups = move(groups);
-    }
-
-    orderedElement(program: Program, id: InstanceId, position: uint32): boolean {
-        const first = this.groups.routine(id);
-        return (
-            this.routinesBySlot.explicit.lookup(first.position, position) !== null ||
-            orderedElement(program, this.ends, first, position)
-        );
     }
 
     // A marker distinguishes two applications without holding a value.

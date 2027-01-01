@@ -27,6 +27,8 @@
  * the representative. Option delegates to its present argument. Request the implementation there.
  * When a read record escapes directly or under absence, a scalar copy cannot be substituted by an
  * address. Fix that operand in the producing method. Leave other record fields and the struct open.
+ * Choose each demanded end once, including an ordered native element or a mixed end at the
+ * representative. Carry the actual operation through calls and use the same table for bounds and implementations.
  */
 import { design } from "../../design.js";
 import type { InstanceId, RequirementKey } from "@core/storage/key";
@@ -92,11 +94,34 @@ export class Bound implements ImplicitlyCopyable {
     }
 }
 
+/** [lld] Differences between a selected representative and its family, by parameter and by stored position. */
+export class Variation {
+    varying: PairIndex;
+    cloning: PairIndex;
+    explicit: PairIndex;
+    places: PairIndex;
+    constructor() {
+        design();
+    }
+    /** [lld] Mark an owned field or binding if only some applications require an explicit end. */
+    place(this: mut<Variation>, ends: EndPlan, group: uint32, slot: uint32, a: TypeId, b: TypeId): void {
+        design();
+    }
+    /** [lld] Compare the substitutions at this position, including clone and consuming end needs. */
+    compare(this: mut<Variation>, ends: EndPlan, group: uint32, slot: uint32, a: TypeId, b: TypeId): void {
+        design();
+    }
+    /** [lld] Require an explicit end for mixed applications and elements consumed in ordered storage. */
+    ordered(program: Program, ends: EndPlan, id: InstanceId, position: uint32): boolean {
+        design();
+    }
+}
+
 export class Bounds {
     readonly witnesses: List<Witness>;
     readonly arguments: List<Term>;
     readonly clauses: List<Bound>;
-    constructor(program: Program, ends: EndPlan, source: Definitions, groups: Representatives, positions: PairIndex) {
+    constructor(program: Program, ends: EndPlan, source: Definitions, groups: Representatives, positions: Variation) {
         design();
     }
     /** [lld] Does this application supply an additional ordinary or fallible end to a retained operation? */
@@ -109,16 +134,12 @@ export class Bounds {
         design();
     }
 
-    /** [lld] Group static traits required of the same substituted subject on the same routine. */
-    /** [lld] The retained witness type for a particular end imposed by a call through this parameter. */
-    forwardedEnd(id: InstanceId, position: uint32, operation: uint32): TypeId | null {
+    /** [lld] The selected type requiring this operation, directly or through a called definition. */
+    requiredEnd(id: InstanceId, position: uint32, operation: uint32): TypeId | null {
         design();
     }
 
-    /** [lld] Demand in this representative after substituting all reachable calls. */
-    requiresEnd(id: InstanceId, position: uint32): boolean {
-        design();
-    }
+    /** [lld] Group static traits required of the same substituted subject on the same routine. */
     sameSubject(left: uint32, right: uint32): boolean {
         design();
     }
