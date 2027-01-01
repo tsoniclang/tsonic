@@ -32,6 +32,7 @@ import { Binding } from "../tree/binding.js";
 import {
     type Type,
     OriginOf,
+    PlaceType,
     originRead,
     originChange,
     Associated,
@@ -393,15 +394,29 @@ function ownedResult(link: mut<Link>, body: SelectedBody, inputs: Run<Parameter>
         return type;
     }
     const position = rows.at(0).parameter;
+    const carried = rows.at(0).carried;
     for (let i: uint32 = 0; i < rows.count(); i += 1) {
         const row = rows.at(i);
         const other = row.parameter;
-        if (row.carried || (position === null ? other !== null : other === null || other !== position)) {
+        if (row.carried !== carried || (position === null ? other !== null : other === null || other !== position)) {
             return type;
         }
     }
     const source = position === null ? signature.receiver : rowAt(signature.parameters, position);
-    if (source === null || !body.binding(source).mode.mutable()) {
+    if (source === null) {
+        return type;
+    }
+    const input = body.binding(source);
+    if (carried && position !== null && input.mode.owned() && input.type.same(signature.result.type)) {
+        const first = inputs.count - rowCount(signature.parameters);
+        const parameter = link.tree.parameters.at(link.tree.parameters.item(inputs, first + position));
+        if (usesOrigin(link, parameter.type, true) || link.tree.types.at(parameter.type).inputs.count === 0) {
+            const binding = parameter.binding;
+            return link.plain(new PlaceType(binding, null, false));
+        }
+        return parameter.type;
+    }
+    if (carried || !input.mode.mutable()) {
         return type;
     }
     const key = body.id;

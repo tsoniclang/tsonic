@@ -1,5 +1,6 @@
 // The origins of loans in the output: Mojo infers them wherever the source of the loan is in sight.
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import { projectsOf } from "../support/emission.mjs";
 import { memoryCheck } from "../support/build.mjs";
@@ -885,19 +886,23 @@ test("a protected constructor result and a returned record keep the receiver's o
     const source =
         counters +
         `
+        class View {
+            slot: mut<Count, slot>;
+            constructor(slot: mut<Count>) { this.slot = slot; }
+        }
         class Table {
-            left: Count; right: Count;
-            constructor() { this.left = new Count(4); this.right = new Count(5); }
-            view(this: mut<Table>, fail: boolean): origins<Pair, this> {
+            slot: Count;
+            constructor() { this.slot = new Count(4); }
+            view(this: mut<Table>, fail: boolean): origins<View, this> {
                 if (fail) throw new Error("empty");
-                return new Pair(this.left, this.right);
+                return new View(this.slot);
             }
         }
         function change(table: mut<Table>, fail: boolean): int32 {
             try {
-                let pair = table.view(fail);
-                pair.apply();
-                return pair.left.n + pair.right.n;
+                let cell = table.view(fail);
+                cell.slot.n += 1;
+                return cell.slot.n;
             } catch (error) {
                 if (error.message !== "empty") throw new Error("wrong failure");
                 return -1;
@@ -906,12 +911,12 @@ test("a protected constructor result and a returned record keep the receiver's o
         export function main(): void {
             let table = new Table();
             if (change(table, true) !== -1) throw new Error("failure");
-            if (change(table, false) !== 12) throw new Error("success");
-            if (table.left.n !== 5 || table.right.n !== 7) throw new Error("duplicate");
+            if (change(table, false) !== 5) throw new Error("success");
+            if (table.slot.n !== 5) throw new Error("duplicate");
         }`;
     const { code, files } = fileOf(source);
-    assert.match(code, /def view\(mut self, [^\n]+ -> Pair\[origin_of\(self\), origin_of\(self\)\]/);
-    assert.doesNotMatch(code, /MutUnsafeAnyOrigin|rebind_var\[Pair/);
+    assert.match(code, /def view\(mut self, [^\n]+ -> View\[origin_of\(self\)\]/);
+    assert.doesNotMatch(code, /MutUnsafeAnyOrigin|rebind_var\[View/);
     assert.equal(runOutput(files, "returned-origins", undefined, [], memoryCheck()), "");
 });
 
@@ -1013,4 +1018,53 @@ test("each writable span binds its own origin and a subslice keeps the caller's 
     assert.notEqual(parameters[1], parameters[2]);
     assert.doesNotMatch(code, /MutUnsafeAnyOrigin/);
     assert.equal(runOutput(files, "independent-spans", undefined, [], memoryCheck()), "");
+});
+
+const guardedOwner = readFileSync(new URL("loans/moves/owner-beside-a-kept-object.ts", import.meta.url), "utf8");
+
+test("a guarded local initialized once takes its change origin from its initial value", () => {
+    const { code, files } = fileOf(guardedOwner);
+    assert.match(code, /var bodies = Keep\(Bodies\(log\)\)/);
+    assert.doesNotMatch(code, /bodies\.fill\(|Bodies\[MutUnsafeAnyOrigin\]/);
+    assert.match(code, /bodies\.take\(\)\.release\(\)/);
+    assert.equal(runOutput(files, "guarded-initial", undefined, [], memoryCheck()), "");
+});
+
+test("a guarded local that is replaced retains its separately declared storage", () => {
+    const source = guardedOwner.replace(
+        "let bodies = new Bodies(log);",
+        "let other = new Log(); let bodies = new Bodies(other); bodies = new Bodies(log);",
+    );
+    const { code, files } = fileOf(source);
+    assert.match(code, /var bodies: Keep\[/);
+    assert.match(code, /bodies\.fill\(Bodies\(other\)\)/);
+    assert.doesNotMatch(code, /var bodies = Keep\(/);
+    assert.equal(runOutput(files, "guarded-replacement", undefined, [], memoryCheck()), "");
+});
+
+test("a guarded local installed only after a failing operation starts vacant", () => {
+    const source =
+        guardedOwner
+            .slice(0, guardedOwner.indexOf("export function main"))
+            .replace(
+                "let bodies = new Bodies(log);",
+                "let bodies: Bodies; prepare(inspecting); bodies = new Bodies(log);",
+            ) +
+        `
+        function prepare(fail: boolean): void { if (fail) throw new Error("before fill"); }
+        export function main(): void {
+            if (compile(false) !== 2) throw new Error("success");
+            try {
+                compile(true);
+            } catch (error) {
+                if (error.message !== "before fill") throw new Error("failure");
+                return;
+            }
+            throw new Error("missing failure");
+        }`;
+    const { code, files } = fileOf(source);
+    assert.match(code, /var bodies: Keep\[/);
+    assert.match(code, /prepare\(inspecting\)[\s\S]*bodies\.fill\(Bodies\(log\)\)/);
+    assert.doesNotMatch(code, /var bodies = Keep\(/);
+    assert.equal(runOutput(files, "guarded-later-fill", undefined, [], memoryCheck()), "");
 });

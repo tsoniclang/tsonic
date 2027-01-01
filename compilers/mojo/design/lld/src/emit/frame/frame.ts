@@ -27,7 +27,7 @@ import type { Event, Guard, Arrival, EntryKey, Pending } from "@program/targets/
 import type { ExpressionId } from "./expression.js";
 import type { Link } from "./link.js";
 import type { PackedValue } from "../values/packed.js";
-import type { Loose, Splits } from "../../selection/splits.js";
+import type { Loose, Splits } from "../../selection/flow/splits.js";
 import { Binding } from "../../tree/binding.js";
 import type { Block } from "../../tree/block.js";
 import type { Expression } from "../../tree/expression.js";

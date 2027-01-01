@@ -27,7 +27,7 @@ import type { Link } from "./link.js";
 import { exactOrigins, valueType } from "../types/typing.js";
 import type { PackedValue } from "../values/packed.js";
 import { runtimeUnreached, runtimeBase } from "../../runtime/catalog.js";
-import type { Loose, Splits } from "../../selection/splits.js";
+import type { Loose, Splits } from "../../selection/flow/splits.js";
 import { type Binding, temporary } from "../../tree/binding.js";
 import type { Block } from "../../tree/block.js";
 import { receiver, Receiver, Reference, Take } from "../../tree/expression.js";

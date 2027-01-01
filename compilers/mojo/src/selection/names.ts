@@ -123,7 +123,7 @@ export class OutputNames {
         }
         publicNames(program, order, names, this.instances);
         const visible = publicTypes(program, layout.contents, order.selection.facts.entries);
-        const candidates = new Candidates(program, layout, order);
+        const candidates = new Candidates(program, layout, order, records);
         const families = new Families(
             program,
             layout,

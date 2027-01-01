@@ -27,7 +27,13 @@ import { Stems, TakenNames } from "./taken.js";
 // §36. One receiver binding in the declaring struct for an ordinary
 // method. A function requested by another ABI keeps its module binding.
 
-function subject(program: Program, layout: Layout, id: InstanceId, used: Uint32Vector): TypeId | null {
+function subject(
+    program: Program,
+    layout: Layout,
+    id: InstanceId,
+    used: Uint32Vector,
+    records: RecordUses,
+): TypeId | null {
     const instance = program.instance(id);
     const owner = instance.application.owner;
     const selected = layout.selected.body(layout.selected.facts.bodies.instance(id), new Host());
@@ -75,6 +81,10 @@ function subject(program: Program, layout: Layout, id: InstanceId, used: Uint32V
                 }
                 mutable = true;
             }
+        }
+        const receiver = selected.signature.receiver;
+        if (mutable && receiver !== null && records.order(selected).writesThrough.at(receiver.position) !== 0) {
+            return null;
         }
     }
     if (input.content.owned()) {
@@ -125,7 +135,7 @@ export class Candidates {
     private readonly owners: Uint32Vector;
     readonly witnesses: Uint32Vector;
 
-    constructor(program: Program, layout: Layout, order: OutputOrder) {
+    constructor(program: Program, layout: Layout, order: OutputOrder, records: RecordUses) {
         this.layout = layout;
         const blocked = separate(program);
         let owners = zeros(program.instances());
@@ -141,7 +151,7 @@ export class Candidates {
                 !layout.selected.facts.index.entry(id) &&
                 !program.kernels.deviceOnly(i) &&
                 layout.selected.facts.kernels.hostInstance(i) === null;
-            const type = eligible ? subject(program, layout, id, order.types) : null;
+            const type = eligible ? subject(program, layout, id, order.types, records) : null;
             if (type === null) {
                 continue;
             }

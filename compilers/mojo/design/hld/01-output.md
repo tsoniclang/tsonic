@@ -247,9 +247,11 @@ The [file disposition](writer.md#file-disposition) lists the transitions. This i
         closures.ts            Closure names and module assignment from the reached declarations
         constructors.ts        Whole record uses and constructor names by closed type
         exports.ts             Entry selection and stable ordering of reached declarations
-        order.ts              one walk over a routine: the order of uses, jumps across loops, loops with a continue
+        flow/                 uses of a value in the selected bodies
+          order.ts            the order of uses, jumps across loops, loops with a continue
+          splits.ts           the statements before which a record is taken apart
+          writes.ts           writable origins across ownership transfers
         spelling.ts            target spelling for generated type and value names
-        splits.ts              the statements before which a record is taken apart
         frames.ts              Names for selected producer and resumable layouts
         kernels.ts             The native module of a selected kernel binding
         links.ts              external operations and what implements them
@@ -546,7 +548,8 @@ The target folders are ordered `tree`, `runtime`, `printer`, `layout`, `selectio
 | `src/printer` | `module.ts` |
 | `src/project` | `emission.ts`, `manifest.ts`, `options.ts` |
 | `src/runtime` | `catalog.ts`, `files.ts` |
-| `src/selection` | `arguments.ts`, `attributes.ts`, `callables.ts`, `closures.ts`, `constructors.ts`, `exports.ts`, `frames.ts`, `kernels.ts`, `links.ts`, `methods.ts`, `modules.ts`, `names.ts`, `native.ts`, `order.ts`, `qualification.ts`, `select.ts`, `spelling.ts`, `splits.ts`, `structs.ts`, `taken.ts` |
+| `src/selection` | `arguments.ts`, `attributes.ts`, `callables.ts`, `closures.ts`, `constructors.ts`, `exports.ts`, `frames.ts`, `kernels.ts`, `links.ts`, `methods.ts`, `modules.ts`, `names.ts`, `native.ts`, `qualification.ts`, `select.ts`, `spelling.ts`, `structs.ts`, `taken.ts` |
+| `src/selection/flow` | `order.ts`, `splits.ts`, `writes.ts` |
 | `src/tree` | `binding.ts`, `block.ts`, `comments.ts`, `expression.ts`, `intrinsic.ts`, `item.ts`, `literal.ts`, `operator.ts`, `precedence.ts`, `routine.ts`, `rows.ts`, `run.ts`, `statement.ts`, `tree.ts`, `type.ts` |
 
 | Folder | Reads of the shared compiler |

@@ -172,6 +172,10 @@ export function readView(
             form = objectOrigins(link, concrete, form, carried);
             closed = objectOrigins(link, concrete, closed, carried);
         }
+        if (width === 0 && usesOrigin(link, form, true)) {
+            const empty = link.runtimeType(runtimeEmptyChange);
+            form = readFrom(link, form, null, empty);
+        }
         constructor = typeValue(link.tree, form);
         subject = rebound(link, intrinsicRebind, closed, subject);
     }

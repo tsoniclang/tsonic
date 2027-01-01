@@ -1,3 +1,4 @@
+import { runtimeEmptyChange } from "../../runtime/catalog.js";
 import { objectOrigins } from "../frame/origins.js";
 import { Id } from "@base/identity/id";
 import { conventionOwn, LoanOrigin, PlaceType, Outcome, Parameter, readOrigin, Type } from "../../tree/type.js";
@@ -215,6 +216,10 @@ function injection(link: mut<Link>, from: TypeId, to: TypeId, value: ExpressionI
         onlyArm(link.program, to) === null &&
         link.names.families.changes.count(to) !== link.names.families.changes.count(from)
     ) {
+        if (link.names.families.changes.count(from) === 0) {
+            const empty = link.runtimeType(runtimeEmptyChange);
+            return readFrom(link, form, null, empty);
+        }
         return form;
     }
     return behindLoan(link, from, form, row.binding);

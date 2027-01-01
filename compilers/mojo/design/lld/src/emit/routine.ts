@@ -1,3 +1,4 @@
+/** [lld] An owned result carried unchanged from one owned input uses that input type, including each of its distinct origin parameters. */
 /** [lld] A mutable slice input takes its own inferred MutOrigin parameter unless the retained input already supplies its origin. Keep the element type unchanged. */
 /** [lld] An owned record result can retain loans. Resolve a single direct supplier in its shared result binding against the native receiver or input. Preserve independent carried slots. */
 /** [lld] Write the exact bound argument of a closed constructor input. Its inner loans are independent of the outer reference. */

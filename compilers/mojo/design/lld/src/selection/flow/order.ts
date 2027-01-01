@@ -7,7 +7,7 @@
  */
 
 import type { zeros } from "@base/identity/uint32-vector";
-import { design } from "../../design.js";
+import { design } from "../../../design.js";
 import type { mut, uint32 } from "@platform/core";
 import type { Uint32Vector } from "@base/identity/uint32-vector";
 import type { SelectedBody } from "@program/targets/control/bodies";

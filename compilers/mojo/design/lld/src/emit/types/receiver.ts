@@ -1,3 +1,4 @@
+/** [lld] A concrete receiver with no change slots supplies empty positions for other, absent implementations. */
 /** [lld] A read view that carries a record binds the change slots from the selected concrete place. Empty alternatives supply no writable origin. */
 import type { Id } from "@base/identity/id";
 import type { ImplicitlyCopyable } from "@platform/core";

@@ -352,6 +352,8 @@ if missing:
 - Another local holds a loan of it or is a reference into it, it moves later, and the body has an erased origin (section 3). A local that only holds its own value is no reason.
 - It is an owned capture of an arrow whose body takes it out of the environment, or of a function that is called once. A call takes the capture, and the function value can still end without a call.
 
+When a guarded local carries mutable origins, initialize its storage from the value if the value exists at the declaration and nothing fills the place again. An ordinary, non-suspending body with no enclosing handler can use `Keep(item^)` at that declaration if the selected local has no prior reservation or later store. Mojo then infers each origin from the initial value. A frame, a catching scope, an earlier reservation or a later store needs the separately declared home. Both forms follow the same selected take and release plan.
+
 `there` asks for its content. Take the value whole with `home.take()`. Never take it out of the place that `at()` shows, because the home would still count it as there.
 
 | Content | Storage | What is left at its end |
@@ -395,7 +397,7 @@ After the last whole use, unpack once into the fields' own homes. For example, w
 
 Use individual destinations when at least two fields carry a mutable loan or need a planned end. All destinations are taken before a checked operation can fail. A field with a planned end keeps its source position in the cleanup, including on a failure between two transfers. A field that nobody reads and that has no planned end can end at once under `_`. Never infer a move from a last read. A loan of a field cannot outlive the native record that supplies it. Use the selected owned value when the loan would cross an unpack.
 
-The split stands before the outermost statement containing the move that no use of the whole record can follow. A use in the same loop counts as a use that follows unless a whole replacement supplies the next iteration. If there is no such enclosing statement, split before the statement that moves the field out. `selection/splits` chooses these sites from `selection/order`. `emit/slots/split` writes them. Each projection of a split record starts at the home of the corresponding field.
+The split stands before the outermost statement containing the move that no use of the whole record can follow. A use in the same loop counts as a use that follows unless a whole replacement supplies the next iteration. If there is no such enclosing statement, split before the statement that moves the field out. `selection/flow/splits` chooses these sites from `selection/flow/order`. `emit/slots/split` writes them. Each projection of a split record starts at the home of the corresponding field.
 
 A whole replacement of a split variable first assigns the original owner. Unpack its new fields into the same live homes before the next use. Within a branch, a reference to a whole record in the other arm does not prevent unpacking here. Keep a nested field home outside the choice if separate branches can each take one of its fields.
 
@@ -426,7 +428,7 @@ flag with the state of an owner on the ordinary path behind the loop.
 For scopes left by the selected jump use `Space` for owners consumed
 there or moved or written in the intervening loop, including a field
 move followed by a refill. A direct exit alone needs no such storage.
-`selection/order` finds them once for each routine: a jump with loops
+`selection/flow/order` finds them once for each routine: a jump with loops
 between its statement and its target, and the owners of the scopes that
 it crosses which stand outside of the outermost of these loops. An owner
 with a planned release always counts. Another one counts when these

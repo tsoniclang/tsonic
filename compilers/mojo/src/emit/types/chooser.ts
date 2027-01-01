@@ -199,7 +199,9 @@ export function calledMethod(
 ): ExpressionId {
     const owner = link.program.instance(target).application.owner;
     let args = new IdList<Type>();
-    for (let i: uint32 = 0; owner !== null && i < link.program.types.argumentCount(owner); i += 1) {
+    const count: uint32 =
+        owner !== null && link.program.types.applied(owner) ? link.program.types.argumentCount(owner) : 0;
+    for (let i: uint32 = 0; owner !== null && i < count; i += 1) {
         if (suppliedPosition(link, target, i)) {
             const argument = link.program.types.argument(owner, i);
             const type = valueType(link, argument);

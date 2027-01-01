@@ -1,9 +1,11 @@
+import { Declare } from "@core/bodies/statements";
+import { runtimeEmptyChange, runtimeKeep } from "../../runtime/catalog.js";
 import { copiedParameter, readHeld } from "./declared.js";
-import { intrinsicRebindVar } from "../../tree/intrinsic.js";
+import { intrinsicStaticOrigin, intrinsicRebindVar } from "../../tree/intrinsic.js";
 import type { Link } from "../frame/link.js";
 import { hasStorage } from "../adapters/apply.js";
 import { fieldChoice } from "../values/fields.js";
-import { loanRecord, wholeResult, wholeUnion, readsLoans, valueType } from "../types/typing.js";
+import { readFrom, usesOrigin, loanRecord, wholeResult, wholeUnion, readsLoans, valueType } from "../types/typing.js";
 import {
     Read,
     SharedField,
@@ -51,6 +53,8 @@ import {
     method1,
     typeValue,
     invoke0,
+    reference,
+    invoke1,
     take,
     shown,
 } from "../frame/expression.js";
@@ -441,6 +445,35 @@ export function lendInitial(
 }
 
 // Without the name that `save` gives, so that a local that nothing reads has no name in the output.
+// The selected declaration supplies the only value ever installed in this home.
+// Direct construction lets Mojo infer the origins without borrowing the same place twice.
+function startsFilled(frame: Frame, id: BindingRef): boolean {
+    if (
+        frame.body.canSuspend ||
+        rowCount(frame.catching) !== 0 ||
+        frame.declared(id) ||
+        frame.outer.at(id.position) !== 0
+    ) {
+        return false;
+    }
+    const local = frame.body.binding(id);
+    const declaration = local.declaration;
+    if (
+        declaration === null ||
+        !local.mode.owned() ||
+        !loanRecord(frame.link, local.type) ||
+        !frame.link.layout.changes(local.type)
+    ) {
+        return false;
+    }
+    const statement = frame.body.statement(declaration);
+    return (
+        is<Declare<Use>>(statement.kind) &&
+        statement.kind.initial !== null &&
+        frame.link.names.records.order(frame.body).refilled.at(id.position) === 0
+    );
+}
+
 export function settle(reading: Reading, frame: mut<Frame>, id: BindingRef, value: ExpressionId): void {
     const binding = reading.body.binding(id);
     const form = rowAt(frame.storage, id.position);
@@ -474,6 +507,14 @@ export function settle(reading: Reading, frame: mut<Frame>, id: BindingRef, valu
     } else {
         given = holding(frame.link, value, held);
     }
+    if (field === null && form.guarded && startsFilled(frame, id)) {
+        const keep = frame.link.runtime(runtimeKeep);
+        const constructor = reference(frame.link.tree, keep);
+        const initial = invoke1(frame.link.tree, constructor, given);
+        const name = frame.name(id);
+        frame.statement(new Inferred(name, initial, false));
+        return;
+    }
     if (
         field === null &&
         frame.outer.at(id.position) === 0 &&
@@ -497,21 +538,25 @@ export function settle(reading: Reading, frame: mut<Frame>, id: BindingRef, valu
         const empty = is<AbsentLiteral>(frame.link.tree.expressions.at(given));
         if (!held.same(heldValue)) {
             // A second element of the same list can be lent to the same call. Mojo refuses that for a tracked origin.
-            const plain =
-                binding.mode.mutable() &&
-                !frame.link.inDevice() &&
-                !loanForm(reading.program, binding.type, true).same(loanView);
+            const plain = binding.mode.mutable() && !frame.link.inDevice();
             frame.statement(plain ? new Variable(name, type, given) : new Inferred(name, given, false));
         } else if (
             !empty &&
-            ((binding.mode.owned() && loanRecord(frame.link, binding.type)) ||
+            ((binding.mode.mutable() && loanForm(reading.program, binding.type, true).same(loanView)) ||
+                (binding.mode.owned() && loanRecord(frame.link, binding.type)) ||
                 (binding.mode.read() &&
                     (fieldChoice(frame.link, binding.type) ||
                         loanForm(reading.program, binding.type, false).same(loanMaybe))))
         ) {
             frame.statement(new Inferred(name, given, false));
         } else {
-            const declared = initialized(frame.link, name, type, given, binding.mutable);
+            let exact = type;
+            if (empty && !binding.mutable && usesOrigin(frame.link, type, true)) {
+                const none = frame.link.runtimeType(runtimeEmptyChange);
+                const read = frame.link.plain(intrinsicStaticOrigin);
+                exact = readFrom(frame.link, type, read, none);
+            }
+            const declared = initialized(frame.link, name, exact, given, binding.mutable);
             frame.statement(declared);
         }
     }

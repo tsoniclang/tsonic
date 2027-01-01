@@ -9,7 +9,7 @@ import { type Projection } from "@core/bodies/expressions";
 import type { ExpressionRef, StatementRef } from "@core/bodies/structure";
 import { type mut, Error, type borrow, is } from "@platform/core";
 import type { Use, Suspension } from "@program/targets/control/events";
-import { kindNever, kindVoid, kindString } from "@types/domains/domains";
+import { kindInterface, kindNever, kindVoid, kindString } from "@types/domains/domains";
 import { type PassingMode, TypeId } from "@types/rows/type-rows";
 import type { Block } from "../../tree/block.js";
 import { Assign, Evaluate, Variable } from "../../tree/statement.js";
@@ -127,9 +127,13 @@ export function joinPlace(
     const name = frame.proposed(row.names);
     let form = initial;
     const node: borrow<ExpressionKind<Use, Invocation, Suspension>> = row.kind;
-    if (access.owned() && is<Conditional<Use>>(node) && !pauses(frame, id) && usesOrigin(frame.link, initial, true)) {
+    if (is<Conditional<Use>>(node) && !pauses(frame, id) && usesOrigin(frame.link, initial, true)) {
         const record = onlyArm(reading.program, type) ?? type;
-        if (loanRecord(frame.link, record) && !frame.link.names.families.applied(record)) {
+        const view = reading.program.types.kind(record).same(kindInterface);
+        if (
+            (view || (access.owned() && loanRecord(frame.link, record))) &&
+            !frame.link.names.families.applied(record)
+        ) {
             form = recordChoice(reading, frame, node, record, initial);
             if (
                 !form.same(initial) &&

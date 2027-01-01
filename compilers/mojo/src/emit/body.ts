@@ -13,7 +13,7 @@ import { guardFlagged, guardJumps, guardLent, homes, nameFields, retained, guard
 import { Frame } from "./frame/frame.js";
 import { Reading, selectedBody } from "./frame/source.js";
 import { bindInputs, sourceRoutine } from "./routine.js";
-import { Loose, splitsOf } from "../selection/splits.js";
+import { Loose, splitsOf } from "../selection/flow/splits.js";
 import { joinParts, openParts } from "./slots/split.js";
 import { writeStatement } from "./statements/statement.js";
 import { writeSuspended } from "./types/activation.js";

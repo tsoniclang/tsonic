@@ -1,6 +1,6 @@
 file	lines	sha256	decision
 design/lld/platform/threads.mojo	4	b9d84eeaa5a2c5c7569bfdaa799a9f4fd2ed9c8e889f3a9393b288c694c21323	Claude and Ada, 1 January 2027, by reading, A-3933. Design signatures of the platform threads, without a body.
-design/lld/runtime/async/frame.mojo	431	686ec253ebe1451fa828984b355043b7be93bdca4067a853579768830c326854	Claude and Ada, 2 January 2027, by reading, B-3506. Frame and suspended execution.
+design/lld/runtime/async/frame.mojo	435	6f166b94b2a5fd741bbe8931456db25940869e752f868593aee9db4c2196653e	Claude and Ada, 2 January 2027, by reading, B-3547. Keep starts occupied by transfer at a single initialization.
 design/lld/runtime/async/inbox.mojo	53	8fc36bfd26e7d17b3773f57a9581d6b2e321bdaa6eaa4c34cee4be38e7580805	Claude and Ada, 2 January 2027, by reading, B-3506. Inbox transfers and waiter ownership.
 design/lld/runtime/async/pool.mojo	165	bd708d8135e2c5cf52aff20039f2d6dfcb0853cc9aad3c1ebf4ac38479635a38	Claude and Ada, 2 January 2027, by reading, B-3506. Worker pool progress and shutdown.
 design/lld/runtime/async/producer.mojo	106	0bdc446b7d820da2e2c08dedbaa79127e0228e31335b793800bea71f181b399e	Claude and Ada, 2 January 2027, by reading, B-3506. Producer lifecycle and delivery.
@@ -19,7 +19,7 @@ design/lld/runtime/storage/place.mojo	160	8c323edcc25b657edc4c1be9f32531f9956db1
 design/lld/runtime/storage/slots.mojo	78	3649a1a7ace733b45dd46921beb6d90a899414982bf51c0b3e8766006f2986f8	Claude and Ada, 2 January 2027, by reading, B-3498. Bounds, initialization, occupancy, checked moves, overlapping slides and the three access levels of a cell.
 design/lld/runtime/text/text.mojo	8	01d16c39bb2ece6e456a6aa5a1c3c9d55953a23015f449e2b66b1afb1bdb9324	Claude and Ada, 2 January 2027, by reading, B-3506. String operations and boundaries.
 reader/digest.mojo	82	5004bcaf7777c70b62c53927ee54f1bfa339fb79361a79022c9768f1c1882bec	Claude and Ada, 29 December 2026, Milo part-286, replies 572 and 573, A-2961. Checked digest conversion.
-runtime/async/frame.mojo	847	90bc8403d7cb190e2c2513c4513ec0887253c92d9595078c8104ee2052ec0f1d	Claude and Ada, 2 January 2027, by reading, B-3498. Space comes from place. The active frame keeps the address and mutable header live until completion.
+runtime/async/frame.mojo	851	59614a86783c0a0908287150a5ddd1f6c3d2a94f2e77c1fa96d400d8092bf420	Claude and Ada, 2 January 2027, by reading, B-3547. Keep starts occupied by transfer at a single initialization.
 runtime/async/inbox.mojo	71	65a0c6120d632398b5ca92d19c8ae334bbcd04e02693f50aea0a62b826050d6c	Claude and Ada, 29 December 2026, Milo part-200 and reply 462. Borrow the selected executor and retain only native storage and transfers.
 runtime/async/pool.mojo	447	eaef003ea6bd454a8fc55add107a7a1adc1c061851e56248995598b8c050bc0d	Claude and Ada, 29 December 2026, Milo part-245 and replies 513 and 516, A-2905. No immutable slot loan across a join wait.
 runtime/async/producer.mojo	141	83cd8df6b2eca45a791eb1b78fccc147a6f58a75bb30fc95d93f0a881fcf0d73	Claude and Ada, 29 December 2026, Milo part-200 and reply 462. Borrow the selected executor and retain only native storage and transfers.

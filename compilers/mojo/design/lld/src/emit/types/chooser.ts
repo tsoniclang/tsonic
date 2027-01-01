@@ -1,3 +1,4 @@
+/** [lld] Only an applied method owner supplies a list of class arguments. An ordinary method on a non-application keeps its plain member. */
 import type { IdList } from "@base/identity/list";
 import type { Expression } from "../../tree/expression.js";
 import type { ExpressionId } from "../frame/expression.js";

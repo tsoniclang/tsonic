@@ -6,8 +6,8 @@
  * and returns. Spread the direct writes once, including through recursive calls.
  * A chain of transfers with no write leaves the input bound unchanged.
  */
-import { design } from "../../design.js";
-import type { Layout } from "../layout/layout.js";
+import { design } from "../../../design.js";
+import type { Layout } from "../../layout/layout.js";
 import type { Uint32Vector } from "@base/identity/uint32-vector";
 import type { List } from "@platform/list";
 import type { mut } from "@platform/core";

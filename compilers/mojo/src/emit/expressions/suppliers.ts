@@ -12,7 +12,7 @@ import type { Use } from "@program/targets/control/events";
 import { type PassingMode, readPassing, type TypeId } from "@types/rows/type-rows";
 import { loanForm, loanMaybe } from "../../layout/loan.js";
 import { absence } from "../../layout/union.js";
-import type { Expression } from "../../tree/expression.js";
+import { type Expression, Invoke, TypeValue } from "../../tree/expression.js";
 import { intrinsicRebind, intrinsicRebindVar } from "../../tree/intrinsic.js";
 import type { Type } from "../../tree/type.js";
 import { type ExpressionId, load, placeType, typeValue } from "../frame/expression.js";
@@ -140,8 +140,17 @@ function supplied(frame: mut<Frame>, supplier: Supplier, origin: Id<Type> | null
     const closed = whole ? contentType(frame.link, supplier.type, supplier.mode) : valueType(frame.link, supplier.type);
     let form = readFrom(frame.link, closed, origin, null);
     if (usesOrigin(frame.link, form, true)) {
-        // An expression without a saved place already carries its own change parameters.
+        // The injected companion names its slots before it enters another constructor.
         const saved = placeType(frame.link.tree, value);
+        const row = frame.link.tree.expressions.at(value);
+        if (saved === null && whole && origin !== null && is<Invoke>(row)) {
+            const callee = frame.link.tree.expressions.at(row.callee);
+            if (is<TypeValue>(callee) && frame.link.names.families.changes.count(supplier.type) !== 0) {
+                const source = callee.type;
+                const exact = objectOrigins(frame.link, supplier.type, form, source);
+                return rebound(frame.link, intrinsicRebind, exact, value);
+            }
+        }
         if (
             saved === null ||
             origin === null ||

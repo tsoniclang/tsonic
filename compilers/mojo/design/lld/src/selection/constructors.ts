@@ -2,7 +2,7 @@ import type { PairIndex } from "@base/identity/pair-index";
 import type { Families } from "../layout/definitions.js";
 import type { SelectedBody } from "@program/targets/control/bodies";
 import type { Layout } from "../layout/layout.js";
-import type { Order } from "./order.js";
+import type { Order } from "./flow/order.js";
 /** [lld] Number a fieldwise constructor only for a type assembled from all fields. */
 /** [lld]
  * Owns: Naming selected constructors by the declared receiver and instance.

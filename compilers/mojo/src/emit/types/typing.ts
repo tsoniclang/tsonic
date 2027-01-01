@@ -1,7 +1,6 @@
 import { fieldOrigins, storageOrigins } from "../frame/origins.js";
 import { parameterIndex, parameterType, variablePosition, suppliedPosition } from "./parameters.js";
 import { genericClass, type Generics, openField } from "../../layout/generic.js";
-import type { InstanceKey } from "@core/storage/key";
 import type { UnionSupply } from "@program/targets/publication/select";
 import { rowCount, rowAt } from "@platform/list";
 import { carrierType } from "./carrier.js";
