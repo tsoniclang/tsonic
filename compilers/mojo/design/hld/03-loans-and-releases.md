@@ -44,6 +44,22 @@ Use only a permitted origin conversion. A read view of a mutable span has read a
 
 **Origins and separation.** Use `ref`, `Pointer(to=place)` or a span tied to the actual owner. Project a field, optional payload or recursive box from that owner. Keep the owner through its last dependent use, including a hidden use at release. An origin that suppresses checking neither proves separation (P18 accepted two conflicting inputs) nor preserves the owner. It can also prevent an unrelated move (P31). Do not introduce one for an ordinary loan.
 
+**The origin of a result.** Shared gives the binding of each result: the inputs it reads from, the path, and whether the input carries the loan itself. Write exactly that origin. A result that reads from an input has `origin_of(input)`, from the receiver `origin_of(self)`, from several inputs `origin_of(a, b)`. A loan that the input carries keeps its own origin, `Self.origin_r` or `input.origin`. Add the change access of the binding. A constant with storage for the whole process has the static origin.
+
+    def row(self, key: String) raises Failure -> Pointer[Message, origin_of(self)]:
+        return within(self, self.rows[position])
+
+    struct Holder[origin_r: ImmOrigin](Movable):
+        var message: Pointer[Message, Self.origin_r]
+        def __init__(out self, ref[Self.origin_r] message: Message):
+            self.message = Pointer(to=message)
+
+Mojo 1.3.0 gives an element of a list and the content of an optional an interior origin of its own and does not widen it to the origin of the owner. `within(owner, place)` of the runtime states this one step for a read. A change states it at the return. Its condition is the binding that shared proved, so use neither for anything that the binding does not name.
+
+A caller repeats no origin that Mojo can infer: `var holder = Holder(rows[0])`, `ref message = table.row(key)[]`. A local that several branches fill names the origin of its owner, `Pointer[Message, ImmOrigin(origin_of(rows))]`.
+
+Do not write `ImmUnsafeAnyOrigin` or `MutUnsafeAnyOrigin` for such a loan. In 1.3.0 a `String` read through them converts to a view with the static origin, which keeps no owner. An erased origin remains only where the owner is outside of every signature in the chain, as for a stored function of an interface table. State such a place and its condition in the register. The caller then restores the origin of the receiver at the call.
+
 A read of a selected place stays a loan across the evaluation of a later operand, including an index that requires its own statement. Preserve the native address before the later statements. A choice of two loans still supplies a loan, even if the whole choice has no address of its own. When the shared binding proves `lendInitial`, both an implicit copy and an already selected read can initialize a stable native reference. Keep the author's binding. For a borrowed union retain the native read carrier at that binding and use its payload representation on each projection, test and subsequent delivery. Where the binding cannot retain the loan, materialize the owned value at this boundary.
 
 When a native receiver feeds a pointer field to a wider union, first resolve the pointer to the selected loan type. The optional constructor cannot both change the pointer origin and wrap the result. At an owned delivery materialize the selected payload exactly once, using the loan carrier for an optional or a tagged arm.
