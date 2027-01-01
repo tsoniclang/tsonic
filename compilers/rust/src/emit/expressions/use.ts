@@ -1,4 +1,4 @@
-import { cloneValue, requireCopy } from "../types/generic.js";
+import { copyUse, requireCopy } from "../types/generic.js";
 import { localMode } from "../frame/bindings.js";
 import { readPassing } from "@types/rows/type-rows";
 import { Call, Field as Member, Projection, Read, ThroughLoan } from "@core/bodies/expressions";
@@ -313,10 +313,12 @@ export function observe(frame: mut<Frame>, page: Source, use: Use, value: Expres
     if (
         is<CopyValue>(use.access) &&
         (borrowed || !use.last || is<Global>(frame.tree.expressionAt(observed))) &&
-        !page.layout.bitwise(expression.type) &&
         (page.body.place(use) !== null || borrowed)
     ) {
-        return frame.expression(cloneValue(page, expression.type, observed));
+        const copy = copyUse(page, use, observed);
+        if (copy !== null) {
+            return frame.expression(copy);
+        }
     }
     return observed;
 }

@@ -17,6 +17,7 @@
  * Use its shared whole backing for that storage. Bind before borrowing and consume it at its selected end.
  * Do not create a second owner for an existing read, a conversion or an already saved input.
  * A fresh expression can itself name its whole backing. Distinguish it from a read of an existing owner.
+ * A fixed slice copied into owned storage uses to_owned. A varying parameter uses the common copy operation of all selected members.
  */
 
 import { design } from "../../../design.js";

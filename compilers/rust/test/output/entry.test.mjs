@@ -48,7 +48,7 @@ test("a string read leaves the independent value type open", () => {
     assert.equal(diagnostic, null);
     const code = project.files.map(file => file.text).join("\n");
     assert.equal((code.match(/fn probe\b/g) ?? []).length, 1);
-    assert.match(code, /fn probe\([^)]*&str/);
+    assert.match(code, /fn probe\([^{}]*key: &str/);
     checkClient(project, 'assert_eq!(library::narrow("a", 1), library::wide("b", 2));');
 });
 

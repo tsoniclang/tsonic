@@ -112,6 +112,10 @@ export class Families {
     varying(id: InstanceId, position: uint32): boolean {
         design();
     }
+    /** [lld] For a varying parameter, use Clone if any selected member of this routine group needs a non-bitwise copy. */
+    needsClone(id: InstanceId, position: uint32): boolean {
+        design();
+    }
     /** [lld] Identify a retained variable using its declaration and position. A fixed argument has no Rust binder. */
     binder(program: Program, id: InstanceId, shape: Variable): uint32 | null {
         design();

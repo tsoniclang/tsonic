@@ -446,11 +446,13 @@ function mixedEnd(ends: EndPlan, a: TypeId, b: TypeId): boolean {
 // parameter then needs the release operation whichever member came first.
 class Variation {
     varying: PairIndex;
+    cloning: PairIndex;
     explicit: PairIndex;
     places: PairIndex;
 
     constructor() {
         this.varying = new PairIndex();
+        this.cloning = new PairIndex();
         this.explicit = new PairIndex();
         this.places = new PairIndex();
     }
@@ -466,6 +468,9 @@ class Variation {
     compare(this: mut<Variation>, ends: EndPlan, group: uint32, slot: uint32, a: TypeId, b: TypeId): void {
         if (!a.same(b)) {
             this.varying.insert(group, slot, 1);
+            if (!ends.bitwise(a) || !ends.bitwise(b)) {
+                this.cloning.insert(group, slot, 1);
+            }
         }
         if (mixedEnd(ends, a, b)) {
             this.explicit.insert(group, slot, 1);
@@ -978,6 +983,10 @@ export class Families {
     }
     varying(id: InstanceId, position: uint32): boolean {
         return this.routinesBySlot.varying.lookup(this.groups.routine(id).position, position) !== null;
+    }
+
+    needsClone(id: InstanceId, position: uint32): boolean {
+        return this.routinesBySlot.cloning.lookup(this.groups.routine(id).position, position) !== null;
     }
 
     binder(program: Program, id: InstanceId, shape: Variable): uint32 | null {

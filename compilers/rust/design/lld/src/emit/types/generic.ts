@@ -58,6 +58,11 @@ export function routineStorage(tree: mut<Tree>, page: Source, open: TypeId | nul
     design();
 }
 /** [lld] Ask for a bound at an actual copy, including a lent projection delivered as a scalar value. A whole loan delivered by address needs none. */
+/** [lld] Copy the selected use with the same operation used to infer its bound. A fixed string read supplies a slice, even when other parameters vary. A bitwise copy needs no expression. */
+export function copyUse(page: Source, use: Use, value: Id<Expression>): Cloned | null {
+    design();
+}
+
 export function requireCopy(requirements: mut<PairIndex>, page: Source, use: Use): void {
     design();
 }

@@ -509,20 +509,40 @@ export function variantStorage(tree: mut<Tree>, forms: Forms, union: TypeId, arm
     return wrapped(tree, storage, value);
 }
 
-export function requireCopy(requirements: mut<PairIndex>, page: Source, use: Use): void {
-    const key = page.body.id;
-    if (!is<Id<InstanceKey>>(key) || !page.layout.families.generic(key)) {
-        return;
+function copyParameter(page: Source, key: InstanceId, use: Use): uint32 | null {
+    if (!page.layout.families.generic(key)) {
+        return null;
     }
     const open = page.written().expression(use.expression).type;
     const shape = page.program.types.at(open).shape;
-    if (is<Variable>(shape) && !shape.asked) {
-        const position = page.layout.families.binder(page.program, key, shape);
-        if (position === null) {
-            return;
+    return is<Variable>(shape) ? page.layout.families.binder(page.program, key, shape) : null;
+}
+
+export function copyUse(page: Source, use: Use, value: Id<Expression>): Cloned | null {
+    const key = page.body.id;
+    if (is<Id<InstanceKey>>(key)) {
+        const position = copyParameter(page, key, use);
+        if (position !== null) {
+            return page.layout.families.needsClone(key, position) ? new Cloned(value, "") : null;
         }
-        const plain = page.layout.bitwise(page.body.expression(use.expression).type);
-        requirements.insert(position, plain ? 1 : 2, 1);
+    }
+    const type = page.body.expression(use.expression).type;
+    if (page.layout.bitwise(type)) {
+        return null;
+    }
+    if (page.program.types.storageKind(type).same(kindString)) {
+        return new Cloned(value, "to_owned");
+    }
+    return cloneValue(page, type, value);
+}
+
+export function requireCopy(requirements: mut<PairIndex>, page: Source, use: Use): void {
+    const key = page.body.id;
+    if (is<Id<InstanceKey>>(key)) {
+        const position = copyParameter(page, key, use);
+        if (position !== null) {
+            requirements.insert(position, page.layout.families.needsClone(key, position) ? 2 : 1, 1);
+        }
     }
 }
 
