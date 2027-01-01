@@ -1,3 +1,4 @@
+import type { ValueUses } from "../layout/exposure.js";
 import type { PairIndex } from "@base/identity/pair-index";
 import type { Families } from "../layout/definitions.js";
 import type { SelectedBody } from "@program/targets/control/bodies";
@@ -48,6 +49,8 @@ export class Constructors {
 }
 
 export class RecordUses {
+    uses: ValueUses;
+
     /** [lld] By body and expression: 1 if its value moves to a new owner, 2 if a copy of a whole variable does, 3 for any other copy. */
     given: PairIndex;
 

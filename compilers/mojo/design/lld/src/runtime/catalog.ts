@@ -259,3 +259,11 @@ export const runtimeReadyTask = new RuntimeName(frameFile, "ready_task", false);
 export const runtimeFailedTask = new RuntimeName(frameFile, "failed_task", false);
 /** [lld] Destroy an already consumed or abandoned eager answer with its exact Base[T] type. */
 export const runtimeFreeframe = new RuntimeName(frameFile, "freeframe", false);
+
+export const runtimeReadof = new RuntimeName(endFile, "ReadOf", false);
+
+export const runtimeLendany = new RuntimeName(endFile, "lendany", false);
+
+export const runtimeCopyany = new RuntimeName(endFile, "copyany", false);
+
+export const runtimeSameany = new RuntimeName(endFile, "sameany", false);

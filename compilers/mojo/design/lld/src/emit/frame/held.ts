@@ -18,7 +18,7 @@ import type { Type } from "../../tree/type.js";
 /** [lld] Native carrier for the selected passing mode. */
 class Held implements ImplicitlyCopyable {
     readonly label: string;
-    constructor(label: string) {
+    constructor(label: string, parameter: Id<Type> | null) {
         this.label = label;
     }
     same(other: Held): boolean {
@@ -29,15 +29,15 @@ class Held implements ImplicitlyCopyable {
 export type { Held };
 
 /** [lld] Direct value or projected register address. */
-export const heldValue = new Held("value");
+export const heldValue = new Held("value", null);
 
 /** [lld] Immutable native loan. */
-export const heldRead = new Held("read");
+export const heldRead = new Held("read", null);
 
-export const heldSpan = new Held("span");
+export const heldSpan = new Held("span", null);
 
 /** [lld] Mutable native loan. */
-export const heldChange = new Held("change");
+export const heldChange = new Held("change", null);
 
 /** [lld] Choose the native carrier from mode, layout and device register form. */
 export function heldAs(link: Link, type: TypeId, content: PassingMode): Held {
@@ -87,5 +87,15 @@ export function initialized(
     value: ExpressionId,
     changes: boolean,
 ): Variable | Inferred {
+    design();
+}
+
+/** [lld] The same for a slot whose declared type can be a parameter. */
+export function heldOf(link: mut<Link>, source: TypeId | null, type: TypeId, content: PassingMode): Held {
+    design();
+}
+
+/** [lld] How a value is held that is written already. A loan of a parameter says so itself. */
+export function heldNow(link: Link, value: ExpressionId, type: TypeId, content: PassingMode): Held {
     design();
 }

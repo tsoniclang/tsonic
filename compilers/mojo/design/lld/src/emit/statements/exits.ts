@@ -1,6 +1,8 @@
 /** [lld] Keep a result separate from a destination whose storage is lent to that call. A returned loan of a retained parameter is loaded from its pointer before a concrete consumer chooses a view. */
 /** [lld] Use the callee’s direct result convention both on success and in a protected local. Expose a whole read by loading its pointer once. */
 /** [lld] Build the protected block once. Reuse a multi-statement invocation directly. Introduce an assignment only when a single expression produces a result. */
+import type { Invocation } from "@program/targets/control/bodies";
+import type { PassingMode } from "@types/rows/type-rows";
 import { Block } from "../../tree/block.js";
 /** [lld] An invocation is a value expression, a statement block for a void operation, or no operation. Protect the entire invocation at the selected event. Only after success enter replacement cleanup. */
 import { design } from "../../../design.js";
@@ -99,5 +101,10 @@ function failureHandler(
 
 /** [lld] Write a call whose Mojo type can raise and whose plan has proved that this one does not, in a function that does not raise. The result gets a name before the `try`. Null for a call without a result. */
 export function unraised(frame: mut<Frame>, form: Id<Type> | null, value: ExpressionId): ExpressionId | null {
+    design();
+}
+
+/** [lld] How the result of a call arrives: as a value, a loan or a change. */
+export function givenMode(reading: Reading, call: Invocation): PassingMode {
     design();
 }

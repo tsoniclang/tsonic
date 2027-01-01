@@ -5,7 +5,7 @@ import { intrinsicCopyable, intrinsicImplicitlyCopyable, intrinsicMovable } from
 import type { Intrinsic } from "../tree/intrinsic.js";
 import { absence, onlyArm, shaped, tagged } from "./union.js";
 import { plainType } from "./shape.js";
-import { kindRecord, kindStaticValue, kindString, kindUnion } from "@types/domains/domains";
+import { kindRecord, kindStaticValue, kindString, kindTypeConstructor, kindUnion } from "@types/domains/domains";
 import { Id } from "@base/identity/id";
 import { PairIndex } from "@base/identity/pair-index";
 import { Uint32Vector, zeros } from "@base/identity/uint32-vector";
@@ -491,8 +491,30 @@ function varyingLayouts(program: Program, groups: Representatives, source: Defin
     return move(result);
 }
 
-function varyingRoutines(program: Program, layout: Layout, groups: Representatives): PairIndex {
+// By representative and position: the written body has a parameter there. A function keeps the parameters of its
+// declaration, also with a single application, because a generic caller hands on its own.
+function openRoutines(
+    program: Program,
+    layout: Layout,
+    exposures: Exposures,
+    groups: Representatives,
+    routines: Uint32Vector,
+): PairIndex {
     let result = new PairIndex();
+    for (let i: uint32 = 0; i < program.instances(); i += 1) {
+        const id = new Id<InstanceKey>(i);
+        if (routines.at(i) <= program.instances() || !groups.routine(id).same(id)) {
+            continue;
+        }
+        const subject = routineSubject(program, layout, id);
+        for (let j: uint32 = 0; j < subject.count; j += 1) {
+            const kind = program.types.kind(subject.actual(program, j));
+            const plain = !kind.same(kindTypeConstructor) && !kind.same(kindStaticValue);
+            if (plain && subject.alias(program, j) === null && !exposures.at(id, j)) {
+                result.insert(i, j, 1);
+            }
+        }
+    }
     for (let i: uint32 = 0; i < program.instances(); i += 1) {
         const id = new Id<InstanceKey>(i);
         const first = groups.routine(id);
@@ -544,7 +566,7 @@ export class Families {
     readonly source: origins<Definitions, program | layout>;
     readonly groups: Representatives;
     private readonly shapes: Uint32Vector;
-    private readonly calls: Uint32Vector;
+    private opened: Uint32Vector;
     // The next application of the same routine, plus one. The representative comes first.
     private readonly following: Uint32Vector;
     readonly generics: Generics;
@@ -591,11 +613,12 @@ export class Families {
         }
         for (let i: uint32 = 0; i < bodies; i += 1) {
             const id = new Id<InstanceKey>(i);
-            if (calls.at(source.groups.routine(id).position) < 2) {
-                continue;
-            }
             let key: uint32 = 0;
-            if (!layout.demand.entry(id) && available(program, layout, source, id, witnesses)) {
+            if (
+                layout.demand.body(i) &&
+                !layout.demand.entry(id) &&
+                available(program, layout, source, id, witnesses)
+            ) {
                 key = routineKey(program, layout, generics, exposures, paths, id, source);
             }
             routines.replace(i, key === 0 ? i + 1 : bodies + key);
@@ -614,7 +637,7 @@ export class Families {
             ranking.replace(i, fails ? order : order + 1);
         }
         let groups = source.refine(layouts, routines, first, ranking);
-        let positions = varyingRoutines(program, layout, groups);
+        let positions = openRoutines(program, layout, exposures, groups, routines);
         let contracts = new Contracts(program, layout, source, groups, positions);
         while (
             contracts.refine(groups, routines) ||
@@ -622,7 +645,7 @@ export class Families {
             separateFailures(program, layout, groups, paths, routines)
         ) {
             groups = source.refine(layouts, routines, first, ranking);
-            positions = varyingRoutines(program, layout, groups);
+            positions = openRoutines(program, layout, exposures, groups, routines);
             contracts = new Contracts(program, layout, source, groups, positions);
         }
         this.shapes = layoutCounts(groups, types);
@@ -656,7 +679,14 @@ export class Families {
         this.exposures = move(exposures);
         this.members = move(inside);
         this.generics = move(generics);
-        this.calls = move(sizes);
+        this.opened = zeros(bodies);
+        for (let i: uint32 = 0; i < bodies; i += 1) {
+            for (let j: uint32 = 0; j < routineSubject(program, layout, new Id<InstanceKey>(i)).count; j += 1) {
+                if (positions.lookup(i, j) !== null) {
+                    this.opened.replace(i, 1);
+                }
+            }
+        }
         this.layoutsOpen = varyingLayouts(program, groups, source, payloads);
         this.payloads = move(payloads);
         this.routinesOpen = move(positions);
@@ -916,8 +946,9 @@ export class Families {
               : intrinsicMovable;
     }
 
+    // Whether the function is written with parameters.
     routine(id: InstanceId): boolean {
-        return this.calls.at(this.groups.routine(id).position) > 1;
+        return this.opened.at(this.groups.routine(id).position) !== 0;
     }
     applied(type: TypeId): boolean {
         const program: borrow<Program> = this.payloads.program;

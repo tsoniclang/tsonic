@@ -2,12 +2,12 @@ import { Id } from "@base/identity/id";
 import { PairIndex } from "@base/identity/pair-index";
 import { Uint32Vector, zeros } from "@base/identity/uint32-vector";
 import type { InstanceId, InstanceKey } from "@core/storage/key";
-import { move, type mut, type uint32 } from "@platform/core";
+import { is, move, type mut, type uint32 } from "@platform/core";
 import { rowAt, rowCount } from "@platform/list";
 import type { Program } from "@program/rows/program";
 import { Host } from "@program/targets/control/bodies";
-import { kindStaticValue, kindUnion } from "@types/domains/domains";
-import type { TypeId, TypeRow } from "@types/rows/type-rows";
+import { kindNominal, kindStaticValue, kindUnion } from "@types/domains/domains";
+import { type TypeId, type TypeRow, Variable } from "@types/rows/type-rows";
 import { fieldRun } from "./class.js";
 import type { Families } from "./definitions.js";
 import { instanceTarget } from "./exposure.js";
@@ -19,6 +19,11 @@ import { classSubject, routineSubject, type Subject } from "./subject.js";
 // What Mojo may do with a value of this type: 0 only move it, 1 also end it, 3 also copy it without a word.
 export function powers(program: Program, layout: Layout, type: TypeId): uint32 {
     return layout.releasing.requiresPlan(type) ? 0 : plainType(program, type) ? 3 : 1;
+}
+
+// Whether the type has a parameter somewhere inside it.
+function composed(program: Program, type: TypeId): boolean {
+    return program.types.open(type) && !is<Variable>(program.types.at(type).shape);
 }
 
 // What a generic class or function asks of its parameters. Each value moves, and a copy goes through copyany, so the only
@@ -73,8 +78,15 @@ export class Bounds {
         return this.starts.at(program.types.nominalOwner(type).position) !== 0;
     }
 
+    // Where the rows of a class start. An application with parameters of a declaration has no struct of its own, and the rows
+    // of its class serve it.
+    private start(program: Program, type: TypeId): uint32 {
+        const nominal = program.types.kind(type).same(kindNominal);
+        return nominal ? this.starts.at(program.types.nominalOwner(type).position) : 0;
+    }
+
     floor(program: Program, type: TypeId, position: uint32): uint32 {
-        const start = this.starts.at(program.types.nominalOwner(type).position);
+        const start = this.start(program, type);
         return start === 0 ? 0 : this.floors.at(start - 1 + position);
     }
 
@@ -133,15 +145,13 @@ export class Bounds {
         type: TypeId | null,
     ): boolean {
         const owner = subject.owner;
-        if (type === null || owner === null || !program.types.open(type)) {
+        if (type === null || owner === null || !composed(program, type)) {
             return false;
         }
         let moved = false;
         const union = program.types.kind(type).same(kindUnion);
         const count = union ? program.types.memberCount(type) : program.types.argumentCount(type);
-        const start: uint32 = genericClass(program, type)
-            ? this.starts.at(program.types.nominalOwner(type).position)
-            : 0;
+        const start = this.start(program, type);
         for (let i: uint32 = 0; i < count; i += 1) {
             const inside = union ? program.types.member(type, i) : program.types.argument(type, i);
             for (let j: uint32 = 0; start !== 0 && j < subject.offset; j += 1) {
@@ -242,14 +252,14 @@ export class Bounds {
 
     // Whether the type names a class with this parameter that asks for an end.
     private asks(program: Program, generics: Generics, subject: Subject, type: TypeId, position: uint32): boolean {
-        if (!program.types.open(type)) {
+        if (!composed(program, type)) {
             return false;
         }
         const union = program.types.kind(type).same(kindUnion);
         const count = union ? program.types.memberCount(type) : program.types.argumentCount(type);
         for (let i: uint32 = 0; i < count; i += 1) {
             const inside = union ? program.types.member(type, i) : program.types.argument(type, i);
-            const asking = genericClass(program, type) && this.floor(program, type, i) !== 0;
+            const asking = this.start(program, type) !== 0 && this.floor(program, type, i) !== 0;
             if (
                 (asking && subject.owns(program, generics, inside, position)) ||
                 this.asks(program, generics, subject, inside, position)

@@ -90,3 +90,6 @@ export const numberFloat64 = new NumberName("float64");
 export function intrinsicName(name: string): boolean {
     design();
 }
+
+export const intrinsicReadOrigin = new Intrinsic("ImmOrigin");
+

@@ -36,3 +36,8 @@ export function returnedArm(
 ): ExpressionId | null {
     design();
 }
+
+/** [lld] The result type of the declaration. Null where the body is written for one application. */
+export function resultSource(frame: Frame): TypeId | null {
+    design();
+}

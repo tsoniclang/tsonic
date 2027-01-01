@@ -66,6 +66,9 @@ export class Link {
     readonly names: borrow<OutputNames, names>;
     variables: Run<TypeParameter> | null;
     genericOwner: TypeId | null;
+    /** [lld] The method whose body is written inside a struct. */
+    memberRoutine: InstanceId | null;
+
     genericRoutine: InstanceId | null;
     genericContract: uint32 | null;
     constraint(this: mut<Link>, type: TypeId): Id<Type> {
@@ -95,6 +98,16 @@ export class Link {
     parameters(this: mut<Link>, owner: TypeId | null, routine: InstanceId | null): void {
         design();
     }
+    /** [lld] The origin of a read loan of a parameter: [origin_key: ImmOrigin = ImmStaticOrigin]. A number has none, so the default counts there. */
+    loanOrigin(this: mut<Link>, name: string): Id<Type> {
+        design();
+    }
+
+    /** [lld] The parameters of a function that is finished: its types, then the origins of its loans. */
+    signature(this: mut<Link>, variables: Run<TypeParameter> | null): Run<TypeParameter> | null {
+        design();
+    }
+
     begin(this: mut<Link>, origin: Origin | null): void {
         design();
     }
@@ -129,6 +142,10 @@ export class Link {
     }
 
     instance(this: mut<Link>, target: InstanceId): Id<Binding> {
+        design();
+    }
+    /** [lld] The function that chooses between the bodies of a routine by the type. */
+    chooser(this: mut<Link>, first: InstanceId): Id<Binding> {
         design();
     }
 

@@ -1,5 +1,6 @@
 /** [lld] An associated type is a comptime requirement in the trait, and a comptime definition in the struct. Print each once before the other members. */
 /** [lld] Append static conformances as ordinary entries in the struct head. */
+import type { TypeParameter } from "../tree/type.js";
 import { design } from "../../design.js";
 import { type mut } from "@platform/core";
 import { type StructForm } from "../tree/item.js";
@@ -17,5 +18,10 @@ export function structHead(text: mut<TypePrinter>, form: StructForm): void {
 import type { Run } from "../tree/run.js";
 import type { StructField } from "../tree/item.js";
 export function associatedTypes(text: mut<TypePrinter>, entries: Run<StructField>, declaration: boolean): void {
+    design();
+}
+
+/** [lld] where conforms_to(K, Deinitable) and … */
+export function conforming(text: mut<TypePrinter>, trait: string, held: Run<TypeParameter>, member: boolean): void {
     design();
 }

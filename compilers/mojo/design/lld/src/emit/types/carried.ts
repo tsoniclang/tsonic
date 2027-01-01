@@ -53,3 +53,8 @@ export function storedView(link: Link, body: SelectedBody, id: BindingRef): bool
 export function textInput(link: Link, body: SelectedBody, id: BindingRef): boolean {
     design();
 }
+
+/** [lld] Whether the input shows a value of a parameter of this function: key: ReadOf[K, o]. */
+export function parameterInput(link: Link, body: SelectedBody, id: BindingRef): boolean {
+    design();
+}

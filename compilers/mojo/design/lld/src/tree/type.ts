@@ -243,3 +243,13 @@ export const conventionMake = new Convention("out ");
 export const conventionNamed = new Convention("*, ");
 export const conventionEnd = new Convention("deinit ");
 export const conventionPlace = new Convention("ref ");
+
+export class FieldType implements ImplicitlyCopyable {
+    readonly owner: Id<Binding>;
+    readonly field: string;
+
+    constructor(owner: Id<Binding>, field: string) {
+        this.owner = owner;
+        this.field = field;
+    }
+}

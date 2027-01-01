@@ -9,6 +9,7 @@ import { type borrow, is, type mut, type uint32 } from "@platform/core";
 import { rowAt, rowCount } from "@platform/list";
 import type { Program } from "@program/rows/program";
 import {
+    type Binding,
     ConstructorBody,
     Host,
     type Invocation,
@@ -97,8 +98,7 @@ export class Exposures {
         const receiver = body.signature.receiver;
         // A partly moved receiver has a slot for each field. The constructor fills the fields of its own object.
         let closed =
-            body.canSuspend ||
-            (receiver !== null && body.binding(receiver).storage.partial && !is<ConstructorBody>(body.form));
+            body.canSuspend || (receiver !== null && parted(body.binding(receiver)) && !is<ConstructorBody>(body.form));
         const result = source.result(id);
         closed = closed || !generics.written(program, layout, result, body.signature.result.type, null);
         if (result !== null && !body.signature.result.mode.owned()) {
@@ -167,7 +167,7 @@ export class Exposures {
             if (!this.separable(program, layout, source, id)) {
                 refused.replace(first, 1);
                 this.choosers.replace(first, 0);
-            } else if (refused.at(first) === 0 && this.at(id, 0)) {
+            } else if (refused.at(first) === 0 && (this.at(id, 0) || this.refused(id))) {
                 this.choosers.replace(first, 1);
             }
         }
@@ -277,6 +277,11 @@ export class Exposures {
         }
         return !this.refused(id);
     }
+}
+
+// An owned object that loses its fields one by one.
+function parted(row: Binding): boolean {
+    return row.storage.partial && row.mode.owned();
 }
 
 // A value of a parameter that the body only shows has the form ReadOf[K, o]. It serves a text, a number and an object.

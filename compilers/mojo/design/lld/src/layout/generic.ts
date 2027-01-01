@@ -1,4 +1,5 @@
 /** [lld] The native parameters of a generic class. One struct stands for all its applications, so every question here is about the declaration. A field whose stored type the parameters cannot write adds one parameter. */
+import type { Kind } from "@types/domains/domains";
 import { design } from "../../design.js";
 import { Uint32Vector } from "@base/identity/uint32-vector";
 import { type mut, type uint32 } from "@platform/core";
@@ -77,6 +78,10 @@ export class Generics {
     holds(program: Program, type: TypeId, position: uint32): boolean {
         design();
     }
+    /** [lld] Whether a value of the type owns what its argument at this place names. */
+    stores(program: Program, type: TypeId, position: uint32): boolean {
+        design();
+    }
 
     /** [lld] Whether a value of the type owns a value whose type is a parameter. */
     owns(program: Program, type: TypeId): boolean {
@@ -84,13 +89,7 @@ export class Generics {
     }
 }
 
-/** [lld] The parameters of a class whose native form a body depends on: it reads, lends, copies or compares such a value. An owned value that only moves, or ends, has the same text for every type. */
-export function exposed(
-    program: Program,
-    type: TypeId,
-    owner: TypeId,
-    marks: mut<Uint32Vector>,
-    inside: boolean,
-): void {
+/** [lld] The forms that take the types inside them as parameters in Mojo as well. */
+export function open(kind: Kind): boolean {
     design();
 }

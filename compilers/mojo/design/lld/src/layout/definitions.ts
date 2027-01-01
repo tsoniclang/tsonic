@@ -1,4 +1,8 @@
 /** [lld] The native definitions of generic classes, records, unions and routines. A class has one struct. Records, unions and optional values are structural and keep a comparison of their payloads. A routine stands in the struct if its text is the same for all applications, otherwise beside it. */
+import type { IdList } from "@base/identity/list";
+import type { InstanceKey } from "@core/storage/key";
+import type { mut } from "@platform/core";
+import type { ValueUses } from "./exposure.js";
 import { design } from "../../design.js";
 import { Contracts } from "./contracts.js";
 import type { Intrinsic } from "../tree/intrinsic.js";
@@ -24,8 +28,22 @@ export class Families {
         defined: Uint32Vector,
         visible: Uint32Vector,
         witnesses: Uint32Vector,
-        given: PairIndex,
+        uses: ValueUses,
     ) {
+        design();
+    }
+    /** [lld] The bounds follow the bodies, which the rows above select. */
+    limit(this: mut<Families>, program: Program, layout: Layout, defined: Uint32Vector): void {
+        design();
+    }
+
+    /** [lld] Whether the body needs arguments that Mojo can end by itself. A method then has a condition, a function a bound. */
+    ended(id: InstanceId, position: uint32): boolean {
+        design();
+    }
+
+    /** [lld] The parameter of the class that an own parameter of the method names. */
+    alias(program: Program, layout: Layout, id: InstanceId, position: uint32): uint32 | null {
         design();
     }
 
@@ -93,18 +111,31 @@ export class Families {
         design();
     }
 
-    /** [lld] The same for a parameter of its class in the body of a routine, for all applications that the body stands for. */
-    power(program: Program, layout: Layout, id: InstanceId, position: uint32): uint32 {
-        design();
-    }
-
     /** [lld] Whether a value of this declared type only moves in the body of a routine, though its type here is a number. */
     passes(program: Program, layout: Layout, id: InstanceId, declared: TypeId): boolean {
         design();
     }
+    /** [lld] The first application of the declaration, whatever body it has. */
+    template(id: InstanceId): InstanceId {
+        design();
+    }
+
+    /** [lld] Whether a function can choose between the bodies of this routine by the type, and whether one is needed. */
+    chosen(id: InstanceId): boolean {
+        design();
+    }
+
+    asked(id: InstanceId): boolean {
+        design();
+    }
+
+    /** [lld] The applications between which that function chooses. */
+    choices(program: Program, layout: Layout, first: InstanceId): IdList<InstanceKey> {
+        design();
+    }
 
     /** [lld] Whether the body depends on the native form of this argument of its class. */
-    exposed(program: Program, id: InstanceId, position: uint32): boolean {
+    exposed(id: InstanceId, position: uint32): boolean {
         design();
     }
 

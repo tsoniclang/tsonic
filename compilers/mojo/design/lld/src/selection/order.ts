@@ -28,6 +28,11 @@ export class Order {
     moves: Uint32Vector;
     /** [lld] The places whose value goes to a new owner, each with 1 for a move, 2 for a copy of a whole variable and 3 for any other copy. */
     given: Uint32Vector;
+    /** [lld] The operands whose text depends on the native type: of a conversion, of arithmetic, in a text or a capture. */
+    formed: Uint32Vector;
+
+    /** [lld] The operands of an equality: a text and a number have one under every parameter. */
+    compared: Uint32Vector;
 
     /** [lld] First field of each move, at the same position as its root in moves. */
     movedFields: Uint32Vector;

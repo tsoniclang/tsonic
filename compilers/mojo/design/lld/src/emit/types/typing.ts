@@ -264,10 +264,6 @@ export function interfaceLoan(link: Link, type: TypeId, mode: PassingMode): bool
 export function openInput(link: mut<Link>, type: Id<Type>): Id<Type> {
     design();
 }
-/** [lld] Whether the source type of an input is a variable of its family, so that it has one calling form for all applications. */
-export function variableLoan(link: Link, id: Id<InstanceKey>, source: TypeId | null): boolean {
-    design();
-}
 /** [lld] How many origins a view of the union carries: one for each alternative with a loan. */
 export function viewOrigins(link: Link, union: TypeId): uint32 {
     design();
@@ -288,5 +284,10 @@ export function ownChanges(link: Link, type: TypeId): boolean {
 
 /** [lld] The stored form of a field. In the struct of its class it has the parameters of the class. */
 export function fieldType(link: mut<Link>, type: TypeId, position: uint32): Id<Type> {
+    design();
+}
+
+/** [lld] ReadOf[K, o] */
+export function readLoan(link: mut<Link>, value: Id<Type>, from: Id<Type> | null): Id<Type> {
     design();
 }
