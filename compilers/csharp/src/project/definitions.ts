@@ -1,5 +1,6 @@
 import { scalarName } from "../layout/class.js";
 import type { Product } from "../layout/products.js";
+import { applicationOf, container, containerName } from "../layout/application.js";
 import type { Definitions, Representatives } from "@program/targets/definitions";
 import type { ShapeTable } from "../layout/size.js";
 import { Id } from "@base/identity/id";
@@ -10,11 +11,11 @@ import { rowAt, rowCount } from "@platform/list";
 import type { Program } from "@program/rows/program";
 import { Host } from "@program/targets/control/bodies";
 import type { Selection } from "@program/targets/control/select";
-import { kindList } from "@types/domains/domains";
+import { kindList, kindRecord } from "@types/domains/domains";
 import { InterfaceType, ClassType, Variable, type TypeId, type TypeRow } from "@types/rows/type-rows";
 import { copiedInput, retainedLoan } from "../layout/loan.js";
 import { plainType } from "../layout/shape.js";
-import { Aggregate, Invoke, Syntax, type Expression } from "../tree/expression.js";
+import { Aggregate, Invoke, MachineUnit, Syntax, type Expression } from "../tree/expression.js";
 import { distinct } from "../tree/item.js";
 import { Direct, receiverLoan, nativeSignature, type Routine } from "../tree/routine.js";
 import { className, title } from "../layout/platform.js";
@@ -73,16 +74,17 @@ class Parameters {
         if (open === null || !program.types.open(open)) {
             return true;
         }
-        const source = program.types.at(open).shape;
-        if (!is<ClassType>(source)) {
+        const around = container(program, open);
+        if (around !== null) {
+            const inside = container(program, closed);
+            return inside !== null && this.collect(program, table, around.element, inside.element);
+        }
+        const source = applicationOf(program, table.definitions, open);
+        if (source === null) {
             return true;
         }
         const product = table.products.get(closed.position);
-        if (
-            product === null ||
-            source.declaration.position !== product.owner ||
-            program.types.argumentCount(open) !== product.names.len()
-        ) {
+        if (product === null || source.declaration !== product.owner || source.actuals.len() !== product.names.len()) {
             return false;
         }
         let parts: string[] = [];
@@ -90,7 +92,7 @@ class Parameters {
             if (product.fixed.contains(i)) {
                 continue;
             }
-            const arg = program.types.argument(open, i);
+            const arg = source.actuals[i];
             const shape = program.types.at(arg).shape;
             if (is<Variable>(shape)) {
                 if (shape.asked || shape.declaration.position !== this.owner || shape.position >= this.names.len()) {
@@ -102,7 +104,7 @@ class Parameters {
                 }
                 parts.push(this.names[shape.position]);
             } else {
-                if (!this.collect(program, table, arg, program.types.argument(closed, i))) {
+                if (!this.collect(program, table, arg, product.sources[i])) {
                     return false;
                 }
                 const name = this.parameter(program, arg);
@@ -118,7 +120,7 @@ class Parameters {
                 at += 1;
                 continue;
             }
-            const arg = program.types.argument(open, slot);
+            const arg = source.actuals[slot];
             const shape = program.types.at(arg).shape;
             if (!program.types.open(arg)) {
                 parts.push(product.actuals[at]);
@@ -190,6 +192,10 @@ class Parameters {
     parameter(program: Program, open: TypeId | null): string | null {
         if (open === null || !program.types.open(open)) {
             return "";
+        }
+        const around = container(program, open);
+        if (around !== null) {
+            return containerName(program, around, this.parameter(program, around.element));
         }
         const applied = this.products.get(open.position);
         if (applied !== null) {
@@ -272,7 +278,8 @@ function binderOwner(program: Program, type: TypeId | null): uint32 | null {
     if (is<Variable>(shape)) {
         return shape.asked ? null : shape.declaration.position;
     }
-    if (!is<ClassType>(shape) && !program.types.kind(type).same(kindList)) {
+    const kind = program.types.kind(type);
+    if (!is<ClassType>(shape) && !kind.same(kindList) && !kind.same(kindRecord)) {
         return null;
     }
     for (let i: uint32 = 0; i < program.types.argumentCount(type); i += 1) {
@@ -415,7 +422,11 @@ function parameters(
             plan.slots.set(i, name);
         }
     }
-    readInputs(program, selected, table, row, plan);
+    for (const slot of readInputs(program, selected, table, row)) {
+        if (plan.slots.containsKey(slot)) {
+            plan.reads.insert(slot);
+        }
+    }
     if (!expressionNames(program, row, plan)) {
         return null;
     }
@@ -425,13 +436,9 @@ function parameters(
     return move(plan);
 }
 
-function readInputs(
-    program: Program,
-    selected: Selection,
-    table: ShapeTable,
-    row: Routine,
-    plan: mut<Parameters>,
-): void {
+// The scalar inputs that a shared definition takes like a struct: in K key
+function readInputs(program: Program, selected: Selection, table: ShapeTable, row: Routine): uint32[] {
+    let result: uint32[] = [];
     const id = new Id<InstanceKey>(row.method);
     const body = selected.body(row.method, new Host());
     for (const slot of row.inputs) {
@@ -439,7 +446,6 @@ function readInputs(
         if (
             !variable.type.scalar ||
             !variable.mode.isEmpty() ||
-            !plan.slots.containsKey(slot) ||
             slot >= rowCount(body.bindings) ||
             copiedInput(body, slot)
         ) {
@@ -454,9 +460,10 @@ function readInputs(
             binding.mode.read() &&
             !retainedLoan(table.definitions.groups, binding.storage)
         ) {
-            plan.reads.insert(slot);
+            result.push(slot);
         }
     }
+    return move(result);
 }
 
 function expressionNames(program: Program, row: Routine, plan: mut<Parameters>): boolean {
@@ -544,7 +551,7 @@ function enclosing(program: Program, table: ShapeTable, product: Product): Param
         at += 1;
     }
     for (const link of product.links) {
-        const name = product.applied(program, new Id<TypeRow>(link.key), table.products);
+        const name = product.applied(program, table.definitions, new Id<TypeRow>(link.key), table.products);
         if (name !== null) {
             plan.products.set(link.key, name);
         }
@@ -580,6 +587,8 @@ function setFactory(item: mut<Expression>, name: string): void {
         item.parameter = name;
     } else if (is<Invoke>(item)) {
         item.constructed = name;
+    } else if (is<MachineUnit>(item) && item.method.name === "Create") {
+        item.owner = name;
     }
 }
 
@@ -619,14 +628,15 @@ function memberInputs(
         return true;
     }
     members[family].set(group, row.method);
-    row.result.parameter = product.applied(program, table.definitions.result(id), table.products) ?? "";
+    row.result.parameter =
+        product.applied(program, table.definitions, table.definitions.result(id), table.products) ?? "";
     for (let i: uint32 = 0; i < row.variables.len(); i += 1) {
         const origin = row.variables[i].type.origin;
         const open = origin === null ? null : new Id<TypeRow>(origin);
         row.variables[i].type.parameter =
             i === receiver
                 ? product.stem + product.parameters(true)
-                : (product.applied(program, open, table.products) ?? "");
+                : (product.applied(program, table.definitions, open, table.products) ?? "");
     }
     for (let i: uint32 = 0; i < row.expressions.len(); i += 1) {
         const item: borrow<Expression> = row.expressions[i];
@@ -636,11 +646,18 @@ function memberInputs(
                 ? row.variables[item.receiver].type.parameter
                 : origin === null
                   ? ""
-                  : (product.applied(program, new Id<TypeRow>(origin), table.products) ?? "");
+                  : (product.applied(program, table.definitions, new Id<TypeRow>(origin), table.products) ?? "");
         if (!name.isEmpty()) {
             row.expressionTypes[i].parameter = name;
             setFactory(row.expressions[i], name);
         }
+    }
+    for (const slot of readInputs(program, selected, table, row)) {
+        if (row.variables[slot].type.parameter === "" || slot === receiver) {
+            continue;
+        }
+        row.variables[slot].mode = "in ";
+        row.variables[slot].scoped = !row.result.refReturn.isEmpty();
     }
     for (const item of row.expressions) {
         if (is<Syntax>(item) && item.transfer) {
@@ -893,7 +910,7 @@ function memberCalls(
         }
         for (let j: uint32 = 0; j < call.openArguments.len(); j += 1) {
             const open = new Id<TypeRow>(call.openArguments[j]);
-            const name = product.applied(program, open, table.products);
+            const name = product.applied(program, table.definitions, open, table.products);
             if (name !== null && !name.isEmpty()) {
                 if (!required.containsKey(call.method)) {
                     required.set(call.method, new Set<uint32>());

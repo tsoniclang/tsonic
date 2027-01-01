@@ -220,7 +220,7 @@ export class Allocate implements ImplicitlyCopyable {
 
 export class MachineUnit {
     readonly method: MachineMethod;
-    readonly owner: string;
+    owner: string;
     readonly element: string;
     readonly instrument: boolean;
     booleanWord: boolean;

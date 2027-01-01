@@ -631,6 +631,8 @@ a value argument. A fixed scalar in the same signature stays a value.
 Preserve owned arguments, explicit input copies, writable locations,
 retained loans and the native return convention. Choose the signature
 before requesting refinement and install it only on a shared definition.
+This holds for the methods of a generic class as well:
+`internal void Append(in T1 key, T2 value, Placement place)`.
 
 ### Receiver definitions under rules 19, 21 and 62
 
@@ -645,6 +647,33 @@ by just one application does not require an additional type. A second
 incompatible implementation of the same member requires a split.
 Use the open self type for the receiver and for each matching occurrence
 in the member signature. A matching closed type alone proves nothing.
+
+### Records and containers in generic definitions under rule 62
+
+A record type with a generic alias is a generic struct. The alias
+declares its parameters, and every closed record that applies the alias
+supplies the arguments:
+
+    type Row<K, V> = { key: K; value: V };      internal struct Row<T1, T2>
+                                                {
+                                                    internal T1 _key;
+                                                    internal T2 _value;
+                                                }
+
+Shared gives the alias and the arguments of a closed record. A record
+without an alias, or with only one application, keeps the name of its
+fields. Classes and records use the same application, so that a nested
+occurrence such as `Map<K, Row<K, V>>` needs no further rule.
+
+A `Block<T>` and an `UnsafeCell<T>` are native generic types. A field
+`Block<Row<K, V>>` depends on the family of `Row` and is written
+`Block<Row<T1, T2>>`. An atomic word has another native form for a
+boolean and for a pointer. It stays closed.
+
+A type parameter as the type of a field accepts scalars, strings, their
+optionals and every struct whose end has nothing to do. Assignment
+replaces such a value without a further step. A value with an end needs
+the item policy of its parameter.
 
 ### Partial specialization under rule 62
 

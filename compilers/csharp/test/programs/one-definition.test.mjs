@@ -21,7 +21,8 @@ class Plain {
 `;
 
 test("a map has one definition for values without an end and one for values with an end", () => {
-    const code = run(`${planned}
+    const code = run(`import { Map, Set } from "common:collections";
+${planned}
 export function main(): void {
     let numbers = new Map<uint32, uint32>();
     let texts = new Map<uint32, string>();
@@ -40,12 +41,12 @@ export function main(): void {
     numbers.remove(3);
     texts.remove(3);
     counted.remove(3);
-    if (numbers.size() !== 19 || texts.size() !== 19 || counted.size() !== 19) throw new Error("size");
+    if (numbers.len() !== 19 || texts.len() !== 19 || counted.len() !== 19) throw new Error("size");
     if (numbers[4] !== 5 || texts[4] !== "a" || names["k"] !== "v") throw new Error("value");
-    if (plain["p"].n !== 3 || counted[4].n !== 4 || nested["s"].size() !== 0) throw new Error("object");
+    if (plain["p"].n !== 3 || counted[4].n !== 4 || nested["s"].len() !== 0) throw new Error("object");
     numbers.clear();
     counted.clear();
-    if (numbers.size() + counted.size() !== 0) throw new Error("clear");
+    if (numbers.len() + counted.len() !== 0) throw new Error("clear");
 }`);
     for (const name of ["Rows", "Order", "Map"]) {
         const found = definitions(code, name);

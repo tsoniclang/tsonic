@@ -10,7 +10,8 @@ import {
     qualifiedProduct,
     reservedProduct,
 } from "./products.js";
-import { ClassType } from "@types/rows/type-rows";
+import type { Declaration } from "@names/declarations/declaration";
+import { applicationOf, openField } from "./application.js";
 import { BindingRef } from "@core/bodies/structure";
 import type { InstanceKey } from "@core/storage/key";
 import { rowCount } from "@platform/list";
@@ -180,6 +181,7 @@ export function prepareShapes(
     let used = new Set<string>();
     let products: TypeId[] = [];
     let anonymous: TypeId[] = [];
+    let records: TypeId[] = [];
     const aliases = unionHomes(program, selected);
     let stems = new Set<string>();
     let repeated = new Set<string>();
@@ -198,7 +200,11 @@ export function prepareShapes(
             continue;
         }
         if (!aliases.containsKey(type.position) && selected.facts.names.home(type) === null) {
-            anonymous.push(type);
+            if (applicationOf(program, table.definitions, type) === null) {
+                anonymous.push(type);
+            } else {
+                records.push(type);
+            }
             continue;
         }
         const stem = className(title(selected.facts.names.plainType(aliases.get(type.position) ?? type), styleNames));
@@ -207,17 +213,28 @@ export function prepareShapes(
         }
         products.push(type);
     }
-    let families = productsOf(shapes, products);
+    let candidates: TypeId[] = [];
+    for (const type of products) {
+        candidates.push(type);
+    }
+    for (const type of records) {
+        candidates.push(type);
+    }
+    let families = productsOf(shapes, candidates);
+    for (const type of records) {
+        // A record without other applications of its alias keeps the name of its fields.
+        if (families.containsKey(type.position)) {
+            products.push(type);
+        } else {
+            anonymous.push(type);
+        }
+    }
     let names = new Map<uint32, string>();
     for (const type of products) {
         if (families.containsKey(type.position)) {
             const primary = families[type.position].primary;
             if (!names.containsKey(primary)) {
-                const shape = program.types.at(type).shape;
-                if (!is<ClassType>(shape)) {
-                    throw new Error("Expected a class declaration for a generic product");
-                }
-                const name = program.name(shape.declaration);
+                const name = program.name(new Id<Declaration>(families[type.position].owner));
                 names.set(primary, productName(title(name, styleNames), used));
             }
         }
@@ -728,23 +745,38 @@ export function managedType(): Type {
     return new Type("object");
 }
 
+// A struct without an end is copied and replaced like a scalar.
+function plainStruct(shapes: Shapes, type: TypeId): boolean {
+    return (
+        ownStruct(shapes.program, type) &&
+        !identity(shapes.program, type) &&
+        !separate(shapes, type) &&
+        shapes.table.released.at(type.position) === 0
+    );
+}
+
 function application(shapes: Shapes, id: TypeId, primary: uint32): Product | null {
     if (identity(shapes.program, id) || separate(shapes, id)) {
         return null;
     }
-    const shape = shapes.program.types.at(id).shape;
-    if (!is<ClassType>(shape)) {
+    const definitions: borrow<Definitions> = shapes.table.definitions;
+    const use = applicationOf(shapes.program, definitions, id);
+    if (use === null) {
         return null;
     }
-    const count = shapes.program.types.argumentCount(id);
-    let product = new Product(primary, shape.declaration.position);
+    const count = use.actuals.len();
+    let sources: TypeId[] = [];
+    for (const actual of use.actuals) {
+        sources.push(actual);
+    }
+    let product = new Product(primary, use.declaration, move(sources));
     for (let i: uint32 = 0; i < count; i += 1) {
         product.names.push(count === 1 ? "T" : `T${i + 1}`);
     }
     const fields = fieldRun(shapes.program, id);
     for (let i: uint32 = 0; i < fields.count; i += 1) {
         const field = fieldAt(shapes.program, id, i);
-        const open = field.declared;
+        const open = openField(shapes.program, definitions, id, i);
         if (open !== null && shapes.program.types.kind(open).same(kindList)) {
             const position = product.slot(shapes.program, shapes.program.types.argument(open, 0));
             if (position === null || !shapes.program.types.kind(field.type).same(kindList)) {
@@ -754,16 +786,20 @@ function application(shapes: Shapes, id: TypeId, primary: uint32): Product | nul
         } else if (open !== null && shapes.program.types.open(open)) {
             if (product.slot(shapes.program, open) !== null) {
                 const part = selectedPlain(shapes, field.type);
-                if (part === null || (!part.scalar && part.keyword !== "string" && !part.nullable())) {
+                const simple =
+                    part === null
+                        ? plainStruct(shapes, field.type)
+                        : part.scalar || part.keyword === "string" || part.nullable();
+                if (!simple) {
                     return null;
                 }
-            } else if (!product.connect(shapes.program, open, field.type)) {
+            } else if (!product.connect(shapes.program, definitions, open, field.type)) {
                 return null;
             }
         }
     }
     for (let i: uint32 = 0; i < count; i += 1) {
-        const actual = shapes.program.types.argument(id, i);
+        const actual = use.actuals[i];
         const kind = shapes.program.types.kind(actual);
         if (scalarName(kind) !== null) {
             continue;
@@ -786,9 +822,8 @@ function closeProduct(shapes: Shapes, families: mut<Map<uint32, Product>>, type:
     if (families[key].actuals.len() === 0) {
         let actuals: string[] = [];
         let policies = new Map<uint32, string>();
-        const count = shapes.program.types.argumentCount(type);
-        for (let i: uint32 = 0; i < count; i += 1) {
-            const actual = shapes.program.types.argument(type, i);
+        for (let i: uint32 = 0; i < families[key].sources.len(); i += 1) {
+            const actual = families[key].sources[i];
             const part = elementType(shapes, actual);
             if (part === null) {
                 throw new Error("Missing element layout for a selected product argument");
@@ -814,10 +849,8 @@ function memberGroups(
 ): Map<uint32, Members> {
     let members = new Map<uint32, Members>();
     for (const candidate of candidates) {
-        const type = new Id<TypeRow>(candidate.key);
         let paths: string[] = [];
-        for (let i: uint32 = 0; i < shapes.program.types.argumentCount(type); i += 1) {
-            const arg = shapes.program.types.argument(type, i);
+        for (const arg of candidate.value.sources) {
             paths.push(`${shapes.table.released.at(arg.position)}`);
         }
         members.set(candidate.key, new Members(paths.join(",")));
@@ -852,7 +885,12 @@ function memberGroups(
             if (
                 !is<Ordinary>(body.form) ||
                 body.signature.receiver === null ||
-                !candidates[owner.position].member(shapes.program, definitions.result(id), body.signature.result.type)
+                !candidates[owner.position].member(
+                    shapes.program,
+                    definitions,
+                    definitions.result(id),
+                    body.signature.result.type,
+                )
             ) {
                 blocked.insert(owner.position);
                 continue;
@@ -862,7 +900,10 @@ function memberGroups(
         for (let j: uint32 = 0; j < rowCount(body.bindings); j += 1) {
             const ref = new BindingRef(body.owner, j);
             const open = definitions.binding(id, ref);
-            if (open !== null && !candidates[owner.position].member(shapes.program, open, body.binding(ref).type)) {
+            if (
+                open !== null &&
+                !candidates[owner.position].member(shapes.program, definitions, open, body.binding(ref).type)
+            ) {
                 blocked.insert(owner.position);
                 break;
             }
@@ -957,7 +998,7 @@ function groupProducts(shapes: Shapes, products: TypeId[], blocked: mut<Set<uint
         result.set(type.position, move(next));
     }
     refineProducts(shapes, result);
-    fixArguments(shapes.program, result);
+    fixArguments(result);
     return move(result);
 }
 
@@ -996,5 +1037,5 @@ function refineProducts(shapes: Shapes, families: mut<Map<uint32, Product>>): vo
             families[owner].primary = leader;
         }
     }
-    linkPolicies(shapes.program, families, owners);
+    linkPolicies(shapes.program, shapes.table.definitions, families, owners);
 }

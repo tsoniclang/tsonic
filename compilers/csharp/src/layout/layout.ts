@@ -121,11 +121,11 @@ export class Layout {
             if (!this.shapes.table.products.containsKey(owner.position)) {
                 continue;
             }
-            for (let i: uint32 = 0; i < program.types.argumentCount(owner); i += 1) {
+            for (let i: uint32 = 0; i < this.shapes.table.products[owner.position].sources.len(); i += 1) {
                 if (this.shapes.table.products[owner.position].fixed.contains(i)) {
                     continue;
                 }
-                const arg = program.types.argument(owner, i);
+                const arg = this.shapes.table.products[owner.position].sources[i];
                 if (this.shapes.table.indices.at(arg.position) !== 0 && this.physical(program, arg) === null) {
                     return false;
                 }

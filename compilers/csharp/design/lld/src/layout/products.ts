@@ -1,5 +1,6 @@
 import type { TypeNames } from "@program/types/public-names";
 import type { Program } from "@program/rows/program";
+import type { Definitions } from "@program/targets/definitions";
 import { design } from "../../design.js";
 import type { TypeId } from "@types/rows/type-rows";
 
@@ -19,6 +20,8 @@ export class Product {
     stem: string;
     names: string[];
     actuals: string[];
+    /** [lld] The arguments of this closed application in the order of its parameters. */
+    readonly sources: TypeId[];
     policies: Set<uint32>;
     /** [lld] Preserve the positional binder of a dynamic block field and its selected item policy. */
     slot(program: Program, type: TypeId): uint32 | null {
@@ -31,27 +34,38 @@ export class Product {
     constraints(): string {
         design();
     }
-    constructor(primary: uint32, owner: uint32) {
+    constructor(primary: uint32, owner: uint32, sources: owned<TypeId[]>) {
         design();
     }
     /** [lld] Spell the open self only for the same nominal declaration and an exact ordered correspondence of its type parameter slots. */
     /** [lld] Match nominal constructors and their arguments recursively. Repeated occurrences must select the same closed type. */
-    connect(this: mut<Product>, program: Program, open: TypeId, closed: TypeId): boolean {
+    connect(this: mut<Product>, program: Program, definitions: Definitions, open: TypeId, closed: TypeId): boolean {
         design();
     }
     /** [lld] An already expressible occurrence, including the open receiver, needs no edge. Otherwise match the nominal occurrence to the exact selected result or binding type. */
-    member(this: mut<Product>, program: Program, open: TypeId | null, closed: TypeId): boolean {
+    member(
+        this: mut<Product>,
+        program: Program,
+        definitions: Definitions,
+        open: TypeId | null,
+        closed: TypeId,
+    ): boolean {
         design();
     }
     /** [lld] Transfer the policy requirements of a nested family through this occurrence. An open policy needs a direct positional supplier. */
-    inherit(this: mut<Product>, program: Program, open: TypeId, slots: uint32[]): boolean {
+    inherit(this: mut<Product>, program: Program, definitions: Definitions, open: TypeId, slots: uint32[]): boolean {
         design();
     }
     /** [lld] Render each dependent nominal with the family's stem, with argument order taken from its own occurrence. */
-    applied(program: Program, open: TypeId | null, families: Map<uint32, Product>): string | null {
+    applied(
+        program: Program,
+        definitions: Definitions,
+        open: TypeId | null,
+        families: Map<uint32, Product>,
+    ): string | null {
         design();
     }
-    parameter(program: Program, open: TypeId | null): string | null {
+    parameter(program: Program, definitions: Definitions, open: TypeId | null): string | null {
         design();
     }
 }
@@ -71,12 +85,17 @@ export class Members {
 }
 
 /** [lld] Close policy demand and unavailable dependencies transitively. Agree on one ordered set per family before allocating names. */
-export function linkPolicies(program: Program, families: mut<Map<uint32, Product>>, owners: uint32[]): void {
+export function linkPolicies(
+    program: Program,
+    definitions: Definitions,
+    families: mut<Map<uint32, Product>>,
+    owners: uint32[],
+): void {
     design();
 }
 
 /** [lld] Mark a parameter fixed only when every application of this refined layout has the representative's type identity at that position. */
-export function fixArguments(program: Program, families: mut<Map<uint32, Product>>): void {
+export function fixArguments(families: mut<Map<uint32, Product>>): void {
     design();
 }
 

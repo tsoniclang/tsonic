@@ -178,7 +178,8 @@ export class Allocate implements ImplicitlyCopyable {
 
 export class MachineUnit {
     readonly method: MachineMethod;
-    readonly owner: string;
+    /** [lld] The native container. A shared definition writes it with its type parameters. */
+    owner: string;
     readonly element: string;
     readonly instrument: boolean;
     booleanWord: boolean;

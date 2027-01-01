@@ -1,3 +1,6 @@
+import { Id } from "@base/identity/id";
+import type { Declaration } from "@names/declarations/declaration";
+import { openField } from "../../layout/application.js";
 import { siteOf } from "@program/targets/refusal";
 import { comments } from "../comments.js";
 import type { TypeId } from "@types/rows/type-rows";
@@ -41,10 +44,11 @@ export function emitTypes(program: Program, layout: Layout, used: mut<Runtime>):
         names.insert(payload.keyword);
         const family = layout.shapes.table.products.get(id.position);
         if (family !== null) {
-            if (source === null) {
-                throw new Error("Missing class layout for generic declaration");
+            const origin = program.rows.declarationOrigin(new Id<Declaration>(family.owner));
+            if (origin === null) {
+                throw new Error("Missing the declaration of a generic type");
             }
-            declaration.familyHome = program.site(source.origin).module.position;
+            declaration.familyHome = program.site(origin).module.position;
             names.insert(family.stem);
             declaration.storageName = family.storageName;
             declaration.storageHome = family.storageHome;
@@ -71,7 +75,13 @@ export function emitTypes(program: Program, layout: Layout, used: mut<Runtime>):
             }
             let value = fieldStorage(layout, id, i);
             if (family !== null) {
-                value.parameter = family.applied(program, field.declared, layout.shapes.table.products) ?? "";
+                value.parameter =
+                    family.applied(
+                        program,
+                        layout.shapes.table.definitions,
+                        openField(program, layout.shapes.table.definitions, id, i),
+                        layout.shapes.table.products,
+                    ) ?? "";
             }
             declaration.names.push(
                 distinct(

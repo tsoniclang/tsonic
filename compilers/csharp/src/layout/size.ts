@@ -1,3 +1,4 @@
+import { openField } from "./application.js";
 import { Graph } from "@base/order/graph";
 import { Circles } from "@base/order/circles";
 import type { Product } from "./products.js";
@@ -216,11 +217,11 @@ function loading(shapes: Shapes, candidates: Map<uint32, Product>): Circles {
         }
         const product = candidates.get(type.position);
         if (product !== null) {
-            for (let i: uint32 = 0; i < program.types.argumentCount(type); i += 1) {
+            for (let i: uint32 = 0; i < product.sources.len(); i += 1) {
                 if (product.fixed.contains(i)) {
                     continue;
                 }
-                const arg = program.types.argument(type, i);
+                const arg = product.sources[i];
                 links.connect(type.position, program.types.withoutAbsence(arg).position);
             }
         }
@@ -235,12 +236,11 @@ function cycleKeys(program: Program, candidates: Map<uint32, Product>, cycles: C
         if (group === null) {
             continue;
         }
-        const type = new Id<TypeRow>(candidate.key);
-        for (let i: uint32 = 0; i < program.types.argumentCount(type); i += 1) {
+        for (let i: uint32 = 0; i < candidate.value.sources.len(); i += 1) {
             if (candidate.value.fixed.contains(i)) {
                 continue;
             }
-            const arg = program.types.argument(type, i);
+            const arg = candidate.value.sources[i];
             const other = cycles.of(program.types.withoutAbsence(arg).position);
             if (other !== null && other === group) {
                 closed.insert(candidate.key);
@@ -268,7 +268,7 @@ function fixedRecord(shapes: Shapes, type: TypeId): boolean {
     }
     for (let i: uint32 = 0; i < fields.count; i += 1) {
         const field = fieldAt(program, type, i);
-        const declared = field.declared;
+        const declared = openField(program, shapes.table.definitions, type, i);
         const kind = program.types.kind(field.type);
         if (
             !field.content.owned() ||
@@ -286,7 +286,7 @@ function convertible(shapes: Shapes, owner: TypeId, field: uint32, member: TypeI
     if (program.types.kind(owner).same(kindUnion)) {
         return !shapes.selected.armNeedsPlace(owner, member);
     }
-    const declared = fieldAt(program, owner, field).declared;
+    const declared = openField(program, shapes.table.definitions, owner, field);
     return (declared === null || !program.types.open(declared)) && !shapes.selected.fieldNeedsPlace(owner, field);
 }
 
@@ -300,7 +300,7 @@ function storedOwners(
     let eligible = new Set<uint32>();
     for (const key of keys) {
         const type = new Id<TypeRow>(key);
-        if (fixedRecord(shapes, type) && shapes.selected.facts.names.home(program.types.argument(type, 0)) !== null) {
+        if (fixedRecord(shapes, type) && shapes.selected.facts.names.home(candidates[key].sources[0]) !== null) {
             eligible.insert(key);
         }
     }

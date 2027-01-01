@@ -5,7 +5,9 @@ import { Id } from "@base/identity/id";
 import type { TypeRow } from "@types/rows/type-rows";
 import { kindList } from "@types/domains/domains";
 import type { Program } from "@program/rows/program";
-import { ClassType, Variable, type TypeId } from "@types/rows/type-rows";
+import type { Definitions } from "@program/targets/definitions";
+import { applicationOf, container, containerName } from "./application.js";
+import { Variable, type TypeId } from "@types/rows/type-rows";
 
 export class Product {
     storedIn: Set<uint32>;
@@ -18,9 +20,11 @@ export class Product {
     stem: string;
     names: string[];
     actuals: string[];
+    // The arguments of this closed application in the order of its parameters.
+    readonly sources: TypeId[];
     policies: Set<uint32>;
 
-    constructor(primary: uint32, owner: uint32) {
+    constructor(primary: uint32, owner: uint32, sources: owned<TypeId[]>) {
         this.storedIn = new Set<uint32>();
         this.storageName = "";
         this.storageHome = null;
@@ -31,6 +35,7 @@ export class Product {
         this.stem = "";
         this.names = [];
         this.actuals = [];
+        this.sources = move(sources);
         this.policies = new Set<uint32>();
     }
 
@@ -76,20 +81,29 @@ export class Product {
         return result;
     }
 
-    connect(this: mut<Product>, program: Program, open: TypeId, closed: TypeId): boolean {
+    connect(this: mut<Product>, program: Program, definitions: Definitions, open: TypeId, closed: TypeId): boolean {
         if (!program.types.open(open)) {
             return open.same(closed);
         }
         if (this.slot(program, open) !== null) {
             return true;
         }
-        const origin = program.types.at(open).shape;
-        const selected = program.types.at(closed).shape;
+        const around = container(program, open);
+        if (around !== null) {
+            const inside = container(program, closed);
+            return (
+                inside !== null &&
+                inside.kind.same(around.kind) &&
+                this.connect(program, definitions, around.element, inside.element)
+            );
+        }
+        const origin = applicationOf(program, definitions, open);
+        const selected = applicationOf(program, definitions, closed);
         if (
-            !is<ClassType>(origin) ||
-            !is<ClassType>(selected) ||
-            !origin.declaration.same(selected.declaration) ||
-            program.types.argumentCount(open) !== program.types.argumentCount(closed)
+            origin === null ||
+            selected === null ||
+            origin.declaration !== selected.declaration ||
+            origin.actuals.len() !== selected.actuals.len()
         ) {
             return false;
         }
@@ -98,24 +112,34 @@ export class Product {
             return known.same(closed);
         }
         this.links.set(open.position, closed);
-        for (let i: uint32 = 0; i < program.types.argumentCount(open); i += 1) {
-            if (!this.connect(program, program.types.argument(open, i), program.types.argument(closed, i))) {
+        for (let i: uint32 = 0; i < origin.actuals.len(); i += 1) {
+            if (!this.connect(program, definitions, origin.actuals[i], selected.actuals[i])) {
                 return false;
             }
         }
         return true;
     }
 
-    member(this: mut<Product>, program: Program, open: TypeId | null, closed: TypeId): boolean {
-        if (open === null || this.parameter(program, open) !== null) {
+    member(
+        this: mut<Product>,
+        program: Program,
+        definitions: Definitions,
+        open: TypeId | null,
+        closed: TypeId,
+    ): boolean {
+        if (open === null || this.parameter(program, definitions, open) !== null) {
             return true;
         }
-        return this.connect(program, open, closed);
+        return this.connect(program, definitions, open, closed);
     }
 
-    inherit(this: mut<Product>, program: Program, open: TypeId, slots: uint32[]): boolean {
+    inherit(this: mut<Product>, program: Program, definitions: Definitions, open: TypeId, slots: uint32[]): boolean {
+        const application = applicationOf(program, definitions, open);
+        if (application === null) {
+            return slots.len() === 0;
+        }
         for (const index of slots) {
-            const argument = program.types.argument(open, index);
+            const argument = application.actuals[index];
             if (!program.types.open(argument)) {
                 continue;
             }
@@ -128,17 +152,30 @@ export class Product {
         return true;
     }
 
-    applied(program: Program, open: TypeId | null, families: Map<uint32, Product>): string | null {
+    applied(
+        program: Program,
+        definitions: Definitions,
+        open: TypeId | null,
+        families: Map<uint32, Product>,
+    ): string | null {
+        const around = container(program, open);
+        if (around !== null) {
+            return containerName(program, around, this.applied(program, definitions, around.element, families));
+        }
         if (open === null || !this.links.containsKey(open.position)) {
-            return this.parameter(program, open);
+            return this.parameter(program, definitions, open);
         }
         const nested = families[this.links[open.position].position];
+        const application = applicationOf(program, definitions, open);
+        if (application === null) {
+            return null;
+        }
         let parts: string[] = [];
         for (let i: uint32 = 0; i < nested.names.len(); i += 1) {
             if (nested.fixed.contains(i)) {
                 continue;
             }
-            const name = this.applied(program, program.types.argument(open, i), families);
+            const name = this.applied(program, definitions, application.actuals[i], families);
             if (name === null) {
                 return null;
             }
@@ -147,7 +184,7 @@ export class Product {
         let at = nested.names.len();
         for (const slot of nested.policies) {
             if (!nested.fixed.contains(slot)) {
-                const position = this.slot(program, program.types.argument(open, slot));
+                const position = this.slot(program, application.actuals[slot]);
                 parts.push(
                     position === null || this.fixed.contains(position)
                         ? nested.actuals[at]
@@ -159,7 +196,7 @@ export class Product {
         return nested.stem + "<" + parts.join(", ") + ">";
     }
 
-    parameter(program: Program, open: TypeId | null): string | null {
+    parameter(program: Program, definitions: Definitions, open: TypeId | null): string | null {
         if (open === null || !program.types.open(open)) {
             return "";
         }
@@ -174,14 +211,14 @@ export class Product {
             const item = this.names[position];
             return `ListBlock<${item}, ${item}Items>`;
         }
-        const shape = program.types.at(open).shape;
+        const application = applicationOf(program, definitions, open);
         if (
-            is<ClassType>(shape) &&
-            shape.declaration.position === this.owner &&
-            program.types.argumentCount(open) === this.names.len()
+            application !== null &&
+            application.declaration === this.owner &&
+            application.actuals.len() === this.names.len()
         ) {
             for (let i: uint32 = 0; i < this.names.len(); i += 1) {
-                const slot = this.slot(program, program.types.argument(open, i));
+                const slot = this.slot(program, application.actuals[i]);
                 if (slot === null || slot !== i) {
                     return null;
                 }
@@ -231,7 +268,12 @@ export class Members {
     }
 }
 
-function dependencies(program: Program, families: mut<Map<uint32, Product>>, owner: uint32): boolean {
+function dependencies(
+    program: Program,
+    definitions: Definitions,
+    families: mut<Map<uint32, Product>>,
+    owner: uint32,
+): boolean {
     let links: uint32[] = [];
     for (const link of families[owner].links) {
         links.push(link.key);
@@ -246,7 +288,7 @@ function dependencies(program: Program, families: mut<Map<uint32, Product>>, own
         for (const slot of nested.policies) {
             slots.push(slot);
         }
-        if (!families[owner].inherit(program, new Id<TypeRow>(link), slots)) {
+        if (!families[owner].inherit(program, definitions, new Id<TypeRow>(link), slots)) {
             return false;
         }
     }
@@ -255,7 +297,12 @@ function dependencies(program: Program, families: mut<Map<uint32, Product>>, own
 
 // Policy demand is monotone. A method used on just one application can
 // require an additional constraint on the declaration shared by all.
-export function linkPolicies(program: Program, families: mut<Map<uint32, Product>>, owners: uint32[]): void {
+export function linkPolicies(
+    program: Program,
+    definitions: Definitions,
+    families: mut<Map<uint32, Product>>,
+    owners: uint32[],
+): void {
     let changed = true;
     while (changed) {
         changed = false;
@@ -267,7 +314,7 @@ export function linkPolicies(program: Program, families: mut<Map<uint32, Product
                 continue;
             }
             const before = families[owner].policies.len();
-            if (!dependencies(program, families, owner)) {
+            if (!dependencies(program, definitions, families, owner)) {
                 families.remove(owner);
                 changed = true;
                 continue;
@@ -307,7 +354,7 @@ export function linkPolicies(program: Program, families: mut<Map<uint32, Product
     }
 }
 
-export function fixArguments(program: Program, families: mut<Map<uint32, Product>>): void {
+export function fixArguments(families: mut<Map<uint32, Product>>): void {
     let varying = new Map<uint32, Set<uint32>>();
     let owners: uint32[] = [];
     for (const entry of families) {
@@ -319,10 +366,9 @@ export function fixArguments(program: Program, families: mut<Map<uint32, Product
         if (entry.key === primary) {
             continue;
         }
-        const leader = new Id<TypeRow>(primary);
-        const type = new Id<TypeRow>(entry.key);
+        const leader: borrow<TypeId[]> = families[primary].sources;
         for (let i: uint32 = 0; i < entry.value.names.len(); i += 1) {
-            if (!program.types.argument(leader, i).same(program.types.argument(type, i))) {
+            if (!leader[i].same(entry.value.sources[i])) {
                 varying[primary].insert(i);
             }
         }
@@ -352,7 +398,7 @@ export function nameStored(
     }
     for (const key of keys) {
         const type = new Id<TypeRow>(key);
-        const row = program.types.argument(type, 0);
+        const row = products[key].sources[0];
         const home = naming.home(row);
         if (home === null) {
             throw new Error("Missing row module for a stored application");
