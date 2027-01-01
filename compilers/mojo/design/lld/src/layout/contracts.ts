@@ -56,10 +56,24 @@ export class Contracts {
     resolved(type: TypeId, name: string): TypeId {
         design();
     }
+    refine(this: mut<Contracts>, groups: Representatives, keys: mut<Uint32Vector>): boolean {
+        design();
+    }
+
     required(routine: InstanceId, position: uint32, trait: uint32): boolean {
         design();
     }
     implementsTrait(type: TypeId, trait: uint32): boolean {
         design();
     }
+}
+
+export function available(
+    program: Program,
+    layout: Layout,
+    source: Definitions,
+    id: InstanceId,
+    witnesses: Uint32Vector,
+): boolean {
+    design();
 }

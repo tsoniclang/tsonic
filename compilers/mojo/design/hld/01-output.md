@@ -6,18 +6,26 @@
 
 Rule 62 holds without an exception: one struct for each generic class, `struct Map[K: Movable, V: Movable]`. No argument, end, copy, constructor or loan splits a struct. Read the body to write from `groups.written`. Read every field, binding, call and result with its declared type, so a parameter is known by its declaration and never by comparing closed types.
 
-**Header.** Each parameter of the class has the bound `Movable`. Everything else that an argument can do is asked where it is used. The struct is `Copyable where conforms_to(T, Copyable)` if the class has a copy whenever its arguments have one. It is `Deinitable where conforms_to(T, Deinitable)` if only its arguments can require an end. If the class itself has an end, it is `Planned, not Deinitable`. Otherwise it is `Planned` and `Deinitable where …` at the same time: a closed `Map[String, UInt32]` ends by itself, and a generic body can end any application with `end`. The origins of its own loans follow the type parameters ([part 3 §2](03-loans-and-releases.md#2-the-forms-of-a-loan)). An argument brings its own origins along.
+**Header.** The parameters are those of the declaration, in their order and with their names, also with a single application. A type function has no form in Mojo, so it is no parameter. A static value is a value parameter: `Int`, `Bool` or `StaticString`. A field whose stored type cannot be written with the parameters adds one parameter for its storage, after those of the class and named after the field:
+
+    class Tag<F extends typefn<1>> { readonly item: F<int32>; }
+    struct Tag[ItemStorage: Movable & Deinitable](Movable, …):
+        var item: Self.ItemStorage
+
+Each parameter has the weakest bound that holds for the arguments of all applications: `Movable` if one of them has a planned end, otherwise `Movable & Deinitable`, and `ImplicitlyCopyable & Deinitable` if all of them are numbers or other trivial values. A bound never splits a struct. The struct is `Copyable where conforms_to(T, Copyable)` if the class has a copy whenever its arguments have one. It is `Deinitable where conforms_to(T, Deinitable)` if only its arguments can require an end. If the class itself has an end, it is `Planned, not Deinitable`. Otherwise it is `Planned` and `Deinitable where …` at the same time. Only a parameter that an object of the class owns appears in these conditions. The origins of its own loans follow the type parameters ([part 3 §2](03-loans-and-releases.md#2-the-forms-of-a-loan)). An argument brings its own origins along.
+
+**Members.** A method stands in the struct if its text is the same for every application. That holds as long as the body only moves or ends the values of a parameter type. Reading, lending, copying or comparing such a value exposes the parameter: Mojo lends a number by its value, a text by its span and an object by its address. A call exposes what its callee exposes. Everything that is exposed goes through the forms of the next paragraphs, and what none of them can express is a closed function beside the struct whose first input names the application. Every such function is counted with its reason.
+
+The text comes from the application with the most planned ends, because its body holds every end that one of the others needs. If that application has a number as another argument, a variable of this parameter type still moves with `^`: a copy of a number and a move have the same effect, and only the move is right for every type.
 
 **Ends.** The runtime owns one trait and one function.
 
     trait Planned(Movable):
-        @staticmethod
-        def works() -> Bool: ...
-        def release[E: Raised](deinit self) raises E: ...
+        def release[E: Raised = Never](deinit self) raises E: ...
 
     def end[E: Raised = Never, T: Movable](var value: T) raises E
 
-`end` calls `release` of a `Planned` type and the destructor of every other type. `works` says whether an end has anything to do, so a list of numbers frees its block without a loop. Our structs implement the trait themselves. `List`, `Optional` and `Array` get it by an extension in the runtime. The `release` of a type that can own itself starts the work list of [part 3 §9](03-loans-and-releases.md#9-deep-structures) and runs it to the end. A step that is already in such a list adds its parts to it and does not call `release`.
+`end` calls `release` of a `Planned` type and the destructor of every other type. `E` is part of every `release`, also where no end inside can fail, so one trait covers all types. A list whose elements are `Deinitable` frees its block by itself and needs no loop. Our structs implement the trait themselves. `List`, `Optional` and `Array` get it by an extension in the runtime. The `release` of a type that can own itself starts the work list of [part 3 §9](03-loans-and-releases.md#9-deep-structures) and runs it to the end. A step that is already in such a list adds its parts to it and does not call `release`.
 
 **Failures of an end.** `E` is `Never` where the closed call cannot fail and `Failure` where it can. A method that ends a value of a parameter type takes `E` and hands it on:
 
@@ -39,7 +47,7 @@ Rule 62 holds without an exception: one struct for each generic class, `struct M
 
 Shared supplies the site and the selected bodies. The function compares exactly the type arguments that distinguish them and refuses any other at compile time. So the method with the call stays one body. An interface requirement with one native signature uses a trait, as before.
 
-**Second bodies of one method.** They follow the five reasons of rule 62. A body that needs a fixed class argument is a function beside the struct whose first input names that application. A second constructor body is a static method that returns `Self`. Two limits of Mojo have a key of their own:
+**Second bodies of one method.** They follow the five reasons of rule 62. A body that needs a fixed class argument is a function beside the struct whose first input names that application. Constructors are always `__init__`. One that only moves its inputs serves all applications. One with a body for a single application names it in the type of `self`, and a number in its first input separates constructors with equal inputs: `def __init__(out self: Table[String, UInt32], which: Which[1], …)`. Two limits of Mojo have a key of their own:
 
 1. An end that needs the executor. `release` has no input for it. Example: a `clear` of `Map<string, Job>` whose `Job` waits while it closes.
 2. An input whose loan form `ReadOf` cannot express. Example: a caller that holds only the read view of a union with an arm that has no copy.
@@ -178,7 +186,8 @@ The [file disposition](writer.md#file-disposition) lists the transitions. This i
         contracts.ts           Static requirement projections for native methods
         changes.ts             one origin for each loan for change inside a type
         definitions.ts         native parameters of generic definitions and the two limits of Mojo
-        open.ts                the form and the owned parameters of a type in a written body
+        exposure.ts            the parameters whose native form a body depends on
+        generic.ts             the native parameters of a generic class and the storage that they own
         layout.ts              Mojo storage and ABI choices using selection.facts.index, contents and outside
         loan.ts                Native pointer, view and independent scalar representation
         pending.ts              storage groups for recursive release traversal

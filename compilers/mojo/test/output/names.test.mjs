@@ -447,10 +447,19 @@ test("one generic direct release carries the payload error while optional cleanu
         }`;
     const { files } = projectsOf({ source, boundary: true }).projects[0];
     const entry = files.find(file => file.path.endsWith("entry.mojo")).text;
-    assert.equal(entry.match(/^struct \w+\[\w+: Planned\]/gm)?.length, 1);
-    assert.match(entry, /^struct Box\[\w+: Planned\]\(Planned, .*\n\s+var item: Self\.T\b/m);
-    assert.doesNotMatch(entry, /comptime Error/);
-    assert.equal(entry.match(/releasemaybe\(self\.item\^\)/g)?.length, 2);
+    assert.equal(entry.match(/^struct Box\b/gm)?.length, 1);
+    assert.match(
+        entry,
+        /^struct Box\[T: Movable\]\(Planned, Deinitable where conforms_to\(T, Deinitable\)\):\n    var item: Self\.T$/m,
+    );
+    assert.match(
+        entry,
+        /^    def release\[E: Raised = Never\]\(deinit self\) raises E:\n        end\(self\.item\^\)$/m,
+    );
+    assert.match(
+        entry,
+        /^    four\^\.release\(\)\n    three\^\.release\(\)\n    two\^\.release\(\)\n    one\^\.release\(\)$/m,
+    );
     assert.equal(runOutput(files, "shared-release"), "");
 });
 

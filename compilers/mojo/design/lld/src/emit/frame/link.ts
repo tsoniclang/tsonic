@@ -72,6 +72,9 @@ export class Link {
         design();
     }
     inside: boolean;
+    /** [lld] The error type of the function that is being written, where its caller chooses it. Otherwise null. */
+    raises: Id<Type> | null;
+
     /** [lld] The first field that a move takes out of a Keep whose type Mojo ends by itself. `emitModule` refuses the module there with MOJO_MOVE. */
     hole: SourceSite | null;
     localAdapters: PairIndex;

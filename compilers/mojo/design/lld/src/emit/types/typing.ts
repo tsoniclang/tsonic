@@ -35,7 +35,7 @@ import type { ExpressionId } from "../frame/expression.js";
 import type { Link } from "../frame/link.js";
 
 /** [lld] A mutable loan, an owned value carrying mutable loans, or an owned value with a planned end. */
-export function separatePart(link: Link, field: Field): boolean {
+export function separatePart(link: Link, type: TypeId, position: uint32): boolean {
     design();
 }
 
@@ -274,5 +274,19 @@ export function viewOrigins(link: Link, union: TypeId): uint32 {
 }
 /** [lld] The type with an open origin for change in place of the parameter of the struct. A struct without that parameter stores only loans for reading: course: Course[Self.origin_r, _]. */
 export function openChange(link: mut<Link>, type: Id<Type>): Id<Type> {
+    design();
+}
+
+/** [lld] Whether the struct itself has the parameter. The arguments of a generic class bring their own origins. */
+export function ownReads(link: Link, type: TypeId): boolean {
+    design();
+}
+
+export function ownChanges(link: Link, type: TypeId): boolean {
+    design();
+}
+
+/** [lld] The stored form of a field. In the struct of its class it has the parameters of the class. */
+export function fieldType(link: mut<Link>, type: TypeId, position: uint32): Id<Type> {
     design();
 }

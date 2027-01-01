@@ -1,3 +1,5 @@
+import type { PairIndex } from "@base/identity/pair-index";
+import type { Families } from "../layout/definitions.js";
 import type { SelectedBody } from "@program/targets/control/bodies";
 import type { Selection } from "@program/targets/publication/select";
 import type { Order } from "./order.js";
@@ -35,7 +37,7 @@ export class Constructors {
     }
 
     /** [lld] All members of a shared definition have its constructors, also the one that takes every field. Called once, when the families are known. */
-    share(this: mut<Constructors>, groups: Representatives, records: RecordUses): void {
+    share(this: mut<Constructors>, families: Families, records: RecordUses): void {
         design();
     }
 
@@ -46,6 +48,9 @@ export class Constructors {
 }
 
 export class RecordUses {
+    /** [lld] By body and expression: 1 if its value moves to a new owner, 2 if a copy of a whole variable does, 3 for any other copy. */
+    given: PairIndex;
+
     /** [lld] Visit each selected body once, by domain and number. Record aggregate constants, whole constructions, owned spreads and destructures, partial field moves and the fields of a device zero. */
     constructor(program: Program, selection: Selection) {
         design();

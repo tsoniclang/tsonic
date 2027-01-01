@@ -102,6 +102,15 @@ export class Tree {
     keptIn(content: Id<Expression>): Id<Expression> | null {
         design();
     }
+    /** [lld] A variable whose type is a parameter. It only moves, also where the body was selected for a number. */
+    markPassing(this: mut<Tree>, binding: Id<Binding>): void {
+        design();
+    }
+
+    passes(value: Id<Expression>): boolean {
+        design();
+    }
+
     /** [lld] Record the shorter equivalent of a conditional when the surrounding declaration, assignment or return supplies its type. Both spellings evaluate exactly the same selected operands. */
     markTyped(this: mut<Tree>, value: Id<Expression>, short: Id<Expression>): void {
         design();

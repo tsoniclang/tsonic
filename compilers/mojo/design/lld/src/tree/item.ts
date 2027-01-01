@@ -79,8 +79,10 @@ export class StructEnd implements ImplicitlyCopyable {
     readonly trait: Id<Binding> | null;
     /** [lld] The trait of a union that knows an end without its planned arms, or null. */
     readonly leaves: Id<Binding> | null;
+    /** [lld] The parameters whose arguments decide whether Mojo can release the values by itself. Null if it never can. */
+    readonly given: Run<TypeParameter> | null;
 
-    constructor(trait: Id<Binding> | null, leaves: Id<Binding> | null) {
+    constructor(trait: Id<Binding> | null, leaves: Id<Binding> | null, given: Run<TypeParameter> | null) {
         design();
     }
 }

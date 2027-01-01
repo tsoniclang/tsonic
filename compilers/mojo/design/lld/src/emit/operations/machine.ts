@@ -3,6 +3,7 @@
  * Excludes: Reading an ordinary class by spelling to infer a machine operation.
  */
 
+import type { TypeId } from "@types/rows/type-rows";
 import { design } from "../../../design.js";
 import type { Call } from "@core/bodies/expressions";
 import type { Use } from "@program/targets/control/events";
@@ -49,6 +50,7 @@ export function storage(
     values: IdList<Expression>,
     row: Storage,
     site: SourceSite,
+    element: TypeId | null,
 ): ExpressionId {
     design();
 }
