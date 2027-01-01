@@ -1,5 +1,5 @@
 /** [lld]
- * Retain named generic union applications as spelling evidence, separate
+ * Retain named generic applications of unions and records as spelling evidence, separate
  * from structural type identity. The application carries its completed
  * arguments and the alias body before substitution. Conflicting evidence
  * for the same interned image cannot establish a preferred application.

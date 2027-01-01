@@ -1,3 +1,4 @@
+import type { CapturedOrigins } from "../expressions/origins.js";
 import { design } from "../../../design.js";
 import { IdList } from "@base/identity/list";
 import { type mut, type uint32 } from "@platform/core";
@@ -58,6 +59,17 @@ export function valueOf(
     number: uint32,
     object: ExpressionId,
     count: ExpressionId | null,
+): ExpressionId {
+    design();
+}
+
+/** [lld] A function value with the origins of its captures, Compare[origin_of(names)](7, newobject(...)). */
+export function functionObject(
+    link: mut<Link>,
+    type: TypeId,
+    number: uint32,
+    object: ExpressionId,
+    origins: CapturedOrigins,
 ): ExpressionId {
     design();
 }

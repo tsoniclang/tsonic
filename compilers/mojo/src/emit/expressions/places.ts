@@ -1,7 +1,8 @@
+import { intrinsicRebindVar } from "../../tree/intrinsic.js";
 import type { Link } from "../frame/link.js";
 import { hasStorage } from "../adapters/apply.js";
 import { fieldChoice } from "../values/fields.js";
-import { loanRecord, wholeResult, directBody, wholeUnion } from "../types/typing.js";
+import { loanRecord, wholeResult, directBody, wholeUnion, readsLoans, valueType } from "../types/typing.js";
 import {
     Read,
     Scalar,
@@ -36,7 +37,7 @@ import {
     MoveValue,
 } from "@program/targets/control/events";
 import type { Suspension, Location, Use } from "@program/targets/control/events";
-import { kindAbsence, kindUnion, kindArray, kindString, kindList } from "@types/domains/domains";
+import { kindAbsence, kindUnion, kindArray, kindString, kindList, kindCallable } from "@types/domains/domains";
 import { relationEqual } from "@types/domains/operators";
 import type { PassingMode, TypeId } from "@types/rows/type-rows";
 import { keptType } from "../frame/bindings.js";
@@ -55,7 +56,7 @@ import {
 } from "../frame/expression.js";
 import type { ExpressionId } from "../frame/expression.js";
 import type { Frame } from "../frame/frame.js";
-import { initialized, heldValue, heldSpan, heldAs, holding, exposed } from "../frame/held.js";
+import { initialized, heldValue, heldSpan, heldAs, holding, exposed, rebound } from "../frame/held.js";
 import type { Reading } from "../frame/source.js";
 import { followed, movedOut, onward, still } from "../slots/moved.js";
 import { copyLoan, copyValue, readLoan } from "../values/arm.js";
@@ -459,7 +460,16 @@ export function settle(reading: Reading, frame: mut<Frame>, id: BindingRef, valu
         referenceLocal(frame, id, value);
         return;
     }
-    const given = holding(frame.link, value, held);
+    const callable = reading.program.types.kind(binding.type).same(kindCallable);
+    const typed = field !== null || frame.kept(id) || frame.outer.at(id.position) !== 0;
+    let given: ExpressionId;
+    if (typed && callable && readsLoans(frame.link, binding.type)) {
+        // The variable has one type for every function value that it can hold.
+        const stored = valueType(frame.link, binding.type);
+        given = rebound(frame.link, intrinsicRebindVar, stored, value);
+    } else {
+        given = holding(frame.link, value, held);
+    }
     if (
         field === null &&
         frame.outer.at(id.position) === 0 &&

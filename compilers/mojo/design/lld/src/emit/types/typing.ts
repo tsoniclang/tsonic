@@ -74,6 +74,11 @@ export function pointerTo(link: mut<Link>, target: Id<Type>, change: boolean): I
     design();
 }
 
+/** [lld] The address of an object in a block of its own. Its release is written, so the address has the untracked origin. */
+export function objectPointer(link: mut<Link>): Id<Type> {
+    design();
+}
+
 export function readsLoans(link: Link, type: TypeId): boolean {
     design();
 }

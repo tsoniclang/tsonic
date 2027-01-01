@@ -176,6 +176,17 @@ export class OriginOf implements ImplicitlyCopyable {
     }
 }
 
+// origin_of(self.rows, spare). Each place is a name or a field of a place.
+export class OriginOfPlaces implements ImplicitlyCopyable {
+    readonly places: Run<Type>;
+    readonly immutable: boolean;
+
+    constructor(places: Run<Type>, immutable: boolean) {
+        this.places = places;
+        this.immutable = immutable;
+    }
+}
+
 // The lifetime of an optional or variant payload inside the method receiver.
 export class InteriorOrigin implements ImplicitlyCopyable {
     readonly span: boolean;
@@ -218,6 +229,7 @@ export type TypeName =
     | VariableName
     | LoanOrigin
     | OriginOf
+    | OriginOfPlaces
     | InteriorOrigin
     | TraitPair
     | Associated

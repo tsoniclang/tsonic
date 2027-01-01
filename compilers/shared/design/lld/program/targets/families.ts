@@ -1,6 +1,7 @@
 /** [lld]
  * Use the retained type of a selected field, result, binding or expression to witness
- * the open form of a closed union or record. Descend matching lists and nominal applications.
+ * the open form of a closed union or record. Descend matching lists, records, and the applications
+ * of authored and library classes.
  * Count a source and closed type pair once. Prefer the witnessed source with the
  * most distinct images and break ties by source position. A family must share a
  * single actual source, never just a sequence of pairwise similarities.
@@ -24,7 +25,7 @@ export function arm(types: Types, union: TypeId, source: TypeId): TypeId | null 
     design();
 }
 
-/** [lld] Give each closed union and record the position of its open form, or its own position without a witness. */
+/** [lld] Give each closed union and record the position of its open form plus one, or zero without a witness. */
 export function families(program: Program, selected: Selection): Uint32Vector {
     design();
 }
@@ -39,8 +40,9 @@ export class ShapeParameter implements ImplicitlyCopyable {
 }
 
 /** [lld]
- * The use of an alias that declares a generic union or record. Prefer a use that names every
- * open variable of the type, then the first declaration in source order.
+ * The use of an alias that names a generic union or record. Only an application that AliasUses
+ * keeps without a conflict supplies a name. Otherwise the type keeps its open form without the
+ * name of an author.
  */
 export function declared(types: Types, source: TypeId): AliasUse | null {
     design();

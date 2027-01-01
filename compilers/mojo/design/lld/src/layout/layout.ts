@@ -1,5 +1,7 @@
 /** [lld]
  * Owns: Mojo storage and ABI choices using selection.facts.index, contents and outside.
+ * Only loans give a struct an origin parameter. The environment of a function value is a block of
+ * its own, so a stored function without a captured loan adds none to the types that hold it.
  * Excludes: A separate frame or callable reachability analysis. Read executable content only through selected.body.
  */
 

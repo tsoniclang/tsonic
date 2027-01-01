@@ -11,7 +11,7 @@ import type { DemandIndex } from "@program/rows/demand";
 import type { BodyList } from "@program/rows/body-list";
 import type { Program } from "@program/rows/program";
 import { DeliveryPart, type TypeContents } from "@program/types/type-contents";
-import { kindCallable, kindSequence } from "@types/domains/domains";
+import { kindSequence } from "@types/domains/domains";
 import type { TypeId, TypeRow } from "@types/rows/type-rows";
 import { Boxes, placesOf } from "./box.js";
 import { Bits } from "./constant.js";
@@ -21,14 +21,15 @@ import { Releasing } from "./release.js";
 import { releaseMethod, Steps } from "./step.js";
 import { Views } from "./view.js";
 
-// Mojo must name origins in field types, even when an address carries no
-// loan itself. Task[T] and AsyncSequence[T] spell T. A synchronous sequence
-// is a generated nominal struct with only an address.
+// Mojo must name the origins of loans in field types. Task[T] and AsyncSequence[T] spell T.
+// A synchronous sequence is a generated nominal struct with only an address. The environment
+// of a function value is a block of its own, so only the loans in its captures need an origin.
+// An interface value can also point to a place of its caller.
 class Parameters {
     readonly reads: Uint32Vector;
     readonly changes: Uint32Vector;
 
-    constructor(program: Program, selection: Selection, environments: Environments) {
+    constructor(program: Program, selection: Selection) {
         const contents: borrow<TypeContents> = selection.facts.contents;
         const count = program.types.count();
         let reads = zeros(count);
@@ -36,10 +37,7 @@ class Parameters {
         let fields = new Graph(count);
         for (let position: uint32 = 0; position < count; position += 1) {
             const type = new Id<TypeRow>(position);
-            const object =
-                program.types.kind(type).same(kindCallable) &&
-                environments.functionObject(type, selection.facts.outside);
-            if (contents.reads(type) || object || contents.interfaces(type)) {
+            if (contents.reads(type) || contents.interfaces(type)) {
                 reads.replace(position, 1);
             }
             if (contents.changes(type)) {
@@ -134,7 +132,7 @@ export class Layout {
         this.demand = selection.facts.index;
         this.contents = selection.facts.contents;
         this.outside = selection.facts.outside;
-        const parameters = new Parameters(program, selection, environments);
+        const parameters = new Parameters(program, selection);
         const boxes = new Boxes(places);
         const bits = new Bits(program, selection, places, boxes, definitions);
         this.boxes = move(boxes);

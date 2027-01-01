@@ -11,10 +11,10 @@ def objectof[T: AnyType, //, O: ImmOrigin](ref[O] place: T) -> Pointer[NoneType,
 
 
 @always_inline
-def noobject() -> Pointer[NoneType, ImmStaticOrigin]:
+def noobject() -> Pointer[NoneType, ImmUntrackedOrigin]:
     """For a function without an environment."""
     # An absent receiver is never dereferenced.
-    return Pointer[NoneType, ImmStaticOrigin].unsafe_dangling()
+    return Pointer[NoneType, ImmUntrackedOrigin].unsafe_dangling()
 
 
 def newobject[T: Movable](var value: T) -> Pointer[NoneType, ImmUntrackedOrigin]:

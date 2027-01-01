@@ -1,3 +1,4 @@
+import { CapturedOrigins } from "./origins.js";
 import { leaveEmpty, splitPath } from "../slots/split.js";
 import { Id } from "@base/identity/id";
 import { IdList } from "@base/identity/list";
@@ -52,7 +53,7 @@ import { exposed, heldAs } from "../frame/held.js";
 import type { Reading } from "../frame/source.js";
 import { checkedOperation } from "../statements/exits.js";
 import { fixedLayout } from "../types/fixed.js";
-import { plainFunction, valueOf } from "../types/receiver.js";
+import { plainFunction, functionObject } from "../types/receiver.js";
 import { valueType } from "../types/typing.js";
 import { armOut, copyLoan } from "../values/arm.js";
 import { filled } from "../values/array.js";
@@ -258,6 +259,7 @@ export function functionValue(
     frame: mut<Frame>,
     id: ExpressionRef,
     values: IdList<Expression>,
+    origins: CapturedOrigins,
 ): ExpressionId {
     const expr = reading.body.expression(id);
     const selection: borrow<Forward | Submissions | null> = expr.kernel;
@@ -288,8 +290,8 @@ export function functionValue(
         if (values.count() === 0) {
             return plainFunction(frame.link, expr.type, number);
         }
-        const object = settleCaptures(frame, target, values);
-        return valueOf(frame.link, expr.type, number, object, null);
+        const object = settleCaptures(frame, target, values, origins);
+        return functionObject(frame.link, expr.type, number, object, origins);
     }
     if (is<Id<InstanceKey>>(target)) {
         const name = frame.link.instance(target);

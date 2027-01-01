@@ -14,7 +14,7 @@ import {
 } from "../../runtime/catalog.js";
 import { Binding } from "../../tree/binding.js";
 import type { Expression } from "../../tree/expression.js";
-import { intrinsicBool, intrinsicNoneType } from "../../tree/intrinsic.js";
+import { intrinsicBool } from "../../tree/intrinsic.js";
 import { FunctionItem } from "../../tree/item.js";
 import { Routine } from "../../tree/routine.js";
 import { Evaluate, If, Protect, Return, type Statement, Variable } from "../../tree/statement.js";
@@ -38,7 +38,7 @@ import { movedOut } from "../slots/moved.js";
 import { ending } from "../releases/ending.js";
 import { nativeCode } from "../types/callbacks.js";
 import { valueOf } from "../types/receiver.js";
-import { inputForm, loopParameter, origin, pointerTo, valueType } from "../types/typing.js";
+import { inputForm, loopParameter, valueType, objectPointer } from "../types/typing.js";
 import { missingValue, someValue } from "../values/arm.js";
 import { applied, runtimeCall, runtimeCalls } from "./apply.js";
 
@@ -67,8 +67,7 @@ function callback(link: mut<Link>, id: ExternalId, type: TypeId, end: boolean): 
     let inputs = new IdList<Parameter>();
     let body = new IdList<Statement>();
     const at = link.tree.bindings.add(new Binding("context"));
-    const none = link.plain(intrinsicNoneType);
-    const pointer = pointerTo(link, none, false);
+    const pointer = objectPointer(link);
     inputs.append(link.tree.parameters.add(new Parameter(conventionRead, at, pointer)));
     if (end ? link.layout.releaseLooped(type) : link.layout.valueLooped(type)) {
         loopParameter(link, inputs);
@@ -122,8 +121,7 @@ export function supplied(
         fields.append(end);
     }
     const name = link.nativeRecord(type);
-    const from = origin(link, false);
-    const form = link.typeOf1(name, from);
+    const form = link.plain(name);
     const constructor = typeValue(link.tree, form);
     const record = invoke(link.tree, constructor, fields);
     const held = runtimeCall(link, runtimeNewobject, record);

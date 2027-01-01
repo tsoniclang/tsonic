@@ -367,8 +367,8 @@ test("generic text loans keep the element address and a self-reading call finish
     assert.doesNotMatch(code, /\btext = both\([^\n]*\btext\b/);
     assert.match(code, /def first_message\(rows: List\[Message\]\).* -> Pointer\[Message, origin_of\(rows\)\]/);
     assert.match(code, /def first_string\(rows: List\[String\]\).* -> StringSpan\[origin_of\(rows\)\]/);
-    assert.match(code, /return within\(rows, rows\[/);
-    assert.match(code, /return withintext\(rows, rows\[/);
+    assert.match(code, /return within\[origin_of\(rows\)\]\(rows\[/);
+    assert.match(code, /return withintext\[origin_of\(rows\)\]\(rows\[/);
     assert.equal(runOutput(files, "generic-text-loan"), "");
 });
 
@@ -622,7 +622,7 @@ test("an interior read keeps the receiver live and a choice preserves both input
     const { files } = projectsOf({ source }).projects[0];
     const code = files.map(file => file.text).join("\n");
     assert.match(code, /def row\(self, .* -> Pointer\[Message, origin_of\(self\)\]/);
-    assert.match(code, /return within\(self, self\.rows\[/);
+    assert.match(code, /return within\[origin_of\(self\)\]\(self\.rows\[/);
     assert.match(code, /def pick\(.* -> Pointer\[Message, origin_of\(a, b\)\]/);
     assert.equal(runOutput(files, "origin-choice"), "");
 });

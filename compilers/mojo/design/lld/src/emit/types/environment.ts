@@ -72,8 +72,18 @@ export function environmentPointer(link: mut<Link>, id: ClosureId): Id<Type> {
     design();
 }
 
-/** [lld] Add one environment pointer input and reference it in the closure body. */
+/** [lld] A suspended body keeps the address of its environment in the frame. */
+export function keepsAddress(link: Link, id: ClosureId): boolean {
+    design();
+}
+
+/** [lld] Add the environment as a changeable input with inferred origins, def compare(mut captured: Captures[_]). A frame takes its address instead. Return the place of the environment. */
 export function capturedInput(link: mut<Link>, id: ClosureId, extra: mut<IdList<Parameter>>): ExpressionId {
+    design();
+}
+
+/** [lld] The environment place, or its address for a frame. */
+export function capturedArgument(link: mut<Link>, id: ClosureId, environment: ExpressionId): ExpressionId {
     design();
 }
 

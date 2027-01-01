@@ -31,7 +31,7 @@ import type { borrow, origins, owned } from "../../platform/core.js";
 import type { Program, StaticContract } from "../rows/program.js";
 import type { Selection } from "./control/select.js";
 
-import { SharedUnion } from "./unions.js";
+import type { SharedShape } from "./families.js";
 export type { Representatives };
 
 class Representatives {
@@ -138,10 +138,16 @@ export class Definitions {
         design();
     }
 
-    /** [lld] Supply the open source, declaration pattern, binders and application together. Each writer refines union identities by the same layout keys used for classes. */
-    union(type: TypeId): origins<SharedUnion | null, this> {
+    /** [lld] Supply the open source, declaration pattern, binders and application together. Each writer refines union identities by the same layout keys used for classes. Null without a witnessed open form, and for a type that is no union. */
+    union(type: TypeId): origins<SharedShape | null, this> {
         design();
     }
+
+    /** [lld] The open record that this record comes from, such as Row<K, V>. Null without a witnessed open form, and for a type that is no record. */
+    record(type: TypeId): origins<SharedShape | null, this> {
+        design();
+    }
+
     /** [lld] The common payload name for a union, including a closed union with no open source. */
     unionName(type: TypeId): string {
         design();

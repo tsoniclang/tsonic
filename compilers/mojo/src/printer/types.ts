@@ -8,6 +8,7 @@ import type { Tree } from "../tree/tree.js";
 import {
     LoanOrigin,
     OriginOf,
+    OriginOfPlaces,
     ReadReference,
     VariableName,
     InteriorOrigin,
@@ -66,6 +67,23 @@ export class TypePrinter {
         this.out.text(name.immutable ? "))" : ")");
     }
 
+    private places(this: mut<TypePrinter>, name: OriginOfPlaces): void {
+        if (name.immutable) {
+            this.intrinsic("ImmOrigin");
+            this.out.text("(");
+        }
+        this.intrinsic("origin_of");
+        this.out.text("(");
+        for (let i: uint32 = 0; i < name.places.count; i += 1) {
+            if (i !== 0) {
+                this.out.text(", ");
+            }
+            const place = this.tree.types.item(name.places, i);
+            this.type(place);
+        }
+        this.out.text(name.immutable ? "))" : ")");
+    }
+
     type(this: mut<TypePrinter>, id: Id<Type>): void {
         const row = this.tree.types.at(id);
         const name = row.name;
@@ -83,6 +101,8 @@ export class TypePrinter {
             this.out.text(arm === null ? "origin" : arm.name);
         } else if (is<OriginOf>(name)) {
             this.origin(name);
+        } else if (is<OriginOfPlaces>(name)) {
+            this.places(name);
         } else if (is<ReadReference>(name)) {
             this.out.text("ref[");
             this.type(name.origin);

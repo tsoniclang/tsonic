@@ -11,6 +11,7 @@
  * Excludes: The order and the writing of the operands.
  */
 
+import type { CapturedOrigins } from "./origins.js";
 import { design } from "../../../design.js";
 import { Literal, Read, Fill } from "@core/bodies/expressions";
 import type { ExpressionRef } from "@core/bodies/structure";
@@ -79,6 +80,7 @@ export function functionValue(
     frame: mut<Frame>,
     id: ExpressionRef,
     values: IdList<Expression>,
+    origins: CapturedOrigins,
 ): ExpressionId {
     design();
 }

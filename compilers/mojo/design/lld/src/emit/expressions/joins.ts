@@ -45,7 +45,15 @@ export class Join {
     readonly kept: boolean;
     readonly expression: ExpressionRef;
     readonly access: PassingMode;
-    constructor(target: ExpressionId | null, kept: boolean, expression: ExpressionRef, access: PassingMode) {
+    /** [lld] The joined origin of a loan, or null for a value and for the erased origin. */
+    readonly owners: Id<Type> | null;
+    constructor(
+        target: ExpressionId | null,
+        kept: boolean,
+        expression: ExpressionRef,
+        access: PassingMode,
+        owners: Id<Type> | null,
+    ) {
         design();
     }
     /** [lld] Store the value of one arm. */

@@ -31,7 +31,8 @@
  * Compare every remaining entry and reference in template order.
  * Keep routine signatures and ordinary call effects exact. Keep
  * ordinary direct calls dependent on the callee group and reject dynamic,
- * scalar, external or missing witnesses.
+ * scalar or missing witnesses. An external function never witnesses an open
+ * requirement. Two calls that select the same closed external function agree.
  *
  * A tag test may select the same unique arm of a corresponding open
  * union. The projection must select the same arm as its paired result.

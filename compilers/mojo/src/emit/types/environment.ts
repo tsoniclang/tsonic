@@ -1,3 +1,7 @@
+import { needsFrame } from "../../selection/frames.js";
+import { Host } from "@program/targets/control/bodies";
+import { holding } from "../frame/held.js";
+import { heldChange } from "../frame/held.js";
 import { Id } from "@base/identity/id";
 import { IdList } from "@base/identity/list";
 import type { ClosureId } from "@core/storage/key";
@@ -5,11 +9,11 @@ import type { Input } from "@core/storage/signature";
 import type { mut, uint32 } from "@platform/core";
 import { rowAt, rowCount } from "@platform/list";
 import { applied } from "../adapters/apply.js";
-import { member, method0, method1, reference } from "../frame/expression.js";
+import { member, method0, method1, reference, load } from "../frame/expression.js";
 import type { ExpressionId } from "../frame/expression.js";
 import type { Link } from "../frame/link.js";
 import { endField, ending, Endings } from "../releases/ending.js";
-import { contentType, loopParameter, origin, pointerTo, storeType } from "./typing.js";
+import { contentType, loopParameter, origin, pointerTo, storeType, openInput } from "./typing.js";
 import { releaseName } from "../../layout/view.js";
 import { concat, decimal } from "../../platform/format.js";
 import { runtimeFailure, runtimeTakeobject } from "../../runtime/catalog.js";
@@ -19,7 +23,7 @@ import { copyNever, Method, StructEnd, StructField, StructForm, StructItem } fro
 import { Routine } from "../../tree/routine.js";
 import { Evaluate, If } from "../../tree/statement.js";
 import type { Statement } from "../../tree/statement.js";
-import { Parameter, conventionEnd, conventionRead, Outcome, Type } from "../../tree/type.js";
+import { Parameter, conventionEnd, conventionRead, Outcome, Type, conventionChange } from "../../tree/type.js";
 
 export const objectName = "object";
 
@@ -164,11 +168,29 @@ export function environmentPointer(link: mut<Link>, id: ClosureId): Id<Type> {
 // The environment as an input of the function, and as a field of its frame.
 export const capturedName = "captured";
 
+// A frame keeps the address of its environment.
+export function keepsAddress(link: Link, id: ClosureId): boolean {
+    return needsFrame(link.layout.selected.body(link.layout.bodies.closure(id), new Host()));
+}
+
+// def sorted_closure(mut captured: SortedCaptures[_], left: UInt32, right: UInt32)
 export function capturedInput(link: mut<Link>, id: ClosureId, extra: mut<IdList<Parameter>>): ExpressionId {
     const given = link.tree.bindings.add(new Binding(capturedName));
-    const form = environmentPointer(link, id);
-    extra.append(link.tree.parameters.add(new Parameter(conventionRead, given, form)));
+    if (keepsAddress(link, id)) {
+        const pointer = environmentPointer(link, id);
+        extra.append(link.tree.parameters.add(new Parameter(conventionRead, given, pointer)));
+        const address = reference(link.tree, given);
+        return load(link.tree, address, true);
+    }
+    const type = environmentType(link, id);
+    const form = openInput(link, type);
+    extra.append(link.tree.parameters.add(new Parameter(conventionChange, given, form)));
     return reference(link.tree, given);
+}
+
+// The environment as the argument of the arrow.
+export function capturedArgument(link: mut<Link>, id: ClosureId, environment: ExpressionId): ExpressionId {
+    return keepsAddress(link, id) ? holding(link, environment, heldChange) : environment;
 }
 
 // The end of the captures of an arrow that is only called. Null where Mojo ends them by itself.

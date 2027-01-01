@@ -493,7 +493,7 @@ from tsonic_runtime.fault import Failure
 from tsonic_types import ${fn}, Native_${fn}
 from ${module} import apply, \`read\` as ask, I, Native_I${mixed ? ", local, nested" : ""}
 
-comptime Context = Pointer[NoneType, ImmUnsafeAnyOrigin]
+comptime Context = Pointer[NoneType, ImmUntrackedOrigin]
 
 def increment(at: Context, n: Int32) raises Failure -> Int32:
     if known[Int](at)[] == 1:

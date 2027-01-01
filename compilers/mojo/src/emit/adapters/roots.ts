@@ -21,7 +21,6 @@ import {
 } from "../../runtime/catalog.js";
 import { Binding } from "../../tree/binding.js";
 import type { Expression } from "../../tree/expression.js";
-import { intrinsicNoneType } from "../../tree/intrinsic.js";
 import { FunctionItem } from "../../tree/item.js";
 import { Routine } from "../../tree/routine.js";
 import {
@@ -58,7 +57,7 @@ import { ending } from "../releases/ending.js";
 import { emptiedRecord, movedOut, onward } from "../slots/moved.js";
 import { stepFrames } from "../types/frames.js";
 import { closeFrames } from "../releases/ending.js";
-import { loopParameter, pointerTo, valueType } from "../types/typing.js";
+import { loopParameter, valueType, objectPointer } from "../types/typing.js";
 import { applied, runtimeCall3, runtimeCalls } from "./apply.js";
 import { inputType, retire, supplied } from "./subscription.js";
 
@@ -112,8 +111,7 @@ function callback(link: mut<Link>, type: TypeId, poll: boolean, end: boolean): E
     let inputs = new IdList<Parameter>();
     let body = new IdList<Statement>();
     const context = link.tree.bindings.add(new Binding("context"));
-    const none = link.plain(intrinsicNoneType);
-    const pointer = pointerTo(link, none, false);
+    const pointer = objectPointer(link);
     inputs.append(link.tree.parameters.add(new Parameter(conventionRead, context, pointer)));
     const address = reference(link.tree, context);
     const cell = cellType(link);

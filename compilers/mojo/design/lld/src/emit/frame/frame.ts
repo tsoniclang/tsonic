@@ -194,6 +194,11 @@ export class Frame {
         design();
     }
 
+    /** [lld] Whether the binding has a name, an alias or a field at this point, so that an origin can name it. */
+    declared(id: BindingRef): boolean {
+        design();
+    }
+
     hasView(id: BindingRef): boolean {
         design();
     }

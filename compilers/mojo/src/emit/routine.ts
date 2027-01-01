@@ -98,9 +98,7 @@ export function bindInputs(reading: Reading, frame: mut<Frame>): Run<Parameter> 
         if (!is<Id<ClosureKey>>(identity)) {
             throw new Error("Host captures require a selected closure");
         }
-        const pointer = capturedInput(frame.link, identity, inputs);
-        const value = load(frame.link.tree, pointer, true);
-        frame.environment = value;
+        frame.environment = capturedInput(frame.link, identity, inputs);
     }
     for (let i: uint32 = 0; i < rowCount(sig.implicit); i += 1) {
         const input = rowAt(sig.implicit, i);

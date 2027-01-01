@@ -153,6 +153,16 @@ export class OriginOf implements ImplicitlyCopyable {
     }
 }
 
+/** [lld] The origin of a loan inside a body. Each place is a name or a field of a place. */
+export class OriginOfPlaces implements ImplicitlyCopyable {
+    readonly places: Run<Type>;
+    readonly immutable: boolean;
+
+    constructor(places: Run<Type>, immutable: boolean) {
+        design();
+    }
+}
+
 export class InteriorOrigin implements ImplicitlyCopyable {
     readonly span: boolean;
     readonly field: string;
@@ -188,6 +198,7 @@ export type TypeName =
     | VariableName
     | LoanOrigin
     | OriginOf
+    | OriginOfPlaces
     | InteriorOrigin
     | TraitPair
     | Associated

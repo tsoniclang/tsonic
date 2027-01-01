@@ -3,9 +3,11 @@
  * Excludes: The owner of a returned loan, which returning.ts selects, and the variable of the choice.
  */
 
-import { design } from "../../../../design.js";
+import { design } from "../../../design.js";
 import type { Id } from "@base/identity/id";
-import type { mut } from "@platform/core";
+import type { Call, FunctionValue } from "@core/bodies/expressions";
+import type { ImplicitlyCopyable, mut } from "@platform/core";
+import type { Invocation } from "@program/targets/control/bodies";
 import type { Use } from "@program/targets/control/events";
 import type { PassingMode, TypeId } from "@types/rows/type-rows";
 import type { Type } from "../../tree/type.js";
@@ -15,20 +17,50 @@ import type { Held } from "../frame/held.js";
 import type { Link } from "../frame/link.js";
 import type { Reading } from "../frame/source.js";
 
-/** [lld] Collect the backing roots from Use.support of every branch. A root behind a stored loan, an undeclared local or a union view has no name here, and the variable keeps the erased origin. */
+/** [lld] Collect the places that one loan can refer to. Take them from Use.support, or from Use.place for a direct loan. Follow the fields of a place up to the first element or payload, so that a loan of self.rows excludes no other field. A loan behind a stored one has the origin parameter of its record. Without a name for every supplier, or for a change, the erased origin stays: Mojo refuses two elements of one list for change in one call. */
 export class Owners {
-    constructor(type: TypeId, mode: PassingMode) {
+    constructor(mode: PassingMode) {
         design();
     }
 
-    add(this: mut<Owners>, reading: Reading, frame: mut<Frame>, use: Use, source: TypeId): void {
+    branch(this: mut<Owners>, reading: Reading, frame: mut<Frame>, use: Use, type: TypeId, source: TypeId): void {
         design();
     }
 
-    /** [lld] origin_of(rows, spare). Constants alone give the static origin. A read of a place that can change is immutable. */
+    add(this: mut<Owners>, reading: Reading, frame: mut<Frame>, use: Use): void {
+        design();
+    }
+
+    /** [lld] origin_of(self.rows, spare). Constants alone give the static origin. A read of a place that can change is immutable. */
     origin(link: mut<Link>): Id<Type> | null {
         design();
     }
+}
+
+/** [lld] The origins of everything that an arrow captures as a loan. An arrow without a loan gives the static origin. */
+export class CapturedOrigins implements ImplicitlyCopyable {
+    readonly read: Id<Type> | null;
+    readonly change: Id<Type> | null;
+
+    constructor(read: Id<Type> | null, change: Id<Type> | null) {
+        design();
+    }
+}
+
+/** [lld] Both are null in a suspended body, for a captured record with loans and for a supplier without a name. */
+export function capturedOrigins(reading: Reading, frame: mut<Frame>, node: FunctionValue<Use>): CapturedOrigins {
+    design();
+}
+
+/** [lld] Map the origins of the call signature to the receiver and inputs of this call. */
+export function calledOrigin(
+    reading: Reading,
+    frame: mut<Frame>,
+    call: Call<Use, Invocation>,
+    mode: PassingMode,
+    held: Held,
+): Id<Type> | null {
+    design();
 }
 
 /** [lld] within, withinmut or withintext with the proven origin. Mojo does not convert the origin of a list element or an optional payload to the one of its owner. */

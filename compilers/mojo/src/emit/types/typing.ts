@@ -57,6 +57,7 @@ import {
     intrinsicPointer,
     intrinsicStringSpan,
     intrinsicUntracked,
+    intrinsicUntrackedRead,
     intrinsicAny,
     intrinsicRead,
     intrinsicSpan,
@@ -196,6 +197,13 @@ export function closedInput(link: mut<Link>, type: Id<Type>): Id<Type> {
 export function pointerTo(link: mut<Link>, target: Id<Type>, change: boolean): Id<Type> {
     const from = origin(link, change);
     return link.typeOf2(intrinsicPointer, target, from);
+}
+
+// The address of an object in a block of its own. Its release is written, so Mojo has no lifetime to follow.
+export function objectPointer(link: mut<Link>): Id<Type> {
+    const nothing = link.plain(intrinsicNoneType);
+    const from = link.plain(intrinsicUntrackedRead);
+    return link.typeOf2(intrinsicPointer, nothing, from);
 }
 
 // Whether the struct has a parameter for loans for reading, or for change.

@@ -6,6 +6,7 @@ import type { Invocation } from "@program/targets/control/bodies";
 import type { Suspension, Use } from "@program/targets/control/events";
 import { captureValues } from "../expressions/expression.js";
 import { captureCount } from "../types/environment.js";
+import { capturedOrigins } from "../expressions/origins.js";
 import { makeEnvironment } from "../values/captures.js";
 import type { Frame } from "../frame/frame.js";
 import type { Reading } from "../frame/source.js";
@@ -25,7 +26,8 @@ export function declareArrow(
     }
     const values = captureValues(reading, frame, kind);
     if (captureCount(frame.link, arrow) !== 0) {
-        const environment = makeEnvironment(frame, arrow, values);
+        const origins = capturedOrigins(reading, frame, kind);
+        const environment = makeEnvironment(frame, arrow, values, origins);
         settle(reading, frame, node.binding, environment);
     }
 }

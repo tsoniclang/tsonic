@@ -28,7 +28,8 @@ import {
 import { heldRead, holding } from "../frame/held.js";
 import type { Link } from "../frame/link.js";
 import type { Type } from "../../tree/type.js";
-import { changesLoans, contentType, pointerTo, readsLoans, valueType } from "./typing.js";
+import { changesLoans, contentType, pointerTo, readFrom, readsLoans, valueType } from "./typing.js";
+import type { CapturedOrigins } from "../expressions/origins.js";
 
 // Lowering §29.1. A closed local read carries its actual receiver, with the origin of the view.
 
@@ -163,6 +164,21 @@ export function valueOf(
 ): ExpressionId {
     const code = integer(link.tree, number);
     return descriptor(link, type, code, object, count);
+}
+
+// Compare[origin_of(names)](7, newobject(…))
+export function functionObject(
+    link: mut<Link>,
+    type: TypeId,
+    number: uint32,
+    object: ExpressionId,
+    origins: CapturedOrigins,
+): ExpressionId {
+    const closed = valueType(link, type);
+    const form = readFrom(link, closed, origins.read, origins.change);
+    const code = integer(link.tree, number);
+    const make = typeValue(link.tree, form);
+    return invoke2(link.tree, make, code, object);
 }
 
 export function plainFunction(link: mut<Link>, type: TypeId, number: uint32): ExpressionId {

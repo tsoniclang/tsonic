@@ -81,7 +81,7 @@ import {
     growsList,
 } from "./growth.js";
 import { choice, completePresent, inlineResult, simpleArm } from "./joins.js";
-import { granted, Owners } from "./origins.js";
+import { capturedOrigins, granted, Owners } from "./origins.js";
 import { Join, afterEmpty, endOther, joinAccess, joinPlace, joined, movedArm, pauses } from "./joins.js";
 import {
     earlier,
@@ -247,7 +247,8 @@ function writeExpressionForm(
     }
     if (is<FunctionValue<Use>>(node)) {
         const values = captureValues(reading, frame, node);
-        return functionValue(reading, frame, id, values);
+        const origins = capturedOrigins(reading, frame, node);
+        return functionValue(reading, frame, id, values, origins);
     }
     if (is<Call<Use, Invocation>>(node)) {
         return writeCall(reading, frame, id, node, use);
@@ -413,9 +414,10 @@ function writeConditional(
     reserveBackings(reading, frame, use);
     const access = joinAccess(node.yes, node.no);
     const before = frame.written();
-    let suppliers = new Owners(reading.body.expression(id).type, access);
-    suppliers.add(reading, frame, node.yes, deliveredType(reading, node.yes));
-    suppliers.add(reading, frame, node.no, deliveredType(reading, node.no));
+    const type = reading.body.expression(id).type;
+    let suppliers = new Owners(access);
+    suppliers.branch(reading, frame, node.yes, type, deliveredType(reading, node.yes));
+    suppliers.branch(reading, frame, node.no, type, deliveredType(reading, node.no));
     const owners = suppliers.origin(frame.link);
     const result = joinPlace(reading, frame, id, access, owners);
     const mode = heldAs(frame.link, reading.body.expression(id).type, access);
@@ -566,9 +568,9 @@ function writeCoalesce(
     const present = presentTest(frame.link, type, value, readLeft);
     reserveBackings(reading, frame, use);
     const delivered = payload !== null && needsPayload ? payload : target;
-    let suppliers = new Owners(target, node.fallback.mode);
-    suppliers.add(reading, frame, node.left, delivered);
-    suppliers.add(reading, frame, node.fallback, deliveredType(reading, node.fallback));
+    let suppliers = new Owners(node.fallback.mode);
+    suppliers.branch(reading, frame, node.left, target, delivered);
+    suppliers.branch(reading, frame, node.fallback, target, deliveredType(reading, node.fallback));
     const owners = suppliers.origin(frame.link);
     const result = joinPlace(reading, frame, id, node.fallback.mode, owners);
     const mode = heldAs(frame.link, target, node.fallback.mode);

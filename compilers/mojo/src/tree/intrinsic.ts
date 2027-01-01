@@ -53,6 +53,8 @@ export const intrinsicList = new Intrinsic("List");
 export const intrinsicArray = new Intrinsic("Array");
 export const intrinsicSpan = new Intrinsic("Span");
 export const intrinsicUntracked = new Intrinsic("MutUntrackedOrigin");
+export const intrinsicReceiver = new Intrinsic("self");
+export const intrinsicUntrackedRead = new Intrinsic("ImmUntrackedOrigin");
 export const intrinsicTypeOf = new Intrinsic("type_of");
 export const intrinsicPointer = new Intrinsic("Pointer");
 export const intrinsicNoneType = new Intrinsic("NoneType");
@@ -121,6 +123,7 @@ export function intrinsicName(name: string): boolean {
         name === "Array" ||
         name === "Span" ||
         name === "origin_of" ||
+        name === "self" ||
         name === "type_of" ||
         name === "Pointer" ||
         name === "NoneType" ||
@@ -134,6 +137,7 @@ export function intrinsicName(name: string): boolean {
         name === "MutUnsafeAnyOrigin" ||
         name === "ImmStaticOrigin" ||
         name === "MutUntrackedOrigin" ||
+        name === "ImmUntrackedOrigin" ||
         name === "ImmOrigin" ||
         name === "MutOrigin" ||
         name === "Movable" ||

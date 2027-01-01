@@ -31,7 +31,7 @@ import {
     SliceAction,
     Storage,
 } from "@core/operations/machine";
-import type { ExternalId, ExternalKey, InstanceKey } from "@core/storage/key";
+import { type ExternalId, type ExternalKey, type InstanceKey, ClosureKey } from "@core/storage/key";
 import { Error, is } from "@platform/core";
 import type { borrow, mut, uint32, ImplicitlyCopyable } from "@platform/core";
 import { rowCount } from "@platform/list";
@@ -52,13 +52,12 @@ import { member, reference, truth, invoke0, invoke, binary, method0, load } from
 import type { ExpressionId } from "../frame/expression.js";
 import { RemovedRange } from "../frame/frame.js";
 import type { Frame } from "../frame/frame.js";
-import { holding, heldChange } from "../frame/held.js";
 import type { Reading } from "../frame/source.js";
 import { partCall, part, plainCall, size, pop, append, removeContents, inputType, listCall } from "./list.js";
 import { exchange, interiorName, construct, storage, scalar } from "./machine.js";
 import { wordCall } from "./word.js";
 import { callResult } from "../statements/exits.js";
-import { captureName } from "../types/environment.js";
+import { captureName, capturedArgument } from "../types/environment.js";
 import { valueType } from "../types/typing.js";
 import { armOut } from "../values/arm.js";
 import { absence } from "../../layout/union.js";
@@ -261,8 +260,8 @@ export function writeTarget(
             }
         }
         const captured = prepared.direct ? prepared.callee : null;
-        if (captured !== null) {
-            args.append(holding(frame.link, captured, heldChange));
+        if (captured !== null && is<Id<ClosureKey>>(chosen)) {
+            args.append(capturedArgument(frame.link, chosen, captured));
         }
         const slot = is<DispatchSlot>(chosen);
         if (slot && receiver !== null) {
