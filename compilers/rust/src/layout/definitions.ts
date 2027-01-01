@@ -188,16 +188,19 @@ function supported(program: Program, selection: Selection, source: Definitions, 
         if (!supportedOpen(program, source, open, field.type)) {
             return false;
         }
-        if (field.content.owned()) {
-            if (selection.facts.contents.containsLoan(field.type)) {
-                return false;
-            }
-        } else if (
-            !is<Variable>(program.types.at(open).shape) ||
-            !program.types.kind(field.type).same(kindNominal) ||
-            program.types.carrier(field.type) !== null ||
-            !pointer(program, field.type, field.content)
+        const loan = !field.content.owned();
+        if (
+            loan &&
+            (!program.types.kind(field.type).same(kindNominal) ||
+                program.types.carrier(field.type) !== null ||
+                !pointer(program, field.type, field.content))
         ) {
+            return false;
+        }
+        // In &T the argument itself carries its inner loans. In &Owner<T>
+        // any lifetimes of Owner need their own declaration on this field.
+        const parameter = loan && is<Variable>(program.types.at(open).shape);
+        if (!parameter && selection.facts.contents.containsLoan(field.type)) {
             return false;
         }
     }

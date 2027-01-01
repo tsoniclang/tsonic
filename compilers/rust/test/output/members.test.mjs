@@ -787,3 +787,49 @@ test("a failed later argument releases an earlier owner before handoff", () => {
     assert.equal(diagnostic, null);
     runClient(project, "fn main(){assert_eq!(library::run(20).unwrap(),42); assert!(library::run(-1).is_err());}");
 });
+
+test("a cursor borrows one generic owner with the original arguments and outer address", () => {
+    const { project, diagnostic } = emit(`
+class Shelf<K, V> {
+    key: K;
+    value: V;
+    position: int32;
+    constructor(key: owned<K>, value: owned<V>, position: int32) {
+        this.key = move(key);
+        this.value = move(value);
+        this.position = position;
+    }
+}
+class Cursor<A, B> {
+    readonly source: borrow<Shelf<B, A>, source>;
+    constructor(source: Shelf<B, A>) { this.source = source; }
+    read(): int32 { return this.source.position; }
+}
+class Edit<A, B> {
+    source: mut<Shelf<B, A>, source>;
+    constructor(source: mut<Shelf<B, A>>) { this.source = source; }
+    set(this: mut<this>, n: int32): void { this.source.position = n; }
+}
+function update(a: mut<Shelf<string, uint32>>, b: mut<Shelf<uint32, string>>): void {
+    let first = new Edit<uint32, string>(a);
+    let second = new Edit<string, uint32>(b);
+    first.set(19);
+    second.set(23);
+}
+export function run(): int32 {
+    let a = new Shelf<string, uint32>("left", 2, 0);
+    let b = new Shelf<uint32, string>(7, "right", 0);
+    update(a, b);
+    const first = new Cursor<uint32, string>(a);
+    const second = new Cursor<string, uint32>(b);
+    return first.read() + second.read();
+}`);
+    assert.equal(diagnostic, null, JSON.stringify(diagnostic));
+    const text = project.files.find(file => file.path === "app/main.rs").text;
+    for (const name of ["Cursor", "Edit", "Shelf"]) {
+        assert.equal(text.match(new RegExp("\\bstruct " + name + "\\w*\\b", "g"))?.length, 1, text);
+    }
+    assert.match(text, /struct Cursor<'a, T, U> [^{]*\{[^}]*source: &'a Shelf<U, T>/, text);
+    assert.match(text, /struct Edit<'a, T, U> [^{]*\{[^}]*source: &'a mut Shelf<U, T>/, text);
+    runClient(project, "fn main(){assert_eq!(library::run(),42);}");
+});
