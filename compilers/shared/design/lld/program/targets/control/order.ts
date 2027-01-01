@@ -3,7 +3,7 @@ import { design } from "../../../design.js";
 import type { Uint32Vector } from "../../../base/identity/uint32-vector.js";
 import type { owned } from "../../../platform/core.js";
 import type { List } from "../../../platform/list.js";
-import type { Cleanup, GeneralRef } from "./cleanup.js";
+import type { Cleanup, GeneralRef, Ordered } from "./cleanup.js";
 import type { Guard } from "./events.js";
 
 /** [lld]
@@ -48,5 +48,10 @@ export class Order {
  * A terminal empty crossing in the same scope can deliver directly.
  */
 export function commonOrder(all: Cleanup, ref: GeneralRef, retained: Uint32Vector): Order | null {
+    design();
+}
+
+/** [lld] Match the sites, guards, active points, changes, end work and failure of every ordered duty. */
+export function sameOrdered(a: Ordered, b: Ordered): boolean {
     design();
 }

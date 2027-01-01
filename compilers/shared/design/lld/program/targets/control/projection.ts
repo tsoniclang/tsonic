@@ -7,9 +7,9 @@
 import type { Uint32Vector } from "../../../base/identity/uint32-vector.js";
 import { design } from "../../../design.js";
 import type { BindingRef, Enter, Point } from "../../../core/bodies/structure.js";
-import type { owned } from "../../../platform/core.js";
+import type { mut, owned } from "../../../platform/core.js";
 import type { List } from "../../../platform/list.js";
-import type { Cleanup } from "./cleanup.js";
+import type { EntryOrder, Cleanup } from "./cleanup.js";
 
 /** [lld]
  * One private plan for this selected body. Keep the verified work, its scope
@@ -45,7 +45,7 @@ export class CleanupPlan {
      * and end work. For a structural end the location determines its type. Keep explicit
      * hooks identical. Reject frame occupancy, continuations and unsupported work.
      */
-    equivalent(other: CleanupPlan): boolean {
+    equivalent(other: CleanupPlan, order: mut<EntryOrder>): boolean {
         design();
     }
 

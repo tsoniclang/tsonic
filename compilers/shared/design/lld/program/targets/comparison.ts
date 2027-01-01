@@ -26,6 +26,10 @@
  * every selected handoff, including a changed operand save, independently.
  * Direct witnesses for the same retained interface requirement may differ.
  * Compare the open contract and substitution at the call occurrence. Keep
+ * all effects exact except a differing failure effect only for that requirement, with a checked
+ * direct propagation path on the failing side and no path on the other.
+ * Compare every remaining entry and reference in template order.
+ * Keep routine signatures and ordinary call effects exact. Keep
  * ordinary direct calls dependent on the callee group and reject dynamic,
  * scalar, external or missing witnesses.
  *
