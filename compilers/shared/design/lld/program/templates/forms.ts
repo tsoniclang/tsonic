@@ -6,6 +6,8 @@
  * proof with those requirements is sufficient. Only when the chosen member
  * lacks work, verify the form with the joined bounds in the ordinary checker.
  * Never change a closed application or use a target to construct proof steps.
+ * Use the declaration identity across reconstructions of the same template.
+ * A fresh occurrence stamp identifies a tree and cannot identify a declaration.
  */
 import { design } from "../../design.js";
 import type { Arena } from "../../base/identity/arena.js";

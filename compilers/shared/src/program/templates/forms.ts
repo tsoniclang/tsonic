@@ -49,7 +49,11 @@ function partition(pending: Pending, facts: Facts): Uint32Vector {
             continue;
         }
         let path: uint32 = 0;
-        const actuals = facts.demand.key(i).actuals;
+        const key = facts.demand.key(i);
+        if (key.made()) {
+            continue;
+        }
+        const actuals = key.actuals;
         for (let j: uint32 = 0; j < actuals.count; j += 1) {
             const type = facts.headers.types().argument(actuals, j);
             const shape = facts.headers.types().at(type).shape;
@@ -67,7 +71,9 @@ function partition(pending: Pending, facts: Facts): Uint32Vector {
             const answer = paths.count() + 1;
             path = paths.insert(path, decision.yes ? 1 : 0, answer) ?? answer;
         }
-        const first = groups.insert(open.owner.serial, path, i);
+        // Specialization can rebuild the open tree. The declaration remains
+        // the same while the tree's stamp changes on each application.
+        const first = groups.insert(key.declaration().position, path, i);
         result.replace(i, (first ?? i) + 1);
     }
     return move(result);

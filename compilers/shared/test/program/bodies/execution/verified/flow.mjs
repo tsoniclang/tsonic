@@ -123,7 +123,10 @@ class VerifiedFlow {
                 continue;
             }
             this.apply(before, snapshot);
-            const failure = this.script.end(this.place(release.place), release.type);
+            const failure = this.script.end(
+                this.place(release.place),
+                this.rows.places.rows[release.place.position].type,
+            );
             if (failure) {
                 result = failure;
                 path = this.facts.routes.rows[action.failure.value.route.position];

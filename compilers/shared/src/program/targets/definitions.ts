@@ -98,6 +98,14 @@ export class TargetLimit implements ImplicitlyCopyable {
 
 export type Split = BranchChoice | UnrepresentableParameter | DomainChoice | ExitChoice | TargetLimit;
 
+// Instantiation can introduce private variables after the written binders
+// (in particular for the holes of a type constructor). Only the parameters
+// published with the declaration are arguments of a source application.
+function parameterOf(program: Program, declaration: DeclarationId, position: uint32): TypeId | null {
+    const type = program.types.parameterAt(declaration, position);
+    return type === null || program.rows.parameterName(type) === null ? null : type;
+}
+
 class DefinitionScope {
     readonly program: borrow<Program, program>;
     readonly selected: borrow<Selection, selected>;
@@ -114,7 +122,7 @@ class DefinitionScope {
         if (!is<Variable>(shape) || shape.asked) {
             return null;
         }
-        const declared = this.program.types.parameterAt(shape.declaration, shape.position);
+        const declared = parameterOf(this.program, shape.declaration, shape.position);
         if (declared === null || !declared.same(parameter)) {
             return null;
         }
@@ -171,7 +179,7 @@ class Requirements {
             return;
         }
         for (let i: uint32 = 0; ; i += 1) {
-            const parameter = scope.program.types.parameterAt(owner, i);
+            const parameter = parameterOf(scope.program, owner, i);
             if (parameter === null) {
                 return;
             }
@@ -225,7 +233,7 @@ class Partition {
         }
     }
 
-    rank(this: mut<Partition>, ranks: Uint32Vector): void {
+    rank(this: mut<Partition>, ranks: Uint32Vector, selected: Selection | null): void {
         let preferred = zeros(this.groups.count());
         for (let i: uint32 = 0; i < this.members.count(); i += 1) {
             const member = this.members.at(i);
@@ -241,7 +249,11 @@ class Partition {
             const best = preferred.at(group) - 1;
             if (best === member && member !== group) {
                 const reason: Split | null = rowAt(this.reasons, group);
-                exchangeRow<Split | null>(this.reasons, best, reason);
+                const chosen =
+                    selected !== null && is<BranchChoice>(reason)
+                        ? site(selected.body(best, new Host()), reason.point)
+                        : reason;
+                exchangeRow<Split | null>(this.reasons, best, chosen);
             }
             this.groups.replace(member, best);
         }
@@ -657,8 +669,8 @@ function solve(
         }
     }
     if (layoutRanks !== null && routineRanks !== null) {
-        types.rank(layoutRanks);
-        bodies.rank(routineRanks);
+        types.rank(layoutRanks, null);
+        bodies.rank(routineRanks, scope.selected);
     }
     return new Representatives(scope, move(types), move(bodies));
 }
@@ -756,7 +768,7 @@ export class Definitions {
         const owner = ownerOf(this.scope.program, subject);
         if (owner !== null) {
             for (let i: uint32 = 0; ; i += 1) {
-                const type = this.scope.program.types.parameterAt(owner, i);
+                const type = parameterOf(this.scope.program, owner, i);
                 if (type === null) {
                     break;
                 }

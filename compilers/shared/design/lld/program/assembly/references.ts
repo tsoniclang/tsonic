@@ -8,6 +8,10 @@
  * Require a checked view of the same root for a narrowed read. Its type must match the Test or Borrow
  * view or the result slot of its Copy or Move. Check membership in the stored union independently.
  * A short circuit with no arm installations can be a statement of type void. Its value form is boolean.
+ * When a narrowed invocation produces a different type, the next operation must
+ * widen exactly its temporary at the next phase of that same invocation. Match
+ * the selected signature to the temporary and the expression to the widened result.
+ * Reject a missing, unrelated or mistyped conversion.
  * Excludes: Choosing a callable or inferring a type
  */
 

@@ -20,6 +20,9 @@
  * signature and the selected call effects. Preserve its closed witness.
  * A native key names a documented target limit. Count the first distinguishing site of each additional
  * written group once. Never change a selected application or use a second field table.
+ * Restrict binders to parameters published with the declaration. A type constructor's
+ * private hole variables do not extend its arity. A change of representative rebinds
+ * the reason's occurrence and phase to the chosen body.
  */
 import { design } from "../../design.js";
 import type { Result, Storage, SelectedBody } from "./control/bodies.js";

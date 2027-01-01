@@ -29,7 +29,7 @@ import {
 import type { Child, ExpressionRow, OpenQuotation, OpenScalar, Pause, Structure } from "../../core/bodies/links.js";
 import { PatternCheck } from "../../core/bodies/statements.js";
 import { Bound, Convert, Test as TypeCheck } from "../../core/operations/compute.js";
-import type { Operation, OperationRow } from "../../core/operations/operation.js";
+import type { OperationRow } from "../../core/operations/operation.js";
 import { BindingRef, ExpressionRef, Install, Observe, StatementRef, sameNode } from "../../core/bodies/structure.js";
 import { Call, SlotTarget, type Target, ValueTarget } from "../../core/operations/call.js";
 import { rowAt, rowCount } from "../../platform/list.js";
@@ -431,7 +431,45 @@ function invocationType(program: Program, body: Body, call: Call, type: TypeId):
 
 // Check only a producer at this occurrence's result point. Other linked operations
 // can compute an index, acquire an operand, test a condition or deliver to a parent.
-function produced(program: Program, body: Body, row: ExpressionRow, phase: uint32, op: Operation): boolean {
+// A selected application can return a narrower value than the expression.
+// Its second phase widens that very temporary to the original destination.
+function projectedResult(program: Program, body: Body, position: uint32, call: Call, type: TypeId): boolean {
+    const result = call.result;
+    if (result === null || position + 1 >= body.operationCount()) {
+        return false;
+    }
+    const source = body.slot(result);
+    const next = new Id<OperationRow>(position + 1);
+    const convert = body.row(next).operation;
+    if (!is<Widen>(convert) || !isTemporary(source) || !invocationType(program, body, call, source.type)) {
+        return false;
+    }
+    const input = convert.value;
+    if (
+        !is<Id<Slot>>(input) ||
+        !input.same(result) ||
+        !convert.from.same(source.type) ||
+        !convert.to.same(type) ||
+        !body.slot(convert.result).type.same(type)
+    ) {
+        return false;
+    }
+    const tree = body.structure();
+    const first = tree.link(new Id<OperationRow>(position)).point;
+    const second = tree.link(next);
+    const a = first.node;
+    const b = second.point.node;
+    return (
+        is<ExpressionRef>(a) &&
+        is<ExpressionRef>(b) &&
+        a.position === b.position &&
+        first.phase + 1 === second.point.phase &&
+        second.position === 0
+    );
+}
+
+function produced(program: Program, body: Body, row: ExpressionRow, phase: uint32, position: uint32): boolean {
+    const op = body.row(new Id<OperationRow>(position)).operation;
     const type = row.type;
     const kind: borrow<ExpressionKind<Child, Target, Pause> | OpenScalar | OpenQuotation> = row.kind;
     if (is<Invocation<Child, Target>>(kind)) {
@@ -439,7 +477,7 @@ function produced(program: Program, body: Body, row: ExpressionRow, phase: uint3
             return true;
         }
         if (is<Call>(op) && !invocationType(program, body, op, type)) {
-            return false;
+            return projectedResult(program, body, position, op, type);
         }
     } else if (is<Scalar<Child>>(kind)) {
         if (kind.compute.phase !== phase) {
@@ -532,7 +570,7 @@ function fixedOperands(program: Program, code: Verified, views: mut<Uint32Vector
         const owner = at.node;
         if (is<ExpressionRef>(owner)) {
             const row = rowAt(tree.expressions, owner.position);
-            if (!produced(program, body, row, at.phase, op)) {
+            if (!produced(program, body, row, at.phase, i)) {
                 return false;
             }
             if (is<TypeCheck>(op) && is<TypeTest<Child>>(row.kind)) {
