@@ -37,13 +37,6 @@ import type { Link } from "../frame/link.js";
 
 // Lowering §22. Only shared, checked runtime roles arrive here.
 
-// Lowering §23.2. A damaged installation is outside the catchable failure route.
-export function damaged(link: mut<Link>, message: ExpressionId): ExpressionId {
-    const abort = link.library("std.os", "abort");
-    const callee = reference(link.tree, abort);
-    return invoke1(link.tree, callee, message);
-}
-
 // §22.1.2. The span already starts at the caller's offset. The raw
 // carrier is common to both modes. A read address stays read only.
 function spanAddress(link: mut<Link>, view: ExpressionId, change: boolean): ExpressionId {

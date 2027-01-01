@@ -19,7 +19,7 @@ import { Definitions, ExternalForms, type Representatives } from "@program/targe
 import type { SharedShape } from "@program/targets/families";
 import { ClassType, type TypeId, type TypeRow, Variable } from "@types/rows/type-rows";
 import { fieldRun } from "./class.js";
-import { Bounds, powers, recordOwns } from "./bounds.js";
+import { Bounds, BoundInputs, memberBody, openBody, powers, recordOwns } from "./bounds.js";
 import { type Dependence, instanceTarget } from "@program/targets/parameters/dependence";
 import { dependence, genericOwner } from "./exposure.js";
 import { genericClass, Generics, openField } from "./generic.js";
@@ -611,7 +611,7 @@ export class Families {
     readonly source: origins<Definitions, program | layout>;
     readonly groups: Representatives;
     private readonly shapes: Uint32Vector;
-    private opened: Uint32Vector;
+    private readonly opened: Uint32Vector;
     // The next application of the same routine, plus one. The representative comes first.
     private readonly following: Uint32Vector;
     readonly changes: origins<Changes, program | layout>;
@@ -621,7 +621,7 @@ export class Families {
     // By representative type: one if an application of it has a planned end.
     private readonly planned: Uint32Vector;
     private readonly exposures: Dependence;
-    private bounds: Bounds;
+    private readonly bounds: Bounds;
 
     constructor(program: Program, layout: Layout, selected: FamilySelection, externals: owned<ExternalForms>) {
         const source = new Definitions(program, layout.selected, move(externals));
@@ -697,7 +697,7 @@ export class Families {
         this.shapes = layoutCounts(groups, types);
         const sizes = routineCounts(groups, bodies);
         const open = openLayouts(program, groups, layouts, source, payloads);
-        const bounds = new Bounds(program, layout, selected.defined, generics, source);
+        let bounds = new Bounds(program, layout, selected.defined, generics, source);
         let inside = zeros(bodies);
         for (let i: uint32 = 0; i < bodies; i += 1) {
             const id = new Id<InstanceKey>(i);
@@ -722,12 +722,14 @@ export class Families {
             }
         }
         this.planned = move(planned);
+        const opened = openBodies(program, layout, positions);
+        bounds.settle(program, layout, new BoundInputs(source, generics, groups, inside, opened));
         this.bounds = move(bounds);
         this.exposures = move(exposures);
         this.members = move(inside);
         this.changes = new Changes(program, layout, source);
         this.generics = move(generics);
-        this.opened = openBodies(program, layout, positions);
+        this.opened = move(opened);
         this.layoutsOpen = move(open);
         this.payloads = move(payloads);
         this.routinesOpen = move(positions);
@@ -735,13 +737,6 @@ export class Families {
         this.following = members(groups, bodies);
         this.groups = move(groups);
         this.source = move(source);
-    }
-
-    // The bounds follow the bodies, which the rows above select.
-    limit(this: mut<Families>, program: Program, layout: Layout, defined: Uint32Vector): void {
-        let bounds = new Bounds(program, layout, defined, this.generics, this.source);
-        bounds.settle(program, layout, this);
-        this.bounds = move(bounds);
     }
 
     // Whether the body needs arguments that Mojo can end by itself. A method then has a condition, a function a bound.
@@ -903,7 +898,7 @@ export class Families {
 
     // Whether the body stands in the one struct of its class, with the parameters of that struct.
     member(id: InstanceId): boolean {
-        return this.members.at(id.position) !== 0;
+        return memberBody(this.members, id);
     }
 
     // What Mojo may do with a value of this parameter of the struct: 0 only move it, 1 also end it, 3 also copy it.
@@ -990,7 +985,7 @@ export class Families {
 
     // Whether the function is written with parameters.
     routine(id: InstanceId): boolean {
-        return this.opened.at(this.groups.routine(id).position) !== 0;
+        return openBody(this.opened, this.groups, id);
     }
     applied(type: TypeId): boolean {
         const program: borrow<Program> = this.payloads.program;

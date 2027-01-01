@@ -9,7 +9,6 @@ import { Host } from "@program/targets/control/bodies";
 import { kindNominal, kindRecord, kindStaticValue, kindUnion } from "@types/domains/domains";
 import { type TypeId, type TypeRow, Variable } from "@types/rows/type-rows";
 import { fieldRun } from "./class.js";
-import type { Families } from "./definitions.js";
 import { instanceTarget } from "@program/targets/parameters/dependence";
 import { classSubject, routineSubject, type Subject } from "@program/targets/parameters/subject";
 import { genericClass, type Generics, openField } from "./generic.js";
@@ -17,7 +16,7 @@ import type { Layout } from "./layout.js";
 import { plainType } from "./shape.js";
 import { onlyArm } from "./union.js";
 import { IdList } from "@base/identity/list";
-import type { Definitions } from "@program/targets/definitions";
+import type { Definitions, Representatives } from "@program/targets/definitions";
 
 // What Mojo may do with a value of this type: 0 only move it, 1 also end it, 3 also copy it without a word.
 export function powers(program: Program, layout: Layout, type: TypeId): uint32 {
@@ -30,6 +29,36 @@ function composed(program: Program, type: TypeId): boolean {
 }
 
 // The arguments of a class or a record, or the alternatives of a union, as the declaration writes them and as they are.
+export class BoundInputs {
+    readonly source: borrow<Definitions, source>;
+    readonly generics: borrow<Generics, generics>;
+    readonly groups: borrow<Representatives, groups>;
+    readonly members: borrow<Uint32Vector, members>;
+    readonly opened: borrow<Uint32Vector, opened>;
+
+    constructor(
+        source: Definitions,
+        generics: Generics,
+        groups: Representatives,
+        members: Uint32Vector,
+        opened: Uint32Vector,
+    ) {
+        this.source = source;
+        this.generics = generics;
+        this.groups = groups;
+        this.members = members;
+        this.opened = opened;
+    }
+}
+
+export function memberBody(members: Uint32Vector, id: InstanceId): boolean {
+    return members.at(id.position) !== 0;
+}
+
+export function openBody(opened: Uint32Vector, groups: Representatives, id: InstanceId): boolean {
+    return opened.at(groups.routine(id).position) !== 0;
+}
+
 class Demand implements ImplicitlyCopyable {
     readonly subject: Subject;
     readonly position: uint32;
@@ -209,7 +238,7 @@ export class Bounds {
     }
 
     // The bodies follow the classes, and both follow the groups.
-    settle(this: mut<Bounds>, program: Program, layout: Layout, families: Families): void {
+    settle(this: mut<Bounds>, program: Program, layout: Layout, families: BoundInputs): void {
         const source: borrow<Definitions> = families.source;
         let moved = true;
         while (moved) {
@@ -233,7 +262,7 @@ export class Bounds {
             }
             for (let i: uint32 = 0; i < program.instances(); i += 1) {
                 const id = new Id<InstanceKey>(i);
-                if (!families.member(id) || !families.groups.routine(id).same(id)) {
+                if (!memberBody(families.members, id) || !families.groups.routine(id).same(id)) {
                     continue;
                 }
                 const subject = routineSubject(program, layout.selected, id);
@@ -259,7 +288,7 @@ export class Bounds {
     private lowered(
         this: mut<Bounds>,
         program: Program,
-        families: Families,
+        families: BoundInputs,
         subject: Subject,
         type: TypeId | null,
         actual: TypeId,
@@ -288,14 +317,17 @@ export class Bounds {
 
     // A body is written from the applications that use it. Without a planned end among them it has an owned value and no
     // end for it, so it names what those applications have in common: where conforms_to(Self.V, Deinitable).
-    private finish(this: mut<Bounds>, program: Program, layout: Layout, families: Families): void {
+    private finish(this: mut<Bounds>, program: Program, layout: Layout, families: BoundInputs): void {
         let moved = true;
         while (moved) {
             moved = false;
             for (let i: uint32 = 0; i < program.instances(); i += 1) {
                 const id = new Id<InstanceKey>(i);
-                const member = families.member(id);
-                if ((!member && !families.routine(id)) || !families.groups.routine(id).same(id)) {
+                const member = memberBody(families.members, id);
+                if (
+                    (!member && !openBody(families.opened, families.groups, id)) ||
+                    !families.groups.routine(id).same(id)
+                ) {
                     continue;
                 }
                 const subject = routineSubject(program, layout.selected, id);
@@ -320,7 +352,7 @@ export class Bounds {
     }
 
     // Whether the body holds an owned value of this parameter, or hands the parameter to something that does.
-    private needs(program: Program, layout: Layout, families: Families, demand: Demand, id: InstanceId): boolean {
+    private needs(program: Program, layout: Layout, families: BoundInputs, demand: Demand, id: InstanceId): boolean {
         const subject = demand.subject;
         const position = demand.position;
         const body = layout.selected.body(id.position, new Host());
@@ -346,7 +378,11 @@ export class Bounds {
             }
             const target = row.reachable ? instanceTarget(row.kind) : null;
             const key = target === null ? null : families.source.call(id, ref);
-            if (target === null || key === null || (!families.member(target) && !families.routine(target))) {
+            if (
+                target === null ||
+                key === null ||
+                (!memberBody(families.members, target) && !openBody(families.opened, families.groups, target))
+            ) {
                 continue;
             }
             const first = families.groups.routine(target);
@@ -369,7 +405,7 @@ export class Bounds {
     }
 
     // Whether the type names a class with this parameter that asks for an end.
-    private asks(program: Program, families: Families, demand: Demand, type: TypeId, actual: TypeId): boolean {
+    private asks(program: Program, families: BoundInputs, demand: Demand, type: TypeId, actual: TypeId): boolean {
         const subject = demand.subject;
         const position = demand.position;
         if (!composed(program, type)) {

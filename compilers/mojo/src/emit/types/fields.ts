@@ -29,8 +29,7 @@ import {
     readOrigin,
     Type,
 } from "../../tree/type.js";
-import { runtimeCall } from "../adapters/apply.js";
-import { damaged } from "../adapters/runtime.js";
+import { damaged, runtimeCall } from "../adapters/apply.js";
 import {
     binary,
     type ExpressionId,

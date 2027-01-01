@@ -85,3 +85,8 @@ export function newObject(
 export function caught(link: mut<Link>, body: IdList<Statement>, place: ExpressionId): Statement {
     design();
 }
+
+/** [lld] Abort for a damaged installation outside the catchable failure route. */
+export function damaged(link: mut<Link>, message: ExpressionId): ExpressionId {
+    design();
+}

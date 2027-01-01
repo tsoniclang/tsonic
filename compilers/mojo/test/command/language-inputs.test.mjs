@@ -54,10 +54,11 @@ test("an atomic word cannot contain a raw pointer", () => {
             [
                 'import { Word, init } from "lang:atomic";',
                 'import { Pointer, freeBlock, heapAllocate } from "platform:pointers";',
+                'import { unsafe } from "lang:unsafe";',
                 "export function main(): void {",
                 "    const at = heapAllocate<int32>(1);",
                 "    const word: Word<Pointer<int32>> = init<Pointer<int32>>(at);",
-                "    freeBlock(at, 1);",
+                "    unsafe(() => freeBlock(at, 1));",
                 "}",
             ].join("\n"),
     );

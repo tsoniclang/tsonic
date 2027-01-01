@@ -5,8 +5,6 @@
 /** [lld] Specialize the selected routine using precisely the parameter positions on its definition, including owner positions for a free method. Keep each open argument at its original index before projecting the list. */
 /** [lld] When the selected stable copy of an arm has no wider backing, materialize it at the whole parameter conversion. An input already widened at its backing passes directly. */
 /** [lld] Classify the direct parameter before evaluating a stable input. A read of a whole union uses its own representation even when a choice of other arms could have been borrowed from the source. */
-import type { Link } from "../frame/link.js";
-import type { InstanceId, InstanceKey } from "@core/storage/key";
 import type { TypeId } from "@types/rows/type-rows";
 /** [lld] Use the same direct host identity for selecting input and result carriers. */
 /** [lld] Look up the direct host body and the same receiver-inclusive union input as the definition. Pass its whole source without constructing a read view. */
@@ -146,10 +144,5 @@ export function deliverRead(
     to: TypeId,
     given: ExpressionId,
 ): ExpressionId {
-    design();
-}
-
-/** [lld] find[Self.K, Self.V], with the arguments as the caller writes them. */
-export function calledRoutine(link: mut<Link>, target: InstanceId, source: InstanceKey | null): ExpressionId {
     design();
 }

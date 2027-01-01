@@ -1,7 +1,7 @@
 import { type Layout } from "../../layout/layout.js";
 import type { Id } from "@base/identity/id";
 import { IdList } from "@base/identity/list";
-import type { InstanceId } from "@core/storage/key";
+import type { InstanceId, InstanceKey } from "@core/storage/key";
 import { Error, type mut, type uint32 } from "@platform/core";
 import { rowAt, rowCount } from "@platform/list";
 import { Host } from "@program/targets/control/bodies";
@@ -11,18 +11,18 @@ import { loanForm } from "../../layout/loan.js";
 import { runtimeFailure } from "../../runtime/catalog.js";
 import { Binding } from "../../tree/binding.js";
 import type { Block } from "../../tree/block.js";
-import type { Expression } from "../../tree/expression.js";
+import { type Expression, Specialize } from "../../tree/expression.js";
 import { operatorEqual } from "../../tree/operator.js";
 import { intrinsicMovable, intrinsicPointer, intrinsicRebind, intrinsicStringSpan } from "../../tree/intrinsic.js";
 import { FunctionItem } from "../../tree/item.js";
 import { Routine } from "../../tree/routine.js";
 import { If, Return, type Statement } from "../../tree/statement.js";
 import { conventionRead, Outcome, Parameter, type Type, TypeParameter } from "../../tree/type.js";
-import { calledRoutine } from "../expressions/calls.js";
+import { routineSubject } from "@program/targets/parameters/subject";
 import { binary, type ExpressionId, invoke, load, reference, typeValue } from "../frame/expression.js";
 import { rebound } from "../frame/held.js";
 import type { Link } from "../frame/link.js";
-import { readLoan, valueType } from "./typing.js";
+import { readLoan, valueType, declaredType, inferredArgument } from "./typing.js";
 
 // The loan of the parameter as the body for one type takes it. Mojo checks that both types are the same.
 function opened(link: mut<Link>, actual: TypeId, origin: Id<Type>, value: ExpressionId): ExpressionId {
@@ -107,4 +107,53 @@ export function writeChooser(link: mut<Link>, layout: Layout, first: InstanceId)
     let item = new FunctionItem(name, new Routine(parameters, new Outcome(output, error), rest, false, null));
     item.variables = link.signature(all);
     link.item(item);
+}
+
+// Whether an input names the parameter, so that Mojo finds the argument from it.
+function shownBy(link: Link, target: InstanceId, position: uint32): boolean {
+    const body = link.layout.selected.body(link.layout.bodies.instance(target), new Host());
+    const subject = routineSubject(link.program, link.layout.selected, target);
+    for (let i: uint32 = 0; i < rowCount(body.signature.parameters); i += 1) {
+        const declared = body.binding(rowAt(body.signature.parameters, i)).declared;
+        if (declared !== null && subject.names(link.program, declared, position)) {
+            return true;
+        }
+    }
+    // The receiver names every parameter of its class.
+    return body.signature.receiver !== null && position < subject.offset;
+}
+
+// find[Self.K, Self.V], with the arguments as the caller writes them.
+export function calledRoutine(link: mut<Link>, target: InstanceId, source: InstanceKey | null): ExpressionId {
+    const binding = link.instance(target);
+    if (link.names.families.routine(target)) {
+        const key = link.program.instance(target).application;
+        let argumentsList = new IdList<Type>();
+        const owner = key.owner;
+        if (owner !== null) {
+            const declared = source === null ? null : source.owner;
+            for (let i: uint32 = 0; i < link.program.types.argumentCount(owner); i += 1) {
+                if (link.names.families.variable(owner, target, i) === null) {
+                    continue;
+                }
+                const open = declared === null ? null : link.program.types.argument(declared, i);
+                const actual = link.program.types.argument(owner, i);
+                const type = declaredType(link, open, actual);
+                argumentsList.append(shownBy(link, target, i) ? inferredArgument(link, type) : type);
+            }
+        }
+        const offset: uint32 = owner === null ? 0 : link.program.types.argumentCount(owner);
+        for (let i: uint32 = 0; i < key.actuals.count; i += 1) {
+            if (link.names.families.variable(owner, target, offset + i) === null) {
+                continue;
+            }
+            const open = source === null ? null : link.program.types.argument(source.actuals, i);
+            const actual = link.program.at(key.actuals, i);
+            const type = declaredType(link, open, actual);
+            argumentsList.append(shownBy(link, target, offset + i) ? inferredArgument(link, type) : type);
+        }
+        const run = link.tree.types.run(argumentsList);
+        return link.tree.addExpression(new Specialize(binding, run));
+    }
+    return reference(link.tree, binding);
 }

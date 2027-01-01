@@ -2,11 +2,10 @@ import type { Changes } from "./changes.js";
 /** [lld] The native definitions of generic classes, records, unions and routines. A class has one struct. Records, unions and optional values are structural and keep a comparison of their payloads. A routine stands in the struct if its text is the same for all applications, otherwise beside it. */
 import type { IdList } from "@base/identity/list";
 import type { InstanceKey } from "@core/storage/key";
-import type { borrow, mut, owned } from "@platform/core";
+import type { borrow, owned } from "@platform/core";
 import { design } from "../../design.js";
 import { Contracts } from "./contracts.js";
 import type { Intrinsic } from "../tree/intrinsic.js";
-import { PairIndex } from "@base/identity/pair-index";
 import { Uint32Vector } from "@base/identity/uint32-vector";
 import type { InstanceId } from "@core/storage/key";
 import { type origins, type uint32 } from "@platform/core";
@@ -35,14 +34,10 @@ export class Families {
     readonly changes: origins<Changes, program | layout>;
     readonly generics: Generics;
 
+    /** [lld] Select the representatives and settle the same bounds used to test class membership, once the open and member positions are known. */
     constructor(program: Program, layout: Layout, selected: FamilySelection, externals: owned<ExternalForms>) {
         design();
     }
-    /** [lld] The bounds follow the bodies, which the rows above select. */
-    limit(this: mut<Families>, program: Program, layout: Layout, defined: Uint32Vector): void {
-        design();
-    }
-
     /** [lld] Whether the body needs arguments that Mojo can end by itself. A method then has a condition, a function a bound. */
     ended(id: InstanceId, position: uint32): boolean {
         design();

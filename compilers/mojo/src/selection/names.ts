@@ -124,13 +124,12 @@ export class OutputNames {
         publicNames(program, order, names, this.instances);
         const visible = publicTypes(program, layout.contents, order.selection.facts.entries);
         const candidates = new Candidates(program, layout, order);
-        let families = new Families(
+        const families = new Families(
             program,
             layout,
             new FamilySelection(order.types, visible, candidates.witnesses),
             functions.uniform(program, order.externals),
         );
-        families.limit(program, layout, order.types);
         constructors.share(families, records);
         const structs = new OutputStructs(program, order, layout, names, families);
         this.visible = move(visible);
