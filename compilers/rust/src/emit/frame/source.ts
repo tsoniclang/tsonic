@@ -1,3 +1,7 @@
+import { Field, SharedField, Projection, type ExpressionKind } from "@core/bodies/expressions";
+import { Declare, type StatementKind } from "@core/bodies/statements";
+import type { Use, Suspension, ItemDelivery } from "@program/targets/control/events";
+import type { Invocation } from "@program/targets/control/bodies";
 import type { BindingRef } from "@core/bodies/structure";
 import type { InstanceKey } from "@core/storage/key";
 import { Id } from "@base/identity/id";
@@ -75,6 +79,29 @@ export class Source {
         return is<Id<InstanceKey>>(routine) && this.layout.optionalReference(routine);
     }
 
+    fieldView(kind: Projection<Use>): boolean | null {
+        const base = this.body.expression(kind.base.expression).type;
+        if (is<Field>(kind.part)) {
+            const fields = this.program.fieldsOf(base);
+            if (fields !== null) {
+                return this.program.field(this.program.at(fields, kind.part.position)).content.read();
+            }
+        }
+        if (is<SharedField>(kind.part)) {
+            // A common field is stored in each possible owner. Its mode is
+            // independent of the borrow of the enclosing enumeration.
+            for (let i: uint32 = 0; i < rowCount(kind.part.members); i += 1) {
+                const member = rowAt(kind.part.members, i);
+                const index = member.field;
+                const fields = this.program.fieldsOf(member.type);
+                if (index !== null && fields !== null) {
+                    return this.program.field(this.program.at(fields, index)).content.read();
+                }
+            }
+        }
+        return null;
+    }
+
     wholeBinding(id: BindingRef): boolean {
         const routine = this.body.id;
         if (!is<Id<InstanceKey>>(routine)) {
@@ -84,7 +111,21 @@ export class Source {
         if (!binding.mode.read()) {
             return false;
         }
-        if (binding.declaration !== null) {
+        const declaration = binding.declaration;
+        if (declaration !== null) {
+            const statement: borrow<StatementKind<Use, Suspension, ItemDelivery>> =
+                this.body.statement(declaration).kind;
+            if (is<Declare<Use>>(statement)) {
+                const initial: borrow<Use | null> = statement.initial;
+                if (initial !== null) {
+                    const kind: borrow<ExpressionKind<Use, Invocation, Suspension>> = this.body.expression(
+                        initial.expression,
+                    ).kind;
+                    if (is<Projection<Use>>(kind) && (this.fieldView(kind) ?? false)) {
+                        return false;
+                    }
+                }
+            }
             const supply = this.layout.selection.unions.binding(this.body.number, id.position);
             const declared = binding.declared;
             const closed = declared !== null && !this.program.types.open(declared);

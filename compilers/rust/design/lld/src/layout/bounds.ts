@@ -25,6 +25,8 @@
  * Resolve the positions and receiver aliases of the selected routine through shared Subject. Take a closed argument from that same subject.
  * For each varying slot supply the direct and forwarded operations for all applications, including
  * the representative. Option delegates to its present argument. Request the implementation there.
+ * When a read record escapes directly or under absence, a scalar copy cannot be substituted by an
+ * address. Fix that operand in the producing method. Leave other record fields and the struct open.
  */
 import { design } from "../../design.js";
 import type { InstanceId, RequirementKey } from "@core/storage/key";

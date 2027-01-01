@@ -22,8 +22,6 @@ import {
     Conditional,
     Element,
     type ExpressionKind,
-    Field,
-    SharedField,
     Literal,
     Projection,
     Read,
@@ -285,24 +283,9 @@ export function storedView(frame: Frame, page: Source, use: Use): boolean {
         );
     }
     if (is<Projection<Use>>(kind)) {
-        const base = page.body.expression(kind.base.expression).type;
-        if (is<Field>(kind.part)) {
-            const fields = page.program.fieldsOf(base);
-            if (fields !== null) {
-                return page.program.field(page.program.at(fields, kind.part.position)).content.read();
-            }
-        }
-        if (is<SharedField>(kind.part)) {
-            // A common field is stored in each possible owner. Its mode is
-            // independent of the borrow of the enclosing enumeration.
-            for (let i: uint32 = 0; i < rowCount(kind.part.members); i += 1) {
-                const member = rowAt(kind.part.members, i);
-                const index = member.field;
-                const fields = page.program.fieldsOf(member.type);
-                if (index !== null && fields !== null) {
-                    return page.program.field(page.program.at(fields, index)).content.read();
-                }
-            }
+        const field = page.fieldView(kind);
+        if (field !== null) {
+            return field;
         }
         if (is<Element<Use>>(kind.part)) {
             return false;

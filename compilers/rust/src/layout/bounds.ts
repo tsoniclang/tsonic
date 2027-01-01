@@ -4,7 +4,8 @@ import { BindingRef } from "@core/bodies/structure";
 import { EndValue, EndRange, EndOffer } from "@program/targets/control/cleanup";
 import type { EndPlan } from "./ends.js";
 import { kindUnion, kindRecord } from "@types/domains/domains";
-import { arity, argument } from "./union.js";
+import { arity, argument, readRecord } from "./union.js";
+import { pointer } from "./loan.js";
 import { Id } from "@base/identity/id";
 import { PairIndex } from "@base/identity/pair-index";
 import { zeros, type Uint32Vector } from "@base/identity/uint32-vector";
@@ -20,7 +21,7 @@ import type { Use, Suspension } from "@program/targets/control/events";
 import type { Selection } from "@program/targets/publication/select";
 import type { Definitions, Representatives } from "@program/targets/definitions";
 import { routineSubject } from "@program/targets/parameters/subject";
-import { InterfaceType, Variable, type TypeId, type TypeRow } from "@types/rows/type-rows";
+import { InterfaceType, Variable, readPassing, type TypeId, type TypeRow } from "@types/rows/type-rows";
 
 export function nativeNeeds(program: Program, selected: Selection, source: Definitions): Dependence {
     let needs = new Needs(program.instances());
@@ -35,6 +36,24 @@ export function nativeNeeds(program: Program, selected: Selection, source: Defin
             continue;
         }
         const body = selected.body(i, new Host());
+        const result = source.result(id);
+        const returned = body.signature.result.type;
+        const record = optionalPayload(program, returned) ?? returned;
+        if (result !== null && readRecord(program, source, record)) {
+            const open = optionalPayload(program, result) ?? result;
+            if (program.types.kind(open).same(kindRecord)) {
+                for (let field: uint32 = 0; field < program.types.argumentCount(record); field += 1) {
+                    const closed = program.types.argument(record, field);
+                    if (pointer(program, closed, readPassing) || program.types.kind(closed).same(kindUnion)) {
+                        continue;
+                    }
+                    const slot = subject.position(program, program.types.argument(open, field));
+                    if (slot !== null) {
+                        needs.mark(i, slot);
+                    }
+                }
+            }
+        }
         uses.collect(body);
         for (let j: uint32 = 0; j < body.expressionCount(); j += 1) {
             const ref = body.expressionRef(j);
