@@ -5,7 +5,7 @@ import { join as pathOf } from "node:path";
 import test from "node:test";
 import { buildMojo, join, limited, scratch, memoryCheck, threadCheck } from "../support/build.mjs";
 import { functions } from "../support/natives.mjs";
-import { fixture, installed } from "../command/installed.mjs";
+import { buildInstalled, emitInstalled, fixture, installed } from "../command/installed.mjs";
 import { createOptions, emitMojo, externals, linkCallback, linkFunction, selectEntry } from "@tsonic/mojo";
 import { checkedProgram, write } from "../support/program.mjs";
 
@@ -98,6 +98,49 @@ for (const name of applications) {
         runApplication(name, (files, inputs) => installedProgram(name, files, inputs, options)),
     );
 }
+
+test("a detached reader keeps its process slot across return from main", async () => {
+    const source = `import { Arc } from "common:arc";
+import { Atomic } from "common:atomic";
+import { process, slot, spawn } from "common:threads";
+
+class Stamp {
+    readonly value: uint32;
+    constructor(value: uint32) {
+        this.value = value;
+    }
+}
+
+function read(ready: Arc<Atomic<uint32>>): void {
+    const held = slot<Stamp>(process, () => new Stamp(41));
+    ready.value.store(held.value.value);
+    while (ready.value.load() === 42) {
+        if (held.value.value !== 42) {
+            throw new Error("lost process root");
+        }
+    }
+}
+
+export function main(): void {
+    const root = slot<Stamp>(process, () => new Stamp(42));
+    const ready = new Arc<Atomic<uint32>>(new Atomic<uint32>(0));
+    const other = ready.clone();
+    spawn(move(() => read(other)));
+    while (ready.value.load() === 0) {}
+    if (ready.value.load() !== root.value.value) {
+        throw new Error("detached process slot identity");
+    }
+}
+`;
+    const entry = await emitInstalled("process-slot", { "main.ts": source });
+    // The initializer determines the actual allocation width. An absent one produces undef.
+    const ir = await buildInstalled(entry, ["-O3", "--emit", "llvm"]);
+    const words = readFileSync(ir, "utf8").match(/^@tsonic\.platform\.process\.table\b.* = .*global .*$/gm);
+    assert.equal(words?.length, 1);
+    assert.match(words[0], /\[1 x i64\] zeroinitializer, align 8\b/);
+    const program = await buildInstalled(entry, memory);
+    assert.deepEqual(execute(program, [], memory), { code: 0, output: "", errors: "" });
+});
 
 builds("executor reservation on the caller and a worker", [], async options => {
     const source = `import { executor, Group, scope, slot, spawn } from "common:threads";
