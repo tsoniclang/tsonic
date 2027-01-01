@@ -175,6 +175,11 @@ closed member by adding the work of another. A closed witness supplies a no-op a
 that has no work for its argument. A branch or departure in a split reason names a site in the
 written body. A nonzero layout key is valid only for records and unions.
 
+Use the selected library declaration and its open signature to identify a native operation.
+The writer must establish that the same native link covers the arguments before sharing it.
+Keep the selected applications separate when their modes, effects, failure, suspension or
+execution domain differ. Preserve every closed signature for checking and diagnostics.
+
 There are five reasons for an additional method body.
 
 1. A compile-time choice selects different statements, including a collapsed union alternative.

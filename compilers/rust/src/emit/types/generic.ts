@@ -13,7 +13,7 @@ import type { Expression } from "../../tree/expression.js";
 import { Id } from "@base/identity/id";
 import { IdList } from "@base/identity/list";
 import type { PairIndex } from "@base/identity/pair-index";
-import type { InstanceId, InstanceKey } from "@core/storage/key";
+import type { ExternalId, InstanceId, InstanceKey } from "@core/storage/key";
 import { ExpressionRef, type Point } from "@core/bodies/structure";
 import { Error, is, type mut, type uint32 } from "@platform/core";
 import { sliceUnits } from "@platform/strings";
@@ -316,6 +316,31 @@ function parameterSlot(forms: Forms, scope: InstanceId | TypeId | null, shape: V
         }
     }
     throw new Error("Missing parameter of Rust contract");
+}
+
+export function bridgeType(tree: mut<Tree>, forms: Forms, id: ExternalId, position: uint32, storage: Type): Type {
+    const member = forms.program.external(id);
+    const owner = member.application.owner;
+    const pattern = member.pattern;
+    if (owner === null || pattern === null || forms.layout.families.source.external(id) === null) {
+        return storage;
+    }
+    const count = member.signature.inputs.count;
+    const offset: uint32 = member.signature.receiver ? 1 : 0;
+    if (position < offset || (position === count && !member.signature.receiver)) {
+        let applied = new Type(forms.layout.structs.path(owner), null, null, null);
+        applied.actuals = structParameters(tree, forms.program.types.argumentCount(owner));
+        return wrapped(tree, storage, applied);
+    }
+    const formal =
+        position === count
+            ? forms.program.types.resultType(pattern)
+            : forms.program.types.parameterType(pattern, position - offset);
+    const shape = forms.program.types.at(formal).shape;
+    if (!is<Variable>(shape)) {
+        throw new Error("Missing parameter of an open native class operation");
+    }
+    return wrapped(tree, storage, parameter(shape.position));
 }
 
 export function contractType(tree: mut<Tree>, forms: Forms, contract: TypeId, open: TypeId, closed: TypeId): Type {

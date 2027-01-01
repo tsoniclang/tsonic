@@ -375,6 +375,10 @@ export function publishExternal(
     rows.nativeArguments(headers.types(), key.declaration(), key.actuals);
     const opaque = opaquePositions(headers, key, declaringClass, contract);
     let overload = new Overload(declaringClass, bindings.overloadPosition(key.declaration()), deviceBody, move(opaque));
+    const declared = headers.at(key.declaration());
+    if (is<CallableHeader>(declared)) {
+        overload.pattern = declared.signature;
+    }
     const syntax = bindings.syntax();
     const site = bindings.definition(key.declaration());
     const count = headers.types().parameterCount(header.signature);

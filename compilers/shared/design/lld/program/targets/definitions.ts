@@ -23,6 +23,7 @@
  * Restrict binders to parameters published with the declaration. A type constructor's
  * private hole variables do not extend its arity. A change of representative rebinds
  * the reason's occurrence and phase to the chosen body.
+ * A writer may prove one external link at multiple applications. Require the same declaration, open signature, overload, origins, receiver and modes. A different failure, suspension or execution contract cannot share that operation. Keep each closed application for verification.
  */
 import { design } from "../../design.js";
 import type { Result, Storage, SelectedBody } from "./control/bodies.js";
@@ -32,8 +33,8 @@ import type { DeclarationId } from "../../names/declarations/declaration.js";
 import type { List } from "../../platform/list.js";
 import type { TypeId, TypeRow } from "../../types/rows/type-rows.js";
 import type { BindingRef, ExpressionRef, Point } from "../../core/bodies/structure.js";
-import type { InstanceId, InstanceKey, RequirementKey } from "../../core/storage/key.js";
-import type { borrow, origins, owned, ImplicitlyCopyable, uint32 } from "../../platform/core.js";
+import type { ExternalId, InstanceId, InstanceKey, RequirementKey } from "../../core/storage/key.js";
+import type { borrow, mut, origins, owned, ImplicitlyCopyable, uint32 } from "../../platform/core.js";
 import type { Program, StaticContract } from "../rows/program.js";
 import type { Written } from "./publication/written.js";
 import type { Selection } from "./publication/select.js";
@@ -87,11 +88,25 @@ export class TargetLimit implements ImplicitlyCopyable {
 
 export type Split = BranchChoice | UnrepresentableParameter | DomainChoice | ExitChoice | TargetLimit;
 
+/** [lld] Record the target proof for one application only after checking its shared operation contract against the proposed representative. */
+export class ExternalForms {
+    constructor() {
+        design();
+    }
+    offer(this: mut<ExternalForms>, program: Program, id: ExternalId, first: ExternalId): boolean {
+        design();
+    }
+    representative(id: ExternalId): ExternalId | null {
+        design();
+    }
+}
+
 class DefinitionScope {
     readonly program: borrow<Program, program>;
     readonly selected: borrow<Selection, selected>;
     readonly sources: Uint32Vector;
-    constructor(program: Program, selected: Selection) {
+    readonly links: ExternalForms | null;
+    constructor(program: Program, selected: Selection, links: owned<ExternalForms | null>) {
         design();
     }
 }
@@ -217,7 +232,7 @@ export class OperationSites {
 
 export class Definitions {
     readonly groups: Representatives;
-    constructor(program: Program, selected: Selection) {
+    constructor(program: Program, selected: Selection, links: owned<ExternalForms | null>) {
         design();
     }
     /** [lld]
@@ -226,6 +241,10 @@ export class Definitions {
      * type, an interface self or an open member identifies its own owner. Never
      * conflate class, method and interface parameters with equal spellings.
      */
+    /** [lld] The one attested link for this application, or null for a closed call. */
+    external(id: ExternalId): ExternalId | null {
+        design();
+    }
     formals(subject: InstanceId | TypeId | DeclarationId): List<Formal> {
         design();
     }

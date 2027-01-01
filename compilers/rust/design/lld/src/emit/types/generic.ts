@@ -1,3 +1,4 @@
+import type { ExternalId } from "@core/storage/key";
 import type { Id } from "@base/identity/id";
 import type { Cloned } from "../../tree/expression.js";
 import type { Expression } from "../../tree/expression.js";
@@ -26,6 +27,7 @@ import type { PairIndex } from "@base/identity/pair-index";
  * Use the closed field storage choice. Only layout reads descriptor spelling. Reject an unknown choice before emission.
  * A type argument contributes a release bound only if an owned end or a forwarded requirement demands it.
  * Bind untouched native storage on a shared receiver after the source parameters, avoiding method parameter collisions.
+ * Type an unchanged native owner with the bridge binders and each transported argument with its declared position. Recover the formals from the original callable signature. Keep the exact reference around the substituted type.
  */
 import { design } from "../../../design.js";
 import type { InstanceId } from "@core/storage/key";
@@ -102,6 +104,11 @@ export function cloneValue(page: Source, type: TypeId, value: Id<Expression>): C
 }
 
 /** [lld] Apply the method signature with the argument names of the open contract. Retain the passing mode of the selected witness. */
+/** [lld] Keep concrete storage for a closed bridge. Otherwise replace its contained class or parameter with the declared generic form. */
+export function bridgeType(tree: mut<Tree>, forms: Forms, id: ExternalId, position: uint32, storage: Type): Type {
+    design();
+}
+
 export function contractType(tree: mut<Tree>, forms: Forms, contract: TypeId, open: TypeId, closed: TypeId): Type {
     design();
 }

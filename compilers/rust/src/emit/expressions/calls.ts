@@ -615,7 +615,7 @@ function application(
     } else {
         const path = is<Id<ClosureKey>>(destination)
             ? page.layout.routines.closure(destination)
-            : concat("crate::", externalName(destination));
+            : concat("crate::", externalName(page.layout.families.source.external(destination) ?? destination));
         result = frame.expression(new Builtin(path, args, fails));
     }
     return result;

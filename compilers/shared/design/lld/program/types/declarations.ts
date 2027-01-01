@@ -1,6 +1,7 @@
 /** [lld]
  * Publish the written identifiers of the selected external declaration in signature order via Bindings.inputNode, skipping quoted parameters. Keep a missing identifier as null. The receiver is separate from these parameters.
  * Owns: Callable definitions, signatures and body annotations
+ * Preserve the callable header signature before substitution alongside the opaque positions of each demanded operation.
  * Excludes: Computing a type again
  */
 

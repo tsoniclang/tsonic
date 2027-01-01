@@ -1,5 +1,6 @@
 /** [lld]
  * Owns: `External`, `ModuleConstant`, `Entry`, `ExportedAlias`, `Module`, `Site`
+ * Carry the uninstantiated callable signature alongside its selected contract. The receiver, or the result for a constructor, comes from the declaring class.
  * Excludes: loading an implementation
  */
 
@@ -18,6 +19,7 @@ import type { ModuleId } from "../../source/project.js";
 import type { CallSignature, Definition } from "../../core/storage/signature.js";
 
 export class Overload {
+    pattern: TypeId | null;
     readonly declaringClass: DeclarationId | null;
     readonly position: uint32;
 
@@ -38,6 +40,7 @@ export class Overload {
 }
 
 export class External {
+    readonly pattern: TypeId | null;
     readonly origin: Origin;
     readonly module: ModuleId;
     readonly name: string;

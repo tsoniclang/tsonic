@@ -55,6 +55,7 @@ import { Convention, Effects, Routine } from "../../tree/routine.js";
 import { Assign, Declare, Return, type Statement } from "../../tree/statement.js";
 import type { Tree } from "../../tree/tree.js";
 import { type ArrowForm, Parameter, Type } from "../../tree/type.js";
+import { bridgeType, structParameters } from "../types/generic.js";
 import { Forms, contentType, lentType, nativeArgument, rustPath, wholeType } from "../types/typing.js";
 import { Side, children, convert } from "./conversion.js";
 
@@ -63,7 +64,7 @@ function nativeEffects(fails: boolean, isolated: boolean): Effects {
     return new Effects(fails, new Convention(false, false, false, isolated), null, true);
 }
 
-// One wrapper per demanded closed form. Callers retain the signature
+// Each wrapper represents one checked native operation. Callers retain the signature
 // verified by the shared compiler even when the Rust function is infallible.
 export function foreign(
     tree: mut<Tree>,
@@ -104,7 +105,8 @@ export function foreign(
         return internal("native result", site);
     }
     const lending = signatureLending(program, forms.layout, signature);
-    const result = boundResult ? lentType(tree, bare, lending, lending.result()) : bare;
+    const applied = bridgeType(tree, forms, id, signature.inputs.count, bare);
+    const result = boundResult ? lentType(tree, applied, lending, lending.result()) : applied;
 
     const close = link.close === null ? null : rustPath(tree, link.close);
     const resultForm = links.conversion(link, signature.inputs.count);
@@ -152,6 +154,10 @@ export function foreign(
     rows.append(tree.addStatement(new Return(call, fails, false), 0));
     const body = tree.block(rows);
     let routine = new Routine(externalName(id), inputs, result, body, nativeEffects(fails, premise !== null));
+    const owner = external.application.owner;
+    if (owner !== null && forms.layout.families.source.external(id) !== null) {
+        routine.parameters = structParameters(tree, program.types.argumentCount(owner));
+    }
     routine.scoped = scopedBridge(program, id);
     routine.hasExecutor = externalExecutor(program, forms.layout.selection, id);
     spellings(tree, first, null, 0, null);
@@ -353,7 +359,8 @@ function argumentsOf(
         if (bare === null) {
             return internal("native argument", site);
         }
-        let type = lentType(tree, bare, lending, lending.input(i));
+        const open = bridgeType(tree, forms, id, i, bare);
+        let type = lentType(tree, open, lending, lending.input(i));
         if (external.rules.input(i).retained) {
             const payload = optionalPayload(program, input.type) ?? input.type;
             type.permanent = program.types.kind(payload).same(kindCallable);

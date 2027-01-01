@@ -61,11 +61,43 @@ mod tests {
 
 use crate::Failure;
 
-/// Only for closed types whose release can throw. An error consumes the
-/// owner too, so a caller must continue with the remaining owners.
+/// A shared operation may end both plain and fallible values. An error
+/// consumes the owner too, so continue with the remaining owners.
+///
+/// A class with a release hook needs its own selected implementation.
+///
+/// ```compile_fail,E0277
+/// struct Resource;
+/// impl Resource { fn close(self) {} }
+/// tsonic_runtime::TryRelease::try_release(Resource).unwrap();
+/// ```
 pub trait TryRelease {
     fn try_release(self) -> Result<(), Failure>;
 }
+
+// The parameter owns the leaf until the call returns. Only these concrete
+// types can discharge either operation by native destruction.
+macro_rules! leaf {
+    ($($ty:ty),+ $(,)?) => {
+        $(
+            impl Release for $ty {
+                #[inline]
+                fn release(self) {}
+            }
+            impl TryRelease for $ty {
+                #[inline]
+                fn try_release(self) -> Result<(), Failure> { Ok(()) }
+            }
+        )+
+    };
+}
+
+leaf!(
+    (), bool, char, String,
+    i8, i16, i32, i64, i128, isize,
+    u8, u16, u32, u64, u128, usize,
+    crate::F16, crate::BF16, f32, f64,
+);
 
 pub fn remember(pending: &mut Result<(), Failure>, next: Result<(), Failure>) {
     if next.is_err() { *pending = next; }

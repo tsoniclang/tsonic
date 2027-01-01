@@ -39,7 +39,7 @@ import {
     unicodeModule,
 } from "../printer/modules/module.js";
 import type { Selection } from "@program/targets/publication/select";
-import { type Providers, resolveLinks } from "../selection/links.js";
+import { type Providers, resolveLinks, uniformLinks } from "../selection/links.js";
 import { type Selected, selectExports } from "../selection/exports.js";
 import { type OutputModule, OutputModules, rootNames } from "../selection/modules.js";
 import type { RustOptions } from "../selection/options.js";
@@ -108,7 +108,8 @@ export function emitSelected(program: Program, options: RustOptions, output: mut
     if (!validModulePrefix(options.modulePrefix)) {
         return refused(new Refusal("RUST_LINK", "Invalid private module prefix", null));
     }
-    const origins = new Definitions(program, selection);
+    const bridges = uniformLinks(program, providers, options.links, links, options.bounds);
+    const origins = new Definitions(program, selection, move(bridges));
     let ends = new EndPlan(program, selection);
     const families = new Families(program, ends, origins, structs.types, structs.exposed);
     let modules = new OutputModules(program, output, families, rootNames(aliases, structs, links), options);
@@ -132,7 +133,12 @@ export function emitSelected(program: Program, options: RustOptions, output: mut
     }
     notices(root, program, layout);
     for (let i: uint32 = 0; i < providers.externals.count(); i += 1) {
-        const reason = foreign(root, new Forms(program, layout), providers.externals.at(i), options, rowAt(links, i));
+        const id = providers.externals.at(i);
+        const representative = origins.external(id);
+        if (representative !== null && !representative.same(id)) {
+            continue;
+        }
+        const reason = foreign(root, new Forms(program, layout), id, options, rowAt(links, i));
         if (reason !== null) {
             return refused(reason);
         }

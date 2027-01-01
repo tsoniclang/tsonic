@@ -2,6 +2,7 @@
  * Owns: Native calls and callback selection.
  * Identify a failing native result conversion with the linked path and requested conversion.
  * Get the primary word of each synthetic role from shared.
+ * Share a native bridge only with the proof retained in Definitions. Abstract over its declaring type, preserving the link, safety acknowledgement, receiver, result loans and failure boundary.
  * Excludes: Reading verification instructions or deciding program behavior.
  */
 

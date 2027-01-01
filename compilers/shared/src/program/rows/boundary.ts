@@ -13,6 +13,7 @@ import type { CallSignature, Definition } from "../../core/storage/signature.js"
 
 // The selected operation and its optional implementation on the device.
 export class Overload {
+    pattern: TypeId | null;
     readonly declaringClass: DeclarationId | null;
     readonly position: uint32;
 
@@ -30,11 +31,13 @@ export class Overload {
         this.opaque = move(opaque);
         this.names = createList<string | null>();
         this.declaringClass = declaringClass;
+        this.pattern = null;
         this.position = position;
     }
 }
 
 export class External {
+    readonly pattern: TypeId | null;
     readonly origin: Origin;
     readonly module: ModuleId;
     readonly name: string;
@@ -55,6 +58,7 @@ export class External {
         signature: CallSignature,
         rules: owned<ExternalRules>,
     ) {
+        this.pattern = overload.pattern;
         this.origin = definition.origin;
         this.module = definition.module;
         this.name = definition.name;
