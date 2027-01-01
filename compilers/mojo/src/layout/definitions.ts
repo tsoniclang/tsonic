@@ -4,29 +4,21 @@ import { intrinsicCopyable, intrinsicImplicitlyCopyable, intrinsicMovable } from
 import type { Intrinsic } from "../tree/intrinsic.js";
 import { absence, onlyArm, shaped, tagged } from "./union.js";
 import { plainType } from "./shape.js";
-import {
-    kindBlock,
-    kindList,
-    kindNominal,
-    kindRecord,
-    kindStaticValue,
-    kindString,
-    kindUnsafeCell,
-    type Kind,
-} from "@types/domains/domains";
+import { kindRecord, kindStaticValue, kindString } from "@types/domains/domains";
 import { Id } from "@base/identity/id";
-import { IdList } from "@base/identity/list";
 import { PairIndex } from "@base/identity/pair-index";
 import { Uint32Vector, zeros } from "@base/identity/uint32-vector";
 import type { InstanceId, InstanceKey } from "@core/storage/key";
 import { type borrow, Error, is, move, type mut, type origins, type uint32 } from "@platform/core";
 import { rowAt, rowCount } from "@platform/list";
 import type { Program } from "@program/rows/program";
-import { Host, ConstructorBody } from "@program/targets/control/bodies";
+import { ConstructorBody, Host } from "@program/targets/control/bodies";
 import { Definitions, type Representatives } from "@program/targets/definitions";
 import type { SharedShape } from "@program/targets/families";
-import { ClassType, Variable, type TypeId, type TypeRow } from "@types/rows/type-rows";
-import { fieldRun, ownStruct } from "./class.js";
+import { ClassType, type TypeId, type TypeRow } from "@types/rows/type-rows";
+import { fieldRun } from "./class.js";
+import { Exposures, genericOwner } from "./exposure.js";
+import { genericClass, Generics, openField } from "./generic.js";
 import type { Layout } from "./layout.js";
 import { loanForm, loanPointer, loanValue, loanMaybe } from "./loan.js";
 
@@ -114,75 +106,6 @@ class Paths {
     }
 }
 
-// The forms that take the types inside them as parameters in Mojo as well.
-function open(kind: Kind): boolean {
-    return (
-        kind.same(kindList) ||
-        kind.same(kindNominal) ||
-        kind.same(kindRecord) ||
-        kind.same(kindBlock) ||
-        kind.same(kindUnsafeCell)
-    );
-}
-
-// A fixed position may coincide with an actual. Only retained open positions vary.
-function nativePath(
-    program: Program,
-    layout: Layout,
-    declared: TypeId | null,
-    type: TypeId,
-    source: Definitions | null,
-): boolean {
-    if (declared === null || !program.types.at(declared).open) {
-        return true;
-    }
-    const kind = program.types.kind(declared);
-    const shape = program.types.at(declared).shape;
-    if (is<Variable>(shape)) {
-        return true;
-    }
-    const arm = onlyArm(program, declared);
-    if (arm !== null) {
-        const actual = onlyArm(program, type);
-        return actual !== null && !layout.boxes.has(actual) && nativePath(program, layout, arm, actual, source);
-    }
-    if (source !== null && tagged(program, declared) && tagged(program, type)) {
-        const family = source.union(type);
-        if (family === null) {
-            return false;
-        }
-        for (let i: uint32 = 0; i < rowCount(family.parameters); i += 1) {
-            const formal = family.argument(declared, i);
-            const argument = family.argument(type, i);
-            if (formal === null || argument === null || !nativePath(program, layout, formal, argument, source)) {
-                return false;
-            }
-        }
-        return true;
-    }
-    if (!kind.same(program.types.kind(type)) || !open(kind)) {
-        return false;
-    }
-    if (kind.same(kindNominal)) {
-        const actual = program.types.at(type).shape;
-        if (!is<ClassType>(shape) || !is<ClassType>(actual) || !shape.declaration.same(actual.declaration)) {
-            return false;
-        }
-    }
-    const count = program.types.argumentCount(declared);
-    if (count !== program.types.argumentCount(type)) {
-        return false;
-    }
-    for (let i: uint32 = 0; i < count; i += 1) {
-        if (
-            !nativePath(program, layout, program.types.argument(declared, i), program.types.argument(type, i), source)
-        ) {
-            return false;
-        }
-    }
-    return true;
-}
-
 // Keep the binder of the selected open union. If its formal arguments cannot
 // all be recovered, only complete arms can be parameters for this family.
 function payloadBinders(program: Program, source: Definitions, sizes: Uint32Vector): Uint32Vector {
@@ -212,16 +135,6 @@ function payloadBinders(program: Program, source: Definitions, sizes: Uint32Vect
 
 function shapeOf(source: Definitions, type: TypeId): origins<SharedShape | null, source> {
     return source.union(type) ?? source.record(type);
-}
-
-// The type of a field as its declaration or the open record writes it.
-export function openField(program: Program, source: Definitions, type: TypeId, position: uint32): TypeId | null {
-    const field = program.field(program.at(fieldRun(program, type), position));
-    if (field.declared !== null) {
-        return field.declared;
-    }
-    const family = source.record(type);
-    return family === null ? null : program.types.argument(family.pattern, position);
 }
 
 class Payloads {
@@ -258,7 +171,7 @@ class Payloads {
         throw new Error("A common union or record needs a corresponding argument");
     }
 
-    key(layout: Layout, paths: mut<Paths>, type: TypeId, source: Definitions): uint32 {
+    key(layout: Layout, generics: Generics, paths: mut<Paths>, type: TypeId, source: Definitions): uint32 {
         const family = source.union(type);
         const program: borrow<Program> = this.program;
         if (
@@ -281,7 +194,7 @@ class Payloads {
             if (absence(program, arm)) {
                 continue;
             }
-            if (!this.byArm(source, type) && !nativePath(program, layout, member, arm, source)) {
+            if (!this.byArm(source, type) && !generics.written(program, layout, member, arm, source)) {
                 return 0;
             }
             key = paths.step(key, program.implicit(arm) ? 1 : 2);
@@ -303,7 +216,14 @@ class Payloads {
     }
 }
 
-function layoutKey(program: Program, layout: Layout, paths: mut<Paths>, type: TypeId, source: Definitions): uint32 {
+function layoutKey(
+    program: Program,
+    layout: Layout,
+    generics: Generics,
+    paths: mut<Paths>,
+    type: TypeId,
+    source: Definitions,
+): uint32 {
     const arm = onlyArm(program, type);
     if (arm !== null) {
         if (layout.boxes.has(arm)) {
@@ -314,66 +234,59 @@ function layoutKey(program: Program, layout: Layout, paths: mut<Paths>, type: Ty
         const optional = paths.step(0, text ? 1 : form.whole ? 2 : 3);
         return paths.argument(program, layout, optional, arm);
     }
-    if (
-        !ownStruct(program, type) ||
-        program.packed(type) !== null ||
-        layout.selected.facts.names.alias(type) !== null
-    ) {
+    const family = program.types.kind(type).same(kindRecord) ? source.record(type) : null;
+    if (family === null || program.packed(type) !== null || layout.selected.facts.names.alias(type) !== null) {
         return 0;
     }
     const fields = fieldRun(program, type);
     for (let i: uint32 = 0; i < fields.count; i += 1) {
         const field = program.field(program.at(fields, i));
         const declared = openField(program, source, type, i);
-        if (!nativePath(program, layout, declared, field.type, source)) {
+        if (!generics.written(program, layout, declared, field.type, source)) {
             return 0;
         }
     }
     let key = paths.step(0, layout.reads(type) ? 1 : 2);
     key = paths.step(key, layout.erasesChanges(type) ? 3 : layout.changes(type) ? 1 : 2);
-    const planned = layout.releasing.requiresPlan(type);
-    key = paths.step(
-        key,
-        !planned ? 1 : !layout.standaloneEnd(program, type) ? 2 : layout.releasing.throws(type) ? 3 : 4,
-    );
-    const family = source.record(type);
-    if (family === null && program.types.kind(type).same(kindRecord)) {
-        return 0;
-    }
-    const count = family === null ? program.types.argumentCount(type) : rowCount(family.parameters);
-    for (let i: uint32 = 0; i < count; i += 1) {
-        const actual = family === null ? program.types.argument(type, i) : family.argument(type, i);
-        if (actual === null) {
-            return 0;
-        }
-        key = paths.argument(program, layout, key, actual);
-        if (key === 0) {
+    key = paths.step(key, layout.releaseLooped(type) ? 1 : 2);
+    for (let i: uint32 = 0; i < rowCount(family.parameters); i += 1) {
+        const actual = family.argument(type, i);
+        if (actual === null || program.types.at(actual).open || program.types.kind(actual).same(kindStaticValue)) {
             return 0;
         }
     }
     return key;
 }
 
-function routineKey(program: Program, layout: Layout, paths: mut<Paths>, id: InstanceId, source: Definitions): uint32 {
+function routineKey(
+    program: Program,
+    layout: Layout,
+    generics: Generics,
+    exposures: Exposures,
+    paths: mut<Paths>,
+    id: InstanceId,
+    source: Definitions,
+): uint32 {
     const body = layout.selected.body(id.position, new Host());
     const owner = body.definition.owner;
     const count = rowCount(body.definition.actuals);
     if (owner === null && count === 0) {
         return 0;
     }
-    if (owner !== null && count !== 0) {
-        const receiver = body.signature.receiver;
-        if (is<ConstructorBody>(body.form) || (receiver !== null && body.binding(receiver).storage.partial)) {
-            return 0;
-        }
+    if (owner !== null && count !== 0 && is<ConstructorBody>(body.form)) {
+        return 0;
     }
-    if (!nativePath(program, layout, source.result(id), body.signature.result.type, null)) {
+    const generic = genericOwner(program, id.position);
+    if (generic !== null && exposures.refused(id)) {
+        return 0;
+    }
+    if (!generics.written(program, layout, source.result(id), body.signature.result.type, null)) {
         return 0;
     }
     for (let i: uint32 = 0; i < body.expressionCount(); i += 1) {
         const ref = body.expressionRef(i);
         const row = body.expression(ref);
-        if (row.reachable && !nativePath(program, layout, source.expression(id, ref), row.type, null)) {
+        if (row.reachable && !generics.written(program, layout, source.expression(id, ref), row.type, null)) {
             return 0;
         }
     }
@@ -385,10 +298,24 @@ function routineKey(program: Program, layout: Layout, paths: mut<Paths>, id: Ins
             return 0;
         }
     }
+    for (let i: uint32 = 0; generic !== null && i < program.types.argumentCount(generic); i += 1) {
+        if (!exposures.at(id, i)) {
+            continue;
+        }
+        const actual = program.types.argument(generic, i);
+        key = paths.argument(program, layout, key, actual);
+        if (key === 0) {
+            return 0;
+        }
+        key = paths.step(key, copying(program, layout, actual) ? 1 : 2);
+    }
+    if (generic === null || count !== 0 || !exposures.none(program, id, generic)) {
+        key = paths.step(key, body.signature.fails ? 1 : 2);
+    }
     for (let i: uint32 = 0; i < rowCount(body.bindings); i += 1) {
         const row = rowAt(body.bindings, i);
         const declared = row.declared;
-        if (!nativePath(program, layout, declared, row.type, null)) {
+        if (!generics.written(program, layout, declared, row.type, null)) {
             return 0;
         }
         if (declared === null || !program.types.at(declared).open || row.mode.owned()) {
@@ -415,76 +342,42 @@ function routineKey(program: Program, layout: Layout, paths: mut<Paths>, id: Ins
     return key;
 }
 
-// The arguments of a shared struct in the order of its parameters. Null if this family cannot name one of them.
-function structArguments(program: Program, source: Definitions, type: TypeId): IdList<TypeRow> {
-    let result = new IdList<TypeRow>();
-    const arm = onlyArm(program, type);
-    if (arm !== null) {
-        result.append(arm);
-        return move(result);
-    }
-    const family = tagged(program, type) ? null : source.record(type);
-    const count: uint32 =
-        family !== null
-            ? rowCount(family.parameters)
-            : program.types.kind(type).same(kindNominal)
-              ? program.types.argumentCount(type)
-              : 0;
-    for (let i: uint32 = 0; i < count; i += 1) {
-        const actual = family === null ? program.types.argument(type, i) : family.argument(type, i);
-        if (actual === null) {
-            return new IdList<TypeRow>();
-        }
-        result.append(actual);
-    }
-    return move(result);
-}
-
 function withBit(bits: uint32, set: boolean): uint32 {
     return set ? bits * 2 + 1 : bits * 2;
 }
 
-// One bit for each argument that has a copy. Only a member of a shared definition needs them.
-class CopyBits {
-    readonly types: Uint32Vector;
-    readonly routines: Uint32Vector;
-
-    constructor(program: Program, layout: Layout, source: Definitions, layouts: Uint32Vector, routines: Uint32Vector) {
-        let types = zeros(layouts.count());
-        for (let i: uint32 = 0; i < types.count(); i += 1) {
-            if (layouts.at(i) <= types.count()) {
-                continue;
-            }
-            const actuals = structArguments(program, source, new Id<TypeRow>(i));
-            let bits: uint32 = 0;
-            for (let j = actuals.count(); j > 0; j -= 1) {
-                bits = withBit(bits, copying(program, layout, actuals.at(j - 1)));
-            }
-            types.replace(i, bits);
-        }
-        let bodies = zeros(routines.count());
-        for (let i: uint32 = 0; i < bodies.count(); i += 1) {
-            if (routines.at(i) <= bodies.count()) {
-                continue;
-            }
-            const application = program.instance(new Id<InstanceKey>(i)).application;
-            const owner = application.owner;
-            let bits: uint32 = 0;
-            for (let j = application.actuals.count; j > 0; j -= 1) {
-                const actual = program.at(application.actuals, j - 1);
-                bits = withBit(bits, copying(program, layout, actual));
-            }
-            // The bits of the owner follow the ones of the routine.
-            const count = application.actuals.count;
-            const outer: uint32 = owner === null ? 0 : types.at(owner.position);
-            bodies.replace(i, (outer << count) | bits);
-        }
-        this.types = move(types);
-        this.routines = move(bodies);
-    }
+// What Mojo may do with a value of this type: 0 only move it, 1 also end it, 3 also copy it without a word.
+function powers(program: Program, layout: Layout, type: TypeId): uint32 {
+    return layout.releasing.requiresPlan(type) ? 0 : plainType(program, type) ? 3 : 1;
 }
 
-// The member with the fewest copies comes first and supplies the bounds of the definition.
+// One bit for each argument of a routine that has a copy, and the powers of each argument of its class. The
+// first member of a group has the fewest bits: its bounds hold for all, and its body has every end that one of them has.
+function routineBits(program: Program, layout: Layout, routines: Uint32Vector): Uint32Vector {
+    let bodies = zeros(routines.count());
+    for (let i: uint32 = 0; i < bodies.count(); i += 1) {
+        if (routines.at(i) !== 0 && routines.at(i) <= bodies.count()) {
+            continue;
+        }
+        const application = program.instance(new Id<InstanceKey>(i)).application;
+        const owner = genericOwner(program, i);
+        let bits: uint32 = 0;
+        for (let j = application.actuals.count; j > 0; j -= 1) {
+            bits = withBit(bits, copying(program, layout, program.at(application.actuals, j - 1)));
+        }
+        for (let j: uint32 = 0; owner !== null && j < program.types.argumentCount(owner); j += 1) {
+            const argument = program.types.argument(owner, j);
+            const held: uint32 = program.types.kind(argument).same(kindStaticValue)
+                ? 3
+                : powers(program, layout, argument);
+            bits = bits * 4 + held;
+        }
+        bodies.replace(i, bits);
+    }
+    return move(bodies);
+}
+
+// The member with the fewest bits comes first.
 function ranks(bits: Uint32Vector): Uint32Vector {
     let result = zeros(bits.count());
     for (let i: uint32 = 0; i < bits.count(); i += 1) {
@@ -497,7 +390,7 @@ function ranks(bits: Uint32Vector): Uint32Vector {
     return move(result);
 }
 
-// The bounds of the first member must hold for every other member. A family without such a member is split by its copies.
+// A family whose first member does not serve every other one is split by its bits.
 function separateCopies(paths: mut<Paths>, bits: Uint32Vector, firsts: Uint32Vector, keys: mut<Uint32Vector>): boolean {
     const count = keys.count();
     let split = new PairIndex();
@@ -517,65 +410,12 @@ function separateCopies(paths: mut<Paths>, bits: Uint32Vector, firsts: Uint32Vec
     return split.count() !== 0;
 }
 
-function firstTypes(groups: Representatives, count: uint32): Uint32Vector {
-    let result = zeros(count);
-    for (let i: uint32 = 0; i < count; i += 1) {
-        result.replace(i, groups.layout(new Id<TypeRow>(i)).position);
-    }
-    return move(result);
-}
-
 function firstRoutines(groups: Representatives, count: uint32): Uint32Vector {
     let result = zeros(count);
     for (let i: uint32 = 0; i < count; i += 1) {
         result.replace(i, groups.routine(new Id<InstanceKey>(i)).position);
     }
     return move(result);
-}
-
-// An initializer or a partial move is part of the struct itself, so members with a different one need their own struct.
-// One difference per pass and type keeps the order of the keys the same for every member.
-function separateMembers(
-    paths: mut<Paths>,
-    program: Program,
-    layout: Layout,
-    groups: Representatives,
-    keys: mut<Uint32Vector>,
-): boolean {
-    const count = keys.count();
-    const shapes = layoutCounts(groups, count);
-    const calls = routineCounts(groups, program.instances());
-    // By type: one more than the first routine in which it differs, or zero.
-    let differs = zeros(count);
-    for (let i: uint32 = 0; i < program.instances(); i += 1) {
-        if (!layout.demand.body(i)) {
-            continue;
-        }
-        const owner = program.instance(new Id<InstanceKey>(i)).application.owner;
-        if (owner === null) {
-            continue;
-        }
-        const size = shapes.at(groups.layout(owner).position);
-        const first = groups.routine(new Id<InstanceKey>(i)).position;
-        const known = differs.at(owner.position);
-        if (size < 2 || calls.at(first) === size || (known !== 0 && known <= first + 1)) {
-            continue;
-        }
-        const body = layout.selected.body(i, new Host());
-        const receiver = body.signature.receiver;
-        if (is<ConstructorBody>(body.form) || (receiver !== null && body.binding(receiver).storage.partial)) {
-            differs.replace(owner.position, first + 1);
-        }
-    }
-    let changed = false;
-    for (let i: uint32 = 0; i < count; i += 1) {
-        const key = keys.at(i);
-        if (differs.at(i) !== 0 && key > count) {
-            keys.replace(i, count + paths.step(key - count, differs.at(i)));
-            changed = true;
-        }
-    }
-    return changed;
 }
 
 // A partially shared family can still call a specialization fixed in one position.
@@ -588,6 +428,9 @@ function varyingLayouts(program: Program, groups: Representatives, source: Defin
             continue;
         }
         if (onlyArm(program, id) !== null) {
+            continue;
+        }
+        if (genericClass(program, id)) {
             continue;
         }
         if (shaped(program, id)) {
@@ -662,6 +505,16 @@ export class Families {
     private readonly calls: Uint32Vector;
     // The next application of the same routine, plus one. The representative comes first.
     private readonly following: Uint32Vector;
+    readonly generics: Generics;
+    // By instance: one if its body stands in the one struct of its class.
+    private readonly members: Uint32Vector;
+    // By representative type: one if an application of it has a planned end.
+    private readonly planned: Uint32Vector;
+    private readonly exposures: Exposures;
+    // By declaration: where its rows in `floors` start. One row for each argument, then one for each extra parameter: the
+    // powers that the arguments of all applications have.
+    private readonly starts: Uint32Vector;
+    private readonly floors: Uint32Vector;
 
     constructor(
         program: Program,
@@ -676,19 +529,21 @@ export class Families {
         const shapes = layoutCounts(source.groups, types);
         const calls = routineCounts(source.groups, bodies);
         const payloads = new Payloads(program, source, shapes);
+        const generics = new Generics(program, layout, source);
+        const exposures = new Exposures(program, layout, generics, source);
         let layouts = zeros(types);
         let routines = zeros(bodies);
         let paths = new Paths();
         for (let i: uint32 = 0; i < types; i += 1) {
             const type = new Id<TypeRow>(i);
-            if (shapes.at(source.groups.layout(type).position) < 2) {
+            if (shapes.at(source.groups.layout(type).position) < 2 || genericClass(program, type)) {
                 continue;
             }
             let key: uint32 = 0;
             if (defined.at(i) !== 0 && visible.at(i) === 0) {
                 key = tagged(program, type)
-                    ? payloads.key(layout, paths, type, source)
-                    : layoutKey(program, layout, paths, type, source);
+                    ? payloads.key(layout, generics, paths, type, source)
+                    : layoutKey(program, layout, generics, paths, type, source);
             }
             layouts.replace(i, key === 0 ? i + 1 : types + key);
         }
@@ -699,28 +554,98 @@ export class Families {
             }
             let key: uint32 = 0;
             if (!layout.demand.entry(id) && available(program, layout, source, id, witnesses)) {
-                key = routineKey(program, layout, paths, id, source);
+                key = routineKey(program, layout, generics, exposures, paths, id, source);
             }
             routines.replace(i, key === 0 ? i + 1 : bodies + key);
         }
-        const copies = new CopyBits(program, layout, source, layouts, routines);
-        const typeRanks = ranks(copies.types);
-        const routineRanks = ranks(copies.routines);
-        let groups = source.refine(layouts, routines, typeRanks, routineRanks);
+        const bits = routineBits(program, layout, routines);
+        const first = zeros(types);
+        const ranking = ranks(bits);
+        let groups = source.refine(layouts, routines, first, ranking);
         let positions = varyingRoutines(program, groups);
         let contracts = new Contracts(program, layout, source, groups, positions);
         while (
-            separateMembers(paths, program, layout, groups, layouts) ||
             contracts.refine(groups, routines) ||
-            separateCopies(paths, copies.types, firstTypes(groups, types), layouts) ||
-            separateCopies(paths, copies.routines, firstRoutines(groups, bodies), routines)
+            separateCopies(paths, bits, firstRoutines(groups, bodies), routines)
         ) {
-            groups = source.refine(layouts, routines, typeRanks, routineRanks);
+            groups = source.refine(layouts, routines, first, ranking);
             positions = varyingRoutines(program, groups);
             contracts = new Contracts(program, layout, source, groups, positions);
         }
         this.shapes = layoutCounts(groups, types);
-        this.calls = routineCounts(groups, bodies);
+        const sizes = routineCounts(groups, bodies);
+        let starts = zeros(types);
+        let floors = new Uint32Vector(0xffff_ffff);
+        for (let i: uint32 = 0; i < types; i += 1) {
+            const type = new Id<TypeRow>(i);
+            if (defined.at(i) === 0 || !genericClass(program, type)) {
+                continue;
+            }
+            const count = program.types.argumentCount(type);
+            const extras = generics.extraCount(program, type);
+            const owner = program.types.nominalOwner(type).position;
+            if (starts.at(owner) === 0) {
+                starts.replace(owner, floors.count() + 1);
+                for (let j: uint32 = 0; j < count + extras; j += 1) {
+                    floors.append(3);
+                }
+            }
+            const start = starts.at(owner) - 1;
+            for (let j: uint32 = 0; j < count; j += 1) {
+                const argument = program.types.argument(type, j);
+                if (!program.types.kind(argument).same(kindStaticValue)) {
+                    const held = floors.at(start + j) & powers(program, layout, argument);
+                    floors.replace(start + j, held);
+                }
+            }
+            for (let j: uint32 = 0; j < extras; j += 1) {
+                const field = program.field(program.at(fieldRun(program, type), generics.extraField(program, type, j)));
+                const at = start + count + j;
+                const held: uint32 = field.content.owned() ? powers(program, layout, field.type) : 3;
+                const both = floors.at(at) & held;
+                floors.replace(at, both);
+            }
+        }
+        let inside = zeros(bodies);
+        for (let i: uint32 = 0; i < bodies; i += 1) {
+            const id = new Id<InstanceKey>(i);
+            const owner = genericOwner(program, i);
+            const whole = sizes.at(groups.routine(id).position) === calls.at(source.groups.routine(id).position);
+            if (
+                owner === null ||
+                !whole ||
+                !layout.demand.body(i) ||
+                program.instance(id).application.actuals.count !== 0 ||
+                !exposures.none(program, id, owner)
+            ) {
+                continue;
+            }
+            // The body stands for the weakest arguments, so that it has the bounds of the struct.
+            const first = program.instance(groups.routine(id)).application.owner;
+            const start = starts.at(program.types.nominalOwner(owner).position);
+            let same = first !== null && start !== 0;
+            for (let j: uint32 = 0; first !== null && same && j < program.types.argumentCount(first); j += 1) {
+                const argument = program.types.argument(first, j);
+                same =
+                    program.types.kind(argument).same(kindStaticValue) ||
+                    powers(program, layout, argument) === floors.at(start - 1 + j);
+            }
+            inside.replace(i, same ? 1 : 0);
+        }
+        let planned = zeros(types);
+        for (let i: uint32 = 0; i < types; i += 1) {
+            const type = new Id<TypeRow>(i);
+            if (defined.at(i) !== 0 && layout.releasing.requiresPlan(type)) {
+                planned.replace(groups.layout(type).position, 1);
+            }
+        }
+        this.planned = move(planned);
+        this.starts = move(starts);
+        this.floors = move(floors);
+        this.exposures = move(exposures);
+        this.members = move(inside);
+        this.generics = move(generics);
+        this.calls = move(sizes);
         this.layoutsOpen = varyingLayouts(program, groups, source, payloads);
         this.payloads = move(payloads);
         this.routinesOpen = move(positions);
@@ -799,7 +724,13 @@ export class Families {
             }
             return index;
         }
-        return owner === null ? null : rank(this.layoutsOpen, this.groups.layout(owner).position, position);
+        if (owner === null) {
+            return null;
+        }
+        const program: borrow<Program> = this.payloads.program;
+        return genericClass(program, owner)
+            ? this.generics.index(program, owner, position)
+            : rank(this.layoutsOpen, this.groups.layout(owner).position, position);
     }
     arm(union: TypeId, member: TypeId): TypeId {
         const first = this.groups.layout(union);
@@ -819,36 +750,95 @@ export class Families {
         return absence(program, member) ? 0 : this.arm(union, member).position + 1;
     }
 
-    // The struct has no copy itself, but some of its applications have one. Gives the native parameters that decide it.
-    copied(program: Program, layout: Layout, type: TypeId): Uint32Vector {
+    // The parameters of the struct that its objects own. They decide whether it has a copy, and whether Mojo can end it.
+    held(program: Program, type: TypeId): Uint32Vector {
         let result = new Uint32Vector(program.types.count());
-        const first = this.groups.layout(type);
-        if (layout.copyable(program, first) || !this.applied(type)) {
+        if (!this.applied(type)) {
             return move(result);
         }
-        const held = structArguments(program, this.source, first);
-        for (let j: uint32 = 0; j < held.count(); j += 1) {
-            const position = this.variable(type, null, j);
-            let decides = position !== null && !layout.copyable(program, held.at(j));
-            let copies = false;
-            for (let i: uint32 = 0; decides && i < program.types.count(); i += 1) {
-                const id = new Id<TypeRow>(i);
-                if (this.groups.layout(id).same(first) && layout.copyable(program, id)) {
-                    copies = true;
-                    decides = layout.copyable(program, structArguments(program, this.source, id).at(j));
+        if (!genericClass(program, type)) {
+            const count: uint32 = shaped(program, type) ? this.shapeCount(type) : 0;
+            for (let i: uint32 = 0; i < count; i += 1) {
+                const position = this.variable(type, null, i);
+                if (position !== null) {
+                    result.append(position);
                 }
             }
-            if (decides && copies && position !== null) {
+            return move(result);
+        }
+        for (let i: uint32 = 0; i < program.types.argumentCount(type); i += 1) {
+            const position = this.variable(type, null, i);
+            if (position !== null && this.generics.holds(program, type, i)) {
                 result.append(position);
             }
+        }
+        const first = this.generics.count(program, type);
+        for (let i: uint32 = 0; i < this.generics.extraCount(program, type); i += 1) {
+            result.append(first + i);
         }
         return move(result);
     }
 
-    member(id: InstanceId, owner: TypeId): boolean {
-        const size = this.shapes.at(this.groups.layout(owner).position);
-        return size === 1 || this.calls.at(this.groups.routine(id).position) === size;
+    copyable(program: Program, layout: Layout, type: TypeId): boolean {
+        if (genericClass(program, type)) {
+            return this.generics.copyable(program, type);
+        }
+        if (layout.copyable(program, type)) {
+            return true;
+        }
+        const first = this.groups.layout(type);
+        for (let i: uint32 = 0; this.applied(type) && i < program.types.count(); i += 1) {
+            const id = new Id<TypeRow>(i);
+            if (this.groups.layout(id).same(first) && layout.copyable(program, id)) {
+                return true;
+            }
+        }
+        return false;
     }
+
+    // Whether an application of the struct has an end that the program plans.
+    ends(type: TypeId): boolean {
+        return this.planned.at(this.groups.layout(type).position) !== 0;
+    }
+
+    // Whether the body stands in the one struct of its class, with the parameters of that struct.
+    member(id: InstanceId): boolean {
+        return this.members.at(id.position) !== 0;
+    }
+
+    // What Mojo may do with a value of this parameter of the struct: 0 only move it, 1 also end it, 3 also copy it.
+    floor(program: Program, layout: Layout, type: TypeId, position: uint32): uint32 {
+        if (genericClass(program, type)) {
+            const start = this.starts.at(program.types.nominalOwner(type).position);
+            return start === 0 ? 0 : this.floors.at(start - 1 + position);
+        }
+        const first = this.groups.layout(type);
+        let held: uint32 = 3;
+        for (let i: uint32 = 0; i < program.types.count(); i += 1) {
+            const id = new Id<TypeRow>(i);
+            if (this.groups.layout(id).same(first)) {
+                held = held & powers(program, layout, this.shapeArgument(first, id, position));
+            }
+        }
+        return held;
+    }
+
+    extraFloor(program: Program, layout: Layout, type: TypeId, number: uint32): uint32 {
+        return this.floor(program, layout, type, program.types.argumentCount(type) + number);
+    }
+
+    // The same for a parameter of its class in a function beside the struct.
+    power(program: Program, layout: Layout, id: InstanceId, position: uint32): uint32 {
+        const first = this.groups.routine(id);
+        const owner = program.instance(first).application.owner;
+        return owner === null ? 0 : powers(program, layout, program.types.argument(owner, position));
+    }
+
+    // Whether the body depends on the native form of this argument of its class.
+    exposed(program: Program, id: InstanceId, position: uint32): boolean {
+        return genericOwner(program, id.position) === null || this.exposures.at(this.groups.routine(id), position);
+    }
+
     constraint(program: Program, layout: Layout, type: TypeId): Intrinsic {
         return plainType(program, type)
             ? intrinsicImplicitlyCopyable
@@ -861,6 +851,10 @@ export class Families {
         return this.calls.at(this.groups.routine(id).position) > 1;
     }
     applied(type: TypeId): boolean {
+        const program: borrow<Program> = this.payloads.program;
+        if (genericClass(program, type)) {
+            return this.generics.count(program, type) + this.generics.extraCount(program, type) !== 0;
+        }
         return this.shapes.at(this.groups.layout(type).position) > 1;
     }
 }

@@ -1,4 +1,5 @@
-import { Representatives } from "@program/targets/definitions";
+import type { Representatives } from "@program/targets/definitions";
+import type { Families } from "../layout/definitions.js";
 import { Cleanup } from "@core/storage/layout";
 import { AggregateConstant } from "@core/storage/constant";
 import { appendRow, createList, type List, rowAt, rowCount } from "@platform/list";
@@ -58,21 +59,58 @@ export class Constructors {
         }
     }
 
-    // All members of a shared definition have its constructors, also the one that takes every field.
-    share(this: mut<Constructors>, groups: Representatives, records: RecordUses): void {
+    // One struct has the constructors of all its applications, and the one that takes every field. Applications with the same
+    // body have one constructor.
+    share(this: mut<Constructors>, families: Families, records: RecordUses): void {
         const count = this.counts.count();
+        const groups: borrow<Representatives> = families.groups;
         let built = zeros(count);
         for (let i: uint32 = 0; i < count; i += 1) {
             if (records.builds(new Id<TypeRow>(i))) {
                 built.replace(groups.layout(new Id<TypeRow>(i)).position, 1);
             }
         }
+        let counts = zeros(count);
+        for (let i: uint32 = 0; i < count; i += 1) {
+            this.heads.replace(i, 0);
+        }
+        for (let i: uint32 = 0; i < this.types.count(); i += 1) {
+            const type = this.types.at(i);
+            if (type === 0 || !this.alone(families, i)) {
+                continue;
+            }
+            const first = groups.layout(new Id<TypeRow>(type - 1)).position;
+            const number = counts.at(first);
+            this.numbers.replace(i, number);
+            counts.replace(first, number + 1);
+        }
+        for (let i = this.types.count(); i > 0; i -= 1) {
+            const type = this.types.at(i - 1);
+            if (type === 0) {
+                continue;
+            }
+            if (!this.alone(families, i - 1)) {
+                const number = this.numbers.at(groups.routine(new Id<InstanceKey>(i - 1)).position);
+                this.numbers.replace(i - 1, number);
+                continue;
+            }
+            const first = groups.layout(new Id<TypeRow>(type - 1)).position;
+            const next = this.heads.at(first);
+            this.rest.replace(i - 1, next);
+            this.heads.replace(first, i);
+        }
         let shared = zeros(count);
         for (let i: uint32 = 0; i < count; i += 1) {
             const first = groups.layout(new Id<TypeRow>(i)).position;
-            shared.replace(i, built.at(first) === 0 ? 0 : this.counts.at(first));
+            shared.replace(i, built.at(first) === 0 ? 0 : counts.at(first));
         }
         this.counts = move(shared);
+    }
+
+    // Whether this body stands in the struct: the first one of a shared constructor, or one for its own application.
+    private alone(families: Families, body: uint32): boolean {
+        const id = new Id<InstanceKey>(body);
+        return !families.member(id) || families.groups.routine(id).same(id);
     }
 
     // The type of the object that the function makes, or null if it is no constructor.

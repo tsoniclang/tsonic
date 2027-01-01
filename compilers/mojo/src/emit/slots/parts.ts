@@ -41,7 +41,7 @@ export function bindParts(
     let results = new IdList<Binding>();
     for (let i: uint32 = 0; i < bindings.count(); i += 1) {
         const field = fieldAt(frame.link.program, type, i);
-        if (separate && separatePart(frame.link, field)) {
+        if (separate && separatePart(frame.link, type, i)) {
             const binding = frame.link.localName(field.name);
             const form = contentType(frame.link, field.type, field.content);
             const optional = frame.link.typeOf1(intrinsicOptional, form);

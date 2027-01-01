@@ -112,7 +112,7 @@ function releasing(link: mut<Link>, id: ClosureId): Method {
             const fails = link.layout.releasing.throws(fieldType);
             endings.add(link, guard, fails);
         } else {
-            endField(link, endings, name, fieldType, loop);
+            endField(link, endings, name, null, fieldType, loop);
         }
     }
     const statements = endings.finish(link);

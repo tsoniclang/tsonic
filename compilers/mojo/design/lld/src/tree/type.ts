@@ -87,8 +87,10 @@ export class Outcome implements ImplicitlyCopyable {
 export class TypeParameter implements ImplicitlyCopyable {
     readonly binding: Id<Binding>;
     readonly constraint: Id<Type>;
+    /** [lld] The argument where a use names none, such as `Never` in `release[E: Raised = Never]`. */
+    readonly usual: Id<Type> | null;
 
-    constructor(binding: Id<Binding>, constraint: Id<Type>) {
+    constructor(binding: Id<Binding>, constraint: Id<Type>, usual: Id<Type> | null) {
         design();
     }
 }

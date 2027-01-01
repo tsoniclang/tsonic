@@ -3,8 +3,7 @@
 from std.builtin.rebind import downcast
 from std.os import abort
 
-from .fault import Failure
-from .place import forget
+from .place import forget, takefrom
 
 comptime Raised = Movable & Deinitable
 
@@ -12,20 +11,8 @@ comptime Raised = Movable & Deinitable
 trait Planned(Movable):
     """A type whose end has a moment in the program. `E` is `Never` where no part of it can fail."""
 
-    @staticmethod
-    def works() -> Bool:
+    def release[E: Raised = Never](deinit self) raises E:
         ...
-
-    def release[E: Raised](deinit self) raises E:
-        ...
-
-
-def endworks[T: AnyType]() -> Bool:
-    """Whether the end of a value has work in the program."""
-    comptime if conforms_to(T, Planned):
-        return downcast[T, Planned].works()
-    else:
-        return False
 
 
 @always_inline
@@ -39,10 +26,11 @@ def raised[Source: Raised, //, E: Raised](var error: Source) -> E:
 
 @always_inline
 def end[T: Movable, //, E: Raised = Never](var value: T) raises E:
-    comptime if conforms_to(T, Planned):
-        value^.release[E]()
-    else:
+    """The end of any value. Mojo ends a `Deinitable` one by itself."""
+    comptime if conforms_to(T, Deinitable):
         _ = rebind_var[downcast[T, Movable & Deinitable]](value^)
+    else:
+        rebind_var[downcast[T, Planned]](value^).release[E]()
 
 
 @always_inline
@@ -55,7 +43,9 @@ def endmaybe[T: Movable, //, E: Raised = Never](var value: Optional[T]) raises E
 
 # If one of several ends fails, the others still run, and the last error goes on.
 def endlist[T: Movable, //, E: Raised = Never](var values: List[T]) raises E:
-    comptime if endworks[T]():
+    comptime if conforms_to(T, Deinitable):
+        _ = rebind_var[List[downcast[T, Movable & Deinitable]]](values^)
+    else:
         var pending: Optional[E] = None
         while len(values) > 0:
             var last = values.pop()
@@ -66,18 +56,27 @@ def endlist[T: Movable, //, E: Raised = Never](var values: List[T]) raises E:
         values^.deinit_with(forget[T])
         if pending:
             raise pending.take()
+
+
+def endarray[T: Movable, count: Int, //, E: Raised = Never](var values: Array[T, count]) raises E:
+    comptime if conforms_to(T, Deinitable):
+        _ = rebind_var[Array[downcast[T, Movable & Deinitable], count]](values^)
     else:
-        _ = rebind_var[List[downcast[T, Movable & Deinitable]]](values^)
+        var pending: Optional[E] = None
+        for j in range(count):
+            try:
+                end[E](takefrom(values[count - 1 - j]))
+            except error:
+                pending = error^
+        forget(values^)
+        if pending:
+            raise pending.take()
 
 
 # An extension of the standard library knows its element only as AnyType.
 __extension Optional(Planned):
-    @staticmethod
-    def works() -> Bool:
-        return endworks[Self.T]()
-
     @always_inline
-    def release[E: Raised](deinit self) raises E:
+    def release[E: Raised = Never](deinit self) raises E:
         comptime if conforms_to(Self.T, Movable):
             endmaybe[E](self^)
         else:
@@ -85,14 +84,19 @@ __extension Optional(Planned):
 
 
 __extension List(Planned):
-    @staticmethod
-    def works() -> Bool:
-        return endworks[Self.T]()
-
     @always_inline
-    def release[E: Raised](deinit self) raises E:
+    def release[E: Raised = Never](deinit self) raises E:
         comptime if conforms_to(Self.T, Movable):
             endlist[E](self^)
+        else:
+            abort("a defect of the compiler: an element that cannot move")
+
+
+__extension Array(Planned):
+    @always_inline
+    def release[E: Raised = Never](deinit self) raises E:
+        comptime if conforms_to(Self.T, Movable):
+            endarray[E](self^)
         else:
             abort("a defect of the compiler: an element that cannot move")
 

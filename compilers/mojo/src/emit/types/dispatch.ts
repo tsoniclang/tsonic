@@ -37,7 +37,7 @@ import {
 import type { ExpressionId } from "../frame/expression.js";
 import { heldRead, holding, rebound } from "../frame/held.js";
 import type { Link } from "../frame/link.js";
-import { ending, structForm } from "../releases/ending.js";
+import { closeEnd, ending, openEnd, passed, planned, structForm } from "../releases/ending.js";
 import { movedOut } from "../slots/moved.js";
 import { holdsExecutor, nativeCode, nativeEnd, nativeReceiver, nativeRecord } from "./callbacks.js";
 import {
@@ -45,6 +45,7 @@ import {
     endObject,
     endsLooped,
     endsPlanned,
+    endsThrowing,
     environmentType,
     objectName,
     keepsAddress,
@@ -303,7 +304,7 @@ class Dispatch {
 
     // The function, with what follows if no branch was taken.
     finish(this: mut<Dispatch>, name: string, self: Convention, result: Id<Type> | null, throws: boolean): Method {
-        const error = throws ? this.link.runtimeType(runtimeFailure) : null;
+        const error = throws ? (this.link.raises ?? this.link.runtimeType(runtimeFailure)) : null;
         const parameters = this.link.tree.parameters.run(this.parameters);
         const body = this.link.tree.block(this.statements);
         return new Method(name, self, null, new Routine(parameters, new Outcome(result, error), body, false, null));
@@ -610,6 +611,7 @@ function endOf(dispatch: mut<Dispatch>, target: ClosureId | InstanceId | Deliver
 // def release(deinit self): the end of what the value owns.
 function releasing(link: mut<Link>, type: TypeId): Method {
     const throws = link.layout.releasing.throws(type);
+    const named = planned(link, type) ? openEnd(link) : null;
     const rows = link.names.callables.of(type);
     let dispatch = new Dispatch(link);
     if (dispatch.link.layout.releaseLooped(type)) {
@@ -623,15 +625,30 @@ function releasing(link: mut<Link>, type: TypeId): Method {
         }
         let inside = new IdList<Statement>();
         inside.append(dispatch.link.tree.addStatement(statement));
+        const target = row.target;
+        if (named !== null && is<Id<ClosureKey>>(target) && endsThrowing(dispatch.link, target)) {
+            const end = passed(dispatch.link, inside);
+            inside = new IdList<Statement>();
+            inside.append(dispatch.link.tree.addStatement(end));
+        }
         dispatch.branch(row.number, true, inside);
     }
     if (dispatch.link.layout.outside.gives(type)) {
         let inside = new IdList<Statement>();
         const object = dispatch.part(objectName);
         nativeEnd(dispatch.link, type, object, dispatch.loop, inside);
+        if (named !== null && throws) {
+            const end = passed(dispatch.link, inside);
+            inside = new IdList<Statement>();
+            inside.append(dispatch.link.tree.addStatement(end));
+        }
         dispatch.branch(nativeCode, true, inside);
     }
-    return dispatch.finish(releaseName, conventionEnd, null, throws);
+    if (named === null) {
+        return dispatch.finish(releaseName, conventionEnd, null, throws);
+    }
+    const routine = dispatch.finish(releaseName, conventionEnd, null, true).routine;
+    return closeEnd(dispatch.link, named, routine);
 }
 
 // A synchronous wrapper supplies the executor loan only to its closed call.

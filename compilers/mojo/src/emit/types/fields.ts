@@ -65,7 +65,8 @@ import {
     scheduledBox,
     takeName,
 } from "../values/fields.js";
-import { ending, structForm } from "../releases/ending.js";
+import { releaseName } from "../../layout/view.js";
+import { closeEnd, ending, openEnd, planned, structForm } from "../releases/ending.js";
 import {
     changesLoans,
     loanType,
@@ -139,6 +140,7 @@ function takeField(link: mut<Link>, type: TypeId, arm: TypeId): Method {
 }
 
 function releaseFields(link: mut<Link>, type: TypeId): Method {
+    const named = planned(link, type) ? openEnd(link) : null;
     let inputs = new IdList<Parameter>();
     const loop = link.layout.releaseLooped(type) ? loopParameter(link, inputs) : null;
     const self = link.tree.addExpression(receiver);
@@ -162,11 +164,11 @@ function releaseFields(link: mut<Link>, type: TypeId): Method {
     const reason = text(link.tree, "Invalid tag at the end of a union");
     const failure = damaged(link, reason);
     body.append(link.tree.addStatement(new Evaluate(failure, true)));
-    const error = link.layout.releasing.throws(type) ? link.runtimeType(runtimeFailure) : null;
+    const error = link.raises ?? (link.layout.releasing.throws(type) ? link.runtimeType(runtimeFailure) : null);
     const parameters = link.tree.parameters.run(inputs);
     const block = link.tree.block(body);
     const routine = new Routine(parameters, new Outcome(null, error), block, false, null);
-    return new Method("release", conventionEnd, null, routine);
+    return named === null ? new Method(releaseName, conventionEnd, null, routine) : closeEnd(link, named, routine);
 }
 
 // def leave(deinit self): the plan has ended every arm that needs an end.

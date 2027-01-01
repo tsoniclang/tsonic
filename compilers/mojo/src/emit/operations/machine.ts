@@ -1,9 +1,11 @@
+import type { TypeId } from "@types/rows/type-rows";
 import { Call } from "@core/bodies/expressions";
 import { Use } from "@program/targets/control/events";
 import { Id } from "@base/identity/id";
 import { InstanceKey } from "@core/storage/key";
 import { ExpressionRef } from "@core/bodies/structure";
 import { declaredType } from "../types/typing.js";
+import { openRelease, opens } from "../releases/ending.js";
 import { IdList } from "@base/identity/list";
 import {
     projection,
@@ -139,6 +141,7 @@ export function storage(
     values: IdList<Expression>,
     row: Storage,
     site: SourceSite,
+    element: TypeId | null,
 ): ExpressionId {
     const carrier = frame.link.program.types.carrier(target.type);
     if (carrier === null) {
@@ -151,6 +154,9 @@ export function storage(
     }
     if (!row.action.same(storageEnd)) {
         return result;
+    }
+    if (opens(frame.link, element)) {
+        return openRelease(frame.link, carrier.element, result);
     }
     if (!frame.link.layout.releasing.has(carrier.element)) {
         return runtimeCall(frame.link, runtimeEndvalue, result);

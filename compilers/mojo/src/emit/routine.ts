@@ -59,6 +59,8 @@ import {
     readFrom,
     readsLoans,
     changesLoans,
+    ownChanges,
+    ownReads,
     whichType,
     cellInput,
     boundContent,
@@ -353,8 +355,8 @@ function carriedResult(link: mut<Link>, body: SelectedBody, inputs: Run<Paramete
         read = link.plain(new Associated(record, originRead.name));
         change = link.plain(new Associated(record, originChange.name));
     }
-    const reads = readsLoans(link, owner) ? read : null;
-    const changes = changesLoans(link, owner) ? change : null;
+    const reads = ownReads(link, owner) ? read : null;
+    const changes = ownChanges(link, owner) ? change : null;
     return readFrom(link, type, reads, changes);
 }
 

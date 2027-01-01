@@ -85,17 +85,17 @@ export const copyBits = new CopyForm("TrivialRegisterPassable", true);
 
 // What a planned release says in the head of a struct: Mojo refuses to release the values by itself.
 export class StructEnd implements ImplicitlyCopyable {
-    // The trait of types with a function `release` that needs nothing: Planned or Failing, or null.
+    // The trait of types with a function `release` that needs nothing, or null.
     readonly trait: Id<Binding> | null;
-    // The type of the error of this function. Null if it cannot fail.
-    readonly error: Id<Type> | null;
     // The trait of a union that knows an end without its planned arms, or null.
     readonly leaves: Id<Binding> | null;
+    // The parameters whose arguments decide whether Mojo can release the values by itself. Null if it never can.
+    readonly given: Run<TypeParameter> | null;
 
-    constructor(trait: Id<Binding> | null, error: Id<Type> | null, leaves: Id<Binding> | null) {
+    constructor(trait: Id<Binding> | null, leaves: Id<Binding> | null, given: Run<TypeParameter> | null) {
         this.trait = trait;
-        this.error = error;
         this.leaves = leaves;
+        this.given = given;
     }
 }
 
@@ -149,6 +149,8 @@ export class StructForm implements ImplicitlyCopyable {
 
 // A function in a struct. Its object is no parameter of the routine.
 export class Method implements ImplicitlyCopyable {
+    // Type parameters of its own, beside those of the struct.
+    variables: Run<TypeParameter> | null;
     readonly name: string;
     readonly self: Convention;
     // The type of the object if it is not the one of the struct with its parameters.
@@ -156,6 +158,7 @@ export class Method implements ImplicitlyCopyable {
     readonly routine: Routine;
 
     constructor(name: string, self: Convention, type: Id<Type> | null, routine: Routine) {
+        this.variables = null;
         this.name = name;
         this.self = self;
         this.type = type;

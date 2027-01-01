@@ -87,6 +87,10 @@ export class Code {
                 this.name(binding);
                 this.text.out.text(": ");
                 this.text.type(constraint);
+                if (parameter.usual !== null) {
+                    this.text.out.text(" = ");
+                    this.text.type(parameter.usual);
+                }
             }
         }
         if (form !== null && parameters) {
@@ -412,7 +416,10 @@ export class Code {
             this.labels(method.routine);
             this.text.out.text("def ");
             identifier(this.text.out, method.name);
+            const mark = this.text.names.enter();
+            this.variables(method.variables, null);
             this.routine(method.routine, method, null, id);
+            this.text.names.leave(mark);
         }
         this.text.out.depth -= 1;
     }

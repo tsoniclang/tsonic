@@ -1,3 +1,4 @@
+import { genericClass, type Generics, openField } from "../../layout/generic.js";
 import type { InstanceKey, ClosureKey } from "@core/storage/key";
 import { Host, type Target, type Invocation } from "@program/targets/control/bodies";
 import type { UnionSupply } from "@program/targets/publication/select";
@@ -17,6 +18,7 @@ import {
     kindList,
     kindString,
     kindSequence,
+    kindStaticValue,
     kindTask,
     kindUnion,
     kindVoid,
@@ -63,6 +65,8 @@ import {
     conventionPlace,
     conventionRead,
     CountName,
+    TextName,
+    TruthName,
     originChange,
     originRead,
     type OriginName,
@@ -245,10 +249,68 @@ export function changesLoans(link: Link, type: TypeId): boolean {
     return link.layout.changes(type);
 }
 
+// Whether the struct itself has the parameter. The arguments of a generic class bring their own origins.
+export function ownReads(link: Link, type: TypeId): boolean {
+    return genericClass(link.program, type)
+        ? link.names.families.generics.reads(link.program, type)
+        : link.layout.reads(type);
+}
+
+export function ownChanges(link: Link, type: TypeId): boolean {
+    return genericClass(link.program, type)
+        ? link.names.families.generics.changes(link.program, type)
+        : link.layout.changes(type);
+}
+
+// The stored form of a field. In the struct of its class it has the parameters of the class.
+export function fieldType(link: mut<Link>, type: TypeId, position: uint32): Id<Type> {
+    const field: Field = fieldAt(link.program, type, position);
+    const scope = link.variables;
+    const owner = link.genericOwner;
+    if (scope !== null && owner !== null && genericClass(link.program, type)) {
+        const generics: borrow<Generics> = link.names.families.generics;
+        const extra = generics.extra(link.program, type, position);
+        if (extra !== null) {
+            const index = generics.count(link.program, type) + extra;
+            const binding = link.tree.typeParameters.at(link.tree.typeParameters.item(scope, index)).binding;
+            return link.plain(new VariableName(binding, true));
+        }
+    }
+    const declared = openField(link.program, link.names.families.source, type, position);
+    return declaredContent(link, declared, field.type, field.content);
+}
+
+function argumentType(link: mut<Link>, source: TypeId | null, type: TypeId): Id<Type> {
+    if (!link.program.types.kind(type).same(kindStaticValue)) {
+        return declaredType(link, source, type);
+    }
+    const value = link.program.types.staticValue(type);
+    if (is<string>(value)) {
+        return link.plain(new TextName(value, null));
+    }
+    const truth = value.booleanValue();
+    if (truth !== null) {
+        return link.plain(new TruthName(truth));
+    }
+    const count = nativeCount(link.program, type);
+    if (count === null) {
+        throw new Error("Mojo has no parameter for this static argument yet");
+    }
+    return link.plain(new CountName(count));
+}
+
 // Separate the fields that cannot share a tuple transfer.
-export function separatePart(link: Link, field: Field): boolean {
+export function separatePart(link: Link, type: TypeId, position: uint32): boolean {
+    const field: Field = fieldAt(link.program, type, position);
     if (!field.content.owned()) {
         return field.content.mutable();
+    }
+    // One struct gives up its fields in the same way for every argument.
+    if (link.names.families.applied(type)) {
+        const declared = openField(link.program, link.names.families.source, type, position);
+        if (declared !== null && link.names.families.generics.owns(link.program, declared)) {
+            return true;
+        }
     }
     return link.layout.changes(field.type) || link.layout.releasing.requiresPlan(field.type);
 }
@@ -257,7 +319,7 @@ export function separateParts(link: Link, type: TypeId): boolean {
     const count = fieldRun(link.program, type).count;
     let found = false;
     for (let i: uint32 = 0; i < count; i += 1) {
-        if (separatePart(link, fieldAt(link.program, type, i))) {
+        if (separatePart(link, type, i)) {
             if (found) {
                 return true;
             }
@@ -378,7 +440,15 @@ function specialized(link: mut<Link>, source: TypeId | null, type: TypeId): Id<T
         }
         const actual = link.program.types.argument(type, i);
         const declared = source === null ? null : link.program.types.argument(source, i);
-        inputs.append(declaredType(link, declared, actual));
+        inputs.append(argumentType(link, declared, actual));
+    }
+    const extras: uint32 = genericClass(link.program, type)
+        ? link.names.families.generics.extraCount(link.program, type)
+        : 0;
+    for (let i: uint32 = 0; i < extras; i += 1) {
+        const position = link.names.families.generics.extraField(link.program, type, i);
+        const field: Field = fieldAt(link.program, type, position);
+        inputs.append(contentType(link, field.type, field.content));
     }
     return withOrigins(link, binding, type, inputs);
 }
@@ -513,7 +583,8 @@ export function declaredType(link: mut<Link>, source: TypeId | null, type: TypeI
             throw new Error("Missing optional substitution");
         }
         const inside = declaredType(link, arm, actual);
-        return link.typeOf1(intrinsicOptional, inside);
+        const held = link.layout.boxes.has(actual) ? runtime1(link, runtimeBox, inside) : inside;
+        return link.typeOf1(intrinsicOptional, held);
     }
     if (link.program.types.kind(source).same(kindList)) {
         const inner = link.program.types.argument(source, 0);
@@ -611,10 +682,10 @@ export function declaredInput(
 
 // §32.3.1. Generated wrappers have the same parameters as the payload.
 function withOrigins(link: mut<Link>, binding: Id<Binding>, type: TypeId, inputs: mut<IdList<Type>>): Id<Type> {
-    if (readsLoans(link, type)) {
+    if (ownReads(link, type)) {
         inputs.append(origin(link, false));
     }
-    if (changesLoans(link, type)) {
+    if (ownChanges(link, type)) {
         inputs.append(origin(link, true));
         if (link.layout.erasesChanges(type)) {
             link.tree.markErased(binding);

@@ -15,6 +15,7 @@ import type { Definitions, Representatives } from "@program/targets/definitions"
 import { kindVoid } from "@types/domains/domains";
 import { ClassType, Variable, type TypeId, type TypeRow } from "@types/rows/type-rows";
 
+import { genericClass } from "./generic.js";
 import type { Layout } from "./layout.js";
 import { scalar } from "./union.js";
 
@@ -334,6 +335,11 @@ export class Contracts {
                 const method = witness(body, ref);
                 if (method === null) {
                     throw new Error("Missing native constraint witness");
+                }
+                const supplier = program.instance(method).application.owner;
+                if (supplier !== null && genericClass(program, supplier)) {
+                    this.conflicts.append(id);
+                    continue;
                 }
                 const at = demand(demands, key);
                 editRow(demands, at).add(key, method);
