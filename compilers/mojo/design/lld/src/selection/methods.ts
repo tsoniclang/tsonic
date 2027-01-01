@@ -45,7 +45,7 @@ export class Methods {
         design();
     }
 
-    // Names of the interface requirements, in the order of the shared layout.
+    /** [lld] Names of the interface requirements, in the order of the shared layout. */
     requirement(type: TypeId, position: uint32): string {
         design();
     }

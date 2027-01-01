@@ -27,7 +27,7 @@ import {
 } from "../frame/expression.js";
 import { heldRead, holding, rebound } from "../frame/held.js";
 import type { Link } from "../frame/link.js";
-import type { Type } from "../../tree/type.js";
+import { type Type, originRead } from "../../tree/type.js";
 import { changesLoans, contentType, pointerTo, readFrom, readsLoans, valueType } from "./typing.js";
 
 // Lowering §29.1. A closed local read carries its actual receiver, with the origin of the view.
@@ -129,6 +129,17 @@ export function readSubject(link: mut<Link>, count: uint32, number: uint32, conc
     const self = link.tree.addExpression(receiver);
     const value = subject(link, self, count, number, concrete);
     return link.layout.loans.cell(concrete) ? holding(link, value, heldRead) : value;
+}
+
+// A function takes an object with several loans for change with the erased origin.
+export function erasedSubject(link: mut<Link>, concrete: TypeId, value: ExpressionId): ExpressionId {
+    if (!link.layout.erasesChanges(concrete)) {
+        return value;
+    }
+    const closed = valueType(link, concrete);
+    const read = link.plain(originRead);
+    const form = readFrom(link, closed, read, null);
+    return rebound(link, intrinsicRebind, form, value);
 }
 
 // Rebuild the descriptor without changing its supplier or the lifetime of its payload.

@@ -43,6 +43,10 @@ export function placeText(program: Program, site: SourceSite): string {
 
 export class Link {
     promotions: PairIndex;
+    /** [lld] A position for each pair of a view and the arms that are left. */
+    narrowed: PairIndex;
+    /** [lld] By this position and the wanted union: the one function of the module that converts the view. */
+    readers: PairIndex;
     tree: Tree;
     gpu: KernelOutput;
     /** [lld] A single live variant from entry to one feature leaf through its submission. Absent in ordinary host code. */

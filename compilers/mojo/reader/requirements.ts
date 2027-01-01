@@ -12,8 +12,8 @@ function valid(text: string, digits: boolean): boolean {
         return false;
     }
     let at = text.start();
-    while (at.code() !== null) {
-        const c = at.code() ?? 0;
+    while (text.code(at) !== null) {
+        const c = text.code(at) ?? 0;
         if (c < char("0").code || c > char("9").code) {
             if (digits) {
                 return false;
@@ -28,7 +28,7 @@ function valid(text: string, digits: boolean): boolean {
                 return false;
             }
         }
-        at = at.next() ?? at;
+        at = text.next(at) ?? at;
     }
     return true;
 }
@@ -46,23 +46,23 @@ function numeric(parts: string[]): boolean {
 function component(left: string, right: string): int32 {
     let a = left.start();
     let b = right.start();
-    while ((a.code() ?? 0) === char("0").code) {
-        a = a.next() ?? a;
+    while ((left.code(a) ?? 0) === char("0").code) {
+        a = left.next(a) ?? a;
     }
-    while ((b.code() ?? 0) === char("0").code) {
-        b = b.next() ?? b;
+    while ((right.code(b) ?? 0) === char("0").code) {
+        b = right.next(b) ?? b;
     }
     let difference: int32 = 0;
-    while (a.code() !== null && b.code() !== null) {
-        const x = a.code() ?? 0;
-        const y = b.code() ?? 0;
+    while (left.code(a) !== null && right.code(b) !== null) {
+        const x = left.code(a) ?? 0;
+        const y = right.code(b) ?? 0;
         if (difference === 0 && x !== y) {
             difference = x < y ? -1 : 1;
         }
-        a = a.next() ?? a;
-        b = b.next() ?? b;
+        a = left.next(a) ?? a;
+        b = right.next(b) ?? b;
     }
-    return a.code() !== null ? 1 : b.code() !== null ? -1 : difference;
+    return left.code(a) !== null ? 1 : right.code(b) !== null ? -1 : difference;
 }
 
 function compare(have: string[], want: string[]): int32 {
@@ -119,7 +119,7 @@ function add(row: string, needed: mut<Map<string, string>>): boolean {
     if (!valid(name, false) || name.startsWith("-")) {
         return false;
     }
-    const value = row.slice(equals.next() ?? equals).trim();
+    const value = row.slice(row.next(equals) ?? equals).trim();
     const version = between(value, '"', '"') ?? between(value, "'", "'");
     if (version === null) {
         return false;

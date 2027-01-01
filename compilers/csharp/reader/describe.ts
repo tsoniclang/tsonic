@@ -24,7 +24,7 @@ function inputType(form: string): string {
     if (open === null || close === null) {
         throw new Error("Incomplete input mode");
     }
-    return form.slice(open.next() ?? close, close);
+    return form.slice(form.next(open) ?? close, close);
 }
 
 function arrayItems(rows: mut<Item[]>): void {

@@ -13,7 +13,7 @@ const read = (folder, name) => readFileSync(new URL(name, folder), "utf8");
 function* cases(folder, file) {
     const { rules } = JSON.parse(read(folder, file + ".json"));
     for (const rule of rules) {
-        for (const row of rule.cases) {
+        for (const row of rule.cases.filter(item => !item.refused)) {
             const name = file + ":" + row.name;
             const source = row.source?.join("\n") ?? read(folder, file + "/" + row.name + ".ts");
             yield { name, calls: row.calls, source, boundary: row.boundary, turn: row.turn };
@@ -55,6 +55,11 @@ export function programs() {
     return rows;
 }
 
+// The accepted cases of the language contract, which need the library.
+export function accepted(...files) {
+    return files.flatMap(file => [...cases(contracts, file)]);
+}
+
 const later = `import { microtask, suspend } from "common:tasks";
 function queue(resume: owned<(error: owned<Error | null>) => void>): void {
     microtask(move((): void => { resume(null); }));
@@ -71,6 +76,10 @@ export declare function notes(): int32[];`;
 
 function waits(source, name) {
     return new RegExp("export (?:async )?function " + name + "\\s*\\([^)]*\\)\\s*:\\s*Task<").test(source);
+}
+
+function optional(source, name) {
+    return new RegExp("export function " + name + "\\s*\\([^)]*\\)\\s*:[^{]*\\| null").test(source);
 }
 
 function check(row, request, index) {
@@ -91,7 +100,10 @@ function check(row, request, index) {
     const result = "observed" + index;
     const changes = Array.isArray(expected)
         ? [result + ".len() !== " + expected.length, ...expected.map((v, i) => result + "[" + i + "] !== " + v)]
-        : [result + " !== " + JSON.stringify(expected)];
+        : [
+              ...(expected !== null && optional(row.source, request.call) ? [result + " === null"] : []),
+              result + " !== " + JSON.stringify(expected),
+          ];
     return `const ${result} = ${call}; if (${changes.join(" || ")}) { ${failure} }`;
 }
 

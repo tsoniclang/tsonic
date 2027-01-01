@@ -243,10 +243,13 @@ export function earlier(
     use: Use,
     value: ExpressionId,
 ): ExpressionId {
+    // A later operand can take the owner that this one copies.
+    const copied =
+        use.mode.owned() && is<CopyValue>(use.access) && !still(frame.link.program, deliveredType(reading, use));
     if (
         frame.written() === start ||
         use.save !== null ||
-        use.place !== null ||
+        (use.place !== null && !copied) ||
         frame.link.tree.keptIn(value) !== null
     ) {
         return value;
@@ -453,10 +456,10 @@ export function settle(reading: Reading, frame: mut<Frame>, id: BindingRef, valu
         !frame.kept(id) &&
         !(frame.body.canSuspend && binding.declaration !== null) &&
         !held.same(heldValue) &&
-        !held.same(heldSpan) &&
+        !(held.same(heldSpan) && frame.link.tree.form(value).textSpan) &&
         staysPlace(reading, frame, id, value)
     ) {
-        // A reference leaves no extra pointer to keep the owner alive.
+        // A reference leaves no extra pointer to keep the owner alive, and no span of bytes that a use of the list ends.
         referenceLocal(frame, id, value);
         return;
     }
@@ -486,15 +489,18 @@ export function settle(reading: Reading, frame: mut<Frame>, id: BindingRef, valu
         frame.statement(new Assign(place, given));
     } else {
         const name = frame.name(id);
+        // Mojo infers no type from None alone.
+        const empty = is<AbsentLiteral>(frame.link.tree.expressions.at(given));
         if (!held.same(heldValue)) {
             // A second element of the same list can be lent to the same call. Mojo refuses that for a tracked origin.
             const plain = binding.mode.mutable() && !frame.link.inDevice();
             frame.statement(plain ? new Variable(name, type, given) : new Inferred(name, given, false));
         } else if (
-            (binding.mode.owned() && loanRecord(frame.link, binding.type)) ||
-            (binding.mode.read() &&
-                (fieldChoice(frame.link, binding.type) ||
-                    loanForm(reading.program, binding.type, false).same(loanMaybe)))
+            !empty &&
+            ((binding.mode.owned() && loanRecord(frame.link, binding.type)) ||
+                (binding.mode.read() &&
+                    (fieldChoice(frame.link, binding.type) ||
+                        loanForm(reading.program, binding.type, false).same(loanMaybe))))
         ) {
             frame.statement(new Inferred(name, given, false));
         } else {
@@ -595,29 +601,13 @@ export function reserveBackings(reading: Reading, frame: mut<Frame>, use: Use | 
     if (use === null || use.mode.owned() || readsOriginal(reading, frame, use)) {
         return;
     }
-    // An arm-local owner can die before the joined union reads its pointer.
-    const result = reading.body.expression(use.expression).type;
-    const carriesPointers =
-        reading.program.types.kind(result).same(kindUnion) && !loanForm(reading.program, result, false).same(loanValue);
     for (let i: uint32 = 0; i < rowCount(use.support); i += 1) {
         const root = rowAt(use.support, i).backing.root;
         if (!is<BindingRef>(root) || !reading.body.binding(root).mode.owned()) {
             continue;
         }
-        const home = rowAt(frame.storage, root.position);
-        const type = home.type;
-        if (
-            carriesPointers ||
-            frame.body.canSuspend ||
-            rowCount(frame.catching) !== 0 ||
-            home.guarded ||
-            home.explicitEnd
-        ) {
-            reserveHome(frame, root);
-        } else if (type !== null && frame.reserve(root, false)) {
-            const name = frame.name(root);
-            frame.statement(new Variable(name, type, null));
-        }
+        // The joined loan names this owner on every way, so that Mojo wants a value in it on every way.
+        reserveHome(frame, root);
     }
 }
 
@@ -797,7 +787,7 @@ export function reserveHome(frame: mut<Frame>, root: BindingRef): void {
     const type = form.type;
     const guarded = form.guarded;
     const arrow = form.arrow;
-    if (type === null || !frame.reserve(root, true)) {
+    if (type === null || !frame.reserve(root)) {
         return;
     }
     const row = frame.body.binding(root);

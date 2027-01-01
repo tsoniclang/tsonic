@@ -5,16 +5,23 @@ import { IdList } from "@base/identity/list";
 import { type ImplicitlyCopyable, is, type mut, type uint32 } from "@platform/core";
 import type { PassingMode, TypeId } from "@types/rows/type-rows";
 import { runtimeCall } from "../adapters/apply.js";
-import { typeValue, load, invoke1 } from "./expression.js";
+import { typeValue, load, invoke1, member } from "./expression.js";
 import type { ExpressionId } from "./expression.js";
 import type { Link } from "./link.js";
 import { spanArm, wildcard } from "../types/typing.js";
 import { loanForm } from "../../layout/loan.js";
 import { concat, decimal } from "../../platform/format.js";
 import { runtimeLend, runtimeLendmut } from "../../runtime/catalog.js";
-import { Invoke } from "../../tree/expression.js";
+import { Invoke, Reference } from "../../tree/expression.js";
 import type { Expression } from "../../tree/expression.js";
-import { type Intrinsic, intrinsicRebind, intrinsicRebindVar, intrinsicStringSpan } from "../../tree/intrinsic.js";
+import {
+    type Intrinsic,
+    intrinsicOriginOf,
+    intrinsicRebind,
+    intrinsicRebindVar,
+    intrinsicStringSpan,
+    intrinsicTypeOf,
+} from "../../tree/intrinsic.js";
 import { AbsentLiteral } from "../../tree/literal.js";
 import type { Type } from "../../tree/type.js";
 
@@ -76,6 +83,23 @@ export function holding(link: mut<Link>, value: ExpressionId, held: Held): Expre
     return runtimeCall(link, change ? runtimeLendmut : runtimeLend, value);
 }
 
+// origin_of(owner) for lend(owner), and type_of(loan).origin for every other loan.
+export function originOf(link: mut<Link>, loan: ExpressionId): ExpressionId {
+    const row = link.tree.expressions.at(loan);
+    if (is<Invoke>(row)) {
+        const callee = link.tree.expressions.at(row.callee);
+        const lend = link.runtime(runtimeLend);
+        if (is<Reference>(callee) && callee.binding.same(lend)) {
+            const name = link.tree.addExpression(intrinsicOriginOf);
+            const place = link.tree.expressions.item(row.inputs, 0);
+            return invoke1(link.tree, name, place);
+        }
+    }
+    const typeOf = link.tree.addExpression(intrinsicTypeOf);
+    const form = invoke1(link.tree, typeOf, loan);
+    return member(link.tree, form, "origin");
+}
+
 export function exposed(link: mut<Link>, value: ExpressionId, held: Held): ExpressionId {
     if (held.same(heldValue)) {
         return value;
@@ -121,5 +145,9 @@ export function initialized(
     value: ExpressionId,
     changes: boolean,
 ): Variable | Inferred {
-    return !changes && wildcard(link, type) ? new Inferred(name, value, false) : new Variable(name, type, value);
+    // Mojo infers no type from None alone.
+    const empty = is<AbsentLiteral>(link.tree.expressions.at(value));
+    return !changes && !empty && wildcard(link, type)
+        ? new Inferred(name, value, false)
+        : new Variable(name, type, value);
 }

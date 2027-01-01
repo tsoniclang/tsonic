@@ -38,7 +38,16 @@ import {
 import { load, member, reference, type ExpressionId } from "./frame/expression.js";
 import { capturedInput, capturedName, captureName } from "./types/environment.js";
 import { needsFrame } from "../selection/frames.js";
-import { carriedInput, leadsReads, storedAccess, storedInput, storesErased, textInput } from "./types/carried.js";
+import {
+    carriedInput,
+    leadsReads,
+    storedAccess,
+    storedContent,
+    storedView,
+    storedInput,
+    storesErased,
+    textInput,
+} from "./types/carried.js";
 import {
     viewOrigins,
     loanRecord,
@@ -55,7 +64,7 @@ import {
     boundContent,
     declaredInput,
     declaredType,
-    wholeUnion,
+    wholeInput,
     wholeResult,
     resultPointer,
     loopParameter,
@@ -428,12 +437,13 @@ function retained(frame: mut<Frame>, id: BindingRef): Id<Type> | null {
 function recordInput(frame: mut<Frame>, id: BindingRef, change: boolean): Id<Type> {
     const row = frame.body.binding(id);
     const read = leadsReads(frame.link, frame.body, id);
-    if (!read && (!change || !changesLoans(frame.link, row.type))) {
-        return inferredType(frame.link, row.declared, row.type, row.mode.read());
+    const stores = change && changesLoans(frame.link, frame.body.signature.result.type);
+    if (!read && (!stores || !changesLoans(frame.link, row.type))) {
+        return inferredType(frame.link, row.declared, row.type);
     }
     const closed = declaredType(frame.link, row.declared, row.type);
     const reads = read ? frame.link.plain(originRead) : null;
-    const changes = change ? frame.link.plain(originChange) : null;
+    const changes = stores ? frame.link.plain(originChange) : null;
     return readFrom(frame.link, closed, reads, changes);
 }
 
@@ -457,9 +467,7 @@ function parameter(
         frame.bind(id, value);
         return value;
     }
-    const whole =
-        row.mode.read() &&
-        wholeUnion(frame.link, row.type, frame.link.layout.selected.unions.input(reading.body.number, position));
+    const whole = row.mode.read() && wholeInput(frame.link, row.type, reading.body.number, position);
     if (whole) {
         frame.useView(id, false);
     }
@@ -473,7 +481,7 @@ function parameter(
         : whole
           ? new SignatureInput(conventionRead, declaredType(frame.link, row.declared, row.type))
           : carried
-            ? storedInput(frame.link, row.declared, row.type, row.mode)
+            ? storedInput(frame.link, reading.body, row)
             : declaredInput(frame.link, row.declared, row.type, row.mode);
     const local = rowAt(frame.storage, id.position).field === null;
     const kept = local && row.mode.owned() && frame.kept(id);
@@ -484,7 +492,11 @@ function parameter(
     const maybe = origin !== null && loanForm(reading.program, row.type, row.mode.mutable()).same(loanMaybe);
     // A record with an own address comes as a pointer to it.
     const record = loanRecord(frame.link, row.type) && !cell && !carried;
-    const view = row.mode.read() && form.convention.same(conventionOwn);
+    const view =
+        row.mode.read() &&
+        form.convention.same(conventionOwn) &&
+        !loanForm(reading.program, row.type, false).same(loanMaybe);
+    const object = storedView(frame.link, reading.body, id);
     const type =
         span && origin !== null
             ? frame.link.typeOf1(intrinsicStringSpan, origin)
@@ -492,12 +504,14 @@ function parameter(
               ? boundContent(frame.link, row.declared, row.type, row.mode, origin)
               : record
                 ? recordInput(frame, id, origin !== null)
-                : view
-                  ? inferredView(frame.link, row.type, row.declared)
-                  : form.type;
-    const offered = span ? type : kept ? closedInput(frame.link, type) : openInput(frame.link, type, row.mode.read());
+                : object
+                  ? storedContent(frame.link, row.declared, row.type, row.mode)
+                  : view
+                    ? inferredView(frame.link, row.type, row.declared)
+                    : form.type;
+    const offered = span ? type : kept ? closedInput(frame.link, type) : openInput(frame.link, type);
     let formal = new Parameter(form.convention, name, offered);
-    if (!span && !maybe && origin !== null) {
+    if (!span && !maybe && !object && origin !== null) {
         formal.referenceOrigin = origin;
     }
     const item = frame.link.tree.parameters.add(formal);

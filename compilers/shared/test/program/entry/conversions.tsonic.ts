@@ -45,7 +45,7 @@ export function conversions(program: Program): List<string> {
             appendText(text, payload === null ? "-" : textOfType(program, payload));
             appendText(text, row.absent ? " nullable" : " present");
             appendText(text, row.access.owned() ? " own" : row.access.mutable() ? " change" : " read");
-            appendRow(result, finishText(move(text)));
+            appendRow(result, finishText(text));
         }
     }
     return move(result);

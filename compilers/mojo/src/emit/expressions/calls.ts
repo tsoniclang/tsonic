@@ -1,8 +1,9 @@
+import { loanForm } from "../../layout/loan.js";
 import { intrinsicRebind } from "../../tree/intrinsic.js";
 import type { Tree } from "../../tree/tree.js";
 import { received, sameTag, inspectOperand, deliverOperand, wholeOperand } from "./use.js";
 import { fieldChoice } from "../values/fields.js";
-import { copiedRead, deliveredType, earlier, readInput, readsOriginal, splitRead } from "./places.js";
+import { copiedRead, deliveredType, earlier, readInput, readsOriginal, splitRead, deliveredRead } from "./places.js";
 import { typedInput, convertRead } from "../values/union.js";
 import { movedOut, followed } from "../slots/moved.js";
 import type { Expression as SelectedExpression } from "@program/targets/control/bodies";
@@ -31,10 +32,10 @@ import type { ExpressionId } from "../frame/expression.js";
 import type { Frame } from "../frame/frame.js";
 import { heldRead, holding, exposed, heldAs, heldValue, rebound } from "../frame/held.js";
 import type { Reading } from "../frame/source.js";
-import { infersOrigins, textInput } from "../types/carried.js";
+import { infersOrigins, textInput, namesChange } from "../types/carried.js";
 import {
     directBody,
-    wholeUnion,
+    wholeInput,
     cellInput,
     inferredType,
     declaredType,
@@ -42,8 +43,8 @@ import {
     readFrom,
 } from "../types/typing.js";
 import { temporary } from "../../tree/binding.js";
-import { Member, Receiver, Specialize, type Expression } from "../../tree/expression.js";
-import { type Type, originRead } from "../../tree/type.js";
+import { Member, Receiver, Specialize, type Expression, Reference, Load } from "../../tree/expression.js";
+import { type Type, originRead, Associated } from "../../tree/type.js";
 import { Variable } from "../../tree/statement.js";
 
 // The type and the access that a call wants for one input.
@@ -146,7 +147,7 @@ function takesWhole(frame: Frame, call: Call<Use, Invocation>, position: uint32,
         return false;
     }
     const index = call.receiver === null ? position : position + 1;
-    return wholeUnion(frame.link, type, frame.link.layout.selected.unions.input(body, index));
+    return wholeInput(frame.link, type, body, index);
 }
 
 export function argumentDemand(reading: Reading, frame: Frame, call: Call<Use, Invocation>, position: uint32): uint32 {
@@ -378,7 +379,7 @@ export function prepareCall(
         if (built !== null) {
             const owner = source === null ? null : source.owner;
             const type = infersOrigins(frame.link, target)
-                ? inferredType(frame.link, owner, built, false)
+                ? inferredType(frame.link, owner, built)
                 : declaredType(frame.link, owner, built);
             return typeValue(frame.link.tree, type);
         }
@@ -479,29 +480,55 @@ export function callInput(
     if (cellInput(frame.link, type, input.mode)) {
         return holding(frame.link, value, heldRead);
     }
-    return input.mode.mutable() ? changedPart(frame, input.expression, type, value) : value;
+    return input.mode.owned() ? value : changedPart(reading, frame, input, type, value);
 }
 
-// Inside a struct, a part of `self` has the origins of the struct. A function that changes an object with several loans
-// for change takes it with the erased origin.
-function changedPart(frame: mut<Frame>, id: ExpressionRef, type: TypeId, value: ExpressionId): ExpressionId {
-    if (!frame.link.layout.erasesChanges(type) || !partOfReceiver(frame.link.tree, value)) {
+// Inside a struct, a part of `self` and of an input that a constructor stores has the origins of the struct. A function
+// takes an object with several loans for change with the erased origin.
+function changedPart(reading: Reading, frame: mut<Frame>, input: Use, type: TypeId, value: ExpressionId): ExpressionId {
+    if (!frame.link.layout.erasesChanges(type)) {
         return value;
     }
+    const read = ownOrigin(frame, input, value);
+    if (read === null) {
+        return value;
+    }
+    const id = input.expression;
     const caller = frame.body.id;
     const source =
         frame.link.variables !== null && is<Id<InstanceKey>>(caller)
             ? frame.link.names.families.source.expression(caller, id)
             : null;
-    const closed = declaredType(frame.link, source, type);
-    const read = frame.link.plain(originRead);
+    // A union goes on as the view that the object holds.
+    const view = loanForm(frame.link.program, type, false).whole && deliveredRead(reading, frame, input);
+    const closed = view ? contentType(frame.link, type, input.mode) : declaredType(frame.link, source, type);
     const form = readFrom(frame.link, closed, read, null);
     return rebound(frame.link, intrinsicRebind, form, value);
 }
 
-function partOfReceiver(tree: Tree, value: ExpressionId): boolean {
+// The origin for reading of a place whose type names an origin of the struct. Null for every other place.
+function ownOrigin(frame: mut<Frame>, input: Use, value: ExpressionId): Id<Type> | null {
+    const root = rootOf(frame.link.tree, value);
+    if (is<Receiver>(root)) {
+        return frame.link.plain(originRead);
+    }
+    const place: borrow<Location | null> = input.place;
+    if (!is<Reference>(root) || place === null || !is<BindingRef>(place.root)) {
+        return null;
+    }
+    if (!namesChange(frame.link, frame.body, place.root)) {
+        return null;
+    }
+    const owner = frame.link.plain(root.binding);
+    return frame.link.plain(new Associated(owner, originRead.name));
+}
+
+function rootOf(tree: Tree, value: ExpressionId): Expression {
     const row = tree.expressions.at(value);
-    return is<Member>(row) ? partOfReceiver(tree, row.value) : is<Receiver>(row);
+    if (is<Member>(row)) {
+        return rootOf(tree, row.value);
+    }
+    return is<Load>(row) ? rootOf(tree, row.pointer) : row;
 }
 
 // The fixed text that a device feature or a device failure names.

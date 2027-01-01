@@ -54,6 +54,11 @@ export function converted(link: mut<Link>, type: Id<Type>, value: ExpressionId):
     design();
 }
 
+/** [lld] The origin of a loan that an expression makes: origin_of(owner) for lend(owner), type_of(loan).origin for every other loan. The loan needs no variable. */
+export function originOf(link: mut<Link>, loan: ExpressionId): ExpressionId {
+    design();
+}
+
 /** [lld] The inverse of holding. Read a stored pointer at the native use site, retaining its identity and mutability in the projection. Whole loans are already the value. Native parameters that bind a place directly need no conversion. */
 export function exposed(link: mut<Link>, value: ExpressionId, held: Held): ExpressionId {
     design();

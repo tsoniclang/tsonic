@@ -79,7 +79,7 @@ function output(row: DocStruct, handle: SourceHandle, method: DocFunction): stri
     if (method.result.isEmpty()) {
         return ": void";
     }
-    const afterRef = method.result.start().after("ref[self] ");
+    const afterRef = method.result.after(method.result.start(), "ref[self] ");
     const byReference = afterRef !== null && method.result.startsWith("ref[self] ");
     const result = byReference ? method.result.slice(afterRef ?? method.result.start()) : method.result;
     // The tool cannot tell whether an owner of an unconstrained T is independent

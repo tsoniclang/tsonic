@@ -3,16 +3,25 @@ import type { BindingRef } from "@core/bodies/structure";
 import { InstanceKey } from "@core/storage/key";
 import { type borrow, is, type mut, type uint32 } from "@platform/core";
 import { rowAt, rowCount } from "@platform/list";
-import { ConstructorBody, Host, type SelectedBody, type Signature } from "@program/targets/control/bodies";
+import {
+    type Binding as SelectedBinding,
+    ConstructorBody,
+    Host,
+    type SelectedBody,
+    type Signature,
+} from "@program/targets/control/bodies";
 import { kindString } from "@types/domains/domains";
 import type { PassingMode, TypeId } from "@types/rows/type-rows";
-import type { SignatureInput, Type } from "../../tree/type.js";
+import { loanForm, loanUnion } from "../../layout/loan.js";
+import { SignatureInput, type Type } from "../../tree/type.js";
 import type { Link } from "../frame/link.js";
 import {
+    changesLoans,
     declaredContent,
     declaredInput,
     interfaceLoan,
     loanRecord,
+    openChange,
     readsLoans,
     spanArm,
     variableLoan,
@@ -65,17 +74,18 @@ export function storedContent(link: mut<Link>, source: TypeId | null, type: Type
 }
 
 // The form of an input whose loans go into the object of a constructor: source: Reader[Self.origin_r].
-export function storedInput(
-    link: mut<Link>,
-    source: TypeId | null,
-    type: TypeId,
-    content: PassingMode,
-): SignatureInput {
+// An origin that the object does not have stays open: course: Course[Self.origin_r, _].
+export function storedInput(link: mut<Link>, body: SelectedBody, input: SelectedBinding): SignatureInput {
     const inside = link.inside;
     link.inside = true;
-    const result = declaredInput(link, source, type, content);
+    const result = declaredInput(link, input.declared, input.type, input.mode);
     link.inside = inside;
-    return result;
+    const built = body.signature.result.type;
+    if (changesLoans(link, built)) {
+        return result;
+    }
+    const open = openChange(link, result.type);
+    return new SignatureInput(result.convention, open);
 }
 
 // Whether the object of a constructor has several loans for change, whose origins are erased.
@@ -148,6 +158,28 @@ function spanInput(link: Link, body: SelectedBody, id: BindingRef): boolean {
         (!row.storage.addressRequired || link.names.families.groups.storedLoan(row.storage)) &&
         !row.storage.captured &&
         !link.names.families.groups.interfaceLoan(row.storage)
+    );
+}
+
+// Whether the type of a constructor input names the origin for change of its object: facts: Facts[_, Self.origin_m].
+export function namesChange(link: Link, body: SelectedBody, id: BindingRef): boolean {
+    const row = body.binding(id);
+    const built = body.signature.result.type;
+    if (!is<ConstructorBody>(body.form) || !changesLoans(link, row.type) || !changesLoans(link, built)) {
+        return false;
+    }
+    const access = storedAccess(link, body, id);
+    return carriedInput(link, body, id) || (access !== null && !access);
+}
+
+// Whether the constructor keeps the view of a union with the origins of its object.
+export function storedView(link: Link, body: SelectedBody, id: BindingRef): boolean {
+    const row = body.binding(id);
+    return (
+        row.mode.read() &&
+        loanForm(link.program, row.type, false).same(loanUnion) &&
+        storedAccess(link, body, id) !== null &&
+        (!changesLoans(link, row.type) || changesLoans(link, body.signature.result.type))
     );
 }
 

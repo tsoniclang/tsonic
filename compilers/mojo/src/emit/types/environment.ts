@@ -183,7 +183,7 @@ export function capturedInput(link: mut<Link>, id: ClosureId, extra: mut<IdList<
         return load(link.tree, address, true);
     }
     const type = environmentType(link, id);
-    const form = openInput(link, type, false);
+    const form = openInput(link, type);
     extra.append(link.tree.parameters.add(new Parameter(conventionChange, given, form)));
     return reference(link.tree, given);
 }

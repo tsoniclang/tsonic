@@ -32,7 +32,7 @@ import type { Reading } from "../frame/source.js";
 import { followed, movable, movedOut } from "../slots/moved.js";
 import { leaveParts, ownedParts } from "../slots/parts.js";
 import { partHome } from "../slots/split.js";
-import { carriedInput, storedAccess, storedContent, storesErased } from "../types/carried.js";
+import { carriedInput, storedAccess, storedContent, storedView, storesErased } from "../types/carried.js";
 import { changesLoans, readsLoans } from "../types/typing.js";
 import { grant } from "../expressions/origins.js";
 import { loanForm, loanValue } from "../../layout/loan.js";
@@ -335,6 +335,9 @@ function storedExactly(reading: Reading, frame: Frame, use: Use, type: TypeId, h
     const inferred = readsLoans(frame.link, type) || storesErased(frame.link, reading.body);
     if (carriedInput(frame.link, reading.body, kind.root)) {
         return held.same(heldValue) || !inferred;
+    }
+    if (storedView(frame.link, reading.body, kind.root)) {
+        return true;
     }
     // The loan of the input has the origin of the object, and not the loans inside the input.
     const change = storedAccess(frame.link, reading.body, kind.root);

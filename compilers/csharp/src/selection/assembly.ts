@@ -33,7 +33,7 @@ function visible(signature: string, omitted: uint32): string {
     if (open === null || close === null) {
         return "";
     }
-    const inputs = splitTypes(signature.slice(open.next() ?? close, close));
+    const inputs = splitTypes(signature.slice(signature.next(open) ?? close, close));
     if (omitted > inputs.len()) {
         return "";
     }
@@ -80,7 +80,7 @@ function nativeName(token: string): Name | null {
     }
     const path = token.slice(token.start(), begin);
     let args: Name[] = [];
-    for (const part of splitTypes(token.slice(begin.next() ?? end, end))) {
+    for (const part of splitTypes(token.slice(token.next(begin) ?? end, end))) {
         const arg = nativeName(part);
         if (arg === null) {
             return null;
@@ -100,7 +100,7 @@ function pack(signature: string, count: uint32, types: mut<string[]>, adapter: m
     if (begin === null || end === null || count > types.len()) {
         return false;
     }
-    const inputs = splitTypes(signature.slice(begin.next() ?? end, end));
+    const inputs = splitTypes(signature.slice(signature.next(begin) ?? end, end));
     const array = inputs[inputs.len() - 1];
     if (!array.startsWith("Array<") || !array.endsWith(">")) {
         return false;
@@ -110,7 +110,7 @@ function pack(signature: string, count: uint32, types: mut<string[]>, adapter: m
     if (start === null || stop === null) {
         return false;
     }
-    const element = nativeName(array.slice(start.next() ?? stop, stop));
+    const element = nativeName(array.slice(array.next(start) ?? stop, stop));
     if (element === null) {
         return false;
     }
@@ -229,7 +229,7 @@ function display(token: string): string {
     }
     const name = token.slice(token.start(), open).split("\u0060")[0].replaceAll("+", ".");
     let items: string[] = [];
-    for (const part of splitTypes(token.slice(open.next() ?? end, end))) {
+    for (const part of splitTypes(token.slice(token.next(open) ?? end, end))) {
         items.push(display(part));
     }
     return name === "Array" ? items[0] + "[]" : name + "<" + items.join(", ") + ">";
@@ -424,7 +424,7 @@ function productInput(adapter: Adapter, value: Transport, actual: string): strin
         if (open !== null && end !== null && actual.endsWith(">")) {
             const stem = actual.slice(actual.start(), open).split("\u0060");
             let args: string[] = [];
-            for (const arg of splitTypes(actual.slice(open.next() ?? end, end))) {
+            for (const arg of splitTypes(actual.slice(actual.next(open) ?? end, end))) {
                 args.push(display(arg));
             }
             if (

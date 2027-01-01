@@ -98,7 +98,7 @@ function localName(names: Suggestion, position: uint32, style: boolean): string 
                 const code = character.code;
                 if (code >= 97 && code <= 122) {
                     name += fromCode(code - 32) ?? "";
-                    name += word.slice(word.start().next() ?? word.end(), word.end());
+                    name += word.slice(word.next(word.start()) ?? word.end(), word.end());
                 } else {
                     name += word;
                 }

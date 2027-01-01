@@ -4,7 +4,7 @@ export const keywordNames = `
     False None Self True and as assert break comptime continue def elif else except
     finally for from if import in is not or pass raise ref return struct trait try type_of var while with
     abi alias async await case class del enum extension fn global guard lambda let match
-    nonlocal owned raises thin union unified where yield
+    conforms_to nonlocal origin_of owned raises thin union unified where yield
     deinit imm mut out read self _
 `
     .trim()

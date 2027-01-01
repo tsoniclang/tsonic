@@ -110,7 +110,9 @@ function takeField(link: mut<Link>, type: TypeId, arm: TypeId): Method {
         closeArms(link, type, arm, body);
     }
     const none = absence(link.program, arm);
+    link.inside = true;
     const result = none ? link.plain(intrinsicNoneType) : payloadType(link, type, arm);
+    link.inside = false;
     let value = self;
     if (none) {
         const make = typeValue(link.tree, result);
@@ -264,7 +266,10 @@ function convert(link: mut<Link>, type: TypeId, result: Id<Type>, form: Conversi
 function query(link: mut<Link>, type: TypeId, arm: TypeId, test: boolean): Method {
     const self = link.tree.addExpression(receiver);
     const name = viewName(link, type, arm, test);
+    // The records inside have the origins of the view as well.
+    link.inside = true;
     const result = test ? link.plain(intrinsicBool) : viewArm(link, type, arm);
+    link.inside = false;
     const value = test ? testChoice(link, type, self, arm, true) : readChoice(link, type, self, arm, true);
     let body = new IdList<Statement>();
     body.append(link.tree.addStatement(new Return(value)));

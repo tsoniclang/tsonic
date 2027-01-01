@@ -65,6 +65,7 @@ import {
     CountName,
     originChange,
     originRead,
+    type OriginName,
     SignatureInput,
     VariableName,
     Associated,
@@ -126,8 +127,8 @@ export function usesOrigin(link: Link, type: Id<Type>, change: boolean): boolean
 }
 
 // The type with other origins. Mojo also infers whether a pointer changes its value, so a pointer for a change keeps its own.
-// A struct with several loans for change keeps the erased origin that it was made with, unless the input is only read.
-function withInferred(link: mut<Link>, type: Id<Type>, infer: boolean, read: boolean): Id<Type> {
+// A struct with several loans for change keeps the erased origin that it was made with.
+function withInferred(link: mut<Link>, type: Id<Type>, infer: boolean): Id<Type> {
     const name = link.tree.types.at(type).name;
     const from = link.tree.types.at(type).inputs;
     if (is<Intrinsic>(name) && from.count === 0) {
@@ -136,13 +137,13 @@ function withInferred(link: mut<Link>, type: Id<Type>, infer: boolean, read: boo
         }
         return name.name === intrinsicRead.name || name.name === intrinsicChange.name ? link.plain(intrinsicAny) : type;
     }
-    const fixed = is<Intrinsic>(name) || (!read && is<Id<Binding>>(name) && link.tree.erasesChanges(name));
+    const fixed = is<Intrinsic>(name) || (is<Id<Binding>>(name) && link.tree.erasesChanges(name));
     let inputs = new IdList<Type>();
     let changed = false;
     for (let i: uint32 = 0; i < from.count; i += 1) {
         const old = link.tree.types.item(from, i);
         const keeps = fixed && usesOrigin(link, old, true) && link.tree.types.at(old).inputs.count === 0;
-        const next = keeps ? old : withInferred(link, old, infer, read);
+        const next = keeps ? old : withInferred(link, old, infer);
         changed = changed || !next.same(old);
         inputs.append(next);
     }
@@ -181,9 +182,27 @@ export function readFrom(link: mut<Link>, type: Id<Type>, read: Id<Type> | null,
     return link.tree.types.add(new Type(name, run));
 }
 
+// The type with an open origin for change in place of the parameter of the struct.
+export function openChange(link: mut<Link>, type: Id<Type>): Id<Type> {
+    const row = link.tree.types.at(type);
+    const name = row.name;
+    if (is<OriginName>(name) && name.name === originChange.name) {
+        return link.plain(intrinsicAny);
+    }
+    const from = row.inputs;
+    let inputs = new IdList<Type>();
+    for (let i: uint32 = 0; i < from.count; i += 1) {
+        const old = link.tree.types.item(from, i);
+        const next = openChange(link, old);
+        inputs.append(next);
+    }
+    const run = link.tree.types.run(inputs);
+    return from.count === 0 ? type : link.tree.types.add(new Type(name, run));
+}
+
 // List[Pointer[T, _]]: the caller supplies the origins of an input.
-export function openInput(link: mut<Link>, type: Id<Type>, read: boolean): Id<Type> {
-    return wildcard(link, type) ? withInferred(link, type, true, read) : type;
+export function openInput(link: mut<Link>, type: Id<Type>): Id<Type> {
+    return wildcard(link, type) ? withInferred(link, type, true) : type;
 }
 
 // Whether a variable of the type needs the exact origins. Mojo converts only the origin of a pointer or a span by itself.
@@ -197,12 +216,12 @@ export function exactOrigins(link: mut<Link>, type: Id<Type>): boolean {
         const target = link.tree.types.item(row.inputs, 0);
         return exactOrigins(link, target);
     }
-    return !openInput(link, type, false).same(type);
+    return !openInput(link, type).same(type);
 }
 
 // A stored native function has one closed signature.
 export function closedInput(link: mut<Link>, type: Id<Type>): Id<Type> {
-    return withInferred(link, type, false, false);
+    return withInferred(link, type, false);
 }
 
 export function pointerTo(link: mut<Link>, target: Id<Type>, change: boolean): Id<Type> {
@@ -320,15 +339,15 @@ export function inferredView(link: mut<Link>, type: TypeId, source: TypeId | nul
     return link.tree.types.add(new Type(binding, run));
 }
 
-// The type of a record with loans, whose origins Mojo infers. Only a record that is read has no erased origin.
-export function inferredType(link: mut<Link>, source: TypeId | null, type: TypeId, read: boolean): Id<Type> {
+// The type of a record with loans, whose origins Mojo infers.
+export function inferredType(link: mut<Link>, source: TypeId | null, type: TypeId): Id<Type> {
     if (!loanRecord(link, type)) {
         return declaredType(link, source, type);
     }
-    if (!read && link.layout.erasesChanges(type)) {
+    if (link.layout.erasesChanges(type)) {
         // Resolver[_, MutUnsafeAnyOrigin]
         const closed = declaredType(link, source, type);
-        return openInput(link, closed, false);
+        return openInput(link, closed);
     }
     if (source !== null && link.program.types.at(source).open) {
         if (variableIndex(link, source, link.genericOwner, link.genericRoutine) !== null) {
@@ -340,7 +359,7 @@ export function inferredType(link: mut<Link>, source: TypeId | null, type: TypeI
     }
     if (link.names.families.applied(type)) {
         const closed = specialized(link, source, type);
-        return openInput(link, closed, true);
+        return openInput(link, closed);
     }
     const binding = link.struct(type);
     return link.plain(binding);
@@ -576,12 +595,13 @@ export function declaredInput(
     ) {
         return inputForm(link, type, content);
     }
-    if (cellInput(link, type, content) || (content.read() && loanForm(link.program, type, false).same(loanMaybe))) {
+    const maybe = content.read() && loanForm(link.program, type, false).same(loanMaybe);
+    if (maybe || cellInput(link, type, content)) {
         const form = declaredContent(link, source, type, content);
-        return new SignatureInput(conventionRead, openInput(link, form, true));
+        return new SignatureInput(maybe && !link.inDevice() ? conventionOwn : conventionRead, openInput(link, form));
     }
     const declared = declaredType(link, source, type);
-    const value = openInput(link, declared, content.read());
+    const value = openInput(link, declared);
     if (content.owned()) {
         return new SignatureInput(conventionOwn, value);
     }
@@ -820,6 +840,17 @@ export function resultPointer(link: mut<Link>, type: TypeId): Id<Type> {
     const target = valueType(link, type);
     return pointerTo(link, target, false);
 }
+// One definition serves all applications of a routine, so that an input takes a whole union only if each of them gets one.
+export function wholeInput(link: Link, type: TypeId, body: uint32, position: uint32): boolean {
+    let at: uint32 | null = link.names.families.first(body);
+    while (at !== null) {
+        if (!wholeUnion(link, type, link.layout.selected.unions.input(at, position))) {
+            return false;
+        }
+        at = link.names.families.next(at);
+    }
+    return true;
+}
 export function wholeUnion(link: Link, type: TypeId, supply: UnionSupply | null): boolean {
     if (
         supply === null ||
@@ -844,7 +875,7 @@ export function interfaceLoan(link: Link, type: TypeId, mode: PassingMode): bool
 export function inputForm(link: mut<Link>, type: TypeId, content: PassingMode): SignatureInput {
     if (content.owned()) {
         const stored = valueType(link, type);
-        return new SignatureInput(conventionOwn, openInput(link, stored, false));
+        return new SignatureInput(conventionOwn, openInput(link, stored));
     }
     if (link.inDevice() && link.gpu.registerRead(type, content)) {
         return new SignatureInput(conventionRead, valueType(link, type));
@@ -852,21 +883,22 @@ export function inputForm(link: mut<Link>, type: TypeId, content: PassingMode): 
     const change = content.mutable();
     const form = loanForm(link.program, type, change);
     if (form.whole || cellInput(link, type, content)) {
-        // §30.4.1. A copy of the view is a read. Its referent stays with the caller.
-        const view =
+        // §30.4.1. A copy of the view is a read. Its referent stays with the caller. An optional loan that stayed
+        // in the caller would count as used until the last use of an erased origin.
+        const given =
             !change &&
-            (form.same(loanUnion) || form.same(loanWide)) &&
             !link.inDevice() &&
-            link.names.structs.at(type).readName !== null;
+            (form.same(loanMaybe) ||
+                ((form.same(loanUnion) || form.same(loanWide)) && link.names.structs.at(type).readName !== null));
         const loan = loanType(link, type, change);
-        return new SignatureInput(view ? conventionOwn : conventionRead, openInput(link, loan, !change));
+        return new SignatureInput(given ? conventionOwn : conventionRead, openInput(link, loan));
     }
     let convention: Convention = change ? conventionChange : conventionRead;
     if (!change && link.layout.loans.keeps(type)) {
         convention = conventionPlace;
     }
     const stored = valueType(link, type);
-    return new SignatureInput(convention, openInput(link, stored, !change));
+    return new SignatureInput(convention, openInput(link, stored));
 }
 
 export function loopInput(link: mut<Link>): SignatureInput {

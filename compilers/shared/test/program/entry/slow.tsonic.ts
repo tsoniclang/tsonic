@@ -3,7 +3,7 @@ import { Id } from "../../../src/base/identity/id.js";
 import { type Uint32Vector, zeros } from "../../../src/base/identity/uint32-vector.js";
 import type { BodyRows } from "../../../src/core/bodies/body.js";
 import { ClosureBuild, InterfaceBuild, Widen } from "../../../src/core/operations/build.js";
-import { bodyOfTarget, Call, SlotTarget, ValueTarget } from "../../../src/core/operations/call.js";
+import { bodyOfTarget, Call, SlotTarget, ValueTarget, releasedElement } from "../../../src/core/operations/call.js";
 import { CallableConstant, type Constant } from "../../../src/core/storage/constant.js";
 import { Advance, Await, Background, Loop, Produce, Yield } from "../../../src/core/operations/control.js";
 import { Fillers, wholeSlot } from "../../../src/core/bodies/fillers.js";
@@ -23,7 +23,7 @@ import { BodyList } from "../../../src/program/rows/body-list.js";
 import type { Entry } from "../../../src/program/rows/boundary.js";
 import { Outline } from "../../../src/program/rows/outline.js";
 import type { Program } from "../../../src/program/rows/program.js";
-import { releasedElement, TypeContents } from "../../../src/program/types/type-contents.js";
+import { TypeContents } from "../../../src/program/types/type-contents.js";
 import {
     kindAsyncSequence,
     kindCallable,

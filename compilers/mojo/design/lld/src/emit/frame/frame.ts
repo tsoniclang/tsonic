@@ -186,7 +186,7 @@ export class Frame {
         design();
     }
     /** [lld] Reserve native storage for an as yet unnamed local. Record whether the outer declaration is a Keep or an ordinary native variable. Inputs, aliases, activation fields and previously allocated locals already have homes. */
-    reserve(this: mut<Frame>, id: BindingRef, kept: boolean): boolean {
+    reserve(this: mut<Frame>, id: BindingRef): boolean {
         design();
     }
     /** [lld] One check for Keep access, whether selected as guarded storage or reserved as a Keep in the enclosing block. An ordinary reserved local uses assignment and keeps its native origin. A capture alias with Storage.movesOutOfCapture names the cell in the environment itself. Use the same at, take and fill as for other guarded owners. All other aliases are exposed native operands. */

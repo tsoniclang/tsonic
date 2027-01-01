@@ -223,7 +223,7 @@ export class Frame {
         this.unbuilt.truncate(first);
     }
 
-    reserve(this: mut<Frame>, id: BindingRef, kept: boolean): boolean {
+    reserve(this: mut<Frame>, id: BindingRef): boolean {
         const position = id.position;
         if (
             this.names.at(position) !== 0 ||
@@ -233,8 +233,7 @@ export class Frame {
         ) {
             return false;
         }
-        // A native backing needs a declaration outside the choice, but no Keep access.
-        this.outer.replace(position, kept ? 1 : 2);
+        this.outer.replace(position, 1);
         return true;
     }
     // Whether the name can be used at this point.

@@ -292,33 +292,61 @@ The [file disposition](writer.md#file-disposition) lists the transitions. This i
         positions.test.mjs    positions across calls, suspension and restoration
         loans.test.mjs        each program in loans/ is emitted, compiled by Mojo and run
         loans/
+          moves/              one program for each form of an owner that moves after a loan
+            after-optional-loan.ts                       an owner that moves after an optional loan of it
+            field-after-a-view-behind-another-field.ts   a field that leaves after an object over a borrowed field
+            field-beside-an-object-with-a-loan.ts        a field that leaves while an object reads another one
+            owner-beside-a-kept-object.ts                an owner that moves while a conditional object changes another one
+            object-before-an-early-return.ts             such an object in a block that returns
+            object-in-an-inner-block.ts                  an owner that moves after the block with the object
+            outer-copy-inner-move.ts                     a copied operand before one that takes its owner
+            owner-after-an-object-with-its-loan.ts       an owner that moves after the object with its loan
+            owner-after-two-branches.ts                  an owner that moves on two ways after that object
+            place-after-taking-apart.ts                  a choice between two parts of an object that is taken apart
+            place-filled-on-one-branch.ts                a joined loan with an owner that only one branch fills
+            view-beside-a-change.ts                      a wider read of a union beside another read of its owner
+            view-of-parts-without-a-class.ts             a narrower read whose arms are texts and lists
           objects/            one program for each form of an object that holds loans
             cell-of-shared-owner.ts                      a loan from the cell of a shared owner
+            constructor-hands-on-a-changer.ts            a stored object with two loans for change, read by other functions
+            constructor-reads-a-changer.ts               a constructor that only reads an object with a loan for change
             copied-view-in-an-object.ts                  a small view with loans, copied into an object
             fields-beside-a-changed-one.ts               loans of two fields while a third one changes
             finally-in-a-generic-class.ts                one definition of each method with a finally block
             generic-owner-of-a-value-with-loans.ts       a generic owner of a value with a loan
             guard-of-a-shared-value.ts                   a guard that keeps the grant of its object
+            holder-of-a-changer.ts                       an object that reads another with two loans for change
             interface-of-an-object-with-loans.ts         an interface value over an object with loans
+            interface-over-changers.ts                   an interface value over such objects, also as an optional input
             interface-over-two-changes.ts                an interface value over two loans for change
+            loan-field-beside-a-change.ts                a loan through one field beside a change of another field
             nested-loans-in-fields.ts                    an object in an object, both with loans
             object-over-fields-of-another.ts             an object made from the loans of another one
             own-methods-in-a-constructor.ts              a constructor that calls its own methods
             several-owners-of-one-object.ts              one object with loans from several owners
             shared-owners-of-the-library.ts              Rc, Weak and Mutex with their guards
+            view-beside-another-owner.ts                 an object that keeps a view and a loan of a second owner
+            view-of-records-with-loans.ts                an object that keeps the view of a union of objects with loans
           values/             one program for each form of a lent value or result
+            absent-record-with-loans.ts                  an optional object with loans that is missing
             choice-in-a-generic-body.ts                  a choice between loans of a type variable
+            choice-in-a-union.ts                         a choice between two parts of a union
+            copied-record-with-loans.ts                  a copied object with loans as an optional input
             cursor-of-a-generic-list.ts                  a cursor over a generic list
             joined-text-inputs.ts                        a choice between texts that come as spans
+            local-named-self.ts                          a local with the name of the Mojo receiver
             loan-from-a-planned-owner.ts                 a loan from an owner whose end can fail
             loan-from-an-input.ts                        a result that lends from an input
             optional-loan-beside-a-local.ts              an optional input or a local value
             optional-loan-of-a-field.ts                  an optional loan of a field
+            other-field.ts                               a read of one field beside a change of another, without a copy
             owned-results-with-loans.ts                  owned results that hold loans of an input
             parts-of-a-lent-union.ts                     a lent union as a smaller union
             table-of-optional-values.ts                  a generic table of optional and mixed values
             union-input-of-a-generic-constructor.ts      a lent union into a generic constructor
             union-input-of-an-interface.ts               a lent union through an interface
+            union-into-two-applications.ts               a generic constructor that gets a whole union or one alternative
+            word-beside-constants.ts                     a text of a list beside other uses of that list
         device-methods.test.mjs  device methods and captures
         safety.mjs            inventory of native operations
         safety.test.mjs       classification and rejection
@@ -343,6 +371,7 @@ The [file disposition](writer.md#file-disposition) lists the transitions. This i
       programs/               one folder for each program: sources, expected output, order of releases (fixtures)
         installed/              cases importing the installed common library (fixtures)
           programs.mjs          modules and calls of each installed case group
+          positions.test.mjs    the position cases of the language contract in one application
           programs.test.mjs     run groups and inspect the suspension sites
         entry.test.mjs          synchronous entry and uncaught failure
         installation.test.mjs   installer, stop and case driver lifetimes
@@ -722,7 +751,7 @@ Use the target spelling of each authored identifier, retaining the source spelli
     from `if` import `if` as Item
     var `while`: Int32 = Item(7).`if`
 
-The [identifier and keyword reference](https://mojolang.static.modular.com/docs/reference/keywords/) distinguishes words of the language and input conventions. Record their spelling rules for the pinned compiler in the writer. Use the original word in backticks wherever that form preserves identity. If a position rejects it, reserve a prefixed name in the declaration's scope and carry that choice to each reference. The source compiler never invokes Mojo to choose a name. The pinned compiler parses `type_of` as a built-in operation. Quote that token in definitions, imports and references, including when produced by styling.
+The [identifier and keyword reference](https://mojolang.static.modular.com/docs/reference/keywords/) distinguishes words of the language and input conventions. Record their spelling rules for the pinned compiler in the writer. Use the original word in backticks wherever that form preserves identity. If a position rejects it, reserve a prefixed name in the declaration's scope and carry that choice to each reference. The source compiler never invokes Mojo to choose a name. The pinned compiler parses `type_of`, `origin_of` and `conforms_to` as built-in operations. Quote these words in definitions, imports and references, including when produced by styling.
 
 One generated program exercises every reserved spelling across files, imports, types, fields, calls and local references. Construct it as output trees so that an input-language keyword can also serve as a target identifier. Compile and execute it with the pinned compiler in the writer's tests.
 

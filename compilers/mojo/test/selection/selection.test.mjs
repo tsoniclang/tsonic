@@ -725,7 +725,7 @@ export function run(value: int32): int32 { let cell = new Cell(value); const sou
     const code = emit(program, select(program)).files.find(file => file.path.endsWith("/entry.mojo")).text;
     assert.match(code, /struct Reader\[origin_r: ImmOrigin, origin_m: MutOrigin\]/);
     assert.match(code, /reader: Reader\[_, _\]/);
-    assert.match(code, /Reader\[ImmUnsafeAnyOrigin, MutUnsafeAnyOrigin\]\(lend\(/);
+    assert.match(code, /fetch\(Reader\(lend\(source\)\)\)/);
 });
 
 test("optionals from separate calls keep their calls before the native conjunction", () => {
@@ -822,7 +822,7 @@ export function run(text: string): boolean {
     const code = emit(program, select(program)).files.find(file => file.path.endsWith("/entry.mojo")).text;
     assert.doesNotMatch(code, /row\.current\^|takefrom\((?:items\[|source\()/);
     assert.match(code, /source\(items\)\[\]\.copy\(\)/);
-    const check = code.slice(code.indexOf("def check("), code.indexOf("def field("));
+    const check = /def check\([\s\S]*?\n\n/.exec(code)[0];
     assert.match(check, /ref prior = box\.current/);
     assert.match(check, /return tap\(prior\.lent\(\)\)/);
     assert.doesNotMatch(check, /TokenRead\[|loan(?:_1)?\.(?:tag|item_)/);

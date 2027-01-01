@@ -64,6 +64,11 @@ export function guardJumps(link: mut<Link>, body: SelectedBody, storage: mut<Lis
     design();
 }
 
+/** [lld] Give each owner that moves while another local with a loan of it is still in scope a Keep, in a body with an erased origin. The type of a Keep with a loan for change has one too. An owner whose fields leave one by one gets none, and neither does one that only borrows the place. See part 3 §3. */
+export function guardLent(link: mut<Link>, body: SelectedBody, storage: mut<List<Home>>): void {
+    design();
+}
+
 /** [lld] Give each owner that some of the ways through a native finalizer end behind it, and others do not, a Keep. Only for a body that cannot wait. */
 export function guardFinalizers(link: mut<Link>, body: SelectedBody, cleanup: Cleanup, storage: mut<List<Home>>): void {
     design();

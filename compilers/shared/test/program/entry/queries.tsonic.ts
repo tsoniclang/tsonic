@@ -592,7 +592,7 @@ export function originFields(program: Program, owner: uint32): string {
             }
         }
     }
-    return finishText(move(text));
+    return finishText(text);
 }
 
 function fieldAt(program: Program, type: TypeId, step: StepId): Field {

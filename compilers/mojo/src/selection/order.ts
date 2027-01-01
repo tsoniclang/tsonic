@@ -222,7 +222,7 @@ function loopAt(order: Order, statement: uint32): uint32 | null {
     return null;
 }
 
-function changedIn(order: Order, binding: uint32, from: uint32, to: uint32): boolean {
+export function changedIn(order: Order, binding: uint32, from: uint32, to: uint32): boolean {
     for (let i: uint32 = 0; i < order.changes.count(); i += 2) {
         const at = order.changes.at(i);
         if (order.changes.at(i + 1) === binding && from <= at && at <= to) {

@@ -170,8 +170,18 @@ export function makeRead(
     arm: TypeId,
     value: ExpressionId,
 ): ExpressionId {
-    const item = choiceItem(link, union, arm, value);
     const shell = typeValue(link.tree, form);
+    return readWith(link, union, shell, arm, value);
+}
+
+export function readWith(
+    link: mut<Link>,
+    union: TypeId,
+    shell: ExpressionId,
+    arm: TypeId,
+    value: ExpressionId,
+): ExpressionId {
+    const item = choiceItem(link, union, arm, value);
     return invoke1(link.tree, shell, item);
 }
 

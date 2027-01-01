@@ -74,6 +74,26 @@ For two granted elements of the same collection retain the one backing and the t
 
 For suspension or a loan returned by a producer keep the actual owner and selection of [part 3A](03a-projections.md). Do not repeat a call, visible bound or test to rediscover that selection.
 
+**A struct with two or more loans for change.** Mojo treats two inputs with one mutable origin as one place and refuses them in one call. The parameter for change of such a struct is therefore `MutUnsafeAnyOrigin` from its construction on, and the exclusive access that shared proved stands for it. Every input names the same origin, also one that is only read: `facts: Facts[_, MutUnsafeAnyOrigin]`. With an open origin there, a part of `self` would no longer fit the input of the next method. The parameter for reading keeps the exact owner. Inside a struct a part of `self` of such a type is passed as `rebind[Facts[Self.origin_r, MutUnsafeAnyOrigin]](self.facts)`, also behind a pointer field and for the object behind an interface value. An input that a constructor stores has an origin of the object as well: `judges(rebind[Course[course.origin_r, MutUnsafeAnyOrigin]](course))`. This is the one exception to the rule above on erased origins.
+
+**A constructor names only origins that its struct has.** `Escapes(course)` that keeps one loan for reading of a `Course` takes `course: Course[Self.origin_r, _]`. A view of a union that the object keeps comes as a value, so its input has the type with the origins of the object and no `ref`: `form: FormRead[Self.origin_r, Self.origin_m]`.
+
+**A loan through a field names the field.** The object `Walk(names, self.inputs)` has the origin `origin_of(names, self.inputs)` and not `origin_of(names, self)`. Another field of the same object can change while the loan lives: `walk.follow(self.work)`.
+
+**One definition, one form of a union input.** A generic routine takes a whole union only if each of its applications gets a whole union. Otherwise all of them take the view.
+
+**Where a loan ends in the caller.** Mojo keeps every value in scope alive up to the last use of a value with an erased origin (`MutUnsafeAnyOrigin`). A loan in a variable then still counts as used when its owner moves, and Mojo refuses `name^`. So a loan that the program reads only once gets no variable:
+
+| Case | Form |
+| --- | --- |
+| loan for an optional input | The input is `var member: Optional[Pointer[Name, _]]`, and the call writes `Optional(lend(name))`. |
+| read of one union as another | One function in a module for each source, each set of arms that are still possible and each target takes the view: `selection_read(apply.target.lent())`. The caller keeps no view and repeats no origin. In a shared definition and in device code the conversion stays in the expression, because a function at module scope has no variables of the class and no device variant. |
+| local object that holds a loan, in a body with an erased origin | The owner stands in a `Keep` if it moves after the object is declared: `total(rows.take())`. The variable `rows` stays, so that each way through the body is right without a mark. Shared names the owners behind each local (`Storage.support`). A body has an erased origin if it holds a type with two loans for change, or a `Keep` of any type with a loan for change: the `Keep` is declared before its value, so its type cannot name the owner. |
+
+**A joined loan names only filled places.** `origin_of(first, second)` counts as a use of both. An owner that only one branch fills stands in a `Keep` that the surrounding block declares. After `var visit, path = project^.unpack()` the origin names `visit.id` and no longer `project.visit.id`.
+
+**None has no type.** Mojo infers neither a type nor an origin from `None`. Write the type where a variable or an input starts without a value: `Optional[Facts[ImmStaticOrigin, MutUnsafeAnyOrigin]]()`.
+
 **Structs that contain loans.** Parameterize a struct by the origins its stored fields need. Supply the proven read and change origins at construction, use and release. For example,
 
     struct Env[origin_r: ImmOrigin, origin_m: MutOrigin]:
@@ -138,7 +158,7 @@ Bind a native reference after any preceding private check handler. Assign throug
 
 ### Local references
 
-A loan used only as a place stays a place. For a stable local with an initialized declaration, bind `ref name = place` on its successful edge. The declaration of a loan of a local, of an input or of an element follows the same rule: `ref p = xs[i]`. A pointer in a variable is only for a loan that is replaced, lives over a wait or is an element or a field whose place needs a new evaluation. Mojo keeps a value alive as long as a named pointer to it can meet a loan without an origin, so a value with a planned release could not end behind such a pointer. A reference does not do this. Use Storage for mutability, sharing, holes, escape and suspension requirements. There is no scan of definitions. A read through a loan can copy a scalar only under the first row of the table above. Only two mutable elements of one list that are lent to one call need a pointer without a tracked origin, and the call makes it. For results use the given origins. For a projection crossing suspension follow [part 3A](03a-projections.md). A saved coordinate adds no origin parameter of its own.
+A loan used only as a place stays a place. For a stable local with an initialized declaration, bind `ref name = place` on its successful edge. The declaration of a loan of a local, of an input or of an element follows the same rule: `ref p = xs[i]`. This includes a text: `ref command = words[0]`. A `StringSpan` in a variable borrows the bytes inside the string, and Mojo 1.3.0 ends such a borrow at the next use of the list, also at `len(words)`. Only a value that is a span already stays one. A pointer in a variable is only for a loan that is replaced, lives over a wait or is an element or a field whose place needs a new evaluation. Mojo keeps a value alive as long as a named pointer to it can meet a loan without an origin, so a value with a planned release could not end behind such a pointer. A reference does not do this. Use Storage for mutability, sharing, holes, escape and suspension requirements. There is no scan of definitions. A read through a loan can copy a scalar only under the first row of the table above. Only two mutable elements of one list that are lent to one call need a pointer without a tracked origin, and the call makes it. For results use the given origins. For a projection crossing suspension follow [part 3A](03a-projections.md). A saved coordinate adds no origin parameter of its own.
 ## 4. Loans that can be missing
 
 A loan for reading that can be missing is a loan of a union with `null`. Mojo needs a form for the loan of every union, so this section has them all.
@@ -278,12 +298,13 @@ if missing:
     chosen = lend(right.at())
 ```
 
-`Keep[T]` holds an owned variable for one of four reasons only:
+`Keep[T]` holds an owned variable for one of five reasons only:
 
 - A borrowed union carries a pointer into the selected conditional owner beyond its initializing arm. The empty home exists on both paths.
 
 - The storage lives over a wait. Mojo does not follow a field of a frame.
 - The type has a planned release and the end depends on the way. Shared supplies the flags of that end. This includes an operand of a loop test whose two exits both leave its scope.
+- Another local holds a loan of it, it moves later, and the body has an erased origin (section 3). A local that only holds its own value is no reason.
 - It is an owned capture of an arrow whose body takes it out of the environment, or of a function that is called once. A call takes the capture, and the function value can still end without a call.
 
 `there` asks for its content. Take the value whole with `home.take()`. Never take it out of the place that `at()` shows, because the home would still count it as there.

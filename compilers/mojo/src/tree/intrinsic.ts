@@ -56,6 +56,7 @@ export const intrinsicUntracked = new Intrinsic("MutUntrackedOrigin");
 export const intrinsicReceiver = new Intrinsic("self");
 export const intrinsicUntrackedRead = new Intrinsic("ImmUntrackedOrigin");
 export const intrinsicTypeOf = new Intrinsic("type_of");
+export const intrinsicOriginOf = new Intrinsic("origin_of");
 export const intrinsicPointer = new Intrinsic("Pointer");
 export const intrinsicNoneType = new Intrinsic("NoneType");
 // The struct in which it stands.
@@ -123,7 +124,6 @@ export function intrinsicName(name: string): boolean {
         name === "Array" ||
         name === "Span" ||
         name === "origin_of" ||
-        name === "self" ||
         name === "type_of" ||
         name === "Pointer" ||
         name === "NoneType" ||
