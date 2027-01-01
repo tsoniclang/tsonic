@@ -12,6 +12,8 @@ const limits = [
     "--user",
     "--scope",
     "-q",
+    // All test programs of the machine share the memory limit of this slice.
+    "--slice=tsonictests.slice",
     "-p",
     "MemoryMax=8G",
     "-p",
@@ -25,7 +27,7 @@ const limits = [
     "0-" + (cores - 1),
 ];
 
-// Keep parallel clients inside their shared user scope. A new systemd scope would escape that budget.
+// Each program gets its own scope in the shared slice. With TSONIC_MOJO_SCOPE=inherit it stays in the scope of its client.
 function launcher() {
     if (process.platform === "darwin") {
         return [process.execPath, join(import.meta.dirname, "darwin.mjs"), String(seconds), "8192"];
