@@ -70,6 +70,19 @@ Read the examples across a row. They show the part that matters, with surroundin
 
 ## Variables, arguments and copies
 
+A source `string` has the platform string type in signatures, fields,
+locals, results and type arguments. Use JavaScript `string`, C# `string`,
+Rust `str` behind a read reference and a standard owning string for an
+owner, and Mojo `String`. A writer cannot change the type because it
+sees repeated append, slicing, a retained value or a copy. Preserve
+the selected borrow, move and copy operations and the order in which
+each part is evaluated. Check the validity of foreign text on entry.
+
+An author can use a library builder explicitly. Its implementation
+and any measured target-specific alternative belong to the library.
+No writer recognizes a builder class, substitutes it for a string or
+inserts a builder in a loop.
+
 | Rule | Source | JavaScript | C# | Rust | Mojo |
 |---|---|---|---|---|---|
 | 41. Keep the author's used locals. Introduce a binding in the smallest possible scope only to avoid repetition or to preserve observable order, failure, an address, lifetime, join, suspension or cleanup. Never give a place a second name without such a need. | `const frame = make(); visit(frame)` | `const frame = make(); visit(frame)` | `Frame frame = Make(); Visit(in frame);` | `let frame = make(); visit(&frame);` | `var frame = make()` then `visit(frame)` |
