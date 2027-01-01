@@ -83,7 +83,8 @@ function client(folder, row) {
         mkdirSync(dirname(path), { recursive: true });
         let text = file.text;
         if (file.path === "lib.rs" && row.output.support) {
-            text += "\n#[allow(dead_code)]\nmod boundary {\n" + row.output.support + "\n}\n";
+            // The native test library publishes the same API to every case. Each imports its own subset.
+            text += "\npub mod boundary {\n" + row.output.support + "\n}\n";
         }
         if (file.path === "lib.rs" && row.calls.length) {
             if (!row.output.frame && row.output.manifest.exports.some(entry => entry.waits || entry.task)) {
