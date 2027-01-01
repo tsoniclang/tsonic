@@ -47,8 +47,8 @@ function closedName(codes: TypeNames, type: TypeId): string {
     design();
 }
 
-/** [lld] Use the declared stem or for an anonymous union join at most three closed arm names with Or and mark additional arms with OrMore. */
-function preferredName(program: Program, codes: TypeNames, type: TypeId): string {
+/** [lld] Use the shared payload stem for every tagged union before reserving its Mojo spelling in the local scope. */
+function preferredName(program: Program, codes: TypeNames, families: Families, type: TypeId): string {
     design();
 }
 

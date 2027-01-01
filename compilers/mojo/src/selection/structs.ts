@@ -110,20 +110,11 @@ function closedName(codes: TypeNames, type: TypeId): string {
     return typeName(prefix, codes.type(type));
 }
 
-function preferredName(program: Program, codes: TypeNames, type: TypeId): string {
-    if (codes.home(type) !== null) {
-        return codes.plainType(type);
+function preferredName(program: Program, codes: TypeNames, families: Families, type: TypeId): string {
+    if (tagged(program, type)) {
+        return families.source.unionName(type);
     }
-    if (!tagged(program, type)) {
-        return typeName("", codes.plainType(type));
-    }
-    const count = program.types.memberCount(type);
-    let result = closedName(codes, program.types.member(type, 0));
-    for (let i: uint32 = 1; i < count && i < 3; i += 1) {
-        const arm = closedName(codes, program.types.member(type, i));
-        result = concat(concat(result, "Or"), arm);
-    }
-    return count > 3 ? concat(result, "OrMore") : result;
+    return codes.home(type) === null ? typeName("", codes.plainType(type)) : codes.plainType(type);
 }
 
 // The types that the output has a struct for, in the order of the program.
@@ -159,7 +150,7 @@ export class OutputStructs {
             const type = new Id<TypeRow>(position);
             if (emitted(program, order, type) && families.groups.layout(type).same(type)) {
                 const module = codes.home(type);
-                const source = preferredName(program, codes, type);
+                const source = preferredName(program, codes, families, type);
                 const plain = order.spelling.type(source);
                 const full =
                     module === null && tagged(program, type) ? plain : order.spelling.type(closedName(codes, type));
@@ -179,7 +170,7 @@ export class OutputStructs {
             }
             const module = codes.home(type);
             const group = module === null ? common : module.position;
-            const source = preferredName(program, codes, type);
+            const source = preferredName(program, codes, families, type);
             const plain = order.spelling.type(source);
             const full =
                 module === null && tagged(program, type) ? plain : order.spelling.type(closedName(codes, type));

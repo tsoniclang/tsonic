@@ -391,8 +391,8 @@ export class Families {
         if (first.same(union)) {
             return member;
         }
-        const family = this.source.unionBindings(union);
-        const key = family === null ? null : this.source.arm(family.source, member);
+        const family = this.source.union(union);
+        const key = family === null ? null : this.source.arm(family.pattern, member);
         const arm = key === null ? null : this.source.arm(first, key);
         if (arm === null) {
             throw new Error("A shared union requires a unique representative arm");

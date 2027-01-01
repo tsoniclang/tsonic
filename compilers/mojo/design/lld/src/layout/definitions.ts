@@ -1,3 +1,4 @@
+/** [lld] Identify the arm through the shared union pattern, then select the corresponding member of the family representative. */
 /** [lld] Join loan requirements across the members and the implementations selected by shared before choosing a native parameter or a stored place. */
 import type { Intrinsic } from "../tree/intrinsic.js";
 /** [lld] A single owned field declared as a parameter may carry a direct planned release. Require a standalone end on both the owner and the argument. Fix an argument that needs a container, explicit hook on the owner, executor, several effects or independent routine error contract. Other positions can still share. */
