@@ -52,6 +52,7 @@ import {
     readsLoans,
     resultType,
     valueType,
+    closedInput,
 } from "./typing.js";
 import { plainType } from "../../layout/shape.js";
 import { releaseName } from "../../layout/view.js";
@@ -147,7 +148,9 @@ class Dispatch {
         const binding = this.link.tree.bindings.add(temporary("argument", 1));
         const form = inputForm(this.link, type, content);
         const mode = token ? conventionRead : form.convention;
-        this.parameters.append(this.link.tree.parameters.add(new Parameter(mode, binding, form.type)));
+        // A native entry behind the value has one closed signature.
+        const closed = content.owned() ? closedInput(this.link, form.type) : form.type;
+        this.parameters.append(this.link.tree.parameters.add(new Parameter(mode, binding, closed)));
         this.names.append(binding);
         this.owned.append(content.owned() && !plainType(this.link.program, type) ? 1 : 0);
     }

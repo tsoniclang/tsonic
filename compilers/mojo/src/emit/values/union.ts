@@ -12,9 +12,7 @@ import {
     invoke0,
     invoke1,
     shown,
-    invoke2,
     member,
-    method0,
     negated,
     truth,
     typeValue,
@@ -32,23 +30,12 @@ import type { Reading } from "../frame/source.js";
 import { fieldChoice } from "./fields.js";
 import { rowAt, rowCount } from "@platform/list";
 import { kindUnion } from "@types/domains/domains";
-import { dispatched, absence, onlyArm, tagged } from "../../layout/union.js";
-import { loanForm, type LoanForm, loanMaybe, loanUnion, loanValue, loanWide } from "../../layout/loan.js";
-import {
-    runtimeArmloan,
-    runtimeLoanmaybe,
-    runtimeMaybeloan,
-    runtimeMaybewide,
-    runtimeNarrowloan,
-    runtimePartsof,
-    runtimeWidearm,
-    runtimeWidemaybe,
-} from "../../runtime/catalog.js";
+import { dispatched, absence, onlyArm } from "../../layout/union.js";
+import { loanForm, loanMaybe, loanValue } from "../../layout/loan.js";
 import { Evaluate, Inferred } from "../../tree/statement.js";
 import { absent } from "../../tree/literal.js";
 import { operatorEqual, operatorIs, operatorIsNot, operatorNotEqual, operatorOr } from "../../tree/operator.js";
-import { applied, applied2, runtimeCall } from "../adapters/apply.js";
-import { armOut, inUnion, typedNumber, widenValue } from "./arm.js";
+import { armOut, widenValue } from "./arm.js";
 import type { Link } from "../frame/link.js";
 import { armPlace, UnionBase } from "./unions.js";
 import {
@@ -246,81 +233,29 @@ function destination(link: mut<Link>, from: TypeId, to: TypeId, value: Expressio
     return link.tree.types.add(new Type(binding, run));
 }
 
+// Every tagged union has a read companion, so the remaining target is a value or an optional.
 function widenLoan(link: mut<Link>, from: TypeId, to: TypeId, value: ExpressionId): ExpressionId {
     if (fieldChoice(link, to)) {
         const form = injection(link, from, to, value);
         return makeRead(link, to, form, from, value);
     }
     const wanted = loanForm(link.program, to, false);
-    const given = loanForm(link.program, from, false);
-    if (wanted.same(loanValue)) {
-        if (given.same(loanValue)) {
-            return widenValue(link, from, to, value);
-        }
-        // A test can leave only scalar arms or a callable beside null. The source is still a loan.
-        if (onlyArm(link.program, to) !== null) {
-            return betweenLoans(link, given, to, loanMaybe, value);
-        }
-        const loan = given.same(loanWide) ? runtimeCall(link, runtimeNarrowloan, value) : value;
-        const parts = runtimeCall(link, runtimePartsof, loan);
-        return inUnion(link, to, parts);
+    if (wanted.same(loanValue) && loanForm(link.program, from, false).same(loanValue)) {
+        return widenValue(link, from, to, value);
+    }
+    if (!wanted.same(loanMaybe)) {
+        throw new Error("A loan of a tagged union needs its read companion");
     }
     if (absence(link.program, from)) {
-        if (wanted.same(loanMaybe)) {
-            const empty = injection(link, from, to, value);
-            const make = typeValue(link.tree, empty);
-            return invoke0(link.tree, make);
-        }
-        return noLoan(link, to, wanted);
+        const empty = injection(link, from, to, value);
+        const make = typeValue(link.tree, empty);
+        return invoke0(link.tree, make);
     }
-    if (tagged(link.program, from)) {
-        // A union of numbers is stored, and its loan is a copy.
-        const lent = given.same(loanValue) ? method0(link.tree, value, "lent") : value;
-        const form = given.same(loanValue) ? loanUnion : given;
-        return betweenLoans(link, form, to, wanted, lent);
-    }
-    const only = onlyArm(link.program, from);
-    if (wanted.same(loanMaybe)) {
-        // Mojo makes one conversion by itself: from the loan of the arm, or from its origin, and not both.
-        if (only !== null) {
-            return value;
-        }
-        const type = injection(link, from, to, value);
-        const callee = typeValue(link.tree, type);
-        return invoke1(link.tree, callee, value);
-    }
-    const wide = wanted.same(loanWide);
-    const arm = only ?? from;
-    const type = loanType(link, arm, false);
-    const tag = typedNumber(link, to, arm);
-    if (only !== null) {
-        return applied2(link, wide ? runtimeMaybewide : runtimeMaybeloan, type, value, tag);
-    }
-    return applied2(link, wide ? runtimeWidearm : runtimeArmloan, type, value, tag);
-}
-
-function betweenLoans(
-    link: mut<Link>,
-    given: LoanForm,
-    to: TypeId,
-    wanted: LoanForm,
-    value: ExpressionId,
-): ExpressionId {
-    if (wanted.same(loanMaybe)) {
-        const arm = onlyArm(link.program, to);
-        if (arm === null) {
-            throw new Error("Expected a union with one arm");
-        }
-        const type = loanType(link, arm, false);
-        return applied(link, given.same(loanWide) ? runtimeWidemaybe : runtimeLoanmaybe, type, value);
-    }
-    if (given.same(wanted)) {
+    // Mojo makes one conversion by itself: from the loan of the arm, or from its origin, and not both.
+    if (onlyArm(link.program, from) !== null) {
         return value;
     }
-    if (given.same(loanWide)) {
-        return runtimeCall(link, runtimeNarrowloan, value);
-    }
-    const type = loanType(link, to, false);
+    const type = injection(link, from, to, value);
     const callee = typeValue(link.tree, type);
     return invoke1(link.tree, callee, value);
 }
@@ -369,13 +304,6 @@ function eachArm(link: mut<Link>, from: TypeId, through: TypeId, to: TypeId, val
         throw new Error("Two unions without a common arm");
     }
     return result;
-}
-
-function noLoan(link: mut<Link>, to: TypeId, wanted: LoanForm): ExpressionId {
-    const type = loanType(link, to, false);
-    const callee = typeValue(link.tree, type);
-    const zero = integer(link.tree, 0);
-    return wanted.same(loanWide) ? invoke1(link.tree, callee, zero) : invoke2(link.tree, callee, zero, zero);
 }
 
 // The one conversion of a value to the type of its place. A lent source has the form of its loan.

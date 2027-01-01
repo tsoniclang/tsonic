@@ -4,6 +4,7 @@ from std.collections.string.string_span import get_static_string
 from std.ffi import _get_global
 from std.memory import MaybeUninit, OwnedPointer
 from std.atomic import Atomic, Ordering
+from .fault import Failure
 
 comptime Read = ImmUnsafeAnyOrigin
 
@@ -253,18 +254,20 @@ struct Space[T: Movable](Movable):
 
 
 trait Planned(Movable):
-    """A type whose release has a moment in the program. `Error` is `Failure`, or `Never` if the release cannot fail."""
+    """A type whose release has a moment in the program and cannot fail."""
 
-    comptime Error: Movable & Deinitable
-
-    def release(deinit self) raises Self.Error:
+    def release(deinit self):
         ...
 
 
-# If one of several releases fails, the others still run, and the last error goes on.
+trait Failing(Movable):
+    """A type whose release has a moment in the program and can fail."""
+
+    def release(deinit self) raises Failure:
+        ...
 
 
-def releasemaybe[T: Planned](var value: Optional[T]) raises T.Error:
+def releasemaybe[T: Planned](var value: Optional[T]):
     if value is None:
         value^.deinit_assert_empty()
         return
@@ -273,8 +276,24 @@ def releasemaybe[T: Planned](var value: Optional[T]) raises T.Error:
     inside^.release()
 
 
-def releaselist[T: Planned](var value: List[T]) raises T.Error:
-    var pending: Optional[T.Error] = None
+def releasemaybe[T: Failing](var value: Optional[T]) raises Failure:
+    if value is None:
+        value^.deinit_assert_empty()
+        return
+    var inside = value.take()
+    value^.deinit_assert_empty()
+    inside^.release()
+
+
+def releaselist[T: Planned](var value: List[T]):
+    while len(value) > 0:
+        value.pop().release()
+    value^.deinit_with(forget[T])
+
+
+# If one of several releases fails, the others still run, and the last error goes on.
+def releaselist[T: Failing](var value: List[T]) raises Failure:
+    var pending: Optional[Failure] = None
     while len(value) > 0:
         var last = value.pop()
         try:
@@ -286,8 +305,14 @@ def releaselist[T: Planned](var value: List[T]) raises T.Error:
         raise pending.take()
 
 
-def releasearray[T: Planned, count: Int](var value: Array[T, count]) raises T.Error:
-    var pending: Optional[T.Error] = None
+def releasearray[T: Planned, count: Int](var value: Array[T, count]):
+    for j in range(count):
+        takefrom(value[count - 1 - j]).release()
+    forget(value^)
+
+
+def releasearray[T: Failing, count: Int](var value: Array[T, count]) raises Failure:
+    var pending: Optional[Failure] = None
     for j in range(count):
         try:
             takefrom(value[count - 1 - j]).release()

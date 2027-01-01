@@ -7,8 +7,9 @@ import type { Contracts } from "./contracts.js";
 /** [lld] Identify the arm through the shared union pattern, then select the corresponding member of the family representative. */
 /** [lld] Join loan requirements across the members and the implementations selected by shared before choosing a native parameter or a stored place. */
 import type { Intrinsic } from "../tree/intrinsic.js";
-/** [lld] A single owned field declared as a parameter may carry a direct planned release. Require a standalone end on both the owner and the argument. Fix an argument that needs a container, explicit hook on the owner, executor, several effects or independent routine error contract. Other positions can still share. */
-/** [lld] Give Definitions.releasePaths the native release classification for each closed actual. Compare the returned class at corresponding argument positions. A native release needs no additional work. A planned release must have one expressible operation and bound for every varying position. */
+/** [lld] A planned release is a native bound: Planned without an error, Failing with Failure. An argument whose release has no method keeps its own key. */
+/** [lld] An argument key contains its native passing form and whether it is a plain number, natively released, Planned or Failing. Copyable and movable arguments have the same key. */
+/** [lld] Rank each member by the arguments that have a copy. The first member supplies the bounds, so it must have the weakest bound in every position. Split a family without such a member by its copies. A struct whose copy depends on its arguments conforms to Copyable under that condition. */
 /** [lld] Read each selected expression through the body and its declared type through Definitions. Consult the exposed variable and class shapes to match declarations. A writer never reads verified storage rows or template arrays. */
 /** [lld] A reached static requirement needs a corresponding native trait and method, otherwise keep the affected routine separate during refinement. */
 /** [lld] A native class with fixed loan fields can share its type arguments when the members agree on the read and change origins. Match these two requirements separately from the argument capabilities. */
@@ -40,19 +41,23 @@ export class Families {
         design();
     }
     /** [lld] Number of positions before projecting away fixed arguments, in the order of the retained union binder. */
-    unionCount(type: TypeId): uint32 {
+    shapeCount(type: TypeId): uint32 {
         design();
     }
     /** [lld] Return a formal spelling in binder order, or the head of a varying arm in payload order. */
-    unionName(program: Program, type: TypeId, position: uint32): string | null {
+    shapeName(program: Program, type: TypeId, position: uint32): string | null {
         design();
     }
     /** [lld] Project an occurrence through the family's pattern. Require the unique corresponding argument, even for a use in a different open declaration. */
-    unionArgument(type: TypeId, image: TypeId, position: uint32): TypeId {
+    shapeArgument(type: TypeId, image: TypeId, position: uint32): TypeId {
         design();
     }
     /** [lld] Resolve the identity of a variable or complete payload to a varying parameter of this union. */
-    unionVariable(owner: TypeId, source: TypeId): uint32 | null {
+    shapeVariable(owner: TypeId, source: TypeId): uint32 | null {
+        design();
+    }
+    /** [lld] Give the native parameters that decide whether an application of this struct has a copy. Empty if the struct always or never has one. */
+    copied(program: Program, layout: Layout, type: TypeId): Uint32Vector {
         design();
     }
     variable(owner: TypeId | null, routine: InstanceId | null, position: uint32): uint32 | null {

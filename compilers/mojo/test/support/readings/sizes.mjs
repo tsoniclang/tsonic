@@ -1,3 +1,4 @@
+import { mojoName } from "./bodies.mjs";
 import assert from "node:assert/strict";
 import { checkReadingSizes } from "../../../../../tests/programs/comparisons/reading-sizes.mjs";
 
@@ -17,6 +18,7 @@ function* declarations(text) {
 }
 
 export function readingSpan(number, name, files) {
+    const styled = mojoName(name);
     const parts = [];
     let main = false;
     for (const file of files) {
@@ -24,11 +26,11 @@ export function readingSpan(number, name, files) {
             continue;
         }
         for (const row of declarations(file.text)) {
-            const primary = number === 11 ? /^File(?:_[\da-f]{8})?$/.test(row.name) : row.name === name;
+            const primary = number === 11 ? /^File(?:_[\da-f]{8})?$/.test(row.name) : row.name === styled;
             const exclusive =
                 number === 11
                     ? row.name === "close" || /^File_(?:close|init|release)\b/.test(row.name)
-                    : row.name.startsWith(name + "_");
+                    : row.name.startsWith(styled + "_");
             if (primary) {
                 main = true;
             }

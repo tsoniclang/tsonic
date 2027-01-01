@@ -20,14 +20,18 @@ function emptyArray(program: Program, type: TypeId): boolean {
     return size !== null && size === 0;
 }
 
-export function constructed(frame: mut<Frame>, id: ExpressionRef, receiver: BindingRef): ExpressionId {
+// The open type of a value in construction. Only a generic body has one.
+export function constructedType(frame: Frame, id: ExpressionRef, receiver: BindingRef): TypeId | null {
     const caller = frame.body.id;
-    const type = frame.body.expression(id).type;
-    const declared =
-        frame.link.variables !== null && is<Id<InstanceKey>>(caller)
-            ? (frame.link.names.families.source.expression(caller, id) ??
+    return frame.link.variables !== null && is<Id<InstanceKey>>(caller)
+        ? (frame.link.names.families.source.expression(caller, id) ??
               frame.link.names.families.source.binding(caller, receiver))
-            : frame.body.binding(receiver).declared;
+        : frame.body.binding(receiver).declared;
+}
+
+export function constructed(frame: mut<Frame>, id: ExpressionRef, receiver: BindingRef): ExpressionId {
+    const declared = constructedType(frame, id, receiver);
+    const type = frame.body.expression(id).type;
     return filled(frame, type, declared);
 }
 

@@ -10,6 +10,8 @@ import type { ImplicitlyCopyable, mut, uint32 } from "@platform/core";
 import type { PassingMode, TypeId } from "@types/rows/type-rows";
 import type { ExpressionId } from "./expression.js";
 import type { Link } from "./link.js";
+import type { Binding } from "../../tree/binding.js";
+import type { Inferred, Variable } from "../../tree/statement.js";
 import type { Type } from "../../tree/type.js";
 
 /** [lld] Native carrier for the selected passing mode. */
@@ -58,5 +60,16 @@ export function flagField(scope: uint32, position: uint32): string {
 
 /** [lld] A frame field is declared with Self origins. The maker and every caller use one exact specialization. When the field has origins use the standard compile-time checked rebind to expose that same concrete field by reference inside a generic method. No pointer conversion or change of ownership. A field without origins is already concrete. */
 export function concreteField(link: mut<Link>, type: Id<Type>, place: ExpressionId): ExpressionId {
+    design();
+}
+
+/** [lld] The declaration of a local with its first value. Mojo infers the origins from that value. A local that receives another loan later needs a declared type. */
+export function initialized(
+    link: Link,
+    name: Id<Binding>,
+    type: Id<Type>,
+    value: ExpressionId,
+    changes: boolean,
+): Variable | Inferred {
     design();
 }

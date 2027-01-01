@@ -13,8 +13,6 @@ import { dispatched, onlyArm, tagged } from "../../layout/union.js";
 import { concat, decimal } from "../../platform/format.js";
 import {
     runtimeAddressof,
-    runtimeDeferarm,
-    runtimeDroparm,
     runtimeEndvalue,
     runtimeFailure,
     runtimeForget,
@@ -25,7 +23,6 @@ import {
     runtimeStepmaybe,
     runtimeStepmaybebox,
     runtimeTakefrom,
-    runtimeUnionarm,
 } from "../../runtime/catalog.js";
 import { Binding } from "../../tree/binding.js";
 import type { Block } from "../../tree/block.js";
@@ -46,7 +43,7 @@ import {
     While,
 } from "../../tree/statement.js";
 import { Parameter, conventionChange, conventionOwn, Outcome } from "../../tree/type.js";
-import { applied, applied2, runtimeCall } from "../adapters/apply.js";
+import { runtimeCall } from "../adapters/apply.js";
 import {
     binary,
     type ExpressionId,
@@ -67,8 +64,8 @@ import { hidden } from "../adapters/hidden.js";
 import type { Link } from "../frame/link.js";
 import { still } from "../slots/moved.js";
 import { add, call, Step } from "./stepped.js";
-import { armType, loopParameter, valueType } from "../types/typing.js";
-import { fieldChoice, itemName } from "../values/fields.js";
+import { loopParameter, valueType } from "../types/typing.js";
+import { itemName } from "../values/fields.js";
 import { owningRelease } from "./pending.js";
 import { armBranch } from "../types/variant.js";
 
@@ -187,41 +184,22 @@ function arms(step: mut<Step>): IdList<Statement> {
         }
         const union = step.place();
         let one = new IdList<Statement>();
-        if (fieldChoice(step.link, step.type)) {
-            const armField = itemName(step.link, step.type, arm);
-            const field = member(step.link.tree, union, armField);
-            if (step.link.layout.steps.at(arm) !== null) {
-                const place = shown(step.link.tree, field, "value");
-                if (step.link.layout.boxes.has(arm)) {
-                    step.each(one, runtimeStepbox, place, arm);
-                } else {
-                    step.end(one, arm, place);
-                }
+        const armField = itemName(step.link, step.type, arm);
+        const field = member(step.link.tree, union, armField);
+        if (step.link.layout.steps.at(arm) !== null) {
+            const place = shown(step.link.tree, field, "value");
+            if (step.link.layout.boxes.has(arm)) {
+                step.each(one, runtimeStepbox, place, arm);
             } else {
-                let value = method0(step.link.tree, field, "take");
-                if (step.link.layout.boxes.has(arm)) {
-                    value = method0(step.link.tree, value, "take");
-                }
-                const end = ending(step.link, arm, value, step.loop);
-                add(step.link, one, end);
+                step.end(one, arm, place);
             }
         } else {
-            const words = member(step.link.tree, union, "words");
-            const inside = armType(step.link, arm);
-            if (step.link.layout.releasing.has(arm)) {
-                const list = step.list();
-                const deferred = applied2(step.link, runtimeDeferarm, inside, words, list);
-                call(step.link, one, deferred);
-                const place = applied(step.link, runtimeUnionarm, inside, words);
-                if (step.link.layout.boxes.has(arm)) {
-                    step.each(one, runtimeStepbox, place, arm);
-                } else {
-                    step.end(one, arm, place);
-                }
-            } else {
-                const drop = applied(step.link, runtimeDroparm, inside, words);
-                call(step.link, one, drop);
+            let value = method0(step.link.tree, field, "take");
+            if (step.link.layout.boxes.has(arm)) {
+                value = method0(step.link.tree, value, "take");
             }
+            const end = ending(step.link, arm, value, step.loop);
+            add(step.link, one, end);
         }
         const tag = member(step.link.tree, union, "tag");
         const yes = step.link.tree.block(one);

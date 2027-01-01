@@ -1,3 +1,5 @@
+import type { Binding } from "../../tree/binding.js";
+import { Inferred, Variable } from "../../tree/statement.js";
 import { Id } from "@base/identity/id";
 import { IdList } from "@base/identity/list";
 import type { ImplicitlyCopyable, mut, uint32 } from "@platform/core";
@@ -98,4 +100,15 @@ export function concreteField(link: mut<Link>, type: Id<Type>, place: Expression
     argumentsList.append(place);
     const argumentsRun = link.tree.expressions.run(argumentsList);
     return link.tree.addExpression(new Invoke(callee, argumentsRun, true));
+}
+
+// Mojo infers the origins of a local from its value. A local that receives another loan later needs a declared type.
+export function initialized(
+    link: Link,
+    name: Id<Binding>,
+    type: Id<Type>,
+    value: ExpressionId,
+    changes: boolean,
+): Variable | Inferred {
+    return !changes && wildcard(link, type) ? new Inferred(name, value, false) : new Variable(name, type, value);
 }

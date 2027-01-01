@@ -1,5 +1,5 @@
 import { copyValue } from "../values/arm.js";
-import { intrinsicBool, intrinsicStringSpan } from "../../tree/intrinsic.js";
+import { intrinsicBool } from "../../tree/intrinsic.js";
 
 import type { Id } from "@base/identity/id";
 import { IdList } from "@base/identity/list";
@@ -15,7 +15,7 @@ import { copyNever, copySilent, copyWritten, Method, StructField, StructForm, St
 import { absent } from "../../tree/literal.js";
 import { operatorEqual } from "../../tree/operator.js";
 import { Routine } from "../../tree/routine.js";
-import { Evaluate, If, Return, Variable, type Statement } from "../../tree/statement.js";
+import { Evaluate, If, Inferred, Return, type Statement } from "../../tree/statement.js";
 import {
     conventionEnd,
     conventionRead,
@@ -67,7 +67,6 @@ import {
 } from "../values/fields.js";
 import { ending, structForm } from "../releases/ending.js";
 import {
-    origin,
     changesLoans,
     loanType,
     loopParameter,
@@ -234,9 +233,7 @@ function convert(link: mut<Link>, type: TypeId, result: Id<Type>, form: Conversi
         let yes = new IdList<Statement>();
         if (form.wide && !absence(link.program, arm) && !loanForm(link.program, arm, false).whole) {
             const name = link.tree.bindings.add(temporary("loan", 1));
-            const from = origin(link, false);
-            const pointer = spanArm(link, arm) ? link.typeOf1(intrinsicStringSpan, from) : loanType(link, arm, false);
-            yes.append(link.tree.addStatement(new Variable(name, pointer, value)));
+            yes.append(link.tree.addStatement(new Inferred(name, value, false)));
             value = reference(link.tree, name);
         }
         const output = read

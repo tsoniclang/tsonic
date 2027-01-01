@@ -85,7 +85,7 @@ export const copyBits = new CopyForm("TrivialRegisterPassable", true);
 
 // What a planned release says in the head of a struct: Mojo refuses to release the values by itself.
 export class StructEnd implements ImplicitlyCopyable {
-    // The trait of types with a function `release` that needs nothing, or null.
+    // The trait of types with a function `release` that needs nothing: Planned or Failing, or null.
     readonly trait: Id<Binding> | null;
     // The type of the error of this function. Null if it cannot fail.
     readonly error: Id<Type> | null;
@@ -122,6 +122,8 @@ export class StructForm implements ImplicitlyCopyable {
     readOrigins: uint32;
     readonly changes: boolean;
     readonly copies: CopyForm;
+    // The parameters whose arguments must be copyable for the struct to be copyable. Null if no argument decides it.
+    copied: Run<TypeParameter> | null;
     // Null if Mojo releases the values by itself.
     readonly end: StructEnd | null;
     // The runtime trait of a frame or the native trait of a callback wrapper.
@@ -136,6 +138,7 @@ export class StructForm implements ImplicitlyCopyable {
     ) {
         this.contracts = null;
         this.associated = null;
+        this.copied = null;
         this.readOrigins = reads ? 1 : 0;
         this.changes = changes;
         this.copies = copies;

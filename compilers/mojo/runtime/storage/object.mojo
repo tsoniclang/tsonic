@@ -17,7 +17,7 @@ def noobject() -> Pointer[NoneType, ImmStaticOrigin]:
     return Pointer[NoneType, ImmStaticOrigin].unsafe_dangling()
 
 
-def newobject[T: Movable](var value: T) -> Pointer[NoneType, MutUntrackedOrigin]:
+def newobject[T: Movable](var value: T) -> Pointer[NoneType, ImmUntrackedOrigin]:
     """The object in a block of its own."""
     # The concrete drop entry travels with the erased owned block.
     return makeblock(value^).unsafe_bitcast[NoneType]()

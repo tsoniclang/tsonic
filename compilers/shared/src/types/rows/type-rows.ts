@@ -121,7 +121,7 @@ export class Quotes implements ImplicitlyCopyable {
     }
 }
 
-export class UnionUse implements ImplicitlyCopyable {
+export class AliasUse implements ImplicitlyCopyable {
     readonly declaration: DeclarationId;
     readonly template: TypeId;
     readonly actuals: TypeRange;

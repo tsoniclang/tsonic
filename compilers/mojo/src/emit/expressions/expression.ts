@@ -125,7 +125,7 @@ import { checkAt } from "../statements/exits.js";
 import { activeCase, awaitTask, branch, resumed } from "../suspension/resume.js";
 import { captureCount, captureSlot } from "../types/environment.js";
 import { armOut, copyLoan } from "../values/arm.js";
-import { constructed } from "../values/array.js";
+import { constructed, constructedType } from "../values/array.js";
 import { relation, operands } from "../values/number.js";
 import { insideArray } from "../values/packed.js";
 import { readParts, showPart, join } from "../values/text.js";
@@ -432,7 +432,8 @@ function writeConditional(
             if (node.test.decision !== null) {
                 complete(reading, frame, node.test.decision);
             }
-            return frame.answered(at, native);
+            const answer = frame.answered(at, native);
+            return exposed(frame.link, answer, mode);
         }
     }
     branch(frame, start, middle, new If(condition, first, second));
@@ -900,7 +901,8 @@ export function writeConstruct(
         return frame.local(node.receiver);
     }
     frame.finishParts(before);
-    return newObject(frame.link, type, move(fields));
+    const declared = constructedType(frame, id, node.receiver);
+    return newObject(frame.link, type, declared, move(fields));
 }
 
 // The parts behind the spread of the granted list. A spread that is not the last part starts a list of its own.

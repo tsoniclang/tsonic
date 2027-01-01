@@ -153,18 +153,16 @@ export class Definitions {
     }
 
     /** [lld]
-     * Classify the release paths a writer must actually express at a type
-     * parameter. Both vectors have one position per type. Input zero means
-     * native or absent. Equal positive inputs admit the same native operation
-     * and bound. A nonzero output distinguishes different planned paths.
-     * Use these keys only to refine otherwise compatible definitions.
+     * Return a separate refinement of the program groups. Neither the groups nor the keys are changed.
+     * The member with the lowest rank represents its group, then the lowest position. A target ranks a
+     * member by the native bounds that its arguments need, so the representative has the weakest bounds.
      */
-    releasePaths(planned: Uint32Vector): Uint32Vector {
-        design();
-    }
-
-    /** [lld] Return a separate refinement of the program groups. Neither the groups nor the keys are changed. */
-    refine(layoutKeys: Uint32Vector, routineKeys: Uint32Vector): Representatives {
+    refine(
+        layoutKeys: Uint32Vector,
+        routineKeys: Uint32Vector,
+        layoutRanks: Uint32Vector,
+        routineRanks: Uint32Vector,
+    ): Representatives {
         design();
     }
 }

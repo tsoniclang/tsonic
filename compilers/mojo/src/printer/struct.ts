@@ -2,7 +2,7 @@ import { is, type mut, type uint32 } from "@platform/core";
 import type { Run } from "../tree/run.js";
 import { identifier } from "./words.js";
 import { ElementTrait, type StructField, type StructForm } from "../tree/item.js";
-import { originChange, type OriginName, originRead, readOrigin } from "../tree/type.js";
+import { originChange, type OriginName, originRead, readOrigin, type TypeParameter } from "../tree/type.js";
 import type { TypePrinter } from "./types.js";
 
 function parameter(text: mut<TypePrinter>, origin: OriginName): void {
@@ -41,6 +41,25 @@ export function associatedTypes(text: mut<TypePrinter>, entries: Run<StructField
     }
 }
 
+// A shared struct has a copy where the arguments in its fields have one.
+function copiedWhen(text: mut<TypePrinter>, copied: Run<TypeParameter> | null): void {
+    if (copied === null) {
+        return;
+    }
+    text.out.text(", ");
+    text.intrinsic("Copyable");
+    for (let i: uint32 = 0; i < copied.count; i += 1) {
+        const parameter = text.tree.typeParameters.at(text.tree.typeParameters.item(copied, i));
+        text.out.text(i === 0 ? " where " : " and ");
+        text.intrinsic("conforms_to");
+        text.out.text("(");
+        text.name(parameter.binding);
+        text.out.text(", ");
+        text.intrinsic("Copyable");
+        text.out.text(")");
+    }
+}
+
 export function structHead(text: mut<TypePrinter>, form: StructForm): void {
     text.out.text("(");
     const end = form.end;
@@ -69,6 +88,7 @@ export function structHead(text: mut<TypePrinter>, form: StructForm): void {
         text.out.text(", ");
         text.intrinsic(copies);
     }
+    copiedWhen(text, form.copied);
     if (end !== null && !form.copies.bits) {
         text.out.text(", not ");
         text.intrinsic("Deinitable");
@@ -96,17 +116,4 @@ export function structHead(text: mut<TypePrinter>, form: StructForm): void {
         }
         text.out.depth -= 1;
     }
-    if (end === null || planned === null) {
-        return;
-    }
-    text.out.depth += 1;
-    text.out.line();
-    text.out.text("comptime Error = ");
-    const error = end.error;
-    if (error === null) {
-        text.intrinsic("Never");
-    } else {
-        text.type(error);
-    }
-    text.out.depth -= 1;
 }

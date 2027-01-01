@@ -51,13 +51,7 @@ export function ownStruct(program: Program, type: TypeId): boolean {
 // Keep generated methods and their associated types distinct even when
 // the source uses our escape prefix. A provider owns its native spellings.
 export function fieldName(program: Program, type: TypeId, name: string): string {
-    if (
-        name !== "copy" &&
-        name !== "release" &&
-        name !== "Error" &&
-        !startsAt(name, 0, "__") &&
-        !startsAt(name, 0, "field_")
-    ) {
+    if (name !== "copy" && name !== "release" && !startsAt(name, 0, "__") && !startsAt(name, 0, "field_")) {
         return name;
     }
     return ownStruct(program, type) ? concat("field_", name) : name;

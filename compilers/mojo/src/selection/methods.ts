@@ -148,7 +148,6 @@ export class Candidates {
                 started.replace(group, 1);
                 reserved.take(group, "copy");
                 reserved.take(group, "release");
-                reserved.take(group, "Error");
                 const count = fieldRun(program, type).count;
                 for (let j: uint32 = 0; j < count; j += 1) {
                     reserved.take(group, order.spelling.value(fieldAt(program, type, j).name));
@@ -222,7 +221,6 @@ export class Methods {
             if (this.heads.at(group) === 0) {
                 names.take(group, "release");
                 names.take(group, "copy");
-                names.take(group, "Error");
                 reserveFields(program, structs, names, type);
             }
             this.next.replace(i, this.heads.at(group));

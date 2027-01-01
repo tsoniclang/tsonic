@@ -1,4 +1,4 @@
-import { tagged } from "../../layout/union.js";
+import { shaped } from "../../layout/union.js";
 import { intrinsicDeinitable } from "../../tree/intrinsic.js";
 import { move, type owned } from "@platform/core";
 import type { Origin } from "@core/storage/origin";
@@ -24,7 +24,7 @@ import { kindCallable } from "@types/domains/domains";
 import type { TypeId, TypeRow } from "@types/rows/type-rows";
 import type { Layout } from "../../layout/layout.js";
 import { concat, decimal } from "../../platform/format.js";
-import { runtimePlanned, type RuntimeName } from "../../runtime/catalog.js";
+import { runtimeFailing, runtimePlanned, type RuntimeName } from "../../runtime/catalog.js";
 import type { OutputNames } from "../../selection/names.js";
 import { typesModule } from "../../selection/structs.js";
 import { Binding, definition } from "../../tree/binding.js";
@@ -35,9 +35,9 @@ import type { Run } from "../../tree/run.js";
 import { Tree } from "../../tree/tree.js";
 import { TraitPair, Type, type TypeName, TypeParameter } from "../../tree/type.js";
 
-// How many forms a type of the program can have in the output: a value, a loan for reading and one for change, each inside and
-// outside of a struct.
-const typeForms: uint32 = 6;
+// How many forms a type of the program can have in the output: a value, a loan for reading and one for change, each outside of
+// a struct, inside of one and in a constructor.
+const typeForms: uint32 = 9;
 
 // `main.ts:3:9`. The module has the name that its package gives it, so the text is the same wherever the package lies.
 export function placeText(program: Program, site: SourceSite): string {
@@ -78,6 +78,8 @@ export class Link {
     genericRoutine: InstanceId | null;
     genericContract: uint32 | null;
     inside: boolean;
+    // The class whose constructor is written. The records it makes have its origins.
+    making: TypeId | null;
     // The first field that leaves a hole in storage that Mojo does not follow.
     hole: SourceSite | null;
     // Null for a module that is none of the program.
@@ -131,6 +133,7 @@ export class Link {
         this.genericRoutine = null;
         this.genericContract = null;
         this.inside = false;
+        this.making = null;
         this.names = names;
         this.module = is<string>(module) ? null : module;
         this.shared = is<string>(module) && module === typesModule;
@@ -170,13 +173,13 @@ export class Link {
             return;
         }
         let variables = new IdList<TypeParameter>();
-        if (owner !== null && tagged(this.program, owner)) {
-            const count = this.names.families.unionCount(owner);
+        if (owner !== null && shaped(this.program, owner)) {
+            const count: uint32 = this.names.families.applied(owner) ? this.names.families.shapeCount(owner) : 0;
             for (let i: uint32 = 0; i < count; i += 1) {
                 const index = this.names.families.variable(owner, null, i);
                 if (index !== null) {
-                    const type = this.names.families.unionArgument(owner, owner, i);
-                    const name = this.names.families.unionName(this.program, owner, i);
+                    const type = this.names.families.shapeArgument(owner, owner, i);
+                    const name = this.names.families.shapeName(this.program, owner, i);
                     variables.append(this.variable(type, index, name, null));
                 }
             }
@@ -240,7 +243,8 @@ export class Link {
 
     constraint(this: mut<Link>, type: TypeId): Id<Type> {
         if (this.layout.releasing.requiresPlan(type)) {
-            return this.runtimeType(runtimePlanned);
+            const fails = this.layout.releasing.throws(type);
+            return this.runtimeType(fails ? runtimeFailing : runtimePlanned);
         }
         const capability = this.names.families.constraint(this.program, this.layout, type);
         const movement = this.plain(capability);
@@ -562,7 +566,7 @@ export class Link {
 
     private spot(id: TypeId, form: uint32): uint32 {
         const first = id.position * typeForms + form;
-        return this.inside ? first + 3 : first;
+        return this.inside ? first + 3 : this.making !== null ? first + 6 : first;
     }
 
     runtimeType(this: mut<Link>, name: RuntimeName): Id<Type> {

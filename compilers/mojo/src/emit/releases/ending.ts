@@ -1,4 +1,3 @@
-import { Associated, VariableName } from "../../tree/type.js";
 import type { Id } from "@base/identity/id";
 import { IdList } from "@base/identity/list";
 import { Uint32Vector } from "@base/identity/uint32-vector";
@@ -33,6 +32,7 @@ import {
     runtimeEndvalue,
     runtimeFailure,
     runtimeLeaving,
+    runtimeFailing,
     runtimePlanned,
     runtimeReleasearray,
     runtimeReleaselist,
@@ -338,16 +338,9 @@ export function hooked(
 export function structForm(link: mut<Link>, type: TypeId, copies: CopyForm): StructForm {
     let end: StructEnd | null = null;
     if (link.layout.releasing.requiresPlan(type)) {
-        const plain = planned(link, type);
-        const trait = plain ? link.runtime(runtimePlanned) : null;
-        const variables = link.variables;
-        const index = variables === null ? null : link.names.families.releaseParameter(link.program, link.layout, type);
-        let error = plain && link.layout.releasing.throws(type) ? link.runtimeType(runtimeFailure) : null;
-        if (index !== null && variables !== null) {
-            const binding = link.tree.typeParameters.at(link.tree.typeParameters.item(variables, index)).binding;
-            const owner = link.plain(new VariableName(binding, true));
-            error = link.plain(new Associated(owner, "Error"));
-        }
+        const fails = planned(link, type) && link.layout.releasing.throws(type);
+        const trait = planned(link, type) ? link.runtime(fails ? runtimeFailing : runtimePlanned) : null;
+        const error = fails ? link.runtimeType(runtimeFailure) : null;
         const leaves = link.program.types.kind(type).same(kindUnion) ? link.runtime(runtimeLeaving) : null;
         end = new StructEnd(trait, error, leaves);
     }

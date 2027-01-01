@@ -49,7 +49,7 @@ allow(
 allow(
     "types/domains/domains",
     `Kind kindChar kindInt8 kindInt16 kindInt32 kindInt64 kindInt128 kindUInt8 kindUInt16 kindUInt32 kindUInt64 kindUInt128 kindFloat16 kindBFloat16
-    kindFloat32 kindFloat64 kindArray kindList kindSlice
+    kindFloat32 kindFloat64 kindArray kindList kindSlice kindBlock kindUnsafeCell
     kindTask kindSequence kindAsyncSequence kindError
     kindBoolean kindString kindNever kindAbsence kindVoid kindStaticValue kindCallable
     kindUnion kindRecord kindNominal kindInterface numeric labelOf lengthVaries hasElements grows steps
@@ -284,7 +284,7 @@ allow("program/types/public-names", "TypeNames");
 allow("program/targets/refusal", "unsupported siteOf Refusal SourceSite");
 allow("program/targets/releasing", "Releasing");
 allow("program/targets/definitions", "Definitions Representatives Formal");
-allow("program/targets/unions", "SharedUnion UnionParameter");
+allow("program/targets/families", "SharedShape ShapeParameter");
 
 // The command has its own roots. The platform declarations come from the host.
 export function targetSources() {
@@ -341,6 +341,8 @@ const fields = new Map([
             "facts body environment constantLoanEscapes frameCircle independentField independentInput fieldExtraction unions",
         ),
     ],
+    ["SharedShape", words("name origin parameters pattern argument")],
+    ["ShapeParameter", words("type name")],
     ["FieldExtraction", words("taken ended unknown")],
     ["UnionSuppliers", words("input result binding capture field narrowerSources")],
     ["UnionSupply", words("whole moved copied lent narrower unknown escapes")],

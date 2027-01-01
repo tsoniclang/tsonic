@@ -10,7 +10,7 @@ import { operatorEqual, operatorNot } from "../../tree/operator.js";
 import { absence, scalar, scalarUnion, tagged, wrappedArm, onlyArm } from "../../layout/union.js";
 import { Binding } from "../../tree/binding.js";
 import { Choice, Receiver, Subscript, Take, Unary } from "../../tree/expression.js";
-import { type AbsentLiteral, absent } from "../../tree/literal.js";
+import { type AbsentLiteral, TruthLiteral, absent } from "../../tree/literal.js";
 import { FunctionItem } from "../../tree/item.js";
 import { Routine } from "../../tree/routine.js";
 import { Evaluate, If, Return, type Statement } from "../../tree/statement.js";
@@ -199,6 +199,10 @@ export function testChoice(
     arm: TypeId,
     view: boolean,
 ): ExpressionId {
+    // A test after a narrowing can ask for an arm that the remaining union does not have.
+    if (!hasArm(link, union, arm)) {
+        return link.tree.addExpression(new TruthLiteral(false));
+    }
     if (view && !is<Receiver>(link.tree.expressions.at(value)) && viewPosition(link, union, arm) !== null) {
         const name = viewName(link, union, arm, true);
         return method0(link.tree, value, name);

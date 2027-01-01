@@ -4,6 +4,7 @@ import type { Program } from "@program/rows/program";
 import {
     type Kind,
     kindAbsence,
+    kindRecord,
     kindBoolean,
     kindChar,
     kindCallable,
@@ -34,6 +35,11 @@ export function onlyArm(program: Program, type: TypeId): TypeId | null {
 
 export function tagged(program: Program, type: TypeId): boolean {
     return program.types.kind(type).same(kindUnion) && onlyArm(program, type) === null;
+}
+
+// A type without a declaration of its own. Its struct takes the parameters of its alias, or the variables in it.
+export function shaped(program: Program, type: TypeId): boolean {
+    return tagged(program, type) || program.types.kind(type).same(kindRecord);
 }
 
 // Whether the bits of the union are its whole value: every arm is a scalar or `null`.

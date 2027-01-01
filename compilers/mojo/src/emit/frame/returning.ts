@@ -72,7 +72,8 @@ function interior(reading: Reading, place: Location | null, bytes: boolean): Bin
             return origin.carried ? null : input;
         }
     }
-    if (is<Deref>(rowAt(place.path, 0))) {
+    // A local leads to the result through a loan that it holds, such as the text of a row in a local list.
+    if (reading.body.binding(root).declaration !== null || is<Deref>(rowAt(place.path, 0))) {
         return loanOwner(reading);
     }
     throw new Error("Returned interior loan is not rooted at the selected result owner");

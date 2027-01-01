@@ -5,17 +5,17 @@
  * for the same interned image cannot establish a preferred application.
  */
 import { design } from "../../design.js";
-import type { TypeId, UnionUse } from "../rows/type-rows.js";
+import type { TypeId, AliasUse } from "../rows/type-rows.js";
 import type { mut } from "../../platform/core.js";
 
-export class UnionAliases {
+export class AliasUses {
     constructor() {
         design();
     }
-    record(this: mut<UnionAliases>, type: TypeId, usage: UnionUse): void {
+    record(this: mut<AliasUses>, type: TypeId, usage: AliasUse): void {
         design();
     }
-    application(type: TypeId): UnionUse | null {
+    application(type: TypeId): AliasUse | null {
         design();
     }
 }

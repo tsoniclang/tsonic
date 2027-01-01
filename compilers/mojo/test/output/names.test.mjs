@@ -288,7 +288,7 @@ test("a generic struct with a loan keeps its origin after the type variables", (
     const { files } = projectsOf({ source }).projects[0];
     const code = files.map(file => file.text).join("\n");
     assert.match(code, /struct Entry\[T: .*, origin_r: ImmOrigin\]/);
-    assert.match(code, /out self: Entry\[Self\.T, ImmUnsafeAnyOrigin\]/);
+    assert.match(code, /def __init__\(out self, ref\[Self\.origin_r\] table: Table, key: Key\[Self\.T\]\):/);
     assert.equal(runOutput(files, "generic-loan"), "");
 });
 
@@ -448,9 +448,33 @@ test("one generic direct release carries the payload error while optional cleanu
     const { files } = projectsOf({ source, boundary: true }).projects[0];
     const entry = files.find(file => file.path.endsWith("entry.mojo")).text;
     assert.equal(entry.match(/^struct \w+\[\w+: Planned\]/gm)?.length, 1);
-    assert.match(entry, /comptime Error = Self\.T\.Error\s+var item: Self\.T\b/);
+    assert.match(entry, /^struct Box\[\w+: Planned\]\(Planned, .*\n\s+var item: Self\.T\b/m);
+    assert.doesNotMatch(entry, /comptime Error/);
     assert.equal(entry.match(/releasemaybe\(self\.item\^\)/g)?.length, 2);
     assert.equal(runOutput(files, "shared-release"), "");
+});
+
+test("one definition serves movable and copyable arguments by its weakest bound", () => {
+    const source = `
+        import { Copy } from "lang:capabilities";
+        class Plain { name: string; constructor(name: owned<string>) { this.name = move(name); } }
+        class Point implements Copy { readonly x: int32; constructor(x: int32) { this.x = x; } }
+        class Box<T> {
+            item: origins<T, item>;
+            constructor(item: owned<T>) { this.item = move(item); }
+        }
+        function named(box: Box<Plain>): boolean { return box.item.name === "one"; }
+        function x(box: Box<Point>): int32 { return box.item.x; }
+        export function main(): void {
+            const one = new Box<Plain>(new Plain("one"));
+            const two = new Box<Point>(new Point(2));
+            if (!named(one) || x(two) !== 2) throw new Error("items");
+        }`;
+    const { files } = projectsOf({ source }).projects[0];
+    const code = files.map(file => file.text).join("\n");
+    assert.equal(code.match(/^struct Box\w*\[/gm)?.length, 1);
+    assert.match(code, /^struct Box\[T: Movable & Deinitable\]\(Movable/m);
+    assert.equal(runOutput(files, "weakest-bound"), "");
 });
 
 test("static requirements share a native trait and preserve each method's effect", () => {
@@ -641,7 +665,7 @@ test("a projection of a saved loan keeps the input that the loan came from", () 
                 return row.counter;
             }
             change(this: mut<Table>, at: uint32): mut<Counter, this> {
-                const row: mut<Row> = this.rows[at];
+                let row: mut<Row> = this.rows[at];
                 return row.counter;
             }
         }
@@ -663,27 +687,26 @@ test("a text stays a view through a stored loan and through a helper that stores
         class Token {
             readonly source: borrow<string, source>;
             constructor(source: string) { this.source = source; }
-            size(): uint32 { return this.source.length; }
+            same(other: string): boolean { return this.source === other; }
         }
         class Scanner {
             token: origins<Token, source>;
             constructor(source: string) { this.token = new Token(source); }
         }
-        function size(source: string): uint32 {
+        function same(source: string): boolean {
             const token = new Token(source);
-            return token.size();
+            return token.same("four");
         }
-        function both(source: string): uint32 {
+        function both(source: string): boolean {
             const scanner = new Scanner(source);
-            return scanner.token.size() + size(source);
+            return scanner.token.same("four") && same(source);
         }
-        export function main(): void {
-            if (both("four") !== 8) throw new Error("size");
-        }
+        export function main(): void { if (!both("four")) throw new Error("text"); }
     `;
     const { files } = projectsOf({ source }).projects[0];
     const code = files.map(file => file.text).join("\n");
-    assert.match(code, /def size\(source: StringSpan\)/);
+    assert.match(code, /def same\(source: StringSpan\)/);
+    assert.match(code, /def both\(source: StringSpan\)/);
     assert.doesNotMatch(code, /String\(source\)/);
     assert.equal(runOutput(files, "stored-view"), "");
 });

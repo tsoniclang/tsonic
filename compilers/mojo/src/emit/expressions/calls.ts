@@ -34,6 +34,7 @@ import {
     wholeUnion,
     cellInput,
     inferredType,
+    infersOrigins,
     declaredType,
     contentType,
     textInput,
@@ -362,7 +363,10 @@ export function prepareCall(
                 ? frame.link.names.families.source.call(caller, id)
                 : null;
         if (built !== null) {
-            const type = inferredType(frame.link, source === null ? null : source.owner, built);
+            const owner = source === null ? null : source.owner;
+            const type = infersOrigins(frame.link, target)
+                ? inferredType(frame.link, owner, built)
+                : declaredType(frame.link, owner, built);
             return typeValue(frame.link.tree, type);
         }
         const method = frame.link.names.methods.name(target);

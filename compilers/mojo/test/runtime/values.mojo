@@ -1,12 +1,12 @@
 # Places, lists, slices, blocks and releases.
 from std.sys import argv, exit
 from tsonic_runtime.text import characterat, characterwidth
-from tsonic_runtime.arm import armloan, armof, droparm, loanarm, loanwide, putarm, putbits, takearm, unionarm, widearm
+from tsonic_runtime.arm import armof, partsof, putarm, takearm, unionarm
 from tsonic_runtime.block import Box, Releases, addressof, freeblock, makeblock, placeat
 from tsonic_runtime.fault import Failure
 from tsonic_runtime.list import appendone, appendlist, beginsuffix, checkedcount, insertone, detachafter, drainlist, poplast, removeat, resizelist, spentlist, tailof, takeelement
 from tsonic_runtime.place import *
-from tsonic_runtime.slice import checkedelement, exchangeat, firstpart, partfrom, partof, secondpart, splitcheck, readview, viewarray, viewlist
+from tsonic_runtime.slice import checkedelement, exchangeat, firstpart, partfrom, partof, secondpart, splitcheck, viewarray, viewlist
 
 
 struct Report:
@@ -27,8 +27,7 @@ struct Report:
         self.order = String("")
         self.text(found, expected)
 
-struct Owner(Planned, not Deinitable):
-    comptime Error = Failure
+struct Owner(Failing, not Deinitable):
     var id: Int32
     var report: Pointer[Report, MutUntrackedOrigin]
     def __init__(out self, id: Int32, mut report: Report): self.id = id; self.report = Pointer(to=report).unsafe_origin_cast[MutUntrackedOrigin]()
@@ -37,7 +36,6 @@ struct Owner(Planned, not Deinitable):
         if self.id == 3: raise Failure("three", "place")
 
 struct Quiet(Planned, not Deinitable):
-    comptime Error = Never
     var id: Int32
     var report: Pointer[Report, MutUntrackedOrigin]
     def __init__(out self, id: Int32, mut report: Report): self.id = id; self.report = Pointer(to=report).unsafe_origin_cast[MutUntrackedOrigin]()
@@ -59,22 +57,10 @@ def places(mut r: Report):
     r.same(exchangeplace(text, String("other")).byte_length(), 40)
     r.text(text, "other")
     r.text(takearm[String](armof(String("in the parts of a union, longer than the small form"), 2)), "in the parts of a union, longer than the small form")
-    var loan = armloan(lend(text), 5)
-    r.number(loan.tag, 5)
-    r.text(loanarm[Pointer[String, Read]](loan)[], "other")
-    r.same(loanwide[Int64](widearm(Int64(-9), 1)), -9)
     var words = Array[UInt64, 3](fill=0)
-    var nine = Array[UInt8, 9](fill=37)
-    putbits(words, lend(nine))
-    r.same(unionarm[Array[UInt8, 16]](words)[8], UInt8(37))
-    r.same(unionarm[Array[UInt8, 16]](words)[9], UInt8(0))
-    var one = UInt8(42)
-    putbits(words, lend(one))
-    r.same(unionarm[UInt8](words), UInt8(42))
-    r.same(unionarm[Array[UInt8, 16]](words)[1], UInt8(37))
     putarm(words, String("in the words of a union, longer than the small form"))
     r.text(unionarm[String](words), "in the words of a union, longer than the small form")
-    droparm[String](words)
+    _ = takearm[String](partsof(words, 1))
     var space = Space[String]()
     space.fill(String("in a space that is filled later than its declaration"))
     space.at() += "."
@@ -83,7 +69,7 @@ def places(mut r: Report):
 def lists(mut r: Report) raises Failure:
     var growing: List[Int32] = [1]
     var suffix: List[Int32] = []
-    beginsuffix(suffix, 1, readview(viewlist(growing)))
+    beginsuffix(suffix, 1, viewlist(growing))
     r.same(len(suffix), 0)
     appendone(suffix, 2)
     appendlist(growing, suffix^)
@@ -92,7 +78,7 @@ def lists(mut r: Report) raises Failure:
     r.same(growing[1], 2)
     var fixed: Array[Int32, 2] = [1, 2]
     checkedelement(viewarray(fixed), 1, "fixed:1") = 17
-    r.same(readview(viewarray(fixed))[1], 17)
+    r.same(viewarray(fixed)[1], 17)
     r.same(fixed[1], 17)
     try:
         exchangeat(viewarray(fixed), 2, 2, "fixed:2")
@@ -107,7 +93,7 @@ def lists(mut r: Report) raises Failure:
     except failure:
         r.text(failure.text, "The index is out of range")
         r.text(String(failure.place), "numbers:5")
-    r.same(checkedelement(readview(viewlist(numbers)), 4, "numbers:4"), 5)
+    r.same(checkedelement(viewlist(numbers), 4, "numbers:4"), 5)
     r.same(poplast(numbers).value(), 5)
     r.same(removeat(numbers, 1, "p"), 2)
     resizelist(numbers, 5, Int32(9))

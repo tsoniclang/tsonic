@@ -111,11 +111,13 @@ function closedName(codes: TypeNames, type: TypeId): string {
 }
 
 function definitionHome(program: Program, codes: TypeNames, families: Families, type: TypeId): ModuleId | null {
-    const declaration = program.classLayout(type);
-    if (declaration !== null && families.applied(type)) {
-        return program.site(declaration.origin).module;
+    if (!families.applied(type)) {
+        return codes.home(type);
     }
-    return codes.home(type);
+    const layout = program.classLayout(type);
+    const record = families.source.record(type);
+    const origin = layout !== null ? layout.origin : record === null ? null : record.origin;
+    return origin === null ? codes.home(type) : program.site(origin).module;
 }
 
 function preferredName(program: Program, codes: TypeNames, families: Families, type: TypeId): string {
@@ -125,6 +127,10 @@ function preferredName(program: Program, codes: TypeNames, families: Families, t
     const declaration = program.classLayout(type);
     if (declaration !== null && families.applied(type)) {
         return declaration.name;
+    }
+    const record = families.applied(type) ? families.source.record(type) : null;
+    if (record !== null && record.name !== null) {
+        return record.name;
     }
     return codes.home(type) === null ? typeName("", codes.plainType(type)) : codes.plainType(type);
 }
@@ -173,13 +179,7 @@ export class OutputStructs {
         }
         for (let position: uint32 = 0; position < this.used.count(); position += 1) {
             const type = new Id<TypeRow>(position);
-            if (!emitted(program, order, type)) {
-                continue;
-            }
-            const first = families.groups.layout(type);
-            if (!first.same(type)) {
-                const row = this.positions.at(first.position);
-                this.positions.replace(position, row);
+            if (!emitted(program, order, type) || !families.groups.layout(type).same(type)) {
                 continue;
             }
             const module = definitionHome(program, codes, families, type);
@@ -194,6 +194,15 @@ export class OutputStructs {
             const alias = codes.alias(type);
             const origin = declared(program, type) ?? (alias === null ? null : alias.origin);
             this.add(new StructName(type, module, name, origin, false));
+        }
+        // The representative of a family can come after its members.
+        for (let position: uint32 = 0; position < this.used.count(); position += 1) {
+            const type = new Id<TypeRow>(position);
+            const first = families.groups.layout(type);
+            if (!first.same(type) && emitted(program, order, type)) {
+                const row = this.positions.at(first.position);
+                this.positions.replace(position, row);
+            }
         }
         let exported = new TakenNames();
         for (let i: uint32 = 0; i < program.aliases(); i += 1) {

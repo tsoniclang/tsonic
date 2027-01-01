@@ -2,7 +2,7 @@
 /** [lld] Combine the static traits demanded by a routine parameter with the independently selected copy, movement and release constraints at that original formal position. */
 /** [lld] For the two declarations of a shared tagged union bind the same varying parameters from the source alias or open definition, falling back to projected arm names. Place native bounds on each varying parameter in front of the existing origin parameters. */
 /** [lld] Read Definitions.formals separately for the owner and routine. Take a name by original position before projecting varying positions. Style the declared name as a type, and bind every use to the same native parameter. */
-/** [lld] Select the existing Planned trait for a varying planned owner. Native values use the required copy or move capability together with Deinitable. */
+/** [lld] Select the trait Planned or Failing for a varying planned owner. Native values use the required copy or move capability together with Deinitable. */
 /** [lld] For a free generic method allocate the varying owner variables followed by the varying method variables. Count original owner positions before projecting the method variables. */
 /** [lld] Allocate parameters in original declaration order for exactly the positions varying in this family. Keep the positions of a free method independent of its owner layout. */
 import type { owned } from "@platform/core";
@@ -68,6 +68,8 @@ export class Link {
         design();
     }
     inside: boolean;
+    /** [lld] The class whose constructor is written. The records it makes take the origins of that class, so `self.data = Rows[Self.origin_r]()`. */
+    making: TypeId | null;
     /** [lld] The first field that a move takes out of a Keep whose type Mojo ends by itself. `emitModule` refuses the module there with MOJO_MOVE. */
     hole: SourceSite | null;
     localAdapters: PairIndex;

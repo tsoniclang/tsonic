@@ -12,6 +12,7 @@ import { attrAlign, attrDeprecated } from "@program/rows/attributes";
 import type { Program } from "@program/rows/program";
 import type { TypeId } from "@types/rows/type-rows";
 import { fieldAt, fieldRun, identity } from "../../layout/class.js";
+import { openField } from "../../layout/definitions.js";
 import type { Layout } from "../../layout/layout.js";
 import { runtimeFailure } from "../../runtime/catalog.js";
 import { Binding } from "../../tree/binding.js";
@@ -19,6 +20,7 @@ import { intrinsicBool, intrinsicOptional, intrinsicTuple } from "../../tree/int
 import { type Expression, receiver } from "../../tree/expression.js";
 import { copyNever, copyWritten, Method, StructField, StructItem, StructLabels } from "../../tree/item.js";
 import { Deprecation, Routine } from "../../tree/routine.js";
+import type { Run } from "../../tree/run.js";
 import { Assign, Evaluate, Return, type Statement } from "../../tree/statement.js";
 import {
     Parameter,
@@ -29,6 +31,7 @@ import {
     conventionRead,
     Outcome,
     Type,
+    type TypeParameter,
 } from "../../tree/type.js";
 import { endField, Endings, hooked, structForm } from "../releases/ending.js";
 import {
@@ -80,7 +83,8 @@ function fields(link: mut<Link>, type: TypeId, notes: mut<IdList<Deprecation>>):
         const plan = link.program.packed(type);
         const logical = plan === null ? position : plan.at(position).logical;
         const field: Field = fieldAt(link.program, type, logical);
-        const form = storage(link, type, logical) ?? declaredContent(link, field.declared, field.type, field.content);
+        const declared = openField(link.program, link.names.families.source, type, logical);
+        const form = storage(link, type, logical) ?? declaredContent(link, declared, field.type, field.content);
         const property = link.tree.fields.add(new StructField(link.names.structs.field(type, field.name), form));
         rows.append(property);
         const origin = field.origin;
@@ -136,7 +140,9 @@ function releasing(link: mut<Link>, type: TypeId, effect: Id<Type> | null): Meth
 
 // def __init__(out self, which: Which[1], …)
 function making(link: mut<Link>, program: Program, layout: Layout, id: InstanceId, type: TypeId): Method {
+    link.making = type;
     const routine = writeBody(link, program, layout.selected, layout.bodies.instance(id), new Host());
+    link.making = null;
     const initialized = emptyReference(link, type) ? withIdentity(link, routine) : routine;
     return new Method("__init__", conventionMake, null, initialized);
 }
@@ -151,7 +157,10 @@ function filling(link: mut<Link>, type: TypeId, number: uint32): Method {
     const count = fieldRun(link.program, type).count;
     for (let position: uint32 = 0; position < count; position += 1) {
         const field: Field = fieldAt(link.program, type, position);
-        const form = declaredContent(link, field.declared, field.type, field.content);
+        const declared = openField(link.program, link.names.families.source, type, position);
+        link.inside = true;
+        const form = declaredContent(link, declared, field.type, field.content);
+        link.inside = false;
         const name = link.names.structs.field(type, field.name);
         const binding = link.tree.bindings.add(new Binding(name));
         inputs.append(link.tree.parameters.add(new Parameter(conventionOwn, binding, form)));
@@ -181,7 +190,8 @@ function unpacking(link: mut<Link>, type: TypeId, name: string): Method {
     const count = fieldRun(link.program, type).count;
     for (let i: uint32 = 0; i < count; i += 1) {
         const row = fieldAt(link.program, type, i);
-        const form = declaredContent(link, row.declared, row.type, row.content);
+        const declared = openField(link.program, link.names.families.source, type, i);
+        const form = declaredContent(link, declared, row.type, row.content);
         const place = member(link.tree, object, link.names.structs.field(type, row.name));
         const stored = storedField(link, type, i, place, row.type);
         const value = is<PackedValue>(stored)
@@ -223,6 +233,20 @@ function unpacking(link: mut<Link>, type: TypeId, name: string): Method {
     return new Method(name, conventionEnd, null, new Routine(parameters, new Outcome(result, null), body, false, null));
 }
 
+// The native parameters whose arguments decide whether this shared struct has a copy.
+function copiedParameters(link: mut<Link>, type: TypeId): Run<TypeParameter> | null {
+    const variables = link.variables;
+    const positions = link.names.families.copied(link.program, link.layout, type);
+    if (variables === null || positions.count() === 0) {
+        return null;
+    }
+    let result = new IdList<TypeParameter>();
+    for (let i: uint32 = 0; i < positions.count(); i += 1) {
+        result.append(link.tree.typeParameters.item(variables, positions.at(i)));
+    }
+    return link.tree.typeParameters.run(result);
+}
+
 // The struct of a class or a record, with its constructors and its release.
 export function writeStruct(
     link: mut<Link>,
@@ -243,6 +267,7 @@ export function writeStruct(
     // Mojo copies the constants of a module into static memory.
     const copies = link.layout.copyable(link.program, type) ? copyWritten : copyNever;
     let form = structForm(link, type, copies);
+    form.copied = copiedParameters(link, type);
     form.contracts = conformances(link, type);
     form.associated = associations(link, layoutContracts, type);
     let notes = new IdList<Deprecation>();

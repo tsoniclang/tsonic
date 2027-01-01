@@ -18,7 +18,7 @@ import { save, projectField, deliveredType, settle, readInput } from "./places.j
 import { integer, method1, temporaryName, reference } from "../frame/expression.js";
 import type { ExpressionId } from "../frame/expression.js";
 import type { Frame } from "../frame/frame.js";
-import { heldAs, holding } from "../frame/held.js";
+import { initialized, heldAs, holding } from "../frame/held.js";
 import type { Reading } from "../frame/source.js";
 import { movedOut, onward } from "../slots/moved.js";
 import { leaveParts, ownedParts } from "../slots/parts.js";
@@ -27,7 +27,7 @@ import { typedInput } from "../values/union.js";
 import { fieldAt } from "../../layout/class.js";
 import { runtimeAppendarray, runtimeAppendlist, runtimeAppendcopied } from "../../runtime/catalog.js";
 import type { Expression } from "../../tree/expression.js";
-import { Assign, Evaluate, Variable } from "../../tree/statement.js";
+import { Assign, Evaluate } from "../../tree/statement.js";
 
 export function installField(
     reading: Reading,
@@ -182,7 +182,8 @@ export function arrayOperand(
     const expression = reading.body.expression(use.expression);
     const name = frame.proposed(expression.names);
     const form = valueType(frame.link, element);
-    frame.statement(new Variable(name, form, item));
+    const declared = initialized(frame.link, name, form, item, false);
+    frame.statement(declared);
     const place = reference(frame.link.tree, name);
     return movedOut(frame.link, element, place);
 }

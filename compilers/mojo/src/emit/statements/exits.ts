@@ -41,7 +41,7 @@ import { integer, binary, reference } from "../frame/expression.js";
 import type { ExpressionId } from "../frame/expression.js";
 import { DeferredExit } from "../frame/frame.js";
 import type { Frame, CatchBoundary } from "../frame/frame.js";
-import { heldAs, exposed, holding, heldRead } from "../frame/held.js";
+import { initialized, heldAs, exposed, holding, heldRead } from "../frame/held.js";
 import type { Link } from "../frame/link.js";
 import { failing, handled, disposition } from "../frame/signals.js";
 import type { Reading } from "../frame/source.js";
@@ -131,7 +131,8 @@ export function leaving(reading: Reading, frame: mut<Frame>, leave: Leave): bool
                 } else if (mode.owned()) {
                     const name = frame.link.tree.bindings.add(temporary("payload", 1));
                     const form = contentType(frame.link, reading.body.binding(payload).type, mode);
-                    frame.statement(new Variable(name, form, value));
+                    const declared = initialized(frame.link, name, form, value, false);
+                    frame.statement(declared);
                     const held = reference(frame.link.tree, name);
                     frame.bind(payload, held);
                 } else {

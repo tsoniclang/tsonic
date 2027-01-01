@@ -149,7 +149,7 @@ test("read rounds keep the owner, the item and both exit paths", () => {
     const code = projects[0].files.find(f => f.path.endsWith("/entry.mojo")).text;
     assert.match(code, /\by\.value\(\)/);
     assert.match(code, /for x in xs:[\s\S]*break[\s\S]*for z in ys:[\s\S]*continue[\s\S]*z \* x/);
-    assert.match(code, /for q in ys:[\s\S]*var a: Int32 = q[\s\S]*a \+= Int32\(1\)/);
+    assert.match(code, /for q in ys:[\s\S]*var a: Int32 = q[\s\S]*a \+= 1\n/);
     assert.doesNotMatch(code, /unsafe_|UnsafeAnyOrigin|lend\(|len\(|while /);
 });
 

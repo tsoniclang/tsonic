@@ -8,7 +8,7 @@ import { contractInterface } from "../../syntax/tokens/declaration-roles.js";
 import { Contract as Aggregate, TypeAlias } from "../../syntax/nodes/declaration.js";
 import { boundCount, defaultOf, requiredCount, writtenCount } from "../../names/bindings/arguments.js";
 import { typeParameterCount, typeParameters } from "../../names/bindings/inputs.js";
-import { BoundEntry, UnionUse, type TypeId, type TypeRow, type TypeList } from "../../types/rows/type-rows.js";
+import { BoundEntry, AliasUse, type TypeId, type TypeRow, type TypeList } from "../../types/rows/type-rows.js";
 import { is, Error, type borrow, type mut, type uint32 } from "../../platform/core.js";
 import { type DeclaredType, type TypeBinding, type TypeBinder, typeSource } from "../../names/declarations/symbol.js";
 import {
@@ -21,6 +21,7 @@ import {
     kindCallable,
     kindVoid,
     kindWildcard,
+    kindRecord,
 } from "../../types/domains/domains.js";
 import { libraryWord, libraryTask } from "../../names/declarations/standard.js";
 import { chargeSubstitution } from "../../diagnostics/dimensions.js";
@@ -568,13 +569,13 @@ export class NamedTypes {
         if (
             result !== null &&
             this.items.count() !== 0 &&
-            types.kind(result).same(kindUnion) &&
-            types.kind(template).same(kindUnion) &&
+            types.kind(result).same(types.kind(template)) &&
+            (types.kind(result).same(kindUnion) || types.kind(result).same(kindRecord)) &&
             is<TypeAlias>(syntax.production(source.site)) &&
             !omittedAlias(syntax, source.site)
         ) {
             const args = types.list(this.items);
-            types.unionAliases.record(result, new UnionUse(source.owner, template, args));
+            types.aliasUses.record(result, new AliasUse(source.owner, template, args));
         }
         return result;
     }

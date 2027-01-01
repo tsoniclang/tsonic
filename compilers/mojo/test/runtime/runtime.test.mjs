@@ -184,12 +184,6 @@ for (const helper of ["lend", "lendmut", "objectof"]) {
 for (const [helper, imports, init, use] of [
     ["viewlist", "slice import viewlist", "List[String]()\n    owner.append(String(word))", "viewlist(owner)[0]"],
     ["viewarray", "slice import viewarray", "Array[String, 1](fill=String(word))", "viewarray(owner)[0]"],
-    [
-        "readview",
-        "slice import viewlist, readview",
-        "List[String]()\n    owner.append(String(word))",
-        "readview(viewlist(owner))[0]",
-    ],
     ["box", "block import Box", "Box(String(word))", "owner.at()"],
     ["inspectcell", "slots import Interior, inspectcell", "Interior(String(word))", "inspectcell(owner)[]"],
     ["accesscell", "slots import Interior, accesscell", "Interior(String(word))", "accesscell(owner)[]"],

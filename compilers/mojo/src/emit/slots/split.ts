@@ -340,7 +340,7 @@ export function wholeParts(frame: mut<Frame>, type: TypeId, place: Location): Ex
         }
         values.append(movedOut(frame.link, field.type, part));
     }
-    return newObject(frame.link, type, move(values));
+    return newObject(frame.link, type, frame.body.binding(root).declared, move(values));
 }
 
 // self.left = left.take(): the constructor ends, and its object has all fields.

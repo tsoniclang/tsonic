@@ -6,7 +6,7 @@ import type { TypeId } from "@types/rows/type-rows";
 import { invoke, invoke0, invoke1, invoke2, invoke3, reference, typeValue, take } from "../frame/expression.js";
 import type { ExpressionId } from "../frame/expression.js";
 import type { Link } from "../frame/link.js";
-import { valueType, whichType } from "../types/typing.js";
+import { declaredType, valueType, whichType } from "../types/typing.js";
 import {
     runtimeAcknowledgedindex,
     runtimeAddressof,
@@ -18,7 +18,6 @@ import {
     runtimePackedat,
     runtimePlaceas,
     runtimePlaceat,
-    runtimeUnionarm,
     runtimeViewarray,
     runtimeViewlist,
     runtimeFromnative,
@@ -97,7 +96,7 @@ export function hasStorage(link: Link, input: ExpressionId): boolean {
         if (is<Specialize>(callee) && link.staticPlace(callee.callee)) {
             return true;
         }
-        if (link.calls(at, runtimeUnionarm) || link.calls(at, runtimePlaceas) || link.calls(at, runtimePackedat)) {
+        if (link.calls(at, runtimePlaceas) || link.calls(at, runtimePackedat)) {
             at = link.tree.expressions.item(row.inputs, 0);
             continue;
         }
@@ -180,8 +179,13 @@ export function whichConstructor(link: mut<Link>, number: uint32): ExpressionId 
 }
 
 // Point(x=a, y=b), an object with all its fields. A class with written constructors has one more that takes them.
-export function newObject(link: mut<Link>, type: TypeId, fields: owned<IdList<Expression>>): ExpressionId {
-    const form = valueType(link, type);
+export function newObject(
+    link: mut<Link>,
+    type: TypeId,
+    source: TypeId | null,
+    fields: owned<IdList<Expression>>,
+): ExpressionId {
+    const form = declaredType(link, source, type);
     const callee = typeValue(link.tree, form);
     const whole = link.names.constructors.whole(type);
     if (whole === null) {

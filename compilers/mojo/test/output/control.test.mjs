@@ -612,7 +612,7 @@ export function main(): void {
     assert.doesNotMatch(code, /\b(?:known|objectof|knownview|viewobject|newobject)\b/);
     assert.match(code, /subject_0: Optional\[Pointer\[/);
     assert.match(code, /subject: Pointer\[/);
-    assert.match(code, /def count\(x: Span\[Int32, ImmUnsafeAnyOrigin\]\) -> UInt32:/);
+    assert.match(code, /def count\(x: Span\[Int32, _\]\) -> UInt32:/);
     assert.equal(runOutput(files, "typed-receivers"), "");
 });
 
@@ -866,7 +866,7 @@ export function main(): void {
     const code = files.map(f => f.text).join("\n");
     assert.match(code, /Optional\[OwnedPointer\[Node\]\]/);
     assert.match(code, /List\[Optional\[Node\]\]/);
-    assert.match(code, /def root\(x: NodeOrAbsenceOrString\) -> Int32:/);
+    assert.match(code, /def root\(x: NodeOrString\) -> Int32:/);
     assert.match(code, /x\.item_node\.value\(\)\[\]\.fields\.id/);
     assert.match(code, /root\(tree\.at\(\)\)/);
     assert.doesNotMatch(code, /root\([^\n]*\.lent\(\)/);

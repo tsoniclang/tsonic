@@ -343,7 +343,7 @@ test("the installed runtime contains every module imported by the catalog and ru
 
 test("native projections preserve the origin of their storage", async () => {
     for (const [module, names] of [
-        ["collections/slice", ["viewlist", "viewarray", "readview"]],
+        ["collections/slice", ["viewlist", "viewarray"]],
         ["sharing/block", ["at", "lendmaybebox"]],
         ["storage/place", ["lend", "lendmut", "placeas", "lendmaybe", "_lendinterior", "_lendstate"]],
         ["storage/arm", ["unionarm"]],

@@ -123,6 +123,11 @@ async function read(file:File):Task<int32>{return file.n;}
     ],
 ];
 
+// A function keeps its words and gets the style of Mojo: readOrZero is read_or_zero.
+export function mojoName(name) {
+    return name.replace(/[A-Z]/g, letter => "_" + letter.toLowerCase());
+}
+
 export function renderReading([number, name, code]) {
     const project = api.createProject(false);
     api.limitSource(project, limits.modules, limits.bytes, limits.nodes, limits.diagnostics);
@@ -165,8 +170,9 @@ export function renderReading([number, name, code]) {
     const result = api.emitMojo(assembly, options);
     assert.equal(result.diagnostic, null, JSON.stringify(result.diagnostic));
     const files = result.project.files;
+    const styled = mojoName(name);
     assert.ok(
-        files.some(row => row.text.includes(name + "(")),
+        files.some(row => row.text.includes(styled + "(")),
         name + " was not written",
     );
     return files;

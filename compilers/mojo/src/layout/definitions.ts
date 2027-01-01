@@ -1,22 +1,32 @@
 import { Contracts, available } from "./contracts.js";
 
-import { Cleanup } from "@core/storage/layout";
 import { intrinsicCopyable, intrinsicImplicitlyCopyable, intrinsicMovable } from "../tree/intrinsic.js";
 import type { Intrinsic } from "../tree/intrinsic.js";
-import { absence, onlyArm, tagged } from "./union.js";
+import { absence, onlyArm, shaped, tagged } from "./union.js";
 import { plainType } from "./shape.js";
-import { kindString, kindStaticValue, kindNominal, kindList } from "@types/domains/domains";
+import {
+    kindBlock,
+    kindList,
+    kindNominal,
+    kindRecord,
+    kindStaticValue,
+    kindString,
+    kindUnsafeCell,
+    type Kind,
+} from "@types/domains/domains";
 import { Id } from "@base/identity/id";
+import { IdList } from "@base/identity/list";
 import { PairIndex } from "@base/identity/pair-index";
-import { zeros, type Uint32Vector } from "@base/identity/uint32-vector";
+import { Uint32Vector, zeros } from "@base/identity/uint32-vector";
 import type { InstanceId, InstanceKey } from "@core/storage/key";
 import { type borrow, Error, is, move, type mut, type origins, type uint32 } from "@platform/core";
 import { rowAt, rowCount } from "@platform/list";
 import type { Program } from "@program/rows/program";
 import { Host, ConstructorBody } from "@program/targets/control/bodies";
 import { Definitions, type Representatives } from "@program/targets/definitions";
+import type { SharedShape } from "@program/targets/families";
 import { ClassType, Variable, type TypeId, type TypeRow } from "@types/rows/type-rows";
-import { ownStruct } from "./class.js";
+import { fieldRun, ownStruct } from "./class.js";
 import type { Layout } from "./layout.js";
 import { loanForm, loanPointer, loanValue, loanMaybe } from "./loan.js";
 
@@ -39,20 +49,16 @@ function routineCounts(groups: Representatives, count: uint32): Uint32Vector {
     return move(sizes);
 }
 
-// Refine matching positions by both the native bound and the shared release path.
+// Whether the bound of this argument would have to offer a copy.
+function copying(program: Program, layout: Layout, type: TypeId): boolean {
+    return !layout.releasing.requiresPlan(type) && !plainType(program, type) && layout.copyable(program, type);
+}
+
+// Refine matching positions by the native passing form and the release that a definition needs.
 class Paths {
     private index: PairIndex;
-    private readonly releases: Uint32Vector;
 
-    constructor(program: Program, layout: Layout, source: Definitions) {
-        let planned = zeros(program.types.count());
-        for (let i: uint32 = 0; i < planned.count(); i += 1) {
-            const type = new Id<TypeRow>(i);
-            if (!program.types.at(type).open && layout.releasing.requiresPlan(type)) {
-                planned.replace(i, 1);
-            }
-        }
-        this.releases = source.releasePaths(planned);
+    constructor() {
         this.index = new PairIndex();
     }
 
@@ -71,10 +77,38 @@ class Paths {
         ) {
             return 0;
         }
-        const bound = this.step(previous, plainType(program, type) ? 1 : layout.copyable(program, type) ? 2 : 3);
-        const path = this.releases.at(type.position);
-        return this.step(bound, path);
+        const form = loanForm(program, type, false);
+        const passing: uint32 = program.types.kind(type).same(kindString)
+            ? 1
+            : form.same(loanPointer)
+              ? 2
+              : form.same(loanValue)
+                ? 3
+                : form.same(loanMaybe)
+                  ? 4
+                  : 5;
+        const key = this.step(previous, passing);
+        if (layout.releasing.requiresPlan(type)) {
+            // A release by steps or with an executor has no method, so no bound gives it to a shared definition.
+            if (layout.standaloneEnd(program, type)) {
+                return this.step(key, layout.releasing.throws(type) ? 4 : 3);
+            }
+            const own = this.step(key, 5);
+            return this.step(own, type.position + 1);
+        }
+        return this.step(key, plainType(program, type) ? 1 : 2);
     }
+}
+
+// The forms that take the types inside them as parameters in Mojo as well.
+function open(kind: Kind): boolean {
+    return (
+        kind.same(kindList) ||
+        kind.same(kindNominal) ||
+        kind.same(kindRecord) ||
+        kind.same(kindBlock) ||
+        kind.same(kindUnsafeCell)
+    );
 }
 
 // A fixed position may coincide with an actual. Only retained open positions vary.
@@ -112,7 +146,7 @@ function nativePath(
         }
         return true;
     }
-    if (!kind.same(program.types.kind(type)) || !(kind.same(kindList) || kind.same(kindNominal))) {
+    if (!kind.same(program.types.kind(type)) || !open(kind)) {
         return false;
     }
     if (kind.same(kindNominal)) {
@@ -133,39 +167,6 @@ function nativePath(
         }
     }
     return true;
-}
-
-// An associated error can describe a single direct end. A hook, an executor,
-// a container or independent ends need their own release contracts.
-function directRelease(program: Program, layout: Layout, type: TypeId): uint32 | null {
-    if (!layout.standaloneEnd(program, type)) {
-        return null;
-    }
-    const cleanup = program.cleanup(type);
-    if (is<Cleanup>(cleanup) && cleanup.hook !== null) {
-        return null;
-    }
-    const shape = program.classLayout(type);
-    if (shape === null) {
-        return null;
-    }
-    let position: uint32 | null = null;
-    for (let i: uint32 = 0; i < shape.fields.count; i += 1) {
-        const field = program.field(program.at(shape.fields, i));
-        if (!field.content.owned() || !layout.releasing.requiresPlan(field.type)) {
-            continue;
-        }
-        const declared = field.declared;
-        if (position !== null || declared === null || !layout.standaloneEnd(program, field.type)) {
-            return null;
-        }
-        const part = program.types.at(declared).shape;
-        if (!is<Variable>(part) || part.asked) {
-            return null;
-        }
-        position = part.position;
-    }
-    return position;
 }
 
 // Keep the binder of the selected open union. If its formal arguments cannot
@@ -195,6 +196,20 @@ function payloadBinders(program: Program, source: Definitions, sizes: Uint32Vect
     return move(arms);
 }
 
+function shapeOf(source: Definitions, type: TypeId): origins<SharedShape | null, source> {
+    return source.union(type) ?? source.record(type);
+}
+
+// The type of a field as its declaration or the open record writes it.
+export function openField(program: Program, source: Definitions, type: TypeId, position: uint32): TypeId | null {
+    const field = program.field(program.at(fieldRun(program, type), position));
+    if (field.declared !== null) {
+        return field.declared;
+    }
+    const family = source.record(type);
+    return family === null ? null : program.types.argument(family.pattern, position);
+}
+
 class Payloads {
     readonly program: borrow<Program, program>;
     private readonly arms: Uint32Vector;
@@ -209,15 +224,15 @@ class Payloads {
     }
 
     count(source: Definitions, type: TypeId): uint32 {
-        const family = source.union(type);
+        const family = shapeOf(source, type);
         if (family === null) {
-            throw new Error("A common tagged union needs an open definition");
+            throw new Error("A common union or record needs an open definition");
         }
         return this.byArm(source, type) ? this.program.types.memberCount(family.pattern) : rowCount(family.parameters);
     }
 
     argument(source: Definitions, type: TypeId, image: TypeId, position: uint32): TypeId {
-        const family = source.union(type);
+        const family = shapeOf(source, type);
         if (family !== null) {
             const actual = this.byArm(source, type)
                 ? source.arm(image, this.program.types.member(family.pattern, position))
@@ -226,7 +241,7 @@ class Payloads {
                 return actual;
             }
         }
-        throw new Error("A common tagged union needs a corresponding argument");
+        throw new Error("A common union or record needs a corresponding argument");
     }
 
     key(layout: Layout, paths: mut<Paths>, type: TypeId, source: Definitions): uint32 {
@@ -268,6 +283,7 @@ class Payloads {
             if (key === 0) {
                 return 0;
             }
+            key = paths.step(key, copying(program, layout, actual) ? 1 : 2);
         }
         return key;
     }
@@ -276,7 +292,7 @@ class Payloads {
 function layoutKey(program: Program, layout: Layout, paths: mut<Paths>, type: TypeId, source: Definitions): uint32 {
     const arm = onlyArm(program, type);
     if (arm !== null) {
-        if (layout.boxes.has(arm) || layout.releasing.requiresPlan(type)) {
+        if (layout.boxes.has(arm)) {
             return 0;
         }
         const text = program.types.kind(arm).same(kindString);
@@ -291,24 +307,31 @@ function layoutKey(program: Program, layout: Layout, paths: mut<Paths>, type: Ty
     ) {
         return 0;
     }
-    const shape = program.classLayout(type);
-    if (shape === null) {
-        return 0;
-    }
-    for (let i: uint32 = 0; i < shape.fields.count; i += 1) {
-        const field = program.field(program.at(shape.fields, i));
-        if (!nativePath(program, layout, field.declared, field.type, source)) {
+    const fields = fieldRun(program, type);
+    for (let i: uint32 = 0; i < fields.count; i += 1) {
+        const field = program.field(program.at(fields, i));
+        const declared = openField(program, source, type, i);
+        if (!nativePath(program, layout, declared, field.type, source)) {
             return 0;
         }
     }
-    let key = paths.step(0, layout.copyable(program, type) ? 1 : 2);
-    key = paths.step(key, layout.reads(type) ? 1 : 2);
+    let key = paths.step(0, layout.reads(type) ? 1 : 2);
     key = paths.step(key, layout.changes(type) ? 1 : 2);
-    const direct = directRelease(program, layout, type);
-    for (let i: uint32 = 0; i < program.types.argumentCount(type); i += 1) {
-        const actual = program.types.argument(type, i);
-        const fixed = (direct === null || direct !== i) && layout.releasing.requiresPlan(actual);
-        key = paths.step(key, fixed ? actual.position + 1 : 0);
+    const planned = layout.releasing.requiresPlan(type);
+    key = paths.step(
+        key,
+        !planned ? 1 : !layout.standaloneEnd(program, type) ? 2 : layout.releasing.throws(type) ? 3 : 4,
+    );
+    const family = source.record(type);
+    if (family === null && program.types.kind(type).same(kindRecord)) {
+        return 0;
+    }
+    const count = family === null ? program.types.argumentCount(type) : rowCount(family.parameters);
+    for (let i: uint32 = 0; i < count; i += 1) {
+        const actual = family === null ? program.types.argument(type, i) : family.argument(type, i);
+        if (actual === null) {
+            return 0;
+        }
         key = paths.argument(program, layout, key, actual);
         if (key === 0) {
             return 0;
@@ -343,7 +366,6 @@ function routineKey(program: Program, layout: Layout, paths: mut<Paths>, id: Ins
     let key = paths.step(0, count);
     for (let i: uint32 = 0; i < count; i += 1) {
         const actual = rowAt(body.definition.actuals, i);
-        key = paths.step(key, layout.releasing.requiresPlan(actual) ? actual.position + 1 : 0);
         key = paths.argument(program, layout, key, actual);
         if (key === 0) {
             return 0;
@@ -377,6 +399,124 @@ function routineKey(program: Program, layout: Layout, paths: mut<Paths>, id: Ins
         key = paths.step(key, form.same(loanValue) ? 1 : layout.loans.keeps(row.type) ? 2 : 3);
     }
     return key;
+}
+
+// The arguments of a shared struct in the order of its parameters. Null if this family cannot name one of them.
+function structArguments(program: Program, source: Definitions, type: TypeId): IdList<TypeRow> {
+    let result = new IdList<TypeRow>();
+    const arm = onlyArm(program, type);
+    if (arm !== null) {
+        result.append(arm);
+        return move(result);
+    }
+    const family = tagged(program, type) ? null : source.record(type);
+    const count: uint32 =
+        family !== null
+            ? rowCount(family.parameters)
+            : program.types.kind(type).same(kindNominal)
+              ? program.types.argumentCount(type)
+              : 0;
+    for (let i: uint32 = 0; i < count; i += 1) {
+        const actual = family === null ? program.types.argument(type, i) : family.argument(type, i);
+        if (actual === null) {
+            return new IdList<TypeRow>();
+        }
+        result.append(actual);
+    }
+    return move(result);
+}
+
+function withBit(bits: uint32, set: boolean): uint32 {
+    return set ? bits * 2 + 1 : bits * 2;
+}
+
+// One bit for each argument that has a copy. Only a member of a shared definition needs them.
+class CopyBits {
+    readonly types: Uint32Vector;
+    readonly routines: Uint32Vector;
+
+    constructor(program: Program, layout: Layout, source: Definitions, layouts: Uint32Vector, routines: Uint32Vector) {
+        let types = zeros(layouts.count());
+        for (let i: uint32 = 0; i < types.count(); i += 1) {
+            if (layouts.at(i) <= types.count()) {
+                continue;
+            }
+            const actuals = structArguments(program, source, new Id<TypeRow>(i));
+            let bits: uint32 = 0;
+            for (let j = actuals.count(); j > 0; j -= 1) {
+                bits = withBit(bits, copying(program, layout, actuals.at(j - 1)));
+            }
+            types.replace(i, bits);
+        }
+        let bodies = zeros(routines.count());
+        for (let i: uint32 = 0; i < bodies.count(); i += 1) {
+            if (routines.at(i) <= bodies.count()) {
+                continue;
+            }
+            const application = program.instance(new Id<InstanceKey>(i)).application;
+            const owner = application.owner;
+            let bits: uint32 = 0;
+            for (let j = application.actuals.count; j > 0; j -= 1) {
+                const actual = program.at(application.actuals, j - 1);
+                bits = withBit(bits, copying(program, layout, actual));
+            }
+            // The bits of the owner follow the ones of the routine.
+            const count = application.actuals.count;
+            const outer: uint32 = owner === null ? 0 : types.at(owner.position);
+            bodies.replace(i, (outer << count) | bits);
+        }
+        this.types = move(types);
+        this.routines = move(bodies);
+    }
+}
+
+// The member with the fewest copies comes first and supplies the bounds of the definition.
+function ranks(bits: Uint32Vector): Uint32Vector {
+    let result = zeros(bits.count());
+    for (let i: uint32 = 0; i < bits.count(); i += 1) {
+        let count: uint32 = 0;
+        for (let rest = bits.at(i); rest !== 0; rest = rest / 2) {
+            count += rest % 2;
+        }
+        result.replace(i, count);
+    }
+    return move(result);
+}
+
+// The bounds of the first member must hold for every other member. A family without such a member is split by its copies.
+function separateCopies(paths: mut<Paths>, bits: Uint32Vector, firsts: Uint32Vector, keys: mut<Uint32Vector>): boolean {
+    const count = keys.count();
+    let split = new PairIndex();
+    for (let i: uint32 = 0; i < count; i += 1) {
+        const first = firsts.at(i);
+        const held = bits.at(first);
+        if ((held & bits.at(i)) !== held) {
+            split.insert(first, 0, 1);
+        }
+    }
+    for (let i: uint32 = 0; i < count; i += 1) {
+        const key = keys.at(i);
+        if (key > count && split.lookup(firsts.at(i), 0) !== null) {
+            keys.replace(i, count + paths.step(key - count, bits.at(i) + 1));
+        }
+    }
+    return split.count() !== 0;
+}
+
+function firstTypes(groups: Representatives, count: uint32): Uint32Vector {
+    let result = zeros(count);
+    for (let i: uint32 = 0; i < count; i += 1) {
+        result.replace(i, groups.layout(new Id<TypeRow>(i)).position);
+    }
+    return move(result);
+}
+
+function firstRoutines(groups: Representatives, count: uint32): Uint32Vector {
+    let result = zeros(count);
+    for (let i: uint32 = 0; i < count; i += 1) {
+        result.replace(i, groups.routine(new Id<InstanceKey>(i)).position);
+    }
+    return move(result);
 }
 
 // Ordinary methods may specialize the first input outside a generic struct.
@@ -419,7 +559,7 @@ function varyingLayouts(program: Program, groups: Representatives, source: Defin
         if (onlyArm(program, id) !== null) {
             continue;
         }
-        if (tagged(program, id)) {
+        if (shaped(program, id)) {
             const count = payloads.count(source, first);
             for (let j: uint32 = 0; j < count; j += 1) {
                 const left = payloads.argument(source, first, first, j);
@@ -505,7 +645,7 @@ export class Families {
         const payloads = new Payloads(program, source, shapes);
         let layouts = zeros(types);
         let routines = zeros(bodies);
-        let paths = new Paths(program, layout, source);
+        let paths = new Paths();
         for (let i: uint32 = 0; i < types; i += 1) {
             const type = new Id<TypeRow>(i);
             if (shapes.at(source.groups.layout(type).position) < 2) {
@@ -530,11 +670,19 @@ export class Families {
             }
             routines.replace(i, key === 0 ? i + 1 : bodies + key);
         }
-        let groups = source.refine(layouts, routines);
+        const copies = new CopyBits(program, layout, source, layouts, routines);
+        const typeRanks = ranks(copies.types);
+        const routineRanks = ranks(copies.routines);
+        let groups = source.refine(layouts, routines, typeRanks, routineRanks);
         let positions = varyingRoutines(program, groups);
         let contracts = new Contracts(program, layout, source, groups, positions);
-        while (separateMembers(program, layout, groups, layouts) || contracts.refine(groups, routines)) {
-            groups = source.refine(layouts, routines);
+        while (
+            separateMembers(program, layout, groups, layouts) ||
+            contracts.refine(groups, routines) ||
+            separateCopies(paths, copies.types, firstTypes(groups, types), layouts) ||
+            separateCopies(paths, copies.routines, firstRoutines(groups, bodies), routines)
+        ) {
+            groups = source.refine(layouts, routines, typeRanks, routineRanks);
             positions = varyingRoutines(program, groups);
             contracts = new Contracts(program, layout, source, groups, positions);
         }
@@ -547,14 +695,14 @@ export class Families {
         this.groups = move(groups);
         this.source = move(source);
     }
-    unionCount(type: TypeId): uint32 {
+    shapeCount(type: TypeId): uint32 {
         return this.payloads.count(this.source, type);
     }
 
-    unionName(program: Program, type: TypeId, position: uint32): string | null {
-        const family = this.source.union(type);
+    shapeName(program: Program, type: TypeId, position: uint32): string | null {
+        const family = shapeOf(this.source, type);
         if (family === null) {
-            throw new Error("A shared union has no source");
+            throw new Error("A shared union or record has no source");
         }
         if (!this.payloads.byArm(this.source, type)) {
             return rowAt(family.parameters, position).name;
@@ -564,16 +712,16 @@ export class Families {
         return is<ClassType>(shape) ? program.name(shape.declaration) : null;
     }
 
-    unionArgument(type: TypeId, image: TypeId, position: uint32): TypeId {
+    shapeArgument(type: TypeId, image: TypeId, position: uint32): TypeId {
         return this.payloads.argument(this.source, type, image, position);
     }
 
-    unionVariable(owner: TypeId, source: TypeId): uint32 | null {
-        const family = this.source.union(owner);
+    shapeVariable(owner: TypeId, source: TypeId): uint32 | null {
+        const family = shapeOf(this.source, owner);
         if (family === null) {
             return null;
         }
-        const count = this.unionCount(owner);
+        const count = this.shapeCount(owner);
         const arms = this.payloads.byArm(this.source, owner);
         for (let i: uint32 = 0; i < count; i += 1) {
             const formal = arms
@@ -624,13 +772,35 @@ export class Families {
         return absence(program, member) ? 0 : this.arm(union, member).position + 1;
     }
 
+    // The struct has no copy itself, but some of its applications have one. Gives the native parameters that decide it.
+    copied(program: Program, layout: Layout, type: TypeId): Uint32Vector {
+        let result = new Uint32Vector(program.types.count());
+        const first = this.groups.layout(type);
+        if (layout.copyable(program, first) || !this.applied(type)) {
+            return move(result);
+        }
+        const held = structArguments(program, this.source, first);
+        for (let j: uint32 = 0; j < held.count(); j += 1) {
+            const position = this.variable(type, null, j);
+            let decides = position !== null && !layout.copyable(program, held.at(j));
+            let copies = false;
+            for (let i: uint32 = 0; decides && i < program.types.count(); i += 1) {
+                const id = new Id<TypeRow>(i);
+                if (this.groups.layout(id).same(first) && layout.copyable(program, id)) {
+                    copies = true;
+                    decides = layout.copyable(program, structArguments(program, this.source, id).at(j));
+                }
+            }
+            if (decides && copies && position !== null) {
+                result.append(position);
+            }
+        }
+        return move(result);
+    }
+
     member(id: InstanceId, owner: TypeId): boolean {
         const size = this.shapes.at(this.groups.layout(owner).position);
         return size === 1 || this.calls.at(this.groups.routine(id).position) === size;
-    }
-    releaseParameter(program: Program, layout: Layout, owner: TypeId): uint32 | null {
-        const direct = directRelease(program, layout, owner);
-        return direct === null ? null : this.variable(owner, null, direct);
     }
     constraint(program: Program, layout: Layout, type: TypeId): Intrinsic {
         return plainType(program, type)

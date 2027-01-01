@@ -100,6 +100,7 @@ export class ElementTrait implements ImplicitlyCopyable {
 export class StructForm implements ImplicitlyCopyable {
     contracts: Run<Type> | null;
     associated: Run<StructField> | null;
+    copied: Run<TypeParameter> | null;
     readOrigins: uint32;
     readonly changes: boolean;
     readonly copies: CopyForm;

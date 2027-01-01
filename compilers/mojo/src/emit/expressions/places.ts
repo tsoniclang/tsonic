@@ -55,7 +55,7 @@ import {
 } from "../frame/expression.js";
 import type { ExpressionId } from "../frame/expression.js";
 import type { Frame } from "../frame/frame.js";
-import { heldValue, heldSpan, heldAs, holding, exposed } from "../frame/held.js";
+import { initialized, heldValue, heldSpan, heldAs, holding, exposed } from "../frame/held.js";
 import type { Reading } from "../frame/source.js";
 import { followed, movedOut, onward, still } from "../slots/moved.js";
 import { copyLoan, copyValue, readLoan } from "../values/arm.js";
@@ -488,7 +488,8 @@ export function settle(reading: Reading, frame: mut<Frame>, id: BindingRef, valu
         ) {
             frame.statement(new Inferred(name, given, false));
         } else {
-            frame.statement(new Variable(name, type, given));
+            const declared = initialized(frame.link, name, type, given, binding.mutable);
+            frame.statement(declared);
         }
     }
 }

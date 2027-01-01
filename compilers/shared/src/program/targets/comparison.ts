@@ -1,6 +1,6 @@
 import { Id } from "../../base/identity/id.js";
 import type { Uint32Vector } from "../../base/identity/uint32-vector.js";
-import { arm, unions } from "./unions.js";
+import { arm, families } from "./families.js";
 import type { Types } from "../../types/formation/formation.js";
 import type { TemplateTypes, Body } from "../../core/bodies/body.js";
 import { BindingRef, ExpressionRef, StatementRef } from "../../core/bodies/structure.js";
@@ -61,10 +61,11 @@ import { type List, rowAt, rowCount } from "../../platform/list.js";
 import {
     kindAbsence,
     kindInterface,
-    kindList,
     kindNominal,
     kindUnion,
     kindVariable,
+    kindArray,
+    kindRecord,
 } from "../../types/domains/domains.js";
 import { Application, ConstructorType, sameTypeId, type TypeId, type TypeRow } from "../../types/rows/type-rows.js";
 import type { Program } from "../rows/program.js";
@@ -326,18 +327,16 @@ function machine(a: MachineTarget, b: MachineTarget): boolean {
         const r = y.action;
         return is<Resize>(l) ? is<Resize>(r) && l.clone === null && r.clone === null : l.same(r);
     }
-    // Other operations have a separate closed carrier or result type.
-    if (!a.type.same(b.type)) {
-        return false;
+    // An atomic operation selects its instruction by the closed type.
+    if (is<Atomic>(x)) {
+        return is<Atomic>(y) && a.type.same(b.type) && x.same(y);
     }
+    // The type of another operation is its result or an operand, and the caller has compared those with the open types.
     if (is<MachineStorage>(x)) {
         return is<MachineStorage>(y) && x.action.same(y.action);
     }
     if (is<Interior>(x)) {
         return is<Interior>(y) && x.action.same(y.action);
-    }
-    if (is<Atomic>(x)) {
-        return is<Atomic>(y) && x.same(y);
     }
     if (is<SliceAction>(x)) {
         return is<SliceAction>(y) && x.action.same(y.action);
@@ -433,7 +432,7 @@ export class DefinitionScope {
     constructor(program: Program, selected: Selection, joinLoans: boolean) {
         this.program = program;
         this.selected = selected;
-        this.sources = unions(program, selected);
+        this.sources = families(program, selected);
         this.joinLoans = joinLoans;
     }
 }
@@ -475,6 +474,29 @@ export class Comparison {
         return true;
     }
 
+    // { key: K, value: V }: the names agree, because both are images of one source type.
+    private record(source: TypeId, a: TypeId, b: TypeId): boolean {
+        const program: borrow<Program> = this.scope.program;
+        const types: borrow<Types> = program.types;
+        const left = program.fieldsOf(a);
+        const right = program.fieldsOf(b);
+        if (left === null || right === null || left.count !== right.count) {
+            return false;
+        }
+        for (let i: uint32 = 0; i < left.count; i += 1) {
+            const l = program.at(left, i);
+            const r = program.at(right, i);
+            if (
+                !program.field(l).content.same(program.field(r).content) ||
+                this.scope.selected.independentField(l) !== this.scope.selected.independentField(r) ||
+                !this.type(types.argument(source, i), types.argument(a, i), types.argument(b, i))
+            ) {
+                return false;
+            }
+        }
+        return true;
+    }
+
     // The source type owns the role of each argument. A closed id alone cannot
     // distinguish a fixed type from a parameter instantiated with that type.
     private type(source: TypeId | null, a: TypeId, b: TypeId): boolean {
@@ -505,7 +527,15 @@ export class Comparison {
             ) {
                 return false;
             }
-        } else if (!kind.same(kindList)) {
+        } else if (kind.same(kindRecord)) {
+            if (this.layouts.at(a.position) !== this.layouts.at(b.position)) {
+                return false;
+            }
+        } else if (!kind.library()) {
+            return false;
+        }
+        // No target has a type parameter for the number of elements.
+        if (kind.same(kindArray) && !types.extent(a).same(types.extent(b))) {
             return false;
         }
         const count = types.argumentCount(source);
@@ -527,6 +557,9 @@ export class Comparison {
                 return false;
             }
             const types: borrow<Types> = this.scope.program.types;
+            if (types.kind(first).same(kindRecord)) {
+                return this.record(new Id<TypeRow>(source - 1), first, second);
+            }
             const left = types.withoutAbsence(first);
             const right = types.withoutAbsence(second);
             // A platform may write the present alternatives as their own enum.
@@ -599,9 +632,12 @@ export class Comparison {
         if (is<MachineTarget>(x)) {
             return is<MachineTarget>(y) && machine(x, y);
         }
-        // A closure needs its environment, indirect calls need their supplier set,
-        // and an external call needs its original native signature and adapters.
-        if (is<Id<ClosureKey>>(x) || is<DispatchSlot>(x) || is<Callable>(x) || is<Id<ExternalKey>>(x)) {
+        // An external call keeps its native signature and adapters, so both need the same closed function.
+        if (is<Id<ExternalKey>>(x)) {
+            return is<Id<ExternalKey>>(y) && x.same(y);
+        }
+        // A closure needs its environment and indirect calls need their supplier set.
+        if (is<Id<ClosureKey>>(x) || is<DispatchSlot>(x) || is<Callable>(x)) {
             return false;
         }
         const instance: InstanceId = x;

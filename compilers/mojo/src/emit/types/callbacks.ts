@@ -13,7 +13,7 @@ import { applied } from "../adapters/apply.js";
 import { type ExpressionId, invoke, load, member, reference } from "../frame/expression.js";
 import type { Link } from "../frame/link.js";
 import { intrinsicNoneType } from "../../tree/intrinsic.js";
-import { origin, pointerTo } from "./typing.js";
+import { closedInput, origin, pointerTo } from "./typing.js";
 
 // Local alternatives are numbered from zero by the selected rows. The last UInt32 is never a row.
 export const nativeCode: uint32 = 0xffff_ffff;
@@ -42,15 +42,12 @@ export function nativeRecord(link: mut<Link>, type: TypeId, methods: IdList<Meth
         for (let j: uint32 = 0; j < inputs.count; j += 1) {
             const id = link.tree.parameters.item(inputs, j);
             const input = link.tree.parameters.at(id);
-            if (input.convention.same(conventionPlace)) {
-                const binding = input.binding;
-                const type = input.type;
-                const address = pointerTo(link, type, false);
-                const parameter = new Parameter(conventionRead, binding, address);
-                parameters.append(link.tree.parameters.add(parameter));
-            } else {
-                parameters.append(id);
-            }
+            const place = input.convention.same(conventionPlace);
+            const binding = input.binding;
+            const convention = place ? conventionRead : input.convention;
+            const closed = closedInput(link, input.type);
+            const form = place ? pointerTo(link, closed, false) : closed;
+            parameters.append(link.tree.parameters.add(new Parameter(convention, binding, form)));
         }
         const argumentsOfEntry = link.tree.parameters.run(parameters);
         const signature = new MethodType(receiver, argumentsOfEntry, outcome, true);

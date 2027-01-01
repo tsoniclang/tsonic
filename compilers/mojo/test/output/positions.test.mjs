@@ -306,9 +306,9 @@ export function main(): void {
     if (a.f(5) !== 15 || b.f(5) !== 6) throw new Error("function number");
 }`;
     const { files } = projectsOf({ source }).projects[0];
-    const types = files.find(file => file.path === "tsonic_types.mojo").text;
-    assert.match(types, /var code: UInt32/);
-    assert.doesNotMatch(files.map(file => file.text).join("\n"), /noobject|var object:|UnsafeAnyOrigin/);
+    const code = files.map(file => file.text).join("\n");
+    assert.match(code, /var code: UInt32/);
+    assert.doesNotMatch(code, /noobject|var object:|UnsafeAnyOrigin/);
     assert.equal(runOutput(files, "closed-functions"), "");
 });
 

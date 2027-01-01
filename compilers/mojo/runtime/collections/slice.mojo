@@ -18,12 +18,6 @@ def viewarray[T: Movable, count: Int, //, O: Origin](ref[O] array: Array[T, coun
 
 
 @always_inline
-def readview[T: AnyType, //, O: MutOrigin](view: Span[T, O]) -> Span[T, ImmOrigin(O)]:
-    """From a slice for change to one for reading."""
-    return view
-
-
-@always_inline
 def checkindex(at: UInt32, count: UInt32, place: StaticString) raises Failure:
     if at >= count:
         raise bounds(place)

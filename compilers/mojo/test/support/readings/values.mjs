@@ -77,10 +77,10 @@ IntSequence(at).release(None)`,
         "from tsonic_runtime.frame import takeitem\n",
     ],
     [
-        "useFile",
-        `useFile(1)
+        "use_file",
+        `use_file(1)
 try:
-    useFile(2)
+    use_file(2)
 except failure:
     print(failure.text)`,
         "close",
@@ -103,7 +103,7 @@ finally:
     failing^.release()`,
         "7\nclose 9",
     ],
-    ["readOrZero", "print(readOrZero())", "0"],
+    ["read_or_zero", "print(read_or_zero())", "0"],
     [
         "f",
         `var loop = Executor()
