@@ -1,7 +1,7 @@
 import type { Run } from "./run.js";
 /** [lld]
  * Select the shared method only when the callable has changing captures, the invocation can borrow them and the receiver is shared.
- * A type parameter carries the static traits required by this routine, including transitively required bounds.
+ * A predicate subject carries its static traits and the number of lifetimes quantified locally, including transitive bounds.
  * Owns: Rust value types, interned by closed type per tree.
  * Keep ordered type arguments on an applied type.
  * Excludes: Source semantics or an executable copy of shared instructions.

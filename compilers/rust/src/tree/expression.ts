@@ -85,10 +85,12 @@ export class PendingPart implements ImplicitlyCopyable {
 }
 
 export class Variable implements ImplicitlyCopyable {
+    ordinal: uint32;
     take: boolean;
     write: boolean;
     readonly name: Id<Binding>;
     constructor(name: Id<Binding>) {
+        this.ordinal = 0;
         this.take = false;
         this.write = false;
         this.name = name;

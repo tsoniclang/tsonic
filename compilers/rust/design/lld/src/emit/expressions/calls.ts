@@ -1,5 +1,6 @@
 /** [lld]
- * Do not defer evaluation past an earlier non-copy ownership handoff. A failing later operand may need that owner on its cleanup edge.
+ * A known reference formal reborrows its input even for a lent result. Preserve the activation and staging decisions and explicit reborrows at unconstrained destinations.
+ * Do not defer evaluation past a selected move or an earlier handoff of a value without native Copy. A failing later operand may need that owner on its cleanup edge.
  * A shared selected invocation on an exclusive function type goes through the read method. A choice requiring exclusive access can still have a shared arm.
  * Use the selected reference formal and proof of a local reference for an implicit reborrow. A single adjacent saved optional can lend its payload directly for a call with no result loan or cleanup. Keep branch and activation boundaries.
  * A conditional home with no end or surviving loan may transfer an adjacent call. Retain any home that lends into the enclosing choice.

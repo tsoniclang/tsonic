@@ -1,4 +1,5 @@
 /** [lld]
+ * An unpacked field with a mutable loan type supplies the same implicit reborrow as a typed parameter.
  * Owns: Physical field declarations and packed alignment.
  * Excludes: Reading verification instructions or deciding program behavior.
  */

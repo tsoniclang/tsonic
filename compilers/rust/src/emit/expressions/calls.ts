@@ -331,14 +331,17 @@ export function prepareInput(
 // reference even if the actual type happens to be a reference.
 function directReference(frame: Frame, value: ExpressionId, changing: boolean): ExpressionId {
     const address = frame.tree.expressionAt(value);
-    if (!is<Address>(address) || !address.reference || address.mutable !== changing) {
+    if (changing) {
+        return frame.tree.reborrow(value);
+    }
+    if (!is<Address>(address) || !address.reference || address.mutable) {
         return value;
     }
     const source = frame.tree.expressionAt(address.place);
     if (!is<Load>(source) || !frame.tree.isReference(source.pointer)) {
         return value;
     }
-    if (changing || !source.safe) {
+    if (!source.safe) {
         const root = frame.tree.expressionAt(source.pointer);
         if (!is<Variable>(root) || root.take) {
             return value;
@@ -407,7 +410,7 @@ export function handoff(
             const input = page.program.input(page.program.at(signature.inputs, i));
             wanted = input.type;
             address = page.layout.pointer(input.type, input.content);
-            changing = input.content.mutable() && !lends && page.program.types.binding(signature.origins).count() === 0;
+            changing = input.content.mutable();
         }
         const worker = call.target.scopedWorker;
         let operand = values.at(i);
@@ -435,20 +438,11 @@ export function handoff(
             const direct =
                 is<Id<InstanceKey>>(target) &&
                 address &&
-                !deferred &&
-                use.save === null &&
                 converted.same(supplied) &&
                 page.body.expression(use.expression).type.same(wanted) &&
                 (use.mode.read()
-                    ? mode === null || mode.read()
-                    : use.mode.mutable() &&
-                      changing &&
-                      mode === null &&
-                      is<Lend>(use.access) &&
-                      is<Immediate>(use.activation) &&
-                      use.convert === null &&
-                      use.separated === null &&
-                      jointGrant(page, use) === null);
+                    ? !deferred && use.save === null && (mode === null || mode.read())
+                    : use.mode.mutable() && changing && mode === null);
             const delivered = direct ? directReference(frame, converted, use.mode.mutable()) : converted;
             // The arm out of a lent union is a place, also when the union was lent.
             const selects =
@@ -525,7 +519,8 @@ function transferablePrefix(
         const prior: borrow<Use> = receiver !== null && i === 0 ? receiver : rowAt(call.inputs, i - offset);
         if (
             prior.mode.mutable() ||
-            (prior.mode.owned() && !page.program.copies(page.body.expression(prior.expression).type)) ||
+            is<MoveValue>(prior.access) ||
+            (prior.mode.owned() && !page.layout.bitwise(page.body.expression(prior.expression).type)) ||
             jointGrant(page, prior) !== null ||
             is<Deferred>(prior.activation)
         ) {

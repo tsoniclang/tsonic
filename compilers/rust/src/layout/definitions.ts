@@ -2,14 +2,14 @@ import { Bounds, slotOf, staticCall } from "./bounds.js";
 import type { EndPlan } from "./ends.js";
 import { type FieldNames, fieldName } from "./class.js";
 import { concat, decimal } from "../platform/format.js";
-import { tagged } from "./union.js";
+import { tagged, arity, argument } from "./union.js";
 import { optionalPayload } from "@program/types/type-contents";
 import { Id } from "@base/identity/id";
 import type { IdList } from "@base/identity/list";
 import { PairIndex } from "@base/identity/pair-index";
 import { zeros, type Uint32Vector } from "@base/identity/uint32-vector";
 import type { InstanceId, InstanceKey } from "@core/storage/key";
-import { type borrow, Error, is, move, type mut, type uint32 } from "@platform/core";
+import { type borrow, is, move, type mut, type uint32 } from "@platform/core";
 import { rowAt, rowCount } from "@platform/list";
 import type { Program } from "@program/rows/program";
 import { Host, type SelectedBody } from "@program/targets/control/bodies";
@@ -277,7 +277,7 @@ function convention(
 // Only the selected instances of this final group determine the free
 // variables of its implementation. A concrete choice in a sibling group
 // must never become a type parameter here.
-function variation(program: Program, groups: Representatives): PairIndex {
+function variation(program: Program, source: Definitions, groups: Representatives): PairIndex {
     let positions = new PairIndex();
     for (let i: uint32 = 0; i < program.instances(); i += 1) {
         const id = new Id<InstanceKey>(i);
@@ -291,9 +291,10 @@ function variation(program: Program, groups: Representatives): PairIndex {
         const right = b.owner;
         let offset: uint32 = 0;
         if (left !== null && right !== null) {
-            offset = program.types.argumentCount(left);
+            offset = arity(program, source, left);
             for (let j: uint32 = 0; j < offset; j += 1) {
-                if (!program.types.argument(left, j).same(program.types.argument(right, j))) {
+                const original = argument(program, source, left, left, j);
+                if (!original.same(argument(program, source, left, right, j))) {
                     positions.insert(first.position, j, 1);
                 }
             }
@@ -338,16 +339,19 @@ function layoutKey(program: Program, paths: Uint32Vector, keys: mut<PairIndex>, 
     return program.types.count() + key + 1;
 }
 
-function routineKey(program: Program, paths: Uint32Vector, keys: mut<PairIndex>, id: InstanceId, mode: uint32): uint32 {
-    if (mode < program.instances()) {
-        return mode;
-    }
-    let key = extend(keys, 0, mode);
+function routineKey(
+    program: Program,
+    source: Definitions,
+    paths: Uint32Vector,
+    keys: mut<PairIndex>,
+    id: InstanceId,
+): uint32 {
+    let key: uint32 = 0;
     const app = program.instance(id).application;
     const owner = app.owner;
     if (owner !== null) {
-        for (let i: uint32 = 0; i < program.types.argumentCount(owner); i += 1) {
-            const item = program.types.argument(owner, i);
+        for (let i: uint32 = 0; i < arity(program, source, owner); i += 1) {
+            const item = argument(program, source, owner, owner, i);
             key = extend(keys, key, paths.at(item.position));
         }
     }
@@ -355,7 +359,7 @@ function routineKey(program: Program, paths: Uint32Vector, keys: mut<PairIndex>,
         const item = program.at(app.actuals, i);
         key = extend(keys, key, paths.at(item.position));
     }
-    return program.instances() + key;
+    return key;
 }
 
 // The open storage remains a single definition when only a method
@@ -375,8 +379,12 @@ function refine(
         const id = new Id<InstanceKey>(i);
         if (initial.at(source.groups.routine(id).position) > 1) {
             const key = convention(program, selection, source, keys, id);
-            const final = routineKey(program, paths, routes, id, key);
-            bodies.replace(i, final);
+            if (key < program.instances()) {
+                bodies.replace(i, key);
+                continue;
+            }
+            const route = routineKey(program, source, paths, routes, id);
+            bodies.replace(i, program.instances() + extend(routes, route, key));
         }
     }
     return source.refine(layouts, bodies);
@@ -436,7 +444,7 @@ export class Families {
         this.source = source;
         this.layouts = layoutCounts(groups, program.types.count(), types);
         this.routines = routineCounts(groups, program.instances());
-        const positions = variation(program, groups);
+        const positions = variation(program, source, groups);
         this.bounds = new Bounds(program, selection, source, groups, positions);
         this.positions = move(positions);
         this.ends = ends;
@@ -444,26 +452,11 @@ export class Families {
     }
 
     arity(program: Program, type: TypeId): uint32 {
-        if (!tagged(program, type)) {
-            return program.types.argumentCount(type);
-        }
-        const binding = this.source.union(type);
-        if (binding === null) {
-            throw new Error("Missing Rust enum binding");
-        }
-        return rowCount(binding.parameters);
+        return arity(program, this.source, type);
     }
 
     argument(program: Program, type: TypeId, image: TypeId, index: uint32): TypeId {
-        if (!tagged(program, type)) {
-            return program.types.argument(image, index);
-        }
-        const binding = this.source.union(type);
-        const actual = binding === null ? null : binding.argument(image, index);
-        if (actual === null) {
-            throw new Error("Missing Rust enum argument");
-        }
-        return actual;
+        return argument(program, this.source, type, image, index);
     }
 
     stored(program: Program, type: TypeId, position: uint32): boolean {
@@ -522,7 +515,7 @@ export class Families {
         if (shape.asked) {
             return null;
         }
-        const slot = slotOf(program, id, shape);
+        const slot = slotOf(program, this.source, id, shape);
         return this.varying(id, slot) ? slot : null;
     }
 

@@ -627,7 +627,7 @@ function invocation(out: mut<Writer>, tree: Tree, row: Builtin | Invoke | Foreig
     }
     out.text("(");
     const inputs = is<Foreign>(row) ? row.inputs : is<Builtin>(row) ? row.inputs : row.inputs;
-    const group = first === inputs.count ? null : out.parts.begin(out.depth, "");
+    const group = first === inputs.count ? null : out.parts.call(out.depth);
     for (let i: uint32 = first; i < inputs.count; i += 1) {
         if (i !== first) {
             out.parts.separator();

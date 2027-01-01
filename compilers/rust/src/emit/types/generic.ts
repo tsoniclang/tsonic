@@ -1,3 +1,4 @@
+import type { Term } from "../../layout/bounds.js";
 import type { Layout } from "../../layout/layout.js";
 import { nullable } from "../../layout/union.js";
 import { optionalPayload } from "@program/types/type-contents";
@@ -58,46 +59,118 @@ export function releaseParameters(tree: mut<Tree>, forms: Forms, owner: TypeId):
 function endOfParameter(page: Source, id: InstanceId, position: uint32): string | null {
     const app = page.program.instance(id).application;
     const owner = app.owner;
-    const width: uint32 = owner === null ? 0 : page.program.types.argumentCount(owner);
+    const width: uint32 = owner === null ? 0 : page.layout.families.arity(page.program, owner);
     const type =
         owner !== null && position < width
-            ? page.program.types.argument(owner, position)
+            ? page.layout.families.argument(page.program, owner, owner, position)
             : page.program.at(app.actuals, position - width);
     return endBound(page.layout, type, false);
 }
 
-function bounds(tree: mut<Tree>, page: Source, position: uint32): Run<Type> | null {
-    const id = page.body.id;
-    if (!is<Id<InstanceKey>>(id)) {
-        return null;
+// Each application in a predicate quantifies its own fresh loans.
+// Number them after the surrounding signature, never on a cached type.
+class Quantifier {
+    next: uint32;
+
+    constructor(start: uint32) {
+        this.next = start;
     }
+
+    bind(this: mut<Quantifier>, tree: mut<Tree>, value: Type): Type {
+        let result = value;
+        if (value.lifetimes !== 0) {
+            result.bound = true;
+            result.content = true;
+            result.inside = this.next + 1;
+            result.names = tree.lifetimes.count();
+            for (let i: uint32 = 0; i < value.lifetimes; i += 1) {
+                this.next += 1;
+                tree.lifetimes.append(this.next);
+            }
+        }
+        return result;
+    }
+}
+
+function termType(tree: mut<Tree>, forms: Forms, term: Term, loans: mut<Quantifier>): Type {
+    const slot = term.slot;
+    if (slot !== null) {
+        return parameter(slot);
+    }
+    if (term.count === 0) {
+        const fixed = argument(tree, forms, null, null, term.type);
+        return loans.bind(tree, fixed);
+    }
+    let args = new IdList<Type>();
+    for (let i: uint32 = 0; i < term.count; i += 1) {
+        const child = rowAt(forms.layout.families.bounds.arguments, term.first + i);
+        const value = termType(tree, forms, child, loans);
+        args.append(tree.types.add(value));
+    }
+    const kind = forms.program.types.kind(term.type);
+    if (kind.same(kindList) || optionalPayload(forms.program, term.type) !== null) {
+        return new Type(kind.same(kindList) ? "Vec" : "Option", args.at(0), null, null);
+    }
+    const actuals = tree.types.run(args);
+    const applied = application(tree, forms, term.type, actuals);
+    const value = loans.bind(tree, applied);
+    return kind.same(kindUnion) && nullable(forms.program, term.type)
+        ? new Type("Option", tree.types.add(value), null, null)
+        : value;
+}
+
+function predicateTrait(tree: mut<Tree>, forms: Forms, index: uint32, loans: mut<Quantifier>): Type {
+    const bound = rowAt(forms.layout.families.bounds.clauses, index);
+    const witness = rowAt(forms.layout.families.bounds.witnesses, bound.witness);
+    const head = forms.program.types.at(witness.requirement.contract).shape;
+    if (!is<InterfaceType>(head)) {
+        throw new Error("Missing interface of Rust bound");
+    }
+    const path = concat("crate::tsonic_types::", rowAt(forms.layout.structs.contracts, bound.witness));
+    tree.usage.name(path);
+    let trait = new Type(path, null, null, null);
+    if (head.actuals.count !== 0) {
+        let args = new IdList<Type>();
+        for (let j: uint32 = 0; j < head.actuals.count; j += 1) {
+            const term = rowAt(forms.layout.families.bounds.arguments, bound.first + j);
+            const item = termType(tree, forms, term, loans);
+            args.append(tree.types.add(item));
+        }
+        trait.actuals = tree.types.run(args);
+    }
+    return trait;
+}
+
+function predicates(tree: mut<Tree>, page: Source, id: InstanceId, start: uint32): Run<Type> | null {
     let rows = new IdList<Type>();
     const forms = new Forms(page.program, page.layout);
     for (let i: uint32 = 0; i < rowCount(page.layout.families.bounds.clauses); i += 1) {
         const bound = rowAt(page.layout.families.bounds.clauses, i);
-        if (!bound.routine.same(id) || position !== bound.slot) {
+        if (!bound.routine.same(id)) {
             continue;
         }
-        const witness = rowAt(page.layout.families.bounds.witnesses, bound.witness);
-        const head = page.program.types.at(witness.requirement.contract).shape;
-        if (!is<InterfaceType>(head)) {
-            throw new Error("Missing interface of Rust bound");
-        }
-        const name = rowAt(page.layout.structs.contracts, bound.witness);
-        const path = concat("crate::tsonic_types::", name);
-        tree.usage.name(path);
-        let type = new Type(path, null, null, null);
-        if (head.actuals.count !== 0) {
-            let args = new IdList<Type>();
-            for (let j: uint32 = 0; j < head.actuals.count; j += 1) {
-                const term = rowAt(page.layout.families.bounds.arguments, bound.first + j);
-                const slot = term.slot;
-                const item = slot === null ? argument(tree, forms, null, null, term.type) : parameter(slot);
-                args.append(tree.types.add(item));
+        let earlier = false;
+        for (let j: uint32 = 0; j < i; j += 1) {
+            if (page.layout.families.bounds.sameSubject(i, j)) {
+                earlier = true;
+                break;
             }
-            type.actuals = tree.types.run(args);
         }
-        rows.append(tree.types.add(type));
+        if (earlier) {
+            continue;
+        }
+        let loans = new Quantifier(start);
+        let subject = termType(tree, forms, bound.subject, loans);
+        let traits = new IdList<Type>();
+        for (let j = i; j < rowCount(page.layout.families.bounds.clauses); j += 1) {
+            if (page.layout.families.bounds.sameSubject(i, j)) {
+                const trait = predicateTrait(tree, forms, j, loans);
+                traits.append(tree.types.add(trait));
+            }
+        }
+        subject.bounds = tree.types.run(traits);
+        subject.declared = loans.next - start;
+        rows.append(tree.types.add(subject));
     }
     return rows.count() === 0 ? null : tree.types.run(rows);
 }
@@ -121,9 +194,6 @@ function parameters(
             }
         }
         let slot = parameter(offset + i);
-        if (page !== null) {
-            slot.bounds = bounds(tree, page, offset + i);
-        }
         if (requirements !== null) {
             if (requirements.lookup(offset + i, 1) !== null) {
                 slot.requirement = "Copy";
@@ -152,7 +222,7 @@ export function structParameters(tree: mut<Tree>, count: uint32): Run<Type> | nu
 
 function ownerCount(page: Source, id: InstanceId): uint32 {
     const owner = page.program.instance(id).application.owner;
-    return owner === null ? 0 : page.program.types.argumentCount(owner);
+    return owner === null ? 0 : page.layout.families.arity(page.program, owner);
 }
 
 function receiver(page: Source, id: InstanceId): TypeId | null {
@@ -228,27 +298,28 @@ function argument(
             );
             return new Type("Vec", tree.types.add(child), null, null);
         }
-        if (kind.same(kindUnion) && forms.layout.families.applied(id)) {
-            const path = forms.layout.structs.unions.path(forms.program, id, false);
-            tree.usage.name(path);
-            let choice = new Type(path, null, null, null);
-            choice.actuals = typeArguments(tree, forms, scope, open, id);
-            choice.lifetimes = forms.layout.lifetime(id) ? 1 : 0;
-            return nullable(forms.program, id) ? new Type("Option", tree.types.add(choice), null, null) : choice;
-        }
-        if (kind.same(kindNominal) && forms.layout.families.applied(id)) {
-            const path = forms.layout.structs.path(id);
-            tree.usage.name(path);
-            let result = new Type(path, null, null, null);
-            result.lifetimes = forms.layout.lifetimeCount(id);
-            result.actuals = typeArguments(tree, forms, scope, open, id);
-            return result;
+        if ((kind.same(kindUnion) || kind.same(kindNominal)) && forms.layout.families.applied(id)) {
+            const actuals = typeArguments(tree, forms, scope, open, id);
+            const value = application(tree, forms, id, actuals);
+            return kind.same(kindUnion) && nullable(forms.program, id)
+                ? new Type("Option", tree.types.add(value), null, null)
+                : value;
         }
     }
     const value = valueType(tree, forms, id);
     if (value === null) {
         throw new Error("Missing Rust type argument");
     }
+    return value;
+}
+
+function application(tree: mut<Tree>, forms: Forms, id: TypeId, actuals: Run<Type>): Type {
+    const choice = forms.program.types.kind(id).same(kindUnion);
+    const path = choice ? forms.layout.structs.unions.path(forms.program, id, false) : forms.layout.structs.path(id);
+    tree.usage.name(path);
+    let value = new Type(path, null, null, null);
+    value.actuals = actuals;
+    value.lifetimes = choice ? (forms.layout.lifetime(id) ? 1 : 0) : forms.layout.lifetimeCount(id);
     return value;
 }
 
@@ -379,6 +450,7 @@ export function bindRoutine(
     }
     const offset = ownerCount(page, id);
     const count = page.program.instance(id).application.actuals.count;
+    item.predicates = predicates(tree, page, id, item.result.declared);
     item.parameters = parameters(tree, offset, count, requirements, page);
     if (owner === null) {
         return;
@@ -391,7 +463,7 @@ export function bindRoutine(
         for (let i: uint32 = 0; i < offset; i += 1) {
             const actual = page.layout.families.varying(id, i)
                 ? parameter(i)
-                : argument(tree, forms, null, null, page.program.types.argument(owner, i));
+                : argument(tree, forms, null, null, page.layout.families.argument(page.program, owner, owner, i));
             args.append(tree.types.add(actual));
         }
         item.application = owner.position;

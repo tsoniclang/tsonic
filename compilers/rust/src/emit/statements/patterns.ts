@@ -382,6 +382,16 @@ function armPlace(frame: mut<Frame>, page: Source, owner: ArmSource, arm: TypeId
     return frame.tree.loanPlace(read);
 }
 
+// The projection may be emitted after a sibling arm has already read the optional.
+function projectedCount(tree: Tree, tested: ExpressionId): uint32 {
+    const value = testPlace(tree, tested);
+    if (value === null) {
+        return 0;
+    }
+    const read = tree.expressionAt(value);
+    return is<Variable>(read) && read.ordinal !== 0 ? read.ordinal + 1 : 0;
+}
+
 function checked(frame: mut<Frame>, page: Source, use: Use, owner: ArmSource, arm: TypeId): ExpressionId | null {
     const proof = page.body.expression(use.expression).narrowing;
     if (
@@ -481,7 +491,7 @@ function checked(frame: mut<Frame>, page: Source, use: Use, owner: ArmSource, ar
         if (previous === null) {
             frame.origins.suggest(binding, choices);
             if (single !== null && is<Variable>(subject)) {
-                frame.origins.narrow(binding, subject.name, frame.tree.reads(subject.name));
+                frame.origins.narrow(binding, subject.name, projectedCount(frame.tree, term.test));
             }
         }
         term.payload = new CheckedPayload(owner.value, tag, binding, address, term.taken);
@@ -494,7 +504,7 @@ function checked(frame: mut<Frame>, page: Source, use: Use, owner: ArmSource, ar
     const name = moving ? frame.fresh() : referenceHome(frame.tree, hint);
     frame.origins.suggest(name, choices);
     if (single !== null && is<Variable>(subject)) {
-        frame.origins.narrow(name, subject.name, frame.tree.reads(subject.name));
+        frame.origins.narrow(name, subject.name, projectedCount(frame.tree, test));
     }
     const pattern = new CheckedPayload(value, tag, name, address, proof.taken);
     const key = frame.tree.payloads.add(pattern);

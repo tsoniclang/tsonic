@@ -205,6 +205,7 @@ export class Tree {
             this.observed.insert(slot.position, 0, 1);
         }
         let access = new Variable(slot);
+        access.ordinal = this.reads(slot);
         access.take = take;
         access.write = write;
         return this.expressions.add(access);
@@ -218,7 +219,9 @@ export class Tree {
         if (this.bindings.at(slot).local !== null || this.liveFlag(slot)) {
             this.observed.insert(slot.position, 0, 1);
         }
-        return this.expressions.add(new Variable(slot));
+        let access = new Variable(slot);
+        access.ordinal = this.reads(slot);
+        return this.expressions.add(access);
     }
 
     loanPlace(this: mut<Tree>, loan: Id<Expression>): Id<Expression> {
@@ -448,6 +451,15 @@ export class Tree {
     markReference(this: mut<Tree>, id: Id<Binding>): void {
         this.references.extend(id.position + 1);
         this.references.replace(id.position, 1);
+    }
+
+    reborrow(value: Id<Expression>): Id<Expression> {
+        const address = this.expressionAt(value);
+        if (!is<Address>(address) || !address.mutable) {
+            return value;
+        }
+        const source = this.expressionAt(address.place);
+        return is<Load>(source) && this.isReference(source.pointer) ? source.pointer : value;
     }
 
     isReference(value: Id<Expression>): boolean {

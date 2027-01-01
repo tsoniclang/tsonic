@@ -549,7 +549,7 @@ function fieldRow(tree: Tree, id: Id<Expression>): Field {
 
 function beginArms(out: mut<Writer>): uint32 {
     out.text(" {");
-    return out.parts.begin(out.depth, " ");
+    return out.parts.arms(out.depth);
 }
 
 function endArms(out: mut<Writer>, arms: uint32, exhaustive: boolean, option: boolean): void {

@@ -1,4 +1,5 @@
 /** [lld]
+ * Predicates belong to the function even when their subjects are applications of receiver parameters.
  * Owns: One selected native routine with its calling convention.
  * Keep the owner and routine parameters apart.
  * Keep closed owner arguments and an implementation identity separate from open binders.
@@ -62,6 +63,7 @@ export class RoutineName implements ImplicitlyCopyable {
 export class Routine implements ImplicitlyCopyable {
     parameters: Run<Type> | null;
     ownerParameters: Run<Type> | null;
+    predicates: Run<Type> | null;
     ownerActuals: Run<Type> | null;
     application: uint32 | null;
     /** [lld] The outer part of a task using borrowed caller inputs, with a separate continuation in body. */

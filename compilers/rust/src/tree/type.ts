@@ -71,7 +71,7 @@ export class Type implements ImplicitlyCopyable {
     inside: uint32;
     // Where the content has several names: the first of them in Tree.lifetimes.
     names: uint32 | null;
-    // For a result: how many names its function declares.
+    // Names declared by a function result or a quantified predicate subject.
     declared: uint32;
     readonly name: string;
 

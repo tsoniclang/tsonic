@@ -397,7 +397,7 @@ export function run(n: int32): int32 {
     const text = project.files.map(file => file.text).join("\n");
     assert.match(
         text,
-        /let ([a-zA-Z_]\w*) = match crate::main::part\(2i32\)[\s\S]*?\{ let _released = \1; \};\s*break 'catch\d+ ts0_error;/,
+        /let ([a-zA-Z_]\w*) = match self::part\(2i32\)[\s\S]*?\{ let _released = \1; \};\s*break 'catch\d+ ts0_error;/,
     );
 });
 

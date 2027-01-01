@@ -1,4 +1,5 @@
 /** [lld]
+ * Use a multiline match group with one arm per line, including the fallback.
  * Measure alternatives of matches! as a single sequence, breaking before each bar when the resolved names make the pattern too wide.
  * A constant test still evaluates its operand. Group its block in an operator.
  * Owns: Scope of a borrowed place and the patterns that reach below an arm of a union.

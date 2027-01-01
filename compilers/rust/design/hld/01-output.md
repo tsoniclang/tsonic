@@ -440,6 +440,7 @@ Give each output module a Tree. Rows refer to positions and lists in a pool. Emi
 
 ## 5. Printer
 
+- Resolve same-module calls before assigning generated locals. Preserve an authored shadow with `self::`. Use separate lines for match arms, split conditions at operators and measure argument groups using the resolved spellings. Count closing punctuation in the enclosing line.
 - Rules 71–74. Indent by four spaces and put one statement on a line. Leave separating lines empty, including between methods. Keep mixed operators grouped. Print successive conjunctions or successive disjunctions as one chain in evaluation order. Break a long chain or pattern before its operator. Measure the arguments of matches! separately from the alternatives of its pattern. In nested patterns send each structure and variant through normal import resolution. Measure destructuring fields, alternative patterns and match arms separately. Use None opposite an irrefutable Some payload. Keep line breaking in the printer so every build has the same output and source locations without a separate formatting tool. The printer marks list boundaries, separators and source positions as it writes the module. Resolve the import spelling before measuring a group. Use the default Rust 2024 layout with 100 columns. Sort resolved imports by path and group their members in version order. Pack a continued import with a comma on each member. Keep an ordinary group on one line when the continuation fits within 100 columns. Otherwise indent its members by one level and align the closing delimiter with the enclosing indentation. Measure nested groups at their new column. Give every match arm a line. An arm with an existing block needs no comma. Enclose an overlong expression in a block only in the expanded layout. Keep the two alternatives of an if expression together in the same layout. For a multiline condition start the body brace at the surrounding indentation. Never search the completed Rust file for tokens or split a name, literal or comment. Count inserted lines at the source positions, including for two reads on one original line.
 - **Types of literals.** A number that stands alone has its suffix, `1i64`, unless the row says that its place gives the type.
 - Use the selected field or element directly. Parenthesize a dereference when Rust requires it.
@@ -630,9 +631,11 @@ Apply local style to the shared suggestion, including an exact source noun used 
 
 ### Optional payloads and call inputs
 
-A pattern that narrows a named optional may shadow the stable local at its final read. Record the subject and its use count at the pattern, including takes, writes through the place and cleanup. At naming time compare the complete routine. If the optional remains live, reserve a distinct name qualified by its presence. The pattern binds only inside the successful branch. Preserve an independent name for a captured, reassigned or indirectly addressed owner.
+A pattern that narrows a named optional may shadow the stable local at its final read. Compare the tested access with its projection and the final use count, including takes, writes through the place and cleanup. An intervening access in a sibling arm also needs the original name. At naming time compare the complete routine. If the optional remains live, reserve a distinct name qualified by its presence. The pattern binds only inside the successful branch. Preserve an independent name for a captured, reassigned or indirectly addressed owner.
 
 At a direct, non-lending call, the parameter supplies the type of an absent argument. A generated, immutable save of literal absence needs no address or local type annotation there. A single adjacent saved optional whose payload is borrowed only for the call may supply that borrow inside Some at the point of evaluation. Never move a release, an activation or a fallible computation past another operation.
+
+Measure resolved source columns in UTF-16 units on every compiler host. Only slicing and searching use native string offsets. A receiver contributes the arguments of its selected representation before any routine arguments. A fixed enum without an open family has no receiver arguments.
 
 ### Transfer of an adjacent input
 
@@ -640,7 +643,7 @@ Rules 31, 39–47. A save in the selected program does not necessarily need a se
 
 At call handoff take the contiguous suffix of unannotated synthetic holds whose sole use is that input. Inspect it in reverse while assembling the call in source order. Substitute only a bare local or its stable shared address. Require the same representation. Leave a separate hold wherever another input could need that local at an earlier activation, the save is an owner with cleanup, or the binding can be read again. No effect, store, user declaration or comment can be crossed. A discarded hold no longer claims the preferred name of a surviving local. Rewrapping an initializer for a producer cursor retains its declaration and name.
 
-An immediately consumed call result can stay in its operand, including the receiver or the base of a scalar field. Inspect the already prepared Rust inputs from right to left. A preceding effect, transfer of a non-copy owner, deferred mutable borrow, surviving home, capture, joint grant, explicit end, suspension or loan carried by the result prevents a transfer across that boundary. Retain the initializer with its failure operator at the original evaluation point. Conditions keep short-circuit order. An empty statement prefix does not require a block.
+An immediately consumed call result can stay in its operand, including the receiver or the base of a scalar field. Inspect the already prepared Rust inputs from right to left. A preceding effect, selected move or transfer of a value without native Copy, deferred mutable borrow, surviving home, capture, joint grant, explicit end, suspension or loan carried by the result prevents a transfer across that boundary. Retain the initializer with its failure operator at the original evaluation point. Conditions keep short-circuit order. An empty statement prefix does not require a block.
 
 Within a choice an owner may have a declaration before the choice and an assignment in its arm. If an adjacent call consumes that arm-local value directly, remove both parts together. Require a matching last reservation and last assignment in the current block. Keep the reservation for an arm that lends to the enclosing choice, a manual end, or any value observed outside the expression.
 
@@ -970,13 +973,10 @@ field uses a view or another representation in place of the address.
 For open products, attach copy obligations to the stored fields. A typed
 index in a field does not require its domain to be copyable.
 
-A direct read input that is itself a retained type parameter takes a
-reference to that parameter for every member of the shared definition.
-The type of an owned argument, mutable argument or fixed result continues to
-follow its selected representation. Keep indirect signatures, unproved
-representations and public entry points separate. A direct call supplies
-an existing reference or borrows the completed operand at handoff.
-For a direct reference formal, pass the local reference itself when Rust supplies the selected reborrow. Keep the explicit operation for a mutable input with a saved place, a loan in the result, a conversion, a simultaneous grant or a deferred activation. An indirect call has no such permission. A shared read of a safe load keeps the proven address. A load of a typed local reference also carries this proof, independently of the flag used to distinguish projections through boxes.
+Pass a direct read of a retained parameter by reference throughout its family. Keep the selected form for owned or mutable inputs and fixed results. Keep indirect signatures, unproved forms and public entries separate.
+At handoff pass the existing reference or borrow the completed operand.
+A known mutable reference type supplies the reborrow, including a lent result, field, typed optional payload or call in a loop. Keep staging for activation, separation, conversion and simultaneous grants.
+Keep an explicit reborrow at a bare type parameter or untyped local if the original reference must remain usable. A shared read of a safe load keeps the proven address. A load of a typed local reference also carries this proof, independently of the flag used to distinguish projections through boxes.
 
 Within a refined family, quantify exactly the routine and receiver
 parameters that vary among the selected instances. Compare each slot
@@ -1005,8 +1005,8 @@ Rust trait bound. Shared identifies the open member and the selected
 concrete method. Use that method with its actual receiver mode, inputs,
 result, failure convention and executor. Use one trait for a compatible
 set of members and one implementation for each selected witness. Generic
-callers must carry the bounds required by the routines they call under
-the selected substitution. Emit a call on the receiver through its bound.
+callers substitute the full subject and trait arguments of each required bound, including applications such as `Union<T>`. Bind fresh loan names locally in each predicate.
+Omit only fixed or duplicate predicates. Call through the receiver bound.
 No dynamic interface value, heap allocation or new cleanup route is
 involved. Keep the original direct call when the receiver is fixed.
 Refine the group if the selected methods require different conventions,

@@ -26,7 +26,9 @@ export function initializer(
     const plan: borrow<PackedPlacement | null> = forms.program.packed(type);
     const wrapper = plan === null ? null : storageWrapper(plan, field);
     if (wrapper === null) {
-        return new Initializer(name, value);
+        const fields = forms.program.fieldsOf(type);
+        const changing = fields !== null && forms.program.field(forms.program.at(fields, field)).content.mutable();
+        return new Initializer(name, changing ? tree.reborrow(value) : value);
     }
     let values = new IdList<Expression>();
     values.append(value);

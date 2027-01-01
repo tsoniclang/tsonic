@@ -346,7 +346,7 @@ export function remap(out: mut<Writer>, tree: Tree, row: Remap, render: Print): 
     const value = patternInput(out, tree, row.value, row.reference);
     render(out, tree, value, true);
     out.text(" {");
-    const group = out.parts.begin(out.depth, " ");
+    const group = out.parts.arms(out.depth);
     for (let i: uint32 = 0; i < row.mappings.count; i += 1) {
         if (i !== 0) {
             out.parts.separator();

@@ -60,6 +60,9 @@ export class RoutineNames {
     add(this: mut<RoutineNames>, id: InstanceId, name: RoutineName): void {
         this.positions.replace(id.position, this.entries.add(name).position + 1);
     }
+    has(id: InstanceId): boolean {
+        return this.positions.at(id.position) !== 0;
+    }
     at(id: InstanceId): RoutineName {
         return this.entries.row(this.positions.at(id.position) - 1);
     }

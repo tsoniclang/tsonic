@@ -1,5 +1,6 @@
 import type { EndPlan } from "./ends.js";
 /** [lld]
+ * Use the common family argument projection for layout, member variation, release classification and bound substitution.
  * A synthetic read of the same open result has its result convention. Declared locals, receiver and inputs are independent positions.
  * Use the common address convention for a borrowed formal, including an optional or tagged value proven to come from whole storage. Keep constructed views separate.
  * A nominal type parameter carries its internal loans in R. Keep the address convention of &R or &mut R, including when the parameter address occurs in a returned field. Preserve all address relations from the selected signature.

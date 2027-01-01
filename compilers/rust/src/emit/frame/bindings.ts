@@ -1,3 +1,7 @@
+import { Call, type ExpressionKind } from "@core/bodies/expressions";
+import type { InstanceKey } from "@core/storage/key";
+import type { Invocation, Target } from "@program/targets/control/bodies";
+import type { Use, Suspension } from "@program/targets/control/events";
 import { Temporary } from "../../tree/binding.js";
 import { startsAt, sliceUnits, unitLength } from "@platform/strings";
 import { Error } from "@platform/core";
@@ -7,7 +11,7 @@ import { PairIndex } from "@base/identity/pair-index";
 import { RustNames, valueWord } from "../../selection/names.js";
 import type { Binding, SelectedBody, Storage as SharedStorage } from "@program/targets/control/bodies";
 import { type List, appendRow, createList, rowAt, rowCount } from "@platform/list";
-import { type borrow, move, type mut, type uint32 } from "@platform/core";
+import { type borrow, is, move, type mut, type uint32 } from "@platform/core";
 import { LocalName, Member, Binding as Name } from "../../tree/binding.js";
 import { Id } from "@base/identity/id";
 import { concat } from "../../platform/format.js";
@@ -143,6 +147,27 @@ export function localWord(choices: Suggestion, position: uint32): string | null 
 
 // The interval is the native routine, including its input homes and all selected branches.
 // A substituted home or a capture has no declaration of its own.
+function localFunctions(names: mut<RustNames>, page: Source): void {
+    const id = page.body.id;
+    if (!is<Id<InstanceKey>>(id) || !page.layout.routines.has(id)) {
+        return;
+    }
+    const module = page.layout.routines.at(id).module;
+    for (let i: uint32 = 0; i < page.body.expressionCount(); i += 1) {
+        const ref = page.body.expressionRef(i);
+        const kind: borrow<ExpressionKind<Use, Invocation, Suspension>> = page.body.expression(ref).kind;
+        if (is<Call<Use, Invocation>>(kind)) {
+            const target: borrow<Target> = kind.target.target;
+            if (is<Id<InstanceKey>>(target) && page.layout.routines.has(target)) {
+                const item = page.layout.routines.at(target);
+                if (item.owner === null && item.module === module) {
+                    names.occupy("", item.name);
+                }
+            }
+        }
+    }
+}
+
 export function spellings(
     tree: mut<Tree>,
     first: uint32,
@@ -157,6 +182,9 @@ export function spellings(
     names.occupy("", "None");
     names.occupy("", "Some");
     names.occupy("", "drop");
+    if (page !== null) {
+        localFunctions(names, page);
+    }
     let caller = false;
     for (let i = first; i < tree.bindings.count(); i += 1) {
         const id = new Id<Name>(i);

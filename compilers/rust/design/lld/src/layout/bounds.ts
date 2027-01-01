@@ -1,4 +1,5 @@
 /** [lld]
+ * Represent both sides of a predicate as trees of closed types, varying positions and applications. Substitute recursively through selected calls. Compare structurally before adding a clause to the work list.
  * Build each selected witness and its input convention. The shared representatives own member and invocation failure.
  * Map a forwarded argument by its open slot, taking a fixed value from the selected call target. The representative of the called family need not have that value.
  * Owns: The connections from selected static requirements to Rust trait witnesses and routine bounds.
@@ -17,8 +18,8 @@ import type { TypeId, Variable } from "@types/rows/type-rows";
 import type { Definitions, Representatives } from "@program/targets/definitions";
 import type { PairIndex } from "@base/identity/pair-index";
 
-/** [lld] Receiver type arguments precede routine arguments, whether or not the selected group varies at that position. */
-export function slotOf(program: Program, id: InstanceId, shape: Variable): uint32 {
+/** [lld] Selected receiver family arguments precede routine arguments, whether or not the selected group varies at that position. */
+export function slotOf(program: Program, source: Definitions, id: InstanceId, shape: Variable): uint32 {
     design();
 }
 
@@ -30,7 +31,10 @@ export function staticCall(program: Program, requirement: RequirementKey): boole
 export class Term implements ImplicitlyCopyable {
     readonly slot: uint32 | null;
     readonly type: TypeId;
-    constructor(slot: uint32 | null, type: TypeId) {
+    readonly first: uint32;
+    readonly count: uint32;
+    readonly varies: boolean;
+    constructor(slot: uint32 | null, type: TypeId, first: uint32, count: uint32, varies: boolean) {
         design();
     }
 }
@@ -47,10 +51,10 @@ export class Witness implements ImplicitlyCopyable {
 
 export class Bound implements ImplicitlyCopyable {
     readonly routine: InstanceId;
-    readonly slot: uint32;
+    readonly subject: Term;
     readonly witness: uint32;
     readonly first: uint32;
-    constructor(routine: InstanceId, slot: uint32, witness: uint32, first: uint32) {
+    constructor(routine: InstanceId, subject: Term, witness: uint32, first: uint32) {
         design();
     }
 }
@@ -66,6 +70,10 @@ export class Bounds {
         groups: Representatives,
         positions: PairIndex,
     ) {
+        design();
+    }
+    /** [lld] Group static traits required of the same substituted subject on the same routine. */
+    sameSubject(left: uint32, right: uint32): boolean {
         design();
     }
     /** [lld] The index of the first witness of the static trait that includes this member. */

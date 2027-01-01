@@ -47,6 +47,8 @@ export class PendingPart implements ImplicitlyCopyable {
 }
 
 export class Variable implements ImplicitlyCopyable {
+    /** [lld] One-based index within accesses of this binding. Zero for an untracked adapter variable. */
+    ordinal: uint32;
     take: boolean;
     write: boolean;
     readonly name: Id<Binding>;

@@ -2,8 +2,9 @@ import type { List } from "@platform/list";
 import type { Authored } from "../files.js";
 import type { owned } from "@platform/core";
 /** [lld]
+ * Resolve an authored local collision on a same-module item with self::. Measure call arguments separately from surrounding punctuation. Force match lists to break and leave empty lines unindented.
  * Measure each arm and each pair of alternatives as a unit. In expanded form delimit an expression arm with braces and line up the middle and closing braces of the pair. Flat form needs no artificial block.
- * Order complete use paths and group members by Rust identifier order, comparing runs of digits by value. Pack wrapped imports up to 100 columns including their commas. Advance the source line map by the actual number of lines. Use the same width for measured groups.
+ * Order complete use paths and group members by Rust identifier order, comparing runs of digits by value. Pack wrapped imports up to 100 columns including their commas. Advance the source line map by the actual number of lines. Measure imports and groups in UTF-16 columns using platform text on all hosts, keeping native offsets for slicing.
  * Keep the alias paths actually referenced by this draft for declaration demand before final import resolution.
  * An operator chain uses the ordinary measured group. A null break on a delimiter only adjusts the continuation depth. Break before the operator, which stays with its following operand.
  * Owns: Typed path positions and one import decision per spelling in a file.
@@ -42,6 +43,14 @@ export class Parts {
     }
     /** [lld] Start an optional sequence at a delimiter. Remember its native nesting and the space appropriate to an inline group. */
     begin(this: mut<Parts>, depth: uint32, flat: string | null): uint32 {
+        design();
+    }
+    /** [lld] Require separate lines for the arms of a match. */
+    arms(this: mut<Parts>, depth: uint32): uint32 {
+        design();
+    }
+    /** [lld] Fit a call to the available line and keep its argument list within sixty columns. */
+    call(this: mut<Parts>, depth: uint32): uint32 {
         design();
     }
     /** [lld] An expression arm is preceded by a space, or opens a block when expanded. */

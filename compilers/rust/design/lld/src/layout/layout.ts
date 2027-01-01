@@ -54,6 +54,10 @@ export class RoutineNames {
     add(this: mut<RoutineNames>, id: InstanceId, name: RoutineName): void {
         design();
     }
+    /** [lld] Only a selected code body has a Rust routine spelling. */
+    has(id: InstanceId): boolean {
+        design();
+    }
     at(id: InstanceId): RoutineName {
         design();
     }

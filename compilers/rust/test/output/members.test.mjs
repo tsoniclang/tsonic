@@ -413,7 +413,7 @@ test("a generic caller transmits both applied static contracts in declaration or
     assert.match(texts, /r\.apply\(/);
     assert.match(texts, /r\.score\(/);
     assert.doesNotMatch(texts, /} where |fn apply[^\n]* -> \(\)/);
-    assert.match(texts, /where V: Rule<U, T> \+ Merge<U, T>/);
+    assert.match(texts, /where\s+V: Rule<U, T> \+ Merge<U, T>/);
     runClient(project, "fn main(){assert_eq!(library::run(),42);}");
 });
 
@@ -432,7 +432,7 @@ test("a fixed argument of a forwarded bound comes from that call's application",
     const text = project.files.map(file => file.text).join("\n");
     assert.equal(text.match(/fn ask\w*[<(]/g)?.length, 1);
     assert.equal(text.match(/fn fixed\w*[<(]/g)?.length, 1);
-    assert.match(text, /where T: Rule<i32>/);
+    assert.match(text, /where\s+T: Rule<i32>/);
     runClient(project, "fn main(){assert_eq!(library::run(),42);}");
 });
 
@@ -714,4 +714,72 @@ test("an optional scalar shadows its last subject without borrowing the scalar t
     const text = project.files.find(row => row.path === "app/main.rs").text;
     assert.match(text, /let Some\(offset\) = &?offset else/);
     runClient(project, "fn main(){assert_eq!(library::run(),42);}");
+});
+
+test("a forwarded predicate retains an applied receiver with a fresh loan and both selected witnesses", () => {
+    const { project, diagnostic } = emit(`
+        interface Query { score(n:int32):int32; }
+        class Plain implements Query { score(n:int32):int32 { return n+1; } }
+        class Checked implements Query {
+            score(n:int32):int32 { if(n<0) throw new Error("negative"); return n+2; }
+        }
+        interface Rule { apply(this:mut<this>, n:int32):int32; }
+        class Wrapper<Q extends Query> implements Rule {
+            q:mut<Q,q>;
+            constructor(q:mut<Q>) { this.q=q; }
+            apply(this:mut<Wrapper<Q>>, n:int32):int32 { return this.q.score(n); }
+        }
+        function applyRule<R extends Rule>(r:mut<R>, n:int32):int32 { if(n===-2) throw new Error("negative"); return r.apply(n); }
+        function wrap<Q extends Query>(q:mut<Q>, n:int32):int32 {
+            let w=new Wrapper<Q>(q);
+            return applyRule<Wrapper<Q>>(w,n);
+        }
+        function forward<P extends Query>(p:mut<P>, n:int32):int32 { return wrap<P>(p,n); }
+        export function run(n:int32):int32 {
+            let a=new Plain();
+            let b=new Checked();
+            return forward(a,n)+forward(b,n);
+        }
+    `);
+    assert.equal(diagnostic, null);
+    const code = project.files.map(file => file.text).join("\n");
+    assert.match(code, /for<('[a-z]+)> Wrapper<\1, T>: Rule/);
+    assert.equal(code.match(/fn (?:wrap|forward)</g)?.length, 2);
+    runClient(
+        project,
+        "fn main(){assert_eq!(library::run(20).unwrap(),43);assert!(library::run(-1).is_err());assert!(library::run(-2).is_err());}",
+    );
+});
+
+test("a successful presence test keeps the optional available to both arms", () => {
+    const { project, diagnostic } = emit(`
+        function add(n:int32):int32 { return n+1; }
+        function choose(n:int32|null, plain:boolean):int32 {
+            if(n===null) return 0;
+            return plain ? n : add(n);
+        }
+        export function run():int32 { return choose(20,true)+choose(21,false)+choose(null,true); }
+    `);
+    assert.equal(diagnostic, null);
+    runClient(project, "fn main(){assert_eq!(library::run(),42);}");
+});
+
+test("a failed later argument releases an earlier owner before handoff", () => {
+    const { project, diagnostic } = emit(`
+        import { drop } from "lang:classes";
+        class Source {
+            n:int32;
+            constructor(n:int32) { this.n=n; }
+            @drop end(this:mut<Source>):void {}
+        }
+        class Endpoint { n:int32; constructor(n:int32) { this.n=n; } }
+        function get(n:int32):Endpoint { if(n<0) throw new Error("negative"); return new Endpoint(n); }
+        function combine(s:owned<Source>, endpoint:Endpoint|null):int32 {
+            if(endpoint===null) return 0;
+            return s.n+endpoint.n;
+        }
+        export function run(n:int32):int32 { return combine(new Source(22),get(n)); }
+    `);
+    assert.equal(diagnostic, null);
+    runClient(project, "fn main(){assert_eq!(library::run(20).unwrap(),42); assert!(library::run(-1).is_err());}");
 });

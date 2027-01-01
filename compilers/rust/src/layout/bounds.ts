@@ -1,3 +1,4 @@
+import { arity, argument } from "./union.js";
 import { Id } from "@base/identity/id";
 import { PairIndex } from "@base/identity/pair-index";
 import { zeros, type Uint32Vector } from "@base/identity/uint32-vector";
@@ -12,12 +13,12 @@ import type { Selection } from "@program/targets/control/select";
 import type { Definitions, Representatives } from "@program/targets/definitions";
 import { ClassType, InterfaceType, Variable, type TypeId } from "@types/rows/type-rows";
 
-export function slotOf(program: Program, id: InstanceId, shape: Variable): uint32 {
+export function slotOf(program: Program, source: Definitions, id: InstanceId, shape: Variable): uint32 {
     const owner = program.instance(id).application.owner;
     if (owner !== null) {
         const nominal = program.types.at(owner).shape;
         if (!is<ClassType>(nominal) || !shape.declaration.same(nominal.declaration)) {
-            return program.types.argumentCount(owner) + shape.position;
+            return arity(program, source, owner) + shape.position;
         }
     }
     return shape.position;
@@ -47,7 +48,13 @@ export function staticCall(program: Program, requirement: RequirementKey): boole
 export class Term implements ImplicitlyCopyable {
     readonly slot: uint32 | null;
     readonly type: TypeId;
-    constructor(slot: uint32 | null, type: TypeId) {
+    readonly first: uint32;
+    readonly count: uint32;
+    readonly varies: boolean;
+    constructor(slot: uint32 | null, type: TypeId, first: uint32, count: uint32, varies: boolean) {
+        this.first = first;
+        this.count = count;
+        this.varies = varies;
         this.slot = slot;
         this.type = type;
     }
@@ -68,12 +75,12 @@ export class Witness implements ImplicitlyCopyable {
 
 export class Bound implements ImplicitlyCopyable {
     readonly routine: InstanceId;
-    readonly slot: uint32;
+    readonly subject: Term;
     readonly witness: uint32;
     readonly first: uint32;
-    constructor(routine: InstanceId, slot: uint32, witness: uint32, first: uint32) {
+    constructor(routine: InstanceId, subject: Term, witness: uint32, first: uint32) {
         this.routine = routine;
-        this.slot = slot;
+        this.subject = subject;
         this.witness = witness;
         this.first = first;
     }
@@ -108,7 +115,7 @@ class Choices {
         if (!is<Variable>(shape) || shape.asked) {
             return null;
         }
-        const slot = slotOf(this.program, id, shape);
+        const slot = slotOf(this.program, this.source, id, shape);
         return this.positions.lookup(this.groups.routine(id).position, slot) === null ? null : slot;
     }
 
@@ -117,28 +124,89 @@ class Choices {
         if (!is<Variable>(variable)) {
             throw new Error("Expected a selected Rust contract parameter");
         }
-        const position = slotOf(this.program, id, variable);
-        return new Term(this.slot(id, arg), this.closed(id, position));
+        const position = slotOf(this.program, this.source, id, variable);
+        return leaf(this.slot(id, arg), this.closed(id, position));
     }
 
     closed(id: InstanceId, position: uint32): TypeId {
         const app = this.program.instance(id).application;
         const owner = app.owner;
-        const count: uint32 = owner === null ? 0 : this.program.types.argumentCount(owner);
+        const count: uint32 = owner === null ? 0 : arity(this.program, this.source, owner);
         return owner !== null && position < count
-            ? this.program.types.argument(owner, position)
+            ? argument(this.program, this.source, owner, owner, position)
             : this.program.at(app.actuals, position - count);
     }
 
-    forwarded(edge: Forwarding, slot: uint32): uint32 | null {
-        const owner = edge.open.owner;
-        const count: uint32 = owner === null ? 0 : this.program.types.argumentCount(owner);
-        const type =
-            owner !== null && slot < count
-                ? this.program.types.argument(owner, slot)
-                : this.program.types.argument(edge.open.actuals, slot - count);
-        return this.slot(edge.caller, type);
+    // Both images are supplied by the selected call. The closed image
+    // identifies the layout, the open one tells which positions vary.
+    image(terms: mut<List<Term>>, id: InstanceId, open: TypeId, closed: TypeId): Term {
+        if (!this.program.types.at(open).open || is<Variable>(this.program.types.at(open).shape)) {
+            return leaf(this.slot(id, open), closed);
+        }
+        const count = arity(this.program, this.source, closed);
+        let children = createList<Term>();
+        for (let i: uint32 = 0; i < count; i += 1) {
+            const origin = argument(this.program, this.source, closed, open, i);
+            const value = argument(this.program, this.source, closed, closed, i);
+            appendRow(children, this.image(terms, id, origin, value));
+        }
+        return application(terms, closed, children);
     }
+
+    forwarded(terms: mut<List<Term>>, edge: Forwarding, old: Term): Term {
+        if (!old.varies) {
+            return old;
+        }
+        const slot = old.slot;
+        if (slot !== null) {
+            const owner = this.program.instance(edge.target).application.owner;
+            const image = edge.open.owner;
+            const count: uint32 = owner === null ? 0 : arity(this.program, this.source, owner);
+            const open =
+                owner !== null && image !== null && slot < count
+                    ? argument(this.program, this.source, owner, image, slot)
+                    : this.program.types.argument(edge.open.actuals, slot - count);
+            return this.image(terms, edge.caller, open, this.closed(edge.target, slot));
+        }
+        let children = createList<Term>();
+        for (let i: uint32 = 0; i < old.count; i += 1) {
+            const child: Term = rowAt(terms, old.first + i);
+            appendRow(children, this.forwarded(terms, edge, child));
+        }
+        return application(terms, old.type, children);
+    }
+}
+
+function leaf(slot: uint32 | null, type: TypeId): Term {
+    return new Term(slot, type, 0, 0, slot !== null);
+}
+
+function application(terms: mut<List<Term>>, type: TypeId, children: List<Term>): Term {
+    const start = rowCount(terms);
+    let varies = false;
+    for (let i: uint32 = 0; i < rowCount(children); i += 1) {
+        const child = rowAt(children, i);
+        varies = varies || child.varies;
+        appendRow(terms, child);
+    }
+    return new Term(null, type, start, rowCount(children), varies);
+}
+
+function equalTerms(terms: List<Term>, left: Term, right: Term): boolean {
+    const a = left.slot;
+    const b = right.slot;
+    if (a !== null || b !== null) {
+        return a !== null && b !== null && a === b;
+    }
+    if (!left.type.same(right.type) || left.count !== right.count) {
+        return false;
+    }
+    for (let i: uint32 = 0; i < left.count; i += 1) {
+        if (!equalTerms(terms, rowAt(terms, left.first + i), rowAt(terms, right.first + i))) {
+            return false;
+        }
+    }
+    return true;
 }
 
 function contract(program: Program, key: RequirementKey): InterfaceType {
@@ -160,11 +228,14 @@ function collect(
 ): List<Forwarding> {
     let edges = createList<Forwarding>();
     for (let i: uint32 = 0; i < view.program.instances(); i += 1) {
+        if (!selection.facts.index.body(i)) {
+            continue;
+        }
         const id = new Id<InstanceKey>(i);
         const first = view.groups.routine(id);
         const app = view.program.instance(id).application;
         const owner = app.owner;
-        const width: uint32 = owner === null ? 0 : view.program.types.argumentCount(owner);
+        const width: uint32 = owner === null ? 0 : arity(view.program, view.source, owner);
         const count = app.actuals.count + width;
         let generic = false;
         for (let j: uint32 = 0; j < count; j += 1) {
@@ -207,7 +278,7 @@ function collect(
                 appendRow(terms, view.actual(id, type));
             }
             if (id.same(first)) {
-                appendRow(clauses, new Bound(id, slot, rowCount(witnesses), start));
+                appendRow(clauses, new Bound(id, leaf(slot, receiver), rowCount(witnesses), start));
             }
             appendRow(witnesses, new Witness(key, target, receiver, start));
         }
@@ -301,7 +372,7 @@ function include(
         const prior = rowAt(clauses, i);
         if (
             !prior.routine.same(bound.routine) ||
-            prior.slot !== bound.slot ||
+            !equalTerms(terms, prior.subject, bound.subject) ||
             groups.at(prior.witness) !== groups.at(bound.witness)
         ) {
             continue;
@@ -310,9 +381,7 @@ function include(
         for (let j: uint32 = 0; j < count; j += 1) {
             const a = rowAt(terms, prior.first + j);
             const b = rowAt(terms, bound.first + j);
-            const x = a.slot;
-            const y = b.slot;
-            if (x === null ? y !== null || !a.type.same(b.type) : y === null || x !== y) {
+            if (!equalTerms(terms, a, b)) {
                 equal = false;
                 break;
             }
@@ -359,19 +428,22 @@ export class Bounds {
                 if (!groups.routine(edge.target).same(bound.routine)) {
                     continue;
                 }
-                const slot = view.forwarded(edge, bound.slot);
-                if (slot === null) {
-                    continue;
-                }
-                const start = rowCount(terms);
+                const subject = view.forwarded(terms, edge, bound.subject);
+                let args = createList<Term>();
                 for (let k: uint32 = 0; k < head.actuals.count; k += 1) {
                     const old: Term = rowAt(terms, bound.first + k);
-                    const origin = old.slot;
-                    const mapped = origin === null ? null : view.forwarded(edge, origin);
-                    const actual = origin === null ? old.type : view.closed(edge.target, origin);
-                    appendRow(terms, new Term(mapped, actual));
+                    appendRow(args, view.forwarded(terms, edge, old));
                 }
-                include(clauses, new Bound(edge.caller, slot, bound.witness, start), sets, terms, head.actuals.count);
+                const actuals = application(terms, rowAt(witnesses, bound.witness).requirement.contract, args);
+                if (subject.varies || actuals.varies) {
+                    include(
+                        clauses,
+                        new Bound(edge.caller, subject, bound.witness, actuals.first),
+                        sets,
+                        terms,
+                        actuals.count,
+                    );
+                }
             }
         }
         this.groups = move(sets);
@@ -379,6 +451,11 @@ export class Bounds {
         this.witnesses = move(witnesses);
         this.arguments = move(terms);
         this.clauses = move(clauses);
+    }
+    sameSubject(left: uint32, right: uint32): boolean {
+        const a = rowAt(this.clauses, left);
+        const b = rowAt(this.clauses, right);
+        return a.routine.same(b.routine) && equalTerms(this.arguments, a.subject, b.subject);
     }
     group(index: uint32): uint32 {
         return this.groups.at(index);

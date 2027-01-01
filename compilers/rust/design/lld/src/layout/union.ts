@@ -4,8 +4,9 @@
  */
 
 import { design } from "../../design.js";
+import type { Definitions } from "@program/targets/definitions";
 import type { Program } from "@program/rows/program";
-import type { mut } from "@platform/core";
+import type { mut, uint32 } from "@platform/core";
 import type { TypeId } from "@types/rows/type-rows";
 
 export function absence(program: Program, type: TypeId): boolean {
@@ -45,4 +46,14 @@ export class UnionNames {
     variant(program: Program, union: TypeId, arm: TypeId): string {
         design();
     }
+}
+
+/** [lld] Count type arguments by their selected family, including the single payload of an option. A non-application or a fixed enum without a selected family contributes no positions. */
+export function arity(program: Program, source: Definitions, type: TypeId): uint32 {
+    design();
+}
+
+/** [lld] Read the same parameter in the open or closed image, using shared union correspondence. */
+export function argument(program: Program, source: Definitions, type: TypeId, image: TypeId, index: uint32): TypeId {
+    design();
 }

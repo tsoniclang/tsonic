@@ -1,4 +1,4 @@
-import { unitWidth } from "@platform/text";
+import { length16, unitWidth } from "@platform/text";
 import { Authored } from "../files.js";
 import { TextIndex } from "@base/text/text-index";
 import { type borrow, type mut, type owned, is, move, type uint32, Error } from "@platform/core";
@@ -47,6 +47,7 @@ class Boundary {
 class Part {
     last: uint32;
     limit: uint32;
+    multiline: boolean;
     boundary: Boundary | null;
     readonly before: string;
     value: string;
@@ -55,6 +56,7 @@ class Part {
     constructor(before: string, value: string, path: boolean) {
         this.last = 0;
         this.limit = 0;
+        this.multiline = false;
         this.boundary = null;
         this.before = before;
         this.value = value;
@@ -193,11 +195,11 @@ class Group {
     constructor(parent: string) {
         this.parent = parent;
         this.names = createList<string>();
-        this.width = unitLength(parent) + 7;
+        this.width = length16(parent) + 7;
     }
 
     add(this: mut<Group>, name: string): void {
-        this.width += unitLength(name) + 2;
+        this.width += length16(name) + 2;
         appendRow(this.names, name);
         for (let i = rowCount(this.names) - 1; i > 0; i -= 1) {
             if (!before(name, rowAt(this.names, i - 1))) {
@@ -223,7 +225,7 @@ class Group {
         let lines: uint32 = 1;
         for (let i: uint32 = 0; i < count; i += 1) {
             const word = rowAt(this.names, i);
-            const length = unitLength(word);
+            const length = length16(word);
             if (wrap && (i === 0 || column + length + 2 > 100)) {
                 appendText(out, "\n    ");
                 lines += 1;
@@ -417,7 +419,7 @@ class Imports {
         let selected = name;
         if (this.local(path, name)) {
             if (this.locals.lookup(name) !== null) {
-                return reference;
+                selected = concat("self::", name);
             }
         } else {
             const key = this.names.lookup(path);
@@ -440,9 +442,12 @@ class Imports {
 // A group is measured in resolved pieces, without looking at an assembled Rust file.
 // Stop at the first forced break or the next separator after the group closes.
 function fits(entries: List<Part>, values: List<string>, tail: string, position: uint32, column: uint32): boolean {
+    if (rowAt(entries, position).multiline) {
+        return false;
+    }
     const last = rowAt(entries, position).last;
     const limit = rowAt(entries, position).limit;
-    let width = column + unitLength(rowAt(values, position));
+    let width = column + length16(rowAt(values, position));
     for (let i = position + 1; i <= rowCount(entries); i += 1) {
         if (width > 100 || (i === last + 1 && limit !== 0 && width > column + limit)) {
             return false;
@@ -450,17 +455,20 @@ function fits(entries: List<Part>, values: List<string>, tail: string, position:
         const text = i === rowCount(entries) ? tail : rowAt(entries, i).before;
         const newline = findUnits(text, "\n", 0);
         if (newline !== null) {
-            return i > last && width + newline <= 100;
+            return i > last && width + length16(sliceUnits(text, 0, newline) ?? "") <= 100;
         }
-        width += unitLength(text);
+        width += length16(text);
         if (i === rowCount(entries)) {
             break;
+        }
+        if (rowAt(entries, i).multiline && i <= last) {
+            return false;
         }
         const edge: borrow<Boundary | null> = rowAt(entries, i).boundary;
         if (i > last && edge !== null && (is<BetweenItems>(edge.edge) || is<CloseGroup>(edge.edge))) {
             return width + 1 <= 100;
         }
-        width += unitLength(rowAt(values, i));
+        width += length16(rowAt(values, i));
     }
     return width <= 100;
 }
@@ -489,7 +497,7 @@ class Lines {
             this.line += 1;
             this.column = 0;
         }
-        this.column += unitLength(value) - first;
+        this.column += first === 0 ? length16(value) : length16(sliceUnits(value, first, unitLength(value)) ?? "");
     }
 
     indent(this: mut<Lines>, out: mut<TextPieces>, depth: uint32): void {
@@ -575,6 +583,16 @@ export class Parts {
         const first = rowCount(this.entries);
         this.point(new OpenGroup(), depth, flat ?? "", flat === null ? null : "");
         appendRow(this.nesting, depth);
+        return first;
+    }
+    arms(this: mut<Parts>, depth: uint32): uint32 {
+        const first = this.begin(depth, " ");
+        editRow(this.entries, first).multiline = true;
+        return first;
+    }
+    call(this: mut<Parts>, depth: uint32): uint32 {
+        const first = this.begin(depth, "");
+        editRow(this.entries, first).limit = 60;
         return first;
     }
     arm(this: mut<Parts>, depth: uint32): uint32 {

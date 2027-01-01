@@ -243,6 +243,11 @@ export class Tree {
         design();
     }
 
+    /** [lld] Use Rust's implicit reborrow of a proven mutable reference at a typed mutable destination. Retain every other expression. */
+    reborrow(value: Id<Expression>): Id<Expression> {
+        design();
+    }
+
     /** [lld] Preserve references through the tail of a block and the arms of a Rust conditional. */
     isReference(value: Id<Expression>): boolean {
         design();

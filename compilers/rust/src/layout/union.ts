@@ -3,6 +3,7 @@ import { Error, type mut, type uint32 } from "@platform/core";
 import { PairIndex } from "@base/identity/pair-index";
 import { appendRow, createList, type List, rowAt, rowCount } from "@platform/list";
 import { concat } from "../platform/format.js";
+import type { Definitions } from "@program/targets/definitions";
 import type { Program } from "@program/rows/program";
 import { kindAbsence, kindUnion } from "@types/domains/domains";
 import type { TypeId } from "@types/rows/type-rows";
@@ -69,4 +70,34 @@ export class UnionNames {
     variant(program: Program, union: TypeId, arm: TypeId): string {
         return this.get(program, union, arm.position + 2);
     }
+}
+
+export function arity(program: Program, source: Definitions, type: TypeId): uint32 {
+    if (optionalPayload(program, type) !== null) {
+        return 1;
+    }
+    if (!tagged(program, type)) {
+        return program.types.applied(type) ? program.types.argumentCount(type) : 0;
+    }
+    const binding = source.union(type);
+    return binding === null ? 0 : rowCount(binding.parameters);
+}
+
+export function argument(program: Program, source: Definitions, type: TypeId, image: TypeId, index: uint32): TypeId {
+    if (optionalPayload(program, type) !== null) {
+        const payload = optionalPayload(program, image);
+        if (payload === null || index !== 0) {
+            throw new Error("Missing Rust option payload");
+        }
+        return payload;
+    }
+    if (!tagged(program, type)) {
+        return program.types.argument(image, index);
+    }
+    const binding = source.union(type);
+    const actual = binding === null ? null : binding.argument(image, index);
+    if (actual === null) {
+        throw new Error("Missing Rust enum argument");
+    }
+    return actual;
 }

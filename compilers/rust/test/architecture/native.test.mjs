@@ -10,6 +10,30 @@ const { constants, parse } = await import(new URL("./declarations.ts", shared));
 
 const approved = [
     [
+        "runtime/collections/list.rs",
+        211,
+        "043ad2b69a2ec22b856e593f0c5fe9a5bd76a7957313739c6e4b3dda5aaebcbe",
+        "Claude and Ada, Jeswin B-3276, 2027-01-01. Rust HLD 1 rule 30, site arguments removed, 6d260fb570.",
+    ],
+    [
+        "runtime/text/needle.rs",
+        74,
+        "a7807c82ef3681d0c759aacee8a2c1932bff790587aadcd85566880e5425fffd",
+        "Claude and Ada, Jeswin B-3276, 2027-01-01. Rust HLD 1 rule 30, site arguments removed, 6d260fb570.",
+    ],
+    [
+        "runtime/text/position.rs",
+        188,
+        "62646ac215d4b4c37cd6ad45759e4350b6f4eb08b1ca4cf65e0126bc984b91e6",
+        "Claude and Ada, Jeswin B-3276, 2027-01-01. Rust HLD 1 rule 30, site arguments removed, 6d260fb570.",
+    ],
+    [
+        "runtime/text/split.rs",
+        53,
+        "dbfe7833688c00b469dfa62c2ee8fc704684b1b9345112da40786c4f4f92ac92",
+        "Claude and Ada, Jeswin B-3276, 2027-01-01. Rust HLD 1 rule 30, site arguments removed, 6d260fb570.",
+    ],
+    [
         "reader/tool.rs",
         968,
         "a67f1c692d49145c67ee2c77021cfc8cdbbc4a9d0099c2c958a816fa80f719b6",
@@ -204,11 +228,7 @@ const approved = [
 ];
 
 const remaining = [
-    ["runtime/collections/list.rs", 211, "811b7f7840280867e804237aa3e506dacbb604262c22bc2625b2af3b6c214c65"],
     ["runtime/sharing/atomic.rs", 47, "d2793abcb921b2a102536e60be4e95c6babc7a42cb6d1dc1d5a4423256c6e5ec"],
-    ["runtime/text/needle.rs", 74, "9d162a04dd340aca1a413d75844c76bc25614132b6650de8c0a7b362625f9388"],
-    ["runtime/text/position.rs", 188, "4d84afbf4fa7ce7b720b5396d3e4b07ece9ad01d631487870cb3e3748c5194f8"],
-    ["runtime/text/split.rs", 53, "814c195789bae43bf5fa0e70022186d64ebf2a1e1b29bac779bbc83f1ce3e541"],
     ["test/cost/basics/hand.rs", 48, "cb4e98966c1338550bdcfd6716a19bcacedacd4836a58935bc77dd8211f32f96"],
     ["test/cost/growth/hand.rs", 16, "1042a824ce4eaa40a8723e4f4beda633638e034910f4781abe69d062937e60e4"],
     ["test/cost/measure.rs", 58, "707e0124b5527d1f6f31863f84169aa9543c62413d291087e1900e29eb43dc09"],

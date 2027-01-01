@@ -3,6 +3,7 @@ import type { Cloned } from "../../tree/expression.js";
 import type { Expression } from "../../tree/expression.js";
 import type { PairIndex } from "@base/identity/pair-index";
 /** [lld]
+ * Build the routine predicates from substituted subjects and trait arguments. Give each loan in an applied predicate a distinct quantified name beyond the surrounding declaration.
  * A whole borrowed result never introduces a Copy bound solely from the bitwise representation of a particular enum.
  * For a tagged family look up the declared arm in SharedUnion.pattern. Bind each variable by the exact parameter type of that pattern.
  * A planned field operation on a generic container must also have the bound on its stored element.
