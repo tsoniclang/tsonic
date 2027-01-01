@@ -1,7 +1,8 @@
 /** [lld]
- * Publish one form for each group with more than one member. Use the declared
- * types and original sites with the proof for the joined requirements.
- * Reuse the ordinary body of a singleton. Preserve every closed selection.
+ * Publish one form for each group with more than one member, and for each single
+ * application of a routine with formals of its own or of its class. Use the
+ * declared types and original sites with the proof for the joined requirements.
+ * Reuse the ordinary body of a routine without formals. Preserve every closed selection.
  * Accumulate distinct applications at direct calls with different written callees.
  * A static interface call already has its requirement and supplies no alternatives.
  * Validate even an empty answer against the stamp and range of the written body.

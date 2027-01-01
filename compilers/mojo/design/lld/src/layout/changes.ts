@@ -5,6 +5,7 @@
 import { design } from "../../design.js";
 import type { uint32 } from "@platform/core";
 import type { Program } from "@program/rows/program";
+import type { Definitions } from "@program/targets/definitions";
 import type { Selection } from "@program/targets/publication/select";
 import type { TypeId } from "@types/rows/type-rows";
 
@@ -16,7 +17,7 @@ export class Changes {
      * `Map<string, Resolver>` has those of Resolver. A field of the same strong component adds none, because it
      * takes the origins of the whole. An interface or a function value is one erased position.
      */
-    constructor(program: Program, selection: Selection) {
+    constructor(program: Program, selection: Selection, source: Definitions) {
         design();
     }
     /** [lld] The origin parameters for change in the header of its struct. */
@@ -32,8 +33,8 @@ export class Changes {
         design();
     }
     /** [lld]
-     * Only an interface word, a capture and a frame that outlives the call have an erased origin. No type is erased
-     * because of its number of loans.
+     * Only an interface or a function value hides what it holds. A frame that outlives the call has its own rule in
+     * selection/frames.ts. No type is erased because of its number of loans.
      */
     erased(type: TypeId): boolean {
         design();
