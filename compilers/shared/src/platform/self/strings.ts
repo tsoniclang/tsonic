@@ -11,7 +11,7 @@ export function unitLength(text: string): uint32 {
 
 export function scalarAt(text: string, offset: uint32): uint32 | null {
     const at = atUnit(text, offset);
-    return at === null ? null : text.code(at);
+    return at === null ? null : code(text, at);
 }
 
 export function sliceUnits(text: string, start: uint32, end: uint32): string | null {
@@ -31,7 +31,7 @@ export function startsAt(text: string, start: uint32, expected: string): boolean
         return start <= unitLength(text);
     }
     const at = atUnit(text, start);
-    return at !== null && text.after(at, expected) !== null;
+    return at !== null && after(text, at, expected) !== null;
 }
 
 export function findUnits(text: string, part: string, start: uint32): uint32 | null {

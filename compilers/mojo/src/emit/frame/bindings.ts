@@ -286,9 +286,6 @@ export function guardLent(link: mut<Link>, body: SelectedBody, storage: mut<List
     let marks = zeros(rowCount(storage));
     for (let i: uint32 = 0; i < rowCount(body.bindings); i += 1) {
         const holder = rowAt(body.bindings, i);
-        if (!holder.mode.owned()) {
-            continue;
-        }
         const support: borrow<List<Support>> = holder.storage.support;
         for (let j: uint32 = 0; j < rowCount(support); j += 1) {
             const backing: borrow<Location> = rowAt(support, j).backing;
