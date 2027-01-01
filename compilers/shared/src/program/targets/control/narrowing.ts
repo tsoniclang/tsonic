@@ -19,6 +19,7 @@ import {
     BreakLoop,
     ContinueLoop,
     Loop,
+    Protected,
     ReturnValue,
     Sequence,
     ThrowValue,
@@ -266,6 +267,9 @@ export class Narrowings {
                 if (step !== null) {
                     prior.replace(step.position, i + 1);
                 }
+            } else if (is<Protected>(row.kind)) {
+                // Only the protected body enters through the enclosing edge.
+                prior.replace(row.kind.body.position, i + 1);
             } else if (is<Traversal<Child, Pause, Point>>(row.kind)) {
                 prior.replace(row.kind.body.position, i + 1);
             } else if (is<Sequence>(row.kind)) {

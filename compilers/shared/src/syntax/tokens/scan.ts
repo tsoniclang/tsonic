@@ -38,9 +38,19 @@ import {
     tokenTemplate,
     tokenVoid,
     tokenWord,
+    tokenString,
 } from "./terminals.js";
 import { appendRow, popRow, rowAt, rowCount, type List } from "../../platform/list.js";
-import { Error, is, move, type ImplicitlyCopyable, type mut, type owned, type uint32 } from "../../platform/core.js";
+import {
+    Error,
+    is,
+    move,
+    type borrow,
+    type ImplicitlyCopyable,
+    type mut,
+    type owned,
+    type uint32,
+} from "../../platform/core.js";
 import { unitLength } from "../../platform/strings.js";
 import { Uint32Vector } from "../../base/identity/uint32-vector.js";
 import { type SourceText, unitWidth } from "../../platform/text.js";
@@ -51,7 +61,7 @@ import { Span } from "../../source/span.js";
 import { decimal, identifierPart, identifierStart } from "./characters.js";
 import { escapedName, passedText, QuotedText, quotedText, UnknownEscape } from "./escapes.js";
 import { floatingToken } from "./numbers.js";
-import { EscapedName, QuotedString, terminal, type Token } from "./token.js";
+import { DecodedToken, terminal, type Token } from "./token.js";
 import { greaterOperator, lessOperator, punctuation } from "./punctuation.js";
 
 export class Following {
@@ -152,14 +162,14 @@ export class Scanner {
         this.braces = 0;
     }
 
-    private token(): Token {
+    private token(): borrow<Token, this> {
         if (this.current === null) {
             throw new Error("No current token");
         }
         return this.current;
     }
 
-    kind(): Terminal {
+    kind(): borrow<Terminal, this> {
         return terminal(this.token());
     }
     start(): uint32 {
@@ -198,7 +208,7 @@ export class Scanner {
 
     decodedName(): string | null {
         const token = this.token();
-        return is<EscapedName>(token) ? token.text : null;
+        return is<DecodedToken>(token) && token.kind.same(tokenWord) ? token.text : null;
     }
 
     wordLength(): uint32 {
@@ -213,7 +223,7 @@ export class Scanner {
 
     stringValue(): string {
         const token = this.token();
-        if (!is<QuotedString>(token)) {
+        if (!is<DecodedToken>(token) || !token.kind.same(tokenString)) {
             throw new Error("Expected string literal");
         }
         return token.text;
@@ -223,8 +233,7 @@ export class Scanner {
         const initial = this.kind();
         if (initial.same(tokenLess)) {
             this.current = lessOperator(this.source, this.cursor);
-        }
-        if (initial.same(tokenGreater)) {
+        } else if (initial.same(tokenGreater)) {
             this.current = greaterOperator(this.source, this.cursor);
         }
         return this.kind();
@@ -294,15 +303,15 @@ export class Scanner {
         if (this.current === null) {
             return;
         }
-        const kind = this.kind();
         if (this.lexemes !== null) {
             const before = this.breakBefore;
-            this.record(kind.diagnosticName(), before);
+            const name = this.kind().diagnosticName();
+            this.record(name, before);
         }
+        const kind = this.kind();
         if (kind.same(tokenLBrace)) {
             this.braces += 1;
-        }
-        if (kind.same(tokenRBrace) && this.braces !== 0) {
+        } else if (kind.same(tokenRBrace) && this.braces !== 0) {
             this.braces -= 1;
         }
     }
@@ -349,11 +358,12 @@ export class Scanner {
                 kind.same(tokenLParen) ||
                 kind.same(tokenArrow) ||
                 kind.same(tokenPipe);
+            const closes = kind.same(tokenGreater);
             if (this.readToken() !== null) {
                 this.angleFloor = this.end();
                 break;
             }
-            if (kind.same(tokenGreater)) {
+            if (closes) {
                 const open = opens.pop();
                 if (this.kind().same(tokenLParen)) {
                     this.angleFloor = open;
@@ -461,7 +471,7 @@ export class Scanner {
             if (quoted.value === null) {
                 return issueSYN10;
             }
-            this.current = new QuotedString(quoted.value);
+            this.current = DecodedToken.quoted(quoted.value);
         } else if (scalar === backquote) {
             this.current = tokenTemplate;
         } else if (decimal(scalar) || (scalar === 0x2e && decimal(this.peek()))) {
@@ -618,7 +628,7 @@ export class Scanner {
         if (text === null) {
             return issueSYN07;
         }
-        this.current = new EscapedName(text);
+        this.current = DecodedToken.word(text);
         return null;
     }
 

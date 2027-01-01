@@ -9,7 +9,7 @@
 import type { List } from "../../platform/list.js";
 import { design } from "../../design.js";
 import { type Terminal } from "./terminals.js";
-import { type ImplicitlyCopyable, type mut, type owned, type uint32 } from "../../platform/core.js";
+import { type borrow, type ImplicitlyCopyable, type mut, type owned, type uint32 } from "../../platform/core.js";
 import { type SourceText } from "../../platform/text.js";
 import type { ModuleKey } from "../../source/project.js";
 import { CursorMark, type SourceCursor } from "../../source/cursor.js";
@@ -76,7 +76,11 @@ export class Scanner {
         design();
     }
 
-    kind(): Terminal {
+    /** [lld]
+     * Lend the current terminal for observation. Keep an owned snapshot for
+     * bookmarks, lookahead results and any use that survives a scanner change.
+     */
+    kind(): borrow<Terminal, this> {
         design();
     }
     start(): uint32 {
