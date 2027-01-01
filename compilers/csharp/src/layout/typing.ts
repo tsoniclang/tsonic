@@ -555,6 +555,11 @@ function aggregateWritten(shapes: Shapes, scopes: Scopes | null, written: Writte
     return result;
 }
 
+// The struct that forwards to the cleanup of one application.
+export function hookName(shapes: Shapes, type: TypeId): string {
+    return "CompilerServices.Hook" + shapes.table.endNames[type.position];
+}
+
 // The type arguments of an application, then the policies, then the extra types.
 export function argumentTypes(shapes: Shapes, scopes: Scopes | null, written: Written): string[] {
     const program: borrow<Program> = shapes.program;
@@ -583,6 +588,9 @@ export function argumentTypes(shapes: Shapes, scopes: Scopes | null, written: Wr
         for (const extra of form.extras) {
             const field = program.field(program.at(fieldRun(program, written.type), extra.field));
             names.push(slotName(armType(shapes, field.type)));
+        }
+        if (!form.hook.isEmpty()) {
+            names.push(hookName(shapes, written.type));
         }
     }
     return move(names);

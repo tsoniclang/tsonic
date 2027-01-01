@@ -241,9 +241,14 @@ export function unionLoan(type: Type): Type {
     return result;
 }
 
-// A binding is a loan itself, so an optional one is a value.
+// A binding is a loan itself, so it is a value, and so is an optional one.
+export function bindingLoan(type: Type): boolean {
+    const binding = "global::Tsonic.Runtime.Binding";
+    return type.keyword === binding || (type.optional && type.viewItem === binding);
+}
+
 export function lendsOptional(type: Type): boolean {
-    return type.optional && type.viewItem !== "global::Tsonic.Runtime.Binding";
+    return type.optional && !bindingLoan(type);
 }
 
 // A read loan of `T | null` is a reference to the T, or no reference.
@@ -263,10 +268,7 @@ export function resultType(type: Type, read: boolean, ownedResult: boolean, desc
     if (read && type.union) {
         return unionLoan(type);
     }
-    if (read && type.optional && !lendsOptional(type)) {
-        return type;
-    }
-    if (read && type.optional) {
+    if (read && lendsOptional(type)) {
         let place = optionalLoan(type);
         place.address = true;
         place.refReturn = descriptor ? "" : "ref readonly ";
@@ -274,7 +276,7 @@ export function resultType(type: Type, read: boolean, ownedResult: boolean, desc
     }
     let result = type;
     result.writableView = type.view && !read;
-    result.borrowed = read && type.keyword === "global::Tsonic.Runtime.Binding";
+    result.borrowed = read && bindingLoan(type);
     result.address = !(read && (type.scalar || type.nullable())) && !result.borrowed && !type.view && !ownedResult;
     if (result.address && !descriptor) {
         result.refReturn = read && !type.interior ? "ref readonly " : "ref ";

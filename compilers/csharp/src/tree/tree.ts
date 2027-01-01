@@ -1,4 +1,4 @@
-import { type Choice, type ItemPolicy } from "./choice.js";
+import { type Choice, type ItemPolicy, type HookPolicy } from "./choice.js";
 import { Applied } from "./applied.js";
 import type { ImplicitlyCopyable } from "@platform/core";
 import type { Adapter, Transport } from "./binding.js";
@@ -109,6 +109,7 @@ export class Tree {
     // The functions chosen by a type, and the policies with a member for each.
     choices: Choice[];
     items: ItemPolicy[];
+    hooks: HookPolicy[];
     environments: Routine[];
     unwind: Routine[];
     constants: Data[];
@@ -124,6 +125,7 @@ export class Tree {
         this.policies = [];
         this.choices = [];
         this.items = [];
+        this.hooks = [];
         this.environments = [];
         this.unwind = [];
         this.constants = [];

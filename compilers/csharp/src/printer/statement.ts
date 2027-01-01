@@ -158,6 +158,9 @@ function release(symbols: Symbols, value: ReleaseValue): string {
     if (!value.action.isEmpty()) {
         return `Work<${symbols.spelling(value.action)}>.Push(ref pending, ref ${place});`;
     }
+    if (!value.forwarded.isEmpty()) {
+        return collect(symbols, `${value.forwarded}.End(ref ${place});`, value.collect);
+    }
     const slot = value.slot;
     if (slot !== null) {
         return collect(symbols, symbols.spelling(slot.endOf(place)) + ";", value.collect);

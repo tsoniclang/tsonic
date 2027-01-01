@@ -14,6 +14,12 @@ internal interface Items<T> : ReleaseItem<T>
     static virtual T Copy(T value) => throw new System.InvalidOperationException("Copy of a move-only element");
 }
 
+// The cleanup of a generic struct that has a body of its own for each application.
+internal interface EndHook<T> where T : struct
+{
+    static abstract void End(ref T value);
+}
+
 // A body with parameters compares two values of T through their policy.
 internal interface EqualItems<T>
 {

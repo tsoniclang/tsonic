@@ -1,4 +1,4 @@
-import { choiceInterface, itemPolicy } from "./runtime/items.js";
+import { choiceInterface, itemPolicy, hookPolicy } from "./runtime/items.js";
 import { leading, trailing } from "./comments.js";
 import type { Notes } from "../tree/item.js";
 import type { Struct } from "../tree/item.js";
@@ -340,6 +340,9 @@ function helpers(symbols: mut<Symbols>, parts: mut<Part[]>, initial: uint32, tre
     }
     for (const row of tree.items) {
         append(parts, shared, itemPolicy(symbols, row, tree.choices));
+    }
+    for (const row of tree.hooks) {
+        append(parts, shared, hookPolicy(symbols, row));
     }
     for (const row of tree.policies) {
         lines = [];

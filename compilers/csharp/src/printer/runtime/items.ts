@@ -1,5 +1,5 @@
 // The interfaces of the chosen functions and the policies that implement them.
-import type { Choice, ItemPolicy } from "../../tree/choice.js";
+import { type Choice, type ItemPolicy, type HookPolicy } from "../../tree/choice.js";
 import { typeName, type Symbols } from "../types.js";
 
 export function choiceInterface(symbols: Symbols, row: Choice): string[] {
@@ -54,4 +54,14 @@ export function itemPolicy(symbols: Symbols, row: ItemPolicy, choices: Choice[])
     }
     lines.push("    }");
     return move(lines);
+}
+
+export function hookPolicy(symbols: Symbols, row: HookPolicy): string[] {
+    const type = symbols.spelling(typeName(row.type));
+    return [
+        `    internal readonly struct ${row.name} : EndHook<${type}>`,
+        "    {",
+        `        public static void End(ref ${type} value) => ${symbols.applied(row.method)}(ref value);`,
+        "    }",
+    ];
 }

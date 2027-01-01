@@ -61,7 +61,7 @@ import { mode } from "../frame/bindings.js";
 import { rowCount, rowAt } from "@platform/list";
 import { CallSignature } from "@core/storage/signature";
 import { storedArgument } from "../../selection/generic.js";
-import { retainedLoan, selectedResult, resultType } from "../../layout/loan.js";
+import { retainedLoan, selectedResult, resultType, bindingLoan } from "../../layout/loan.js";
 import { Arrive } from "@program/targets/control/cleanup";
 import { ContentCall } from "../cleanup/general.js";
 import { Evaluate, Raise, Declare, Assign, Try, If } from "../../tree/statement.js";
@@ -261,12 +261,7 @@ function writeInvocation(
     ) {
         if (signature.content.mutable() || type.interior) {
             reference = "ref ";
-        } else if (
-            !type.scalar &&
-            !type.union &&
-            !type.nullable() &&
-            type.keyword !== "global::Tsonic.Runtime.Binding"
-        ) {
+        } else if (!type.scalar && !type.union && !type.nullable() && !bindingLoan(type)) {
             reference = "in ";
         }
     }
@@ -793,11 +788,7 @@ function receiverMode(source: Source, receiver: Use, type: Type, dispatch: boole
     if (
         receiver.mode.read() &&
         !type.interior &&
-        (source.body.place(receiver) === null ||
-            type.scalar ||
-            type.borrowed ||
-            type.union ||
-            type.keyword === "global::Tsonic.Runtime.Binding")
+        (source.body.place(receiver) === null || type.scalar || type.borrowed || type.union || bindingLoan(type))
     ) {
         return "";
     }

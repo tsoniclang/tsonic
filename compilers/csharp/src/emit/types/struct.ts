@@ -5,7 +5,7 @@ import { siteOf } from "@program/targets/refusal";
 import { comments } from "../comments.js";
 import { ClassType, type TypeId } from "@types/rows/type-rows";
 import { classSubject } from "@program/targets/parameters/subject";
-import { constraints, type GenericForm } from "../../layout/generic.js";
+import { type GenericForm } from "../../layout/generic.js";
 import { type NativeParameter, Scopes, shapeOf, Written } from "../../layout/scopes.js";
 import { storedField } from "./declared.js";
 import type { Runtime } from "../../tree/catalog.js";
@@ -63,7 +63,7 @@ export function emitTypes(program: Program, layout: Layout, used: mut<Runtime>):
             declaration.home = formHome(program, layout.shapes, id);
             declaration.stem = form.stem;
             declaration.parameters = form.list();
-            declaration.constraints = constraints(form.names);
+            declaration.constraints = form.constraints();
         }
         if (payload.separate) {
             names.insert("Fields");

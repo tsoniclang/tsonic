@@ -1,3 +1,4 @@
+import { Cleanup } from "@core/storage/layout";
 import { identifierKey } from "../tree/item.js";
 import { Host } from "@program/targets/control/bodies";
 import { type Routines } from "./routines.js";
@@ -40,12 +41,15 @@ export class GenericForm {
     stem: string;
     readonly names: NativeParameter[];
     readonly extras: ExtraParameter[];
+    // The type parameter for the cleanup of the author if that has a body for each application.
+    readonly hook: string;
 
-    constructor(type: TypeId, names: owned<NativeParameter[]>, extras: owned<ExtraParameter[]>) {
+    constructor(type: TypeId, names: owned<NativeParameter[]>, extras: owned<ExtraParameter[]>, hook: string) {
         this.type = type;
         this.stem = "";
         this.names = move(names);
         this.extras = move(extras);
+        this.hook = hook;
     }
 
     // Map<K, V, KItems, VItems>
@@ -56,7 +60,16 @@ export class GenericForm {
 
     // K, V, KItems, VItems, TWord
     list(): string[] {
-        return parameterNames(this.names, this.extras);
+        let result = parameterNames(this.names, this.extras);
+        if (!this.hook.isEmpty()) {
+            result.push(this.hook);
+        }
+        return move(result);
+    }
+
+    constraints(): string {
+        const end = this.hook.isEmpty() ? "" : ` where ${this.hook} : struct, EndHook<${this.definition()}>`;
+        return constraints(this.names) + end;
     }
 
     extra(field: uint32): string | null {
@@ -121,7 +134,7 @@ export class Generics {
             const key = formKey(program, definitions, type);
             const known = keys.get(key);
             if (known === null) {
-                this.declare(program, definitions, type, style);
+                this.declare(program, selected, definitions, routines, type, style);
                 keys.set(key, this.forms.len());
                 this.index.replace(i, this.forms.len());
             } else {
@@ -224,7 +237,15 @@ export class Generics {
         return move(names);
     }
 
-    private declare(this: mut<Generics>, program: Program, source: Definitions, type: TypeId, style: boolean): void {
+    private declare(
+        this: mut<Generics>,
+        program: Program,
+        selected: Selection,
+        source: Definitions,
+        routines: Routines,
+        type: TypeId,
+        style: boolean,
+    ): void {
         let taken = new Set<string>();
         let names: NativeParameter[] = [];
         const shape = program.types.at(type).shape;
@@ -261,13 +282,19 @@ export class Generics {
             for (let i: uint32 = 0; i < fields.count; i += 1) {
                 const field = program.field(program.at(fields, i));
                 const written = new Written(openField(program, source, type, i), field.type, 0);
-                if (!spellable(program, source, written)) {
+                if (!spellable(program, source, routines.hooks, written)) {
                     const name = distinct("T" + title(field.name, true), taken);
                     extras.push(new ExtraParameter(i, name));
                 }
             }
         }
-        this.forms.push(new GenericForm(type, move(names), move(extras)));
+        const cleanup = program.cleanup(type);
+        let hook = "";
+        if (is<Cleanup>(cleanup) && cleanup.hook !== null && routines.hooked(program, source, type)) {
+            const name = selected.body(selected.facts.bodies.instance(cleanup.hook), new Host()).definition.name;
+            hook = distinct("T" + title(name ?? "end", true), taken);
+        }
+        this.forms.push(new GenericForm(type, move(names), move(extras), hook));
     }
 }
 
@@ -297,7 +324,7 @@ export function typed(program: Program, actual: TypeId): boolean {
 
 // Whether the native form of the type can be written with the parameters in it. The size of a fixed array and the word of an
 // atomic value depend on the argument.
-export function spellable(program: Program, source: Definitions, written: Written): boolean {
+export function spellable(program: Program, source: Definitions, hooks: Set<uint32>, written: Written): boolean {
     const declared = written.declared;
     if (declared === null || !program.types.open(declared)) {
         return true;
@@ -307,7 +334,7 @@ export function spellable(program: Program, source: Definitions, written: Writte
     }
     const payload = payloadOf(program, written);
     if (payload !== null) {
-        return spellable(program, source, payload);
+        return spellable(program, source, hooks, payload);
     }
     const open = program.types.carrier(declared);
     const closed = program.types.carrier(written.type);
@@ -315,7 +342,7 @@ export function spellable(program: Program, source: Definitions, written: Writte
         if (open === null || (!closed.kind.same(carrierBlock) && !closed.kind.same(carrierUnsafeCell))) {
             return false;
         }
-        return spellable(program, source, new Written(open.element, closed.element, 0));
+        return spellable(program, source, hooks, new Written(open.element, closed.element, 0));
     }
     const kind = program.types.kind(declared);
     if (kind.same(kindArray) || !kind.same(program.types.kind(written.type))) {
@@ -331,11 +358,11 @@ export function spellable(program: Program, source: Definitions, written: Writte
             return false;
         }
         for (const argument of use) {
-            if (typed(program, argument.actual.type) && !spellable(program, source, argument.actual)) {
+            if (typed(program, argument.actual.type) && !spellable(program, source, hooks, argument.actual)) {
                 return false;
             }
         }
-        return !extended(program, source, written.type);
+        return !extended(program, source, hooks, written.type);
     }
     if (optionalPayload(program, written.type) !== null) {
         return false;
@@ -346,7 +373,7 @@ export function spellable(program: Program, source: Definitions, written: Writte
     }
     for (let i: uint32 = 0; i < program.types.argumentCount(declared); i += 1) {
         const part = program.types.argument(declared, i);
-        if (!spellable(program, source, new Written(part, program.types.argument(written.type, i), 0))) {
+        if (!spellable(program, source, hooks, new Written(part, program.types.argument(written.type, i), 0))) {
             return false;
         }
     }
@@ -354,9 +381,12 @@ export function spellable(program: Program, source: Definitions, written: Writte
 }
 
 // Whether the class needs extra parameters itself, so its name depends on more than its arguments.
-function extended(program: Program, source: Definitions, type: TypeId): boolean {
+function extended(program: Program, source: Definitions, hooks: Set<uint32>, type: TypeId): boolean {
     if (!ownStruct(program, type)) {
         return false;
+    }
+    if (hooks.contains(formKey(program, source, type))) {
+        return true;
     }
     const fields = fieldRun(program, type);
     for (let i: uint32 = 0; i < fields.count; i += 1) {
@@ -368,6 +398,7 @@ function extended(program: Program, source: Definitions, type: TypeId): boolean 
         const carrier = program.types.carrier(field.type);
         if (
             program.types.kind(declared).same(kindArray) ||
+            (inlineCount(program, field.type) !== null && program.types.open(program.types.argument(declared, 1))) ||
             (carrier !== null && !carrier.kind.same(carrierBlock) && !carrier.kind.same(carrierUnsafeCell))
         ) {
             return true;

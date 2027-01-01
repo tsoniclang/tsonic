@@ -1,3 +1,4 @@
+import { Cleanup } from "@core/storage/layout";
 import { type TypeRow } from "@types/rows/type-rows";
 // The policies of the closed types that a parameter compares or gives to a chosen function.
 import { Id } from "@base/identity/id";
@@ -5,12 +6,12 @@ import type { InstanceKey } from "@core/storage/key";
 import { rowAt, rowCount } from "@platform/list";
 import type { Program } from "@program/rows/program";
 import { Host } from "@program/targets/control/bodies";
-import type { Generics } from "../../layout/generic.js";
+import { type Generics, type GenericForm } from "../../layout/generic.js";
 import type { Layout } from "../../layout/layout.js";
 import type { Routines } from "../../layout/routines.js";
 import { Written } from "../../layout/scopes.js";
-import { armType, itemType, storagePolicy } from "../../layout/typing.js";
-import { Choice, ChoiceInput, ChoiceTarget, ItemPolicy } from "../../tree/choice.js";
+import { armType, itemType, storagePolicy, aggregateType } from "../../layout/typing.js";
+import { Choice, ChoiceInput, ChoiceTarget, ItemPolicy, HookPolicy } from "../../tree/choice.js";
 import type { Tree } from "../../tree/tree.js";
 
 export function itemPolicies(program: Program, layout: mut<Layout>, tree: mut<Tree>): void {
@@ -19,6 +20,16 @@ export function itemPolicies(program: Program, layout: mut<Layout>, tree: mut<Tr
     for (const member of members) {
         if (member !== 0) {
             tree.choices.push(choice(layout, member - 1, generics.member(member)));
+        }
+    }
+    for (const type of layout.structs) {
+        const form: borrow<GenericForm | null> = generics.form(type);
+        const cleanup = program.cleanup(type);
+        const hook = form !== null && !form.hook.isEmpty() && is<Cleanup>(cleanup) ? cleanup.hook : null;
+        if (hook !== null) {
+            const method = layout.shapes.selected.facts.bodies.instance(hook);
+            const name = "Hook" + layout.shapes.table.endNames[type.position];
+            tree.hooks.push(new HookPolicy(name, aggregateType(layout.shapes, type), method));
         }
     }
     for (let i: uint32 = 0; i < program.types.count(); i += 1) {

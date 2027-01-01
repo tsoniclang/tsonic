@@ -8,7 +8,7 @@ import { aggregateType, slotType } from "../../layout/typing.js";
 import { armTag } from "../../layout/union.js";
 import type { Definitions } from "@program/targets/definitions";
 import { openArm } from "../../layout/application.js";
-import { constraints, type GenericForm } from "../../layout/generic.js";
+import { type GenericForm } from "../../layout/generic.js";
 import { Scopes, Written } from "../../layout/scopes.js";
 import { openForm, moveOnly } from "./struct.js";
 import { Struct } from "../../tree/item.js";
@@ -27,7 +27,7 @@ export function variant(program: Program, layout: Layout, type: TypeId, members:
         openForm(layout.shapes, form, scopes);
         result.stem = form.stem;
         result.parameters = form.list();
-        result.constraints = constraints(form.names);
+        result.constraints = form.constraints();
     }
     const definitions: borrow<Definitions> = layout.shapes.table.definitions;
     const facts: borrow<Facts> = layout.shapes.selected.facts;

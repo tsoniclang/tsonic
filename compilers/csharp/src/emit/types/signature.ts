@@ -46,7 +46,7 @@ export function openParameters(
         for (const name of form.list()) {
             row.ownerParameters.push(name);
         }
-        row.ownerConstraints = constraints(form.names);
+        row.ownerConstraints = form.constraints();
     }
     let own: NativeParameter[] = [];
     for (let i = subject.offset; i < subject.count; i += 1) {

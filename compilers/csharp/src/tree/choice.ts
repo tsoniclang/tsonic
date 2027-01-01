@@ -52,3 +52,16 @@ export class ItemPolicy {
         this.targets = [];
     }
 }
+
+// struct HookAllocatedListUint8Heap : EndHook<AllocatedList<byte, …>>
+export class HookPolicy {
+    readonly name: string;
+    readonly type: Type;
+    readonly method: uint32;
+
+    constructor(name: string, type: Type, method: uint32) {
+        this.name = name;
+        this.type = type;
+        this.method = method;
+    }
+}

@@ -1,3 +1,4 @@
+import { type GenericForm } from "../../layout/generic.js";
 import { Id } from "@base/identity/id";
 import { payloadOf } from "../../layout/policies.js";
 import { kindList } from "@types/domains/domains";
@@ -118,10 +119,14 @@ function hook(steps: EndStack, item: Struct, members: TypeId[], end: mut<Routine
     const number = shapes.selected.facts.bodies.instance(chosen);
     const body = shapes.body(number);
     const formal = body.signature.receiver;
-    if (!shapes.table.routines.open(number) || (formal !== null && storedInput(shapes, body, formal, item.type))) {
+    const form: borrow<GenericForm | null> = shapes.table.generics.form(members[0]);
+    const forwarded = form === null ? "" : form.hook;
+    const open = shapes.table.routines.open(number) || !forwarded.isEmpty();
+    if (!open || (formal !== null && storedInput(shapes, body, formal, item.type))) {
         throw new Error("The cleanup of a generic type needs one body for all its applications: " + item.stem);
     }
     let invoke = new ReleaseValue(new Reference(0), number, "");
+    invoke.forwarded = forwarded;
     invoke.collect = end.collecting && fails;
     end.add(move(invoke), new Line("", 1, 1, true));
 }

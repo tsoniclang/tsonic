@@ -235,6 +235,8 @@ export class ReleaseValue {
     // The method that ends the value of a cell, or the type of the place, where the parameters of a declaration write them.
     retireWith: string;
     slot: Type | null;
+    // The type parameter that forwards to the cleanup of each application.
+    forwarded: string;
     // The pending action of a part that contains itself, as the parameters write it.
     action: string;
     policy: uint32 | null;
@@ -251,6 +253,7 @@ export class ReleaseValue {
         this.retire = null;
         this.retireWith = "";
         this.action = "";
+        this.forwarded = "";
         this.slot = null;
         this.caller = false;
         this.element = null;

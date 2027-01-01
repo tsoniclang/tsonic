@@ -741,6 +741,16 @@ A field that a parameter writes ends through its policy, and a field with a stru
 
 A declaration that contains itself, such as `class Tree<T> { value: T; kids: Tree<T>[]; }`, implements `PendingAction` itself. `End()` is `Work<Tree<T, TItems>>.Run(ref this)`, and its list goes to the stack of the pending ends as a `ListStep<Tree<T, TItems>, …>`. So the depth of a tree does not become the depth of the call stack. A cycle that only closes through an argument, such as a `Scope` in the `Map<string, Scope>` of a `Scope`, ends in nested calls. Its depth is the depth of the value.
 
+The cleanup of the author can need a closed body, for example since it calls `allocator.release` or computes with a value of a parameter. Then there is one body for each application, and C# has no way to choose between them by the arguments alone. The struct gets one more type parameter for the end. It is an empty struct that forwards to the body of that application, so the call is direct and costs no field:
+
+    internal struct AllocatedList<T, A, TClose> where TClose : struct, EndHook<AllocatedList<T, A, TClose>>
+    {
+        internal void End() { TClose.End(ref this); … }
+    }
+    internal readonly struct HookAllocatedListUint8Heap : EndHook<AllocatedList<byte, Heap<byte>, HookAllocatedListUint8Heap>>
+
+A body that names such a type with parameters of its own is closed as well, as it is for every other extra parameter. A cleanup that has one body for all applications stays a method of the struct.
+
 ### One call for a native class with parameters
 
 A native class that keeps the values of its parameters, such as `Allocation<H, T>`, has one bridge for each operation. The bridge has the parameters of the class:

@@ -1,6 +1,9 @@
+import { ownStruct } from "./class.js";
+import { formKey, generic } from "./application.js";
+import { Cleanup } from "@core/storage/layout";
 import { Operations } from "./operation.js";
 import { PairIndex } from "@base/identity/pair-index";
-import { Variable, type TypeId } from "@types/rows/type-rows";
+import { Variable, type TypeId, type TypeRow } from "@types/rows/type-rows";
 import { kindBoolean, kindChar, kindString } from "@types/domains/domains";
 import { relationEqual, relationNotEqual } from "@types/domains/operators";
 // Which bodies the program writes. All applications of a generic function share one body with its parameters. An
@@ -41,6 +44,8 @@ export class Routines {
     readonly operations: Operations;
     readonly groups: Representatives;
     private readonly dependence: Dependence;
+    // The generic declarations whose cleanup has a body for each application.
+    readonly hooks: Set<uint32>;
     // By instance: one if its body has closed types.
     private readonly closed: Uint32Vector;
 
@@ -48,12 +53,13 @@ export class Routines {
         const operations = new Operations(program);
         const count = program.instances();
         let closed = zeros(count);
+        let hooks = new Set<uint32>();
         let ranks = zeros(count);
         for (let i: uint32 = 0; i < count; i += 1) {
             const id = new Id<InstanceKey>(i);
             if (selected.facts.index.body(i)) {
                 ranks.replace(i, rank(program, selected, id));
-                if (!shared(program, selected, definitions, id, operations)) {
+                if (!shared(program, selected, definitions, hooks, id, operations)) {
                     closed.replace(i, 1);
                 }
             }
@@ -86,15 +92,30 @@ export class Routines {
                     moved = true;
                 }
             }
+            if (!moved && closedHooks(program, selected, definitions, closed, hooks)) {
+                moved = true;
+                for (let i: uint32 = 0; i < count; i += 1) {
+                    const id = new Id<InstanceKey>(i);
+                    const open = closed.at(i) === 0 && selected.facts.index.body(i);
+                    if (open && !shared(program, selected, definitions, hooks, id, operations)) {
+                        closed.replace(i, 1);
+                    }
+                }
+            }
             if (!moved) {
                 groups = grouped(program, definitions, closed, ranks);
                 moved = separate(program, selected, groups, closed);
             }
         }
         this.operations = move(operations);
+        this.hooks = move(hooks);
         this.groups = move(groups);
         this.dependence = move(dependence);
         this.closed = move(closed);
+    }
+
+    hooked(program: Program, definitions: Definitions, type: TypeId): boolean {
+        return this.hooks.contains(formKey(program, definitions, type));
     }
 
     // The number of the body that is written for this one.
@@ -144,6 +165,33 @@ function grouped(
     }
     const types = program.types.count();
     return definitions.refine(zeros(types), keys, zeros(types), ranks);
+}
+
+// Declarations that are new among those whose cleanup has closed bodies.
+function closedHooks(
+    program: Program,
+    selected: Selection,
+    definitions: Definitions,
+    closed: Uint32Vector,
+    hooks: mut<Set<uint32>>,
+): boolean {
+    let changed = false;
+    for (let i: uint32 = 0; i < program.types.count(); i += 1) {
+        const type = new Id<TypeRow>(i);
+        if (program.types.open(type) || !ownStruct(program, type) || !generic(program, definitions, type)) {
+            continue;
+        }
+        const cleanup = program.cleanup(type);
+        const hook = is<Cleanup>(cleanup) ? cleanup.hook : null;
+        if (hook === null) {
+            continue;
+        }
+        const number = selected.facts.bodies.instance(hook);
+        if (number < closed.count() && closed.at(number) !== 0 && hooks.insert(formKey(program, definitions, type))) {
+            changed = true;
+        }
+    }
+    return changed;
 }
 
 // A caller with a parameter cannot name one of several bodies, so the applications of such a function are closed.
@@ -196,6 +244,7 @@ function shared(
     program: Program,
     selected: Selection,
     source: Definitions,
+    hooks: Set<uint32>,
     id: Id<InstanceKey>,
     operations: Operations,
 ): boolean {
@@ -209,12 +258,12 @@ function shared(
         }
     }
     const body = selected.body(id.position, new Host());
-    if (!spellable(program, source, new Written(source.result(id), body.signature.result.type, 0))) {
+    if (!spellable(program, source, hooks, new Written(source.result(id), body.signature.result.type, 0))) {
         return false;
     }
     for (let i: uint32 = 0; i < rowCount(body.bindings); i += 1) {
         const row = rowAt(body.bindings, i);
-        if (!spellable(program, source, new Written(row.declared, row.type, 0))) {
+        if (!spellable(program, source, hooks, new Written(row.declared, row.type, 0))) {
             return false;
         }
     }
@@ -225,7 +274,7 @@ function shared(
             continue;
         }
         if (
-            !spellable(program, source, new Written(source.expression(id, ref), row.type, 0)) ||
+            !spellable(program, source, hooks, new Written(source.expression(id, ref), row.type, 0)) ||
             source.requirement(id, ref) !== null ||
             computes(program, source, body, id, row.kind) ||
             !callable(program, source, ref, id, row.kind, operations)
