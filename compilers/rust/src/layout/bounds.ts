@@ -24,8 +24,28 @@ import type { Definitions, Representatives } from "@program/targets/definitions"
 import { routineSubject } from "@program/targets/parameters/subject";
 import { InterfaceType, Variable, readPassing, type TypeId, type TypeRow } from "@types/rows/type-rows";
 
+// The selected closure is part of the method's code. Calling a closed
+// implementation from a parameterized receiver loses that choice.
+function hasSupplier(selected: Selection, id: InstanceId, source: Definitions): boolean {
+    const body = selected.body(id.position, new Host());
+    const sites = source.operations(id);
+    for (let i: uint32 = 0; i < rowCount(sites.calls); i += 1) {
+        const kind: borrow<ExpressionKind<Use, Invocation, Suspension>> = body.expression(rowAt(sites.calls, i)).kind;
+        if (is<Call<Use, Invocation>>(kind)) {
+            for (let j: uint32 = 0; j < rowCount(kind.target.suppliers); j += 1) {
+                const set = rowAt(kind.target.suppliers, j);
+                if (set !== null && rowCount(set) !== 0) {
+                    return true;
+                }
+            }
+        }
+    }
+    return false;
+}
+
 function nativeNeeds(program: Program, selected: Selection, source: Definitions): Dependence {
     let needs = new Needs(program.instances());
+    let heads = new PairIndex();
     let uses = new ValueUses();
     for (let i: uint32 = 0; i < program.instances(); i += 1) {
         if (!selected.facts.index.body(i)) {
@@ -37,6 +57,22 @@ function nativeNeeds(program: Program, selected: Selection, source: Definitions)
             continue;
         }
         const body = selected.body(i, new Host());
+        const earlier = heads.insert(program.instance(id).origin.node.position, 0, i);
+        if (earlier !== null) {
+            const first = new Id<InstanceKey>(earlier);
+            if (
+                !source.groups.routine(id).same(source.groups.routine(first)) &&
+                (hasSupplier(selected, id, source) || hasSupplier(selected, first, source))
+            ) {
+                const original = routineSubject(program, selected, first);
+                for (let j: uint32 = 0; j < subject.count; j += 1) {
+                    if (!original.actual(program, j).same(subject.actual(program, j))) {
+                        needs.mark(earlier, j);
+                        needs.mark(i, j);
+                    }
+                }
+            }
+        }
         const result = source.result(id);
         const returned = body.signature.result.type;
         const record = optionalPayload(program, returned) ?? returned;

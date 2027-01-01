@@ -999,3 +999,24 @@ test("a type-selected numeric function leaves both callers generic and copies on
     assert.match(text, /impl CompareOperation for u32\b/);
     runClient(project, "fn main(){assert!(library::run());}");
 });
+
+test("a caller retains the type selecting its method's callback", () => {
+    const { project, diagnostic } = emit(`
+        function apply(f: () => int32): int32 { return f(); }
+        class Source<T> {
+            n: int32;
+            constructor(n: int32) { this.n = n; }
+            read(): int32 { return this.inner(); }
+            private inner(): int32 {
+                const number = this.n;
+                return apply(() => number);
+            }
+        }
+        export function run(): int32 {
+            return new Source<int32>(16).read() + new Source<boolean>(26).read();
+        }`);
+    assert.equal(diagnostic, null, JSON.stringify(diagnostic));
+    const text = project.files.map(file => file.text).join("\n");
+    assert.equal(text.match(/struct Source(?:_\d+)?</g)?.length, 1);
+    runClient(project, "fn main(){assert_eq!(library::run(),42);}");
+});

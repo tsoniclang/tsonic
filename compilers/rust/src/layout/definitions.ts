@@ -680,13 +680,17 @@ function recordPositions(
             continue;
         }
         const owner = groups.layout(type);
-        const count = arity(program, source, type);
+        if (owner.same(type)) {
+            continue;
+        }
+        const count = arity(program, source, owner);
         for (let j: uint32 = 0; j < count; j += 1) {
-            const field = argument(program, source, type, type, j);
-            if (!field.same(argument(program, source, owner, owner, j))) {
+            const first = argument(program, source, owner, owner, j);
+            const field = argument(program, source, owner, type, j);
+            if (!field.same(first)) {
                 result.insert(owner.position, j * 2, 1);
             }
-            if (ends.operation(field) !== 0) {
+            if (ends.operation(first) !== 0 || ends.operation(field) !== 0) {
                 result.insert(owner.position, j * 2 + 1, 1);
             }
         }

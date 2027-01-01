@@ -36,6 +36,7 @@ import type { EndPlan } from "./ends.js";
  * A varying record position with no explicit end over all applications of the layout is free
  * even if only one application selected this end. No body or predicate reads its type.
  * Reuse the native requirements for every end refinement and for the final predicate table. A type-selected operation leaves its reader generic.
+ * Compare only members of the same retained layout under its representative template. A closed singleton has no argument image requirement.
  */
 import { design } from "../../design.js";
 import type { IdList } from "@base/identity/list";

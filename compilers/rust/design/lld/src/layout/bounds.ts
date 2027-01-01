@@ -34,6 +34,9 @@
  * Use one Dependence for refinement and bounds. A shared chosen function requested by an open caller uses a static predicate on its actual argument. Intern implementations by declaration and native convention. Forward the subject through the same clause queue as an interface bound.
  * Delegate through each runtime Option, Vec or array to the innermost element.
  * An adapter for an entirely native family covers the layout including Drop implementations.
+ * If shared separates two bodies at a callback supplier, the Rust call must name a
+ * method available on that receiver. Compare the applications at this split and mark
+ * their differing parameters before closing dependencies through the caller graph.
  */
 import { design } from "../../design.js";
 import type { InstanceId, RequirementKey } from "@core/storage/key";
