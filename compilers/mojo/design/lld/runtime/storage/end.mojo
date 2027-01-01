@@ -46,3 +46,25 @@ def copyany[T: Movable, o: ImmOrigin](loan: ReadOf[T, o]) -> T:
 def sameany[T: Movable, a: ImmOrigin, b: ImmOrigin](left: ReadOf[T, a], right: ReadOf[T, b]) -> Bool:
     """Compare text by its spans or a trivial Equatable value by value. Reject all other cases at compile time."""
     ...
+
+# The standard containers use these operations only on the planned branch of end.
+# Delegate a present movable payload to endmaybe. The element bound is checked at compile time.
+__extension Optional(Planned):
+
+    def release[E: Raised = Never](deinit self) raises E:
+        """Consume even an empty optional and propagate a present element's failure through E."""
+        ...
+
+# Delegate a movable element type to endlist.
+__extension List(Planned):
+
+    def release[E: Raised = Never](deinit self) raises E:
+        """Consume the list once. Visit all remaining elements in reverse order after a failure."""
+        ...
+
+# Delegate a movable element type to endarray at its declared count.
+__extension Array(Planned):
+
+    def release[E: Raised = Never](deinit self) raises E:
+        """Transfer the fixed array to the reverse end sequence and propagate its last failure through E."""
+        ...

@@ -147,3 +147,18 @@ def atomicexchange[dtype: DType, //, order: Int](
 def atomicadd[dtype: DType, //, order: Int](ref cell: Atomic[Scalar[dtype]], delta: Scalar[dtype]) -> Scalar[dtype]:
     """One ordered atomic addition. Return the value before the addition."""
     ...
+
+# Object identity and constructor selection are independent of the contents of a place.
+# The erased read lifetime applies only where verified storage carries the actual loan.
+comptime Read = ImmUnsafeAnyOrigin
+
+def sameobject[T: AnyType](first: T, second: T) -> Bool:
+    """Compare the addresses of the two live objects. Do not read their payloads."""
+    ...
+
+# The number is the selected constructor ordinal. It separates equal native parameter lists at compile time.
+struct Which[number: Int](TrivialRegisterPassable):
+
+    def __init__(out self):
+        """Construct a witness for this ordinal without inspecting the payload."""
+        ...
