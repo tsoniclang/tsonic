@@ -1019,7 +1019,7 @@ family. Lift a total implementation at the trait boundary. A total family
 can unwrap a call to a fallible member. Preserve every selected failure
 route. Where only another witness of this family can fail, propagate
 directly along the route verified by shared. The trait adds no failure to
-a closed total routine. A receiver-qualified call that
+a closed total routine. Use the group proof for the shared implementation and unwrap a verified total direct call at its own site. A receiver-qualified call that
 cannot use dot syntax keeps the owner arguments required to select a
 specialized implementation. In its own trait implementation use Self to name that exact receiver.
 

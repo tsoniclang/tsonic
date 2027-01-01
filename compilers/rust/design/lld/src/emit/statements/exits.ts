@@ -1,5 +1,6 @@
 /** [lld]
  * Owns: Rust transfers out of lexical constructs and through a saved finalizer.
+ * Only a direct call that forwards a failure result can stand for a fallible return. An already adapted call returns a plain value.
  * Excludes: Replaying guard changes or pending work on arrival.
  */
 

@@ -15,6 +15,7 @@
  * A method needing a concrete machine receiver or end has no influence on that declaration.
  * Declare one native constructor for the entire family. A non-generic native alias retains its selected lifetime arguments.
  * Excludes: Reading verification instructions or deciding program behavior.
+ * End calls use the explicit attempt for fallible ends. Adapt an infallible end if its shared definition returns a result.
  */
 
 import type { OutputModules } from "../../selection/modules.js";

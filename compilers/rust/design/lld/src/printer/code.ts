@@ -21,6 +21,7 @@
  * Write qualified owner arguments before the method name. Print the selected arguments on a marked record path and the marker after the source initializers.
  * Use method syntax for concrete clone receivers selected by the emitter. Allow integer literals to take their type from fixed runtime parameters.
  * Excludes: Choosing ownership, control flow or evaluation order.
+ * Use the direct call result convention to print propagation, a verified total unwrap or a plain value.
  */
 
 import { design } from "../../design.js";

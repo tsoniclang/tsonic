@@ -30,6 +30,7 @@
  * Excludes: Choosing suppliers or repeating argument preparation.
  * Choose receiver syntax once, before owner arguments. Account for the exact self type and dropped borrow.
  * Use the prelude consuming traits and the release trait implemented by the owner. Keep joint arguments explicit.
+ * For each direct routine call use the result convention of the written group and the failure route of this invocation.
  */
 
 import { design } from "../../../design.js";

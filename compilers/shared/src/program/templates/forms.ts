@@ -153,6 +153,7 @@ export class Forms {
                 const node = tree.link(id).point.node;
                 if (
                     is<ExpressionRef>(node) &&
+                    node.position < rowCount(open.calls) &&
                     is<RequirementKey>(rowAt(open.calls, node.position)) &&
                     effects.fails(op.target)
                 ) {
@@ -211,6 +212,7 @@ export class Forms {
                 const node = tree.link(id).point.node;
                 if (
                     is<ExpressionRef>(node) &&
+                    node.position < rowCount(open.calls) &&
                     this.failures.lookup(name, node.position) !== null &&
                     this.own.lookup(at, node.position) === null
                 ) {

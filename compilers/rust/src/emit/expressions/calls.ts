@@ -594,7 +594,12 @@ function application(
                 }
             }
         }
-        let invocationRow = new Invoke(page.layout.routines.at(destination), args, fails);
+        const resultMode = fails
+            ? true
+            : page.layout.families.groups.written(page.layout.selection, destination).signature.fails
+              ? false
+              : null;
+        let invocationRow = new Invoke(page.layout.routines.at(destination), args, resultMode);
         invocationRow.unit = page.program.types
             .kind(page.program.instance(destination).signature.result)
             .same(kindVoid);

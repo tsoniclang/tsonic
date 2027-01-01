@@ -28,7 +28,7 @@ import { PointUses } from "../../../core/bodies/uses.js";
 import { slotOf, type Verified } from "../../../core/bodies/verified.js";
 import { Call, type Target } from "../../../core/operations/call.js";
 import { ListAction, MachineTarget, listInsert, listLen } from "../../../core/operations/machine.js";
-import type { OperationRow } from "../../../core/operations/operation.js";
+import type { OperationId, OperationRow } from "../../../core/operations/operation.js";
 import type { ConstantId } from "../../../core/storage/constant.js";
 import type { BodyId, ClosureKey } from "../../../core/storage/key.js";
 import {
@@ -131,7 +131,11 @@ function addLive(rows: mut<List<BindingRef>>, marks: mut<Uint32Vector>, id: Bind
 
 export class WrittenStamp implements ImplicitlyCopyable {
     readonly owner: BodyStamp;
-    constructor(owner: BodyStamp) {
+    readonly open: boolean;
+    readonly fails: boolean;
+    constructor(owner: BodyStamp, open: boolean, fails: boolean) {
+        this.open = open;
+        this.fails = fails;
         this.owner = owner;
     }
 }
@@ -141,6 +145,11 @@ export class Observations {
     readonly program: borrow<Program, program>;
     readonly selected: borrow<Facts, selected>;
     readonly writing: boolean;
+    readonly fails: boolean;
+
+    operationFails(id: OperationId): boolean {
+        return this.code.body.rows.joinedCall(id) || this.selected.failures.operation(this.program, this.number, id);
+    }
 
     declaredSlot(slot: SlotId): TypeId {
         const open: borrow<TemplateTypes | null> = this.code.body.rows.template;
@@ -207,7 +216,8 @@ export class Observations {
         this.program = program;
         this.selected = selected;
         this.number = number;
-        this.writing = is<WrittenStamp>(stamp);
+        this.writing = is<WrittenStamp>(stamp) && stamp.open;
+        this.fails = is<WrittenStamp>(stamp) ? stamp.fails : selected.failures.body(number);
         this.selectedNumber = selectedNumber;
         this.domain = domain;
         this.owner = is<WrittenStamp>(stamp) ? stamp.owner : stamp;

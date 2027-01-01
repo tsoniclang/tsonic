@@ -8,8 +8,10 @@
  * stand beside this index: held.ts, saving.ts and operands.ts.
  * The working indices die when publication finishes.
  * Build the selected action plan once before choosing homes. Use the same plan when publishing departures.
+ * The stamp for a written form selects its verified proof and joined return convention. Publish either the original declared types or the storage types of its representative. Both see the same additional failure edges.
  */
 
+import type { OperationId } from "../../../core/operations/operation.js";
 import type { Uint32Vector } from "../../../base/identity/uint32-vector.js";
 import type { BodyNames } from "../selection/suggestions.js";
 import type { Homes } from "../control/homes.js";
@@ -43,7 +45,9 @@ import type { Access, Location, MeasuredLength, Resumption } from "../control/ev
 /** [lld] Select the proof for group emission, preserving the representative's occurrence identities. */
 export class WrittenStamp implements ImplicitlyCopyable {
     readonly owner: BodyStamp;
-    constructor(owner: BodyStamp) {
+    readonly open: boolean;
+    readonly fails: boolean;
+    constructor(owner: BodyStamp, open: boolean, fails: boolean) {
         design();
     }
 }
@@ -57,6 +61,12 @@ export class Observations {
     /** [lld] For publication of a written group use the declared type at the original site.
      * The selected application and generated sites retain their verified types. */
     readonly writing: boolean;
+    readonly fails: boolean;
+
+    /** [lld] Include a missing failure edge exactly at its requirement call. */
+    operationFails(id: OperationId): boolean {
+        design();
+    }
 
     declaredSlot(slot: SlotId): TypeId {
         design();

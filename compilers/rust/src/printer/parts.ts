@@ -383,7 +383,7 @@ export function tailUnit(out: mut<Writer>, tree: Tree, body: Block, position: ui
         return false;
     }
     const call = tree.expressionAt(row.value);
-    if (!is<Invoke>(call) || !call.unit || !call.fails) {
+    if (!is<Invoke>(call) || !call.unit || !(call.fails ?? false)) {
         return false;
     }
     const last = tree.statementPosition(body, position + 1);

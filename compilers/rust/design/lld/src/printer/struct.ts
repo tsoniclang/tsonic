@@ -14,6 +14,7 @@
  * Excludes: Choosing ownership, control flow or evaluation order.
  * Use the field plan to mark only the enclosing struct and affected getters. Bind a generated
  * parameter explicitly when the field cannot be used as a snake case parameter.
+ * The interface end uses the same tree and step declaration as a concrete queued end.
  */
 
 import { design } from "../../design.js";

@@ -14,6 +14,7 @@ import type { Branch, CheckedPayload } from "../tree/statement.js";
  * Use the same reference spelling for borrowed payload patterns in statements as in choices.
  * On a guard with two payloads, export the continuing binding from a single exhaustive match. The first payload belongs to the departing block.
  * Only typed Presence and Matches supply a tested pattern.
+ * Only a selected failing unit call can use the compact attempt form.
  * Excludes: Choosing ownership, control flow or evaluation order.
  */
 

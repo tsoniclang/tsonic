@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { runClient } from "../support/build.mjs";
 import { checkClient, emit } from "./source.mjs";
 
 const source = `
@@ -150,4 +151,31 @@ export function third(t: Table): uint32 { return t.rows[2].position; }`,
         project,
         "let mut a = library::table(); library::again(&mut a)?; assert_eq!(library::third(&a)?,4); let mut b = library::table(); library::independent(&mut b,7); assert_eq!(library::third(&b)?,7);",
     );
+});
+
+test("a borrowed temporary with an end survives its read and ends before the next statement", () => {
+    const { project, diagnostic } = emit(`
+        import { Arc } from "common:arc";
+        import { Atomic } from "common:atomic";
+        import { drop } from "lang:classes";
+        class Log { n:Atomic<int32>; constructor(){this.n=new Atomic<int32>(0);} }
+        class Guard {
+            log:Arc<Log>;
+            constructor(log:Arc<Log>){this.log=log.clone();}
+            @drop close(this:mut<Guard>):void {
+                this.log.value.n.store(this.log.value.n.load()*10+2);
+            }
+        }
+        function observe(item:Guard):int32 {
+            item.log.value.n.store(1);
+            return item.log.value.n.load();
+        }
+        export function run():int32 {
+            const log=new Arc<Log>(new Log());
+            const first=observe(new Guard(log));
+            return first*100+log.value.n.load();
+        }
+    `);
+    assert.equal(diagnostic, null, JSON.stringify(diagnostic));
+    runClient(project, "fn main(){assert_eq!(library::run().unwrap(),112);}");
 });

@@ -279,7 +279,10 @@ function releaseMethod(
             callerArgument(tree, inputs, false);
         }
         const run = tree.expressions.run(inputs);
-        let invoke = new Invoke(layout.routines.at(hook), run, false);
+        const adapt =
+            !layout.selection.facts.failures.body(target) &&
+            layout.families.groups.written(layout.selection, hook).signature.fails;
+        let invoke = new Invoke(layout.routines.at(hook), run, adapt ? false : null);
         if (!native && layout.consumes(type, invoke.item.name)) {
             invoke.receiverSyntax = false;
         }

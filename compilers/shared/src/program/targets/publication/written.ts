@@ -135,9 +135,13 @@ export class Written {
     constructor(program: Program, selected: Selection, groups: Uint32Vector) {
         let ranges = new PairIndex();
         let counts = zeros(groups.count());
+        let failures = zeros(groups.count());
         let shared = new Uint32Vector(groups.count());
         for (let i: uint32 = 0; i < groups.count(); i += 1) {
             const group = groups.at(i);
+            if (selected.facts.index.body(i) && selected.facts.failures.body(i)) {
+                failures.replace(group, 1);
+            }
             if (i === group && selected.facts.index.body(i)) {
                 const body = selected.body(i, new Host());
                 ranges.insert(i, body.owner.serial, body.expressionCount());
@@ -164,7 +168,7 @@ export class Written {
                     selected.facts,
                     group,
                     new Host(),
-                    new WrittenStamp(original.owner),
+                    new WrittenStamp(original.owner, true, failures.at(group) !== 0),
                 );
                 const body = publishBody(view, ready, suppliers, fields, selected.facts.storage);
                 if (is<SelectionIssue>(body)) {
@@ -172,6 +176,21 @@ export class Written {
                 }
                 positions.insert(group, 0, rowCount(rows));
                 appendRow(rows, move(body));
+                if (view.code.body.rows.joinedFailures() || original.signature.fails !== view.fails) {
+                    const storage = new Observations(
+                        program,
+                        selected.facts,
+                        group,
+                        new Host(),
+                        new WrittenStamp(original.owner, false, view.fails),
+                    );
+                    const physical = publishBody(storage, ready, suppliers, fields, selected.facts.storage);
+                    if (is<SelectionIssue>(physical)) {
+                        throw new Error(physical.reason);
+                    }
+                    positions.insert(group, 1, rowCount(rows));
+                    appendRow(rows, move(physical));
+                }
             }
         }
         let alternatives = new Alternatives();
@@ -190,6 +209,11 @@ export class Written {
             throw new Error("Expression does not belong to the written body");
         }
         return this.alternatives.at(group, ref.position);
+    }
+
+    implementation(selected: Selection, group: uint32): borrow<SelectedBody, this | selected> {
+        const position = this.positions.lookup(group, 1);
+        return position === null ? selected.body(group, new Host()) : rowAt(this.rows, position);
     }
 
     body(selected: Selection, group: uint32): borrow<SelectedBody, this | selected> {

@@ -275,7 +275,7 @@ export function invocation(
         return supplied;
     }
     let effects = new CallEffects(
-        view.selected.failures.operation(view.program, view.number, id),
+        view.operationFails(id),
         executor,
         proof.origin.role.same(roleAcknowledged),
         view.selected.index.retainsTask(view.number, id),

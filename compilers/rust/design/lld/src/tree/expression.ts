@@ -6,6 +6,7 @@ import { type LaunchAction, type ArmAction, type ForeignAccess, type Adjustment 
  * A struct initializer carries its marker field name. A qualified call carries owner arguments independently of function arguments.
  * A variant or a present option can bind its value in an immediate match. Carry its Rust word on the path or payload.
  * Invoke records receiver syntax once. Presence tests a place for a present or absent optional value.
+ * Invoke has the same result convention as Dispatch. Null means a plain value. True uses its selected failure route. False unwraps a call proved total.
  * Excludes: Source semantics and printing.
  */
 
@@ -79,9 +80,9 @@ export class Invoke implements ImplicitlyCopyable {
     actuals: Run<Type> | null;
     ownerActuals: Run<Type> | null;
     readonly item: RoutineName;
-    readonly fails: boolean;
+    readonly fails: boolean | null;
     readonly inputs: Run<Expression>;
-    constructor(item: RoutineName, inputs: Run<Expression>, fails: boolean) {
+    constructor(item: RoutineName, inputs: Run<Expression>, fails: boolean | null) {
         design();
     }
 }

@@ -272,6 +272,18 @@ export class BodyRows {
         );
     }
 
+    joinedFailures(): boolean {
+        const joined: borrow<PairIndex | null> = this.joined;
+        if (joined !== null) {
+            for (let i: uint32 = 0; i < joined.count(); i += 1) {
+                if (joined.rightAt(i) === 1) {
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
     joinedCall(id: OperationId): boolean {
         const joined: borrow<PairIndex | null> = this.joined;
         if (joined === null) {

@@ -27,6 +27,11 @@ export class Written {
         design();
     }
 
+    /** [lld] Use closed storage types and the written routes. Reuse the original body when complete. */
+    implementation(selected: Selection, group: uint32): borrow<SelectedBody, this | selected> {
+        design();
+    }
+
     body(selected: Selection, group: uint32): borrow<SelectedBody, this | selected> {
         design();
     }

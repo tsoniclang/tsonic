@@ -120,9 +120,9 @@ export class Invoke implements ImplicitlyCopyable {
     actuals: Run<Type> | null;
     ownerActuals: Run<Type> | null;
     readonly item: RoutineName;
-    readonly fails: boolean;
+    readonly fails: boolean | null;
     readonly inputs: Run<Expression>;
-    constructor(item: RoutineName, inputs: Run<Expression>, fails: boolean) {
+    constructor(item: RoutineName, inputs: Run<Expression>, fails: boolean | null) {
         this.actuals = null;
         this.ownerActuals = null;
         this.unit = false;

@@ -2,6 +2,7 @@ import type { BindingRef } from "@core/bodies/structure";
 /** [lld]
  * Whole loans for a closed local union depend on the supplied places even inside a shared routine.
  * Owns: The body read for one admitted host body.
+ * Read the storage witness of the published group for a host implementation. Leave all other domains and all nonrepresentative checks on the original selection.
  * Excludes: Program body tables, substitution and verification pools.
  */
 
@@ -12,10 +13,9 @@ import { type owned } from "@platform/core";
 import { design } from "../../../design.js";
 import type { borrow, uint32 } from "@platform/core";
 import type { Domain, SelectedBody } from "@program/targets/control/bodies";
-import type { Selection } from "@program/targets/publication/select";
 
 /** [lld] Return selection.body(number, domain). Rust admission has already rejected any device demand. Borrow only within this selection. */
-export function selectedBody(selection: Selection, number: uint32, domain: Domain): borrow<SelectedBody, selection> {
+export function selectedBody(layout: Layout, number: uint32, domain: Domain): borrow<SelectedBody, layout> {
     design();
 }
 

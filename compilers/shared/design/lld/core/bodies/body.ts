@@ -129,7 +129,11 @@ export class BodyRows {
         design();
     }
 
-    /** [lld] Fail on an unsealed build. A proof-only Body cannot be constructed. */
+    /** [lld] Does publishing this proof add any failure path beyond the selected witness? */
+    joinedFailures(): boolean {
+        design();
+    }
+
     /** [lld] A static requirement can fail at this exact invocation in another member.
      * Domain zero of the joined table holds declared end duties, domain one holds additional failing calls. */
     joinedCall(id: OperationId): boolean {
@@ -142,6 +146,7 @@ export class BodyRows {
         design();
     }
 
+    /** [lld] Fail on an unsealed build. A proof-only Body cannot be constructed. */
     structure(): borrow<Structure, this> {
         design();
     }
@@ -188,6 +193,7 @@ export class Body {
     }
 
     /** [lld] Borrow the private correspondence retained by these exact rows. */
+    /** [lld] Fail on an unsealed build. A proof-only Body cannot be constructed. */
     structure(): borrow<Structure, this> {
         design();
     }

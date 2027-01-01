@@ -536,10 +536,10 @@ export function trait(out: mut<Writer>, tree: Tree, row: Trait): void {
         return;
     }
     out.line();
-    interfaceEnd(out, row, end);
+    interfaceEnd(out, tree, row, end);
 }
 
-function interfaceEnd(out: mut<Writer>, row: Trait, end: TraitEnd): void {
+function interfaceEnd(out: mut<Writer>, tree: Tree, row: Trait, end: TraitEnd): void {
     const type = row.concrete;
     const executor = end.executor;
     out.text("fn end(self: Box<Self>");

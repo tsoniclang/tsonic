@@ -238,7 +238,7 @@ function variable(out: mut<Writer>, tree: Tree, row: Variable): void {
 // successor, and warns about the match that says so.
 function absurd(out: mut<Writer>, tree: Tree, row: Absurd): void {
     const value = tree.expressionAt(row.value);
-    const direct = (is<Builtin>(value) && !value.propagate) || (is<Invoke>(value) && !value.fails);
+    const direct = (is<Builtin>(value) && !value.propagate) || (is<Invoke>(value) && value.fails === null);
     if (direct) {
         out.text("{");
         out.depth += 1;
@@ -669,9 +669,11 @@ function invocation(out: mut<Writer>, tree: Tree, row: Builtin | Invoke | Foreig
     if (is<Foreign>(row)) {
         acknowledgedCall(out, tree, row);
         out.text(")");
-    } else if (propagate && (is<Builtin>(row) ? row.propagate : row.fails)) {
+    } else if (is<Invoke>(row)) {
+        callResult(out, row.fails, propagate);
+    } else if (propagate && row.propagate) {
         out.text("?");
-    } else if (is<Builtin>(row) && row.convertFailure) {
+    } else if (row.convertFailure) {
         out.text(".map_err(");
         out.path("tsonic_runtime::Failure");
         out.text("::from)");

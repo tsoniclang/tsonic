@@ -639,6 +639,50 @@ test("a family propagates a witness failure only where the verified route permit
     );
 });
 
+test("a shared query keeps both failing positions, their cleanup and the total caller", () => {
+    const { project, diagnostic } = emit(`
+        interface Query { first(n:int32):int32; second(n:int32):int32; }
+        class Left implements Query {
+            first(n:int32):int32 { if(n<0) throw new Error("first"); return n; }
+            second(n:int32):int32 { return n; }
+        }
+        class Right implements Query {
+            first(n:int32):int32 { return n; }
+            second(n:int32):int32 { if(n<0) throw new Error("second"); return n; }
+        }
+        class Plain implements Query {
+            first(n:int32):int32 { return n; }
+            second(n:int32):int32 { return n; }
+        }
+        function ask<Q extends Query>(q:Q, n:int32):int32 { return q.first(n); }
+        function handle<Q extends Query>(q:Q, n:int32, log:mut<int32[]>):int32 {
+            let value:int32=0;
+            try { value=q.first(n); } catch (error) { value=10; } finally { log.push(1); }
+            try { value+=q.second(n); } catch (error) { value+=20; } finally { log.push(2); }
+            return value;
+        }
+        export function total(n:int32):int32 { return ask(new Plain(),n); }
+        export function checked(n:int32):int32 { return ask(new Left(),n); }
+        export function run(n:int32):int32 {
+            let log:int32[]=[];
+            const a=handle(new Left(),n,log);
+            const b=handle(new Right(),n,log);
+            return a+b+log[0]*1000+log[1]*100+log[2]*10+log[3];
+        }
+    `);
+    assert.equal(diagnostic, null, JSON.stringify(diagnostic));
+    const body = project.files.find(file => file.path === "app/main.rs").text;
+    assert.equal(body.match(/fn handle\w*[(<]/g)?.length, 1);
+    assert.equal(body.match(/fn ask\w*[(<]/g)?.length, 1);
+    const total = body.match(/fn total\([^]*?\n\}/)?.[0];
+    assert.ok(total);
+    assert.doesNotMatch(total, /\?|Err\(|Result<|match /);
+    runClient(
+        project,
+        "fn main(){assert_eq!(library::total(-1),-1);assert!(library::checked(-1).is_err());assert_eq!(library::run(-1).unwrap(),1240);assert_eq!(library::run(2).unwrap(),1220);}",
+    );
+});
+
 test("a complete tagged result shares the borrowed generic reader with a nominal result", () => {
     const { project, diagnostic } = emit(`
         class Count {

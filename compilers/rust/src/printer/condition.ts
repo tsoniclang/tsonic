@@ -113,7 +113,7 @@ function localFallback(tree: Tree, id: Id<Expression>): boolean {
         const value = row.value;
         return value === null || localFallback(tree, value);
     }
-    if (is<Invoke>(row) && !row.fails) {
+    if (is<Invoke>(row) && row.fails === null) {
         for (let i: uint32 = 0; i < row.inputs.count; i += 1) {
             if (!localFallback(tree, tree.expressions.item(row.inputs, i))) {
                 return false;
