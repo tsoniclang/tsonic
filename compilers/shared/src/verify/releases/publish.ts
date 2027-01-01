@@ -298,14 +298,14 @@ export class Publication {
             const plain = this.records.subjects.lenient(subject).same(dutyPlain);
             const place = this.place(subject);
             const guard: ByFlag | Always = row.flagged ? new ByFlag(this.changes.flag(subject)) : always;
-            release = new Release(place, type, guard, plain, row.construction);
+            release = new Release(place, guard, plain, row.construction);
             const root = this.records.subjects.root(subject);
             fails = this.records.subjects.slot(root).same(subject)
                 ? this.fallible.slot(root)
                 : this.fallible.type(type);
         } else {
             const type = this.records.body.place(row.place).type;
-            release = new Release(row.place, type, always, row.plain, false);
+            release = new Release(row.place, always, row.plain, false);
             fails = this.fallible.type(type);
         }
         return this.release(section, release, tail, fails);
@@ -526,7 +526,7 @@ export class Publication {
         }
         const place = this.place(subject);
         const slot = this.records.body.slot(value);
-        const release = new Release(place, slot.type, is<Yield>(op) ? ifReady : always, duty.same(dutyPlain), false);
+        const release = new Release(place, is<Yield>(op) ? ifReady : always, duty.same(dutyPlain), false);
         const section = this.section(t, slot.scope, 0, rest);
         const fails = this.fallible.slot(value);
         return this.release(section, release, new Tail(rest.head, section.outside.head), fails);

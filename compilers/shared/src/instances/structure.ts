@@ -40,7 +40,7 @@ function locals(ids: Occurrences, rows: BodyRows): List<Local> {
         }
         seen.replace(slot.position, 1);
         const declaration = old.declaration === null ? null : ids.statement(old.declaration);
-        appendRow(result, new Local(local, declaration, old.name, ids.scope(old.scope), slot));
+        appendRow(result, new Local(local, declaration, ids.scope(old.scope), slot));
     }
     if (rowCount(result) < rows.slots.count()) {
         let parents = zeros(rows.scopes.count());
@@ -58,7 +58,7 @@ function locals(ids: Occurrences, rows: BodyRows): List<Local> {
             }
             appendRow(
                 result,
-                new Local(new BindingRef(rows.owner, i), null, null, new ScopeRef(rows.owner, parent - 1), slot),
+                new Local(new BindingRef(rows.owner, i), null, new ScopeRef(rows.owner, parent - 1), slot),
             );
         }
     }

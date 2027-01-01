@@ -30,7 +30,7 @@ import type { Capture } from "../operations/build.js";
 import { type LoopMark, rootScope, type ScopeId, type ScopeMark } from "../storage/marks.js";
 import type { OperationId, OperationRow } from "../operations/operation.js";
 import type { NamedElement } from "../operations/parts.js";
-import type { MemberField, Place, Step, Taken } from "../storage/place.js";
+import { type MemberField, type Place, type Step, type Taken, stepType } from "../storage/place.js";
 import { Pool } from "../storage/pool.js";
 import { Run, type BodyPool } from "../storage/run.js";
 import type { InstanceKey, RequirementKey } from "../storage/key.js";
@@ -89,29 +89,60 @@ class Recording {
     }
 }
 
+export class Branch implements ImplicitlyCopyable {
+    readonly source: uint32;
+    readonly destination: uint32;
+    readonly yes: boolean;
+
+    constructor(source: uint32, destination: uint32, yes: boolean) {
+        this.source = source;
+        this.destination = destination;
+        this.yes = yes;
+    }
+}
+
 export class TemplateTypes {
+    readonly choices: List<Branch>;
     calls: List<InstanceKey | RequirementKey | null>;
-    readonly steps: uint32;
+    readonly steps: IdList<TypeRow>;
     readonly owner: BodyStamp;
     readonly slots: IdList<TypeRow>;
     readonly expressions: IdList<TypeRow>;
     readonly result: TypeId | null;
 
-    constructor(source: Body) {
-        this.steps = source.rows.steps.count();
-        this.owner = source.rows.owner;
-        this.calls = createList<InstanceKey | RequirementKey | null>();
+    constructor(source: Body, choices: List<Branch>) {
+        let branches = createList<Branch>();
+        for (let i: uint32 = 0; i < rowCount(choices); i += 1) {
+            appendRow(branches, rowAt(choices, i));
+        }
+        this.choices = move(branches);
+        const open: borrow<TemplateTypes | null> = source.rows.template;
+        let steps = new IdList<TypeRow>();
+        for (let i: uint32 = 0; i < source.rows.steps.count(); i += 1) {
+            steps.append(
+                open === null || i >= open.steps.count() ? stepType(source.step(new Id<Step>(i))) : open.steps.at(i),
+            );
+        }
+        this.steps = move(steps);
+        this.owner = open === null ? source.rows.owner : open.owner;
+        let calls = createList<InstanceKey | RequirementKey | null>();
+        if (open !== null) {
+            for (let i: uint32 = 0; i < rowCount(open.calls); i += 1) {
+                appendRow<InstanceKey | RequirementKey | null>(calls, rowAt(open.calls, i));
+            }
+        }
+        this.calls = move(calls);
         const result = source.result;
-        this.result = result === null ? null : result.type;
+        this.result = open === null ? (result === null ? null : result.type) : open.result;
         let slots = new IdList<TypeRow>();
         for (let i: uint32 = 0; i < source.rows.slots.count(); i += 1) {
-            slots.append(source.rows.slots.at(new Id<Slot>(i)).type);
+            slots.append(open === null ? source.rows.slots.at(new Id<Slot>(i)).type : open.slots.at(i));
         }
         this.slots = move(slots);
         const tree = source.structure();
         let expressions = new IdList<TypeRow>();
         for (let i: uint32 = 0; i < rowCount(tree.expressions); i += 1) {
-            expressions.append(rowAt(tree.expressions, i).type);
+            expressions.append(open === null ? rowAt(tree.expressions, i).type : open.expressions.at(i));
         }
         this.expressions = move(expressions);
     }
@@ -120,6 +151,7 @@ export class TemplateTypes {
 // The proof operations and their links have a single append path. Sealing
 // replaces the construction indices with the typed tree in the same owner.
 export class BodyRows {
+    joined: PairIndex | null;
     template: TemplateTypes | null;
     readonly owner: BodyStamp;
     // While building there is exactly one movable recording. Sealing consumes
@@ -140,6 +172,7 @@ export class BodyRows {
 
     constructor(owner: BodyStamp) {
         this.owner = owner;
+        this.joined = null;
         this.template = null;
         let recording = createList<Recording>();
         appendRow(recording, new Recording());
@@ -237,6 +270,15 @@ export class BodyRows {
             new StructureRows(move(statements), move(expressions), move(bindings), move(scopes)),
             move(links),
         );
+    }
+
+    joinedEnd(slot: SlotId): uint32 {
+        const open: borrow<TemplateTypes | null> = this.template;
+        const ends: borrow<PairIndex | null> = this.joined;
+        if (ends === null || open === null || slot.position >= open.slots.count()) {
+            return 0;
+        }
+        return ends.lookup(open.slots.at(slot.position).position, 0) ?? 0;
     }
 
     structure(): borrow<Structure, this> {

@@ -336,7 +336,6 @@ export class FailurePaths {
 export class Facts {
     readonly effect: Effect;
     paths: FailurePaths | null;
-    readonly fails: boolean;
     pool: Pool<VerifiedPool>;
     ends: FunctionEnds;
     cuts: Arena<FieldCut>;
@@ -383,7 +382,6 @@ export class Facts {
     constructor(effect: Effect) {
         this.effect = effect;
         this.paths = null;
-        this.fails = !effect.same(neverFails);
         this.pool = new Pool<VerifiedPool>();
         this.ends = new FunctionEnds();
         this.cuts = new Arena<FieldCut>();
@@ -431,17 +429,10 @@ export class Facts {
 export class Verified {
     readonly body: Body;
     readonly facts: Facts;
-    private readonly conditions: Run<Flag, VerifiedPool>;
 
     constructor(body: owned<Body>, facts: owned<Facts>) {
         this.body = move(body);
-        let rows = move(facts);
-        let ids = new IdList<Flag>();
-        for (let i: uint32 = 0; i < rows.flags.count(); i += 1) {
-            ids.append(new Id<Flag>(i));
-        }
-        this.conditions = rows.pool.run(ids);
-        this.facts = move(rows);
+        this.facts = move(facts);
     }
 
     at<T>(run: Run<T, VerifiedPool>, position: uint32): Id<T> {
@@ -580,9 +571,6 @@ export class Verified {
 
     effect(): Effect {
         return this.facts.effect;
-    }
-    flags(): Run<Flag, VerifiedPool> {
-        return this.conditions;
     }
     reached(id: OperationId): boolean {
         return this.facts.operations.at(id).outcome.reached;

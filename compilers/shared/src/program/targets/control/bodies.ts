@@ -503,6 +503,7 @@ export class Binding {
     readonly names: Suggestion;
     readonly site: SourceSite;
     readonly declaration: StatementRef | null;
+    readonly temporary: boolean;
     readonly name: string | null;
     readonly type: TypeId;
     readonly scope: ScopeRef;
@@ -516,6 +517,7 @@ export class Binding {
         this.lendInitial = source.lendInitial;
         this.site = source.site;
         this.declaration = source.declaration;
+        this.temporary = source.temporary;
         this.supplier = source.supplier;
         const name = source.name;
         this.name = is<string>(name) ? name : null;

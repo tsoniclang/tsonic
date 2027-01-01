@@ -710,6 +710,7 @@ export class Binding {
     readonly site: SourceSite;
     /** [lld] Declaring child when one exists. */
     readonly declaration: StatementRef | null;
+    readonly temporary: boolean;
     /** [lld] Written name if present. */
     readonly name: string | null;
     /** [lld] Closed storage type. */

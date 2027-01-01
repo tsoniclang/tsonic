@@ -12,7 +12,7 @@ import type { Selection } from "@program/targets/publication/select";
 import type { Program } from "@program/rows/program";
 import type { ModuleId, ModuleKey } from "@source/project";
 import { type borrow, Error, is, type uint32 } from "@platform/core";
-import { scalarAt, sliceUnits, unitLength } from "@platform/strings";
+import { scalarAt, sliceUnits, startsAt, unitLength } from "@platform/strings";
 import { unitWidth } from "@platform/text";
 import { concat } from "../platform/format.js";
 
@@ -93,10 +93,10 @@ export class OutputModule {
     }
 
     library(specifier: string): string {
-        if ((sliceUnits(specifier, 0, 2) ?? "") === "./") {
+        if (startsAt(specifier, 0, "./")) {
             return concat(this.prefix(0), sliceUnits(specifier, 2, unitLength(specifier)) ?? "");
         }
-        return (sliceUnits(specifier, 0, 3) ?? "") === "../" ? concat(this.prefix(0), specifier) : specifier;
+        return startsAt(specifier, 0, "../") ? concat(this.prefix(0), specifier) : specifier;
     }
 }
 

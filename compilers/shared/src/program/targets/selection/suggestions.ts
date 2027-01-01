@@ -433,6 +433,12 @@ export function fieldNames(program: Program, owner: TypeId, position: uint32, su
 
 // Only move towards the root of a place. Do not descend into a call or a
 // computed selector to find its owner's spelling.
+function bindingName(code: Verified, ref: BindingRef): string | null {
+    const local = rowAt(code.body.structure().bindings, ref.position);
+    const name = code.body.slot(local.slot).name;
+    return name === null ? null : name.text;
+}
+
 function placeName(program: Program, code: Verified, ref: ExpressionRef): string | null {
     const tree = code.body.structure();
     let current = ref;
@@ -440,7 +446,7 @@ function placeName(program: Program, code: Verified, ref: ExpressionRef): string
         const row = rowAt(tree.expressions, current.position);
         if (is<Read>(row.kind)) {
             const root = row.kind.root;
-            return is<BindingRef>(root) ? rowAt(tree.bindings, root.position).name : program.constant(root).name;
+            return is<BindingRef>(root) ? bindingName(code, root) : program.constant(root).name;
         }
         if (is<Cast<Child>>(row.kind)) {
             current = row.kind.value.expression;
@@ -502,7 +508,7 @@ function destination(program: Program, code: Verified, points: PointUses, id: Ex
         if (is<StatementRef>(parent)) {
             const statement = rowAt(tree.statements, parent.position);
             if (is<Declare<Child>>(statement.kind)) {
-                return rowAt(tree.bindings, statement.kind.binding.position).name;
+                return bindingName(code, statement.kind.binding);
             }
             if (is<Store<Child>>(statement.kind) && statement.kind.value.expression.position === current.position) {
                 return placeName(program, code, statement.kind.place.expression);
@@ -611,7 +617,7 @@ function reading(program: Program, code: Verified, points: PointUses, id: Expres
     const tree = code.body.structure();
     const root = op.root;
     const local = is<BindingRef>(root);
-    const name = is<BindingRef>(root) ? rowAt(tree.bindings, root.position).name : program.constant(root).name;
+    const name = is<BindingRef>(root) ? bindingName(code, root) : program.constant(root).name;
     const parent = points.parent(id);
     let role: string | null = null;
     if (is<ExpressionRef>(parent)) {

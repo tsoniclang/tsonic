@@ -107,7 +107,7 @@ export class PatternBindings {
         if (this.names.lookup(input.position, 3) !== null) {
             const temporary = rows.locals.at(input);
             const scope = frame.scope();
-            const slot = frame.builder.loan(temporary.type, temporary.content, scope);
+            const slot = frame.builder.loan(temporary.type, temporary.content, scope, null);
             this.staged.insert(input.position, 0, slot.position);
         }
     }

@@ -523,13 +523,19 @@ export function run(n: int32): int32 { return new Item().next(n); }`);
     );
 });
 
-test("the byte count of a temporary slice allocates nothing", () => {
+test("position reads allocate nothing and an owned slice allocates once", () => {
     const { project, diagnostic } = emitText(`
         export function cut(text: string, other: string): uint32 {
             const a = other.find("{");
             const b = text.find("}");
             if (a !== null && b !== null) return text.slice(a, b).byteCount();
             return 0;
+        }
+        export function width(text: string, other: string): uint32 {
+            const a = other.find("{");
+            const b = text.find("}");
+            if (a === null || b === null || a.compare(b) > 0) return 0;
+            return text.offset8(b) - text.offset8(a);
         }
         export function look(text: string, other: string): boolean {
             return other.find("{") !== null && text.find("}") !== null;
@@ -550,11 +556,21 @@ fn main() {
     let start = heap::ALLOCATIONS.load(Relaxed);
     assert!(library::look(&value, &value));
     let search = heap::ALLOCATIONS.load(Relaxed) - start;
-    let count = library::cut(&value, &value).unwrap();
+    let count = library::width(&value, &value).unwrap();
     assert_eq!(heap::ALLOCATIONS.load(Relaxed) - start, 2 * search);
     assert_eq!(count, 8193);
-    assert_eq!(library::keep(&value, &value).unwrap().as_str().len(), count as usize);
-    for (text, other) in [("{}", "{x}"), ("}{", "}{")] {
+    let before_cut = heap::ALLOCATIONS.load(Relaxed);
+    assert_eq!(library::cut(&value, &value).unwrap(), count);
+    assert_eq!(heap::ALLOCATIONS.load(Relaxed) - before_cut, search + 1);
+    let before_keep = heap::ALLOCATIONS.load(Relaxed);
+    let kept = library::keep(&value, &value).unwrap();
+    assert_eq!(heap::ALLOCATIONS.load(Relaxed) - before_keep, search + 1);
+    assert_eq!(kept.as_str().len(), count as usize);
+    assert_eq!(library::width("a{λ😀}", "a{").unwrap(), 7);
+    // Positions are valid in another string at the same boundary.
+    assert_eq!(library::cut("{}", "{x}").unwrap(), 1);
+    assert_eq!(library::keep("{}", "{x}").unwrap(), "{");
+    for (text, other) in [("{}", "abc{"), ("λ}", "a{"), ("}{", "}{")] {
         let (a,b) = (String::from(text), String::from(other));
         let (x,y) = (library::cut(&a,&b).unwrap_err(), library::keep(&a,&b).unwrap_err());
         assert_eq!(x.message(), y.message());
@@ -681,7 +697,7 @@ export function run(): int32 {
 }`);
     assert.equal(diagnostic, null);
     const text = project.files.map(file => file.text).join("\n");
-    assert.match(text, /fn invoke\(k: &\s*Function_\d+\)/);
+    assert.match(text, /fn invoke\(k: &\s*Function\d+\)/);
     assert.match(text, /_held0: &mut n/);
     assert.match(text, /k\.call_ref\(\)/);
     assert.doesNotMatch(text, /fn call\(&mut self|fn closure_\d+\(environment: &mut/);

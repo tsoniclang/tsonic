@@ -721,6 +721,18 @@ function consumedInputs(
     return frame.expression(new TailValue(prefix, saved));
 }
 
+// Removing the explicit address may expose an earlier consuming trait candidate.
+function methodSyntax(tree: Tree, page: Source, receiver: Use | null, invocation: Invoke): boolean {
+    if (receiver === null || receiver.mode.owned()) {
+        return true;
+    }
+    const first = tree.expressions.item(invocation.inputs, 0);
+    if (!is<Address>(tree.expressionAt(first)) || tree.isReference(tree.methodReceiver(first))) {
+        return true;
+    }
+    return !page.layout.consumes(page.body.expression(receiver.expression).type, invocation.item.name);
+}
+
 function application(
     frame: mut<Frame>,
     page: Source,
@@ -816,7 +828,10 @@ function application(
         invocationRow.unit = page.program.types
             .kind(page.program.instance(destination).signature.result)
             .same(kindVoid);
-        if (invocationRow.item.owner !== null && !invocationRow.item.directMethod(true)) {
+        if (invocationRow.item.method) {
+            invocationRow.receiverSyntax = methodSyntax(frame.tree, page, call.receiver, invocationRow);
+        }
+        if (invocationRow.item.owner !== null && !invocationRow.receiverSyntax) {
             invocationRow.ownerActuals = ownerTypes(frame.tree, page, call.invoke, destination, args);
         }
         invocationRow.actuals = callTypes(frame.tree, page, call.invoke, destination, args);

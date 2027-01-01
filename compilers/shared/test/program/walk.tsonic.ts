@@ -120,7 +120,7 @@ export function releases(): boolean {
     const body = move(builder).finish(block, null);
     let facts = new Facts(releaseFailureOnly);
     const failure = facts.routes.add(new Route(new Raising(error), null, new CallerError(error)));
-    const step = facts.releases.add(new Release(place, type, always, false, false));
+    const step = facts.releases.add(new Release(place, always, false, false));
     const action = facts.actions.add(
         new Action(scope, new RunEnd(step), null, new Possible(failure), new Run<FlagChange, VerifiedPool>(0, 0)),
     );

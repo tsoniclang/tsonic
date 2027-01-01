@@ -24,7 +24,7 @@ import { roleImplicitCopy } from "../../../src/core/storage/origin.js";
 import { CaptureSlot, isTemporary, Slot } from "../../../src/core/storage/slot.js";
 import { type borrow, Error, is, move, type mut, type origins, type uint32 } from "../../../src/platform/core.js";
 import { appendRow, createList, type List, rowAt, rowCount } from "../../../src/platform/list.js";
-import { Homes } from "../../../src/program/targets/control/homes.js";
+import { Homes, PublishedProof } from "../../../src/program/targets/control/homes.js";
 import { Transfers } from "../../../src/program/targets/selection/transfers.js";
 import { kindBoolean, kindChar, kindUnion } from "../../../src/types/domains/domains.js";
 import type { Program } from "../../../src/program/rows/program.js";
@@ -205,7 +205,7 @@ class InputProof {
         if (!points.valid) {
             throw new Error("Invalid proof operand index");
         }
-        const homes = new Homes(program, facts, number, points, makers);
+        const homes = new Homes(program, facts, new PublishedProof(number, code), points, makers);
         this.transfers = new Transfers(program, code, homes.outline, points, homes.delayed);
         this.points = move(points);
         this.makers = move(makers);

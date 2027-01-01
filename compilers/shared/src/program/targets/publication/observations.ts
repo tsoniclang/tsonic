@@ -1,5 +1,5 @@
 import { heldReads } from "./held.js";
-import type { TemplateTypes } from "../../../core/bodies/body.js";
+import type { Body, TemplateTypes } from "../../../core/bodies/body.js";
 import { BodyNames, Suggestion } from "../selection/suggestions.js";
 import { Transfers } from "../selection/transfers.js";
 import type { StorageUses } from "../selection/storage.js";
@@ -34,16 +34,26 @@ import {
     ArmStep,
     ElementStep,
     FieldStep,
+    stepType,
     Place,
     type PlaceId,
     SharedStep,
     type Step,
 } from "../../../core/storage/place.js";
-import { InputSlot, Slot, type SlotId, SlotUse, constantSlot } from "../../../core/storage/slot.js";
-import { type borrow, Error, is, move, type mut, type origins, type uint32 } from "../../../platform/core.js";
+import { InputSlot, Slot, type SlotId, SlotUse, constantSlot, isTemporary } from "../../../core/storage/slot.js";
+import {
+    type borrow,
+    type ImplicitlyCopyable,
+    Error,
+    is,
+    move,
+    type mut,
+    type origins,
+    type uint32,
+} from "../../../platform/core.js";
 import { appendRow, createList, type List, rowAt, rowCount } from "../../../platform/list.js";
-import { DeclarationSite, Homes } from "../control/homes.js";
-import { readPassing } from "../../../types/rows/type-rows.js";
+import { DeclarationSite, Homes, PublishedProof } from "../control/homes.js";
+import { readPassing, type TypeId } from "../../../types/rows/type-rows.js";
 import { type Program, siteOf } from "../../rows/program.js";
 import type { Facts } from "../selection/facts.js";
 import type { KernelLinks } from "../selection/kernel-links.js";
@@ -67,8 +77,13 @@ import { directSubjects, modeOf } from "../control/storage.js";
 
 function component(view: Observations, id: Id<Step>): Component {
     const step = view.code.body.step(id);
+    const source: borrow<TemplateTypes | null> = view.code.body.rows.template;
+    const type =
+        view.writing && source !== null && id.position < source.steps.count()
+            ? source.steps.at(id.position)
+            : stepType(step);
     if (is<FieldStep>(step)) {
-        return new FieldPath(step.position, step.type);
+        return new FieldPath(step.position, type);
     }
     if (is<SharedStep>(step)) {
         let members = createList<Member>();
@@ -76,17 +91,17 @@ function component(view: Observations, id: Id<Step>): Component {
             const item = view.code.body.member(view.code.body.at(step.fields, i));
             appendRow(members, new Member(item.member, item.position));
         }
-        return new SharedField(step.name, step.type, move(members));
+        return new SharedField(step.name, type, move(members));
     }
     if (is<ElementStep>(step)) {
         const index = step.index;
-        return new SavedIndex(is<Id<Slot>>(index) ? view.binding(index) : index, step.type, step.bound);
+        return new SavedIndex(is<Id<Slot>>(index) ? view.binding(index) : index, type, step.bound);
     }
     if (is<ArmStep>(step)) {
         const open: borrow<TemplateTypes | null> = view.code.body.rows.template;
-        return new ArmPath(step.type, open !== null && id.position < open.steps ? id.position : null);
+        return new ArmPath(type, open !== null && id.position < open.steps.count() ? id.position : null);
     }
-    return new Deref(step.type);
+    return new Deref(type);
 }
 
 function path(view: Observations, place: Place): List<Component> {
@@ -113,10 +128,51 @@ function addLive(rows: mut<List<BindingRef>>, marks: mut<Uint32Vector>, id: Bind
     }
 }
 
+export class WrittenStamp implements ImplicitlyCopyable {
+    readonly owner: BodyStamp;
+    constructor(owner: BodyStamp) {
+        this.owner = owner;
+    }
+}
+
 export class Observations {
     readonly readSaves: Uint32Vector;
     readonly program: borrow<Program, program>;
     readonly selected: borrow<Facts, selected>;
+    readonly writing: boolean;
+
+    declaredSlot(slot: SlotId): TypeId {
+        const open: borrow<TemplateTypes | null> = this.code.body.rows.template;
+        return this.writing && open !== null && slot.position < open.slots.count()
+            ? open.slots.at(slot.position)
+            : this.code.body.slot(slot).type;
+    }
+
+    declaredPlace(id: PlaceId): TypeId {
+        const body: borrow<Body> = this.code.body;
+        const place = body.place(id);
+        const open: borrow<TemplateTypes | null> = body.rows.template;
+        if (!this.writing || open === null) {
+            return place.type;
+        }
+        if (place.steps.count !== 0) {
+            const step = body.at(place.steps, place.steps.count - 1);
+            return step.position < open.steps.count() ? open.steps.at(step.position) : place.type;
+        }
+        const root = place.root;
+        return is<Id<Slot>>(root) ? this.declaredSlot(root) : place.type;
+    }
+
+    expressionType(position: uint32, closed: TypeId): TypeId {
+        const open: borrow<TemplateTypes | null> = this.code.body.rows.template;
+        return this.writing && open !== null ? open.expressions.at(position) : closed;
+    }
+
+    resultType(closed: TypeId): TypeId {
+        const open: borrow<TemplateTypes | null> = this.code.body.rows.template;
+        return this.writing && open !== null ? (open.result ?? closed) : closed;
+    }
+
     readonly number: uint32;
     readonly selectedNumber: uint32;
     readonly domain: Domain;
@@ -130,25 +186,34 @@ export class Observations {
     readonly subjects: Uint32Vector;
     private readonly modes: List<Access>;
     readonly makers: origins<Fillers, program>;
-    constructor(program: Program, selected: Facts, selectedNumber: uint32, domain: Domain, owner: BodyStamp) {
+    constructor(
+        program: Program,
+        selected: Facts,
+        selectedNumber: uint32,
+        domain: Domain,
+        stamp: BodyStamp | WrittenStamp,
+    ) {
         const host = selected.kernels.hostInstance(selectedNumber);
         const number = is<Device>(domain)
             ? rowAt(program.kernels.devices, selected.kernels.devices.at(selectedNumber).position).body
             : host === null
               ? selectedNumber
               : rowAt(program.kernels.hosts, host).body;
-        const code = selected.bodies.code(program, number);
+        const extra = is<WrittenStamp>(stamp) ? program.rows.writtenAt.lookup(number, 0) : null;
+        const code: borrow<Verified> =
+            extra === null ? selected.bodies.code(program, number) : program.rows.written.at(new Id<Verified>(extra));
         this.program = program;
         this.selected = selected;
         this.number = number;
+        this.writing = is<WrittenStamp>(stamp);
         this.selectedNumber = selectedNumber;
         this.domain = domain;
-        this.owner = owner;
+        this.owner = is<WrittenStamp>(stamp) ? stamp.owner : stamp;
         this.code = code;
         let names = new BodyNames(program, selected.names, code);
         const makers = new Fillers(code.body);
         const points = new PointUses(code, makers);
-        let homes = new Homes(program, selected, number, points, makers);
+        let homes = new Homes(program, selected, new PublishedProof(number, code), points, makers);
         const transfers = new Transfers(program, code, homes.outline, points, homes.delayed);
         this.movedPlaces = homes.transferred(transfers);
         const tree = code.body.structure();
@@ -312,7 +377,7 @@ export class Observations {
         const scope = this.homes.scope(this.owner, home);
         const root = rowAt(tree.statements, tree.root.position).site.origin;
         let origin = name === null ? root : name.origin;
-        let written = name === null ? null : name.text;
+        const written = name === null ? null : name.text;
         let declaration: StatementRef | null = null;
         if (position < rowCount(tree.bindings)) {
             const local = rowAt(tree.bindings, position);
@@ -321,13 +386,13 @@ export class Observations {
                 declaration = new StatementRef(this.owner, declared.position);
                 origin = rowAt(tree.statements, declared.position).site.origin;
             }
-            written = local.name;
         }
         const maker = this.makers.source(slot);
         const source: Id<OperationRow> | BodyId = maker === null ? this.selected.bodies.identity(this.number) : maker;
         const value: string | Suggestion = written === null ? this.names.binding(this.points, slot, source) : written;
         let sourceSite = new DeclarationSite(siteOf(this.program, origin), declaration, value, scope, supplier);
-        sourceSite.lendInitial = declaration !== null && this.homes.lendInitial(slot);
+        sourceSite.temporary = isTemporary(home);
+        sourceSite.lendInitial = !sourceSite.temporary && declaration !== null && this.homes.lendInitial(slot);
         const open: borrow<TemplateTypes | null> = this.code.body.rows.template;
         // Verification appends the error slot and any extra place homes after substitution.
         sourceSite.declared =
@@ -371,7 +436,7 @@ export class Observations {
             const written = state.written || (row.content.owned() && storage.replaces(node));
             const mutable = row.content.mutable() || (written && (!is<SlotUse>(role) || !role.same(constantSlot)));
             const site = this.declaration(slot, i, kernels);
-            appendRow(result, new Binding(site, row.type, row.content, mutable, move(required)));
+            appendRow(result, new Binding(site, this.declaredSlot(slot), row.content, mutable, move(required)));
         }
         if (this.selected.needsExecutor(this.number) && !is<Device>(this.domain)) {
             const executor = this.selected.driver.executor;

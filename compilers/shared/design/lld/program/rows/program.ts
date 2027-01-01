@@ -5,12 +5,15 @@
  *   Repeated paths to the same instance agree. Absence and distinct answers give null.
  * After layouts settle, close native bounds once per type and capability. Read the signature
  * premises and the actual closed fields. Never derive a new permission from a representation.
+ * Refuse a duplicate class, form, record, interface or cleanup key before it creates an unindexed row.
  * Excludes: Checking a driver or broker signature
  * Expose the closed result and existing selected targets only. A writer sees neither a deferred
  * requirement nor pending evaluation through the program interface.
  */
 
 import { design } from "../../design.js";
+import type { Verified } from "../../core/bodies/verified.js";
+import type { PairIndex } from "../../base/identity/pair-index.js";
 import type { BodyStamps } from "../../core/bodies/structure.js";
 import type { Driver, EntryPoints } from "./driver.js";
 import { PackedStorage, type AddressDemand } from "./packed.js";
@@ -121,6 +124,10 @@ export class ProgramRows {
     programThread: Uint32Vector;
     modules: Table<ModuleKey, Module>;
     comments: Comments;
+    /** [lld] Extra verification only for a chosen generic form whose joined obligations
+     * are absent from the representative. Index by application in this program. */
+    written: Arena<Verified>;
+    writtenAt: PairIndex;
     instances: Table<InstanceKey, Instance>;
     closures: Table<ClosureKey, Closure>;
     deliveries: Table<DeliveryKey, Delivery>;
@@ -151,6 +158,10 @@ export class ProgramRows {
         design();
     }
     libraryRoot(id: ModuleId): boolean {
+        design();
+    }
+
+    indexed(): boolean {
         design();
     }
 

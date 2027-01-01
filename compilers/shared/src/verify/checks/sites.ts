@@ -1,3 +1,7 @@
+import { Id } from "../../base/identity/id.js";
+import type { OperationRow } from "../../core/operations/operation.js";
+import { Copy } from "../../core/operations/transfer.js";
+import { isLocal, isTemporary } from "../../core/storage/slot.js";
 import { Uint32Vector, zeros } from "../../base/identity/uint32-vector.js";
 import { type Child, type Pause, type Structure } from "../../core/bodies/links.js";
 import {
@@ -109,6 +113,9 @@ export function decision(tree: Structure, input: Child): boolean {
 // proof scopes and slots separately from checking the declaration links.
 export function storage(code: Verified): boolean {
     const tree = code.body.structure();
+    if (code.body.rows.owner.serial !== tree.owner.serial) {
+        return false;
+    }
     const count = rowCount(tree.scopes);
     if (count === 0 || count !== code.body.scopeCount() || rowCount(tree.bindings) > code.body.slotCount()) {
         return false;
@@ -163,16 +170,132 @@ export function storage(code: Verified): boolean {
         ) {
             return false;
         }
-        slots.replace(local.slot.position, 1);
+        slots.replace(local.slot.position, i + 1);
+        const slot = code.body.slot(local.slot);
         const declaration = local.declaration;
-        if (declaration !== null && !statement(tree, declaration)) {
+        if (declaration !== null && (!statement(tree, declaration) || (!isLocal(slot) && !isTemporary(slot)))) {
             return false;
         }
         if (!rowAt(tree.scopes, local.scope.position).proof.same(code.body.slot(local.slot).scope)) {
             return false;
         }
     }
+    return introductions(code, slots);
+}
+
+// A temporary used to stage a pattern is not the binding introduced by that part.
+// Record the source of each delayed delivery before walking the declarations.
+function introductions(code: Verified, slots: Uint32Vector): boolean {
+    const tree = code.body.structure();
+    let delivered = zeros(rowCount(tree.bindings));
+    let claims = zeros(rowCount(tree.bindings));
+    for (let i: uint32 = 0; i < rowCount(tree.statements); i += 1) {
+        const kind: borrow<StatementKind<Child, Pause, Point>> = rowAt(tree.statements, i).kind;
+        if (is<PatternCheck<Child>>(kind) && kind.delivery !== null) {
+            const part = kind.delivery;
+            if (
+                !binding(tree, part.staged) ||
+                !binding(tree, part.binding) ||
+                delivered.at(part.staged.position) !== 0
+            ) {
+                return false;
+            }
+            delivered.replace(part.staged.position, part.binding.position + 1);
+        }
+    }
+    for (let i: uint32 = 0; i < rowCount(tree.statements); i += 1) {
+        const kind: borrow<StatementKind<Child, Pause, Point>> = rowAt(tree.statements, i).kind;
+        if (is<Declare<Child>>(kind)) {
+            if (!claim(tree, claims, kind.binding, i)) {
+                return false;
+            }
+        } else if (is<Destructure<Child>>(kind)) {
+            if (!claim(tree, claims, kind.count, i) || !claim(tree, claims, kind.skipped, i)) {
+                return false;
+            }
+            for (let j: uint32 = 0; j < rowCount(kind.parts); j += 1) {
+                const part = rowAt(kind.parts, j).binding;
+                if (part === null) {
+                    continue;
+                }
+                if (!binding(tree, part)) {
+                    return false;
+                }
+                const target = delivered.at(part.position);
+                const local = target === 0 ? part : new BindingRef(tree.owner, target - 1);
+                if (!claim(tree, claims, local, i)) {
+                    return false;
+                }
+                delivered.replace(part.position, 0);
+            }
+        } else if (is<Split<Child>>(kind)) {
+            if (!half(code, claims, kind.left, i) || !half(code, claims, kind.right, i)) {
+                return false;
+            }
+        } else if (is<Traversal<Child, Pause, Point>>(kind)) {
+            if (!claim(tree, claims, kind.item, i)) {
+                return false;
+            }
+        } else if (is<Protected>(kind)) {
+            if ((kind.finalizer === null) !== (kind.pending === null) || !claim(tree, claims, kind.pending, i)) {
+                return false;
+            }
+            const handler = kind.handler;
+            if (handler !== null && !claim(tree, claims, handler.error, handler.body.position)) {
+                return false;
+            }
+        }
+    }
+    // Suspension copies of lent inputs belong to the root sequence.
+    for (let i: uint32 = 0; i < code.body.operationCount(); i += 1) {
+        const id = new Id<OperationRow>(i);
+        const op = code.body.row(id).operation;
+        if (!is<Copy>(op) || op.result.position >= slots.count() || !isLocal(code.body.slot(op.result))) {
+            continue;
+        }
+        const point = tree.link(id).point;
+        if (
+            is<StatementRef>(point.node) &&
+            point.node.position === tree.root.position &&
+            is<Observe>(phase(tree, point))
+        ) {
+            const local = new BindingRef(tree.owner, slots.at(op.result.position) - 1);
+            if (!claim(tree, claims, local, tree.root.position)) {
+                return false;
+            }
+        }
+    }
+    for (let i: uint32 = 0; i < claims.count(); i += 1) {
+        const local = rowAt(tree.bindings, i);
+        if (delivered.at(i) !== 0 || (local.declaration !== null) !== (claims.at(i) !== 0)) {
+            return false;
+        }
+    }
     return true;
+}
+
+function claim(tree: Structure, claims: mut<Uint32Vector>, id: BindingRef | null, position: uint32): boolean {
+    if (id === null) {
+        return true;
+    }
+    if (!binding(tree, id) || claims.at(id.position) !== 0) {
+        return false;
+    }
+    const declaration = rowAt(tree.bindings, id.position).declaration;
+    if (declaration === null || declaration.position !== position) {
+        return false;
+    }
+    claims.replace(id.position, 1);
+    return true;
+}
+
+function half(code: Verified, claims: mut<Uint32Vector>, id: BindingRef, position: uint32): boolean {
+    const tree = code.body.structure();
+    if (!binding(tree, id)) {
+        return false;
+    }
+    const local = rowAt(tree.bindings, id.position);
+    return (local.declaration === null && isTemporary(code.body.slot(local.slot))) || claim(tree, claims, id, position);
 }
 
 // Entering, leaving and skipping a statement have different roles. An exit

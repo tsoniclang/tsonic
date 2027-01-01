@@ -1,5 +1,13 @@
 /** [lld]
  * Owns: Match closed values, signatures, origins and closure captures to their rows before publication
+ * Use core/bodies/inputs.resultOf for producer slots as verification does. Match each closed result to the
+ * occurrence that produced it. Check binding reads, intrinsic results, constructors, calls, conversions,
+ * arm installations and suspension results in the existing occurrence walk. Preserve proven narrowing.
+ * Require a single canonical class, record, interface and cleanup row for each indexed type.
+ * Check the converting operation at a cast. Moving its operand at that same point is not the cast result.
+ * Require a checked view of the same root for a narrowed read. Its type must match the Test or Borrow
+ * view or the result slot of its Copy or Move. Check membership in the stored union independently.
+ * A short circuit with no arm installations can be a statement of type void. Its value form is boolean.
  * Excludes: Choosing a callable or inferring a type
  */
 

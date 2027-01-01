@@ -105,7 +105,9 @@ export class Subjects {
         for (let position: uint32 = 0; position < body.rows.slots.count(); position += 1) {
             const id = new Id<Slot>(position);
             const slot: Slot = body.rows.slots.at(id);
-            rows.add(new SlotSubject(id, slot.type, slotDuty(slot, evidence, judges)));
+            const ordinary = slotDuty(slot, evidence, judges);
+            const joined = slot.content.owned() && body.rows.joinedEnd(id) !== 0 && !ordinary.same(dutyFinish);
+            rows.add(new SlotSubject(id, slot.type, joined ? dutyRelease : ordinary));
         }
         this.body = body;
         this.evidence = evidence;

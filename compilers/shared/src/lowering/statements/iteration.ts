@@ -187,7 +187,7 @@ export class Walk implements ImplicitlyCopyable {
         const site = new Origin(row.node, roleWritten);
         frame.occurrences.expression(frame.builder, site, row.type);
         const scope = frame.scope();
-        const next = frame.builder.loan(row.type, bound.lent ? readPassing : ownedPassing, scope);
+        const next = frame.builder.loan(row.type, bound.lent ? readPassing : ownedPassing, scope, null);
         frame.beginExpression();
         const delivered = called(frame, rows, cursor, bound.next, true);
         const destination = frame.builder.place(next);

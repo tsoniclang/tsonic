@@ -107,7 +107,7 @@ export function emitSelected(program: Program, options: RustOptions, output: mut
     if (!validModulePrefix(options.modulePrefix)) {
         return refused(new Refusal("RUST_LINK", "Invalid private module prefix", null));
     }
-    const origins = new Definitions(program, selection, true);
+    const origins = new Definitions(program, selection);
     let ends = new EndPlan(program, selection);
     const families = new Families(program, ends, origins, structs.types, structs.exposed);
     let modules = new OutputModules(program, output, families, rootNames(aliases, structs, links), options);
@@ -124,6 +124,7 @@ export function emitSelected(program: Program, options: RustOptions, output: mut
     let drafts = createList<Draft>();
     let manifest = new RustManifest(program.main !== null, createList<string>(), createList<RustExport>());
     let root = new Tree();
+    root.preserveSpelling = !layout.styleNames;
     const missingDriver = driverCalls(root, new Forms(program, layout));
     if (missingDriver !== null) {
         return refused(missingDriver);
@@ -168,7 +169,7 @@ export function emitSelected(program: Program, options: RustOptions, output: mut
         const file = rowAt(modules.files, i);
         appendRow(files, definitions(popRow(drafts), types, file.declarations, references, file.children));
     }
-    if (types.items.count() !== 0) {
+    if (types.items.count() !== 0 || types.queues.groups.count() !== 0) {
         addTypes(root, types, manifest, files, references);
     }
     const start = program.main === null ? "lib.rs" : "main.rs";

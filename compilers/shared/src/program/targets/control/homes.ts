@@ -100,6 +100,7 @@ export class DeclarationSite implements ImplicitlyCopyable {
     lendInitial: boolean;
     readonly site: SourceSite;
     readonly declaration: StatementRef | null;
+    temporary: boolean;
     readonly name: string | Suggestion;
     readonly scope: ScopeRef;
     readonly supplier: DeviceSupplier | null;
@@ -116,6 +117,7 @@ export class DeclarationSite implements ImplicitlyCopyable {
         this.supplier = supplier;
         this.site = site;
         this.declaration = declaration;
+        this.temporary = false;
         this.name = name;
         this.scope = scope;
     }
@@ -238,7 +240,7 @@ function supplies(code: Verified, counts: Uint32Vector, states: List<SlotState>,
     for (let i: uint32 = 0; i < rowCount(tree.bindings); i += 1) {
         const local = rowAt(tree.bindings, i);
         const slot = code.body.slot(local.slot);
-        if (local.declaration !== null || is<InputSlot | CaptureSlot>(slot.role)) {
+        if (!isTemporary(slot) && (local.declaration !== null || is<InputSlot | CaptureSlot>(slot.role))) {
             marks.replace(local.slot.position, supplied);
         }
     }
@@ -261,10 +263,10 @@ function supplies(code: Verified, counts: Uint32Vector, states: List<SlotState>,
                 }
                 const part = rowAt(tree.bindings, destination.position);
                 const slot = part.slot.position;
-                // Unpack reserves a checked slot for each field, even for
-                // holes. A staging read or individual end still needs it.
+                const name = code.body.slot(part.slot).name;
+                // Even a hole in an unpack can need storage for a staging read or an individual end.
                 if (
-                    part.name !== null ||
+                    (name !== null && name.text !== null) ||
                     marks.at(slot) !== 0 ||
                     counts.at(slot) !== 0 ||
                     rowAt(states, slot).demands !== 0
@@ -448,8 +450,9 @@ export function immediateInput(
     return program.input(formal).content.read() ? formal : null;
 }
 
-function observation(program: Program, selected: Facts, number: uint32, makers: Fillers, use: Use): boolean {
-    const code = selected.bodies.code(program, number);
+function observation(program: Program, selected: Facts, proof: PublishedProof, makers: Fillers, use: Use): boolean {
+    const number = proof.number;
+    const code: borrow<Verified> = proof.code;
     const site = use.site;
     if (!is<Id<OperationRow>>(site)) {
         return false;
@@ -502,12 +505,19 @@ function detached(program: Program, code: Verified, source: SlotId, input: SlotI
     return value.content.owned() && scalar(program, value) && !scalar(program, code.body.slot(input));
 }
 
-function observesValue(program: Program, selected: Facts, number: uint32, initial: Initializers, use: Use): boolean {
+function observesValue(
+    program: Program,
+    selected: Facts,
+    proof: PublishedProof,
+    initial: Initializers,
+    use: Use,
+): boolean {
     const site = use.site;
     if (!is<Id<OperationRow>>(site) || !use.action.same(useTake) || use.until.count !== 0) {
         return false;
     }
-    const code = selected.bodies.code(program, number);
+    const number = proof.number;
+    const code: borrow<Verified> = proof.code;
     const op = code.body.row(site).operation;
     if (is<Write>(op)) {
         // The new constant can keep its own copy. If it also borrows,
@@ -536,8 +546,9 @@ class StorageFacts {
     states: List<SlotState>;
     readonly counts: Uint32Vector;
 
-    constructor(program: Program, selected: Facts, number: uint32, points: PointUses, makers: Fillers) {
-        const code = selected.bodies.code(program, number);
+    constructor(program: Program, selected: Facts, proof: PublishedProof, points: PointUses, makers: Fillers) {
+        const number = proof.number;
+        const code: borrow<Verified> = proof.code;
         let counts = zeros(code.body.slotCount());
         const initial = new Initializers(code, points, makers);
         let states = createList<SlotState>();
@@ -606,13 +617,13 @@ class StorageFacts {
                     }
                     if (
                         state.initialLoan !== null &&
-                        !observesValue(program, selected, number, initial, use) &&
+                        !observesValue(program, selected, proof, initial, use) &&
                         !(source !== null && detached(program, code, source, slot)) &&
-                        !observation(program, selected, number, makers, use)
+                        !observation(program, selected, proof, makers, use)
                     ) {
                         state.initialLoan = null;
                     }
-                    if (state.readOnlyInput && !observation(program, selected, number, makers, use)) {
+                    if (state.readOnlyInput && !observation(program, selected, proof, makers, use)) {
                         // A transfer of an independent scalar field value does
                         // not transfer its containing input or any loan of it.
                         state.readOnlyInput = source !== null && detached(program, code, source, slot);
@@ -756,7 +767,7 @@ function initialLoans(code: Verified, states: List<SlotState>): DeclarationLoans
     let lent: DeclarationLoans | null = null;
     for (let i: uint32 = 0; i < rowCount(tree.bindings); i += 1) {
         const row = rowAt(tree.bindings, i);
-        if (row.declaration === null) {
+        if (row.declaration === null || isTemporary(code.body.slot(row.slot))) {
             continue;
         }
         const local = rowAt(states, row.slot.position);
@@ -786,6 +797,16 @@ function initialLoans(code: Verified, states: List<SlotState>): DeclarationLoans
 
 // Bind the checked slots once. Some homes belong to the verifier and
 // have no source declaration. Keep these after the source bindings.
+export class PublishedProof {
+    readonly number: uint32;
+    readonly code: borrow<Verified, code>;
+
+    constructor(number: uint32, code: Verified) {
+        this.number = number;
+        this.code = code;
+    }
+}
+
 export class Homes {
     readonly delayed: DelayedReads;
     readonly slots: Uint32Vector;
@@ -798,8 +819,8 @@ export class Homes {
     private readonly writes: Uint32Vector;
     private readonly positions: Uint32Vector;
 
-    constructor(program: Program, selected: Facts, number: uint32, points: PointUses, makers: Fillers) {
-        const code = selected.bodies.code(program, number);
+    constructor(program: Program, selected: Facts, proof: PublishedProof, points: PointUses, makers: Fillers) {
+        const code: borrow<Verified> = proof.code;
         const tree = code.body.structure();
         const count = code.body.slotCount();
         let slots = new Uint32Vector(count);
@@ -824,7 +845,7 @@ export class Homes {
                 positions.replace(i, slots.count());
             }
         }
-        let storage = new StorageFacts(program, selected, number, points, makers);
+        let storage = new StorageFacts(program, selected, proof, points, makers);
         let counters = zeros(count);
         if (code.frameRowCount() !== 0) {
             for (let i: uint32 = 0; i < rowCount(storage.states); i += 1) {

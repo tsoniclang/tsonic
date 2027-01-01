@@ -23,7 +23,7 @@ export function show(frame: mut<Frame>, row: TypedExpression, from: TypeId, obje
         throw new Error("Cannot change an object through a new interface value");
     }
     const scope = frame.scope();
-    const result = access.owned() ? frame.temporary(row.type) : frame.builder.loan(row.type, access, scope);
+    const result = access.owned() ? frame.temporary(row.type) : frame.builder.loan(row.type, access, scope, null);
     const delivery = frame.targets.delivery(from, row.type);
     const at = frame.builder.point(new ConvertPhase());
     frame.emitAt(new Origin(row.node, roleWritten), new InterfaceBuild(result, delivery, object, access), at);

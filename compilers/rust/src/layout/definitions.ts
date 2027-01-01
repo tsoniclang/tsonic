@@ -282,11 +282,13 @@ function convention(
         }
         const input = formal(body, i);
         const receiver = body.signature.receiver;
+        // A return home has no declaration. A temporary can have a hidden one.
+        const internal = row.declaration === null || row.temporary;
         // The save of a borrowed formal is internal to its open expression.
         // It does not impose a second, closed return convention.
         if (
             row.mode.read() &&
-            row.declaration === null &&
+            internal &&
             !input &&
             (receiver === null || receiver.position !== i) &&
             result.mode.read() &&
@@ -302,7 +304,7 @@ function convention(
             // A supplied str slice need not have a String owner to lend as &T.
             return id.position;
         }
-        const uniform = row.mode.read() && (input || row.declaration === null);
+        const uniform = row.mode.read() && (input || internal);
         if (
             uniform &&
             (body.canSuspend ||

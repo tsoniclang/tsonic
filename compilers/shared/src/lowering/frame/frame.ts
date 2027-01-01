@@ -337,7 +337,7 @@ export class Frame {
         const scope = this.naming ?? inner;
         const slot =
             local.name === null
-                ? this.builder.loan(local.type, local.content, inner)
+                ? this.builder.loan(local.type, local.content, inner, this.occurrences.enclosing())
                 : this.builder.local(
                       local.type,
                       local.content,

@@ -9,6 +9,8 @@
  * Apply the original field declaration at the struct once the closed storage and lifetime are known.
  * Select missing parameter positions in declaration order and pair them with the same field name used by each constructor.
  * For a native recursive descent attach the concrete child field and its container kind to Drop. Otherwise retain the consuming steps.
+ * Select each field and getter spelling and the local Unicode exception before printing.
+ * Ask Layout.consumes before writing a hook on an owned receiver by dot. A competing consuming method requires the qualified call with its original borrow.
  * Excludes: Reading verification instructions or deciding program behavior.
  */
 

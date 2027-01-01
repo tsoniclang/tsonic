@@ -6,6 +6,9 @@
  * its diagnostic and an absent body in the request order. Check independent
  * bodies against complete layouts and deliver no program after a finding.
  * Pass the project's driver source to both eager and on-demand generic proofs.
+ * Once effects are known, retain any extra proof of a written form under the joined
+ * requirements. Check it in isolation with the same verifier and solve its demands.
+ * The ordinary verification and inspection of each application are independent.
  * Excludes: Choosing the group
  */
 

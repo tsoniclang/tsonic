@@ -138,9 +138,9 @@ test("text predicates borrow their texts and count both widths", () => {
         project,
         `
         let s = String::from("λB😀");
-        assert_eq!(library::measure(&s, "B"), 10);
-        assert_eq!(library::measure(&s, ""), 10);
-        assert_eq!(library::measure(&s, "C"), 0);`,
+        assert_eq!(library::measure(&s, "B").unwrap(), 10);
+        assert_eq!(library::measure(&s, "").unwrap(), 10);
+        assert_eq!(library::measure(&s, "C").unwrap(), 0);`,
     );
 });
 

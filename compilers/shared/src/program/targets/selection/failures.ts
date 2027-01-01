@@ -6,7 +6,7 @@ import { Uint32Vector, zeros } from "../../../base/identity/uint32-vector.js";
 import { Graph } from "../../../base/order/graph.js";
 import { Slot } from "../../../core/storage/slot.js";
 import type { Body } from "../../../core/bodies/body.js";
-import { type FailurePaths, type FailureStep, type Verified } from "../../../core/bodies/verified.js";
+import { neverFails, type FailurePaths, type FailureStep, type Verified } from "../../../core/bodies/verified.js";
 import { bodyOfTarget, Call, SlotTarget, ValueTarget } from "../../../core/operations/call.js";
 import { cloneOf, machineFails, MachineTarget } from "../../../core/operations/machine.js";
 import type { OperationId, OperationRow } from "../../../core/operations/operation.js";
@@ -197,7 +197,7 @@ function bodiesOf(
         if (form.waits || form.yields) {
             continue;
         }
-        if (!code.facts.fails) {
+        if (code.facts.effect.same(neverFails)) {
             continue;
         }
         const paths: borrow<FailurePaths | null> = code.facts.paths;

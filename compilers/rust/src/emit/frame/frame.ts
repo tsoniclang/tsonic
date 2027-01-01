@@ -3,16 +3,7 @@ import { Temporary } from "../../tree/binding.js";
 import { primaryWord } from "./bindings.js";
 import { fieldRole, liveRole, fieldNames } from "@program/targets/selection/suggestions";
 import { routineStorage } from "../types/generic.js";
-import {
-    type borrow,
-    Error,
-    type ImplicitlyCopyable,
-    is,
-    move,
-    type mut,
-    type owned,
-    type uint32,
-} from "@platform/core";
+import { Error, type ImplicitlyCopyable, is, move, type mut, type owned, type uint32 } from "@platform/core";
 import {
     Assign,
     Branch,
@@ -42,7 +33,7 @@ import { concat } from "../../platform/format.js";
 import { publicIdentifier, RustNames } from "../../selection/names.js";
 import { Forms, contentType, wholeType } from "../types/typing.js";
 import type { Source } from "./source.js";
-import type { FinalizeAt, Guard, Location, Use } from "@program/targets/control/events";
+import type { FinalizeAt, Guard, Location } from "@program/targets/control/events";
 import type { ClosureId, ClosureKey } from "@core/storage/key";
 import {
     type BindingRef,
@@ -338,7 +329,7 @@ export class Frame {
         this.arms.open(0);
         for (let i: uint32 = 0; i < rowCount(body.bindings); i += 1) {
             const binding = rowAt(body.bindings, i);
-            if (binding.declaration === null) {
+            if (binding.temporary || binding.declaration === null) {
                 continue;
             }
             const scope = binding.scope.position;

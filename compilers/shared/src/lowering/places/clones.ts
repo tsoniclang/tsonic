@@ -120,7 +120,7 @@ class Construction {
         if (lent) {
             nodes.endExpression(builder, new Projection<Child>(base, selected, null), readPassing, null);
         }
-        const slot = mode.owned() ? builder.temporary(type, scope) : builder.loan(type, mode, scope);
+        const slot = mode.owned() ? builder.temporary(type, scope) : builder.loan(type, mode, scope, null);
         const action: Copy | Borrow = mode.owned() ? new Copy(slot, place) : new Borrow(slot, place, mode, type);
         const observe = builder.point(mode.owned() ? new Observe() : new Acquire());
         builder.append(block, origin, action, observe);

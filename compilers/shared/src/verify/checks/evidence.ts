@@ -189,8 +189,14 @@ export function validOldPart(code: Verified, id: OperationId, first: ActionId | 
     if (release.place.same(write.place)) {
         return true;
     }
+    if (release.place.position >= code.body.rows.places.count()) {
+        return false;
+    }
     const left = code.body.place(write.place);
     const right = code.body.place(release.place);
+    if (!left.type.same(right.type)) {
+        return false;
+    }
     const a = left.root;
     const b = right.root;
     if (!is<Id<Slot>>(a) || !is<Id<Slot>>(b) || !a.same(b) || left.steps.count !== right.steps.count) {
@@ -462,7 +468,11 @@ function ordered(checked: Verified, site: OperationId | ActionId): boolean {
         return false;
     }
     for (let i: uint32 = 0; i < uses.count; i += 1) {
-        const use = facts.uses.at(facts.pool.at(uses, i));
+        const id = facts.pool.at(uses, i);
+        if (id.position >= facts.uses.count()) {
+            return false;
+        }
+        const use = facts.uses.at(id);
         const operand = rowAt(expected, i);
         if (use.order !== i || !sameSite(use.site, site)) {
             return false;
@@ -845,20 +855,28 @@ export function validEvidence(checked: Verified): boolean {
         return false;
     }
     let loans = new SavedLoans();
+    // ordered checks both site and ordinal, so no two positions can claim the same row.
+    let claimed: uint32 = 0;
     const facts: borrow<Facts> = checked.facts;
     for (let i: uint32 = 0; i < facts.operations.count(); i += 1) {
         const id = new Id<OperationRow>(i);
         if (checked.fails(id) && checked.body.error === null) {
             return false;
         }
-        if (!ordered(checked, id) || !loans.expect(checked, id)) {
+        claimed += checked.uses(id).count;
+        if (claimed > facts.uses.count() || !ordered(checked, id) || !loans.expect(checked, id)) {
             return false;
         }
     }
     for (let i: uint32 = 0; i < facts.actions.count(); i += 1) {
-        if (!ordered(checked, new Id<Action>(i))) {
+        const id = new Id<Action>(i);
+        claimed += checked.uses(id).count;
+        if (claimed > facts.uses.count() || !ordered(checked, id)) {
             return false;
         }
+    }
+    if (claimed !== facts.uses.count()) {
+        return false;
     }
     for (let i: uint32 = 0; i < facts.starts.count(); i += 1) {
         const id = new Id<Start>(i);

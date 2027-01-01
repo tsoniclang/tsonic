@@ -1,3 +1,4 @@
+import { runClient } from "../support/build.mjs";
 import { emitText } from "./source.mjs";
 import { readFileSync } from "node:fs";
 import assert from "node:assert/strict";
@@ -67,7 +68,8 @@ test("templates count and format parts without treating source braces as syntax"
     assert.equal(diagnostic, null);
     const code = project.files.map(row => row.text).join("\n");
     assert.match(code, /format_args!/);
-    assert.match(code, /literal\("\{count\} "\)/);
+    assert.match(code, /let parts = \("\{count\} ", n\);/);
+    assert.doesNotMatch(code, /String::from\("\{count\} "\)/);
 });
 
 test("list growth, bounds and element reads preserve operation order", () => {
@@ -377,7 +379,7 @@ export function add(n: int32, x: int32): int32 {
 }`);
     assert.equal(diagnostic, null);
     const code = project.files.map(row => row.text).join("\n");
-    assert.match(code, /let f = Function_\d+::Captures0\(Captures0 \{ field0: n \}\);/);
+    assert.match(code, /let f = Function\d+::Captures0\(Captures0 \{ field0: n \}\);/);
     assert.match(code, /match self \{\s*Self::Captures0\(environment\) => /);
     assert.doesNotMatch(code, /\bPlain\(/);
     assert.doesNotMatch(code, /Box::new\(|Rc::new\(|dyn /);
@@ -921,4 +923,46 @@ test("only authored declarations receive the project dead code policy", async ()
     assert.match(file.text.split("\n")[field.line - 1], /retained: i32/);
     const { runClient } = await import("../support/build.mjs");
     runClient(project, "fn main() { assert_eq!(library::read(7),7); }");
+});
+
+test("the crate covers an uncommon public record getter even with ASCII type and function names", () => {
+    const { project, diagnostic } = emit(`
+export type Row = { 𐐀: int32 };
+export type Other = { value: int32 };
+export function other(row: Other): int32 { return row.value; }
+export function read(row: Row): int32 { return row.𐐀; }`);
+    assert.equal(diagnostic, null);
+    const root = project.files.find(row => row.path === "lib.rs").text;
+    assert.match(root, /#!\[allow\(uncommon_codepoints\)\]/);
+    const types = project.files.find(row => row.path === "app/main.rs").text;
+    assert.match(types, /#\[allow\(non_snake_case\)\]\s*pub struct Row\b/);
+    assert.doesNotMatch(types, /#\[allow\(non_snake_case\)\]\s*pub struct Other\b/);
+    assert.match(types, /pub struct Other\b/);
+    assert.match(types, /pub fn new\(ts0_field0: i32/);
+    assert.match(types, /𐐀: ts0_field0/);
+    assert.match(types, /#\[allow\(non_snake_case\)\]\s*pub fn get_𐐀\(/);
+    assert.equal(
+        project.files
+            .map(row => row.text)
+            .join("\n")
+            .match(/allow\(non_snake_case\)/g)?.length,
+        2,
+    );
+    runClient(project, "fn main() { assert_eq!(library::read(&library::types::Row::new(42)), 42); }");
+    const hidden = emit(`
+export function read(n: int32): int32 { const row = { 𐐀: n }; return row.𐐀; }`).project;
+    assert.match(hidden.files.find(row => row.path === "lib.rs").text, /#!\[allow\(uncommon_codepoints\)\]/);
+    const ascii = emit("export function read(n: int32): int32 { const row = { x: n }; return row.x; }").project;
+    assert.doesNotMatch(ascii.files.find(row => row.path === "lib.rs").text, /uncommon_codepoints/);
+    assert.doesNotMatch(ascii.files.map(row => row.text).join("\n"), /allow\(non_snake_case/);
+});
+
+test("preserving authored spelling allows naming lints once at the root", () => {
+    const { project, diagnostic } = emit("export function readValue(): int32 { return 1; }", false, false, [], false);
+    assert.equal(diagnostic, null);
+    const root = project.files.find(file => file.path === "lib.rs").text;
+    assert.equal(root.match(/#!\[allow\(non_snake_case, non_camel_case_types, non_upper_case_globals\)\]/g)?.length, 1);
+    const body = project.files.find(file => file.path === "app/main.rs").text;
+    assert.match(body, /fn readValue\(/);
+    assert.doesNotMatch(body, /non_snake_case|non_camel_case_types|non_upper_case_globals/);
 });

@@ -6,13 +6,13 @@ import { Id } from "@base/identity/id";
 import type { ClosureKey } from "@core/storage/key";
 import { bodyExecutor, callerArgument } from "../../layout/driver.js";
 import { packing } from "./packing.js";
-import { sliceUnits, startsAt, unitLength } from "@platform/strings";
+import { fieldParameter, getterName } from "../../selection/names.js";
 import { internal } from "../../selection/diagnostic.js";
 import { IdList } from "@base/identity/list";
 import { type ClassLayout, Cleanup as CleanupRow } from "@core/storage/layout";
 import type { TypeId } from "@types/rows/type-rows";
 import type { Layout } from "../../layout/layout.js";
-import { Cleanup, CopyForm, Descent, NativeAlias, NativeDrop, Struct, StructForm } from "../../tree/item.js";
+import { Cleanup, CopyForm, Descent, FieldWord, NativeAlias, NativeDrop, Struct, StructForm } from "../../tree/item.js";
 import { Address, type Expression, Invoke, Receiver } from "../../tree/expression.js";
 import { Attempt, Evaluate, type Statement } from "../../tree/statement.js";
 import { type borrow, is, move, type mut, type uint32 } from "@platform/core";
@@ -189,9 +189,9 @@ function structure(
             : null;
     for (let j: uint32 = 0; j < fields.count; j += 1) {
         const word = fieldName(program, forms.fields, type, j);
-        tree.fields.add(word);
+        tree.fields.add(new FieldWord(word, fieldParameter(word, forms.styleNames, j)));
         if (access !== null) {
-            tree.getters.add(startsAt(word, 0, "r#") ? (sliceUnits(word, 2, unitLength(word)) ?? word) : word);
+            tree.getters.add(getterName(word, forms.styleNames));
         }
         const form = fieldType(tree, typesOf, type, j);
         if (form === null) {
@@ -274,7 +274,11 @@ function releaseMethod(
             callerArgument(tree, inputs, false);
         }
         const run = tree.expressions.run(inputs);
-        const call = tree.expressions.add(new Invoke(layout.routines.at(hook), run, false));
+        let invoke = new Invoke(layout.routines.at(hook), run, false);
+        if (!native && layout.consumes(type, invoke.item.name)) {
+            invoke.receiverSyntax = false;
+        }
+        const call = tree.expressions.add(move(invoke));
         body.append(
             tree.addStatement(
                 layout.selection.facts.failures.body(target) ? new Attempt(call, true, false) : new Evaluate(call),

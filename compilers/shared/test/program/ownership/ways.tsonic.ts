@@ -200,7 +200,7 @@ export function individual(program: Program, body: uint32): string | null {
             if (byPlace !== null) {
                 return byPlace;
             }
-            const byType = one(program, bodies, body, end.type);
+            const byType = one(program, bodies, body, code.body.place(end.place).type);
             if (byType !== null) {
                 return byType;
             }
@@ -309,7 +309,7 @@ export function endings(program: Program): List<End> {
                 continue;
             }
             const step = code.release(work.step);
-            if (!owners.throws(step.type)) {
+            if (!owners.throws(code.body.place(step.place).type)) {
                 continue;
             }
             const root = code.body.rows.places.at(step.place).root;

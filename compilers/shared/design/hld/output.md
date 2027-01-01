@@ -116,7 +116,7 @@ inserts a builder in a loop.
 
 | Rule | Source | JavaScript | C# | Rust | Mojo |
 |---|---|---|---|---|---|
-| 62. Emit one definition for a generic function or type. Cleanup, copying, hashing and comparison come in through type parameters or traits that the native compiler resolves. A second definition needs a genuine native difference that type parameters cannot express, and the design of the target names it. | `class Box<T>` | `class Box` | `class Box<T>` | `struct Box<T>` | `struct Box[T: Movable]:` when movability is required |
+| 62. Emit one native class per generic class. No automatic exceptions. A second class requires agreement on that particular case by Jeswin, Ada and Claude. Share methods through static requirements for cleanup, copying, hashing and comparison. Record and count every extra body by reason. | `class Box<T>` | `class Box` | `class Box<T>` | `struct Box<T>` | `struct Box[T: Movable]:` when movability is required |
 | 63. Evaluate `where`, conditional types, type functions, quotations and compile-time functions at compile time. Keep only the chosen constant or residual operation. No runtime type interpreter. | `where<isPowerOfTwo, N>` for `N = 8` | check erased | check erased | check erased | check erased |
 | 64. Preserve eager start, suspension and delivery. Use a frame if a native async function starts or resumes at a different time. | `async function read()` with work before `await` | `async function read()` with `await` | `async` method with `await` | eager prefix, then future | task with explicit continuation |
 | 65. Keep the function value, capture mode, escape, at-most-once contract and backing of returned loans. | `x => add(x, n)` | `x => add(x, n)` | delegate `x => Add(x, n)` or method group for a direct function | `\|x\| add(x, n)` with the selected call trait, `fn` only without captures | function or captured environment with `n` |
@@ -148,16 +148,40 @@ substitution at each position. In `pair<A, B>(a: A, b: B)`, both actuals can be 
 cannot tell the writer which parameter to put on `b`. Keep the open origin of a field, slot, result and
 expression alongside its closed selection. Never reinterpret a checked type or restore a discarded branch.
 
-Start with one family per declaration and retained template. A different compile-time choice, device body,
-export with a fixed signature, missing correspondence or unsupported operation keeps its own definition.
-No target has a type parameter for a type function. `Tag<Box>` and `Tag<Wrap>` are two definitions, and so are two
-applications whose field or input has the type `F<T>`.
-Compare rows in order with their original parameters. Account for copies, moves, saved arguments,
-checked indices, failure edges and releases. Separate bodies only when the difference cannot be
-expressed by a static requirement at the same cost.
-A field of type `List<T>` depends on the selected List definition. A call depends on the selected callee.
-Split dependants until stable, including recursive calls. Keep all actuals, type identities and call sites.
-Only the representative supplies text. Every use supplies its own arguments.
+One native class represents every application of a generic class. The compiler cannot grant an
+exception. To propose one, present the source, actual output and evidence that the target cannot
+express one class. Jeswin, Ada and Claude must all agree on that case before implementation.
+No exception is approved in advance. First check whether a parameter can be omitted at run time or
+whether its application can be passed as an ordinary type. Keep source identity and all static checks.
+A different end, failure, recursive queue, equality or hash never splits storage.
+A fixed entry wrapper does not split the implementation. The stored loan positions of a class have
+the same count and declaration order in every application, including loans through parameters.
+
+Start with the ordered sites of one checked template. Each selected application has its own verification
+and keeps its own closed operands, moves, conversions, loans, effects, indices, releases and continuations.
+At each decision record the difference from plain substitution against that site. A removed subtree needs
+one choice at its root. An expansion names the range of steps already selected there. A surviving step
+has an origin and missing work must have an explanation. Reject missing evidence. No comparison of two
+completed bodies can establish this correspondence.
+
+For each group, select one body under its choices and joined static requirements. Its declared
+types, homes, calls, uses and verified exits are the source for emission. Writers never repair a
+closed member by adding the work of another. A closed witness supplies a no-op at a static end
+that has no work for its argument. A branch or departure in a split reason names a site in the
+written body. A nonzero layout key is valid only for records and unions.
+
+There are five reasons for an additional method body.
+
+1. A compile-time choice selects different statements, including a collapsed union alternative.
+2. The target cannot express a type function or constant argument as a parameter.
+3. Execution domains differ, as with host and device.
+4. Verified exits require different order or handlers that no static operation at that site can express.
+5. A specific native limitation documented with a program in that target's design.
+
+Charge the first distinguishing site in declaration order once per additional group. Report storage and
+bodies separately by reason for the whole compiler. List named limits separately. Close requirements over
+fields, calls and recursive groups until stable. Propagate a split only where a caller cannot forward the
+difference statically. Keep every actual argument and runtime type identity.
 
 For a machine call, an input's callback suppliers constrain sharing when the operation projects a
 loan into its result or retains the input. Use the selected projection and stored input facts of
@@ -166,30 +190,30 @@ callback invocation or a call returning a loan cannot discard its supplier oblig
 
 An open field can contain a union. Match its alternatives by identity or unique nominal declaration,
 including the arguments of each applied arm. A closed type number orders one union only. Never assume
-that two such orders agree. If substitution collapses arms or loses their correspondence, keep the
-affected definition separate. Separate a method without separating its owner when the fields still agree.
+that two such orders agree. Record a collapsed arm at the affected site. A different selection may
+separate methods. It never grants permission to split the owning class.
 
 A call through a static interface constraint retains the open receiver, bound, member, signature and
 arguments at the call site. Its closed witnesses may be different methods. A writer can use one bound
 when each witness supplies that contract with the selected effects and calling convention. An indirect
 call, a missing signature or an unrepresentable result does not grant that permission. A type parameter
-alone says nothing about the work done on exit. Compare actual actions and their order, including
-release. A writer may use its native destructor or a static release bound when it preserves that work.
+alone says nothing about the work done on exit. Preserve the selected actions and their order. A writer may use its native destructor or a static release bound when it preserves that work.
 
 Shared computes these groups once without a target. The groups describe equivalent instances under
-substitution. Each writer decides which permissions to use. To request separate copies, give the shared
-refinement function opaque keys indexed by closed layout and routine. Unequal keys force separation.
+substitution. A writer can refine a method or a structural representation by supplying keys indexed by
+closed layout and routine. A layout key cannot separate applications of one generic class.
 Equal keys can never join distinct groups. Refinement returns a separate result for that writer and
-propagates splits through field types and calls. For example, a split in g<T> also splits f<T> calling g<T>.
+preserves dependencies through field types and calls. A call to a separate g<T> can stay in one f<T> if
+a static requirement supplies the chosen operation.
 
 For JavaScript preserve residual operations and constructor identity under erasure. C# distinguishes
 value, reference, byref-like and null forms and required constraints. Rust includes bounds, moves and
-lifetime relations. Mojo includes origins and required capabilities. A writer keeps concrete copies when
-it cannot express the operation at the required cost. No representation choice enters the program.
+lifetime relations. Mojo includes origins and required capabilities. A documented limit on a method
+can separate its bodies. No representation choice enters the program.
 
 ### Storage and operations
 
-Compare the fields of a class with their declared parameters restored. A field depends on the
+Read fields from their declaring parameters. A field depends on the
 storage of its type. A method depends on the operations it uses and the calls it makes. A change
 in a method cannot by itself change the enclosing storage. Preserve each selected operation,
 its effects and its order. A method that differs only in the end, copy, hash or comparison of a value
@@ -200,11 +224,12 @@ Shared therefore does not compare the cleanup of two bodies of one definition. B
 same source, so their cleanup can differ only by the types at the same places. For example,
 `replace(key, value)` of a map ends the old value first. With `Map<string, File>` this closes a
 file, with `Map<string, uint32>` nothing happens. Both are one method with the line `End(old)`, and
-the type selects what `End` does. Shared still compares where control goes: handlers, finally
-blocks, results, and failures other than those of a selected operation. Each target chooses the
-application that ends the most as the one it writes, and states the end as its own static
-requirement. It keeps two definitions only where neither covers the ends of the other, or where
-its language cannot state the requirement, and names that case in its design.
+the type selects what `End` does. The common body includes the failure continuation. With two fields,
+Pair<File, int32> and Pair<int32, File> need different end sites. Include both sites, with a no-op
+for each absent end. Preserve the actual order, the selected error after unwinding, and the correct
+handler even if an earlier end failed. A static error type such as Infallible can express a total end.
+Keep infallible public signatures total. No test, allocation or artificial error belongs in the no-work
+case. Different fallibility alone never separates bodies.
 
 For every routine, shared identifies the selected ends and the sites of copies, comparisons
 and calls. Read the open position and the closed witness at the same site. A library hash is

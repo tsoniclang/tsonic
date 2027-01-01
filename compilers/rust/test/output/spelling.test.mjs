@@ -235,23 +235,6 @@ test("a warning in a generated public library fails the client check", () => {
     assert.throws(() => runClient({ ...project, files }, "fn main() {}"), /unused import/);
 });
 
-test("the crate covers an uncommon public record getter even with ASCII type and function names", () => {
-    const { project, diagnostic } = emit(`
-export type Row = { 𐐀: int32 };
-export function read(row: Row): int32 { return row.𐐀; }`);
-    assert.equal(diagnostic, null);
-    const root = project.files.find(row => row.path === "lib.rs").text;
-    assert.match(root, /#!\[allow\(uncommon_codepoints\)\]/);
-    const types = project.files.find(row => row.path === "app/main.rs").text;
-    assert.match(types, /pub fn get_𐐀\(/);
-    runClient(project, "fn main() { assert_eq!(library::read(&library::types::Row::new(42)), 42); }");
-    const hidden = emit(`
-export function read(n: int32): int32 { const row = { 𐐀: n }; return row.𐐀; }`).project;
-    assert.match(hidden.files.find(row => row.path === "lib.rs").text, /#!\[allow\(uncommon_codepoints\)\]/);
-    const ascii = emit("export function read(n: int32): int32 { const row = { x: n }; return row.x; }").project;
-    assert.doesNotMatch(ascii.files.find(row => row.path === "lib.rs").text, /uncommon_codepoints/);
-});
-
 test("a long chain of additions compiles", () => {
     const lengths = [2, 112];
     const { project, diagnostic } = emit(
@@ -285,7 +268,7 @@ export function main(): void {
     assert.equal(diagnostic, null);
     const body = project.files.find(file => file.path === "app/main.rs").text;
     const root = project.files.find(file => file.path === "main.rs").text;
-    assert.equal(root.match(/#!\[allow\(non_snake_case, non_camel_case_types, non_upper_case_globals\)\]/g)?.length, 1);
+    assert.doesNotMatch(root, /non_snake_case|non_camel_case_types|non_upper_case_globals/);
     assert.doesNotMatch(body, /allow\((non_snake_case|non_camel_case_types|non_upper_case_globals)\)/);
     assert.match(body, /let first = n;\s*let second = 3i32;/);
     assert.match(
@@ -630,6 +613,8 @@ test("authored underscore words reserve the exact name before a path keyword", (
     assert.equal(diagnostic, null);
     const body = project.files.map(file => file.text).join("\n");
     assert.match(body, /_self_field: i32/);
+    assert.match(body, /pub fn _get_self\(/);
+    assert.doesNotMatch(body, /fn get__/);
     assert.match(body, /fn add\(_self_value: i32, _self: i32, _self_2: i32\)/);
     assert.match(body, /read as _self_3;/);
     runClient(

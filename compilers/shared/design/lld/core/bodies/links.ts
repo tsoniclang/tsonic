@@ -129,22 +129,14 @@ export class ExpressionRow {
 export class Local implements ImplicitlyCopyable {
     /** [lld] Identity of the binding. */
     readonly binding: BindingRef;
-    /** [lld] Declaring statement when present. */
+    /** [lld] Introducing statement, including an unnamed Declare. Read spelling from the proof slot. */
     readonly declaration: StatementRef | null;
-    /** [lld] Original spelling when available. */
-    readonly name: string | null;
     /** [lld] Scope responsible for this binding. */
     readonly scope: ScopeRef;
     /** [lld] Storage used privately for verification. */
     readonly slot: SlotId;
 
-    constructor(
-        binding: BindingRef,
-        declaration: StatementRef | null,
-        name: owned<string | null>,
-        scope: ScopeRef,
-        slot: SlotId,
-    ) {
+    constructor(binding: BindingRef, declaration: StatementRef | null, scope: ScopeRef, slot: SlotId) {
         design();
     }
 }

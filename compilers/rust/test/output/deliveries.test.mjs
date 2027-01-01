@@ -60,7 +60,7 @@ export function main(): void { both(` +
                 order +
                 `); }`,
         );
-        assert.match(types, /pub type Function_\d+ = fn\(\) -> Result<i32,/);
+        assert.match(types, /pub type Function\d+ = fn\(\) -> Result<i32,/);
     });
 }
 
@@ -110,7 +110,7 @@ export function main(): void {
     throw new Error("missed release");
 }`);
     assert.doesNotMatch(code, /ControlFlow::Break\(\(0u32,/);
-    assert.match(types, /pub type Function_\d+ = fn\(\) -> i32;/);
+    assert.match(types, /pub type Function\d+ = fn\(\) -> i32;/);
     run(project);
 });
 
@@ -238,7 +238,7 @@ export function main(): void {
     if (holder.f() !== 1 || apply((): int32 => 4) !== 4) throw new Error("value");
 }`);
     const body = project.files.find(file => file.path === "app/main.rs").text;
-    assert.match(types, /pub type Function_\d+ = fn\(\) -> i32;/);
+    assert.match(types, /pub type Function\d+ = fn\(\) -> i32;/);
     assert.doesNotMatch(types, /Stored\(|impl (?:tsonic_runtime::)?(?:Try)?Release/);
     assert.doesNotMatch(body, /\.call\(|::Plain|try_release\(|\.environment\(/);
     assert.match(body, /\(holder\.f\)\(\)/);
@@ -256,7 +256,7 @@ export function main(): void {
     throw new Error("lost");
 }`);
     const body = project.files.find(file => file.path === "app/main.rs").text;
-    assert.match(types, /pub type Function_\d+ = fn\(\) -> Result<i32,/);
+    assert.match(types, /pub type Function\d+ = fn\(\) -> Result<i32,/);
     assert.match(body, /\|\| Ok\(one\(/);
     assert.doesNotMatch(body, /::Plain|\.call\(|LazyLock|::Fixed/);
     run(project);
@@ -294,7 +294,7 @@ export function main(): void {
     const local = erase(move(shape));
     if (local.area() !== 5) throw new Error("shape");
 }`);
-    assert.match(types, /trait Shape: Send \+ crate::main::Shape_2 \{/);
+    assert.match(types, /trait Shape: Send \+ crate::main::Shape2 \{/);
     run(project);
 });
 

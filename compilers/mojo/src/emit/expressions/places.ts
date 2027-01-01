@@ -353,7 +353,7 @@ function staysPlace(reading: Reading, frame: Frame, id: BindingRef, value: Expre
     const row = reading.body.binding(id);
     const form = frame.link.tree.form(value);
     return (
-        (row.declaration === null || !row.mutable || row.mode.mutable()) &&
+        (row.temporary || row.declaration === null || !row.mutable || row.mode.mutable()) &&
         frame.outer.at(id.position) === 0 &&
         !frame.link.inDevice() &&
         (form.place.followed || form.place.projection !== null || standing(frame.link.tree, value))
@@ -387,11 +387,7 @@ function standing(tree: Tree, value: ExpressionId): boolean {
 
 function referenceLocal(frame: mut<Frame>, id: BindingRef, value: ExpressionId): void {
     const local = frame.body.binding(id);
-    if (
-        local.name === null &&
-        local.declaration === null &&
-        is<Reference | Receiver>(frame.link.tree.expressions.at(value))
-    ) {
+    if (local.temporary && is<Reference | Receiver>(frame.link.tree.expressions.at(value))) {
         frame.bind(id, value);
         return;
     }

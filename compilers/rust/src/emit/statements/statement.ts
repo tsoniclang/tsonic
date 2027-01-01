@@ -32,6 +32,7 @@ import {
     type Expression,
     IfValue,
     Method,
+    Presence,
     Negated,
     TailValue,
     Truth,
@@ -392,7 +393,7 @@ function writeStore(frame: mut<Frame>, page: Source, id: StatementRef, node: Sto
         return;
     }
     point(frame, page, condition.old);
-    const old = condition.presence ? frame.expression(new Method(place, "is_some")) : place;
+    const old = condition.presence ? frame.expression(new Presence(place, true)) : place;
     const formed = condition.when ? old : frame.expression(new Negated(old));
     const test = tested(frame, page, condition.decision, formed);
     frame.begin();
@@ -898,8 +899,7 @@ function point(frame: mut<Frame>, page: Source, at: Point): void {
     ) {
         return;
     }
-    // A local completion can enter another finalizer under distinct waiting
-    // routes. Use the same grouped completion as every other checked step.
+    // A local completion can enter another finalizer under distinct waiting routes.
     proceed(frame, page, at);
     const answers = outcomesAt(page.body, event, frame.context);
     const left: borrow<Outcome | null> = answers.left;

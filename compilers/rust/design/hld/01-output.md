@@ -456,7 +456,7 @@ Give each output module a Tree. Rows refer to positions and lists in a pool. Emi
   - A local of the author whose first value is replaced before any read has `#[allow(unused_assignments)]` on its declaration, because the language asks for that value. The writer sees it from the order of its own text: the whole store stands under the same branches as the declaration, and the name has no read before it.
   - A name of the author that nothing reads has `#[allow(unused_variables)]` on its declaration, also in a pattern that names several parts and on the item of a loop.
   - Any other unused value or unread write of the author keeps Rust's warning. The test of a program accepts it only by its record in RustFile.authored, as a case does.
-  - With styleNames disabled, keep the author’s casing. Set the three Rust spelling lints non_snake_case, non_camel_case_types and non_upper_case_globals once in the crate header. Do not repeat them on members or bindings.
+  - With styleNames disabled, keep the author’s casing. Set the three Rust spelling lints non_snake_case, non_camel_case_types and non_upper_case_globals once in the crate header. Do not repeat them on members or bindings. With styleNames enabled do not relax these lints for the crate. The shared ASCII casing policy preserves non-ASCII scalars. When that preservation leaves a non-ASCII uppercase scalar in a field name, mark only the containing struct (the smallest scope Rust checks) and the corresponding public getter with `#[allow(non_snake_case)]`. Use an unambiguous generated constructor parameter for that field. Correct generated names in the name plan.
   - A named module constant lives in its declaring module. Allocate its spelling in the same value namespace as free functions. Its definition, all references, import aliases and startup record share this spelling. Write it only when a selected body reads it by name. Anonymous promoted literals retain distinct addresses independently of named constants.
   - A constructor ends at the first part that never arrives. The parts after it have no statement. Never declare a field whose installation is unreachable. A separate bitwise field has no storage if no path reads it or reaches assembly. Preserve every effect of its initializer in order, including failure.
   - A route through a finalizer that never completes has no continuation, so it selects no label.
@@ -504,6 +504,8 @@ style. Private declarations take a distinguishing word. Report two distinct
 public source declarations competing for the same public spelling in one scope.
 A consumer’s import name comes from Program.importName on the selected origin
 or closed type, without changing that declaration's name elsewhere.
+
+In upper camel case append a numeric disambiguator directly to the type or variant. Keep the underscore separator in snake case. A record getter moves the field’s leading underscores before its getter prefix, so `name` and `_name` give `get_name` and `_get_name`.
 
 A single component spelling serves inline modules, exports, the manifest and
 client references. Replace prohibited characters with underscores and protect

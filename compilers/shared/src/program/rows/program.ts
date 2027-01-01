@@ -1,3 +1,4 @@
+import type { Verified } from "../../core/bodies/verified.js";
 import type { BodyStamps } from "../../core/bodies/structure.js";
 import type { Driver, EntryPoints } from "./driver.js";
 import { PackedStorage, type AddressDemand } from "./packed.js";
@@ -129,6 +130,8 @@ export class ProgramRows {
     private readonly absent: null;
     modules: Table<ModuleKey, Module>;
     comments: Comments;
+    written: Arena<Verified>;
+    writtenAt: PairIndex;
     instances: Table<InstanceKey, Instance>;
     closures: Table<ClosureKey, Closure>;
     deliveries: Table<DeliveryKey, Delivery>;
@@ -182,6 +185,8 @@ export class ProgramRows {
         this.absent = null;
         this.modules = new Table<ModuleKey, Module>();
         this.comments = new Comments();
+        this.written = new Arena<Verified>();
+        this.writtenAt = new PairIndex();
         this.instances = new Table<InstanceKey, Instance>();
         this.closures = new Table<ClosureKey, Closure>();
         this.deliveries = new Table<DeliveryKey, Delivery>();
@@ -231,28 +236,62 @@ export class ProgramRows {
         return this.roots.lookup(id.position, 0) !== null;
     }
 
+    indexed(): boolean {
+        const forms: borrow<PairIndex> = this.formOf;
+        const classes: borrow<Arena<ClassLayout>> = this.classes;
+        const records: borrow<Arena<RecordLayout>> = this.records;
+        const interfaces: borrow<Arena<InterfaceLayout>> = this.interfaces;
+        const cleanups: borrow<Arena<Cleanup>> = this.cleanups;
+        return (
+            indexedRows(forms, this.forms.count(), i => forms.leftAt(i)) &&
+            indexedRows(this.classOf, classes.count(), i => classes.at(new Id<ClassLayout>(i)).type.position) &&
+            indexedRows(this.recordOf, records.count(), i => records.at(new Id<RecordLayout>(i)).type.position) &&
+            indexedRows(
+                this.interfaceOf,
+                interfaces.count(),
+                i => interfaces.at(new Id<InterfaceLayout>(i)).type.position,
+            ) &&
+            indexedRows(this.cleanupOf, cleanups.count(), i => cleanups.at(new Id<Cleanup>(i)).type.position)
+        );
+    }
+
     classDeclaration(owner: DeclarationId): ClassForm | null {
         const position = this.formOf.lookup(owner.position, 0);
         return position === null ? null : this.forms.at(new Id<ClassForm>(position));
     }
 
     addForm(this: mut<ProgramRows>, owner: DeclarationId, form: ClassForm): void {
+        if (this.formOf.lookup(owner.position, 0) !== null) {
+            throw new Error("Duplicate form declaration");
+        }
         this.formOf.insert(owner.position, 0, this.forms.add(form).position);
     }
 
     addClass(this: mut<ProgramRows>, layout: ClassLayout): void {
+        if (this.classOf.lookup(layout.type.position, 0) !== null) {
+            throw new Error("Duplicate class declaration");
+        }
         this.classOf.insert(layout.type.position, 0, this.classes.add(layout).position);
     }
 
     addRecord(this: mut<ProgramRows>, layout: RecordLayout): void {
+        if (this.recordOf.lookup(layout.type.position, 0) !== null) {
+            throw new Error("Duplicate record declaration");
+        }
         this.recordOf.insert(layout.type.position, 0, this.records.add(layout).position);
     }
 
     addInterface(this: mut<ProgramRows>, layout: InterfaceLayout): void {
+        if (this.interfaceOf.lookup(layout.type.position, 0) !== null) {
+            throw new Error("Duplicate interface declaration");
+        }
         this.interfaceOf.insert(layout.type.position, 0, this.interfaces.add(layout).position);
     }
 
     addCleanup(this: mut<ProgramRows>, cleanup: Cleanup): void {
+        if (this.cleanupOf.lookup(cleanup.type.position, 0) !== null) {
+            throw new Error("Duplicate cleanup declaration");
+        }
         this.cleanupOf.insert(cleanup.type.position, 0, this.cleanups.add(cleanup).position);
     }
 
@@ -791,4 +830,18 @@ export function siteOf(program: Program, origin: Origin): SourceSite {
     const site = program.site(origin);
     const module = program.rows.modules.at(site.module);
     return new SourceSite(module.packageInstance, module.name, site.start, site.end);
+}
+
+// Publication also validates rows supplied independently of the add operations.
+function indexedRows(index: PairIndex, count: uint32, key: (position: uint32) => uint32): boolean {
+    if (index.count() !== count) {
+        return false;
+    }
+    for (let i: uint32 = 0; i < count; i += 1) {
+        const found = index.lookup(key(i), 0);
+        if (found === null || found !== i) {
+            return false;
+        }
+    }
+    return true;
 }

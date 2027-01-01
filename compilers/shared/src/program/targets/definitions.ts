@@ -3,38 +3,218 @@ import type { DeclarationId } from "../../names/declarations/declaration.js";
 import { Id } from "../../base/identity/id.js";
 import { PairIndex } from "../../base/identity/pair-index.js";
 import { Uint32Vector, zeros } from "../../base/identity/uint32-vector.js";
-import type { BindingRef, ExpressionRef } from "../../core/bodies/structure.js";
-import { type InstanceId, InstanceKey, RequirementKey } from "../../core/storage/key.js";
-import { Error, is, move, type borrow, type mut, type origins, type owned, type uint32 } from "../../platform/core.js";
-import { appendRow, createList, rowAt, rowCount, type List } from "../../platform/list.js";
+import { type BindingRef, ExpressionRef, StatementRef, Point } from "../../core/bodies/structure.js";
+import { type InstanceId, InstanceKey, RequirementKey, ExternalKey, ClosureKey } from "../../core/storage/key.js";
+import {
+    Error,
+    is,
+    move,
+    type ImplicitlyCopyable,
+    type borrow,
+    type mut,
+    type origins,
+    type owned,
+    type uint32,
+} from "../../platform/core.js";
+import { appendRow, createList, exchangeRow, rowAt, rowCount, type List } from "../../platform/list.js";
 import { kindNominal, kindRecord, kindUnion, type Kind } from "../../types/domains/domains.js";
-import { ClassType, Claim, InterfaceType, SelfType, type TypeId, type TypeRow } from "../../types/rows/type-rows.js";
+import {
+    ClassType,
+    Claim,
+    InterfaceType,
+    SelfType,
+    Variable,
+    StaticValue,
+    ConstructorType,
+    type TypeId,
+    type TypeRow,
+} from "../../types/rows/type-rows.js";
+import { MachineTarget, projection as machineProjection } from "../../core/operations/machine.js";
+import type { OperationRow } from "../../core/operations/operation.js";
 import type { Demand } from "../rows/demand.js";
-import type { TemplateTypes } from "../../core/bodies/body.js";
+import type { Body, TemplateTypes } from "../../core/bodies/body.js";
 import type { Program, StaticContract } from "../rows/program.js";
-import { Call, Compare } from "../../core/bodies/expressions.js";
+import { Call, Compare, type ExpressionKind } from "../../core/bodies/expressions.js";
 import type { End } from "./control/cleanup.js";
-import type { Use } from "./control/events.js";
-import { Host, type Invocation, Result, type SelectedBody, type Storage } from "./control/bodies.js";
+import type { Use, Suspension } from "./control/events.js";
+import {
+    Host,
+    type Invocation,
+    type Target,
+    Callable,
+    DispatchSlot,
+    Result,
+    type SelectedBody,
+    type Storage,
+} from "./control/bodies.js";
 import { familyLoans, RequirementFailures } from "./family-loans.js";
+import { Written } from "./publication/written.js";
 import type { Selection } from "./publication/select.js";
-import { arm, SharedShape } from "./families.js";
+import { arm, families, SharedShape } from "./families.js";
 import { UnionNames } from "./unions.js";
-import { Comparison, DefinitionScope } from "./comparison.js";
 
-// Unselected rows and rows without a correspondence represent themselves.
-// Positions are visited in increasing order, so the first member is stable.
+export type Subject = InstanceId | TypeId;
+
+export class EndRequirement implements ImplicitlyCopyable {
+    readonly needed: boolean;
+    readonly fails: boolean;
+    constructor(needed: boolean, fails: boolean) {
+        this.needed = needed;
+        this.fails = fails;
+    }
+}
+
+export class BranchChoice implements ImplicitlyCopyable {
+    readonly point: Point;
+    constructor(point: Point) {
+        this.point = point;
+    }
+}
+
+export class UnrepresentableParameter implements ImplicitlyCopyable {
+    readonly position: uint32;
+    constructor(position: uint32) {
+        this.position = position;
+    }
+}
+
+export class DomainChoice implements ImplicitlyCopyable {}
+
+export class ExitChoice implements ImplicitlyCopyable {
+    readonly entry: uint32;
+    readonly ordinal: uint32;
+    constructor(entry: uint32, ordinal: uint32) {
+        this.entry = entry;
+        this.ordinal = ordinal;
+    }
+}
+
+export class TargetLimit implements ImplicitlyCopyable {
+    readonly key: uint32;
+    constructor(key: uint32) {
+        this.key = key;
+    }
+}
+
+export type Split = BranchChoice | UnrepresentableParameter | DomainChoice | ExitChoice | TargetLimit;
+
+class DefinitionScope {
+    readonly program: borrow<Program, program>;
+    readonly selected: borrow<Selection, selected>;
+    readonly sources: Uint32Vector;
+
+    constructor(program: Program, selected: Selection) {
+        this.program = program;
+        this.selected = selected;
+        this.sources = families(program, selected);
+    }
+
+    argument(subject: Subject, parameter: TypeId): TypeId | null {
+        const shape = this.program.types.at(parameter).shape;
+        if (!is<Variable>(shape) || shape.asked) {
+            return null;
+        }
+        const declared = this.program.types.parameterAt(shape.declaration, shape.position);
+        if (declared === null || !declared.same(parameter)) {
+            return null;
+        }
+        if (is<Id<InstanceKey>>(subject)) {
+            const key = this.program.instance(subject).application;
+            const owner = this.program.rows.generic(subject);
+            if (owner !== null && owner.same(shape.declaration) && shape.position < key.actuals.count) {
+                return this.program.at(key.actuals, shape.position);
+            }
+            const receiver = key.owner;
+            return receiver === null ? null : this.member(receiver, shape);
+        }
+        return this.member(subject, shape);
+    }
+
+    private member(subject: TypeId, binder: Variable): TypeId | null {
+        const owner = ownerOf(this.program, subject);
+        return owner !== null &&
+            owner.same(binder.declaration) &&
+            binder.position < this.program.types.argumentCount(subject)
+            ? this.program.types.argument(subject, binder.position)
+            : null;
+    }
+
+    end(subject: Subject, parameter: TypeId): EndRequirement {
+        const actual = this.argument(subject, parameter);
+        if (actual === null) {
+            throw new Error("Expected a parameter of this application");
+        }
+        const fails = this.selected.facts.failures.release(actual);
+        return new EndRequirement(fails || this.selected.facts.ends.visible(actual), fails);
+    }
+}
+
+// A missing row is an unrelated parameter. The three ordered states are
+// no work, total end and fallible end. Join only inside a final partition.
+class Requirements {
+    private bounds: PairIndex;
+    private levels: Uint32Vector;
+
+    constructor() {
+        this.bounds = new PairIndex();
+        this.levels = new Uint32Vector(0xffff_ffff);
+    }
+
+    include(
+        this: mut<Requirements>,
+        scope: DefinitionScope,
+        group: uint32,
+        subject: Subject,
+        owner: DeclarationId | null,
+    ): void {
+        if (owner === null) {
+            return;
+        }
+        for (let i: uint32 = 0; ; i += 1) {
+            const parameter = scope.program.types.parameterAt(owner, i);
+            if (parameter === null) {
+                return;
+            }
+            const value = scope.end(subject, parameter);
+            const level: uint32 = value.fails ? 2 : value.needed ? 1 : 0;
+            const index = this.bounds.lookup(group, parameter.position);
+            if (index === null) {
+                const next = this.bounds.count();
+                this.bounds.insert(group, parameter.position, next);
+                this.levels.append(level);
+            } else if (this.levels.at(index) < level) {
+                this.levels.replace(index, level);
+            }
+        }
+    }
+
+    end(group: uint32, parameter: TypeId): EndRequirement {
+        const index = this.bounds.lookup(group, parameter.position);
+        if (index === null) {
+            throw new Error("Expected a parameter of this written group");
+        }
+        const level = this.levels.at(index);
+        return new EndRequirement(level !== 0, level === 2);
+    }
+}
+
+// A partition names its first member in program order. Keep ranking separate:
+// changing the spelling of a representative cannot affect a recursive decision.
 class Partition {
     members: Uint32Vector;
     groups: Uint32Vector;
+    reasons: List<Split | null>;
 
     constructor(size: uint32) {
         this.members = new Uint32Vector(size);
         let groups = new Uint32Vector(size);
+        let reasons = createList<Split | null>();
         for (let i: uint32 = 0; i < size; i += 1) {
             groups.append(i);
+            appendRow<Split | null>(reasons, null);
         }
         this.groups = move(groups);
+        this.reasons = move(reasons);
     }
 
     include(this: mut<Partition>, origins: mut<PairIndex>, position: uint32, key: uint32, split: uint32): void {
@@ -44,46 +224,79 @@ class Partition {
             this.groups.replace(position, first);
         }
     }
+
+    rank(this: mut<Partition>, ranks: Uint32Vector): void {
+        let preferred = zeros(this.groups.count());
+        for (let i: uint32 = 0; i < this.members.count(); i += 1) {
+            const member = this.members.at(i);
+            const group = this.groups.at(member);
+            const prior = preferred.at(group);
+            if (prior === 0 || ranks.at(member) < ranks.at(prior - 1)) {
+                preferred.replace(group, member + 1);
+            }
+        }
+        for (let i: uint32 = 0; i < this.members.count(); i += 1) {
+            const member = this.members.at(i);
+            const group = this.groups.at(member);
+            const best = preferred.at(group) - 1;
+            if (best === member && member !== group) {
+                const reason: Split | null = rowAt(this.reasons, group);
+                exchangeRow<Split | null>(this.reasons, best, reason);
+            }
+            this.groups.replace(member, best);
+        }
+    }
 }
 
-class Refinement {
-    changed: boolean;
+// Intern the ordered decisions of an application. The first edge with
+// another answer gives the reason for a new group. A shared prefix is
+// represented once, including when several methods call each other.
+class Decisions {
+    private edges: PairIndex;
+    private first: PairIndex;
+    private reasons: List<Split | null>;
+    private prefix: uint32;
+    private reason: Split | null;
 
     constructor() {
-        this.changed = false;
+        this.edges = new PairIndex();
+        this.first = new PairIndex();
+        this.reasons = createList<Split | null>();
+        this.prefix = 0;
+        this.reason = null;
     }
 
-    split(this: mut<Refinement>, prior: Partition, compare: Comparison, layout: boolean): Uint32Vector {
-        const size = prior.groups.count();
-        let groups = new Uint32Vector(size);
-        let next = zeros(size);
-        for (let i: uint32 = 0; i < size; i += 1) {
-            groups.append(i);
+    start(this: mut<Decisions>, group: uint32): void {
+        this.prefix = 0;
+        this.reason = null;
+        this.add(group, null);
+    }
+
+    add(this: mut<Decisions>, value: uint32, reason: Split | null): void {
+        const index = this.edges.count();
+        const prior = this.edges.insert(this.prefix, value, index);
+        if (prior !== null) {
+            this.prefix = prior + 1;
+            return;
         }
-        for (let i: uint32 = 0; i < prior.members.count(); i += 1) {
-            const position = prior.members.at(i);
-            let candidate = prior.groups.at(position);
-            if (candidate === position) {
-                continue;
-            }
-            while (true) {
-                const equal = layout
-                    ? compare.layout(new Id<TypeRow>(candidate), new Id<TypeRow>(position))
-                    : compare.routine(new Id<InstanceKey>(candidate), new Id<InstanceKey>(position));
-                if (equal) {
-                    groups.replace(position, candidate);
-                    break;
-                }
-                const following = next.at(candidate);
-                if (following === 0) {
-                    next.replace(candidate, position + 1);
-                    this.changed = true;
-                    break;
-                }
-                candidate = following - 1;
+        const other = this.first.insert(this.prefix, 0, index);
+        if (other !== null && this.prefix !== 0) {
+            const previous: Split | null = rowAt(this.reasons, other);
+            this.reason = reason ?? previous;
+            if (this.reason === null) {
+                throw new Error("Missing reason for a written group");
             }
         }
-        return move(groups);
+        appendRow<Split | null>(this.reasons, reason);
+        this.prefix = index + 1;
+    }
+
+    key(): uint32 {
+        return this.prefix;
+    }
+
+    split(): Split | null {
+        return this.reason;
     }
 }
 
@@ -99,7 +312,7 @@ function candidates(program: Program, selected: Selection): Partition {
         const source: borrow<TemplateTypes | null> = instance.code.body.rows.template;
         const key = instance.application;
         if (source !== null && (key.owner !== null || key.actuals.count !== 0)) {
-            result.include(origins, i, source.owner.serial, 0);
+            result.include(origins, i, instance.origin.node.position, 0);
         }
     }
     return move(result);
@@ -135,23 +348,232 @@ function layouts(program: Program, selected: Selection, sources: Uint32Vector): 
     return move(result);
 }
 
+function storage(scope: DefinitionScope, keys: Uint32Vector | null): Partition {
+    let types = layouts(scope.program, scope.selected, scope.sources);
+    if (keys === null) {
+        return move(types);
+    }
+    let first = new PairIndex();
+    let origins = new PairIndex();
+    for (let i: uint32 = 0; i < keys.count(); i += 1) {
+        const key = keys.at(i);
+        const kind = scope.program.types.kind(new Id<TypeRow>(i));
+        if (key !== 0 && !kind.same(kindRecord) && !kind.same(kindUnion)) {
+            throw new Error("Only records and unions accept layout keys");
+        }
+        const source = types.groups.at(i);
+        const prior = first.insert(source, 0, key);
+        const representative = origins.insert(source, key, i);
+        if (representative !== null) {
+            types.groups.replace(i, representative);
+        } else if (prior !== null) {
+            exchangeRow<Split | null>(types.reasons, i, new TargetLimit(key === 0 ? prior : key));
+            types.groups.replace(i, i);
+        }
+    }
+    return move(types);
+}
+
+function site(body: SelectedBody, point: Point): BranchChoice {
+    const node = point.node;
+    const local: StatementRef | ExpressionRef = is<StatementRef>(node)
+        ? new StatementRef(body.owner, node.position)
+        : body.expressionRef(node.position);
+    return new BranchChoice(new Point(local, point.phase));
+}
+
+function choices(scope: DefinitionScope, body: SelectedBody, id: InstanceId, path: mut<Decisions>): void {
+    const instance = scope.program.instance(id);
+    const code: borrow<Body> = instance.code.body;
+    const source: borrow<TemplateTypes | null> = code.rows.template;
+    if (source === null) {
+        throw new Error("Expected a checked template");
+    }
+    const actuals = instance.application.actuals;
+    for (let i: uint32 = 0; i < actuals.count; i += 1) {
+        const actual = scope.program.at(actuals, i);
+        const shape = scope.program.types.at(actual).shape;
+        if (is<StaticValue>(shape) || is<ConstructorType>(shape)) {
+            path.add(actual.position, new UnrepresentableParameter(i));
+        }
+    }
+    const tree = code.structure();
+    const count = rowCount(source.choices);
+    for (let i: uint32 = 0; i < count; i += 1) {
+        const decision = rowAt(source.choices, i);
+        const at = decision.destination;
+        const reason =
+            at < rowCount(tree.links)
+                ? site(body, tree.link(new Id<OperationRow>(at)).point)
+                : new BranchChoice(new Point(body.root, 0));
+        path.add(decision.source + 1, reason);
+        path.add(decision.yes ? 1 : 0, reason);
+    }
+    path.add(0, null);
+}
+
+function suppliers(scope: DefinitionScope, path: mut<Decisions>, call: Invocation, reason: BranchChoice): void {
+    const target: borrow<Target> = call.target;
+    for (let i: uint32 = 0; i < rowCount(call.suppliers); i += 1) {
+        const set = rowAt(call.suppliers, i);
+        if (
+            set === null ||
+            (is<MachineTarget>(target) &&
+                machineProjection(target) === null &&
+                target.storedInput(scope.program.types, i) === null)
+        ) {
+            continue;
+        }
+        path.add(i + 1, reason);
+        path.add(rowCount(set), reason);
+        for (let j: uint32 = 0; j < rowCount(set); j += 1) {
+            const item = rowAt(set, j);
+            path.add(item.invocation, reason);
+            path.add(item.callExecutor ? 1 : 0, reason);
+            path.add(item.endExecutor ? 1 : 0, reason);
+            path.add(item.ownerExecutor ? 1 : 0, reason);
+        }
+    }
+    path.add(0, reason);
+}
+
+function dependency(path: mut<Decisions>, known: Partition, position: uint32, site: BranchChoice): void {
+    const group = known.groups.at(position);
+    const reason: Split | null = rowAt(known.reasons, group);
+    path.add(group, reason === null || is<BranchChoice>(reason) || is<ExitChoice>(reason) ? site : reason);
+}
+
+function calls(scope: DefinitionScope, path: mut<Decisions>, body: SelectedBody, prior: Partition): void {
+    const id = new Id<InstanceKey>(body.number);
+    const open: borrow<TemplateTypes | null> = scope.program.instance(id).code.body.rows.template;
+    if (open === null || rowCount(open.calls) !== body.expressionCount()) {
+        throw new Error("Missing open call positions");
+    }
+    for (let i: uint32 = 0; i < body.expressionCount(); i += 1) {
+        const ref = body.expressionRef(i);
+        const row = body.expression(ref);
+        const call: borrow<ExpressionKind<Use, Invocation, Suspension>> = row.kind;
+        if (!row.reachable || !is<Call<Use, Invocation>>(call)) {
+            continue;
+        }
+        const reason = new BranchChoice(new Point(ref, 0));
+        path.add(i + 1, reason);
+        const target: borrow<Target> = call.target.target;
+        if (!is<Host>(call.target.domain)) {
+            path.add(1, new DomainChoice());
+        } else {
+            path.add(0, new DomainChoice());
+        }
+        suppliers(scope, path, call.target, reason);
+        if (is<Id<InstanceKey>>(target)) {
+            const source = rowAt(open.calls, i);
+            if (!is<RequirementKey>(source)) {
+                const key = scope.program.instance(target).application;
+                // Without quotation arguments the owner and actual types identify
+                // one application of the declaration selected by the open call.
+                if (
+                    !is<InstanceKey>(source) ||
+                    source.made() ||
+                    source.quotes !== null ||
+                    (key.owner === null && key.actuals.count === 0)
+                ) {
+                    dependency(path, prior, target.position, reason);
+                }
+            }
+        } else if (is<Id<ExternalKey>>(target)) {
+            path.add(target.position, reason);
+        } else if (is<Id<ClosureKey>>(target)) {
+            path.add(target.position, reason);
+        } else if (is<Callable>(target) || is<DispatchSlot>(target)) {
+            path.add(body.number, reason);
+        }
+    }
+    path.add(0, null);
+}
+
+class Solver {
+    private readonly scope: borrow<DefinitionScope, scope>;
+    private readonly keys: borrow<Uint32Vector | null, keys>;
+    changed: boolean;
+
+    constructor(scope: DefinitionScope, keys: Uint32Vector | null) {
+        this.scope = scope;
+        this.keys = keys;
+        this.changed = false;
+    }
+
+    pass(this: mut<Solver>, prior: Partition): Partition {
+        this.changed = false;
+        let paths = new Decisions();
+        let next = new Partition(prior.groups.count());
+        let origins = new PairIndex();
+        const keys: borrow<Uint32Vector | null> = this.keys;
+        for (let i: uint32 = 0; i < prior.members.count(); i += 1) {
+            const position = prior.members.at(i);
+            const first = prior.groups.at(position);
+            const id = new Id<InstanceKey>(position);
+            const body = this.scope.selected.body(position, new Host());
+            paths.start(first);
+            choices(this.scope, body, id, paths);
+            calls(this.scope, paths, body, prior);
+            if (keys !== null) {
+                const key = keys.at(position);
+                paths.add(key, key === 0 ? null : new TargetLimit(key));
+            }
+            next.include(origins, position, first, paths.key());
+            if (next.groups.at(position) === position) {
+                const reason = position === first ? rowAt(prior.reasons, first) : paths.split();
+                if (position !== first) {
+                    this.changed = true;
+                    if (reason === null) {
+                        throw new Error("Unexplained method split");
+                    }
+                }
+                exchangeRow<Split | null>(next.reasons, position, reason);
+            }
+        }
+        return move(next);
+    }
+}
+
+function requirements(scope: DefinitionScope, types: Partition, bodies: Partition): Requirements {
+    const program: borrow<Program> = scope.program;
+    let result = new Requirements();
+    for (let i: uint32 = 0; i < types.members.count(); i += 1) {
+        const position = types.members.at(i);
+        const id = new Id<TypeRow>(position);
+        result.include(scope, types.groups.at(position), id, ownerOf(program, id));
+    }
+    for (let i: uint32 = 0; i < bodies.members.count(); i += 1) {
+        const position = bodies.members.at(i);
+        const id = new Id<InstanceKey>(position);
+        const receiver = program.instance(id).application.owner;
+        const group = types.groups.count() + bodies.groups.at(position);
+        if (receiver !== null) {
+            result.include(scope, group, id, ownerOf(program, receiver));
+        }
+        result.include(scope, group, id, ownerOf(program, id));
+    }
+    return move(result);
+}
+
 export type { Representatives };
 
 class Representatives {
-    private readonly types: Uint32Vector;
-    private readonly bodies: Uint32Vector;
+    private readonly types: Partition;
+    private readonly bodies: Partition;
+    private readonly requirements: Requirements;
+    private readonly forms: Written;
 
     private readonly raised: PairIndex;
     private readonly failures: RequirementFailures;
 
-    constructor(
-        types: owned<Uint32Vector>,
-        bodies: owned<Uint32Vector>,
-        raised: owned<PairIndex>,
-        failures: owned<RequirementFailures>,
-    ) {
-        this.raised = move(raised);
+    constructor(scope: DefinitionScope, types: owned<Partition>, bodies: owned<Partition>) {
+        let failures = new RequirementFailures();
+        this.raised = familyLoans(scope.program, scope.selected, bodies.groups, failures);
         this.failures = move(failures);
+        this.requirements = requirements(scope, types, bodies);
+        this.forms = new Written(scope.program, scope.selected, bodies.groups);
         this.types = move(types);
         this.bodies = move(bodies);
     }
@@ -184,33 +606,61 @@ class Representatives {
         return (
             is<Id<InstanceKey>>(key) &&
             is<Host>(body.domain) &&
-            this.failures.call(this.bodies.at(key.position), ref.position)
+            this.failures.call(this.bodies.groups.at(key.position), ref.position)
         );
     }
 
+    reason(subject: Subject): Split | null {
+        return is<Id<InstanceKey>>(subject)
+            ? rowAt(this.bodies.reasons, this.routine(subject).position)
+            : rowAt(this.types.reasons, this.layout(subject).position);
+    }
+
+    end(subject: Subject, parameter: TypeId): EndRequirement {
+        const group = is<Id<InstanceKey>>(subject)
+            ? this.types.groups.count() + this.routine(subject).position
+            : this.layout(subject).position;
+        return this.requirements.end(group, parameter);
+    }
+
+    written(selected: Selection, id: InstanceId): borrow<SelectedBody, this | selected> {
+        return this.forms.body(selected, this.routine(id).position);
+    }
+
+    choices(id: InstanceId, ref: ExpressionRef): List<InstanceId> {
+        return this.forms.choices(this.routine(id).position, ref);
+    }
+
     routine(id: InstanceId): InstanceId {
-        return new Id<InstanceKey>(this.bodies.at(id.position));
+        return new Id<InstanceKey>(this.bodies.groups.at(id.position));
     }
 
     layout(type: TypeId): TypeId {
-        return new Id<TypeRow>(this.types.at(type.position));
+        return new Id<TypeRow>(this.types.groups.at(type.position));
     }
 }
 
-function solve(scope: DefinitionScope, types: owned<Partition>, bodies: owned<Partition>): Representatives {
+function solve(
+    scope: DefinitionScope,
+    layoutKeys: Uint32Vector | null,
+    routineKeys: Uint32Vector | null,
+    layoutRanks: Uint32Vector | null,
+    routineRanks: Uint32Vector | null,
+): Representatives {
+    let types = storage(scope, layoutKeys);
+    let bodies = candidates(scope.program, scope.selected);
+    let solver = new Solver(scope, routineKeys);
     while (true) {
-        const compare = new Comparison(scope, types.groups, bodies.groups);
-        let pass = new Refinement();
-        const fields = pass.split(types, compare, true);
-        const calls = pass.split(bodies, compare, false);
-        if (!pass.changed) {
-            let failures = new RequirementFailures();
-            const raised = familyLoans(scope.program, scope.selected, calls, scope.joinLoans, failures);
-            return new Representatives(move(fields), move(calls), move(raised), move(failures));
+        bodies = solver.pass(bodies);
+        if (!solver.changed) {
+            break;
         }
-        types.groups = move(fields);
-        bodies.groups = move(calls);
     }
+    if (layoutRanks !== null && routineRanks !== null) {
+        types.rank(layoutRanks);
+        bodies.rank(routineRanks);
+    }
+    return new Representatives(scope, move(types), move(bodies));
 }
 
 export class Formal {
@@ -294,9 +744,9 @@ export class Definitions {
     readonly groups: Representatives;
     private readonly names: UnionNames;
 
-    constructor(program: Program, selected: Selection, joinLoans: boolean) {
-        const scope = new DefinitionScope(program, selected, joinLoans);
-        this.groups = solve(scope, layouts(program, selected, scope.sources), candidates(program, selected));
+    constructor(program: Program, selected: Selection) {
+        const scope = new DefinitionScope(program, selected);
+        this.groups = solve(scope, null, null, null, null);
         this.names = new UnionNames(program, selected);
         this.scope = move(scope);
     }
@@ -314,6 +764,14 @@ export class Definitions {
             }
         }
         return move(result);
+    }
+
+    argument(subject: Subject, parameter: TypeId): TypeId | null {
+        return this.scope.argument(subject, parameter);
+    }
+
+    end(subject: Subject, parameter: TypeId): EndRequirement {
+        return this.scope.end(subject, parameter);
     }
 
     contract(type: TypeId): borrow<StaticContract | null, this> {
@@ -397,24 +855,6 @@ export class Definitions {
         ) {
             throw new Error("Expected one refinement key and rank per type and routine");
         }
-        let layouts = new Partition(types);
-        let routines = new Partition(bodies);
-        let fields = new PairIndex();
-        let calls = new PairIndex();
-        for (let rank: uint32 = 0; layouts.members.count() < types; rank += 1) {
-            for (let i: uint32 = 0; i < types; i += 1) {
-                if (layoutRanks.at(i) === rank) {
-                    layouts.include(fields, i, this.groups.layout(new Id<TypeRow>(i)).position, layoutKeys.at(i));
-                }
-            }
-        }
-        for (let rank: uint32 = 0; routines.members.count() < bodies; rank += 1) {
-            for (let i: uint32 = 0; i < bodies; i += 1) {
-                if (routineRanks.at(i) === rank) {
-                    routines.include(calls, i, this.groups.routine(new Id<InstanceKey>(i)).position, routineKeys.at(i));
-                }
-            }
-        }
-        return solve(this.scope, move(layouts), move(routines));
+        return solve(this.scope, layoutKeys, routineKeys, layoutRanks, routineRanks);
     }
 }

@@ -114,6 +114,7 @@ export class Negated implements ImplicitlyCopyable {
     }
 }
 export class Invoke implements ImplicitlyCopyable {
+    receiverSyntax: boolean;
     unit: boolean;
     actuals: Run<Type> | null;
     ownerActuals: Run<Type> | null;
@@ -126,6 +127,7 @@ export class Invoke implements ImplicitlyCopyable {
         this.unit = false;
         this.fails = fails;
         this.item = item;
+        this.receiverSyntax = item.method;
         this.inputs = inputs;
     }
 }
@@ -259,6 +261,16 @@ export class Cast implements ImplicitlyCopyable {
     constructor(value: Id<Expression>, type: owned<string>) {
         this.value = value;
         this.type = type;
+    }
+}
+
+export class Presence implements ImplicitlyCopyable {
+    readonly value: Id<Expression>;
+    readonly present: boolean;
+
+    constructor(value: Id<Expression>, present: boolean) {
+        this.value = value;
+        this.present = present;
     }
 }
 
@@ -435,6 +447,7 @@ export type Expression =
     | ObjectValue
     | Cast
     | Minus
+    | Presence
     | Method
     | Address
     | Load

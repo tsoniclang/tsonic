@@ -35,6 +35,7 @@ import {
     Load,
     Matches,
     Method,
+    Presence,
     Minus,
     NativeField,
     NativeResult,
@@ -177,7 +178,7 @@ export function printExpression(out: mut<Writer>, tree: Tree, id: Id<Expression>
         out.text(numberText(row, false));
     } else if (is<Field>(row) || is<ObjectValue>(row)) {
         object(out, tree, id, row);
-    } else if (is<Cast>(row) || is<Minus>(row) || is<Method>(row)) {
+    } else if (is<Cast>(row) || is<Minus>(row) || is<Method | Presence>(row)) {
         numeric(out, tree, row);
     } else if (is<Address>(row) || is<Load>(row) || is<Element>(row) || is<Vector>(row)) {
         place(out, tree, row);
@@ -411,9 +412,14 @@ function place(out: mut<Writer>, tree: Tree, row: Address | Element | Load | Vec
         out.text("]");
     }
 }
-function numeric(out: mut<Writer>, tree: Tree, row: Cast | Minus | Method): void {
+function numeric(out: mut<Writer>, tree: Tree, row: Cast | Minus | Method | Presence): void {
     if (is<Minus>(row)) {
         out.text("-");
+    }
+    if (is<Presence>(row)) {
+        postfix(out, tree, row.value);
+        out.text(row.present ? ".is_some()" : ".is_none()");
+        return;
     }
     if (is<Method>(row)) {
         postfix(out, tree, row.value);
@@ -601,14 +607,10 @@ function invocation(out: mut<Writer>, tree: Tree, row: Builtin | Invoke | Foreig
     } else if (is<Builtin>(row)) {
         out.path(row.path);
     } else {
-        if (row.item.method && (groups === null || groups.at(0) === 0)) {
-            const id = tree.expressions.item(row.inputs, 0);
-            const receiver = tree.expressionAt(id);
-            if (row.item.directMethod(is<Address>(receiver) || tree.isReference(id))) {
-                methodReceiver(out, tree, id);
-                out.text(concat(".", row.item.name));
-                first = 1;
-            }
+        if (row.receiverSyntax && (groups === null || groups.at(0) === 0)) {
+            methodReceiver(out, tree, tree.expressions.item(row.inputs, 0));
+            out.text(concat(".", row.item.name));
+            first = 1;
         }
         if (first === 0) {
             const argumentsToOwner = row.ownerActuals;
@@ -751,12 +753,7 @@ function indirect(out: mut<Writer>, tree: Tree, row: Indirect, propagate: boolea
     callResult(out, row.fails, propagate);
 }
 function methodReceiver(out: mut<Writer>, tree: Tree, id: Id<Expression>): void {
-    const receiver = tree.expressionAt(id);
-    const place = is<Address>(receiver) ? receiver.place : id;
-    const base = tree.expressionAt(place);
-    const pointer = is<Load>(base) ? tree.expressionAt(base.pointer) : null;
-    const direct = is<Field>(pointer) && pointer.storage === "direct";
-    postfix(out, tree, is<Load>(base) && (base.safe || direct) ? base.pointer : place);
+    postfix(out, tree, tree.methodReceiver(id));
 }
 
 function dispatch(out: mut<Writer>, tree: Tree, row: Dispatch, propagate: boolean): void {

@@ -102,13 +102,7 @@ function end(f: mut<Facts>, guard: boolean, change: string, next: Id<Action> | n
     const bit = new Id<Flag>(0);
     const flag = guard && change === "other flag" ? new Id<Flag>(1) : bit;
     const release = f.releases.add(
-        new Release(
-            new Id<Place>(0),
-            new Id<TypeRow>(0),
-            guard && change !== "always" ? new ByFlag(flag) : always,
-            false,
-            false,
-        ),
+        new Release(new Id<Place>(0), guard && change !== "always" ? new ByFlag(flag) : always, false, false),
     );
     const no = new Impossible(f.proofs.add(new NoSuchOutcome()));
     let cuts = new Run<FlagChange, VerifiedPool>(0, 0);
@@ -177,7 +171,7 @@ export function tails(change: string): boolean {
         const slot = rows.slots.add(new Slot(new InputSlot(i), type, ownedPassing, null, scope));
         inputs.append(slot);
         const place = rows.places.add(new Place(slot, new Run<Step, BodyPool>(0, 0), type));
-        const release = f.releases.add(new Release(place, type, always, false, false));
+        const release = f.releases.add(new Release(place, always, false, false));
         const rest = i === 18 && change === "leak" ? null : head;
         const fail = f.routes.add(new Route(new Raising(slot), rest, new CallerError(slot)));
         f.arrivals.append(new Context(null, null));
@@ -293,7 +287,7 @@ export function tested(change: string): boolean {
         step.append(start(f, site, new Route(new Normal(), null, new Next(ops.at(i + 1)))));
         observe(f, step);
     }
-    const release = f.releases.add(new Release(here, type, always, false, false));
+    const release = f.releases.add(new Release(here, always, false, false));
     const no = new Impossible(f.proofs.add(new NoSuchOutcome()));
     const last = f.actions.add(
         new Action(scope, new RunEnd(release), null, no, new Run<FlagChange, VerifiedPool>(0, 0)),
@@ -355,7 +349,7 @@ export function partial(change: string): boolean {
     const fill = start(f, new Edge(begin, wayCompleted), new Route(new Normal(), null, new Next(write)));
     transfer(f, begin, fill, self, true);
     const place = change === "whole" ? root : change === "wrong field" ? b : a;
-    const release = f.releases.add(new Release(place, change === "whole" ? pair : part, always, false, false));
+    const release = f.releases.add(new Release(place, always, false, false));
     const no = new Impossible(f.proofs.add(new NoSuchOutcome()));
     const cuts = new Run<FlagChange, VerifiedPool>(0, 0);
     const duplicate = change === "twice" ? f.actions.add(new Action(scope, new RunEnd(release), null, no, cuts)) : null;
@@ -380,8 +374,8 @@ function replacements(f: mut<Facts>, change: string): Id<Action> {
     const part = new Id<TypeRow>(1);
     const scope = rootScope();
     const flag = new Id<Flag>(0);
-    const final = f.releases.add(new Release(a, part, new ByFlag(flag), false, false));
-    const old = f.releases.add(new Release(a, part, always, true, false));
+    const final = f.releases.add(new Release(a, new ByFlag(flag), false, false));
+    const old = f.releases.add(new Release(a, always, true, false));
     const no = new Impossible(f.proofs.add(new NoSuchOutcome()));
     const empty = new Run<FlagChange, VerifiedPool>(0, 0);
     const clear = f.pool.single(f.changes.add(new FlagChange(new Id<Action>(0), null, flag, false)));
@@ -462,7 +456,7 @@ function round(f: mut<Facts>, after: Id<Action> | null, change: string, fails: b
         const field = new Id<Flag>(i);
         const rival = new Id<Flag>(k % 3);
         const place = new Id<Place>(change === "wrong field" ? k % 3 : i);
-        const step = f.releases.add(new Release(place, new Id<TypeRow>(0), always, false, false));
+        const step = f.releases.add(new Release(place, always, false, false));
         const at = new Id<Action>(f.actions.count());
         const clear = new FlagChange(at, null, change === "wrong clear" ? rival : field, false);
         const changes = f.pool.single(f.changes.add(clear));

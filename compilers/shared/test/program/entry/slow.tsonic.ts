@@ -318,7 +318,7 @@ class SlowSearch {
                 if (this.nativeRelease(program)) {
                     return true;
                 }
-            } else if (this.release(program, step.type)) {
+            } else if (this.release(program, code.body.place(step.place).type)) {
                 return true;
             }
         }

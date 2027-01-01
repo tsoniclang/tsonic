@@ -66,3 +66,9 @@ export function withoutIdleNames(body: owned<Body>, stamps: mut<BodyStamps>): Bo
 export function withoutIdleRows(body: owned<Body>, kept: Kept, stamps: mut<BodyStamps>): Body {
     design();
 }
+
+/** [lld] Copy the chosen form only to verify additional static requirements. Require
+ * the full set of rows with identical numbering. Retain declaration and call positions. */
+export function chosenForm(body: Body, stamps: mut<BodyStamps>): Body {
+    design();
+}

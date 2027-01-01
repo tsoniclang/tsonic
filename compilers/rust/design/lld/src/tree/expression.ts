@@ -4,6 +4,7 @@
  * Invoke records whether its declared result is unit before the failure wrapper.
  * A struct initializer carries its marker field name. A qualified call carries owner arguments independently of function arguments.
  * A variant or a present option can bind its value in an immediate match. Carry its Rust word on the path or payload.
+ * Invoke records receiver syntax once. Presence tests a place for a present or absent optional value.
  * Excludes: Source semantics and printing.
  */
 
@@ -72,6 +73,7 @@ export class Negated implements ImplicitlyCopyable {
     }
 }
 export class Invoke implements ImplicitlyCopyable {
+    receiverSyntax: boolean;
     unit: boolean;
     actuals: Run<Type> | null;
     ownerActuals: Run<Type> | null;
@@ -192,6 +194,15 @@ export class Cast implements ImplicitlyCopyable {
     readonly value: Id<Expression>;
     readonly type: string;
     constructor(value: Id<Expression>, type: owned<string>) {
+        design();
+    }
+}
+
+export class Presence implements ImplicitlyCopyable {
+    readonly value: Id<Expression>;
+    readonly present: boolean;
+
+    constructor(value: Id<Expression>, present: boolean) {
         design();
     }
 }
@@ -352,6 +363,7 @@ export type Expression =
     | ObjectValue
     | Cast
     | Minus
+    | Presence
     | Method
     | Address
     | Load

@@ -202,7 +202,7 @@ export function computed(page: Source, use: Use): boolean {
         return true;
     }
     const root: borrow<BindingRef | ModuleConstantId> = place.root;
-    return is<BindingRef>(root) && page.body.binding(root).declaration === null && !page.isInput(root);
+    return is<BindingRef>(root) && page.body.binding(root).temporary;
 }
 
 // A local that holds a loan can have taken it out of the very place that the call changes.

@@ -11,7 +11,7 @@ import type { borrow, mut, uint32 } from "@platform/core";
 import { concat, decimal } from "../../platform/format.js";
 import { environmentName } from "../../layout/environment.js";
 import { Field, Receiver } from "../../tree/expression.js";
-import { Cleanup, CopyForm, Struct, StructForm } from "../../tree/item.js";
+import { Cleanup, CopyForm, FieldWord, Struct, StructForm } from "../../tree/item.js";
 import { Attempt, Defer, Destroy, type Statement } from "../../tree/statement.js";
 import type { Tree } from "../../tree/tree.js";
 import { Type } from "../../tree/type.js";
@@ -59,7 +59,8 @@ export function environment(tree: mut<Tree>, forms: Forms, id: ClosureId): boole
         if (type === null) {
             return false;
         }
-        tree.fields.add(captureName(forms, id, i));
+        const word = captureName(forms, id, i);
+        tree.fields.add(new FieldWord(word, null));
         const native = tree.types.add(type);
         if (captureSlot(forms.layout.selection, id, i)) {
             fields.append(tree.types.add(new Type("Option", native, null, null)));
@@ -81,7 +82,7 @@ export function environment(tree: mut<Tree>, forms: Forms, id: ClosureId): boole
         if (!slot.content.owned()) {
             continue;
         }
-        const fieldName: string = tree.fields.row(words + index);
+        const fieldName: string = tree.fields.row(words + index).name;
         const executor = forms.layout.releaseExecutor(slot.type) !== null;
         if (group !== null) {
             const plan: borrow<Releasing> = forms.layout.releasing;

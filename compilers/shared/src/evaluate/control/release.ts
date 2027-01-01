@@ -233,7 +233,7 @@ function end(machine: mut<Machine>, source: Source, code: Verified, id: ActionId
         return;
     }
     const place = owned(resolve(machine, source, code, step.place));
-    machine.push(new Discarding(place, step.type, 0));
+    machine.push(new Discarding(place, code.body.place(step.place).type, 0));
 }
 
 function lose(machine: mut<Machine>, code: Verified, work: Lose): void {

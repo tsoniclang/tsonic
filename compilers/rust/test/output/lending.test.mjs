@@ -427,10 +427,14 @@ export function run(): uint32 { let x = "foo"; return measure(${argument}); }`);
         const text = project.files.find(file => file.path === "app/main.rs").text;
         assert.equal(/(?:Clone::clone|\.(?:clone|to_owned)\(\))/.test(text), kept, text);
         if (kept) {
-            assert.match(text, /let (\w+) = x\.clone\(\);\s*let (\w+) = Some\(&\1\);\s*measure\(\2\)\s*\}/);
+            assert.match(
+                text,
+                /let (\w+) = x\.(?:clone|to_owned)\(\);\s*let (\w+) = Some\((?:&\1|&\(&\1\)\[\.\.\])\);\s*measure\(\2\)\s*\}/,
+            );
         } else {
-            assert.match(text, /\bmeasure\(Some\(&x\)\)/);
+            assert.match(text, /\bmeasure\(Some\((?:&x|&\(&x\)\[\.\.\])\)\)/);
         }
+        checkClient(project, "assert_eq!(library::run(), 3);");
     }
 });
 
@@ -838,7 +842,8 @@ export function run(): boolean {
 }`);
     assert.equal(diagnostic, null);
     const text = project.files.find(row => row.path === "app/main.rs").text;
-    assert.match(text, /report\.record\(&[\w:]+\)/);
+    assert.match(text, /static REASON: &str = "absent";/);
+    assert.match(text, /report\.record\(REASON\)/);
     checkClient(project, "assert!(library::run());");
 });
 

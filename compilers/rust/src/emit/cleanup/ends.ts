@@ -12,7 +12,7 @@ import {
 import { ConstructorBody } from "@program/targets/control/bodies";
 import { assembleReceiver } from "../expressions/receiver.js";
 import { eventAt, returningReceiver } from "../frame/events.js";
-import { Method, Part, PendingPart } from "../../tree/expression.js";
+import { Presence, Part, PendingPart } from "../../tree/expression.js";
 import {
     Branch,
     Destroy,
@@ -116,7 +116,7 @@ function endFields(frame: mut<Frame>, page: Source, root: BindingRef, failed: En
     }
     // The other incoming arm can still own an intact replacement.
     const slot = frame.local(root);
-    const present = frame.expression(new Method(slot, "is_some"));
+    const present = frame.expression(new Presence(slot, true));
     frame.begin();
     const holder = frame.name(root);
     const whole = ownerValue(frame, holder, true, false);

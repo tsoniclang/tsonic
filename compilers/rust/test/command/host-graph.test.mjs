@@ -414,7 +414,7 @@ function suspension(dir, compiler) {
     const types = readFileSync(join(dir, "out/rust/tsonic_types.rs"), "utf8");
     assert.match(
         types,
-        /impl TryRelease for Function_\d+ [^]*?Self::Captures\d+\(environment\) => TryRelease::try_release\(environment\)/,
+        /impl TryRelease for Function\d+ [^]*?Self::Captures\d+\(environment\) => TryRelease::try_release\(environment\)/,
     );
     const runtime = readFileSync(join(dir, "node_modules/@tsonic/rust/runtime/async/task.rs"), "utf8");
     assert.match(

@@ -77,13 +77,13 @@ The last column names the test folder relative to `test`.
 | program/rows | Defines the data of a closed program and how its bodies are addressed | attributes body-list boundary comments demand driver externals function-source intact kernel-checks kernels made operands order outline packed program | program/entry |
 | program/projection | Interprets a choice in a template under a particular application | answers applications decisions deliveries | program |
 | program/types | Calculates layouts and type contents used by the closed program | contents declarations layouts outside placement public-names type-contents type-text | program |
-| program/targets | Determines which operations and storage a target must retain | comparison definitions equivalence families refusal releasing reliances statements supply | program/ownership |
+| program/targets | Determines which operations and storage a target must retain | callers definitions families family-loans refusal releasing reliances suppliers supply unions | program/ownership |
 | program/targets/selection | Select entries, close their demands and prove which values stay within an activation | counting cycles demand dispatch ends facts initializers invocations jobs kernel-links ready sources stays storage suggestions suppliers task-fields transfers | program/ownership |
 | program/targets/control | Describes the selected bodies that a target receives, and the evidence about storage, scopes and exits behind them | bodies cleanup events exits frames growth homes projection signals storage | program/ownership |
-| program/targets/publication | Fills the selected bodies: uses and their homes, departures, plans of cleanup, narrowings | select | program/ownership |
+| program/targets/publication | Fills the selected bodies: uses and their homes, departures, plans of cleanup, narrowings | delivery departures held invocations narrowing observations operands plans publish reachability saving select written | program/ownership |
 | program/loans | Projects loan positions, referents and dependencies through the closed bodies | flow nodes promises sources table | program/ownership |
 | program/applications | Reserves each needed instance and resolves its concrete call targets | clones comments demand entries instantiate pending requirements sites targets translation | program/entry |
-| program/templates | Determines which bodies and inputs have to be ready to check a template | bonds dependencies groups initializers needs remaining requests sources templates | program |
+| program/templates | Determines which bodies and inputs have to be ready to check a template | bonds dependencies forms groups initializers needs remaining requests sources templates | program |
 | program/search | Discovers the bodies and generated functions required by each entry | activations bodies waiting walk | program |
 | program/evaluation | Evaluates required expressions in a private program and attributes each failure to its request | constants outcomes prerequisites | program |
 | program/assembly | Produces the closed program after all required bodies have been checked | compile native-evidence | program/entry |

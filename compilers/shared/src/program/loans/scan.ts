@@ -489,7 +489,7 @@ function scanReleases(table: mut<LoanTable>, at: LoanBody): void {
             if (step.plain) {
                 continue;
             }
-            const released = at.nodes.released(step.type);
+            const released = at.nodes.released(at.code.body.place(step.place).type);
             if (released !== null) {
                 table.lend(at.places.start(step.place), released, at.number, step.place);
             }

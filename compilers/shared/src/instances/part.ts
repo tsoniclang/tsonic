@@ -20,7 +20,7 @@ import { Id } from "../base/identity/id.js";
 import { IdList } from "../base/identity/list.js";
 import { PairIndex } from "../base/identity/pair-index.js";
 import { Uint32Vector, zeros } from "../base/identity/uint32-vector.js";
-import type { Body, BodyRows } from "../core/bodies/body.js";
+import { type Body, type BodyRows, Branch } from "../core/bodies/body.js";
 import { ArrayBuild, ArrayFill, Begin, InterfaceBuild, Quoted, Widen } from "../core/operations/build.js";
 import { Call, CopyTarget, EvaluationTarget, openTarget, RequirementTarget } from "../core/operations/call.js";
 import { OpenCompute, Test } from "../core/operations/compute.js";
@@ -338,6 +338,20 @@ export class References {
     }
 }
 
+function choices(body: Body, kept: Kept): List<Branch> {
+    let decisions = createList<Branch>();
+    let destination: uint32 = 0;
+    for (let i: uint32 = 0; i < body.rows.operations.count(); i += 1) {
+        const id = new Id<OperationRow>(i);
+        const answer = kept.chosen(id);
+        if (answer !== null) {
+            appendRow(decisions, new Branch(i, destination, answer));
+        }
+        destination += kept.width(id);
+    }
+    return move(decisions);
+}
+
 // The bodies of a function and of its arrows, and for each body how control can leave its operations.
 export interface Codes {
     count(): uint32;
@@ -346,10 +360,12 @@ export interface Codes {
 }
 
 export class Code {
+    readonly choices: List<Branch>;
     readonly body: Body;
     readonly ways: Ways;
 
-    constructor(body: owned<Body>, ways: owned<Ways>) {
+    constructor(body: owned<Body>, ways: owned<Ways>, choices: owned<List<Branch>>) {
+        this.choices = move(choices);
         this.body = move(body);
         this.ways = move(ways);
     }
@@ -432,7 +448,7 @@ export class Selection {
             if (i !== 0) {
                 arrows.append(closures.at(i - 1));
             }
-            appendRow(left, new Code(move(body), move(ways)));
+            appendRow(left, new Code(move(body), move(ways), choices(codes.body(i), row.kept)));
         }
         references.named(constants, range, marks);
         return new Part(move(left), move(arrows), move(references));

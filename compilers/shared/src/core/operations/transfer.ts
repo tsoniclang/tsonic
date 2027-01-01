@@ -29,7 +29,7 @@ export class Borrow implements ImplicitlyCopyable {
     readonly result: SlotId;
     readonly place: PlaceId;
     readonly access: PassingMode;
-    // What the checker knows of the type in the place. Only verify reads it.
+    // The type proved at this borrow. Verification and publication check this view of the place.
     readonly view: TypeId;
 
     constructor(result: SlotId, place: PlaceId, access: PassingMode, view: TypeId) {

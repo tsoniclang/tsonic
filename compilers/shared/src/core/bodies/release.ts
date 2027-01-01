@@ -1,5 +1,5 @@
 import type { Id } from "../../base/identity/id.js";
-import type { PassingMode, TypeId } from "../../types/rows/type-rows.js";
+import type { PassingMode } from "../../types/rows/type-rows.js";
 import type { ImplicitlyCopyable } from "../../platform/core.js";
 import type { OperationId } from "../operations/operation.js";
 import type { LoopId, ScopeId } from "../storage/marks.js";
@@ -329,15 +329,13 @@ export class ByFlag implements ImplicitlyCopyable {
 
 export class Release implements ImplicitlyCopyable {
     readonly place: PlaceId;
-    readonly type: TypeId;
     readonly when: Always | ByFlag | IfReady;
     readonly plain: boolean;
 
     readonly construction: boolean;
 
-    constructor(place: PlaceId, type: TypeId, when: Always | ByFlag | IfReady, plain: boolean, construction: boolean) {
+    constructor(place: PlaceId, when: Always | ByFlag | IfReady, plain: boolean, construction: boolean) {
         this.place = place;
-        this.type = type;
         this.when = when;
         this.plain = plain;
         this.construction = construction;

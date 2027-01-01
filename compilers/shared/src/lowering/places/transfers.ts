@@ -50,7 +50,7 @@ function access(
     const at = frame.builder.point(loan);
     const type = frame.builder.rows.places.at(place).type;
     const scope = frame.scope();
-    const result = frame.builder.loan(type, mode, scope);
+    const result = frame.builder.loan(type, mode, scope, null);
     const receiver = frame.targets.receiver(node);
     const site = receiver === null ? new Origin(node, roleArgument) : new Origin(receiver, roleReceiver);
     frame.emitAt(site, new Borrow(result, place, mode, mode.mutable() ? type : input.type), at);

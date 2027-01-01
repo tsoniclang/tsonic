@@ -223,7 +223,7 @@ export function taskLoss(view: Observations, fields: TaskFields): TaskLoss | nul
                 const release = code.release(work.step);
                 slot = wholeSlot(code.body, release.place);
                 if (is<Always>(release.when)) {
-                    type = release.type;
+                    type = code.body.place(release.place).type;
                 }
             } else if (is<EndRemaining>(work)) {
                 const parts = code.remaining(work.parts);

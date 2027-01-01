@@ -1,4 +1,4 @@
-import { sliceUnits, unitLength } from "@platform/strings";
+import { sliceUnits, startsAt, unitLength } from "@platform/strings";
 import { concat } from "../platform/format.js";
 import { rowAt } from "@platform/list";
 import type { Tree } from "../tree/tree.js";
@@ -196,8 +196,7 @@ export class Names {
             }
             let start = end;
             while (start > 0) {
-                const unit = sliceUnits(module, start - 1, start);
-                if (unit !== null && unit === ".") {
+                if (startsAt(module, start - 1, ".")) {
                     break;
                 }
                 start -= 1;

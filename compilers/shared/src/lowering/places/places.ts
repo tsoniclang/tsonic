@@ -187,7 +187,13 @@ export function projected(
     const row = rows.expressions.at(leaf);
     const view = row.meaning;
     if (!is<Projection | View | Present | Element>(view) || captured(frame, rows, leaf) !== null) {
-        return through(frame, root);
+        const input = through(frame, root);
+        // A retained switch subject replaces the evaluation, not a refinement made by an earlier case.
+        if (is<View>(view) && view.payload && !frame.builder.rows.places.at(input).type.same(row.type)) {
+            const arm = frame.builder.rows.steps.add(new ArmStep(row.type));
+            return extended(frame, input, arm, row.type);
+        }
+        return input;
     }
     let type = row.type;
     if (is<View>(view) && !view.payload) {

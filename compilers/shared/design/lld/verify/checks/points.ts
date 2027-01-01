@@ -2,6 +2,7 @@
  * Check the executable occurrences against closed verification evidence.
  * Check structural sites before matching deliveries and walking proof blocks.
  * This check cannot manufacture a missing point or infer a different tree.
+ * The pending binding of Protected denotes exactly its Protect finalizer's error slot.
  */
 
 import { design } from "../../design.js";

@@ -456,11 +456,18 @@ export class ProtectedParts implements ImplicitlyCopyable {
     readonly body: StatementRef;
     readonly handler: Handler | null;
     readonly finalizer: StatementRef | null;
+    readonly pending: BindingRef | null;
 
-    constructor(body: StatementRef, handler: Handler | null, finalizer: StatementRef | null) {
+    constructor(
+        body: StatementRef,
+        handler: Handler | null,
+        finalizer: StatementRef | null,
+        pending: BindingRef | null,
+    ) {
         this.body = body;
         this.handler = handler;
         this.finalizer = finalizer;
+        this.pending = pending;
     }
 }
 
@@ -468,6 +475,7 @@ export class Protected implements ImplicitlyCopyable {
     readonly body: StatementRef;
     readonly handler: Handler | null;
     readonly finalizer: StatementRef | null;
+    readonly pending: BindingRef | null;
     readonly offers: ProtectedOffers;
     readonly after: Point;
 
@@ -475,6 +483,7 @@ export class Protected implements ImplicitlyCopyable {
         this.body = parts.body;
         this.handler = parts.handler;
         this.finalizer = parts.finalizer;
+        this.pending = parts.pending;
         this.offers = offers;
         this.after = after;
     }

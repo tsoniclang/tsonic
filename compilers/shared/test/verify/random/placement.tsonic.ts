@@ -514,7 +514,7 @@ function suffix(facts: mut<Facts>, owner: PlaceId, backing: PlaceId): ActionId {
     const flags = new Run<FlagChange, VerifiedPool>(0, 0);
     const flag = facts.flags.add(new Flag(scope, true, flags));
     const none = new Impossible(facts.proofs.add(new ResolvedEffect()));
-    const finish = facts.releases.add(new Release(owner, typeAt(0), always, false, false));
+    const finish = facts.releases.add(new Release(owner, always, false, false));
     const end = facts.actions.add(new Action(scope, new RunEnd(finish), null, none, flags));
     const choice = facts.actions.add(new Action(scope, new Select(flag, null, null), end, none, flags));
     const details = new SupportDetails(null, new Run<Step, VerifiedPool>(0, 0), false, false);

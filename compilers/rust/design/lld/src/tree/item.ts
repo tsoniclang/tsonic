@@ -6,6 +6,7 @@
  * Owns: Items of a module: use, struct, enum, trait, impl, function, constant, static.
  * Keep declared type parameters on the generic struct.
  * A generic struct records the missing storage parameters as one zero-sized marker and its field name.
+ * FieldWord records the chosen spelling and whether that authored spelling requires a local case allowance.
  * Excludes: Source semantics or an executable copy of shared instructions.
  */
 
@@ -141,6 +142,15 @@ export class StructForm implements ImplicitlyCopyable {
     readonly words: uint32;
     readonly finish: boolean;
     constructor(copies: CopyForm, identity: boolean, access: uint32 | null, finish: boolean, words: uint32) {
+        design();
+    }
+}
+
+export class FieldWord implements ImplicitlyCopyable {
+    readonly name: string;
+    readonly parameter: string | null;
+
+    constructor(name: owned<string>, parameter: owned<string | null>) {
         design();
     }
 }

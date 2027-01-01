@@ -670,7 +670,7 @@ export class Families {
         visible: Uint32Vector,
         witnesses: Uint32Vector,
     ) {
-        const source = new Definitions(program, layout.selected, true);
+        const source = new Definitions(program, layout.selected);
         const types = program.types.count();
         const bodies = program.instances();
         const shapes = layoutCounts(source.groups, types);

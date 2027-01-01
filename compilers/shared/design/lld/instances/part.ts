@@ -1,6 +1,9 @@
 /** [lld]
  * Owns: The bodies of a group that an instance has, and what they refer to: types, selected targets, constants, arrows
  * Collect direct and external applications in encounter order. Both share the same projection and fit rules.
+ * At an application choice, carry the original decision and the operation boundary
+ * in the retained body. Count expanded operations in the destination. Never infer
+ * a branch choice from a second instance or from the size of the result.
  * Excludes: Which blocks run
  * Index the unresolved requirement once per call occurrence. Remove parallel operator slots. The
  * closed part refers only to selected members, built-ins, constants and concrete types.
@@ -16,7 +19,7 @@ import type { BodyStamps } from "../core/bodies/structure.js";
 import type { Arena } from "../base/identity/arena.js";
 import { IdList } from "../base/identity/list.js";
 import { Uint32Vector } from "../base/identity/uint32-vector.js";
-import type { Body } from "../core/bodies/body.js";
+import type { Body, Branch } from "../core/bodies/body.js";
 import { EvaluationTarget, RequirementTarget } from "../core/operations/call.js";
 import { type Constant } from "../core/storage/constant.js";
 import { type ClosureKey, type DeliveryKey, type ExternalId, type InstanceId } from "../core/storage/key.js";
@@ -109,10 +112,11 @@ export interface Codes {
 }
 
 export class Code {
+    readonly choices: List<Branch>;
     readonly body: Body;
     readonly ways: Ways;
 
-    constructor(body: owned<Body>, ways: owned<Ways>) {
+    constructor(body: owned<Body>, ways: owned<Ways>, choices: owned<List<Branch>>) {
         design();
     }
 }

@@ -1,3 +1,4 @@
+import { neverFails } from "../../../src/core/bodies/verified.js";
 import { BodyStamps, Point } from "../../../src/core/bodies/structure.js";
 import { TicketTree, record } from "./ticket/tree.tsonic.js";
 import { proofBody, proofOperation, proofRows } from "../../lowering/proof.tsonic.js";
@@ -205,7 +206,7 @@ export function cleanupForms(): boolean {
     let facts = new Facts(releaseFailureOnly);
     const error = new Id<Slot>(3);
     const failed = facts.routes.add(new Route(new Raising(error), null, new CallerError(error)));
-    const release = facts.releases.add(new Release(new Id<Place>(0), new Id<TypeRow>(0), always, false, false));
+    const release = facts.releases.add(new Release(new Id<Place>(0), always, false, false));
     const work = new RunEnd(release);
     const action = facts.actions.add(
         new Action(rootScope(), work, null, new Possible(failed), new Run<FlagChange, VerifiedPool>(0, 0)),
@@ -326,9 +327,9 @@ export function emptyEntries(): boolean {
         checked.facts.blocks.count() === 3 &&
         checked.facts.blocks.at(new Id<Block>(1)).count === 0 &&
         checked.facts.blocks.at(new Id<Block>(2)).count === 0 &&
-        checked.flags().count === 0 &&
+        checked.flagCount() === 0 &&
         checked.effect().same(releaseFailureOnly) &&
-        checked.facts.fails
+        !checked.facts.effect.same(neverFails)
     );
 }
 
@@ -774,8 +775,8 @@ function operationFacts(
 export function makeFacts(body: Body, t: TicketTypes, change: string): Facts {
     let f = new Facts(writtenFailurePossible);
     f.blocks = blockOccurrences(body);
-    cleanupAction(f, 4, t.task, "");
-    const d = cleanupAction(f, 0, t.ticket, change);
+    cleanupAction(f, 4, "");
+    const d = cleanupAction(f, 0, change);
     const waiting = resumptions(f, d);
     const live = saved(f, change);
     boundaries(f);

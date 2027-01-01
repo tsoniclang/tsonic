@@ -128,8 +128,8 @@ export function split(frame: mut<Frame>, rows: TypedRows, node: NodeId, action: 
         return;
     }
     const scope = frame.scope();
-    const first = frame.builder.loan(row.type, mode, scope);
-    const second = frame.builder.loan(row.type, mode, scope);
+    const first = frame.builder.loan(row.type, mode, scope, null);
+    const second = frame.builder.loan(row.type, mode, scope, null);
     const begin = frame.builder.point(new ActivatePhase());
     frame.emitAt(new Origin(row.node, roleWritten), new Split(first, second, cut.source, cut.at, action.fails), begin);
     store(frame, origin, action.first, first);
