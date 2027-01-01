@@ -62,7 +62,7 @@ export function declaredCalls(program: Program, index: uint32): List<uint32> {
             continue;
         }
         appendRow(result, open.expressions.at(i).position);
-        appendRow<uint32>(result, is<InstanceKey>(key) ? key.declaration().position + 1 : missing);
+        appendRow<uint32>(result, is<InstanceKey>(key) && !key.made() ? key.declaration().position + 1 : missing);
         appendRow<uint32>(result, is<InstanceKey>(key) ? key.actuals.start : missing);
     }
     return move(result);

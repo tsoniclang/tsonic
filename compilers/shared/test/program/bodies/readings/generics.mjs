@@ -191,9 +191,45 @@ export function writtenDefinitions(api) {
     assert.deepEqual(base, api.writtenDefinitions(assembly, selected, null, null));
 }
 
+function copyOwners(api) {
+    const source = `
+        import { operators } from "lang:arithmetic";
+        import { Clone } from "lang:capabilities";
+        class Owner { constructor() {} }
+        class Rc<T> implements Clone {
+            n: int32;
+            constructor(n: int32) { this.n = n; }
+            [operators.clone](this: Rc<T>): Rc<T> { return new Rc<T>(this.n + 1); }
+        }
+        function current<T>(v: Rc<T>): Rc<T> { return v.clone(); }
+        function duplicate<T extends Clone>(v: T): T { return v.clone(); }
+        export function run(): boolean {
+            const a = new Rc<Owner>(1);
+            const b = new Rc<string>(2);
+            return current<Owner>(a).n === 2 && current<string>(b).n === 3
+                && duplicate<Rc<Owner>>(a).n === 2 && duplicate<string>("test") === "test";
+        }
+    `;
+    const assembly = checked(api, { library: true, source });
+    const selected = api.textSelection(assembly, "run");
+    const rows = api
+        .readings(assembly, selected)
+        .map(({ number, device }) => api.readingBody(selected, number, device));
+    for (const name of ["current", "duplicate"]) {
+        const group = rows.filter(b => b.definition.name === name);
+        assert.equal(group.length, 2);
+        const keys = group.map(b => api.originalTypes(assembly, selected, b.number));
+        assert.deepEqual(keys[0], keys[1]);
+        const [input, result] = keys[0];
+        assert.equal(input, result);
+        assert.deepEqual(keys[0], name === "current" ? [input, result, input] : [input, result]);
+    }
+}
+
 export function genericCases() {
     return [
         supplierDefinitions,
+        copyOwners,
         elementEndings,
         cleanupDefinitions,
         writtenEnds,
