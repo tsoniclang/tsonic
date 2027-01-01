@@ -184,7 +184,7 @@ export class Layout {
                 if (this.families.generic(id)) {
                     if (input.mode.read() && open !== null) {
                         const shape = program.types.at(open).shape;
-                        if (is<Variable>(shape) && this.families.binder(program, id, shape) !== null) {
+                        if (is<Variable>(shape) && this.families.binder(program, id, open) !== null) {
                             this.inputForms.insert(number, ref.position, 2);
                         }
                     }
@@ -403,7 +403,7 @@ export class Layout {
             return false;
         }
         const shape = this.program.types.at(payload).shape;
-        return is<Variable>(shape) && this.families.binder(this.program, id, shape) !== null;
+        return is<Variable>(shape) && this.families.binder(this.program, id, payload) !== null;
     }
 
     wholeResult(id: InstanceId, type: TypeId): boolean {

@@ -19,7 +19,7 @@ import type { Run } from "../tree/run.js";
 import { design } from "../../design.js";
 import { type Captured, type FunctionValue, type JobValue, TaskStart } from "../tree/expression.js";
 import type { ArrowForm, Parameter, Type } from "../tree/type.js";
-import type { Arrow, Enumeration, StructEnd } from "../tree/item.js";
+import type { Arrow, Enumeration, TypeEnd } from "../tree/item.js";
 import type { ReleaseForm, StepOwner } from "./release/header.js";
 
 import { type mut, type uint32 } from "@platform/core";
@@ -44,12 +44,7 @@ export function whereBounds(out: mut<Writer>, tree: Tree, predicates: Run<Type> 
 }
 
 /** [lld] Print the release trait for the selected receiver with ordinary Rust type arguments, retaining each fixed argument and declaring only the actual binders. */
-export function releaseApplication(
-    out: mut<Writer>,
-    tree: Tree,
-    row: StructEnd | Enumeration,
-    form: ReleaseForm,
-): void {
+export function releaseApplication(out: mut<Writer>, tree: Tree, row: TypeEnd | Enumeration, form: ReleaseForm): void {
     design();
 }
 

@@ -29,7 +29,7 @@ import {
     NativeAlias,
     NativeDrop,
     Struct,
-    StructEnd,
+    TypeEnd,
     StructForm,
 } from "../../tree/item.js";
 import { Address, type Expression, Invoke, Receiver } from "../../tree/expression.js";
@@ -105,6 +105,9 @@ function declarations(
         if (tagged(program, type)) {
             if (forms.families.groups.layout(type).same(type) && !variant(tree, program, type, forms)) {
                 return internal("union payload", null);
+            }
+            if (!suppliers.supplyEnds(tree, modules, typesOf, type, null)) {
+                return internal("union end application", null);
             }
             continue;
         }
@@ -199,12 +202,12 @@ function structureEnd(
     type: TypeId,
     row: Struct,
     stepOnly: boolean,
-): StructEnd | Refusal | null {
+): TypeEnd | Refusal | null {
     const method = releaseMethod(tree, forms.program, forms.layout, type);
     if (method === null || is<Refusal>(method)) {
         return method;
     }
-    let end = new StructEnd(row, method);
+    let end = new TypeEnd(row.name, row.form.lifetimes, row.parameters, method);
     end.stepOnly = stepOnly;
     if (row.parameters !== null) {
         if (stepOnly) {
@@ -251,7 +254,7 @@ class Suppliers {
         this.open = move(found);
     }
 
-    supplyEnds(tree: mut<Tree>, modules: mut<OutputModules>, forms: Forms, type: TypeId, row: Struct): boolean {
+    supplyEnds(tree: mut<Tree>, modules: mut<OutputModules>, forms: Forms, type: TypeId, row: Struct | null): boolean {
         const families: borrow<Families> = forms.layout.families;
         const owner = families.groups.layout(type);
         const plain = families.bounds.plainLayout(owner);
@@ -264,8 +267,12 @@ class Suppliers {
         if (!ordinary && !checked) {
             return true;
         }
-        const application = !plain && row.parameters !== null ? valueType(tree, forms, type) : null;
-        if (!plain && row.parameters !== null && application === null) {
+        const count = families.applied(type) ? families.arity(forms.program, type) : 0;
+        const parameters = row === null ? structParameters(tree, count) : row.parameters;
+        const name = row === null ? forms.layout.structs.unions.name(forms.program, type, false) : row.name;
+        const lifetimes: uint32 = row === null ? (forms.layout.lifetime(type) ? 1 : 0) : row.form.lifetimes;
+        const application = !plain && parameters !== null ? valueType(tree, forms, type) : null;
+        if (!plain && parameters !== null && application === null) {
             return false;
         }
         const explicit = families.ends.consumingEnd(type);
@@ -274,25 +281,32 @@ class Suppliers {
             if (fails ? !checked : !ordinary) {
                 continue;
             }
-            let supplied = supplyEnd(tree, row, fails, explicit);
+            const cleanup = supplyEnd(tree, fails, explicit);
+            let supplied = new TypeEnd(name, lifetimes, parameters, cleanup);
             if (plain) {
-                supplied.releaseParameters = row.parameters;
+                supplied.releaseParameters = parameters;
             } else if (application !== null) {
-                supplied.releaseArguments = application.actuals;
+                const inner = application.inner;
+                const bare = application.name === "Option" && inner !== null ? tree.types.at(inner) : application;
+                supplied.releaseArguments = bare.actuals;
             }
-            place(tree, modules, forms, owner, supplied);
+            if (row === null) {
+                tree.items.add(supplied);
+            } else {
+                place(tree, modules, forms, owner, supplied);
+            }
         }
         return true;
     }
 }
 
-function supplyEnd(tree: mut<Tree>, row: Struct, fails: boolean, explicit: boolean): StructEnd {
+function supplyEnd(tree: mut<Tree>, fails: boolean, explicit: boolean): Cleanup {
     let body = new IdList<Statement>();
     if (explicit) {
         const receiver = tree.expressions.add(new Receiver(false));
         body.append(tree.addStatement(new Destroy(receiver, false, false), 0));
     }
-    return new StructEnd(row, new Cleanup(tree.block(body), fails, false, false, null));
+    return new Cleanup(tree.block(body), fails, false, false, null);
 }
 
 function place(
@@ -300,7 +314,7 @@ function place(
     modules: mut<OutputModules>,
     typesOf: Forms,
     type: TypeId,
-    row: Struct | StructEnd | NativeAlias,
+    row: Struct | TypeEnd | NativeAlias,
 ): void {
     const home = definitionHome(typesOf.program, typesOf.layout.selection, typesOf.layout.families, type);
     if (home === null) {

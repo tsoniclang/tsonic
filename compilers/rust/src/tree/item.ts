@@ -217,7 +217,7 @@ export class Struct implements ImplicitlyCopyable {
     }
 }
 
-export class StructEnd implements ImplicitlyCopyable {
+export class TypeEnd implements ImplicitlyCopyable {
     predicates: Run<Type> | null;
     stepOnly: boolean;
     readonly name: string;
@@ -226,12 +226,17 @@ export class StructEnd implements ImplicitlyCopyable {
     readonly release: Cleanup | NativeDrop | Descent;
     releaseArguments: Run<Type> | null;
     releaseParameters: Run<Type> | null;
-    constructor(row: Struct, release: Cleanup | NativeDrop | Descent) {
+    constructor(
+        name: owned<string>,
+        lifetimes: uint32,
+        parameters: Run<Type> | null,
+        release: Cleanup | NativeDrop | Descent,
+    ) {
         this.predicates = null;
         this.stepOnly = false;
-        this.name = row.name;
-        this.lifetimes = row.form.lifetimes;
-        this.parameters = row.parameters;
+        this.name = name;
+        this.lifetimes = lifetimes;
+        this.parameters = parameters;
         this.release = release;
         this.releaseArguments = null;
         this.releaseParameters = null;
@@ -333,7 +338,7 @@ export type Item =
     | Arrow
     | Enumeration
     | Struct
-    | StructEnd
+    | TypeEnd
     | Module
     | Routine
     | Start

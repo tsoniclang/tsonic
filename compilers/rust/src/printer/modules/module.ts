@@ -30,7 +30,7 @@ import {
     Start,
     StaticValue,
     Struct,
-    StructEnd,
+    TypeEnd,
     ThreadImplementation,
     Trait,
 } from "../../tree/item.js";
@@ -111,7 +111,7 @@ export class Draft {
 export function definitions(
     draft: owned<Draft>,
     tree: Tree,
-    rows: List<Struct | StructEnd | NativeAlias | Trait | SliceView | StaticValue>,
+    rows: List<Struct | TypeEnd | NativeAlias | Trait | SliceView | StaticValue>,
     scopes: ImportNames,
     children: List<Module>,
 ): RustFile {
@@ -136,7 +136,7 @@ export function definitions(
             out.line();
             out.bind(row.name);
             structure(out, tree, row);
-        } else if (is<StructEnd>(row)) {
+        } else if (is<TypeEnd>(row)) {
             if (tree.usage.names(concat(prefix, row.name))) {
                 releaseImpl(out, tree, row);
             }
@@ -284,7 +284,7 @@ export function printModule(tree: Tree, publicTypes: Tree | null, path: string, 
             }
             out.bind(item.name);
             structure(out, tree, item);
-        } else if (is<StructEnd>(item)) {
+        } else if (is<TypeEnd>(item)) {
             if (tree.usage.names(concat("crate::", concat(prefix, item.name)))) {
                 releaseImpl(out, tree, item);
             }

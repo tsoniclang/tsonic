@@ -1,6 +1,7 @@
 import { carrierWord } from "@types/rows/carrier";
 import { EndValue, EndRange, EndOffer } from "@program/targets/control/cleanup";
-import { Bounds, receiverSlot, slotOf, staticCall } from "./bounds.js";
+import { classSubject, routineSubject } from "@program/targets/parameters/subject";
+import { Bounds, staticCall, nativeNeeds, nativeConvention } from "./bounds.js";
 import type { EndPlan } from "./ends.js";
 import { type FieldNames, fieldTaken } from "./class.js";
 import { concat, decimal } from "../platform/format.js";
@@ -34,7 +35,7 @@ import {
     kindString,
     kindUnion,
 } from "@types/domains/domains";
-import { ClassType, Variable, type TypeId, type TypeRow } from "@types/rows/type-rows";
+import { Variable, type TypeId, type TypeRow } from "@types/rows/type-rows";
 import type { Boxes } from "./box.js";
 import { pointer, viewAddress, wholeRead } from "./loan.js";
 
@@ -61,43 +62,21 @@ function layoutCounts(groups: Representatives, size: uint32, types: IdList<TypeR
 
 // Rust requires every struct parameter to occur in storage. In particular, a
 // typed index whose sole field is a number must retain its nominal identity.
-function mentions(program: Program, type: TypeId, owner: TypeId, position: uint32): boolean {
-    const shape = program.types.at(type).shape;
-    if (is<Variable>(shape)) {
-        if (type.same(owner)) {
+// A structural alias uses the identity of its open variables, which may
+// have different declarations and coincident actual types.
+function includesSlot(program: Program, type: TypeId, slot: TypeId): boolean {
+    if (type.same(slot)) {
+        return true;
+    }
+    if (!program.types.open(type) || is<Variable>(program.types.at(type).shape)) {
+        return false;
+    }
+    const union = program.types.kind(type).same(kindUnion);
+    const count = union ? program.types.memberCount(type) : program.types.argumentCount(type);
+    for (let i: uint32 = 0; i < count; i += 1) {
+        const child = union ? program.types.member(type, i) : program.types.argument(type, i);
+        if (includesSlot(program, child, slot)) {
             return true;
-        }
-        const nominal = program.types.at(owner).shape;
-        return (
-            !shape.asked &&
-            is<ClassType>(nominal) &&
-            shape.declaration.same(nominal.declaration) &&
-            shape.position === position
-        );
-    }
-    const kind = program.types.kind(type);
-    const payload = optionalPayload(program, type);
-    if (payload !== null) {
-        return mentions(program, payload, owner, position);
-    }
-    if (kind.same(kindUnion)) {
-        for (let i: uint32 = 0; i < program.types.memberCount(type); i += 1) {
-            if (mentions(program, program.types.member(type, i), owner, position)) {
-                return true;
-            }
-        }
-    }
-    if (
-        kind.same(kindList) ||
-        kind.same(kindNominal) ||
-        kind.same(kindRecord) ||
-        kind.same(kindBlock) ||
-        kind.same(kindUnsafeCell)
-    ) {
-        for (let i: uint32 = 0; i < program.types.argumentCount(type); i += 1) {
-            if (mentions(program, program.types.argument(type, i), owner, position)) {
-                return true;
-            }
         }
     }
     return false;
@@ -519,7 +498,7 @@ function variation(program: Program, ends: EndPlan, source: Definitions, groups:
             }
         }
         for (let j: uint32 = 0; j < a.actuals.count; j += 1) {
-            if (left !== null && receiverSlot(program, source, first, j) !== null) {
+            if (left !== null && routineSubject(program, ends.selection, first).alias(program, offset + j) !== null) {
                 continue;
             }
             positions.compare(ends, first.position, offset + j, program.at(a.actuals, j), program.at(b.actuals, j));
@@ -566,13 +545,18 @@ function refine(
 ): Representatives {
     const initial = routineCounts(source.groups, program.instances());
     let keys = new PairIndex();
+    const needs = nativeNeeds(program, ends.selection, source);
+    let native = new PairIndex();
+    let combined = new PairIndex();
     let bodies = zeros(program.instances());
     let preferences = zeros(program.instances());
     for (let i: uint32 = 0; i < program.instances(); i += 1) {
         const id = new Id<InstanceKey>(i);
         if (initial.at(source.groups.routine(id).position) > 1) {
             const key = convention(program, ends.selection, source, keys, id);
-            bodies.replace(i, key);
+            const required = nativeConvention(program, ends.selection, needs, native, id);
+            const next = combined.count() + 1;
+            bodies.replace(i, combined.insert(key, required, next) ?? next);
             const order = routineRank(program, ends, source, id);
             preferences.replace(i, order);
         }
@@ -630,13 +614,7 @@ function representationGroups(
 
 // A single element may have an ordinary Rust destructor even when its
 // container must explicitly visit every live member in reverse order.
-function orderedElement(
-    program: Program,
-    ends: EndPlan,
-    source: Definitions,
-    id: InstanceId,
-    position: uint32,
-): boolean {
+function orderedElement(program: Program, ends: EndPlan, id: InstanceId, position: uint32): boolean {
     const body = ends.selection.body(id.position, new Host());
     for (let i: uint32 = 0; i < rowCount(body.bindings); i += 1) {
         const binding = rowAt(body.bindings, i);
@@ -648,8 +626,9 @@ function orderedElement(
         if (!kind.same(kindList) && !kind.same(kindArray)) {
             continue;
         }
-        const item = program.types.at(program.types.argument(open, 0)).shape;
-        if (is<Variable>(item) && !item.asked && slotOf(program, source, id, item) === position) {
+        const element = program.types.argument(open, 0);
+        const slot = routineSubject(program, ends.selection, id).position(program, element);
+        if (slot !== null && slot === position) {
             return true;
         }
     }
@@ -660,33 +639,31 @@ function releaseOwners(program: Program, ends: EndPlan, groups: Representatives,
     let receivers = zeros(program.types.count());
     let seen = new PairIndex();
     let conventions = new PairIndex();
-    let records = new PairIndex();
-    for (let i: uint32 = 0; i < types.count(); i += 1) {
-        const type = types.at(i);
-        if (program.types.kind(type).same(kindRecord) && ends.stepGroup(type) === null && ends.operation(type) !== 0) {
-            records.insert(groups.layout(type).position, ends.operation(type), type.position);
-        }
-    }
-    for (let i: uint32 = 0; i < types.count(); i += 1) {
-        const type = types.at(i);
-        const owner = groups.layout(type);
-        if (program.types.kind(type).same(kindRecord) && ends.operation(type) !== 0) {
-            const ordinary = records.lookup(owner.position, ends.operation(type));
-            // Keep the queue-specific operation even if release can use the ordinary fields.
-            const shared = ends.descendingField(type) === null ? ordinary : null;
+    // A concrete queue job can use an ordinary end as its public entry
+    // point. Another concrete queue is never that ordinary entry point.
+    for (let pass: uint32 = 0; pass < 2; pass += 1) {
+        const queued = pass !== 0;
+        for (let i: uint32 = 0; i < types.count(); i += 1) {
+            const type = types.at(i);
+            if ((ends.stepGroup(type) !== null && ends.consumingEnd(type)) !== queued) {
+                continue;
+            }
+            const owner = groups.layout(type);
+            const cleanup = program.cleanup(type);
+            const hook = is<Cleanup>(cleanup) ? cleanup.hook : null;
+            const native = hook !== null && ends.nativeEnd(type);
+            const receiver: uint32 = hook === null || native ? 0 : groups.routine(hook).position + 1;
+            const effect: uint32 = !ends.ends(type) ? 0 : native ? 1 : ends.releasing.throws(type) ? 3 : 2;
+            const operation: uint32 = ends.caller(type) ? effect + 4 : effect;
+            const key = conventions.count();
+            const existing = conventions.insert(receiver, operation, key);
+            const choice = existing ?? key;
+            const prior = queued
+                ? seen.lookup(owner.position, choice)
+                : seen.insert(owner.position, choice, type.position);
+            const shared = queued && ends.descendingField(type) !== null ? null : prior;
             receivers.replace(type.position, shared ?? type.position);
-            continue;
         }
-        const cleanup = program.cleanup(type);
-        const hook = is<Cleanup>(cleanup) ? cleanup.hook : null;
-        const native = hook !== null && ends.nativeEnd(type);
-        const receiver: uint32 = hook === null || native ? 0 : groups.routine(hook).position + 1;
-        const effect: uint32 = !ends.ends(type) ? 0 : native ? 1 : ends.releasing.throws(type) ? 3 : 2;
-        const operation: uint32 = ends.caller(type) ? effect + 4 : effect;
-        const key = conventions.count();
-        const existing = conventions.insert(receiver, operation, key);
-        const prior = seen.insert(owner.position, existing ?? key, type.position);
-        receivers.replace(type.position, prior ?? type.position);
     }
     return move(receivers);
 }
@@ -744,7 +721,7 @@ function needsExplicitHook(
             positions.varying.lookup(hook.position, j) === null ||
             positions.explicit.lookup(hook.position, j) !== null ||
             ends.operation(actual) !== 0 ||
-            (ends.ends(actual) && orderedElement(program, ends, source, hook, j))
+            (ends.ends(actual) && orderedElement(program, ends, hook, j))
         ) {
             return true;
         }
@@ -821,7 +798,7 @@ export class Families {
         const first = this.groups.routine(id);
         return (
             this.routinesBySlot.explicit.lookup(first.position, position) !== null ||
-            orderedElement(program, this.ends, this.source, first, position)
+            orderedElement(program, this.ends, first, position)
         );
     }
 
@@ -844,7 +821,7 @@ export class Families {
                     : end.binding;
             if (is<BindingRef>(root)) {
                 const open = this.source.binding(id, root);
-                if (open !== null && mentions(program, open, owner, position)) {
+                if (open !== null && classSubject(program, owner).names(program, open, position)) {
                     return true;
                 }
             }
@@ -855,11 +832,11 @@ export class Families {
                 continue;
             }
             const receiver = call.owner;
-            if (receiver !== null && mentions(program, receiver, owner, position)) {
+            if (receiver !== null && classSubject(program, owner).names(program, receiver, position)) {
                 return true;
             }
             for (let j: uint32 = 0; j < call.actuals.count; j += 1) {
-                if (mentions(program, program.types.argument(call.actuals, j), owner, position)) {
+                if (classSubject(program, owner).names(program, program.types.argument(call.actuals, j), position)) {
                     return true;
                 }
             }
@@ -891,10 +868,10 @@ export class Families {
         if (this.ends.nativeEnd(owner)) {
             return false;
         }
+        if (this.ends.stepGroup(owner) !== null && this.ends.consumingEnd(owner)) {
+            return true;
+        }
         if (program.types.kind(owner).same(kindRecord)) {
-            if (this.ends.stepGroup(owner) !== null) {
-                return true;
-            }
             if (this.ends.operation(this.argument(program, owner, owner, position)) !== 0) {
                 return false;
             }
@@ -972,7 +949,7 @@ export class Families {
             for (let i: uint32 = 0; i < program.types.argumentCount(record.pattern); i += 1) {
                 if (
                     program.types.fieldAccess(record.pattern, i).owned() &&
-                    mentions(program, program.types.argument(record.pattern, i), slot, position)
+                    includesSlot(program, program.types.argument(record.pattern, i), slot)
                 ) {
                     return (
                         this.layoutsBySlot.explicit.lookup(this.releaseOwner(type).position, position) !== null ||
@@ -994,7 +971,11 @@ export class Families {
             ) {
                 continue;
             }
-            if (open !== null && this.nativeFields.slot(type, j) === null && mentions(program, open, type, position)) {
+            if (
+                open !== null &&
+                this.nativeFields.slot(type, j) === null &&
+                classSubject(program, type).names(program, open, position)
+            ) {
                 return true;
             }
         }
@@ -1031,12 +1012,9 @@ export class Families {
         return this.routinesBySlot.cloning.lookup(this.groups.routine(id).position, position) !== null;
     }
 
-    binder(program: Program, id: InstanceId, shape: Variable): uint32 | null {
-        if (shape.asked) {
-            return null;
-        }
-        const slot = slotOf(program, this.source, id, shape);
-        return this.varying(id, slot) ? slot : null;
+    binder(program: Program, id: InstanceId, open: TypeId): uint32 | null {
+        const slot = routineSubject(program, this.ends.selection, id).position(program, open);
+        return slot !== null && this.varying(id, slot) ? slot : null;
     }
 
     generic(id: InstanceId): boolean {

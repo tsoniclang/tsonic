@@ -21,7 +21,7 @@
 
 import { design } from "../../design.js";
 import { type mut } from "@platform/core";
-import { type SliceView, type Struct, type StructEnd, type ThreadImplementation, type Trait } from "../tree/item.js";
+import { type SliceView, type Struct, type TypeEnd, type ThreadImplementation, type Trait } from "../tree/item.js";
 import type { Tree } from "../tree/tree.js";
 import type { Writer } from "./writer.js";
 
@@ -30,7 +30,7 @@ export function structure(out: mut<Writer>, tree: Tree, row: Struct): void {
 }
 
 /** [lld] Print one selected end using its own parameter list and receiver arguments. */
-export function releaseImpl(out: mut<Writer>, tree: Tree, row: StructEnd): void {
+export function releaseImpl(out: mut<Writer>, tree: Tree, row: TypeEnd): void {
     design();
 }
 

@@ -22,7 +22,7 @@ import {
     type NativeAlias,
     type StaticValue,
     type Struct,
-    type StructEnd,
+    type TypeEnd,
     type Trait,
     type SliceView,
 } from "../tree/item.js";
@@ -30,7 +30,7 @@ import { TextIndex } from "@base/text/text-index";
 
 export class OutputModule {
     readonly id: ModuleId;
-    declarations: List<Struct | StructEnd | NativeAlias | Trait | SliceView | StaticValue>;
+    declarations: List<Struct | TypeEnd | NativeAlias | Trait | SliceView | StaticValue>;
     path: string;
     name: string;
     parent: uint32 | null;
@@ -40,7 +40,7 @@ export class OutputModule {
     arrows: IdList<ClosureKey>;
 
     constructor(id: ModuleId, name: owned<string>, path: owned<string>) {
-        this.declarations = createList<Struct | StructEnd | NativeAlias | Trait | SliceView | StaticValue>();
+        this.declarations = createList<Struct | TypeEnd | NativeAlias | Trait | SliceView | StaticValue>();
         this.parent = null;
         this.relative = null;
         this.children = createList<Module>();
@@ -343,7 +343,7 @@ export class OutputModules {
     declare(
         this: mut<OutputModules>,
         id: ModuleId,
-        row: Struct | StructEnd | NativeAlias | Trait | SliceView | StaticValue,
+        row: Struct | TypeEnd | NativeAlias | Trait | SliceView | StaticValue,
     ): void {
         const position = this.positions.at(id.position) - 1;
         appendRow(editRow(this.files, position).declarations, row);
