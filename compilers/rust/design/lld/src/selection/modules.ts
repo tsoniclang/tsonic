@@ -1,4 +1,5 @@
 /** [lld]
+ * Register and emit a generic definition in its declaring module, independently of closed aliases.
  * Owns: Which module becomes which file, and its name in the crate.
  * Use the checked path for the physical file and the root instance for its
  * logical scope. Intern each original directory under its parent once. Reserve
@@ -27,9 +28,12 @@ import { type List } from "@platform/list";
 import type { Program } from "@program/rows/program";
 import type { Selection } from "@program/targets/control/select";
 import type { ModuleId } from "@source/project";
+import type { Families } from "../layout/definitions.js";
+import type { TypeId } from "@types/rows/type-rows";
 import type { Link } from "./links.js";
 import type { RustOptions } from "./options.js";
 import type { OutputStructs } from "./structs.js";
+import type { Selected } from "./exports.js";
 import { RustNames } from "./names.js";
 
 export class OutputModule {
@@ -59,8 +63,8 @@ export class OutputModules {
 
     constructor(
         program: Program,
-        selection: Selection,
-        structs: OutputStructs,
+        output: Selected,
+        families: Families,
         roots: owned<RustNames>,
         options: RustOptions,
     ) {
@@ -75,4 +79,14 @@ export class OutputModules {
     name(id: ModuleId): string {
         design();
     }
+}
+
+/** [lld] Resolve a shared nominal family at its declaration before applying module names. */
+export function definitionHome(
+    program: Program,
+    selection: Selection,
+    families: Families,
+    type: TypeId,
+): ModuleId | null {
+    design();
 }

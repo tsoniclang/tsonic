@@ -848,7 +848,8 @@ test("direct records retain the installation order and earlier reads keep a fiel
     assert.equal(diagnostic, null, JSON.stringify(diagnostic));
     const code = project.files.find(file => file.path === "app/main.rs").text;
     assert.match(code, /Pair \{\s*second: next\([^)]+\),\s*first: next\([^)]+\)/);
-    assert.match(code, /let (left): i32;[\s\S]*\1 = x;[\s\S]*= \1;/);
+    assert.match(code, /let (left) = x;[\s\S]*let right = \1;/);
+    assert.doesNotMatch(code, /let (?:left|right): i32;/);
     checkClient(project, "assert_eq!(library::run(), 21);");
 });
 

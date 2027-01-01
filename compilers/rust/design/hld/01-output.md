@@ -618,6 +618,18 @@ For a union including Option require the selected supply to prove that the resul
 
 A synthetic read of that same formal on the way to its borrowed result inherits the result convention. It adds no independent parameter. Exclude the receiver, parameters and any declared local from this rule. Pass the original address of an indexed read when its shared reference already has the required type. Borrow the payload directly on an optional reference.
 
+### Generic declarations and applications
+
+An open nominal definition belongs in the declaring module and takes its
+name from that declaration. An alias can name a closed application in its
+own scope. It cannot rename a family or move it into a consumer.
+
+### Constructor declarations and temporary names
+
+Rules 1, 4, 18, 22 and 31. Allocate provisional places for the receiver and fields while visiting the selected operations. Prefer construction directly in installation order. Otherwise initialize each unconditionally installed field at its first assignment in the same straight-line block. An assembly that dominates all uses of the complete receiver declares that receiver. Keep a separate declaration across a choice, a guarded end or a scope boundary. Retain the exact evaluation point of every initializer and every subsequent operation. Do not change the authored source locations.
+
+Apply local style to the shared suggestion, including an exact source noun used for a generated temporary. Use the same spelling in the reservation and all later choices. Keep source spelling in a project with style conversion disabled.
+
 ### Transfer of an adjacent input
 
 Rules 31, 39–47. A save in the selected program does not necessarily need a second Rust local. A read-only reference to an immutable plain local can be formed directly at an immediate use. Keep a temporary for a changed place, an escaping loan, captured or suspended storage, a manual owner, a required conversion, or a selected copy with its own acquisition.

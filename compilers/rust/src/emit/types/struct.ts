@@ -1,5 +1,5 @@
 import { structParameters, fieldStorage, releaseParameters } from "./generic.js";
-import type { OutputModules } from "../../selection/modules.js";
+import { definitionHome, type OutputModules } from "../../selection/modules.js";
 import { rowCount } from "@platform/list";
 import { environment } from "./environment.js";
 import { Id } from "@base/identity/id";
@@ -112,7 +112,7 @@ function declarations(
             let alias = new NativeAlias(forms.structs.name(type), spelling, tree.types.run(args));
             alias.scoped = forms.environments.group(type);
             alias.lifetime = !alias.scoped && forms.lifetime(type);
-            place(tree, modules, forms, type, alias);
+            place(tree, modules, typesOf, type, alias);
             continue;
         }
         const problem = structure(tree, typesOf, type, i < structs.exposed, modules);
@@ -136,11 +136,11 @@ function declarations(
 function place(
     tree: mut<Tree>,
     modules: mut<OutputModules>,
-    layout: Layout,
+    typesOf: Forms,
     type: TypeId,
     row: Struct | NativeAlias,
 ): void {
-    const home = layout.selection.facts.names.home(type);
+    const home = definitionHome(typesOf.program, typesOf.layout.selection, typesOf.layout.families, type);
     if (home === null) {
         tree.items.add(row);
     } else {
@@ -223,7 +223,7 @@ function structure(
     if (!forms.families.groups.layout(type).same(type)) {
         return null;
     }
-    place(tree, modules, forms, type, row);
+    place(tree, modules, typesOf, type, row);
     return threadPromises(tree, typesOf, type, row.form.lifetimes) ? null : internal("condition of a promise", site);
 }
 

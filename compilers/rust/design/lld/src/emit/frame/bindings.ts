@@ -1,6 +1,7 @@
 import type { Suggestion } from "@program/targets/selection/suggestions";
 import { type PassingMode, readPassing } from "@types/rows/type-rows";
 /** [lld]
+ * Style the selected noun of a generated local in the same way in reservation and resolution. A noun may itself be an authored identifier.
  * Mark direct open read inputs as references even for a scalar representative.
  * A non-conditional owned input with a carried lifetime and Binding.mutable needs a local lifetime at its home.
  * A small read passed by value has a value home. Do not mark it as a native reference.
@@ -53,6 +54,7 @@ export function spellings(
     body: SelectedBody | null,
     homes: uint32,
     origins: Origins | null,
+    styleNames: boolean,
 ): void {
     design();
 }

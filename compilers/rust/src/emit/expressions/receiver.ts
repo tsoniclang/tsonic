@@ -3,6 +3,7 @@ import { PairIndex } from "@base/identity/pair-index";
 import type { Block } from "../../tree/block.js";
 import type { Tree } from "../../tree/tree.js";
 import { routineStorage } from "../types/generic.js";
+import { Id } from "@base/identity/id";
 import { IdList } from "@base/identity/list";
 import type { BindingRef } from "@core/bodies/structure";
 import { Error, is } from "@platform/core";
@@ -18,7 +19,7 @@ import { identity, needsStride } from "../../layout/class.js";
 import { initializer } from "../types/packing.js";
 import { type Initializer, ObjectValue, Variable } from "../../tree/expression.js";
 import type { Expression } from "../../tree/expression.js";
-import { Assign, Declare, Hold, Installed, Return, type Statement } from "../../tree/statement.js";
+import { Assign, Declare, Hold, Installed, Return, Evaluate, type Statement } from "../../tree/statement.js";
 import { Parameter } from "../../tree/type.js";
 
 export function completeReceiver(frame: mut<Frame>, page: Source, receiver: BindingRef): ExpressionId {
@@ -173,13 +174,75 @@ function hasNotes(tree: Tree, block: Block): boolean {
 }
 
 export function constructorBlock(frame: mut<Frame>, page: Source, receiver: BindingRef, block: Block): Block {
-    if (frame.observedPart || page.body.signature.fails || block.count < 3 || hasNotes(frame.tree, block)) {
+    if (block.count < 3 || hasNotes(frame.tree, block) || frame.tree.mixed(frame.name(receiver))) {
+        return block;
+    }
+    const direct = directRecord(frame, page, receiver, block);
+    if (direct.first !== block.first || direct.count !== block.count) {
+        return direct;
+    }
+    return initializedParts(frame.tree, block);
+}
+
+// A conditional installation can have an earlier write on just one predecessor.
+// Only consume the linear prefix. Its first write precedes every use of that
+// receiver part because the selected program verifies initialization.
+function initializedParts(tree: mut<Tree>, block: Block): Block {
+    let pairs = new PairIndex();
+    let count: uint32 = 0;
+    for (let i: uint32 = 0; i < block.count; i += 1) {
+        const row = tree.statement(block, i);
+        if (is<Declare>(row) && !row.authored) {
+            pairs.insert(row.variable.name.position, 0, i);
+            continue;
+        }
+        if (is<Hold | Evaluate>(row)) {
+            continue;
+        }
+        if (!is<Installed | Assign>(row)) {
+            break;
+        }
+        if ((is<Installed>(row) && row.part.whole) || (is<Assign>(row) && !row.assembly)) {
+            break;
+        }
+        const slot = is<Installed>(row) ? row.part.local : row.target;
+        const declaration = pairs.lookup(slot.position, 0);
+        if (declaration === null || tree.mixed(slot) || tree.unusedPart(slot) || tree.inlined(slot)) {
+            continue;
+        }
+        if (pairs.insert(declaration, 1, i) === null) {
+            pairs.insert(i, 2, declaration);
+            count += 1;
+        }
+    }
+    if (count === 0) {
+        return block;
+    }
+    let rows = new IdList<Statement>();
+    for (let i: uint32 = 0; i < block.count; i += 1) {
+        if (pairs.lookup(i, 1) !== null) {
+            continue;
+        }
+        const row = tree.statement(block, i);
+        if (pairs.lookup(i, 2) !== null && is<Installed | Assign>(row)) {
+            const name = is<Installed>(row) ? row.part.local : row.target;
+            const value = is<Installed>(row) ? row.value : row.value;
+            rows.append(tree.addStatement(new Hold(name, value), 0));
+        } else {
+            rows.append(new Id<Statement>(tree.statementPosition(block, i)));
+        }
+    }
+    return tree.block(rows);
+}
+
+function directRecord(frame: mut<Frame>, page: Source, receiver: BindingRef, block: Block): Block {
+    if (frame.observedPart || page.body.signature.fails) {
         return block;
     }
     const name = frame.name(receiver);
     const owner = page.body.binding(receiver).type;
     const fields = page.program.fieldsOf(owner);
-    if (fields === null || frame.tree.mixed(name)) {
+    if (fields === null) {
         return block;
     }
     const end = block.count - 2;

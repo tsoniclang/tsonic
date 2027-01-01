@@ -1,7 +1,7 @@
 import { Witness } from "../../layout/bounds.js";
 import { contractType, structParameters, wrapped } from "./generic.js";
 import { rowAt, rowCount } from "@platform/list";
-import type { OutputModules } from "../../selection/modules.js";
+import { definitionHome, type OutputModules } from "../../selection/modules.js";
 import { Host } from "@program/targets/control/bodies";
 import type { Requirement } from "@core/storage/layout";
 import { bodyExecutor, executorReference } from "../../layout/driver.js";
@@ -218,7 +218,7 @@ export function trait(
 }
 
 function place(tree: mut<Tree>, forms: Forms, modules: mut<OutputModules>, id: TypeId, row: Trait | SliceView): void {
-    const home = forms.layout.selection.facts.names.home(id);
+    const home = definitionHome(forms.program, forms.layout.selection, forms.layout.families, id);
     if (home === null) {
         tree.items.add(row);
     } else {

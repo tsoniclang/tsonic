@@ -1,5 +1,6 @@
 import type { Block } from "../../tree/block.js";
 /** [lld]
+ * If direct construction does not apply, combine a provisional field or receiver declaration with its first unconditional installation in the same block. Preserve the statement order and keep conditional slots separate.
  * Declare separate fields provisionally. Installation and observation determine which need space.
  * Owns: The receiver of a constructor whose fields arrive one by one.
  * Allocate constructor parts with the same original field types that the struct definition uses.

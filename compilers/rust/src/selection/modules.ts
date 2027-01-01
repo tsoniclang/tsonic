@@ -2,15 +2,18 @@ import { Id } from "@base/identity/id";
 import { IdList } from "@base/identity/list";
 import { zeros, type Uint32Vector } from "@base/identity/uint32-vector";
 import type { ClosureKey, InstanceKey } from "@core/storage/key";
-import { Error, is, move, type mut, type owned, type uint32 } from "@platform/core";
+import { Error, is, move, type borrow, type mut, type owned, type uint32 } from "@platform/core";
 import { appendRow, createList, editRow, type List, rowAt, rowCount } from "@platform/list";
 import type { Program } from "@program/rows/program";
 import type { Selection } from "@program/targets/control/select";
 import type { ModuleId } from "@source/project";
+import type { Families } from "../layout/definitions.js";
+import type { TypeId } from "@types/rows/type-rows";
 import { findUnits, sliceUnits, startsAt, unitLength } from "@platform/strings";
 import type { Link } from "./links.js";
 import type { RustOptions } from "./options.js";
 import type { OutputStructs } from "./structs.js";
+import type { Selected } from "./exports.js";
 import { RustNames, moduleWord } from "./names.js";
 import { concat } from "../platform/format.js";
 
@@ -241,11 +244,13 @@ export class OutputModules {
 
     constructor(
         program: Program,
-        selection: Selection,
-        structs: OutputStructs,
+        output: Selected,
+        families: Families,
         roots: owned<RustNames>,
         options: RustOptions,
     ) {
+        const selection: borrow<Selection> = output.selection;
+        const structs: borrow<OutputStructs> = output.structs;
         const prefix = options.modulePrefix;
         this.styleNames = options.styleNames;
         this.files = createList<OutputModule>();
@@ -272,7 +277,7 @@ export class OutputModules {
         }
         for (let i: uint32 = 0; i < structs.types.count(); i += 1) {
             const type = structs.types.at(i);
-            const home = selection.facts.names.home(type);
+            const home = definitionHome(program, selection, families, type);
             if (home !== null) {
                 this.include(home, selection);
             }
@@ -333,4 +338,19 @@ export class OutputModules {
     name(id: ModuleId): string {
         return rowAt(this.files, this.positions.at(id.position) - 1).name;
     }
+}
+
+export function definitionHome(
+    program: Program,
+    selection: Selection,
+    families: Families,
+    type: TypeId,
+): ModuleId | null {
+    if (families.applied(type)) {
+        const nominal = program.classLayout(type);
+        if (nominal !== null) return program.site(nominal.origin).module;
+        const view = program.interfaceLayout(type);
+        if (view !== null) return program.site(view.origin).module;
+    }
+    return selection.facts.names.home(type);
 }

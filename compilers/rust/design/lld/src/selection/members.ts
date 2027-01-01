@@ -1,5 +1,6 @@
 import type { Families } from "../layout/definitions.js";
 /** [lld]
+ * Reserve generic definition names in their defining modules using the declaration spelling.
  * The declared union pattern connects an actual alternative to its representative. Never infer the correspondence from its spelling.
  * Take the union payload stem from the shared definition for every selected family, with Rust style, loan spelling and collision handling here. Use the declaration stem for the retained generic type.
  * Reserve the static requirement heads before assigning any spelling in the shared type namespace. Allocate only the first name of each witness group and reuse it at later witnesses.

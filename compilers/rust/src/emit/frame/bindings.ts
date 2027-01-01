@@ -45,6 +45,18 @@ export class Origins {
 }
 
 // Keep selection facts in the emitter. The tree retains only the chosen Rust identifier.
+function suggestedWord(
+    body: SelectedBody | null,
+    homes: uint32,
+    origins: Origins | null,
+    at: uint32,
+    choice: uint32,
+    styleNames: boolean,
+): string | null {
+    const word = sourceOf(body, homes, origins, at, choice);
+    return word === null ? null : valueWord(word, styleNames);
+}
+
 function sourceOf(
     body: SelectedBody | null,
     homes: uint32,
@@ -99,6 +111,7 @@ export function spellings(
     body: SelectedBody | null,
     homes: uint32,
     origins: Origins | null,
+    styleNames: boolean,
 ): void {
     const fallback = primaryWord(valueRole.names(null));
     let names = new RustNames();
@@ -123,7 +136,7 @@ export function spellings(
                 caller = true;
             }
         } else {
-            names.reserve("", sourceOf(body, homes, origins, i, 0) ?? row.wanted ?? fallback);
+            names.reserve("", suggestedWord(body, homes, origins, i, 0, styleNames) ?? row.wanted ?? fallback);
         }
     }
     let executor: string | null = null;
@@ -150,10 +163,12 @@ export function spellings(
                 row.spelling = executor;
             } else {
                 const primary =
-                    source !== null ? source.word : (sourceOf(body, homes, origins, i, 0) ?? row.wanted ?? fallback);
+                    source !== null
+                        ? source.word
+                        : (suggestedWord(body, homes, origins, i, 0, styleNames) ?? row.wanted ?? fallback);
                 let word = names.available(primary);
                 for (let choice: uint32 = 1; source === null && word === null; choice += 1) {
-                    const alternative = sourceOf(body, homes, origins, i, choice);
+                    const alternative = suggestedWord(body, homes, origins, i, choice, styleNames);
                     if (alternative === null) {
                         break;
                     }

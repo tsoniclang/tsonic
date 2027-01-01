@@ -18,7 +18,7 @@ import { ConstantNames, ItemNames, RoutineNames } from "../layout/layout.js";
 import { findUnits, sliceUnits, unitLength } from "@platform/strings";
 import { concat, decimal } from "../platform/format.js";
 import { RoutineName } from "../tree/routine.js";
-import type { OutputModules } from "./modules.js";
+import { definitionHome, type OutputModules } from "./modules.js";
 
 import { arrowName, closureName, functionName, RustNames, valueWord, constantWord, typeWord } from "./names.js";
 
@@ -36,8 +36,24 @@ function reserveType(words: mut<RustNames>, scope: string, text: string): void {
     }
 }
 
-function moduleOf(output: Selected, modules: OutputModules, type: TypeId): string {
-    const home = output.selection.facts.names.home(type);
+function definitionStem(program: Program, families: Families, stems: TypeNames, type: TypeId): string {
+    if (families.applied(type)) {
+        const nominal = program.classLayout(type);
+        if (nominal !== null) return nominal.name;
+        const view = program.interfaceLayout(type);
+        if (view !== null) return view.name;
+    }
+    return stems.plainType(type);
+}
+
+function moduleOf(
+    program: Program,
+    families: Families,
+    output: Selected,
+    modules: OutputModules,
+    type: TypeId,
+): string {
+    const home = definitionHome(program, output.selection, families, type);
     return home === null ? "tsonic_types" : modules.name(home);
 }
 
@@ -244,8 +260,8 @@ export function structNames(
             program.types.kind(type).same(kindRecord) ||
             program.types.kind(type).same(kindInterface)
         ) {
-            const scope = moduleOf(selected, modules, type);
-            plain.reserve(scope, typeWord(stems.plainType(type), style));
+            const scope = moduleOf(program, families, selected, modules, type);
+            plain.reserve(scope, typeWord(definitionStem(program, families, stems, type), style));
             plain.reserve(concat("closed:", scope), typeWord(stems.type(type), style));
         }
     }
@@ -262,10 +278,12 @@ export function structNames(
             ) {
                 continue;
             }
-            const scope = moduleOf(selected, modules, type);
-            const short = typeWord(stems.plainType(type), style);
+            const scope = moduleOf(program, families, selected, modules, type);
+            const short = typeWord(definitionStem(program, families, stems, type), style);
             const source =
-                !families.applied(type) && plain.repeated(scope, short) ? stems.type(type) : stems.plainType(type);
+                !families.applied(type) && plain.repeated(scope, short)
+                    ? stems.type(type)
+                    : definitionStem(program, families, stems, type);
             const name = typeWord(source, style);
             const collision = name !== source && plain.repeated(concat("closed:", scope), name);
             const word = collision ? fromFile(stems, type, name, style, false) : name;
