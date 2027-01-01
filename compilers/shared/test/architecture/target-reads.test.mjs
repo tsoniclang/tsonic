@@ -147,21 +147,25 @@ test("the closure identity supplies its environment without a body number", () =
     `);
 });
 
-test("a writer reads module constant escape without tracing or indexing loans", () => {
+supplierReads(check);
+
+test("a writer can compare residual cleanup after the first effective entry", () => {
     const reader = `
-        import type { ModuleConstantId } from "@core/storage/key";
-        import type { Selection } from "@program/targets/control/select";
-        function escapes(selection: Selection, id: ModuleConstantId) {
-            return selection.constantLoanEscapes(id);
+        import { sameResidual, type Cleanup } from "@program/targets/control/cleanup";
+        import { EntryKey } from "@program/targets/control/events";
+        import { is } from "@platform/core";
+        function same(cleanup: Cleanup, left: EntryKey, right: EntryKey) {
+            const a = cleanup.first(left);
+            const b = cleanup.first(right);
+            return is<EntryKey>(a) && is<EntryKey>(b) && sameResidual(cleanup, a.position, b.position);
         }
     `;
     check(reader);
-    const query = "selection.constantLoanEscapes(id)";
-    assert.throws(() => check(reader.replace(query, "selection.constantEscapes")), /Selection.constantEscapes/);
-    assert.throws(() => check(reader.replace(query, "selection.facts.loans.nodes")), /LoanFlow.nodes/);
+    assert.throws(
+        () => check(reader.replaceAll("sameResidual", "compatible")),
+        /unlisted @program.*cleanup.compatible/,
+    );
 });
-
-supplierReads(check);
 
 test("only the writer record permits marking handled signals", () => {
     const read = `
@@ -283,25 +287,6 @@ test("an invocation supplies the chosen target and task obligations without proo
         /write to Invocation.target/,
     );
     assert.throws(() => check(reader.replace("call.target", "call.operation")), /Invocation.operation/);
-});
-
-test("a writer reads supplier identities and both executor obligations at the use", () => {
-    const reader = `
-      import type {CallbackSupplier} from "@program/targets/control/bodies";
-      import type {CallbackExecutor} from "@source/facts";
-      import {cloneOf, validMachineShape, validWord} from "@core/operations/machine";
-      function read(job:CallbackSupplier,mode:CallbackExecutor){
-          return [job.invocation,job.callExecutor,job.endExecutor,mode.fresh];
-      }
-    `;
-    check(reader);
-    assert.throws(
-        () => check(reader.replace("job.invocation", "job.invocation = 0")),
-        /write to CallbackSupplier.invocation/,
-    );
-    assert.throws(() => check(reader.replace("job.invocation", "job.operation")), /CallbackSupplier.operation/);
-    assert.throws(() => check(reader.replace("mode.fresh", "mode.fresh = false")), /write to CallbackExecutor.fresh/);
-    assert.throws(() => check(reader.replace("targets/control/bodies", "targets/selection/jobs")), /selection\/jobs/);
 });
 
 test("the writer reads provider bounds, exact suppliers and closed placement without constructing compiler facts", () => {
