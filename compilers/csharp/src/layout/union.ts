@@ -55,9 +55,8 @@ function bounded(text: string): string {
     return name;
 }
 
-export function carrierName(program: Program, definitions: Definitions, type: TypeId): string {
-    const stem = definitions.unionName(type);
-    return bounded(optionalPayload(program, type) === null ? stem : "Optional" + stem);
+export function carrierName(definitions: Definitions, type: TypeId): string {
+    return bounded(definitions.unionName(type));
 }
 
 export function payloadNames(program: Program, names: TypeNames, products: TypeId[]): Map<uint32, string> {

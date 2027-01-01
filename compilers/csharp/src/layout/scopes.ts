@@ -1,0 +1,186 @@
+import type { ImplicitlyCopyable } from "@platform/core";
+import { rowAt, rowCount } from "@platform/list";
+import type { Program } from "@program/rows/program";
+import type { Definitions } from "@program/targets/definitions";
+import type { SharedShape } from "@program/targets/families";
+import type { Subject } from "@program/targets/parameters/subject";
+import { kindRecord } from "@types/domains/domains";
+import { ClassType, Variable, type TypeId } from "@types/rows/type-rows";
+
+// A type as its declaration writes it and as it is in the body to write. The scope names the parameters of the declaration.
+export class Written implements ImplicitlyCopyable {
+    readonly declared: TypeId | null;
+    readonly type: TypeId;
+    readonly scope: uint32;
+
+    constructor(declared: TypeId | null, type: TypeId, scope: uint32) {
+        this.declared = declared;
+        this.type = type;
+        this.scope = scope;
+    }
+
+    // The part of this type that the program knows by its closed form alone.
+    closed(type: TypeId): Written {
+        return new Written(null, type, this.scope);
+    }
+
+    open(program: Program): boolean {
+        const declared = this.declared;
+        return declared !== null && program.types.open(declared);
+    }
+}
+
+// A parameter with its native name, and the policy of its values: V and VItems.
+export class NativeParameter implements ImplicitlyCopyable {
+    readonly name: string;
+    readonly policy: string;
+
+    constructor(name: string, policy: string) {
+        this.name = name;
+        this.policy = policy;
+    }
+}
+
+// The body or the declaration that is written. A record and a union have the parameters of their alias.
+class Root {
+    readonly subject: Subject | null;
+    readonly variables: TypeId[];
+    readonly names: NativeParameter[];
+
+    constructor(subject: Subject | null, variables: owned<TypeId[]>, names: owned<NativeParameter[]>) {
+        this.subject = subject;
+        this.variables = move(variables);
+        this.names = move(names);
+    }
+
+    position(program: Program, type: TypeId): uint32 | null {
+        const subject = this.subject;
+        if (subject !== null) {
+            return subject.position(program, type);
+        }
+        for (let i: uint32 = 0; i < this.variables.len(); i += 1) {
+            if (this.variables[i].same(type)) {
+                return i;
+            }
+        }
+        return null;
+    }
+}
+
+// The scope of a body, and one for each application whose fields it reaches. The field `key: K` of a Row<string, V> is a
+// string there, and its `value: V` has the V of the body.
+export class Scopes {
+    private root: Root | null;
+    private rows: Written[];
+
+    constructor() {
+        this.root = null;
+        this.rows = [];
+    }
+
+    open(this: mut<Scopes>, subject: Subject, names: owned<NativeParameter[]>): void {
+        this.root = new Root(subject, [], move(names));
+    }
+
+    openShape(this: mut<Scopes>, pattern: SharedShape, names: owned<NativeParameter[]>): void {
+        let variables: TypeId[] = [];
+        for (let i: uint32 = 0; i < rowCount(pattern.parameters); i += 1) {
+            variables.push(rowAt(pattern.parameters, i).type);
+        }
+        this.root = new Root(null, move(variables), move(names));
+    }
+
+    enter(this: mut<Scopes>, application: Written): uint32 {
+        for (let i: uint32 = 0; i < this.rows.len(); i += 1) {
+            const row = this.rows[i];
+            if (row.scope === application.scope && row.type.same(application.type)) {
+                const left = row.declared;
+                const right = application.declared;
+                if (left === null ? right === null : right !== null && left.same(right)) {
+                    return i + 1;
+                }
+            }
+        }
+        this.rows.push(application);
+        return this.rows.len();
+    }
+
+    // The application whose declaration a scope belongs to. Null for the body itself.
+    application(scope: uint32): Written | null {
+        return scope === 0 ? null : this.rows[scope - 1];
+    }
+
+    // A parameter of the body that is written. Null if the body depends on its argument, or for any other type.
+    parameter(program: Program, written: Written): NativeParameter | null {
+        const root: borrow<Root | null> = this.root;
+        const declared = written.declared;
+        if (root === null || declared === null || written.scope !== 0) {
+            return null;
+        }
+        const position = root.position(program, declared);
+        if (position === null || position >= root.names.len() || root.names[position].name.isEmpty()) {
+            return null;
+        }
+        return root.names[position];
+    }
+
+    // A parameter of the body that the body is written for one argument of.
+    fixed(program: Program, written: Written): boolean {
+        const declared = written.declared;
+        return declared !== null && is<Variable>(program.types.at(declared).shape);
+    }
+
+    // What a parameter stands for where its declaration is applied.
+    actual(program: Program, definitions: Definitions, written: Written): Written | null {
+        const declared = written.declared;
+        if (declared === null) {
+            return null;
+        }
+        const shape = program.types.at(declared).shape;
+        if (!is<Variable>(shape) || shape.asked) {
+            return null;
+        }
+        if (written.scope === 0) {
+            return null;
+        }
+        const owner = this.rows[written.scope - 1];
+        const source = program.types.at(owner.type).shape;
+        if (is<ClassType>(source)) {
+            return argumentAt(program, owner, shape.position);
+        }
+        const pattern = shapeOf(program, definitions, owner.type);
+        if (pattern === null) {
+            throw new Error("Missing the declaration of an application");
+        }
+        for (let i: uint32 = 0; i < rowCount(pattern.parameters); i += 1) {
+            if (rowAt(pattern.parameters, i).type.same(declared)) {
+                return shapeArgument(pattern, owner, i);
+            }
+        }
+        throw new Error("A parameter outside its declaration");
+    }
+}
+
+// The open record or union that a closed one comes from.
+export function shapeOf(
+    program: Program,
+    definitions: Definitions,
+    type: TypeId,
+): origins<SharedShape | null, definitions> {
+    return program.types.kind(type).same(kindRecord) ? definitions.record(type) : definitions.union(type);
+}
+
+export function argumentAt(program: Program, owner: Written, position: uint32): Written {
+    const declared = owner.declared;
+    const open = declared === null || !program.types.open(declared) ? null : program.types.argument(declared, position);
+    return new Written(open, program.types.argument(owner.type, position), owner.scope);
+}
+
+export function shapeArgument(pattern: SharedShape, owner: Written, position: uint32): Written {
+    const closed = pattern.argument(owner.type, position);
+    if (closed === null) {
+        throw new Error("Missing an argument of a shape");
+    }
+    const declared = owner.declared;
+    return new Written(declared === null ? null : pattern.argument(declared, position), closed, owner.scope);
+}

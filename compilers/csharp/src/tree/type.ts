@@ -10,9 +10,18 @@ export class Type implements ImplicitlyCopyable {
     operation(name: string): string {
         return "." + name + this.storageSuffix + "()";
     }
-    parameter: string;
-    origin: uint32 | null;
-    application: uint32 | null;
+    // The type as the declaration writes it, as it is in this body, and the scope of its parameters. Null outside of a
+    // generic body.
+    declared: uint32 | null;
+    closed: uint32 | null;
+    scope: uint32;
+    // The struct that declares it, shared by all its applications.
+    product: uint32 | null;
+    // A parameter of the declaration that is written. Its values are taken, copied and ended through its policy.
+    variable: boolean;
+    itemRelease: string;
+    // Maybe<T>.
+    optional: boolean;
     runner: string;
     item: string;
     itemPolicy: string;
@@ -86,13 +95,32 @@ export class Type implements ImplicitlyCopyable {
         this.smallElement = this.smallElement || part.smallElement || part.small();
     }
 
+    // The same type under another name.
+    named(keyword: string): Type {
+        let result = new Type(keyword);
+        result.storageSuffix = this.storageSuffix;
+        result.retained = this.retained;
+        result.moveOnly = this.moveOnly;
+        result.interior = this.interior;
+        result.union = this.union;
+        result.indirect = this.indirect;
+        result.separate = this.separate;
+        result.product = this.product;
+        result.include(this);
+        return result;
+    }
+
     constructor(keyword: string) {
         this.keyword = keyword;
         this.storageSuffix = "";
         this.nullableReference = false;
-        this.parameter = "";
-        this.origin = null;
-        this.application = null;
+        this.declared = null;
+        this.closed = null;
+        this.scope = 0;
+        this.product = null;
+        this.variable = false;
+        this.itemRelease = "";
+        this.optional = false;
         this.runner = "";
         this.item = "";
         this.itemPolicy = "";

@@ -666,9 +666,18 @@ So one function spells both, and a generic body and its closed callers agree wit
 
 **One policy for each type.** A closed type has one policy struct in the whole program. It is `PlainItems<T>` or `StoredItems<T>` if the type needs nothing else, otherwise a generated struct that implements `Items` and every work that the program asks of this type. So `Map<string, int>` and a `Row<string, int>` inside it name the same policy, and the rule above holds for policies too. `Items` compares as well: `KItems.Same(left, right)` is the comparison of the type, with the operator `==` for a floating-point number, because `Equals` treats two NaN values as equal.
 
-**Open unions.** A union type with a parameter follows the record: `definitions.union` gives its pattern and arguments, and it has one generic struct. An arm of a parameter type has a named factory, because C# cannot convert implicitly if two arguments are the same type. `T | null` in a signature is `Maybe<T>` of the runtime. A closed caller whose own form is `uint?`, `string?` or a union struct converts the result at the call:
+**Open unions.** A union type with a parameter follows the record: `definitions.union` gives its pattern and arguments, and it has one generic struct. An arm of a parameter type has a named factory, because C# cannot convert implicitly if two arguments are the same type.
+
+**One value or null.** `T | null` has the same form for every `T` that C# cannot make nullable itself: the runtime struct `Maybe<T>`. There is no generated struct for it, and a block of such values has the policy `MaybeItems<T, TItems>`. A number, a string and a handle keep `uint?` and `string?` in closed code. Only there a closed caller converts at the call:
 
     uint? count = counts.Remove("a").Nullable();
+
+A read loan of `T | null` is a read loan of `T` that can be absent. It is `ref readonly T` with a null reference for the absence, as in `CollectionsMarshal.GetValueRefOrNullRef`, and `Loan<T>` without a source if the loan is stored. So `Map.Get` returns the address of the value, copies nothing and allocates nothing, and an atomic word inside the value is the word itself:
+
+    internal ref readonly V Get(in K key)                       ref readonly Row row = ref rows.Get(key);
+    return ref Unsafe.NullRef<V>();                             if (!Absent.Is(in row)) { total += row.Count; }
+
+Closed code reads a number, a string or a handle from such a result with `Absent.Read(in result)`, which gives `uint?` or `string?`. If `T` is itself a union, the absent loan is the address of a static empty union, whose tag is zero. `UnionLoan` is left for a loan of two or more alternatives that do not lie in one union.
 
 **Order of the work.** Names and policies of every generic declaration, then the closed layouts, then the bodies. Policies are a fixpoint over the declarations: a parameter has one if a field stores the value in a block, if a written body ends, copies or compares a value of it, or if it is handed to a declaration that has one at that position. Every step reads the selected bodies and never the emitted text.
 

@@ -1,252 +1,309 @@
 import { Id } from "@base/identity/id";
-import { PairIndex } from "@base/identity/pair-index";
-import type { InstanceKey } from "@core/storage/key";
-import { type Compare, type ExpressionKind } from "@core/bodies/expressions";
-import type { ExpressionRef } from "@core/bodies/structure";
-import type { Declaration } from "@names/declarations/declaration";
+import { type Uint32Vector, zeros } from "@base/identity/uint32-vector";
+import type { ImplicitlyCopyable } from "@platform/core";
 import { rowAt, rowCount } from "@platform/list";
+import type { InstanceKey } from "@core/storage/key";
 import type { Program } from "@program/rows/program";
-import { Host, type Invocation, type SelectedBody } from "@program/targets/control/bodies";
-import { EndRange, EndValue } from "@program/targets/control/cleanup";
-import type { Suspension, Use } from "@program/targets/control/events";
 import type { Definitions } from "@program/targets/definitions";
-import { instanceTarget } from "@program/targets/parameters/dependence";
-import { routineSubject, type Subject } from "@program/targets/parameters/subject";
+import { routineSubject } from "@program/targets/parameters/subject";
 import type { Selection } from "@program/targets/publication/select";
-import { kindArray, kindList, kindUnion } from "@types/domains/domains";
-import { Variable, type TypeId, type TypeRow } from "@types/rows/type-rows";
-import { type Application, applicationOf, openField } from "./application.js";
+import { optionalPayload } from "@program/types/type-contents";
+import { kindArray } from "@types/domains/domains";
+import { ClassType, ConstructorType, StaticValue, Variable, type TypeId, type TypeRow } from "@types/rows/type-rows";
+import { carrierBlock, carrierUnsafeCell } from "@types/rows/carrier";
+import { distinct } from "../tree/item.js";
+import { argumentsOf, formKey, generic, openField } from "./application.js";
 import { fieldRun, ownStruct } from "./class.js";
+import { title } from "./platform.js";
+import { payloadOf, Policies } from "./policies.js";
+import { NativeParameter, shapeOf, Written } from "./scopes.js";
 
-// Which parameters of a declaration have a policy: Map<K, V, KItems, VItems>. A parameter has one if a field stores its
-// value, if a written body ends, copies or compares it, or if it goes to a declaration that has one at that position.
-export class Policies {
-    // By declaration and position.
-    private rows: PairIndex;
+// A field whose native form the parameters of its class cannot write: an atomic word, a fixed array or F<T>. Its type
+// parameter stands after the policies under the name of the field.
+export class ExtraParameter implements ImplicitlyCopyable {
+    readonly field: uint32;
+    readonly name: string;
 
-    constructor(program: Program, selected: Selection, source: Definitions) {
-        this.rows = new PairIndex();
-        // A parameter can reach its storage through another declaration, so repeat until nothing is new.
-        let last: uint32 = 0xffff_ffff;
-        while (this.rows.count() !== last) {
-            last = this.rows.count();
-            for (let i: uint32 = 0; i < program.types.count(); i += 1) {
-                const type = new Id<TypeRow>(i);
-                if (!program.types.open(type) && ownStruct(program, type)) {
-                    this.fields(program, source, type);
-                }
-            }
-            for (let i: uint32 = 0; i < program.instances(); i += 1) {
-                if (selected.facts.index.body(i)) {
-                    this.body(program, selected, source, new Id<InstanceKey>(i));
-                }
-            }
-        }
-    }
-
-    has(declaration: uint32, position: uint32): boolean {
-        return this.rows.lookup(declaration, position) !== null;
-    }
-
-    private fields(this: mut<Policies>, program: Program, source: Definitions, type: TypeId): void {
-        const fields = fieldRun(program, type);
-        for (let i: uint32 = 0; i < fields.count; i += 1) {
-            const declared = openField(program, source, type, i);
-            if (declared === null) {
-                continue;
-            }
-            if (program.field(program.at(fields, i)).content.owned()) {
-                this.stores(program, source, null, declared);
-            } else {
-                this.names(program, source, null, declared);
-            }
-        }
-    }
-
-    private body(
-        this: mut<Policies>,
-        program: Program,
-        selected: Selection,
-        source: Definitions,
-        id: Id<InstanceKey>,
-    ): void {
-        const subject = routineSubject(program, selected, id);
-        if (subject.count === 0) {
-            return;
-        }
-        const body = selected.body(id.position, new Host());
-        const result = source.result(id);
-        if (result !== null) {
-            this.names(program, source, subject, result);
-        }
-        for (let i: uint32 = 0; i < rowCount(body.bindings); i += 1) {
-            const declared = rowAt(body.bindings, i).declared;
-            if (declared !== null) {
-                this.names(program, source, subject, declared);
-            }
-        }
-        for (let i: uint32 = 0; i < body.expressionCount(); i += 1) {
-            const ref = body.expressionRef(i);
-            const declared = body.expression(ref).reachable ? source.expression(id, ref) : null;
-            if (declared !== null) {
-                this.names(program, source, subject, declared);
-            }
-        }
-        this.operations(program, source, subject, body, id);
-        this.calls(program, selected, source, subject, body, id);
-    }
-
-    // The values that the body itself ends, copies or compares.
-    private operations(
-        this: mut<Policies>,
-        program: Program,
-        source: Definitions,
-        subject: Subject,
-        body: SelectedBody,
-        id: Id<InstanceKey>,
-    ): void {
-        const sites = source.operations(id);
-        for (let i: uint32 = 0; i < rowCount(sites.ends); i += 1) {
-            const end = rowAt(sites.ends, i);
-            const root = is<EndValue>(end) ? end.value.root : is<EndRange>(end) ? end.source : null;
-            const declared = root === null || is<Id<Declaration>>(root) ? null : source.binding(id, root);
-            if (declared !== null) {
-                this.stores(program, source, subject, declared);
-            }
-        }
-        for (let i: uint32 = 0; i < rowCount(sites.copies); i += 1) {
-            const declared = source.expression(id, rowAt(sites.copies, i));
-            if (declared !== null) {
-                this.stores(program, source, subject, declared);
-            }
-        }
-        for (let i: uint32 = 0; i < rowCount(sites.comparisons); i += 1) {
-            const left = compared(body, rowAt(sites.comparisons, i));
-            const declared = left === null ? null : source.expression(id, left);
-            if (declared !== null) {
-                this.stores(program, source, subject, declared);
-            }
-        }
-    }
-
-    private calls(
-        this: mut<Policies>,
-        program: Program,
-        selected: Selection,
-        source: Definitions,
-        subject: Subject,
-        body: SelectedBody,
-        id: Id<InstanceKey>,
-    ): void {
-        for (let i: uint32 = 0; i < body.expressionCount(); i += 1) {
-            const ref = body.expressionRef(i);
-            const row = body.expression(ref);
-            const target = row.reachable ? instanceTarget(row.kind) : null;
-            const key = target === null ? null : source.call(id, ref);
-            if (target === null || key === null) {
-                continue;
-            }
-            const inner = key.owner;
-            if (inner !== null) {
-                this.names(program, source, subject, inner);
-            }
-            const callee = program.rows.generic(target);
-            const own = routineSubject(program, selected, target);
-            for (let j: uint32 = own.offset; callee !== null && j < own.count; j += 1) {
-                if (this.has(callee.position, j - own.offset)) {
-                    const argument = program.types.argument(key.actuals, j - own.offset);
-                    this.stores(program, source, subject, argument);
-                }
-            }
-        }
-    }
-
-    // A value of this type is stored, ended, copied or compared.
-    private stores(
-        this: mut<Policies>,
-        program: Program,
-        source: Definitions,
-        subject: Subject | null,
-        type: TypeId,
-    ): void {
-        if (!program.types.open(type)) {
-            return;
-        }
-        const shape = program.types.at(type).shape;
-        if (is<Variable>(shape)) {
-            this.demand(program, subject, type, shape);
-            return;
-        }
-        if (program.types.kind(type).same(kindUnion)) {
-            for (let i: uint32 = 0; i < program.types.memberCount(type); i += 1) {
-                this.stores(program, source, subject, program.types.member(type, i));
-            }
-            return;
-        }
-        this.names(program, source, subject, type);
-    }
-
-    // The name of a type contains the policies of its elements: ListBlock<K, KItems>, Row<K, V, KItems>.
-    private names(
-        this: mut<Policies>,
-        program: Program,
-        source: Definitions,
-        subject: Subject | null,
-        type: TypeId,
-    ): void {
-        if (!program.types.open(type) || is<Variable>(program.types.at(type).shape)) {
-            return;
-        }
-        const kind = program.types.kind(type);
-        if (kind.same(kindUnion)) {
-            for (let i: uint32 = 0; i < program.types.memberCount(type); i += 1) {
-                this.names(program, source, subject, program.types.member(type, i));
-            }
-            return;
-        }
-        const use: Application | null = applicationOf(program, source, type);
-        if (use !== null) {
-            for (let i: uint32 = 0; i < use.actuals.len(); i += 1) {
-                if (this.has(use.declaration, i)) {
-                    this.stores(program, source, subject, use.actuals[i]);
-                } else {
-                    this.names(program, source, subject, use.actuals[i]);
-                }
-            }
-            return;
-        }
-        const keeps = kind.same(kindList) || kind.same(kindArray);
-        for (let i: uint32 = 0; i < program.types.argumentCount(type); i += 1) {
-            if (keeps && i === 0) {
-                this.stores(program, source, subject, program.types.argument(type, i));
-            } else {
-                this.names(program, source, subject, program.types.argument(type, i));
-            }
-        }
-    }
-
-    // get<U>(this: Map<K, U>) names the parameter V of the class as U, so the class gets the policy.
-    private demand(
-        this: mut<Policies>,
-        program: Program,
-        subject: Subject | null,
-        type: TypeId,
-        shape: Variable,
-    ): void {
-        if (shape.asked) {
-            return;
-        }
-        const owner = subject === null ? null : subject.owner;
-        const position = subject === null ? null : subject.position(program, type);
-        if (subject !== null && owner !== null && position !== null && position < subject.offset) {
-            this.rows.insert(program.types.nominalOwner(owner).position, position, 1);
-        } else {
-            this.rows.insert(shape.declaration.position, shape.position, 1);
-        }
+    constructor(field: uint32, name: string) {
+        this.field = field;
+        this.name = name;
     }
 }
 
-function compared(body: SelectedBody, ref: ExpressionRef): ExpressionRef | null {
-    const kind: borrow<ExpressionKind<Use, Invocation, Suspension>> = body.expression(ref).kind;
-    return is<Compare<Use>>(kind) ? kind.left.expression : null;
+// The one native declaration of a generic class, record or union.
+export class GenericForm {
+    // The first application. It supplies what is the same for all of them.
+    readonly type: TypeId;
+    stem: string;
+    readonly names: NativeParameter[];
+    readonly extras: ExtraParameter[];
+
+    constructor(type: TypeId, names: owned<NativeParameter[]>, extras: owned<ExtraParameter[]>) {
+        this.type = type;
+        this.stem = "";
+        this.names = move(names);
+        this.extras = move(extras);
+    }
+
+    // <K, V, KItems, VItems, TWord>
+    parameters(): string {
+        return "<" + parameterNames(this.names, this.extras).join(", ") + ">";
+    }
+
+    extra(field: uint32): string | null {
+        for (const row of this.extras) {
+            if (row.field === field) {
+                return row.name;
+            }
+        }
+        return null;
+    }
+}
+
+function parameterNames(names: NativeParameter[], extras: ExtraParameter[]): string[] {
+    let result: string[] = [];
+    for (const row of names) {
+        if (!row.name.isEmpty()) {
+            result.push(row.name);
+        }
+    }
+    for (const row of names) {
+        if (!row.policy.isEmpty()) {
+            result.push(row.policy);
+        }
+    }
+    for (const row of extras) {
+        result.push(row.name);
+    }
+    return move(result);
+}
+
+// where KItems : struct, Items<K>
+export function constraints(names: NativeParameter[]): string {
+    let text = "";
+    for (const row of names) {
+        if (!row.policy.isEmpty()) {
+            text += ` where ${row.policy} : struct, Items<${row.name}>`;
+        }
+    }
+    return text;
+}
+
+// Every generic declaration of the program, selected before the closed layouts.
+export class Generics {
+    readonly policies: Policies;
+    private forms: GenericForm[];
+    // By closed type: its form plus one.
+    private index: Uint32Vector;
+
+    constructor(program: Program, selected: Selection, definitions: Definitions, style: boolean) {
+        this.policies = new Policies(program, selected, definitions);
+        this.forms = [];
+        this.index = zeros(program.types.count());
+        let keys = new Map<uint32, uint32>();
+        for (let i: uint32 = 0; i < program.types.count(); i += 1) {
+            const type = new Id<TypeRow>(i);
+            if (!generic(program, definitions, type)) {
+                continue;
+            }
+            const key = formKey(program, definitions, type);
+            const known = keys.get(key);
+            if (known === null) {
+                this.declare(program, definitions, type, style);
+                keys.set(key, this.forms.len());
+                this.index.replace(i, this.forms.len());
+            } else {
+                this.index.replace(i, known);
+            }
+        }
+    }
+
+    form(type: TypeId): borrow<GenericForm | null, this> {
+        const at = this.index.at(type.position);
+        return at === 0 ? null : this.forms[at - 1];
+    }
+
+    // The number of the declaration, the same for all its applications.
+    number(type: TypeId): uint32 | null {
+        const at = this.index.at(type.position);
+        return at === 0 ? null : at - 1;
+    }
+
+    count(): uint32 {
+        return this.forms.len();
+    }
+
+    at(number: uint32): borrow<GenericForm, this> {
+        return this.forms[number];
+    }
+
+    name(this: mut<Generics>, number: uint32, stem: string): void {
+        this.forms[number].stem = stem;
+    }
+
+    // The parameters in the scope of a body: those of its class, then its own. An own parameter that stands for one of the
+    // class has the name of that one.
+    routine(
+        program: Program,
+        selected: Selection,
+        definitions: Definitions,
+        id: Id<InstanceKey>,
+        taken: mut<Set<string>>,
+        style: boolean,
+    ): NativeParameter[] {
+        let names: NativeParameter[] = [];
+        const subject = routineSubject(program, selected, id);
+        const owner = subject.owner;
+        const form: borrow<GenericForm | null> = owner === null ? null : this.form(owner);
+        if (form !== null) {
+            for (const row of form.names) {
+                names.push(row);
+                taken.insert(row.name);
+            }
+        }
+        const declaration = program.rows.generic(id);
+        const formals = definitions.formals(id);
+        for (let i = subject.offset; i < subject.count; i += 1) {
+            const at = i - subject.offset;
+            const alias = subject.alias(program, i);
+            if (alias !== null && alias < names.len()) {
+                names.push(names[alias]);
+                continue;
+            }
+            if (declaration === null || at >= rowCount(formals)) {
+                throw new Error("Missing the own parameter of a function");
+            }
+            const source = rowAt(formals, at).name;
+            if (!typed(program, subject.actual(program, i))) {
+                names.push(new NativeParameter("", ""));
+                continue;
+            }
+            const name = distinct(title(source ?? `T${at + 1}`, style), taken);
+            const policy = this.policies.has(declaration.position, at) ? distinct(name + "Items", taken) : "";
+            names.push(new NativeParameter(name, policy));
+        }
+        return move(names);
+    }
+
+    private declare(this: mut<Generics>, program: Program, source: Definitions, type: TypeId, style: boolean): void {
+        let taken = new Set<string>();
+        let names: NativeParameter[] = [];
+        const shape = program.types.at(type).shape;
+        const use = argumentsOf(program, source, new Written(null, type, 0));
+        let sources: string[] = [];
+        if (is<ClassType>(shape)) {
+            const formals = source.formals(type);
+            for (let i: uint32 = 0; i < use.len(); i += 1) {
+                const name = i < rowCount(formals) ? rowAt(formals, i).name : null;
+                sources.push(name ?? `T${i + 1}`);
+            }
+        } else {
+            const pattern = shapeOf(program, source, type);
+            for (let i: uint32 = 0; i < use.len(); i += 1) {
+                const name = pattern === null ? null : rowAt(pattern.parameters, i).name;
+                sources.push(name ?? `T${i + 1}`);
+            }
+        }
+        for (let i: uint32 = 0; i < sources.len(); i += 1) {
+            const native = typed(program, use[i].actual.type) ? distinct(title(sources[i], style), taken) : "";
+            names.push(new NativeParameter(native, ""));
+        }
+        for (let i: uint32 = 0; i < names.len(); i += 1) {
+            if (!names[i].name.isEmpty() && this.policies.has(use[i].declaration, use[i].position)) {
+                names[i] = new NativeParameter(names[i].name, distinct(names[i].name + "Items", taken));
+            }
+        }
+        let extras: ExtraParameter[] = [];
+        if (ownStruct(program, type)) {
+            const fields = fieldRun(program, type);
+            for (let i: uint32 = 0; i < fields.count; i += 1) {
+                const field = program.field(program.at(fields, i));
+                const written = new Written(openField(program, source, type, i), field.type, 0);
+                if (!spellable(program, source, written)) {
+                    const name = distinct("T" + title(field.name, true), taken);
+                    extras.push(new ExtraParameter(i, name));
+                }
+            }
+        }
+        this.forms.push(new GenericForm(type, move(names), move(extras)));
+    }
+}
+
+// C# has parameters for types only. A static value and a type function choose a second body of a method.
+export function typed(program: Program, actual: TypeId): boolean {
+    const shape = program.types.at(actual).shape;
+    return !is<StaticValue | ConstructorType>(shape);
+}
+
+// Whether the native form of the type can be written with the parameters in it. The size of a fixed array and the word of an
+// atomic value depend on the argument.
+export function spellable(program: Program, source: Definitions, written: Written): boolean {
+    const declared = written.declared;
+    if (declared === null || !program.types.open(declared)) {
+        return true;
+    }
+    if (is<Variable>(program.types.at(declared).shape)) {
+        return true;
+    }
+    const payload = payloadOf(program, written);
+    if (payload !== null) {
+        return spellable(program, source, payload);
+    }
+    const open = program.types.carrier(declared);
+    const closed = program.types.carrier(written.type);
+    if (closed !== null) {
+        if (open === null || (!closed.kind.same(carrierBlock) && !closed.kind.same(carrierUnsafeCell))) {
+            return false;
+        }
+        return spellable(program, source, new Written(open.element, closed.element, 0));
+    }
+    const kind = program.types.kind(declared);
+    if (kind.same(kindArray) || !kind.same(program.types.kind(written.type))) {
+        return false;
+    }
+    const use = argumentsOf(program, source, written);
+    if (use.len() !== 0) {
+        if (is<ClassType>(program.types.at(written.type).shape) && !is<ClassType>(program.types.at(declared).shape)) {
+            return false;
+        }
+        for (const argument of use) {
+            if (typed(program, argument.actual.type) && !spellable(program, source, argument.actual)) {
+                return false;
+            }
+        }
+        return !extended(program, source, written.type);
+    }
+    if (optionalPayload(program, written.type) !== null) {
+        return false;
+    }
+    for (let i: uint32 = 0; i < program.types.argumentCount(declared); i += 1) {
+        const part = program.types.argument(declared, i);
+        if (!spellable(program, source, new Written(part, program.types.argument(written.type, i), 0))) {
+            return false;
+        }
+    }
+    return true;
+}
+
+// Whether the class needs extra parameters itself, so its name depends on more than its arguments.
+function extended(program: Program, source: Definitions, type: TypeId): boolean {
+    if (!ownStruct(program, type)) {
+        return false;
+    }
+    const fields = fieldRun(program, type);
+    for (let i: uint32 = 0; i < fields.count; i += 1) {
+        const field = program.field(program.at(fields, i));
+        const declared = openField(program, source, type, i);
+        if (declared === null || !program.types.open(declared) || optionalPayload(program, declared) !== null) {
+            continue;
+        }
+        const carrier = program.types.carrier(field.type);
+        if (
+            program.types.kind(declared).same(kindArray) ||
+            (carrier !== null && !carrier.kind.same(carrierBlock) && !carrier.kind.same(carrierUnsafeCell))
+        ) {
+            return true;
+        }
+    }
+    return false;
 }
