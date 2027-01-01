@@ -144,6 +144,7 @@ Use a pattern on the selected payload. Hold the matched borrow, split disjoint f
         Circle(&'a Circle), Int32(i32), String(&'a Text)
     }
 
+- The loan of a stored enum is a method at its definition. `row.item.view()` gives `ItemLoan<'_>` of the same union. A wider or narrower loan enum without type parameters has a method with its name, such as `as_item_or_number()`. Write a method once, and only for a pair that the program uses. Map it over an optional value: `row.item.as_ref().map(Item::view)`. An arm that the target does not have is unreachable. A generic target and a loss of absence keep their match at the use.
 - `A | B | null` uses `Option<Item>`. A niche is an optimization. ABI and correctness do not depend on its presence.
 - Apply Rust type style to the chosen class, interface, record, enum and case stems before comparing names. With `styleNames` off keep authored spellings. Native link names and source data stay unchanged. When spelling alone causes a collision, reserve the declaration already written in Rust style first and use a source path word for a competing local name.
 - Allocate each case once in its enum, from its type or primitive label. Distinguish repeated names by closed arguments and then the defining module. Use this spelling for the manifest, the value, its loan and every pattern. Keep the order of the checked arms. Adding an earlier class must preserve a Rust client that constructs and matches a public arm.

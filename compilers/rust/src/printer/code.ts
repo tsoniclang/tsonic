@@ -1,5 +1,5 @@
 import { argumentsOf } from "./types.js";
-import { conditional, logical, optionalPredicate, remap } from "./condition.js";
+import { conditional, logical, optionalPredicate, mapped } from "./condition.js";
 import {
     Absurd,
     Chosen,
@@ -46,6 +46,7 @@ import {
     PendingPart,
     Receiver,
     Remap,
+    UnionView,
     RuntimeOperation,
     TailValue,
     Template,
@@ -162,8 +163,8 @@ export function printExpression(out: mut<Writer>, tree: Tree, id: Id<Expression>
         functionValue(out, tree, row, null);
     } else if (is<Indirect>(row)) {
         indirect(out, tree, row, propagate);
-    } else if (is<Remap>(row)) {
-        remap(out, tree, row, printExpression);
+    } else if (is<Remap | UnionView>(row)) {
+        mapped(out, tree, row, printExpression);
     } else if (is<Extract>(row) || is<Matches>(row)) {
         new ArmPrinter(expression).selection(out, tree, id, row);
     } else if (is<Optional | Payload>(row)) {

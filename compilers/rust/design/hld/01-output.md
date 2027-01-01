@@ -29,6 +29,7 @@ Each folder holds at most 20 units directly, preferably 15. A source, native imp
           input.ts                What a cleanup receives, its entry flags and the projection of the plan.
           route.ts                The questions about the way of a departure, and the arrival at its target.
         expressions/
+          adjacent.ts             Results of calls that stay in the operand that uses them.
           calls.ts                The native call boundary after child evaluation.
           construction.ts         Installation into one typed receiver in selected order.
           growth.ts               Appending to the place of a store instead of a copy of its list or text.
@@ -276,6 +277,7 @@ Each folder holds at most 20 units directly, preferably 15. A source, native imp
         rules.ts              import order, module inventories and structure constraints
         access.mjs            owners of native access and calling conventions
       output/
+        adjacent.test.mjs     results of calls that stay in their operand
         lending.test.mjs      explicit copies and read loans
         owner-boundaries.test.mjs   thread promises with safe sibling modules
         places.test.mjs       direct places from part 3 and ordered tests from part 4
@@ -636,16 +638,6 @@ A pattern that narrows a named optional may shadow the stable local at its final
 At a direct, non-lending call, the parameter supplies the type of an absent argument. A generated, immutable save of literal absence needs no address or local type annotation there. A single adjacent saved optional whose payload is borrowed only for the call may supply that borrow inside Some at the point of evaluation. Never move a release, an activation or a fallible computation past another operation.
 
 Measure resolved source columns in UTF-16 units on every compiler host. Only slicing and searching use native string offsets. A receiver contributes the arguments of its selected representation before any routine arguments. A fixed enum without an open family has no receiver arguments.
-
-### Transfer of an adjacent input
-
-Rules 31, 39–47. A save in the selected program does not necessarily need a second Rust local. A read-only reference to an immutable plain local can be formed directly at an immediate use. Keep a temporary for a changed place, an escaping loan, captured or suspended storage, a manual owner, a required conversion, or a selected copy with its own acquisition.
-
-At call handoff take the contiguous suffix of unannotated synthetic holds whose sole use is that input. Inspect it in reverse while assembling the call in source order. Substitute only a bare local or its stable shared address. Require the same representation. Leave a separate hold wherever another input could need that local at an earlier activation, the save is an owner with cleanup, or the binding can be read again. No effect, store, user declaration or comment can be crossed. A discarded hold no longer claims the preferred name of a surviving local. Rewrapping an initializer for a producer cursor retains its declaration and name.
-
-An immediately consumed call result can stay in its operand, including the receiver or the base of a scalar field. Inspect the already prepared Rust inputs from right to left. A preceding effect, selected move or transfer of a value without native Copy, deferred mutable borrow, surviving home, capture, joint grant, explicit end, suspension or loan carried by the result prevents a transfer across that boundary. Retain the initializer with its failure operator at the original evaluation point. Conditions keep short-circuit order. An empty statement prefix does not require a block.
-
-Within a choice an owner may have a declaration before the choice and an assignment in its arm. If an adjacent call consumes that arm-local value directly, remove both parts together. Require a matching last reservation and last assignment in the current block. Keep the reservation for an arm that lends to the enclosing choice, a manual end, or any value observed outside the expression.
 
 ### Declaration loans and comments
 

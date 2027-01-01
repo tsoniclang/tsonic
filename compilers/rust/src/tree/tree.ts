@@ -48,7 +48,16 @@ import type { DriverCalls } from "./driver.js";
 import { Uint32Vector } from "@base/identity/uint32-vector";
 import { Usage } from "./usage.js";
 import { PairIndex } from "@base/identity/pair-index";
-import type { Item, PublicName, StoredField, Supplier, ThreadCondition, TraitMethod, Variant } from "./item.js";
+import type {
+    Item,
+    PublicName,
+    StoredField,
+    Supplier,
+    ThreadCondition,
+    TraitMethod,
+    Variant,
+    ViewMethod,
+} from "./item.js";
 import type { Mark } from "./attribute.js";
 import { Id } from "@base/identity/id";
 import { IdList } from "@base/identity/list";
@@ -143,6 +152,18 @@ export class Tree {
     variants: Rows<Variant>;
     projections: Rows<Projection>;
     mappings: Rows<Mapping>;
+    views: Rows<ViewMethod>;
+    private viewIndex: TextIndex;
+
+    // The first use of a conversion gives its method the arms. Every other use finds the same method.
+    addView(this: mut<Tree>, row: ViewMethod): void {
+        const key = concat(row.source, concat("::", row.name));
+        if (this.viewIndex.lookup(key) === null) {
+            this.viewIndex.intern(key);
+            this.views.add(row);
+        }
+    }
+
     conditions: Rows<ThreadCondition>;
     templateParts: Rows<TemplatePart>;
     arms: Rows<MatchArm>;
@@ -546,6 +567,8 @@ export class Tree {
         this.variants = new Rows<Variant>();
         this.projections = new Rows<Projection>();
         this.mappings = new Rows<Mapping>();
+        this.views = new Rows<ViewMethod>();
+        this.viewIndex = new TextIndex(0xffff_fff0);
         this.conditions = new Rows<ThreadCondition>();
         this.templateParts = new Rows<TemplatePart>();
         this.arms = new Rows<MatchArm>();

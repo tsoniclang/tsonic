@@ -3,11 +3,8 @@
  * Do not defer evaluation past a selected move or an earlier handoff of a value without native Copy. A failing later operand may need that owner on its cleanup edge.
  * A shared selected invocation on an exclusive function type goes through the read method. A choice requiring exclusive access can still have a shared arm.
  * Use the selected reference formal and proof of a local reference for an implicit reborrow. A single adjacent saved optional can lend its payload directly for a call with no result loan or cleanup. Keep branch and activation boundaries.
- * A conditional home with no end or surviving loan may transfer an adjacent call. Retain any home that lends into the enclosing choice.
- * For an owned, non-lending result, inline a single adjacent evaluated call at its first use, including a shared receiver. Visit inputs from the last to the first so a saved earlier argument cannot cross a later effect. Stop at an earlier activation or an observable release.
  * For a static requirement use the member effect and the call effect of its final family. Retain selected paths and propagate a verified additional failure directly.
  * A statically dispatched call reads the member failure convention. Use qualified owner arguments whenever receiver notation is unavailable.
- * Consult the final family storage proof when eliminating a saved operand. A stored loan in any application rules out the substitution.
  * A direct mutable borrow marks the variable as written. This records access to the referent and is compatible with reborrowing it. Forbid taking the reference itself.
  * Complete the handoff after every formal has its final argument. Only then consider adjacent inputs and add the caller executor.
  * At handoff a direct reference formal may reborrow an unchanged local. Preserve the explicit operation on a changing input for a saved, deferred, joint, converted or lending use. Never infer a coercion site from a concrete instantiation of a by-value formal.
@@ -99,11 +96,6 @@ export function heldInput(frame: mut<Frame>, page: Source, use: Use, value: Expr
     design();
 }
 
-/** [lld] Whether the use is a changing loan of an element at a constant position. Its selection has no effect, so the call itself can form it. */
-export function constantElement(page: Source, use: Use): boolean {
-    design();
-}
-
 /** [lld] Whether the frame of the callee would contain the frame of this body again. */
 export function ownCircle(page: Source, callee: uint32): boolean {
     design();
@@ -122,10 +114,5 @@ export function prepareInput(
     position: uint32,
     use: Use,
 ): void {
-    design();
-}
-
-/** [lld] Eliminate a single adjacent home for a nonescaping operand with the same native representation. A call, address or copy retains its original effects. */
-export function adjacentInput(frame: mut<Frame>, page: Source, use: Use, value: ExpressionId): ExpressionId {
     design();
 }
