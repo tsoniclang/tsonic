@@ -21,7 +21,7 @@ import { Kernels } from "./kernels.js";
 import { Uint32Vector } from "../../base/identity/uint32-vector.js";
 import { Arena } from "../../base/identity/arena.js";
 import { Id } from "../../base/identity/id.js";
-import type { TypeId, TypeRange } from "../../types/rows/type-rows.js";
+import type { PassingMode, TypeId, TypeRange } from "../../types/rows/type-rows.js";
 import { Table } from "../../base/identity/table.js";
 import type { ChangedElement, Constant } from "../../core/storage/constant.js";
 import type { Delivery } from "../../core/storage/delivery.js";
@@ -62,6 +62,37 @@ import { Comments, type CommentGroup } from "./comments.js";
 import { type Entry, type ExportedAlias, type External, type Module, type ModuleConstant, Site } from "./boundary.js";
 
 /** [lld] An authored name for a closed class or structural type, with its declaration for file placement. */
+/** [lld]
+ * The written method declaration before interface or method substitution.
+ * The receiver is separate from the signature inputs. A missing receiver
+ * stays absent. The signature retains passing modes and result origins.
+ */
+export class StaticMember implements ImplicitlyCopyable {
+    readonly declaration: DeclarationId;
+    readonly name: string;
+    readonly receiver: PassingMode | null;
+    readonly signature: TypeId;
+
+    constructor(declaration: DeclarationId, name: string, receiver: PassingMode | null, signature: TypeId) {
+        design();
+    }
+}
+
+/** [lld]
+ * Keep the interface's own SelfType as type. Its owner declares the
+ * parameters used in the ordered open member signatures. Self is distinct
+ * from a nominal application. No delivery or runtime layout is necessary.
+ */
+export class StaticContract {
+    readonly type: TypeId;
+    readonly name: string;
+    readonly members: List<StaticMember>;
+
+    constructor(type: TypeId, name: string, members: owned<List<StaticMember>>) {
+        design();
+    }
+}
+
 export class AliasName implements ImplicitlyCopyable {
     readonly type: TypeId;
     readonly declaration: DeclarationId;
@@ -190,6 +221,24 @@ export class ProgramRows {
 
     /** [lld] Read the chosen spelling and its rename flag together from the direct key. */
     imported(from: ModuleId, declaration: Origin | TypeId): LocalSpelling | null {
+        design();
+    }
+
+    /** [lld] Retain the binder of a generic routine by the same definition node published as its instance origin. Never recover it by spelling. */
+    addGeneric(this: mut<ProgramRows>, site: Id<Node>, owner: DeclarationId): void {
+        design();
+    }
+
+    generic(id: InstanceId): DeclarationId | null {
+        design();
+    }
+
+    /** [lld] Index one completed contract by interface declaration, including those never used as runtime values. */
+    addContract(this: mut<ProgramRows>, owner: DeclarationId, contract: owned<StaticContract>): void {
+        design();
+    }
+
+    contract(owner: DeclarationId | null): borrow<StaticContract | null, this> {
         design();
     }
 

@@ -52,7 +52,9 @@ export class UnionParameter implements ImplicitlyCopyable {
  */
 export class SharedUnion {
     private readonly types: borrow<Types, program>;
+    /** [lld] Use source to match selected images and pattern to declare the generic payload in the binder's variables. */
     readonly source: TypeId;
+    readonly pattern: TypeId;
     readonly name: string | null;
     readonly parameters: List<UnionParameter>;
     constructor(program: Program, source: TypeId) {

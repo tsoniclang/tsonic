@@ -20,11 +20,14 @@ import { design } from "../../design.js";
 import type { PairIndex } from "../../base/identity/pair-index.js";
 import type { Result, Storage } from "./control/bodies.js";
 import type { Uint32Vector } from "../../base/identity/uint32-vector.js";
-import type { TypeId } from "../../types/rows/type-rows.js";
+import type { IdList } from "../../base/identity/list.js";
+import type { DeclarationId } from "../../names/declarations/declaration.js";
+import type { List } from "../../platform/list.js";
+import type { TypeId, TypeRow } from "../../types/rows/type-rows.js";
 import type { BindingRef, ExpressionRef } from "../../core/bodies/structure.js";
 import type { InstanceId, InstanceKey, RequirementKey } from "../../core/storage/key.js";
-import type { origins, owned } from "../../platform/core.js";
-import type { Program } from "../rows/program.js";
+import type { borrow, origins, owned } from "../../platform/core.js";
+import type { Program, StaticContract } from "../rows/program.js";
 import type { Selection } from "./control/select.js";
 
 import { SharedUnion } from "./unions.js";
@@ -54,11 +57,43 @@ class Representatives {
     }
 }
 
+/** [lld]
+ * One written binder. Retain direct checked claims in evidence order,
+ * applied to variables in the declaring scope. An unsupported condition
+ * is not evidence for a bound. Mark the list incomplete in that case.
+ * Never derive a bound from calls, a particular witness or a name.
+ */
+export class Formal {
+    readonly type: TypeId;
+    readonly name: string | null;
+    readonly contracts: IdList<TypeRow>;
+    readonly complete: boolean;
+
+    constructor(program: Program, type: TypeId) {
+        design();
+    }
+}
+
 export class Definitions {
     readonly groups: Representatives;
     constructor(program: Program, selected: Selection, joinLoans: boolean) {
         design();
     }
+    /** [lld]
+     * Return only the subject's own parameters in declaration order.
+     * Resolve a selected method by its recorded source identity. A nominal
+     * type, an interface self or an open member identifies its own owner. Never
+     * conflate class, method and interface parameters with equal spellings.
+     */
+    formals(subject: InstanceId | TypeId | DeclarationId): List<Formal> {
+        design();
+    }
+
+    /** [lld] Return the open declaration for an interface application or its self type. No runtime delivery is necessary. Other types have no contract here. */
+    contract(type: TypeId): borrow<StaticContract | null, this> {
+        design();
+    }
+
     /** [lld] Read the original result and the types at corresponding selected occurrences. Check the local stamp. Generated homes inherit their slot types. Additional implicit homes have no binder. */
     result(id: InstanceId): TypeId | null {
         design();
@@ -78,12 +113,8 @@ export class Definitions {
         design();
     }
 
-    /** [lld] The open union that supplies the family's binder positions. Each writer refines union identities by the same layout keys used for classes. */
-    union(type: TypeId): TypeId | null {
-        design();
-    }
-    /** [lld] Supply one source, alias and application together. Retire the separate source lookup when all writers read this value. */
-    unionBindings(type: TypeId): origins<SharedUnion | null, this> {
+    /** [lld] Supply the open source, declaration pattern, binders and application together. Each writer refines union identities by the same layout keys used for classes. */
+    union(type: TypeId): origins<SharedUnion | null, this> {
         design();
     }
     /** [lld] Return the unique corresponding arm in the requested union in either direction. */
