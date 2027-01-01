@@ -371,7 +371,7 @@ export function endLinks(
                 if (links.lookup(owner.position, j + 1) !== null) {
                     continue;
                 }
-                const value = argument(program, source, owner, type, j);
+                const value = endSubject(program, argument(program, source, owner, type, j));
                 const child = groups.layout(value);
                 if (
                     foreign.lookup(value.position, 1) !== null ||

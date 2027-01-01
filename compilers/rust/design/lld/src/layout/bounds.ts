@@ -37,7 +37,7 @@
  * If shared separates two bodies at a callback supplier, the Rust call must name a
  * method available on that receiver. Compare the applications at this split and mark
  * their differing parameters before closing dependencies through the caller graph.
- * Record the exact foreign application and its operation once. Keep the leaf separate for local container delegation.
+ * Record each exact foreign leaf and operation once. Callers of a delegating container need the witness of its leaf.
  * Propagate each independent operation witness through the selected group and hooks until no bound changes.
  * Consult every selected application of a demanded slot. If an actual is foreign or its layout carries a witness,
  * bind the corresponding operation on the routine group even when its representative is an ordinary local owner.

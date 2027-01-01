@@ -821,13 +821,13 @@ function endSuppliers(
                 if (required.lookup(first.position, key) === null) {
                     continue;
                 }
-                demands.insert(i, key, subject.position);
+                demands.insert(i, key, type.position);
                 if (actual >= wanted) {
                     continue;
                 }
                 const layout = view.program.classLayout(type);
                 if (layout !== null && layout.form.external !== null && actual === 0) {
-                    foreign.insert(subject.position, wanted, 1);
+                    foreign.insert(type.position, wanted, 1);
                     continue;
                 }
                 result.insert(type.position, wanted, 1);

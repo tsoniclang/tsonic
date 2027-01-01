@@ -12,19 +12,19 @@ impl<T: Release<W>, W> Release<W> for std::cell::UnsafeCell<T> {
     fn release(self) { <T as Release<W>>::release(self.into_inner()); }
 }
 
-impl<T: Release> Release for Option<T> {
+impl<T: Release<W>, W> Release<W> for Option<T> {
     fn release(self) {
-        if let Some(item) = self { item.release(); }
+        if let Some(item) = self { <T as Release<W>>::release(item); }
     }
 }
 
-impl<T: Release> Release for Vec<T> {
-    fn release(mut self) { crate::list::clear_releasing(&mut self); }
+impl<T: Release<W>, W> Release<W> for Vec<T> {
+    fn release(mut self) { crate::list::clear_releasing::<T, W>(&mut self); }
 }
 
-impl<T: Release, const N: usize> Release for [T; N] {
+impl<T: Release<W>, W, const N: usize> Release<W> for [T; N] {
     fn release(self) {
-        for item in self.into_iter().rev() { item.release(); }
+        for item in self.into_iter().rev() { <T as Release<W>>::release(item); }
     }
 }
 
@@ -129,10 +129,10 @@ pub fn remember(pending: &mut Result<(), Failure>, next: Result<(), Failure>) {
     if next.is_err() { *pending = next; }
 }
 
-pub(crate) fn finish<T: TryRelease>(items: impl Iterator<Item = T>) -> Result<(), Failure> {
+pub(crate) fn finish<T: TryRelease<W>, W>(items: impl Iterator<Item = T>) -> Result<(), Failure> {
     let mut pending = Ok(());
     for item in items {
-        remember(&mut pending, item.try_release());
+        remember(&mut pending, <T as TryRelease<W>>::try_release(item));
     }
     pending
 }
@@ -141,18 +141,18 @@ impl<T: TryRelease<W>, W> TryRelease<W> for std::cell::UnsafeCell<T> {
     fn try_release(self) -> Result<(), Failure> { <T as TryRelease<W>>::try_release(self.into_inner()) }
 }
 
-impl<T: TryRelease> TryRelease for Option<T> {
+impl<T: TryRelease<W>, W> TryRelease<W> for Option<T> {
     fn try_release(self) -> Result<(), Failure> {
-        self.map_or(Ok(()), T::try_release)
+        self.map_or(Ok(()), <T as TryRelease<W>>::try_release)
     }
 }
 
-impl<T: TryRelease> TryRelease for Vec<T> {
-    fn try_release(self) -> Result<(), Failure> { finish(self.into_iter().rev()) }
+impl<T: TryRelease<W>, W> TryRelease<W> for Vec<T> {
+    fn try_release(self) -> Result<(), Failure> { finish::<T, W>(self.into_iter().rev()) }
 }
 
-impl<T: TryRelease, const N: usize> TryRelease for [T; N] {
-    fn try_release(self) -> Result<(), Failure> { finish(self.into_iter().rev()) }
+impl<T: TryRelease<W>, W, const N: usize> TryRelease<W> for [T; N] {
+    fn try_release(self) -> Result<(), Failure> { finish::<T, W>(self.into_iter().rev()) }
 }
 
 #[cfg(test)]
@@ -169,6 +169,49 @@ mod failures {
             self.0.borrow_mut().push(self.1);
             Err(Failure::new("cleanup", self.1))
         }
+    }
+
+    #[test]
+    fn open_caller_ends_default_and_marked_containers() {
+        fn end<T: TryRelease<W>, W>(value: Option<Vec<T>>) -> Result<(), Failure> {
+            <Option<Vec<T>> as TryRelease<W>>::try_release(value)
+        }
+        struct Tag;
+        struct Leaf<'a>(&'a RefCell<Vec<u32>>, u32);
+        impl TryRelease<Tag> for Leaf<'_> {
+            fn try_release(self) -> Result<(), Failure> {
+                self.0.borrow_mut().push(self.1);
+                if self.1 == 2 { Err(Failure::new("cleanup", "second")) } else { Ok(()) }
+            }
+        }
+        end::<u32, ()>(Some(vec![1, 2, 3])).unwrap();
+        let trace = RefCell::new(vec![]);
+        let items = vec![Leaf(&trace, 1), Leaf(&trace, 2), Leaf(&trace, 3)];
+        assert_eq!(end::<_, Tag>(Some(items)).unwrap_err().place(), "second");
+        assert_eq!(*trace.borrow(), [3, 2, 1]);
+    }
+
+    #[test]
+    fn container_witness_preserves_order_and_last_failure() {
+        struct Witness;
+        #[derive(Clone)]
+        struct Mark<'a>(&'a RefCell<Vec<&'static str>>, &'static str);
+        impl TryRelease<Witness> for Mark<'_> {
+            fn try_release(self) -> Result<(), Failure> {
+                self.0.borrow_mut().push(self.1);
+                Err(Failure::new("cleanup", self.1))
+            }
+        }
+        let trace = RefCell::new(vec![]);
+        let mark = |s| Mark(&trace, s);
+        let rows = vec![[Some(mark("one")), None], [Some(mark("two")), Some(mark("three"))]];
+        let result = TryRelease::<Witness>::try_release(std::cell::UnsafeCell::new(rows));
+        assert_eq!(result.unwrap_err().place(), "one");
+        assert_eq!(*trace.borrow(), ["three", "two", "one"]);
+        let mut rest = vec![Some(mark("four")), Some(mark("five"))];
+        assert_eq!(list::resize_try::<_, Witness>(&mut rest, 1, None).unwrap_err().place(), "five");
+        assert_eq!(list::clear_try::<_, Witness>(&mut rest).unwrap_err().place(), "four");
+        assert_eq!(*trace.borrow(), ["three", "two", "one", "five", "four"]);
     }
 
     #[test]

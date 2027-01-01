@@ -167,13 +167,13 @@ mod changes {
     }
 }
 
-pub fn clear_releasing<T: crate::Release>(items: &mut Vec<T>) {
-    items.drain(..).rev().for_each(T::release);
+pub fn clear_releasing<T: crate::Release<W>, W>(items: &mut Vec<T>) {
+    items.drain(..).rev().for_each(<T as crate::Release<W>>::release);
 }
 
-pub fn resize_releasing<T: crate::Release + Clone>(items: &mut Vec<T>, length: u32, value: impl std::borrow::Borrow<T>) {
+pub fn resize_releasing<T: crate::Release<W> + Clone, W>(items: &mut Vec<T>, length: u32, value: impl std::borrow::Borrow<T>) {
     if (length as usize) < items.len() {
-        items.drain(length as usize..).rev().for_each(T::release);
+        items.drain(length as usize..).rev().for_each(<T as crate::Release<W>>::release);
     } else {
         resize(items, length, value);
     }
@@ -191,15 +191,15 @@ fn transferred_list_keeps_its_allocation() {
     assert_eq!(target, [1, 2, 3]);
 }
 
-pub fn clear_try<T: crate::TryRelease>(items: &mut Vec<T>) -> Result<(), crate::Failure> {
-    crate::releases::finish(items.drain(..).rev())
+pub fn clear_try<T: crate::TryRelease<W>, W>(items: &mut Vec<T>) -> Result<(), crate::Failure> {
+    crate::releases::finish::<T, W>(items.drain(..).rev())
 }
 
-pub fn resize_try<T: crate::TryRelease + Clone>(
+pub fn resize_try<T: crate::TryRelease<W> + Clone, W>(
     items: &mut Vec<T>, length: u32, value: impl std::borrow::Borrow<T>,
 ) -> Result<(), crate::Failure> {
     if (length as usize) < items.len() {
-        crate::releases::finish(items.drain(length as usize..).rev())
+        crate::releases::finish::<T, W>(items.drain(length as usize..).rev())
     } else {
         resize(items, length, value);
         Ok(())

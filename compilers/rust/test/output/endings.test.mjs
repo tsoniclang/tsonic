@@ -1035,7 +1035,11 @@ export function run(task: owned<Task<int32>>): void {
 }`);
         assert.equal(diagnostic, null, JSON.stringify(diagnostic));
         const text = project.files.map(file => file.text).join("\n");
-        assert.match(text, /impl (?:\w+::)*TryRelease<EndWitness> for Option<[^>]*(?:Endpoint|Instant)>/);
+        assert.equal(
+            text.match(/impl (?:\w+::)*TryRelease<EndWitness> for (?:\w+::)*(?:Endpoint|Instant)\b/g)?.length,
+            1,
+        );
+        assert.doesNotMatch(text, /TryRelease<EndWitness> for Option</);
         assert.equal(text.match(/struct Map\w*<T, U>/g)?.length, 1);
         if (forward) {
             assert.match(text, /fn store<T, End\d+>/);

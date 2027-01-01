@@ -16,7 +16,7 @@ import { type GateMode } from "./choices.js";
  * Excludes: Source semantics or an executable copy of shared instructions.
  * A consuming end retains its structural predicates on the implementation, separately from the declaration.
  * A selected trait call records whether its read arguments must be copied through their references.
- * An end may supply the exact foreign subject. Its witness belongs to the trait and only the first foreign end introduces the marker.
+ * An end may supply the exact foreign leaf. Its witness belongs to the trait and only the first foreign end introduces the marker.
  */
 
 import type { Remap } from "./expression.js";

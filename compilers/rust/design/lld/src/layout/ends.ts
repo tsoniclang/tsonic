@@ -78,7 +78,7 @@ export class EndPlan {
     }
 }
 
-/** [lld] Follow the runtime delegating containers to the subject that supplies their operation. */
+/** [lld] Follow each runtime optional, list and array to the subject supplying the operation. Carry its witness unchanged. The native cell is transparent on this path. */
 export function endSubject(program: Program, argumentType: TypeId): TypeId {
     design();
 }
