@@ -95,7 +95,7 @@ function entries(program: Program, choices: Alternatives, layout: mut<Layout>, m
 // A caller supplies one location when at least one selected arm retains it.
 function arm(layout: mut<Layout>, key: string, method: uint32): void {
     layout.detached.insert(method);
-    const body = layout.shapes.selected.body(method, new Host());
+    const body = layout.shapes.body(method);
     for (let i: uint32 = 0; i < rowCount(body.signature.parameters); i += 1) {
         const id = rowAt(body.signature.parameters, i);
         const input = body.binding(id);

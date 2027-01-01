@@ -75,7 +75,7 @@ export function writeEnd(frame: mut<Frame>, source: Source, end: End): void {
             call.native = is<Id<ExternalKey>>(hook);
             let receiver = value;
             if (!is<Id<ExternalKey>>(hook)) {
-                const body = source.layout.shapes.selected.body(method, new Host());
+                const body = source.layout.shapes.body(method);
                 const formal = body.signature.receiver;
                 if (
                     formal !== null &&

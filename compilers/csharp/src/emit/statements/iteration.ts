@@ -149,7 +149,7 @@ export function traversalElement(
     // view can use that place directly, without constructing a descriptor.
     if (
         item.type.keyword === "global::Tsonic.Runtime.UnionLoan" &&
-        !retainedLoan(source.layout.shapes.table.definitions.groups, binding.storage)
+        !retainedLoan(source.layout.shapes.table.routines.groups, binding.storage)
     ) {
         let local = new Variable(armType(source.layout.shapes, binding.type), "in ", item.scope);
         local.name = item.name;
@@ -158,7 +158,7 @@ export function traversalElement(
     const type = frame.routine.expressionTypes[collection];
     const union = frame.routine.variables[home].type.keyword === "global::Tsonic.Runtime.UnionLoan";
     if (
-        !retainedLoan(source.layout.shapes.table.definitions.groups, binding.storage) ||
+        !retainedLoan(source.layout.shapes.table.routines.groups, binding.storage) ||
         (!union && frame.routine.variables[home].mode.isEmpty()) ||
         !type.inlineStorage.isEmpty() ||
         type.stackOnly ||
@@ -314,7 +314,7 @@ export function cursorItem(
     const previous = frame.type;
     const type = frame.routine.variables[frame.homes.local(loop.item)].type;
     if (
-        retainedLoan(source.layout.shapes.table.definitions.groups, item.storage) &&
+        retainedLoan(source.layout.shapes.table.routines.groups, item.storage) &&
         !frame.routine.variables[frame.homes.local(loop.item)].mode.isEmpty() &&
         frame.routine.expressionTypes[result].keyword === "global::Tsonic.Runtime.UnionLoan"
     ) {
@@ -467,7 +467,7 @@ export function forEachSource(
         !element.storage.addressRequired &&
         !element.storage.escapes &&
         (frame.routine.variables[item].mode.isEmpty() ||
-            !retainedLoan(source.layout.shapes.table.definitions.groups, element.storage)) &&
+            !retainedLoan(source.layout.shapes.table.routines.groups, element.storage)) &&
         !element.mode.mutable() &&
         ((is<Elements>(protocol) && protocol.index === null) || is<Producer>(protocol));
     return each;

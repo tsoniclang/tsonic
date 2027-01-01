@@ -18,7 +18,8 @@ import {
 } from "../../tree/expression.js";
 import { kindNever } from "@types/domains/domains";
 import { Type } from "../../tree/type.js";
-import { armType } from "../../layout/shape.js";
+import { armType } from "../../layout/typing.js";
+import { expressionType, fieldSlot, writtenOf } from "../types/declared.js";
 import {
     type ExpressionKind,
     Literal,
@@ -129,7 +130,7 @@ export function writeExpression(frame: mut<Frame>, source: Source, id: Expressio
     frame.line = mark(source, entry.site);
     frame.type = source.program.types.kind(entry.type).same(kindNever)
         ? new Type("void")
-        : armType(source.layout.shapes, entry.type);
+        : expressionType(source.layout.shapes, frame.scopes, source.body, id);
     const node: borrow<ExpressionKind<Use, Invocation, Suspension>> = entry.kind;
     const kernel: borrow<Forward | Submissions | null> = entry.kernel;
     let value: uint32;
@@ -174,7 +175,6 @@ export function writeExpression(frame: mut<Frame>, source: Source, id: Expressio
     } else {
         throw new Error("Unknown selected expression");
     }
-    recordOrigin(frame, source, id, value);
     if (is<Read | Projection<Use>>(node)) {
         const acquire = node.acquire;
         if (
@@ -233,7 +233,7 @@ export function writeTarget(
     const previous = frame.resultHome;
     const saved = use.save;
     frame.storedResult = stored;
-    const groups: borrow<Representatives> = source.layout.shapes.table.definitions.groups;
+    const groups: borrow<Representatives> = source.layout.shapes.table.routines.groups;
     if (saved !== null && retainedLoan(groups, source.body.binding(saved).storage)) {
         const home = frame.routine.variables[frame.homes.local(saved)];
         frame.storedResult = new StoredResult(home.type.keyword === "global::Tsonic.Runtime.UnionLoan");
@@ -761,7 +761,7 @@ export function writeArgument(frame: mut<Frame>, source: Source, node: Call<Use,
         : source.program.types.parameterType(signature, index);
     const number = argumentBody(source, node);
     if (number !== null) {
-        const body = source.layout.shapes.selected.body(number, new Host());
+        const body = source.layout.shapes.body(number);
         const receiver = body.signature.receiver;
         const id =
             listed && index === 0 && receiver !== null
@@ -802,7 +802,7 @@ function callReceiver(frame: mut<Frame>, source: Source, node: Call<Use, Invocat
     const target: borrow<Target> = node.target.target;
     if (is<Id<InstanceKey>>(target)) {
         const selection: borrow<Selection> = source.layout.shapes.selected;
-        const body = selection.body(selection.facts.bodies.instance(target), new Host());
+        const body = source.layout.shapes.body(selection.facts.bodies.instance(target));
         const receiver = body.signature.receiver;
         if (receiver !== null) {
             const input = body.binding(receiver);
@@ -839,7 +839,8 @@ export function initialValue(frame: mut<Frame>, source: Source, item: Initialize
     if (field.content.owned()) {
         return writeInto(frame, source, item.value, field.type);
     }
-    const storage = fieldStorage(source.layout, owner, item.position);
+    const home = frame.routine.variables[frame.homes.local(receiver)].type;
+    const storage = fieldSlot(source.layout.shapes, frame.scopes, writtenOf(home, owner), item.position);
     if (storage.address) {
         return writeStoredLoan(frame, source, item.value);
     }
@@ -1025,7 +1026,7 @@ export function environment(
     if (rowCount(node.captures) === 0) {
         return frame.add(move(result));
     }
-    const nested = source.layout.shapes.selected.body(method, new Host());
+    const nested = source.layout.shapes.body(method);
     for (let i: uint32 = 0; i < rowCount(node.captures); i += 1) {
         const id = rowAt(nested.signature.captures, i);
         const binding = nested.binding(id);

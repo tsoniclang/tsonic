@@ -9,6 +9,10 @@ import type { Suspension } from "@program/targets/control/events";
 import type { InstanceKey } from "@core/storage/key";
 import { Id } from "@base/identity/id";
 import type { ModuleKey } from "@source/project";
+import type { TypeRow } from "@types/rows/type-rows";
+import type { SelectedBody } from "@program/targets/control/bodies";
+import type { Shapes } from "../layout/size.js";
+import { routineSubject } from "@program/targets/parameters/subject";
 import { kindVoid, kindNever } from "@types/domains/domains";
 import { ConstructorBody, Task, SequenceBody, AsyncSequence } from "@program/targets/control/bodies";
 import { internal } from "../selection/diagnostic.js";
@@ -18,7 +22,7 @@ import { Type } from "../tree/type.js";
 import { Homes, reserveMember } from "./frame/bindings.js";
 import { Frame, loaded } from "./frame/frame.js";
 import { deliverValue } from "./values/union.js";
-import { selectedBody, Source } from "./frame/source.js";
+import { Source } from "./frame/source.js";
 import { projectCleanup, reserveGuards, freshGuards, combineFailures } from "./cleanup/entries.js";
 import { writeStatement } from "./statements/statement.js";
 import { execution } from "./suspension/resume.js";
@@ -26,6 +30,9 @@ import { closeUnopened } from "./suspension/close.js";
 import type { Program } from "@program/rows/program";
 import { Host } from "@program/targets/control/bodies";
 import type { Alternatives } from "../layout/view.js";
+import { Scopes, Written } from "../layout/scopes.js";
+import { slotType } from "../layout/typing.js";
+import { openBody, resultOf } from "./types/declared.js";
 import { environmentEnd } from "./cleanup/stepped.js";
 import type { CSharpOptions } from "../selection/options.js";
 import { methodAttributes } from "../selection/attributes.js";
@@ -43,14 +50,16 @@ export function writeBody(
     options: CSharpOptions,
 ): Routine | Refusal {
     const selected: borrow<Selection> = choices.selected;
-    const body = selectedBody(selected, number, new Host());
+    const body = layout.shapes.body(number);
     const signature: borrow<Signature> = body.signature;
-    const result = layout.select(program, signature.result.type);
-    if (result === null) {
+    let scopes = new Scopes();
+    openScope(program, layout.shapes, body, scopes, options.styleNames);
+    const result = resultOf(layout.shapes, scopes, body);
+    if (layout.select(program, signature.result.type) === null) {
         return internal("selected return type", body.definition.site);
     }
     const supply = selected.unions.result(number);
-    const output = selectedResult(layout.shapes.table.definitions.groups, result, signature.result, supply);
+    const output = selectedResult(layout.shapes.table.routines.groups, result, signature.result, supply);
     let routine = new Routine(number, output);
     routine.styleNames = options.styleNames;
     const name = body.definition.name;
@@ -74,18 +83,20 @@ export function writeBody(
     if (is<Task>(body.form)) {
         const payload = program.types.argument(signature.result.type, 0);
         const kind = program.types.kind(payload);
-        const inner =
-            kind.same(kindVoid) || kind.same(kindNever)
-                ? new Type("global::Tsonic.Runtime.Unit")
-                : layout.select(program, payload);
-        if (inner === null) {
-            return internal("selected task outcome", site);
+        if (kind.same(kindVoid) || kind.same(kindNever)) {
+            routine.outcome = new Type("global::Tsonic.Runtime.Unit");
+        } else {
+            if (layout.select(program, payload) === null) {
+                return internal("selected task outcome", site);
+            }
+            const declared = result.declared === null ? null : new Id<TypeRow>(result.declared);
+            const open = declared === null ? null : program.types.argument(declared, 0);
+            routine.outcome = slotType(layout.shapes, scopes, new Written(open, payload, 0));
         }
-        routine.outcome = inner;
     } else if (is<SequenceBody | AsyncSequence>(body.form)) {
         routine.outcome = new Type("global::Tsonic.Runtime.Unit");
     }
-    let homes = new Homes(body, layout, routine);
+    let homes = new Homes(body, layout, routine, scopes);
     const issue = homes.issue;
     if (issue !== null) {
         return issue;
@@ -116,7 +127,7 @@ export function writeBody(
     const requests = replace(layout.requests, new Requirements());
     const cleanup = projectCleanup(body, homes);
     const source = new Source(program, body, layout, move(cleanup));
-    let frame = new Frame(move(routine), move(homes), move(requests), site, body.emission(source.cleanup));
+    let frame = new Frame(move(routine), move(homes), move(requests), move(scopes), site, body.emission(source.cleanup));
     reserveGuards(frame, source);
     initializeInputs(frame, source, signature);
     const initial: borrow<Suspension | null> = body.initial;
@@ -152,6 +163,18 @@ export function writeBody(
     }
     frame.routine.execution = move(form);
     return move(frame).finish(layout, program);
+}
+
+// The parameters that the body can name: those of its class and its own.
+function openScope(program: Program, shapes: Shapes, body: SelectedBody, scopes: mut<Scopes>, style: boolean): void {
+    const id = openBody(shapes, body);
+    if (id === null) {
+        return;
+    }
+    let taken = new Set<string>();
+    const table = shapes.table;
+    const names = table.generics.routine(program, shapes.selected, table.definitions, id, taken, style);
+    scopes.open(routineSubject(program, shapes.selected, id), move(names));
 }
 
 function initializeInputs(frame: mut<Frame>, source: Source, signature: Signature): void {

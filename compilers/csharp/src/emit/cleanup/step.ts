@@ -192,7 +192,7 @@ export function expand(steps: EndStack, type: TypeId, place: Reference, routine:
         if (hook !== null) {
             const body = steps.shapes.selected.facts.bodies.instance(hook);
             let invoke = new ReleaseValue(location(place), body, "");
-            const selected = steps.shapes.selected.body(body, new Host());
+            const selected = steps.shapes.body(body);
             const formal = selected.signature.receiver;
             if (formal !== null) {
                 const receiver = armType(steps.shapes, type);

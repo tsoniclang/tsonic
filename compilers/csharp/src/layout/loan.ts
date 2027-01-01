@@ -90,7 +90,7 @@ export function unionInput(shapes: Shapes, body: SelectedBody, id: BindingRef): 
     }
     const input = body.binding(id);
     if (
-        retainedLoan(shapes.table.definitions.groups, input.storage) ||
+        retainedLoan(shapes.table.routines.groups, input.storage) ||
         input.storage.escapes ||
         is<SequenceBody | AsyncSequence>(body.form) ||
         (is<Task>(body.form) && body.canSuspend)
@@ -104,18 +104,6 @@ export function unionInput(shapes: Shapes, body: SelectedBody, id: BindingRef): 
         }
     }
     return false;
-}
-
-export function memberConvention(shapes: Shapes, body: SelectedBody, group: uint32): string {
-    let forms: string[] = [`${group}`];
-    for (let i: uint32 = 0; i < rowCount(body.signature.parameters); i += 1) {
-        const id = rowAt(body.signature.parameters, i);
-        const input = body.binding(id);
-        if (loan(shapes.program, input.type, input.mode.read())) {
-            forms.push(`${i}` + (unionInput(shapes, body, id) ? "w" : "d"));
-        }
-    }
-    return forms.join(",");
 }
 
 function smallSources(shapes: Shapes, cells: Set<uint32>, body: uint32, position: uint32): boolean {
@@ -244,9 +232,18 @@ export function selectedResult(groups: Representatives, type: Type, result: Resu
     return resultType(type, result.mode.read(), result.mode.owned(), stored);
 }
 
+// A loan of a union with its own descriptor keeps what it is a loan of.
+export function unionLoan(type: Type): Type {
+    let result = new Type("global::Tsonic.Runtime.UnionLoan");
+    result.declared = type.declared;
+    result.closed = type.closed;
+    result.scope = type.scope;
+    return result;
+}
+
 export function resultType(type: Type, read: boolean, ownedResult: boolean, descriptor: boolean): Type {
     if (read && type.union) {
-        return new Type("global::Tsonic.Runtime.UnionLoan");
+        return unionLoan(type);
     }
     let result = type;
     result.writableView = type.view && !read;
@@ -280,11 +277,11 @@ export function storedInput(shapes: Shapes, body: SelectedBody, id: BindingRef, 
     const storage: borrow<Storage> = input.storage;
     if (input.mode.read() && type.union) {
         const supply = shapes.selected.unions.binding(body.number, id.position);
-        return wholeUnion(supply) && (retainedLoan(shapes.table.definitions.groups, storage) || activation);
+        return wholeUnion(supply) && (retainedLoan(shapes.table.routines.groups, storage) || activation);
     }
     return (
         !input.mode.owned() &&
-        (retainedLoan(shapes.table.definitions.groups, storage) || activation) &&
+        (retainedLoan(shapes.table.routines.groups, storage) || activation) &&
         !type.view &&
         !(
             input.mode.read() &&

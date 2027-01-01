@@ -1,0 +1,100 @@
+// The type of every value in a body, spelled with the parameters of the function that is written.
+import { Id } from "@base/identity/id";
+import type { ExpressionRef } from "@core/bodies/structure";
+import type { InstanceKey } from "@core/storage/key";
+import type { Program } from "@program/rows/program";
+import type { Binding, SelectedBody } from "@program/targets/control/bodies";
+import type { Definitions } from "@program/targets/definitions";
+import type { TypeId, TypeRow } from "@types/rows/type-rows";
+import { openArm, openField } from "../../layout/application.js";
+import { fieldRun } from "../../layout/class.js";
+import { unionLoan, wholeUnion } from "../../layout/loan.js";
+import { Scopes, Written } from "../../layout/scopes.js";
+import type { Shapes } from "../../layout/size.js";
+import { slotType } from "../../layout/typing.js";
+import { tagged } from "../../layout/union.js";
+import type { Type } from "../../tree/type.js";
+
+// A nested function and a body for one application have closed types only.
+export function openBody(shapes: Shapes, body: SelectedBody): Id<InstanceKey> | null {
+    const id = body.id;
+    return is<Id<InstanceKey>>(id) && shapes.table.routines.open(body.number) ? id : null;
+}
+
+export function expressionType(shapes: Shapes, scopes: Scopes, body: SelectedBody, ref: ExpressionRef): Type {
+    const id = openBody(shapes, body);
+    const declared = id === null ? null : shapes.table.definitions.expression(id, ref);
+    return slotType(shapes, scopes, new Written(declared, body.expression(ref).type, 0));
+}
+
+export function bindingType(shapes: Shapes, scopes: Scopes, body: SelectedBody, row: Binding): Type {
+    const declared = openBody(shapes, body) === null ? null : row.declared;
+    return slotType(shapes, scopes, new Written(declared, row.type, 0));
+}
+
+export function resultOf(shapes: Shapes, scopes: Scopes, body: SelectedBody): Type {
+    const id = openBody(shapes, body);
+    const declared = id === null ? null : shapes.table.definitions.result(id);
+    return slotType(shapes, scopes, new Written(declared, body.signature.result.type, 0));
+}
+
+// The declaration behind a type that is already spelled.
+export function writtenOf(type: Type, closed: TypeId): Written {
+    const declared = type.declared;
+    return new Written(declared === null ? null : new Id<TypeRow>(declared), closed, type.scope);
+}
+
+// An alternative of a union, as the alias of the union writes it.
+export function armSlot(shapes: Shapes, scopes: mut<Scopes>, union: Written, arm: TypeId): Type {
+    const program: borrow<Program> = shapes.program;
+    if (!union.open(program)) {
+        return slotType(shapes, scopes, union.closed(arm));
+    }
+    const definitions: borrow<Definitions> = shapes.table.definitions;
+    const declared = union.declared === null ? null : definitions.arm(union.declared, arm);
+    if (declared !== null) {
+        return slotType(shapes, scopes, new Written(declared, arm, union.scope));
+    }
+    const open = openArm(program, definitions, union.type, arm);
+    return slotType(shapes, scopes, new Written(open, arm, scopes.enter(union)));
+}
+
+// A field of an application has the type that its declaration gives it, in the scope of that application.
+export function fieldSlot(shapes: Shapes, scopes: mut<Scopes>, owner: Written, position: uint32): Type {
+    const program: borrow<Program> = shapes.program;
+    const field = program.field(program.at(fieldRun(program, owner.type), position));
+    if (!owner.open(program)) {
+        return storedField(shapes, slotType(shapes, scopes, owner.closed(field.type)), owner.type, position);
+    }
+    const open = openField(program, shapes.table.definitions, owner.type, position);
+    const written = new Written(open, field.type, scopes.enter(owner));
+    return storedField(shapes, slotType(shapes, scopes, written), owner.type, position);
+}
+
+// How a field holds its value: the value itself, a loan or the cell of a loan.
+export function storedField(shapes: Shapes, type: Type, owner: TypeId, position: uint32): Type {
+    const program: borrow<Program> = shapes.program;
+    const id = program.at(fieldRun(program, owner), position);
+    const field = program.field(id);
+    const descriptor =
+        field.content.read() && tagged(program, field.type) && !wholeUnion(shapes.selected.unions.field(id));
+    let value = descriptor ? unionLoan(type) : type;
+    value.borrowed = field.content.read() && value.keyword === "global::Tsonic.Runtime.Binding";
+    value.address = !value.borrowed && !descriptor && !value.view && !field.content.owned();
+    value.cell = shapes.table.loanCells.contains(id.position);
+    return value;
+}
+
+// The elements of a list, a slice or an array, and the value in a cell.
+export function itemSlot(shapes: Shapes, scopes: Scopes, container: Type, element: TypeId): Type {
+    const program: borrow<Program> = shapes.program;
+    const owner = container.closed;
+    const declared = container.declared;
+    if (owner === null || declared === null) {
+        return slotType(shapes, scopes, new Written(null, element, container.scope));
+    }
+    const open = new Id<TypeRow>(declared);
+    const carrier = program.types.carrier(open);
+    const part = carrier === null ? program.types.argument(open, 0) : carrier.element;
+    return slotType(shapes, scopes, new Written(part, element, container.scope));
+}

@@ -3,7 +3,7 @@ import type { Facts } from "@program/targets/selection/facts";
 import type { Program } from "@program/rows/program";
 import type { TypeId } from "@types/rows/type-rows";
 import type { Layout } from "../../layout/layout.js";
-import { armType, aggregateType } from "../../layout/shape.js";
+import { aggregateType } from "../../layout/typing.js";
 import { armTag } from "../../layout/union.js";
 import { Struct } from "../../tree/item.js";
 

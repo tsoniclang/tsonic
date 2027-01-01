@@ -14,7 +14,7 @@ import { EndStack, expand, stepRelease } from "./step.js";
 
 export function environmentEnd(layout: mut<Layout>, method: uint32): Routine | null {
     const steps = new EndStack(layout.shapes, layout.releasing);
-    const body = layout.shapes.selected.body(method, new Host());
+    const body = layout.shapes.body(method);
     let end = new Routine(method, new Type(`E${method}`));
     let i = rowCount(body.signature.captures);
     while (i !== 0) {

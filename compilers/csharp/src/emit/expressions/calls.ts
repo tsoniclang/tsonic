@@ -5,7 +5,7 @@ import { resultRole } from "@program/targets/selection/suggestions";
 import type { Type } from "../../tree/type.js";
 import { kindNever } from "@types/domains/domains";
 import { sameStruct, tagged } from "../../layout/union.js";
-import { armType } from "../../layout/shape.js";
+import { armType } from "../../layout/typing.js";
 import { deliverValue } from "../values/union.js";
 import { type Frame, ArmBinding, loaded, mark } from "../frame/frame.js";
 import type { Source } from "../frame/source.js";
@@ -113,20 +113,6 @@ export function invoke(
     return ready;
 }
 
-export function recordOrigin(frame: mut<Frame>, source: Source, id: ExpressionRef, value: uint32): void {
-    const caller = source.body.id;
-    if (
-        is<Id<InstanceKey>>(caller) &&
-        (rowCount(source.body.definition.actuals) !== 0 || source.body.definition.owner !== null)
-    ) {
-        const open = source.layout.shapes.table.definitions.expression(caller, id);
-        if (open !== null && source.program.types.open(open)) {
-            frame.routine.expressionTypes[value].origin = open.position;
-            frame.routine.expressionTypes[value].application = source.body.expression(id).type.position;
-        }
-    }
-}
-
 function openArguments(source: Source, id: ExpressionRef, code: mut<Invoke>): void {
     const caller = source.body.id;
     if (
@@ -153,12 +139,12 @@ function openArguments(source: Source, id: ExpressionRef, code: mut<Invoke>): vo
 }
 
 function invocationResult(source: Source, target: Target, type: Type, method: uint32): Type {
-    const groups: borrow<Representatives> = source.layout.shapes.table.definitions.groups;
+    const groups: borrow<Representatives> = source.layout.shapes.table.routines.groups;
     if (is<Callable | DispatchSlot>(target)) {
         return selectedResult(groups, type, target.result, null);
     }
     const selected: borrow<Selection> = source.layout.shapes.selected;
-    const result = selected.body(method, new Host()).signature.result;
+    const result = source.layout.shapes.body(method).signature.result;
     return selectedResult(groups, type, result, selected.unions.result(method));
 }
 
@@ -426,7 +412,7 @@ function bindCallable(
         if (is<Id<ClosureKey>>(known)) {
             const selected: borrow<Selection> = source.layout.shapes.selected;
             code.method = selected.facts.bodies.closure(known);
-            if (rowCount(selected.body(code.method, new Host()).signature.captures) !== 0) {
+            if (rowCount(source.layout.shapes.body(code.method).signature.captures) !== 0) {
                 code.callee = new Child(argument);
             }
             return;
@@ -513,7 +499,7 @@ export function finishObservation(frame: mut<Frame>, source: Source, use: Use, v
         place !== null && rowCount(place.path) !== 0 && is<Deref>(rowAt(place.path, rowCount(place.path) - 1));
     const held =
         saved !== null &&
-        retainedLoan(source.layout.shapes.table.definitions.groups, source.body.binding(saved).storage);
+        retainedLoan(source.layout.shapes.table.routines.groups, source.body.binding(saved).storage);
     // A selected place can be the loan itself, so that a store gives it another location.
     const loads = !stored && (through || (!held && !is<SelectOnly>(use.access)));
     let operand = loads ? loaded(frame, value) : value;

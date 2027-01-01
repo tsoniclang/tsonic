@@ -1,4 +1,5 @@
 import { Generics } from "./generic.js";
+import { Routines } from "./routines.js";
 import { Definitions } from "@program/targets/definitions";
 import type { Facts } from "@program/targets/selection/facts";
 import { Addressed } from "./address.js";
@@ -207,6 +208,7 @@ export class ShapeTable {
     loanCells: Set<uint32>;
     endNames: Map<uint32, string>;
     readonly generics: Generics;
+    readonly routines: origins<Routines, program | selected>;
     readonly definitions: origins<Definitions, program | selected>;
     styleNames: boolean;
     readonly addressed: Addressed;
@@ -264,6 +266,7 @@ export class ShapeTable {
         joinNullable(program, this.addressed, flags, sizes);
         joinForms(program, generics, flags, sizes);
         this.generics = move(generics);
+        this.routines = new Routines(program, selected, this.definitions);
         selected.facts.contents.owned().spread(platform);
         let released = zeros(program.types.count());
         for (let i: uint32 = 0; i < program.types.count(); i += 1) {
@@ -299,6 +302,11 @@ export class Shapes {
         this.selected = selected;
         this.program = program;
         this.table = table;
+    }
+
+    // The body that is written for a function: the shared one, or the one of this application.
+    body(number: uint32): borrow<SelectedBody, this> {
+        return this.table.routines.body(this.selected, number);
     }
 }
 

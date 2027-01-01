@@ -17,8 +17,10 @@ import {
 import { BindingRef } from "@core/bodies/structure";
 import type { Layout } from "../../layout/layout.js";
 import { Type } from "../../tree/type.js";
-import { retainedLoan, storedInput, copiedInput, unionInput } from "../../layout/loan.js";
+import { retainedLoan, storedInput, copiedInput, unionInput, unionLoan } from "../../layout/loan.js";
 import type { Shapes } from "../../layout/size.js";
+import type { Scopes } from "../../layout/scopes.js";
+import { bindingType } from "../types/declared.js";
 import { kindList, kindNever } from "@types/domains/domains";
 import { type List, createList, rowCount, rowAt, appendRow } from "@platform/list";
 import type { Refusal } from "@program/targets/refusal";
@@ -32,7 +34,7 @@ import { type StatementKind, Declare } from "@core/bodies/statements";
 import { type Use, type Suspension, type ItemDelivery, Lend } from "@program/targets/control/events";
 import { type ExpressionKind, FunctionValue, Read } from "@core/bodies/expressions";
 import { Id } from "@base/identity/id";
-import type { ClosureKey, InstanceKey } from "@core/storage/key";
+import type { ClosureKey } from "@core/storage/key";
 import type { Selection } from "@program/targets/publication/select";
 
 export function binding(body: SelectedBody, id: BindingRef): borrow<Binding, body> {
@@ -44,7 +46,7 @@ export function listHome(layout: Layout, binding: Binding, type: Type): Type {
     if (
         type.view &&
         !facts.requiresBacking &&
-        !retainedLoan(layout.shapes.table.definitions.groups, facts) &&
+        !retainedLoan(layout.shapes.table.routines.groups, facts) &&
         !facts.escapes &&
         !binding.mode.owned()
     ) {
@@ -141,7 +143,7 @@ export class Homes {
 
     issue: Refusal | null;
 
-    constructor(body: SelectedBody, layout: mut<Layout>, routine: mut<Routine>) {
+    constructor(body: SelectedBody, layout: mut<Layout>, routine: mut<Routine>, scopes: Scopes) {
         this.variables = [];
         this.singletons = new Map<uint32, uint32>();
         this.functions = new Map<uint32, uint32>();
@@ -159,13 +161,12 @@ export class Homes {
             const id = new BindingRef(body.owner, i);
             const row = body.binding(id);
             const program: borrow<Program> = layout.shapes.program;
-            const type = program.types.kind(row.type).same(kindNever)
-                ? new Type("byte")
-                : layout.select(program, row.type);
-            if (type === null) {
+            const never = program.types.kind(row.type).same(kindNever);
+            if (!never && layout.select(program, row.type) === null) {
                 this.issue = internal("binding representation", row.site);
                 return;
             }
+            const type = never ? new Type("byte") : bindingType(layout.shapes, scopes, body, row);
             let local = bindingSlot(layout, body, id, type);
             const name = row.name;
             if (name !== null && !name.isEmpty()) {
@@ -317,7 +318,7 @@ export class Homes {
         let names: string[] = [row.variables[this.local(id)].name];
         for (let i: uint32 = 0; i < rowCount(op.captures); i += 1) {
             const capture = nested.binding(rowAt(nested.signature.captures, i));
-            const groups: borrow<Representatives> = layout.shapes.table.definitions.groups;
+            const groups: borrow<Representatives> = layout.shapes.table.routines.groups;
             if (groups.storedLoan(capture.storage) || groups.interfaceLoan(capture.storage)) {
                 return null;
             }
@@ -362,7 +363,7 @@ export function retained(homes: Homes): borrow<List<BindingRef>, homes> {
 
 export function parameter(type: Type, access: PassingMode, scope: uint32, bits: boolean): Variable {
     if (type.union && access.read()) {
-        return new Variable(new Type("global::Tsonic.Runtime.UnionLoan"), "", scope);
+        return new Variable(unionLoan(type), "", scope);
     }
     let slot = type;
     slot.writableView = type.view && access.mutable();
@@ -401,18 +402,14 @@ export function reserveMember(layout: mut<Layout>, row: mut<Routine>, body: Sele
         type.view ||
         type.block ||
         type.indirect ||
-        type.union;
+        type.union ||
+        layout.shapes.table.routines.separate(body);
     if (row.explicitReceiver) {
         return;
     }
     const prior = layout.members.get(key);
-    const owner = body.definition.owner;
     if (prior === null) {
         layout.members.set(key, row.method);
-    } else if (row.constructs && owner !== null && layout.shapes.table.products.containsKey(owner.position)) {
-        // Product selection proves a single body. Equal closed CLR
-        // arguments can erase distinct source types to the same owner.
-        row.representative = prior;
     } else {
         row.explicitReceiver = true;
     }
@@ -449,13 +446,6 @@ export function bindingSlot(layout: Layout, body: SelectedBody, id: BindingRef, 
               row.scope.position,
               actual.scalar && !row.storage.addressRequired && !row.storage.escapes,
           );
-    const caller = body.id;
-    if (is<Id<InstanceKey>>(caller) && (rowCount(body.definition.actuals) !== 0 || body.definition.owner !== null)) {
-        const open = layout.shapes.table.definitions.binding(caller, id);
-        if (open !== null && layout.shapes.program.types.open(open)) {
-            local.type.origin = open.position;
-        }
-    }
     local.captured = row.storage.captured;
     local.localStorage = row.mode.owned();
     local.conditional = (row.name === null || row.declaration !== null) && row.mode.owned() && row.storage.conditional;

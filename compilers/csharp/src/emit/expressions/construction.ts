@@ -18,7 +18,7 @@ import type { BindingRef } from "@core/bodies/structure";
 import { Reference, Syntax, type Expression } from "../../tree/expression.js";
 import { kindList } from "@types/domains/domains";
 import { Evaluate, Assign, Declare } from "../../tree/statement.js";
-import { fieldStorage } from "../types/struct.js";
+import { fieldSlot, writtenOf } from "../types/declared.js";
 import { fieldOf } from "../values/place.js";
 import { completeAt, completedAt } from "../cleanup/entries.js";
 import { beginAggregate, enumerate } from "../values/array.js";
@@ -49,7 +49,7 @@ export function installField(
         const access = owner.inlineStorage.isEmpty() ? "" : ".Part()";
         frame.type = owner.block
             ? frame.routine.expressionTypes[value]
-            : fieldStorage(source.layout, type, item.position);
+            : fieldSlot(source.layout.shapes, frame.scopes, writtenOf(owner, type), item.position);
         const target = !owner.block
             ? fieldOf(frame, targetValue, item.position)
             : owner.inlineStorage.isEmpty() && owner.listForm.isEmpty()

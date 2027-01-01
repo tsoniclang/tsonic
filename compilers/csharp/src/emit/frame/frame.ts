@@ -26,6 +26,7 @@ import {
 import type { Layout } from "../../layout/layout.js";
 import { internal } from "../../selection/diagnostic.js";
 import { Id } from "@base/identity/id";
+import type { Scopes } from "../../layout/scopes.js";
 import type { ModuleKey } from "@source/project";
 import type { ImplicitlyCopyable } from "@platform/core";
 import type { BindingRef, StatementRef, Point } from "@core/bodies/structure";
@@ -75,6 +76,7 @@ export class Frame {
     branchDecisions: Point[];
     narrowed: ArmBinding[];
     requests: Requirements;
+    scopes: Scopes;
     site: SourceSite;
     homes: Homes;
     routine: Routine;
@@ -150,12 +152,14 @@ export class Frame {
         routine: owned<Routine>,
         homes: owned<Homes>,
         requests: owned<Requirements>,
+        scopes: owned<Scopes>,
         site: SourceSite,
         emission: owned<Emission>,
     ) {
         this.names = null;
         this.emission = move(emission);
         this.requests = move(requests);
+        this.scopes = move(scopes);
         this.site = site;
         this.issue = homes.issue;
         this.homes = move(homes);

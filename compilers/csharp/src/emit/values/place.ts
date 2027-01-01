@@ -1,13 +1,14 @@
 import { Declare, type Statement } from "../../tree/statement.js";
-import { fieldStorage } from "../types/struct.js";
+import { armSlot, fieldSlot, itemSlot, writtenOf } from "../types/declared.js";
 import type { ImplicitlyCopyable } from "@platform/core";
-import type { TypeId } from "@types/rows/type-rows";
+import { Id } from "@base/identity/id";
+import type { TypeId, TypeRow } from "@types/rows/type-rows";
 import { elementOf } from "./array.js";
 import { FieldPath, SavedIndex, ArmPath } from "@program/targets/control/events";
 import { SharedField } from "@core/bodies/expressions";
 import { BindingRef } from "@core/bodies/structure";
 import { rowAt, rowCount } from "@platform/list";
-import { armType } from "../../layout/shape.js";
+import { armType } from "../../layout/typing.js";
 import { discard, loaded, ordinaryLoan } from "../frame/frame.js";
 import { absence, armTag } from "../../layout/union.js";
 import {
@@ -40,7 +41,8 @@ export function projection(
     const base = is<FieldPath | SharedField | ArmPath | SavedIndex>(part) ? loaded(frame, receiver) : receiver;
     if (is<FieldPath>(part)) {
         const field = part.index;
-        const target = fieldStorage(source.layout, owner, field);
+        const native = frame.routine.expressionTypes[base];
+        const target = fieldSlot(source.layout.shapes, frame.scopes, writtenOf(native, owner), field);
         frame.type = target;
         return fieldOf(frame, base, field);
     }
@@ -66,11 +68,12 @@ export function projection(
             throw new Error("Expected an integral saved index");
         }
         const index = frame.add(move(item));
-        frame.type = armType(source.layout.shapes, part.type);
+        frame.type = itemSlot(source.layout.shapes, frame.scopes, frame.routine.expressionTypes[base], part.type);
         return elementOf(frame, base, index, false, true);
     }
     if (frame.routine.expressionTypes[base].address) {
-        frame.type = armType(source.layout.shapes, part.type);
+        const native = frame.routine.expressionTypes[base];
+        frame.type = itemSlot(source.layout.shapes, frame.scopes, native, part.type);
         return frame.add(placeStep(["", frame.routine.expressionTypes[base].cell ? ".value" : ".Value"], [base]));
     }
     return base;
@@ -84,12 +87,16 @@ export function fieldOf(frame: mut<Frame>, receiver: uint32, position: uint32): 
         projection.typeArgument = owner.keyword;
         base = frame.add(move(projection));
     }
-    return frame.add(new FieldAccess(base, owner.keyword, position));
+    return frame.add(new FieldAccess(base, owner.product, position));
 }
 
 export function armOf(frame: mut<Frame>, source: Source, receiver: uint32, arm: TypeId): uint32 {
     const owner = frame.routine.expressionTypes[receiver];
-    const type = armType(source.layout.shapes, arm);
+    const closed = owner.closed;
+    const type =
+        closed === null
+            ? armType(source.layout.shapes, arm)
+            : armSlot(source.layout.shapes, frame.scopes, writtenOf(owner, new Id<TypeRow>(closed)), arm);
     frame.type = type;
     if (absence(source.program, arm)) {
         if (!is<Reference>(frame.routine.expressions[receiver])) {
@@ -100,6 +107,9 @@ export function armOf(frame: mut<Frame>, source: Source, receiver: uint32, arm: 
     if (owner.nullable()) {
         const extract = owner.nullableReference ? "!" : ".GetValueOrDefault()";
         return frame.add(placeStep(["", extract], [receiver]));
+    }
+    if (owner.optional) {
+        return frame.add(placeStep(["", ".Value"], [receiver]));
     }
     if (owner.keyword === "global::Tsonic.Runtime.UnionLoan") {
         const spelling = type.indirect ? "global::Tsonic.Runtime.Owner" : type.keyword;

@@ -149,7 +149,7 @@ function publication(shapes: Shapes, entry: Entry, names: Names, ownership: Type
     const body = shapes.selected.body(shapes.selected.facts.bodies.instance(entry.instance), new Host());
     if (read) {
         const carrier = selectedResult(
-            shapes.table.definitions.groups,
+            shapes.table.routines.groups,
             result.type,
             body.signature.result,
             shapes.selected.unions.result(body.number),

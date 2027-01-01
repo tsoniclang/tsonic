@@ -13,20 +13,22 @@ import type { TypeId } from "@types/rows/type-rows";
 import { Type } from "../tree/type.js";
 import { storedHandle, opaqueValue, fieldAt, fieldRun, inlineCount, ownStruct, platformOwner } from "./class.js";
 import { nullablePayload, tagged } from "./union.js";
+import { argumentsOf } from "./application.js";
+import { typed } from "./generic.js";
+import { payloadOf } from "./policies.js";
+import { Written } from "./scopes.js";
+import { blockKind, nativeBlock, selectedPlain, wide } from "./shape.js";
 import {
-    wide,
+    aggregateType,
+    armType,
     carrierValue,
-    handleValue,
-    blockKind,
     foreignType,
+    handleValue,
+    plainType,
+    sequenceType,
     taskType,
     workType,
-    aggregateType,
-    nativeBlock,
-    sequenceType,
-    plainType,
-    selectedPlain,
-} from "./shape.js";
+} from "./typing.js";
 
 // An inline type is installed only after the layouts of all its fields.
 export class Layout {
@@ -118,15 +120,11 @@ export class Layout {
     private arguments(this: mut<Layout>, program: Program, start: uint32): boolean {
         for (let next = start; next < this.structs.len(); next += 1) {
             const owner = this.structs[next];
-            if (!this.shapes.table.products.containsKey(owner.position)) {
-                continue;
-            }
-            for (let i: uint32 = 0; i < this.shapes.table.products[owner.position].sources.len(); i += 1) {
-                if (this.shapes.table.products[owner.position].fixed.contains(i)) {
-                    continue;
-                }
-                const arg = this.shapes.table.products[owner.position].sources[i];
-                if (this.shapes.table.indices.at(arg.position) !== 0 && this.physical(program, arg) === null) {
+            const use = argumentsOf(program, this.shapes.table.definitions, new Written(null, owner, 0));
+            for (const argument of use) {
+                const arg = argument.actual.type;
+                const named = typed(program, arg) && this.shapes.table.indices.at(arg.position) !== 0;
+                if (named && this.physical(program, arg) === null) {
                     return false;
                 }
             }
@@ -152,10 +150,14 @@ export class Layout {
             }
             return scalar;
         }
+        const inside = payloadOf(program, new Written(null, type, 0));
+        if (inside !== null) {
+            return this.physical(program, inside.type) === null ? null : armType(this.shapes, type);
+        }
         const task = taskType(this.shapes, type);
         if (task !== null) {
-            const inside = program.types.argument(type, 0);
-            if (!program.types.kind(inside).same(kindNever) && !this.element(program, task, inside)) {
+            const payload = program.types.argument(type, 0);
+            if (!program.types.kind(payload).same(kindNever) && !this.element(program, task, payload)) {
                 return null;
             }
             return task;
@@ -255,10 +257,7 @@ export class Layout {
 
     worker(this: mut<Layout>, program: Program, payload: TypeId, pooled: boolean): Type | null {
         const start = this.structs.len();
-        const entry = workType(this.shapes, payload, pooled ? "Entry" : "Dedicated");
-        if (entry === null) {
-            return null;
-        }
+        const entry = workType(this.shapes, null, new Written(null, payload, 0), pooled ? "Entry" : "Dedicated");
         if (!program.types.kind(payload).same(kindNever) && !this.element(program, entry, payload)) {
             return null;
         }
