@@ -8,7 +8,7 @@ import { Addressed } from "./address.js";
 import { rowCount } from "@platform/list";
 import { BindingRef } from "@core/bodies/structure";
 import { Host } from "@program/targets/control/bodies";
-import type { Selection } from "@program/targets/control/select";
+import type { Selection } from "@program/targets/publication/select";
 import type { ImplicitlyCopyable } from "@platform/core";
 import { Id } from "@base/identity/id";
 import { zeros, type Uint32Vector } from "@base/identity/uint32-vector";

@@ -28,7 +28,7 @@ import { internal } from "../selection/diagnostic.js";
 import type { PublicType, Publication } from "../tree/publication.js";
 import { library } from "../printer/publication.js";
 import { packageSpace } from "../selection/public/names.js";
-import type { Selection } from "@program/targets/control/select";
+import type { Selection } from "@program/targets/publication/select";
 import { applyAttributes } from "../selection/attributes.js";
 import { runtimeFiles } from "../runtime/files.js";
 import { Runtime } from "../tree/catalog.js";

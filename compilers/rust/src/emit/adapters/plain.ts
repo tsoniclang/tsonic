@@ -1,5 +1,5 @@
 import { type SelectedBody, Host, Task, AsyncSequence, SequenceBody } from "@program/targets/control/bodies";
-import type { Selection } from "@program/targets/control/select";
+import type { Selection } from "@program/targets/publication/select";
 import { bodyExecutor, externalExecutor, valueExecutor } from "../../layout/driver.js";
 import { Arity } from "../../tree/type.js";
 import { Id } from "@base/identity/id";

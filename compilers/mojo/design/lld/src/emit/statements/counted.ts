@@ -1,4 +1,3 @@
-/** [lld] Return the native iterable only after checking the last statement of the supplied block against the shared proof. Separately recognize a solitary local increment or decrement that may be written on each back edge. Never move it through a finalizer. */
 /** [lld] The native iterable of a loop that shared has proved to count, for every integer type. Take the start from the written initializer and the end from the written test. Leave out a start of zero, except before a literal end. Null when the initializer or the test needs statements of its own or the counter is not a local. Then the declaration and the while stay. */
 import { design } from "../../../design.js";
 import type { mut } from "@platform/core";

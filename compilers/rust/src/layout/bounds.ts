@@ -9,7 +9,7 @@ import { appendRow, createList, rowAt, rowCount, type List } from "@platform/lis
 import type { Program } from "@program/rows/program";
 import { Host, type Invocation, type Target } from "@program/targets/control/bodies";
 import type { Use, Suspension } from "@program/targets/control/events";
-import type { Selection } from "@program/targets/control/select";
+import type { Selection } from "@program/targets/publication/select";
 import type { Definitions, Representatives } from "@program/targets/definitions";
 import { ClassType, InterfaceType, Variable, type TypeId } from "@types/rows/type-rows";
 

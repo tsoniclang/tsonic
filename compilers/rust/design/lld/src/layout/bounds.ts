@@ -13,7 +13,7 @@ import type { InstanceId, RequirementKey } from "@core/storage/key";
 import type { ImplicitlyCopyable, uint32 } from "@platform/core";
 import type { List } from "@platform/list";
 import type { Program } from "@program/rows/program";
-import type { Selection } from "@program/targets/control/select";
+import type { Selection } from "@program/targets/publication/select";
 import type { TypeId, Variable } from "@types/rows/type-rows";
 import type { Definitions, Representatives } from "@program/targets/definitions";
 import type { PairIndex } from "@base/identity/pair-index";

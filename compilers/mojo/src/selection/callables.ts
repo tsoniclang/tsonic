@@ -1,7 +1,7 @@
 import type { Dispatch } from "@program/targets/selection/dispatch";
 import type { BodyList } from "@program/rows/body-list";
 import { type borrow, Error, type ImplicitlyCopyable, is, move, type mut, type uint32 } from "@platform/core";
-import type { SelectedKernels } from "@program/targets/control/select";
+import type { SelectedKernels } from "@program/targets/publication/select";
 import { Id } from "@base/identity/id";
 import { Uint32Vector, zeros } from "@base/identity/uint32-vector";
 import { CallableConstant, type ConstantId } from "@core/storage/constant";

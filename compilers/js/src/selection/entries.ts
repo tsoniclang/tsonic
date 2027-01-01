@@ -6,7 +6,7 @@ import type { Entry } from "@program/rows/boundary";
 import { Refusal, siteOf } from "@program/targets/refusal";
 import type { Program } from "@program/rows/program";
 import { textOfType } from "@program/types/type-text";
-import type { Selection } from "@program/targets/control/select";
+import type { Selection } from "@program/targets/publication/select";
 import {
     ArgumentPart,
     ArmPart,

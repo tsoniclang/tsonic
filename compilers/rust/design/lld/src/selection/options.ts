@@ -9,7 +9,7 @@ import { type List } from "@platform/list";
 import { Bounds } from "./arguments.js";
 import { Markers } from "../layout/attributes.js";
 import { Links } from "./links.js";
-import { type Choice } from "@program/targets/control/select";
+import { type Choice } from "@program/targets/publication/select";
 import type { mut, uint32 } from "@platform/core";
 
 export class RustOptions {

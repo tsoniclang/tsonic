@@ -43,7 +43,13 @@ import { appendRow, createList, rowAt, rowCount } from "../../../src/platform/li
 import type { Assembly } from "../../../src/program/rows/program.js";
 import { Host, type Invocation, type SelectedBody } from "../../../src/program/targets/control/bodies.js";
 import type { Use as Operand } from "../../../src/program/targets/control/events.js";
-import { ById, type Choice, type Entry, select, SelectionIssue } from "../../../src/program/targets/control/select.js";
+import {
+    ById,
+    type Choice,
+    type Entry,
+    select,
+    SelectionIssue,
+} from "../../../src/program/targets/publication/select.js";
 import { fillPrefixes } from "../../../src/verify/places/prefixes.js";
 import { ticketProgram } from "../../program/ownership/ticket.tsonic.js";
 import { failingTicketProgram } from "../../program/ownership/ending.tsonic.js";

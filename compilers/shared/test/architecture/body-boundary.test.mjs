@@ -135,7 +135,7 @@ test("a typed receiver distinguishes an inferred proof read from a target-owned 
 test("count only calls on the selected shared receivers", () => {
     const result = sample(
         `
-        import type {Selection as Request} from "@program/targets/control/select";
+        import type {Selection as Request} from "@program/targets/publication/select";
         function write(request:Request) {
             const value=request.body();
             value.statement(); value.expression(); value.binding(); value.cleanup();
@@ -143,7 +143,7 @@ test("count only calls on the selected shared receivers", () => {
     `,
         [
             [
-                "compilers/shared/src/program/targets/control/select.ts",
+                "compilers/shared/src/program/targets/publication/select.ts",
                 'import type { SelectedBody } from "./bodies.js"; export class Selection {body():SelectedBody {throw 1;}}',
             ],
             [

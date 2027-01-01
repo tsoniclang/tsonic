@@ -1,4 +1,4 @@
-import type { Selection } from "@program/targets/control/select";
+import type { Selection } from "@program/targets/publication/select";
 import { design } from "../../design.js";
 import { type RuntimeRole } from "@source/facts";
 import { Uint32Vector } from "@base/identity/uint32-vector";

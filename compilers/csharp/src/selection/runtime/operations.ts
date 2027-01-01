@@ -22,7 +22,7 @@ import {
 import type { RuntimeRole } from "@source/facts";
 import { inlineCount } from "../../layout/class.js";
 import { failureTags } from "./reports.js";
-import type { Selection } from "@program/targets/control/select";
+import type { Selection } from "@program/targets/publication/select";
 import type { Program } from "@program/rows/program";
 import type { External } from "@program/rows/boundary";
 import { kindArray, kindCallable, kindError, kindUInt32, kindSlice, kindVoid } from "@types/domains/domains";

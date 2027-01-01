@@ -169,31 +169,6 @@ export class Homes {
     }
 
     /** [lld]
-     * A whole temporary number, Boolean or character and its read loan
-     * must each have just one consumer. Require a direct synchronous
-     * read parameter, no result origin naming it, no other storage
-     * obligations and a clean interval. The callee may copy the value.
-     */
-    immediateRead(program: Program, selected: Facts, number: uint32, use: Use, maker: OperationId): boolean {
-        design();
-    }
-
-    /** [lld]
-     * For a stable borrowed copy, require the same direct synchronous
-     * read parameter and exact operand as immediateRead. Exclude job
-     * dispatch and any result origin naming this input. If the result
-     * carries a loan, require known origins. A loan from a different
-     * input never excuses a conflicting access. Accept an uncaptured slot
-     * or a published module constant followed only by plain fields.
-     * Constant evaluation already excludes mutable storage at any depth.
-     * Callers establish source stability through handoff and exclude
-     * retention by the verified use.
-     */
-    stableInput(program: Program, selected: Facts, number: uint32, source: OperationId, use: Use): boolean {
-        design();
-    }
-
-    /** [lld]
      * Require a unique use of each supporting slot outside repeated
      * activations, with no pending right, escape or suspended reference.
      */

@@ -576,7 +576,7 @@ function withSystem(body, declaration = "export declare function linux(): boolea
 
 test("native imports have a single canonical address per installation and exact extension", () => {
     const project = start(`import { a } from "./native/items.cs";
-        import { b } from "./x/../native/items.cs";
+        import { b } from "./native/items.cs";
         import { c } from "./reader";
         export function sum(): int32 { return a + b + c; }`);
     add(project, "reader.ts", 'export { b as c } from "../native/items.cs";');

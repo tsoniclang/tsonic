@@ -4,7 +4,7 @@ import { type List, rowAt, rowCount } from "@platform/list";
 import { Id } from "@base/identity/id";
 import { type Uint32Vector, zeros } from "@base/identity/uint32-vector";
 import type { ClosureKey } from "@core/storage/key";
-import type { Selection } from "@program/targets/control/select";
+import type { Selection } from "@program/targets/publication/select";
 import type { DemandIndex } from "@program/rows/demand";
 import type { Program } from "@program/rows/program";
 import { kindArray, kindList } from "@types/domains/domains";

@@ -3,7 +3,7 @@ import { type Uint32Vector, zeros } from "@base/identity/uint32-vector";
 import { type borrow, Error, is, move, type uint32 } from "@platform/core";
 import type { ClosureKey } from "@core/storage/key";
 import type { Program } from "@program/rows/program";
-import type { Selection } from "@program/targets/control/select";
+import type { Selection } from "@program/targets/publication/select";
 import type { Dispatch } from "@program/targets/selection/dispatch";
 import type { Releasing } from "@program/targets/releasing";
 import type { TypeId, TypeRow } from "@types/rows/type-rows";

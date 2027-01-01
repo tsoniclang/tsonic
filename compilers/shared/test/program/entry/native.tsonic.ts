@@ -56,7 +56,7 @@ import {
     select,
     type Selection,
     SelectionIssue,
-} from "../../../src/program/targets/control/select.js";
+} from "../../../src/program/targets/publication/select.js";
 import type { StorageNeeds, StorageUses } from "../../../src/program/targets/selection/storage.js";
 import { BodyList } from "../../../src/program/rows/body-list.js";
 import { Nodes } from "../../../src/program/targets/selection/dispatch.js";

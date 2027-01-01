@@ -1,5 +1,5 @@
 import { image } from "./images";
-import type { Selection } from "@program/targets/control/select";
+import type { Selection } from "@program/targets/publication/select";
 import { projectCode, projectIssue } from "./setup";
 import { Id } from "@base/identity/id";
 import type { ExternalKey } from "@core/storage/key";

@@ -11,7 +11,7 @@ import { Graph } from "@base/order/graph";
 import { type Uint32Vector } from "@base/identity/uint32-vector";
 import { type borrow, type origins, type owned, type uint32 } from "@platform/core";
 import type { Outside } from "@program/types/outside";
-import type { Selection } from "@program/targets/control/select";
+import type { Selection } from "@program/targets/publication/select";
 import type { DemandIndex } from "@program/rows/demand";
 import type { BodyList } from "@program/rows/body-list";
 import type { Program } from "@program/rows/program";

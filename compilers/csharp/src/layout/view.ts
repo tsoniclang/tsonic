@@ -5,7 +5,7 @@ import type { TypeRow } from "@types/rows/type-rows";
 import type { ExternalKey } from "@core/storage/key";
 import type { TypeId } from "@types/rows/type-rows";
 import type { Program } from "@program/rows/program";
-import type { Selection } from "@program/targets/control/select";
+import type { Selection } from "@program/targets/publication/select";
 import type { CallSignature } from "@core/storage/signature";
 
 export function dispatchKey(type: uint32, slot: uint32 | null): string {

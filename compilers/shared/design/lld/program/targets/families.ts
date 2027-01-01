@@ -19,7 +19,7 @@ import type { List } from "../../platform/list.js";
 import type { Types } from "../../types/formation/formation.js";
 import type { AliasUse, TypeId } from "../../types/rows/type-rows.js";
 import type { Program } from "../rows/program.js";
-import type { Selection } from "./control/select.js";
+import type { Selection } from "./publication/select.js";
 
 export function arm(types: Types, union: TypeId, source: TypeId): TypeId | null {
     design();

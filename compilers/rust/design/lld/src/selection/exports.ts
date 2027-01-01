@@ -10,7 +10,7 @@ import { type owned } from "@platform/core";
 import type { Assembly, Program } from "@program/rows/program";
 import { Refusal } from "@program/targets/refusal";
 
-import { type Selection } from "@program/targets/control/select";
+import { type Selection } from "@program/targets/publication/select";
 import { Providers } from "./links.js";
 import type { RustOptions } from "./options.js";
 import { OutputStructs } from "./structs.js";

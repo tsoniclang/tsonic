@@ -10,7 +10,7 @@ import { PairIndex } from "@base/identity/pair-index";
 import { Id } from "@base/identity/id";
 import { type Uint32Vector, zeros } from "@base/identity/uint32-vector";
 import { pointer, viewAddress } from "./loan.js";
-import type { Selection } from "@program/targets/control/select";
+import type { Selection } from "@program/targets/publication/select";
 import { kindCallable, kindInterface, kindTask, steps } from "@types/domains/domains";
 import type { TypeId } from "@types/rows/type-rows";
 import type { Program } from "@program/rows/program";

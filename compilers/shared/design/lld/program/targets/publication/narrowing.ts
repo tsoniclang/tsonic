@@ -4,8 +4,8 @@
  */
 import { design } from "../../../design.js";
 import type { ExpressionRef } from "../../../core/bodies/structure.js";
-import type { Narrowing } from "./bodies.js";
-import type { Observations } from "./observations.js";
+import type { Narrowing } from "../control/bodies.js";
+import type { Observations } from "../control/observations.js";
 
 /** [lld]
  * Index the enclosing choices and their single continuing outcomes once per body.

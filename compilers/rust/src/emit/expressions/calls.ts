@@ -16,7 +16,7 @@ import { Callable, DispatchSlot, Task } from "@program/targets/control/bodies";
 import type { Invocation, Target as SharedTarget } from "@program/targets/control/bodies";
 import { CopyValue, Deferred, Immediate, Lend, MoveValue } from "@program/targets/control/events";
 import type { Suspension, Use } from "@program/targets/control/events";
-import type { Selection } from "@program/targets/control/select";
+import type { Selection } from "@program/targets/publication/select";
 import type { PassingMode } from "@types/rows/type-rows";
 import { kindString, kindUnion, kindVoid } from "@types/domains/domains";
 import type { TypeId, TypeRow } from "@types/rows/type-rows";

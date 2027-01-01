@@ -57,8 +57,8 @@ import { type borrow, Error, is, move, type mut, type uint32 } from "../../../pl
 import { appendRow, createList, type List, popRow, rowAt, rowCount } from "../../../platform/list.js";
 import type { LoopId } from "../../../core/storage/marks.js";
 import type { Outline } from "../../rows/outline.js";
-import { type Actions, proofOnly } from "./exits.js";
-import type { Landings } from "./signals.js";
+import { type Actions, proofOnly } from "../control/exits.js";
+import type { Landings } from "../control/signals.js";
 import type { Observations } from "./observations.js";
 
 // A literal or a place may need no operation. A linked but excluded

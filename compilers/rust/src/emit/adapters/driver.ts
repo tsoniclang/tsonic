@@ -1,4 +1,4 @@
-import type { Selection } from "@program/targets/control/select";
+import type { Selection } from "@program/targets/publication/select";
 import type { InstanceId } from "@core/storage/key";
 import { type mut, type uint32, type borrow } from "@platform/core";
 import type { Refusal } from "@program/targets/refusal";

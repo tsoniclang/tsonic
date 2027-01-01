@@ -3,7 +3,7 @@
  * Excludes: Recomputing the selected set or traversing a proof body.
  */
 
-import type { Selection } from "@program/targets/control/select";
+import type { Selection } from "@program/targets/publication/select";
 import type { Uint32Vector } from "@base/identity/uint32-vector";
 import type { mut, uint32 } from "@platform/core";
 import { design } from "../../design.js";

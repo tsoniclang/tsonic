@@ -42,7 +42,7 @@ import {
     select,
     type Selection,
     SelectionIssue,
-} from "../../../src/program/targets/control/select.js";
+} from "../../../src/program/targets/publication/select.js";
 import { AccessProof } from "./access.tsonic.js";
 import { checkKernelBody, checkLaunches, proofNumber } from "./kernels.tsonic.js";
 import { phaseName } from "./phase.tsonic.js";

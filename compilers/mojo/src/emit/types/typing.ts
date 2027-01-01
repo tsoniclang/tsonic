@@ -1,6 +1,6 @@
 import type { InstanceKey, ClosureKey } from "@core/storage/key";
 import { Host, type Target, type Invocation } from "@program/targets/control/bodies";
-import type { UnionSupply } from "@program/targets/control/select";
+import type { UnionSupply } from "@program/targets/publication/select";
 import { rowCount, rowAt } from "@platform/list";
 import { ClassType } from "@types/rows/type-rows";
 import { carrierType } from "./carrier.js";

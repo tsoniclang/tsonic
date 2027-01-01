@@ -6,7 +6,7 @@ import { kindCallable } from "@types/domains/domains";
 import type { OutputStructs } from "../../selection/structs.js";
 import type { Usage } from "../../tree/usage.js";
 import { Callable, Host, type Invocation, type SelectedBody, type Target } from "@program/targets/control/bodies";
-import type { Selection } from "@program/targets/control/select";
+import type { Selection } from "@program/targets/publication/select";
 import type { Program } from "@program/rows/program";
 import type { Layout } from "../../layout/layout.js";
 import { type Environments, environmentName } from "../../layout/environment.js";

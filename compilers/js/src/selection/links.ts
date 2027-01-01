@@ -1,5 +1,5 @@
 import type { Facts } from "@program/targets/selection/facts";
-import type { SelectedKernels } from "@program/targets/control/select";
+import type { SelectedKernels } from "@program/targets/publication/select";
 import { ConstructorBody, Host } from "@program/targets/control/bodies";
 import { Id } from "@base/identity/id";
 import type { InstanceId, InstanceKey, ModuleConstantId, ModuleConstantKey } from "@core/storage/key";

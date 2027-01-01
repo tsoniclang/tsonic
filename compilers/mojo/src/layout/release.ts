@@ -3,7 +3,7 @@ import { type Uint32Vector, zeros } from "@base/identity/uint32-vector";
 import type { ClassLayout } from "@core/storage/layout";
 import { scalar } from "./union.js";
 import { type borrow, move, type origins, type uint32 } from "@platform/core";
-import type { Selection } from "@program/targets/control/select";
+import type { Selection } from "@program/targets/publication/select";
 import type { Program } from "@program/rows/program";
 import { Releasing as Owners } from "@program/targets/releasing";
 import { categoryOwner } from "@source/facts";

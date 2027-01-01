@@ -7,7 +7,7 @@
 import { design } from "../../../design.js";
 import type { ClosureId } from "@core/storage/key";
 import type { mut, uint32 } from "@platform/core";
-import type { Selection } from "@program/targets/control/select";
+import type { Selection } from "@program/targets/publication/select";
 import type { Tree } from "../../tree/tree.js";
 import { type Forms } from "./typing.js";
 

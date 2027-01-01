@@ -16,7 +16,7 @@ The compiler is a Tsonic program. The released compiler, version 0.2.0, checks a
 | Verify | `flow`, `verify` | the ownership rules hold, and each release has its place |
 | Close | `instances`, `evaluate`, `program` | functions with their type arguments, and constants |
 
-`project` takes the input and runs the stages. `public` gives the result to a caller in JavaScript. A backend asks the shared compiler for a [selection](../../compilers/shared/design/lld/program/targets/control/select.ts) from the checked program.
+`project` takes the input and runs the stages. `public` gives the result to a caller in JavaScript. A backend asks the shared compiler for a [selection](../../compilers/shared/design/lld/program/targets/publication/select.ts) from the checked program.
 
 A file imports only from its own folder and from the folders before it in the list of the design. `test/architecture` checks this. The rules are in `rules.ts` there, and a backend checks its own folders with them.
 

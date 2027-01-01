@@ -1,4 +1,4 @@
-import type { UnionSupply } from "@program/targets/control/select";
+import type { UnionSupply } from "@program/targets/publication/select";
 import type { Result } from "@program/targets/control/bodies";
 import type { BindingRef } from "@core/bodies/structure";
 import type { SelectedBody, Storage } from "@program/targets/control/bodies";

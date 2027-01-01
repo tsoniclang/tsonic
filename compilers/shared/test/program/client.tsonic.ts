@@ -88,7 +88,7 @@ import {
     type UnionSupply,
     type Selection,
     SelectionIssue,
-} from "../../src/program/targets/control/select.js";
+} from "../../src/program/targets/publication/select.js";
 
 // Only the counts come from the input. Read every row through the selected
 // body with its own stamp, including references carried by its children.

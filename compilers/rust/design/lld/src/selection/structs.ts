@@ -13,7 +13,7 @@ import { IdList } from "@base/identity/list";
 import type { DeliveryKey } from "@core/storage/key";
 import { type borrow, type mut, type uint32 } from "@platform/core";
 import type { Program } from "@program/rows/program";
-import type { Selection } from "@program/targets/control/select";
+import type { Selection } from "@program/targets/publication/select";
 import type { TypeRow } from "@types/rows/type-rows";
 
 export class OutputStructs {

@@ -10,7 +10,7 @@ import { rowAt, rowCount } from "../../platform/list.js";
 import type { Program } from "../rows/program.js";
 import { Host, type Invocation, type SelectedBody, type Target } from "./control/bodies.js";
 import type { Use, Suspension } from "./control/events.js";
-import type { Selection } from "./control/select.js";
+import type { Selection } from "./publication/select.js";
 
 function family(peers: mut<LoanPeers>, a: SelectedBody, b: SelectedBody): void {
     peers.join(a.signature.result.loanNode, b.signature.result.loanNode);

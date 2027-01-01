@@ -86,7 +86,7 @@ import {
     DispatchSlot,
 } from "./control/bodies.js";
 import { type Use, type Suspension } from "./control/events.js";
-import type { Selection } from "./control/select.js";
+import type { Selection } from "./publication/select.js";
 import { statement } from "./statements.js";
 import { arithmetic, events, operands, Pairing, support, uses } from "./equivalence.js";
 import { location } from "./control/cleanup.js";

@@ -32,7 +32,7 @@ import { methodAttributes } from "../selection/attributes.js";
 import type { Layout } from "../layout/layout.js";
 import { distinct } from "../tree/item.js";
 import { AsyncTask, Routine } from "../tree/routine.js";
-import type { Selection } from "@program/targets/control/select";
+import type { Selection } from "@program/targets/publication/select";
 import type { Refusal, SourceSite } from "@program/targets/refusal";
 
 export function writeBody(

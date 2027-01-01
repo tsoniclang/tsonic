@@ -1,4 +1,4 @@
-import type { Selection } from "@program/targets/control/select";
+import type { Selection } from "@program/targets/publication/select";
 import { Host } from "@program/targets/control/bodies";
 import {
     type RuntimeRole,

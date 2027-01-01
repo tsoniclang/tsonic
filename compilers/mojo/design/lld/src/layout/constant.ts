@@ -9,7 +9,7 @@ import { design } from "../../design.js";
 import type { Graph } from "@base/order/graph";
 import { type ConstantId } from "@core/storage/constant";
 import { type ImplicitlyCopyable } from "@platform/core";
-import type { Selection } from "@program/targets/control/select";
+import type { Selection } from "@program/targets/publication/select";
 import type { Program } from "@program/rows/program";
 import type { TypeId } from "@types/rows/type-rows";
 import type { Boxes } from "./box.js";

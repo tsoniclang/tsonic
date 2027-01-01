@@ -1,5 +1,5 @@
 import type { SelectedBody } from "@program/targets/control/bodies";
-import type { Selection } from "@program/targets/control/select";
+import type { Selection } from "@program/targets/publication/select";
 import type { Order } from "./order.js";
 /** [lld] Number a fieldwise constructor only for a type assembled from all fields. */
 /** [lld]

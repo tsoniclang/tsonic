@@ -141,7 +141,7 @@ import {
     TestOnly,
     Transfer,
     Waiting,
-} from "./events.js";
+} from "../control/events.js";
 import {
     Actions,
     ActionScope,
@@ -152,7 +152,7 @@ import {
     replacementAt,
     separationPoint,
     type Retained,
-} from "./exits.js";
+} from "../control/exits.js";
 import {
     type AlternativesAt,
     commonLocal,
@@ -165,8 +165,8 @@ import {
     resumesWaiting,
     SignalOwners,
     Starts,
-} from "./signals.js";
-import { Growth } from "./growth.js";
+} from "../control/signals.js";
+import { Growth } from "../control/growth.js";
 import type { Observations } from "./observations.js";
 
 type NodeKind = StatementKind<Child, Pause, Point>;

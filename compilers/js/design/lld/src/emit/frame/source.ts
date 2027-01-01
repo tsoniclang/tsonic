@@ -6,7 +6,7 @@ import type { Uint32Vector } from "@base/identity/uint32-vector";
 import type { BindingRef } from "@core/bodies/structure";
 import type { Program } from "@program/rows/program";
 import type { Domain, SelectedBody } from "@program/targets/control/bodies";
-import type { Selection } from "@program/targets/control/select";
+import type { Selection } from "@program/targets/publication/select";
 import type { Layout } from "../../layout/layout.js";
 
 /** [lld] Read selection.body once for this number and domain, using the dense selected device number for a device. Preserve its stamp through all local reads. */

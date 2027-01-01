@@ -15,7 +15,7 @@ import {
     type Use,
     ValueDelivery,
 } from "@program/targets/control/events";
-import { SelectionIssue } from "@program/targets/control/select";
+import { SelectionIssue } from "@program/targets/publication/select";
 import { projectCleanup } from "../../../src/emit/cleanup/entries.js";
 import { eventAt } from "../../../src/emit/frame/events.js";
 import { OutputModules } from "../../../src/selection/modules.js";

@@ -1,7 +1,7 @@
 import { design } from "../../design.js";
 import { OutputNames } from "./names.js";
 import { type List } from "@platform/list";
-import type { Choice } from "@program/targets/control/select";
+import type { Choice } from "@program/targets/publication/select";
 
 export class CSharpOptions {
     identity: string;

@@ -17,7 +17,7 @@ import { Loose, splitsOf } from "../selection/splits.js";
 import { joinParts, openParts } from "./slots/split.js";
 import { writeStatement } from "./statements/statement.js";
 import { writeSuspended } from "./types/activation.js";
-import type { Selection } from "@program/targets/control/select";
+import type { Selection } from "@program/targets/publication/select";
 import type { Routine } from "../tree/routine.js";
 import type { Link } from "./frame/link.js";
 

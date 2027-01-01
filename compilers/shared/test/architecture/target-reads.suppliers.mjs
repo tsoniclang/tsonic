@@ -5,7 +5,7 @@ export function supplierReads(check) {
     test("a writer reads module constant escape without tracing or indexing loans", () => {
         const reader = `
         import type { ModuleConstantId } from "@core/storage/key";
-        import type { Selection } from "@program/targets/control/select";
+        import type { Selection } from "@program/targets/publication/select";
         function escapes(selection: Selection, id: ModuleConstantId) {
             return selection.constantLoanEscapes(id);
         }
@@ -69,7 +69,7 @@ export function supplierReads(check) {
         import type { Id } from "@base/identity/id";
         import type { Field } from "@core/storage/layout";
         import type { Program } from "@program/rows/program";
-        import type { Selection } from "@program/targets/control/select";
+        import type { Selection } from "@program/targets/publication/select";
         import { type List, rowAt } from "@platform/list";
         import { fieldSuppliers } from "@program/targets/selection/loan-suppliers";
         function supplied(program: Program, selection: Selection, fields: List<Id<Field>>) {
@@ -84,7 +84,7 @@ export function supplierReads(check) {
 
     test("writers can read the selected union suppliers but cannot construct them or follow private nodes", () => {
         const reader = `
-            import { type Selection, UnionSupply } from "@program/targets/control/select";
+            import { type Selection, UnionSupply } from "@program/targets/publication/select";
             import type { Id } from "@base/identity/id";
             import type { Field } from "@core/storage/layout";
             import type { ClosureId } from "@core/storage/key";
@@ -110,7 +110,7 @@ export function supplierReads(check) {
     });
     test("writers may read field extractions without minting them or accessing the collection", () => {
         const reader = `
-            import { type Selection, FieldExtraction } from "@program/targets/control/select";
+            import { type Selection, FieldExtraction } from "@program/targets/publication/select";
             import type { TypeId } from "@types/rows/type-rows";
             function observed(selection: Selection, type: TypeId, member: TypeId) {
                 if (selection.fieldNeedsPlace(type, 0) || selection.armNeedsPlace(type, member)) return true;

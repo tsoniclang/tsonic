@@ -1,6 +1,6 @@
 import type { Fault } from "@types/domains/operators";
 import { fromOrigin } from "../frame/bindings.js";
-import type { Selection } from "@program/targets/control/select";
+import type { Selection } from "@program/targets/publication/select";
 import { explicitWork, nativeStep } from "../cleanup/groups.js";
 import {
     assign,

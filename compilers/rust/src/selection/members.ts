@@ -5,7 +5,7 @@ import type { ClosureKey, InstanceKey, ModuleConstantKey } from "@core/storage/k
 import { Error, is, move, type borrow, type mut, type uint32 } from "@platform/core";
 import { appendRow, rowAt, rowCount } from "@platform/list";
 import type { Program } from "@program/rows/program";
-import type { Selection } from "@program/targets/control/select";
+import type { Selection } from "@program/targets/publication/select";
 import { StructNames } from "../layout/class.js";
 import { environmentName } from "../layout/environment.js";
 import type { TypeNames } from "@program/types/public-names";

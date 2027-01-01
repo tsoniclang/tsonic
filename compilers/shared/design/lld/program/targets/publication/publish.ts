@@ -14,7 +14,7 @@
  * Index these observations by occurrence using the ordinary use decision.
  * An extra save required by ordering itself already has a later save
  * inside the same expression. Do not move a save out of its branch.
- * Use Observations.ordered for each. Publish operands in
+ * Use orderedUse for each. Publish operands in
  * their original order. Reject a missing required observation with a
  * SelectionIssue at the strict expression. A conditional arm is not a strict sibling and
  * a construction installs each item at its checked point. Group only
@@ -28,8 +28,8 @@ import type { ReadyTasks } from "../selection/ready.js";
 import type { Suppliers } from "../selection/suppliers.js";
 import type { TaskFields } from "../selection/task-fields.js";
 import type { SelectionIssue } from "../selection/facts.js";
-import type { SelectedBody } from "./bodies.js";
-import type { Observations } from "./observations.js";
+import type { SelectedBody } from "../control/bodies.js";
+import type { Observations } from "../control/observations.js";
 
 /** [lld]
  * Before exposing a body, reject any lost or multiply assigned observable

@@ -3,7 +3,7 @@ import type { Shapes } from "../model/shape.js";
 import type { InstanceId } from "@core/storage/key";
 /** [lld] Choose one calling convention from formal rights and the selected loan facts. */
 import { design } from "../../../design.js";
-import type { Selection } from "@program/targets/control/select";
+import type { Selection } from "@program/targets/publication/select";
 import type { BindingRef } from "@core/bodies/structure";
 import type { uint32 } from "@platform/core";
 import type { CallSignature } from "@core/storage/signature";

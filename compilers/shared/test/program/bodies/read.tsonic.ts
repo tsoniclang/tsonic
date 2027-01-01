@@ -57,7 +57,7 @@ import {
     type Selection,
     type UnionSupply,
     SelectionIssue,
-} from "../../../src/program/targets/control/select.js";
+} from "../../../src/program/targets/publication/select.js";
 import { allBindings } from "./projection.tsonic.js";
 
 export function operationCounts(assembly: Assembly, selected: Selection, number: uint32): List<uint32> {

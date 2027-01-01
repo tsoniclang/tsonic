@@ -6,7 +6,7 @@ import { Initializations } from "./exits.js";
 import { Id } from "../../../base/identity/id.js";
 import { Uint32Vector, zeros } from "../../../base/identity/uint32-vector.js";
 import { Construct, FieldGroup, type ExpressionKind } from "../../../core/bodies/expressions.js";
-import { filled, Fillers, wholeSlot } from "../../../core/bodies/fillers.js";
+import { Fillers, wholeSlot } from "../../../core/bodies/fillers.js";
 import { type Child, type Pause, OpenScalar, OpenQuotation } from "../../../core/bodies/links.js";
 import {
     type Action,
@@ -61,7 +61,7 @@ import { ClosureBuild, Join } from "../../../core/operations/build.js";
 import { Call, type Target } from "../../../core/operations/call.js";
 import type { CallSignature, Input } from "../../../core/storage/signature.js";
 import type { InstanceKey } from "../../../core/storage/key.js";
-import { Arithmetic, Compare, Compute, Not, Test, Unary } from "../../../core/operations/compute.js";
+import { Compare, Compute } from "../../../core/operations/compute.js";
 import { Advance, Choose, Element, Loop, Scalar } from "../../../core/operations/control.js";
 import { type OperationId, OperationRow } from "../../../core/operations/operation.js";
 import { Borrow, Copy, Write } from "../../../core/operations/transfer.js";
@@ -93,7 +93,7 @@ import type { Facts } from "../selection/facts.js";
 import { Outline } from "../../rows/outline.js";
 import { Initializers } from "../selection/initializers.js";
 import { choiceSource, DeclarationLoans } from "../selection/sources.js";
-import { endedSlot, plainFields, readHandoffs, requiresSave } from "./storage.js";
+import { endedSlot, readHandoffs, crossed } from "./storage.js";
 
 export class DeclarationSite implements ImplicitlyCopyable {
     declared: TypeId | null;
@@ -231,7 +231,7 @@ function directStore(code: Verified, points: PointUses, outline: Outline, makers
         samePoint(operand.take, row.kind.replace) &&
         operand.decision === null &&
         operand.convert === null &&
-        !requiresSave(code, outline, maker, work.write, null)
+        !crossed(code, outline, maker, work.write, null)
     );
 }
 
@@ -411,7 +411,13 @@ function loanFreeResult(selected: Facts, signature: CallSignature): boolean {
 
 // The address only has to survive the call. A copy made by the callee
 // is independent. The stronger readOnlyInput contract is checked separately.
-function immediateInput(program: Program, selected: Facts, code: Verified, call: Call, use: Use): Id<Input> | null {
+export function immediateInput(
+    program: Program,
+    selected: Facts,
+    code: Verified,
+    call: Call,
+    use: Use,
+): Id<Input> | null {
     const target = call.target;
     const subject = use.subject;
     if (
@@ -916,69 +922,6 @@ export class Homes {
             }
         }
         return move(movedPlaces);
-    }
-
-    immediateRead(program: Program, selected: Facts, number: uint32, use: Use, maker: OperationId): boolean {
-        const site = use.site;
-        const loan = use.subject;
-        if (!is<Id<OperationRow>>(site) || !is<Id<Slot>>(loan) || selected.index.job(number, site) !== null) {
-            return false;
-        }
-        const code = selected.bodies.code(program, number);
-        const call = code.body.row(site).operation;
-        if (!is<Call>(call) || immediateInput(program, selected, code, call, use) === null || !code.reached(maker)) {
-            return false;
-        }
-        const instruction = code.body.row(maker);
-        const op = instruction.operation;
-        if (!is<Arithmetic | Unary | Not | Compare | Test | Call>(op)) {
-            return false;
-        }
-        const value = filled(code.body, instruction.operation);
-        if (value === null || !isTemporary(code.body.slot(value)) || !isTemporary(code.body.slot(loan))) {
-            return false;
-        }
-        const kind = program.types.kind(code.body.slot(value).type);
-        if (!kind.numeric() && !kind.same(kindBoolean) && !kind.same(kindChar)) {
-            return false;
-        }
-        const state = this.state(value);
-        const right = this.state(loan);
-        return (
-            this.storage.counts.at(value.position) === 1 &&
-            this.storage.counts.at(loan.position) === 1 &&
-            state.stable &&
-            !state.captured &&
-            !state.suspended &&
-            !state.escapes &&
-            !state.conditional &&
-            !state.partial &&
-            !right.captured &&
-            !right.suspended &&
-            !right.escapes &&
-            !right.conditional &&
-            !right.partial &&
-            !this.required(value.position) &&
-            !this.required(loan.position) &&
-            !requiresSave(code, this.outline, maker, site, null)
-        );
-    }
-
-    stableInput(program: Program, selected: Facts, number: uint32, source: OperationId, use: Use): boolean {
-        const site = use.site;
-        if (!is<Id<OperationRow>>(site) || selected.index.job(number, site) !== null) {
-            return false;
-        }
-        const code = selected.bodies.code(program, number);
-        const copy = code.body.row(source).operation;
-        const call = code.body.row(site).operation;
-        if (!is<Copy>(copy) || !is<Call>(call) || immediateInput(program, selected, code, call, use) === null) {
-            return false;
-        }
-        const root = code.body.place(copy.place).root;
-        return is<Id<Slot>>(root)
-            ? !is<CaptureSlot>(code.body.slot(root).role) && !this.state(root).captured
-            : plainFields(code, copy.place, 0);
     }
 
     lastSupport(code: Verified, points: PointUses, key: Id<Use>): boolean {

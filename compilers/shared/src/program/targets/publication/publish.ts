@@ -139,12 +139,22 @@ import {
     Signature,
     Statement,
     Task,
-} from "./bodies.js";
+} from "../control/bodies.js";
 import { Departures } from "./departures.js";
-import type { ItemDelivery, Suspension, Use } from "./events.js";
+import type { ItemDelivery, Suspension, Use } from "../control/events.js";
 import { Counting, type CountedLoop } from "../selection/counting.js";
 import type { Observations } from "./observations.js";
-import { deviceText, formalMode, invocation, savesWithin, strictOperands } from "./invocations.js";
+import { deviceText, invocation } from "./invocations.js";
+import {
+    formalMode,
+    heldUpdate,
+    itemDelivery,
+    missingSupply,
+    orderedUse,
+    savesWithin,
+    strictOperands,
+    useOf,
+} from "./operands.js";
 
 type SourceExpression = ExpressionKind<Child, ProofTarget, Pause> | OpenScalar | OpenQuotation;
 type ClosedExpression = ExpressionKind<Use, Invocation, Suspension>;
@@ -165,13 +175,13 @@ function optionalRef(view: Observations, id: StatementRef | null): StatementRef 
 }
 
 function optional(view: Observations, input: Child | null): Use | null {
-    return input === null ? null : view.use(input);
+    return input === null ? null : useOf(view, input);
 }
 
 function operands(view: Observations, children: List<Child>): List<Use> {
     let result = createList<Use>();
     for (let i: uint32 = 0; i < rowCount(children); i += 1) {
-        appendRow(result, view.use(rowAt(children, i)));
+        appendRow(result, useOf(view, rowAt(children, i)));
     }
     return move(result);
 }
@@ -198,7 +208,7 @@ function unpack(view: Observations, value: Destructure<Child>): Destructure<Use>
     const count = value.count;
     const skipped = value.skipped;
     return new Destructure<Use>(
-        view.use(value.source),
+        useOf(view, value.source),
         move(parts),
         view.point(value.complete),
         count === null ? null : binding(view, count),
@@ -261,7 +271,7 @@ function choose(view: Observations, value: Choose<Child>): Choose<Use> {
             ),
         );
     }
-    return new Choose<Use>(view.use(value.subject), move(arms), optionalRef(view, value.miss));
+    return new Choose<Use>(useOf(view, value.subject), move(arms), optionalRef(view, value.miss));
 }
 
 function requestSource(view: Observations, at: Point): SlotId | null {
@@ -282,7 +292,7 @@ function protocol(view: Observations, value: Protocol<Child>, request: Point): P
         return new Elements(index === null ? progress : binding(view, index));
     }
     if (is<Cursor<Child>>(value)) {
-        return new Cursor<Use>(view.use(value.advance));
+        return new Cursor<Use>(useOf(view, value.advance));
     }
     if (is<Scalars>(value)) {
         return new Scalars(progress);
@@ -322,13 +332,13 @@ function traversal(exits: Departures, op: Traversal<Child, Pause, Point>): Trave
     const view: borrow<Observations> = exits.view;
     const waiting = op.waiting;
     return new Traversal<Use, Suspension, ItemDelivery>(
-        view.use(op.source),
+        useOf(view, op.source),
         protocol(view, op.protocol, op.request),
         waiting === null ? null : exits.suspension(waiting),
         new TraversalBounds<ItemDelivery>(
             view.point(op.request),
             binding(view, op.item),
-            view.item(op.deliver),
+            itemDelivery(view, op.deliver),
             view.point(op.exhausted),
             new LoopControl(ref(view, op.body), view.point(op.onContinue), view.point(op.onBreak), op.label),
         ),
@@ -350,7 +360,7 @@ function statement(exits: Departures, op: SourceStatement): ClosedStatement {
         return sequence(view, op);
     }
     if (is<Evaluate<Child>>(op)) {
-        return new Evaluate<Use>(view.use(op.value));
+        return new Evaluate<Use>(useOf(view, op.value));
     }
     if (is<Declare<Child>>(op)) {
         return new Declare<Use>(binding(view, op.binding), optional(view, op.initial), view.point(op.complete));
@@ -368,7 +378,7 @@ function statement(exits: Departures, op: SourceStatement): ClosedStatement {
                       binding(view, delivery.binding),
                       view.point(delivery.acquire),
                   );
-        return new PatternCheck<Use>(view.use(op.limit), op.index, view.point(op.check), selected);
+        return new PatternCheck<Use>(useOf(view, op.limit), op.index, view.point(op.check), selected);
     }
     if (is<Store<Child>>(op)) {
         const old = op.condition;
@@ -378,8 +388,8 @@ function statement(exits: Departures, op: SourceStatement): ClosedStatement {
                 : new StoreCondition(view.point(old.old), old.presence, view.point(old.decision), old.when);
         const previous = op.previous;
         return new Store<Use>(
-            view.use(op.place),
-            view.use(op.value),
+            useOf(view, op.place),
+            useOf(view, op.value),
             new StorePoints(view.point(op.replace), view.point(op.install)),
             condition,
             previous === null ? null : new StoreOperand(view.point(previous.old), binding(view, previous.saved)),
@@ -387,29 +397,29 @@ function statement(exits: Departures, op: SourceStatement): ClosedStatement {
     }
     if (is<Update<Child>>(op)) {
         return new Update<Use>(
-            view.use(op.place),
+            useOf(view, op.place),
             view.point(op.old),
-            view.use(op.right),
+            useOf(view, op.right),
             op.operation,
             new UpdatePoints(
                 view.point(op.compute),
                 view.point(op.replace),
                 view.point(op.install),
-                view.updateSave(op.old, op.compute, op.saved),
+                heldUpdate(view, op.old, op.compute, op.saved),
             ),
         );
     }
     if (is<Split<Child>>(op)) {
         return new Split<Use>(
-            view.use(op.source),
-            view.use(op.at),
+            useOf(view, op.source),
+            useOf(view, op.at),
             new SplitBindings(binding(view, op.left), binding(view, op.right), op.mode),
             view.point(op.begin),
             view.point(op.end),
         );
     }
     if (is<Branch<Child>>(op)) {
-        return new Branch<Use>(view.use(op.test), ref(view, op.yes), optionalRef(view, op.no));
+        return new Branch<Use>(useOf(view, op.test), ref(view, op.yes), optionalRef(view, op.no));
     }
     if (is<Choose<Child>>(op)) {
         return choose(view, op);
@@ -448,7 +458,7 @@ function statement(exits: Departures, op: SourceStatement): ClosedStatement {
         );
     }
     if (is<ThrowValue<Child>>(op)) {
-        return new ThrowValue<Use>(view.use(op.error), view.point(op.leave));
+        return new ThrowValue<Use>(useOf(view, op.error), view.point(op.leave));
     }
     if (is<BreakLoop>(op)) {
         return new BreakLoop(ref(view, op.loop), view.point(op.leave));
@@ -459,7 +469,7 @@ function statement(exits: Departures, op: SourceStatement): ClosedStatement {
     if (is<CloseBody>(op)) {
         return new CloseBody(view.point(op.leave));
     }
-    return new Offer<Use, Suspension>(view.use(op.value), view.point(op.transfer), exits.suspension(op.waiting));
+    return new Offer<Use, Suspension>(useOf(view, op.value), view.point(op.transfer), exits.suspension(op.waiting));
 }
 
 function projection(view: Observations, op: Projection<Child>): Projection<Use> {
@@ -467,8 +477,8 @@ function projection(view: Observations, op: Projection<Child>): Projection<Use> 
     const part: borrow<Field | SharedField | ArmValue | Element<Child> | ThroughLoan> = op.part;
     if (is<Element<Child>>(part)) {
         return new Projection<Use>(
-            view.use(op.base),
-            new Element<Use>(view.use(part.selector), view.point(part.bounds)),
+            useOf(view, op.base),
+            new Element<Use>(useOf(view, part.selector), view.point(part.bounds)),
             acquire,
         );
     }
@@ -477,19 +487,19 @@ function projection(view: Observations, op: Projection<Child>): Projection<Use> 
         for (let i: uint32 = 0; i < rowCount(part.members); i += 1) {
             appendRow(members, rowAt(part.members, i));
         }
-        return new Projection<Use>(view.use(op.base), new SharedField(part.name, part.type, move(members)), acquire);
+        return new Projection<Use>(useOf(view, op.base), new SharedField(part.name, part.type, move(members)), acquire);
     }
     if (is<Field>(part)) {
-        return new Projection<Use>(view.use(op.base), new Field(part.position), acquire);
+        return new Projection<Use>(useOf(view, op.base), new Field(part.position), acquire);
     }
     if (is<ArmValue>(part)) {
-        return new Projection<Use>(view.use(op.base), new ArmValue(part.type), acquire);
+        return new Projection<Use>(useOf(view, op.base), new ArmValue(part.type), acquire);
     }
-    return new Projection<Use>(view.use(op.base), new ThroughLoan(), acquire);
+    return new Projection<Use>(useOf(view, op.base), new ThroughLoan(), acquire);
 }
 
 function initializer(view: Observations, value: Initializer<Child>): Initializer<Use> {
-    return new Initializer<Use>(value.position, view.use(value.value), view.point(value.install));
+    return new Initializer<Use>(value.position, useOf(view, value.value), view.point(value.install));
 }
 
 function construct(
@@ -504,7 +514,7 @@ function construct(
         const item = rowAt(value.parts, i - 1);
         if (is<Initializer<Child>>(item)) {
             const later = saved !== null && samePoint(saved, item.install);
-            const input = view.ordered(item.value, later, null);
+            const input = orderedUse(view, item.value, later, null);
             if (input === null) {
                 return missingObservation(view, id);
             }
@@ -519,7 +529,7 @@ function construct(
         if (is<AppendRange<Child>>(item)) {
             appendRow<ConstructionPart<Use>>(
                 parts,
-                new AppendRange<Use>(view.use(item.source), item.remaining, view.point(item.install), item.whole),
+                new AppendRange<Use>(useOf(view, item.source), item.remaining, view.point(item.install), item.whole),
             );
         } else {
             let fields = createList<Initializer<Use>>();
@@ -531,7 +541,7 @@ function construct(
                 appendRow(unpacked, binding(view, rowAt(item.parts, j)));
             }
             const group = new FieldGroup<Use>(
-                view.use(item.source),
+                useOf(view, item.source),
                 binding(view, item.binding),
                 move(fields),
                 move(unpacked),
@@ -622,12 +632,12 @@ function callExpression(
         saved = savesWithin(view, known, rowAt(inputs, i));
     }
     const receiver =
-        op.receiver === null ? null : view.ordered(op.receiver, saved, formalMode(view.program, call, 0, true));
+        op.receiver === null ? null : orderedUse(view, op.receiver, saved, formalMode(view.program, call, 0, true));
     if (op.receiver !== null && receiver === null) {
         return missingObservation(view, id);
     }
     saved = saved || (op.callee !== null && receiver !== null && savesWithin(view, known, receiver));
-    const callee = op.callee === null ? null : view.ordered(op.callee, saved, null);
+    const callee = op.callee === null ? null : orderedUse(view, op.callee, saved, null);
     if (op.callee !== null && callee === null) {
         return missingObservation(view, id);
     }
@@ -678,53 +688,53 @@ function expression(
         for (let i: uint32 = 0; i < rowCount(op.types); i += 1) {
             appendRow(types, rowAt(op.types, i));
         }
-        return new TypeTest<Use>(view.use(op.value), move(types));
+        return new TypeTest<Use>(useOf(view, op.value), move(types));
     }
     if (is<Cast<Child>>(op)) {
-        return new Cast<Use>(view.use(op.value), op.numeric, op.delivery);
+        return new Cast<Use>(useOf(view, op.value), op.numeric, op.delivery);
     }
     if (is<Scalar<Child>>(op)) {
         const right = optional(view, op.right);
-        const left = view.ordered(op.left, right !== null && savesWithin(view, known, right), null);
+        const left = orderedUse(view, op.left, right !== null && savesWithin(view, known, right), null);
         if (left === null) {
             return missingObservation(view, id);
         }
         return new Scalar<Use>(move(left), op.operation, move(right), view.point(op.compute));
     }
     if (is<Negate<Child>>(op)) {
-        return new Negate<Use>(view.use(op.value));
+        return new Negate<Use>(useOf(view, op.value));
     }
     if (is<Compare<Child>>(op)) {
-        const right = view.use(op.right);
-        const left = view.ordered(op.left, savesWithin(view, known, right), null);
+        const right = useOf(view, op.right);
+        const left = orderedUse(view, op.left, savesWithin(view, known, right), null);
         if (left === null) {
             return missingObservation(view, id);
         }
         return new Compare<Use>(move(left), op.relation, op.subject, move(right));
     }
     if (is<Prefix<Child>>(op)) {
-        return new Prefix<Use>(operands(view, op.effects), view.use(op.result));
+        return new Prefix<Use>(operands(view, op.effects), useOf(view, op.result));
     }
     if (is<Conditional<Child>>(op)) {
         return new Conditional<Use>(
-            view.use(op.test),
-            view.use(op.yes),
-            view.use(op.no),
+            useOf(view, op.test),
+            useOf(view, op.yes),
+            useOf(view, op.no),
             installations(view, op.installs),
         );
     }
     if (is<ShortCircuit<Child>>(op)) {
         return new ShortCircuit<Use>(
-            view.use(op.left),
+            useOf(view, op.left),
             op.decisive,
-            view.use(op.right),
+            useOf(view, op.right),
             installations(view, op.installs),
         );
     }
     if (is<Coalesce<Child>>(op)) {
         return new Coalesce<Use>(
-            view.use(op.left),
-            view.use(op.fallback),
+            useOf(view, op.left),
+            useOf(view, op.fallback),
             op.acquire === null ? null : view.point(op.acquire),
             installations(view, op.installs),
         );
@@ -750,10 +760,10 @@ function expression(
         return callExpression(view, known, id, op, move(call));
     }
     if (is<Start<Child>>(op)) {
-        return new Start<Use>(view.use(op.task), op.background);
+        return new Start<Use>(useOf(view, op.task), op.background);
     }
     if (is<Wait<Child, Pause>>(op)) {
-        return new Wait<Use, Suspension>(view.use(op.task), exits.suspension(op.waiting));
+        return new Wait<Use, Suspension>(useOf(view, op.task), exits.suspension(op.waiting));
     }
     return null;
 }
@@ -969,7 +979,7 @@ export function publishBody(
         return exitIssue(view, name, exits);
     }
     const locals = view.bindings(storage, suppliers.kernels);
-    const missing = view.missingSupply(homes);
+    const missing = missingSupply(view, homes);
     if (missing !== null) {
         return new SelectionIssue(
             null,

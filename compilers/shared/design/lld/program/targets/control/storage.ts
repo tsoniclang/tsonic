@@ -6,8 +6,7 @@
 import { design } from "../../../design.js";
 import type { Uint32Vector } from "../../../base/identity/uint32-vector.js";
 import { type Fillers } from "../../../core/bodies/fillers.js";
-import type { List } from "../../../platform/list.js";
-import type { ActionId, Support } from "../../../core/bodies/release.js";
+import type { ActionId } from "../../../core/bodies/release.js";
 import type { Transfers } from "../selection/transfers.js";
 import type { PointUses } from "../../../core/bodies/uses.js";
 import type { Use, Verified } from "../../../core/bodies/verified.js";
@@ -152,38 +151,6 @@ export function directSubjects(code: Verified, points: PointUses, counts: Uint32
 }
 
 /** [lld]
- * A read has its own stability proof. For another strict value operand
- * check for a reachable call or failure, including nested children.
- */
-export function observationEffect(code: Verified, points: PointUses, ref: ExpressionRef): boolean {
-    design();
-}
-
-/** [lld]
- * Find a temporary of the result type filled at the verified observation.
- * A choice can observe before its arms install. Use the common slot from
- * choiceSource at the result type. Never infer a result from one arm or
- * synthesize a slot. Report absence when no checked result is available.
- */
-export function beforeSavedOperand(code: Verified, points: PointUses, ref: ExpressionRef): SlotId | null {
-    design();
-}
-
-/** [lld]
- * A direct operand normally has no rights or support. Permit its own
- * single, temporary read loan of a fixed place taken by a call. The
- * checked support and every recorded right must certify that same
- * grant and backing, with no parent duty, selector or retained use.
- * This keeps the loan at its original evaluation point. It permits
- * neither a later acquisition nor a change to the backing or lifetime.
- * The caller still proves one demand, one consumer, no separate home
- * and the strict evaluation interval. Preserve any computed backing.
- */
-export function directRights(code: Verified, maker: OperationId, use: Use, rights: List<Support>): boolean {
-    design();
-}
-
-/** [lld]
  * Decide once whether a value needs a snapshot from its maker to its
  * actual use. Apply the same test to early reads, handoffs and updates.
  * Keep a snapshot across a block boundary or suspension. Ignore unreachable
@@ -215,7 +182,7 @@ export function directRights(code: Verified, maker: OperationId, use: Use, right
  * index only for a single operand with no separate storage duty.
  * Without it require the ordinary uninterrupted interval.
  */
-export function requiresSave(
+export function crossed(
     code: Verified,
     outline: Outline,
     maker: OperationId,

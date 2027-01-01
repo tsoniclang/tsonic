@@ -37,7 +37,7 @@ import {
     requiresBoundary,
     unicodeModule,
 } from "../printer/modules/module.js";
-import type { Selection } from "@program/targets/control/select";
+import type { Selection } from "@program/targets/publication/select";
 import { type Providers, resolveLinks } from "../selection/links.js";
 import { type Selected, selectExports } from "../selection/exports.js";
 import { type OutputModule, OutputModules, rootNames } from "../selection/modules.js";

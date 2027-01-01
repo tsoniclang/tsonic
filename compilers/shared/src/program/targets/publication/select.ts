@@ -1,4 +1,3 @@
-import { LentPlace, SameLoan } from "../../loans/table.js";
 import { Id } from "../../../base/identity/id.js";
 import { IdList } from "../../../base/identity/list.js";
 import { PairIndex } from "../../../base/identity/pair-index.js";
@@ -26,7 +25,7 @@ import type { DeviceEnvironment } from "../selection/demand.js";
 import { Suppliers } from "../selection/suppliers.js";
 import { TaskFields } from "../selection/task-fields.js";
 import { ReadyTasks } from "../selection/ready.js";
-import { Device, type Domain, Host, type SelectedBody, type Invocation, type Target } from "./bodies.js";
+import { Device, type Domain, Host, type SelectedBody, type Invocation, type Target } from "../control/bodies.js";
 import { Uint32Vector, zeros } from "../../../base/identity/uint32-vector.js";
 import { Graph } from "../../../base/order/graph.js";
 import { ReturnValue, type StatementKind } from "../../../core/bodies/statements.js";
@@ -61,10 +60,10 @@ import { Copy } from "../../../core/operations/transfer.js";
 import { isTemporary, type Slot } from "../../../core/storage/slot.js";
 import { kindUnion } from "../../../types/domains/domains.js";
 import type { TypeId, TypeRow } from "../../../types/rows/type-rows.js";
-import { CopyValue, Lend, MoveValue, type Use, type Suspension, type ItemDelivery } from "./events.js";
-import { Frames } from "./frames.js";
+import { CopyValue, Lend, MoveValue, type Use, type Suspension, type ItemDelivery } from "../control/events.js";
+import { Frames } from "../control/frames.js";
 import { Observations } from "./observations.js";
-import { publishBody } from "./publication.js";
+import { publishBody } from "./publish.js";
 
 export { ById, ByName, type Choice, SelectionIssue } from "../selection/facts.js";
 export type { Entry } from "../../rows/boundary.js";
@@ -227,9 +226,9 @@ function convertedAt(program: Program, body: SelectedBody, point: Point, sources
 // A nonzero place result terminates this path. Zero denotes an exact reborrow.
 function source(program: Program, facts: Facts, position: uint32, type: TypeId, tracked: boolean): uint32 {
     const edge = facts.loans.edge(position);
-    const place = edge.relation;
-    if (!is<LentPlace>(place)) {
-        return is<SameLoan>(place) ? 0 : unresolved;
+    const place = edge.place();
+    if (place === null) {
+        return edge.same() ? 0 : unresolved;
     }
     const owner: borrow<Body> = facts.bodies.code(program, place.body).body;
     const row = owner.place(place.place);
@@ -492,14 +491,14 @@ class Origins {
             this.add(at, bits);
             return;
         }
-        if (is<SameLoan>(edge.relation) && this.widened.lookup(edge.from, edge.to) !== null) {
+        if (edge.same() && this.widened.lookup(edge.from, edge.to) !== null) {
             return;
         }
         if (
             this.positions.at(edge.from) === 0 &&
             edge.from >= facts.loans.nodes.slots.count &&
             edge.from !== facts.loans.nodes.outside &&
-            is<SameLoan>(edge.relation)
+            edge.same()
         ) {
             // Function and interface positions join actuals with implementations.
             // Keep their known deliveries as well as the unknown caller.

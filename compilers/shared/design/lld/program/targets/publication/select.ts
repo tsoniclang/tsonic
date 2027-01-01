@@ -16,7 +16,7 @@ import type { Input } from "../../../core/storage/signature.js";
 import type { borrow, ImplicitlyCopyable, mut, owned, uint32 } from "../../../platform/core.js";
 import type { List } from "../../../platform/list.js";
 import type { Assembly, Program } from "../../rows/program.js";
-import type { Domain, SelectedBody } from "./bodies.js";
+import type { Domain, SelectedBody } from "../control/bodies.js";
 import type { Choice, Facts, SelectionIssue } from "../selection/facts.js";
 
 /** [lld] The only public entry requests and failure type for select. */

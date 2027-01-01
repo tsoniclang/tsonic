@@ -5,7 +5,7 @@
 
 import { design } from "../../design.js";
 import { type List } from "@platform/list";
-import { type Choice } from "@program/targets/control/select";
+import { type Choice } from "@program/targets/publication/select";
 import type { mut, uint32 } from "@platform/core";
 import { SuppliedLinks } from "../selection/links.js";
 

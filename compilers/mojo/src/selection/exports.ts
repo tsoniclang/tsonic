@@ -7,7 +7,7 @@ import type { Origin } from "@core/storage/origin";
 import { type borrow, type mut, is, move, type uint32 } from "@platform/core";
 import { appendRow, createList, type List, rowAt, rowCount } from "@platform/list";
 import type { Assembly, Program } from "@program/rows/program";
-import { ById, select, type Choice, type Selection, SelectionIssue } from "@program/targets/control/select";
+import { ById, select, type Choice, type Selection, SelectionIssue } from "@program/targets/publication/select";
 import { concat, decimal } from "../platform/format.js";
 import { Refusal } from "@program/targets/refusal";
 import type { ModuleKey } from "@source/project";

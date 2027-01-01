@@ -51,6 +51,17 @@ export class LoanEdge implements ImplicitlyCopyable {
         this.relation = relation;
     }
 
+    // Whether `to` is the same loan and not one of a part.
+    same(): boolean {
+        return is<SameLoan>(this.relation);
+    }
+
+    // The place that is lent, if a body names one.
+    place(): LentPlace | null {
+        const relation = this.relation;
+        return is<LentPlace>(relation) ? relation : null;
+    }
+
     // Whether `to` is reached through another object than `from`.
     crosses(): boolean {
         const relation = this.relation;

@@ -2,7 +2,7 @@ import type { Product } from "./products.js";
 import { Definitions } from "@program/targets/definitions";
 import { design } from "../../design.js";
 import { Addressed } from "./address.js";
-import type { Selection } from "@program/targets/control/select";
+import type { Selection } from "@program/targets/publication/select";
 import { type Uint32Vector } from "@base/identity/uint32-vector";
 import type { Type } from "../tree/type.js";
 import type { Declarations } from "./platform.js";

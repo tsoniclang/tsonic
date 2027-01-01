@@ -2,7 +2,7 @@ import { design } from "../../design.js";
 import { Uint32Vector } from "@base/identity/uint32-vector";
 import { IdList } from "@base/identity/list";
 import type { ModuleConstantKey } from "@core/storage/key";
-import type { Selection } from "@program/targets/control/select";
+import type { Selection } from "@program/targets/publication/select";
 import type { Program } from "@program/rows/program";
 import type { ModuleId } from "@source/project";
 import { type borrow, type uint32 } from "@platform/core";

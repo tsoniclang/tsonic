@@ -7,7 +7,7 @@ import type { Layout } from "../../layout/layout.js";
 import type { Cleanup } from "@program/targets/control/cleanup";
 import { type borrow, is, move, type owned, type uint32 } from "@platform/core";
 import type { Domain, SelectedBody, Signature } from "@program/targets/control/bodies";
-import type { Selection } from "@program/targets/control/select";
+import type { Selection } from "@program/targets/publication/select";
 
 export function selectedBody(selection: Selection, number: uint32, domain: Domain): borrow<SelectedBody, selection> {
     return selection.body(number, domain);

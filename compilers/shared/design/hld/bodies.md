@@ -32,7 +32,7 @@ row, whether read by index or by enumeration. Check these relations before publi
 
 ## 2. Interface
 
-Use five reads. [Facts](../lld/program/targets/selection/facts.ts) closes demand, effects, loan and supplier decisions without a dependency on control. Control uses those facts to publish all reached bodies. The returned selection owns the same facts and the completed bodies. Its facts never lead a writer back to private proof rows. [Selection](../lld/program/targets/control/select.ts) lends a [selected body](../lld/program/targets/control/bodies.ts). Its three node reads borrow from it. The storage-dependent [cleanup projection](../lld/program/targets/control/cleanup.ts) owns its result and uses references from that same body. References are typed and local to that closed body and domain. Never mix activations or selections. A writer starts at the root and follows children. It cannot submit a candidate sequence for recognition.
+Use five reads. [Facts](../lld/program/targets/selection/facts.ts) closes demand, effects, loan and supplier decisions without a dependency on control. Control uses those facts to publish all reached bodies. The returned selection owns the same facts and the completed bodies. Its facts never lead a writer back to private proof rows. [Selection](../lld/program/targets/publication/select.ts) lends a [selected body](../lld/program/targets/control/bodies.ts). Its three node reads borrow from it. The storage-dependent [cleanup projection](../lld/program/targets/control/cleanup.ts) owns its result and uses references from that same body. References are typed and local to that closed body and domain. Never mix activations or selections. A writer starts at the root and follows children. It cannot submit a candidate sequence for recognition.
 
 | Read | Necessary answer | Why it is separate |
 | --- | --- | --- |
@@ -52,7 +52,7 @@ Read `binding.storage.list` for the selected whole list. Its lengthChange, capac
 
 `Storage.storedLoan` marks each loan binding that supplies a field or closure environment or stays in a frame across a wait. This includes a saved loan whose projection is captured. Preserve the loan for the stored use even when the binding itself is never captured. A binding that owns the referent has separate address and lifetime requirements.
 
-For each union result, read union input and lent union in a selected binding, saved temporary, closure capture or field, [union suppliers](../lld/program/targets/control/select.ts) records what reaches it across the selection. Preserve whole values of the exact type, moved, copied or lent alternatives and narrower unions as distinct possibilities. Follow forwarding to its sources. An outside or unresolved caller and a cycle without a source contribute an unknown possibility even beside known deliveries. Keep the lifetime of the backing visible separately. Each target chooses its representation from these facts.
+For each union result, read union input and lent union in a selected binding, saved temporary, closure capture or field, [union suppliers](../lld/program/targets/publication/select.ts) records what reaches it across the selection. Preserve whole values of the exact type, moved, copied or lent alternatives and narrower unions as distinct possibilities. Follow forwarding to its sources. An outside or unresolved caller and a cycle without a source contribute an unknown possibility even beside known deliveries. Keep the lifetime of the backing visible separately. Each target chooses its representation from these facts.
 
 For each field of a concrete type, `Selection.fieldExtraction` says whether selected code takes or ends that field or a part of it after assembly. Refilling the field leaves that observation in force. Releasing fields of an unfinished object does not extract them from an assembled owner. Mark outside use unknown independently. A target decides how those observations constrain its representation and cleanup.
 
@@ -223,6 +223,24 @@ Shared selects the access for each occurrence. Keep the verified body as the pro
 * A conditional may supply a read directly when all its arms are implicit reads of stable places of the result type. Protect each possible source through the common consumer. Evaluate the test once and only the selected arm. If any arm produces a fresh value, converts the representation or lacks that protection, retain value delivery for the entire choice. A constant declaration follows the same rule through all its dependent reads.
 * For a read lend the source if it remains available, stable and unchanged from observation through the last use by that operation. Include remaining arguments, deferred activation and handoff. Otherwise acquire the independent snapshot at the original point.
 * A materialized result used solely for a read may use an equivalent borrowed result supplied by its producer when the same interval is valid. Preserve argument evaluation, bounds and character boundary checks, failure sites and cleanup order. An escaping owned result still owns its value. Neither shared nor a writer may identify this opportunity by a library name.
+
+**When a value waits in a home.** `Use.save` is the only answer, for every kind of child and every target. Two questions decide it, and each has one owner in `program/targets/publication`.
+
+1. Which home could hold the value (`saving.ts`)? The role of the child names it: what an acquisition writes, the checked index, the root of a computed base, the backing of a lent new value, or the temporary that the use takes.
+2. Does the value have to wait (`held.ts`)? It waits if something between observation and use can change what the use would read, or can fail while cleanup needs the value. Cleanup that needs the home decides before every role.
+
+A steady value never waits: a literal, a plain field of an owned local or input that nothing changes, and infallible arithmetic and comparison over steady operands. The property belongs to the whole delivered expression and the whole interval. A conversion, a decision, a call, an operation that can fail or a read through a loan ends it.
+
+| Source | Home |
+| --- | --- |
+| `f(x.count, next())`, and nothing changes `x` | none, `x.count` stands in the call |
+| `f(x.count, x.add())` | a home for `x.count`, because the call changes `x` |
+| `f(first(), second())` | none, both stand in order |
+| `f(first(), a[index()])` with a home for the index | a home for `first()`, which has to run before the statement of the index |
+| `compare(5)` with a lent constant | none, the reader takes it at once |
+| `start(5)` whose task keeps the loan | a home for the constant |
+
+A target adds a home only where its own language cannot write the value at the use. It never removes one and never asks again whether the order permits a later evaluation.
 
 Compute demand backwards on the verified continuations. At a join keep every requirement from any successor. Include loop back edges, catches, finalizers, release, return, suspension, resume and close. Only a definite complete installation kills demand for the previous occupant. A failing replacement still needs the old occupant on any departure that observes it. A loop that installs a fresh value before its next read has no demand on the earlier value from that read.
 

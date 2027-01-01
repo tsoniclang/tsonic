@@ -4,7 +4,7 @@
  */
 
 import { design } from "../../design.js";
-import type { Selection } from "@program/targets/control/select";
+import type { Selection } from "@program/targets/publication/select";
 import type { TypeContents } from "@program/types/type-contents";
 import { Graph } from "@base/order/graph";
 import { type Uint32Vector } from "@base/identity/uint32-vector";

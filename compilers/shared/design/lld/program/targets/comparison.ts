@@ -53,7 +53,7 @@ import type { borrow } from "../../platform/core.js";
 import { design } from "../../design.js";
 import type { Uint32Vector } from "../../base/identity/uint32-vector.js";
 import type { Program } from "../rows/program.js";
-import type { Selection } from "./control/select.js";
+import type { Selection } from "./publication/select.js";
 import type { InstanceId } from "../../core/storage/key.js";
 import type { TypeId } from "../../types/rows/type-rows.js";
 

@@ -3,7 +3,7 @@ import { ExpressionRef } from "../../../src/core/bodies/structure.js";
 import { Call as InvocationNode } from "../../../src/core/bodies/expressions.js";
 import { Host, type Invocation } from "../../../src/program/targets/control/bodies.js";
 import type { Use } from "../../../src/program/targets/control/events.js";
-import { select } from "../../../src/program/targets/control/select.js";
+import { select } from "../../../src/program/targets/publication/select.js";
 import type { Assembly } from "../../../src/program/rows/program.js";
 import type { mut } from "../../../src/platform/core.js";
 import { selectedFacts } from "../selected-facts.tsonic.js";

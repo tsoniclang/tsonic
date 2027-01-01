@@ -53,6 +53,16 @@ export class LoanEdge implements ImplicitlyCopyable {
         design();
     }
 
+    /** [lld] Whether the later loan is the earlier one and not a loan of a part. */
+    same(): boolean {
+        design();
+    }
+
+    /** [lld] The lent place if a body names one. Control reads the relation only through these questions. */
+    place(): LentPlace | null {
+        design();
+    }
+
     /** [lld] Whether the later loan is reached through another object than the earlier one. */
     crosses(): boolean {
         design();

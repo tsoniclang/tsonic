@@ -5,7 +5,7 @@ import { AggregateConstant, type ConstantId, FilledConstant, TextConstant } from
 import type { ModuleConstantKey } from "@core/storage/key";
 import { type ImplicitlyCopyable, is, type uint32 } from "@platform/core";
 import { Cleanup } from "@core/storage/layout";
-import type { Selection } from "@program/targets/control/select";
+import type { Selection } from "@program/targets/publication/select";
 import { attrAlign } from "@program/rows/attributes";
 import type { Program } from "@program/rows/program";
 import { kindArray, kindUnion } from "@types/domains/domains";

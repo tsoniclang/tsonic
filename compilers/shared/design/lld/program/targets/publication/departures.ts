@@ -11,10 +11,10 @@ import type { Occurrence, Point, StatementRef } from "../../../core/bodies/struc
 import type { borrow, mut, origins, uint32 } from "../../../platform/core.js";
 import type { List } from "../../../platform/list.js";
 import type { ReadyTasks } from "../selection/ready.js";
-import type { Departure, EntryKey, Event, Location, Suspension } from "./events.js";
-import type { Actions, Flags } from "./exits.js";
-import type { SignalOwners } from "./signals.js";
-import type { Observations } from "./observations.js";
+import type { Departure, EntryKey, Event, Location, Suspension } from "../control/events.js";
+import type { Actions, Flags } from "../control/exits.js";
+import type { SignalOwners } from "../control/signals.js";
+import type { Observations } from "../control/observations.js";
 
 /** [lld] Append the independent fields at their shared separationPoint before this access. Keep source entries in verified order, followed by entries with no read. Return the first index for release alone. */
 function fieldsAt(view: Observations, at: Point, rows: mut<List<Location>>): uint32 {

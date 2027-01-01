@@ -4,7 +4,7 @@ import type { ExternalKey } from "@core/storage/key";
 import type { TypeId, TypeRow } from "@types/rows/type-rows";
 import { kindArray, kindSlice } from "@types/domains/domains";
 import type { Program } from "@program/rows/program";
-import type { Selection } from "@program/targets/control/select";
+import type { Selection } from "@program/targets/publication/select";
 import { rowAt, rowCount } from "@platform/list";
 import { fieldAt, ownStruct } from "./class.js";
 

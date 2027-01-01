@@ -32,10 +32,11 @@ import { appendText, createText, finishText } from "../../src/platform/unicode.j
 import type { Entry } from "../../src/program/rows/boundary.js";
 import type { Assembly, Program } from "../../src/program/rows/program.js";
 import { Host, Device, Forward, Submissions, type TaskLoss } from "../../src/program/targets/control/bodies.js";
-import { invocation } from "../../src/program/targets/control/invocations.js";
-import { Deliveries, taskLoss } from "../../src/program/targets/control/delivery.js";
-import { Observations } from "../../src/program/targets/control/observations.js";
-import { select as publish, ById, type Choice, SelectionIssue } from "../../src/program/targets/control/select.js";
+import { invocation } from "../../src/program/targets/publication/invocations.js";
+import { Deliveries, taskLoss } from "../../src/program/targets/publication/delivery.js";
+import { Observations } from "../../src/program/targets/publication/observations.js";
+import { useOf } from "../../src/program/targets/publication/operands.js";
+import { select as publish, ById, type Choice, SelectionIssue } from "../../src/program/targets/publication/select.js";
 import type { Slot } from "../../src/core/storage/slot.js";
 import { Facts } from "../../src/program/targets/selection/facts.js";
 import { Suppliers } from "../../src/program/targets/selection/suppliers.js";
@@ -517,7 +518,7 @@ export function projectedPresence(program: Program, owner: BodyStamp): boolean {
         if (!is<TypeTest<Child>>(test.kind)) {
             continue;
         }
-        const input = view.use(test.kind.value);
+        const input = useOf(view, test.kind.value);
         const saved = input.save;
         const yes = rowAt(tree.expressions, row.kind.yes.expression.position);
         const no = rowAt(tree.expressions, row.kind.no.expression.position);
@@ -602,7 +603,7 @@ export function cursorStorage(program: Program, owner: BodyStamp): boolean {
         if (!is<Traversal<Child, Pause, Point>>(row.kind) || !is<Cursor<Child>>(row.kind.protocol)) {
             continue;
         }
-        const source = view.use(row.kind.source);
+        const source = useOf(view, row.kind.source);
         const saved = source.save;
         const step = rowAt(tree.expressions, row.kind.protocol.advance.expression.position);
         if (saved === null || !source.mode.owned() || !is<Call<Child, Target>>(step.kind)) {
@@ -612,7 +613,7 @@ export function cursorStorage(program: Program, owner: BodyStamp): boolean {
         if (receiver === null) {
             return false;
         }
-        const request = view.use(receiver);
+        const request = useOf(view, receiver);
         const place = view.place(receiver.expression);
         if (!request.mode.mutable() || place === null || !is<BindingRef>(place.root) || rowCount(place.path) !== 0) {
             return false;

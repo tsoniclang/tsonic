@@ -10,7 +10,7 @@ import type { Program } from "@program/rows/program";
 import { design } from "../../design.js";
 import type { mut, uint32 } from "@platform/core";
 import type { Domain } from "@program/targets/control/bodies";
-import type { Selection } from "@program/targets/control/select";
+import type { Selection } from "@program/targets/publication/select";
 import type { Routine } from "../tree/routine.js";
 import type { Link } from "./frame/link.js";
 

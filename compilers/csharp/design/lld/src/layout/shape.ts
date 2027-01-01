@@ -3,7 +3,7 @@ import type { Declarations } from "./platform.js";
 import { type Carrier } from "@types/rows/carrier";
 import type { Scalar } from "@types/domains/value";
 import { Literal } from "../tree/expression.js";
-import type { Selection } from "@program/targets/control/select";
+import type { Selection } from "@program/targets/publication/select";
 import { Shapes, ShapeTable } from "./size.js";
 import type { Program } from "@program/rows/program";
 import type { TypeId } from "@types/rows/type-rows";

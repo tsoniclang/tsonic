@@ -7,7 +7,7 @@ import type { Uint32Vector } from "@base/identity/uint32-vector";
 import { design } from "../../design.js";
 import type { ClassLayout } from "@core/storage/layout";
 import { type origins, type uint32 } from "@platform/core";
-import type { Selection } from "@program/targets/control/select";
+import type { Selection } from "@program/targets/publication/select";
 import type { Program } from "@program/rows/program";
 import { Releasing as Owners } from "@program/targets/releasing";
 import type { TypeId } from "@types/rows/type-rows";

@@ -5,18 +5,13 @@
  */
 
 import { design } from "../../../design.js";
-import type { Uint32Vector } from "../../../base/identity/uint32-vector.js";
-import type { Child } from "../../../core/bodies/links.js";
-import type { mut } from "../../../platform/core.js";
-import type { List } from "../../../platform/list.js";
-import type { Use } from "./events.js";
 import type { Literal } from "../../../core/bodies/expressions.js";
 import type { ExpressionRef } from "../../../core/bodies/structure.js";
 import type { StorageUses } from "../selection/storage.js";
 import type { SelectionIssue } from "../selection/facts.js";
 import type { Suppliers } from "../selection/suppliers.js";
-import type { Invocation } from "./bodies.js";
-import type { Observations } from "./observations.js";
+import type { Invocation } from "../control/bodies.js";
+import type { Observations } from "../control/observations.js";
 
 /** [lld] Expose the checked device literal only on the matching last argument of its invocation. */
 export function deviceText(view: Observations, id: ExpressionRef): Literal | null {
@@ -72,45 +67,5 @@ export function invocation(
     suppliers: Suppliers,
     storage: StorageUses,
 ): Invocation | SelectionIssue | null {
-    design();
-}
-
-/** [lld]
- * A subsequent strict operand may materialize a value before its outer
- * result. Include every nested observation saved by the ordinary use
- * decision. A further save required solely by ordering already has such
- * a witness. Cache answers by occurrence in this body, starting with a
- * zero vector. Keep the operands inside conditional arms.
- */
-export function savesWithin(view: Observations, known: mut<Uint32Vector>, use: Use): boolean {
-    design();
-}
-
-/** [lld]
- * Visit strict inputs from last to first, giving Observations.ordered
- * the saves within all later inputs. Preserve source order in the result.
- * Return null when an earlier effect requires unavailable storage.
- */
-export function strictOperands(
-    view: Observations,
-    known: mut<Uint32Vector>,
-    children: List<Child>,
-    call: Invocation | null,
-    offset: uint32,
-): List<Use> | null {
-    design();
-}
-
-/** [lld]
- * How the called signature takes an input. The position counts the receiver of the call, if it has one. A receiver
- * that the signature does not declare has no answer. Null also for a machine operation, whose signature states only
- * the type of its result.
- */
-export function formalMode(
-    program: Program,
-    call: Invocation,
-    position: uint32,
-    received: boolean,
-): PassingMode | null {
     design();
 }

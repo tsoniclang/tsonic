@@ -30,7 +30,7 @@ const hidden = new Set([
 ]);
 const privateNames = new Set(["OperationId", "SlotId", "BlockId", "Verified", "BodyRows", "VerifiedPool", "SlotSpace"]);
 const queries = new Map([
-    ["program/targets/control/select.Selection", ["body"]],
+    ["program/targets/publication/select.Selection", ["body"]],
     ["program/targets/control/bodies.SelectedBody", ["statement", "expression", "binding", "cleanup"]],
 ]);
 export const bodyReads = [...queries.values()].flat();
