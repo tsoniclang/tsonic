@@ -15,7 +15,7 @@ import { copiedInput, retainedLoan } from "../layout/loan.js";
 import { plainType, scalarName } from "../layout/shape.js";
 import { Aggregate, Invoke, Syntax, type Expression } from "../tree/expression.js";
 import { distinct } from "../tree/item.js";
-import { Direct, type Routine } from "../tree/routine.js";
+import { Direct, receiverLoan, type Routine } from "../tree/routine.js";
 import { className, title } from "../layout/platform.js";
 import type { ImplicitlyCopyable } from "@platform/core";
 import { Contract, type Tree } from "../tree/tree.js";
@@ -603,6 +603,10 @@ function memberInputs(
         row.constructorName = product.stem;
     }
     const group = table.definitions.groups.routine(id).position;
+    if (receiverLoan(row)) {
+        row.parameters = product.parameters(true);
+        row.constraints = product.constraints();
+    }
     const family = product.primary;
     if (!members.containsKey(family)) {
         members.set(family, new Map<uint32, uint32>());
@@ -917,7 +921,7 @@ export function specialize(program: Program, selected: Selection, table: ShapeTa
     for (let i: uint32 = 0; i < tree.methods.len(); i += 1) {
         if (
             tree.methods[i].receiver !== null &&
-            !tree.methods[i].explicitReceiver &&
+            (!tree.methods[i].explicitReceiver || receiverLoan(tree.methods[i])) &&
             tree.methods[i].method < program.instances() &&
             memberInputs(program, selected, table, tree.methods[i], members)
         ) {

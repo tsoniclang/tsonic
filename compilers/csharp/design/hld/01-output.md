@@ -698,12 +698,16 @@ parameter slot of the list. The selected Tsonic origin still governs
 the loan. For the CLR signature mark by-reference inputs scoped when
 every returned reference selects an array element or forwards a direct
 call with this same guarantee. Begin with element references, so a
-cycle of calls cannot prove its own guarantee. Preserve checked reads.
+cycle of calls cannot prove its own guarantee. A byref local preserves
+the reference only with a single initializer and no ref reassignment.
+Preserve checked reads.
 
 Such a result can leave a struct instance method. A reference to the
 struct's own inline storage still needs an explicit unscoped receiver.
 Use the extension form where its receiver and generic constraints can
-be expressed. Never relax the CLR escape checks.
+be expressed. The extension declares the original owner binders and
+constraints. Infer them from the receiver at the call. Never relax the
+CLR escape checks.
 
 ### Native requirement calls under rule 62
 

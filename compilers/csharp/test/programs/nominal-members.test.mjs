@@ -70,3 +70,23 @@ export function main(): void {
     assert.equal(code.match(/internal struct Store\b/g)?.length, 1);
     assert.doesNotMatch(code, /UnscopedRef/);
 });
+
+test("a borrowed inline field keeps an explicit receiver in a single generic extension", () => {
+    const code = run(`class Mark {
+    n: int32;
+    constructor(n: int32) { this.n = n; }
+}
+class Token<T> {
+    mark: Mark;
+    constructor(n: int32) { this.mark = new Mark(n); }
+    read(): borrow<Mark, this> { return this.mark; }
+}
+export function main(): void {
+    const a = new Token<int32>(1);
+    const b = new Token<boolean>(2);
+    if (a.read().n + b.read().n !== 3) throw new Error("mark");
+}`);
+    assert.equal(code.match(/static ref readonly Mark Read<T>\(this in Token<T> @?\w+\)/g)?.length, 1);
+    assert.match(code, /a\.Read\(\)\.\w+/);
+    assert.doesNotMatch(code, /UnscopedRef/);
+});

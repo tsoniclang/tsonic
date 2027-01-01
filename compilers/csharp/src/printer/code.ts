@@ -229,7 +229,10 @@ export function invocation(symbols: Symbols, row: Routine, value: Invoke, lead: 
     const extension = direct && symbols.extensions.contains(value.method);
     let target = "";
     if (extension) {
-        target = argumentText(symbols, row, value, 0);
+        target =
+            value.modes[0] === "ref " || value.modes[0] === "in "
+                ? operand(symbols, row, value.arguments[0])
+                : argumentText(symbols, row, value, 0);
     }
     for (let i: uint32 = member || extension ? 1 : 0; i < value.arguments.len(); i += 1) {
         args.push(argumentText(symbols, row, value, i));

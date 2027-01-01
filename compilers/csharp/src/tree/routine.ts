@@ -315,3 +315,27 @@ export class Variable implements ImplicitlyCopyable {
         return !this.captured && this.scope === scope && this.mode === "" && this.type.storage();
     }
 }
+
+export function receiverLoan(row: Routine): boolean {
+    const slot = row.receiver;
+    if (slot === null || !row.explicitReceiver || !row.returnsReceiver || row.result.refReturn.isEmpty()) {
+        return false;
+    }
+    const self = row.variables[slot];
+    return (
+        !row.constructs &&
+        !row.lexical &&
+        row.executor.isEmpty() &&
+        row.captures.len() === 0 &&
+        !self.type.address &&
+        !self.type.indirect &&
+        !self.type.view &&
+        !self.type.union &&
+        !self.type.scalar &&
+        !self.type.block &&
+        !self.type.stackOnly &&
+        !self.scoped &&
+        (self.mode === "in " || self.mode === "ref ") &&
+        (row.inputs.len() === 0 || row.inputs[0] !== slot)
+    );
+}

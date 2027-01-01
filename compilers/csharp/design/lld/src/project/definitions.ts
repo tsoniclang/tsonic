@@ -15,7 +15,7 @@ import type { Tree } from "../tree/tree.js";
 /** [lld] Refine separately any routine whose selected witness cannot be called with the available CLR constraints. Do not share an unconstrained direct parameter when the selected layout requires release. */
 /** [lld] Collect direct interface requirements from shared by expression occurrence. Admit an implementation only with a compatible native value receiver and matching selected signatures for every used member. Project obligations by binder position through open calls. Use the static abstract form only for an exact receiver. Discard contracts with no surviving varying receiver. */
 /** [lld] Collect dependent nominal expression types alongside bindings and results before spelling any parameter. The closed expression supplies the family and the open occurrence supplies its position map. */
-/** [lld] Resolve open helper arguments within a selected product method against its enclosing nominal parameters, nested applications and policy constraints. Keep the owner binders off the member header. */
+/** [lld] Resolve open helper arguments within a selected product method against its enclosing nominal parameters, nested applications and policy constraints. An instance member inherits the owner binders. A receiver-loan extension must declare those binders and constraints itself. */
 // Compare the shared release classes at the actual argument positions with the other calling conventions.
 export function specialize(program: Program, selected: Selection, table: ShapeTable, tree: mut<Tree>): void {
     design();

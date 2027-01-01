@@ -20,8 +20,8 @@ import { nativeSymbols } from "../printer/symbol.js";
 import { Notices } from "../printer/attribute.js";
 import { specialize } from "./definitions.js";
 import type { Routine } from "../tree/routine.js";
-import { CheckedElement, Invoke, Syntax, type Expression } from "../tree/expression.js";
-import { Return, LocalFunction, type Statement } from "../tree/statement.js";
+import { CheckedElement, Invoke, Reference, Syntax, type Expression } from "../tree/expression.js";
+import { Assign, Declare, Return, LocalFunction, type Statement } from "../tree/statement.js";
 import { type Tree, SourceFiles } from "../tree/tree.js";
 import type { Adapter, PlainRow } from "../tree/binding.js";
 import { internal } from "../selection/diagnostic.js";
@@ -752,8 +752,36 @@ function declarationScopes(
     }
 }
 
+// Only a byref local with one initializer and no rebinding has
+// the lifetime of its initializer on every return edge.
+function refInitializer(row: Routine, slot: uint32): uint32 | null {
+    const variable = row.variables[slot];
+    if (variable.mode.isEmpty() || variable.captured || !variable.backing.isEmpty()) {
+        return null;
+    }
+    let result: uint32 | null = null;
+    for (const statement of row.statements) {
+        if (is<Declare>(statement) && statement.variable === slot) {
+            if (result !== null || statement.initial === null || statement.materialized) {
+                return null;
+            }
+            result = statement.initial;
+        } else if (is<Assign>(statement) && statement.operator === "= ref") {
+            const target: borrow<Expression> = row.expressions[statement.target];
+            if (is<Reference>(target) && !target.constant && target.slot === slot) {
+                return null;
+            }
+        }
+    }
+    return result;
+}
+
 function arrayReference(row: Routine, id: uint32, proven: Set<uint32>): boolean {
     const item: borrow<Expression> = row.expressions[id];
+    if (is<Reference>(item) && !item.constant && item.fields.len() === 0) {
+        const initial = refInitializer(row, item.slot);
+        return initial !== null && initial < id && arrayReference(row, initial, proven);
+    }
     if (is<Invoke>(item)) {
         return item.direct && !item.native && item.slot === null && proven.contains(item.method);
     }

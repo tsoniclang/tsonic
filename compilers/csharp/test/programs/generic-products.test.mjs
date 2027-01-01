@@ -212,11 +212,11 @@ export function main(): void {
 }`);
     assert.match(
         code,
-        /ref readonly T GetEntry<T, TItems>\(\n {8}in ItemsBox<T, TItems> box, uint at\) where T : struct where TItems : struct, Items<T>/,
+        /ref readonly T GetEntry<T, TItems>\(\n {8}scoped in ItemsBox<T, TItems> box, uint at\) where T : struct where TItems : struct, Items<T>/,
     );
     assert.match(
         code,
-        /ref T EditEntry<T, TItems>\(\n {8}ref ItemsBox<T, TItems> box, uint at\) where T : struct where TItems : struct, Items<T>/,
+        /ref T EditEntry<T, TItems>\(\n {8}scoped ref ItemsBox<T, TItems> box, uint at\) where T : struct where TItems : struct, Items<T>/,
     );
     const edit = code.match(/ref T EditEntry<T, TItems>\([^]*?\n    \}/)?.[0];
     assert.ok(edit, "missing generic edit");
@@ -285,12 +285,14 @@ test("a retained constant uses its single declared cell and preserves read acces
     const source = `type Label = { number: int32 };
 const label: Label = { number: 37 };
 const offset: int32 = 5;
+class View { readonly field: borrow<Label, value>; constructor(value: Label) { this.field = value; } }
 function number(value: Label | null): int32 {
     if (value === null) return 0;
     return value.number;
 }
 export function main(): void {
-    if (number(label) + offset !== 42 || label.number !== 37 || number(label) !== 37) throw new Error("loan");
+    const view = new View(label);
+    if (number(label) + offset !== 42 || view.field.number !== 37 || label.number !== 37 || number(label) !== 37) throw new Error("loan");
 }`;
     const code = run(source);
     assert.match(code, /static readonly (?:global::Tsonic\.Runtime\.)?Cell<Label> \w+ = new\(/);

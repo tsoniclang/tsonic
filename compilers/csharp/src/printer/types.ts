@@ -1,4 +1,4 @@
-import { stableAliases } from "../tree/routine.js";
+import { receiverLoan, stableAliases } from "../tree/routine.js";
 import { Invoke, Reference, Aggregate, Syntax, type Operand } from "../tree/expression.js";
 import { Imports } from "../tree/names.js";
 import { quoted } from "./machine/words.js";
@@ -108,9 +108,12 @@ export class Symbols {
             }
             if (formal !== null && row.variables[formal].type.address) {
                 storedReceivers.insert(row.method);
-                if (extension(row, formal)) {
-                    extensions.insert(row.method);
-                }
+            }
+            if (
+                formal !== null &&
+                (receiverLoan(row) || (row.variables[formal].type.address && extension(row, formal)))
+            ) {
+                extensions.insert(row.method);
             }
             if (formal !== null && !row.explicitReceiver && !row.constructs) {
                 members.insert(row.method);

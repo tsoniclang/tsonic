@@ -85,7 +85,7 @@ export class Routine {
     caller: string;
     /** [lld] The native receiver variable carries the chosen in, ref or owning mode. Use a readonly struct member for implicit read access. */
     receiver: uint32 | null;
-    /** [lld] The result borrows the struct receiver according to Signature.result.origins. A byref result requires an explicit receiver to preserve the CLR escape rules. */
+    /** [lld] The result borrows the struct receiver according to Signature.result.origins. The completed body distinguishes an independent array place from a reference to the receiver slot. */
     returnsReceiver: boolean;
     /** [lld] A static method takes the actual receiver as a byref argument instead of making a defensive struct copy. */
     explicitReceiver: boolean;
@@ -178,4 +178,9 @@ export class Variable implements ImplicitlyCopyable {
     storage(scope: uint32): boolean {
         design();
     }
+}
+
+/** [lld] Use an extension for a direct inline value whose ref result requires an explicit by-reference receiver. Do not expose any receiver descriptor as a ref parameter. */
+export function receiverLoan(row: Routine): boolean {
+    design();
 }
