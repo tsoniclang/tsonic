@@ -99,7 +99,9 @@ export function missingSupply(view: Observations, inputs: List<InputHome>): Bind
     let provided = zeros(view.homes.slots.count());
     let count: uint32 = 0;
     for (let i: uint32 = 0; i < provided.count(); i += 1) {
-        if (view.homes.required(view.homes.slots.at(i))) {
+        const slot = new Id<Slot>(view.homes.slots.at(i));
+        // An index that reads its unchanged variable has that variable as its home.
+        if (view.homes.required(slot.position) && view.indexSource(slot).same(slot)) {
             count += 1;
             provided.replace(i, 1);
         }

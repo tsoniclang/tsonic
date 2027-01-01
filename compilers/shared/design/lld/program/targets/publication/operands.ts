@@ -19,7 +19,8 @@ import type { Observations } from "./observations.js";
 
 /** [lld]
  * Before publication require a supplier for every binding that an end or an installation uses. Entry inputs are
- * suppliers, and so is each use that names the binding as its home. Report the first binding without one.
+ * suppliers, and so is each use that names the binding as its home. An index that reads its unchanged variable has
+ * that variable as its home and needs none. Report the first binding without one.
  */
 export function missingSupply(view: Observations, inputs: List<InputHome>): BindingRef | null {
     design();
