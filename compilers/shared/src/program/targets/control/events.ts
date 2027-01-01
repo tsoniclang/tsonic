@@ -184,19 +184,16 @@ export class Separation implements ImplicitlyCopyable {
 }
 
 export class Backing {
-    place: Location | null;
     selectors: List<BindingRef>;
     support: List<Support>;
     separated: Separation | null;
     wholeBacking: Location | null;
     constructor(
-        place: owned<Location | null>,
         selectors: owned<List<BindingRef>>,
         support: owned<List<Support>>,
         separated: Separation | null,
         wholeBacking: owned<Location | null>,
     ) {
-        this.place = move(place);
         this.selectors = move(selectors);
         this.support = move(support);
         this.separated = separated;
@@ -208,7 +205,6 @@ export class Use {
     readonly expression: ExpressionRef;
     readonly access: Access;
     readonly mode: PassingMode;
-    readonly place: Location | null;
     readonly observe: Point;
     readonly save: BindingRef | null;
     readonly sourceUnchanged: boolean;
@@ -236,8 +232,6 @@ export class Use {
         this.expression = operand.expression;
         this.access = operand.access;
         this.mode = operand.mode;
-        this.place = move(backing.place);
-        backing.place = null;
         this.observe = points.observe;
         const saved = points.save;
         this.sourceUnchanged = is<StableInput>(saved);
@@ -595,14 +589,12 @@ export class EventProof implements ImplicitlyCopyable {
 export class EventSite implements ImplicitlyCopyable {
     readonly point: Point;
     readonly phase: Phase;
-    readonly site: SourceSite;
     readonly proof: EventProof;
 
     readonly releaseFrom: uint32;
-    constructor(point: Point, phase: Phase, site: SourceSite, proof: EventProof, releaseFrom: uint32) {
+    constructor(point: Point, phase: Phase, proof: EventProof, releaseFrom: uint32) {
         this.point = point;
         this.phase = phase;
-        this.site = site;
         this.proof = proof;
         this.releaseFrom = releaseFrom;
     }
@@ -720,7 +712,6 @@ export function sameLocalTransfer(left: Departure, right: Departure, a: Context,
 export class Event {
     readonly point: Point;
     readonly phase: Phase;
-    readonly site: SourceSite;
     readonly reachable: boolean;
     readonly priorWrite: boolean;
     readonly frameOccupancy: FrameOccupancy | null;
@@ -740,7 +731,6 @@ export class Event {
     ) {
         this.point = source.point;
         this.phase = source.phase;
-        this.site = source.site;
         this.reachable = source.proof.reachable;
         this.priorWrite = source.proof.priorWrite;
         this.frameOccupancy = source.proof.frameOccupancy;

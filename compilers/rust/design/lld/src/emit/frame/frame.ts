@@ -25,7 +25,7 @@ import { PairIndex } from "@base/identity/pair-index";
 import { Binding } from "../../tree/binding.js";
 import { Type } from "../../tree/type.js";
 import type { Source } from "./source.js";
-import type { FinalizeAt, Guard, Location, Use } from "@program/targets/control/events";
+import type { FinalizeAt, Guard, Location } from "@program/targets/control/events";
 import type { ClosureId } from "@core/storage/key";
 import { type BindingRef, type ExpressionRef, Point, type ScopeRef, StatementRef } from "@core/bodies/structure";
 import type { Cleanup } from "@program/targets/control/cleanup";
@@ -273,7 +273,7 @@ export class Frame {
         design();
     }
     /** [lld] The name of a whole local whose store stands under the same number of open branches as its declaration while the name has no read yet. Otherwise null. Only the lint allowance of Rust depends on this, never the text of a value. */
-    unreadStart(this: mut<Frame>, place: Use): Id<Binding> | null {
+    unreadStart(this: mut<Frame>, location: Location | null): Id<Binding> | null {
         design();
     }
     /** [lld] After the store: leave the start of the name if the value and the replacement added no read to the given count. */

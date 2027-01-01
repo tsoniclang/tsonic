@@ -713,8 +713,7 @@ export class Frame {
         this.starts.insert(id.position, 0, this.branches);
     }
     // The local that this whole store reaches on every path from its declaration, before any read.
-    unreadStart(this: mut<Frame>, place: Use): Id<Binding> | null {
-        const location: borrow<Location | null> = place.place;
+    unreadStart(this: mut<Frame>, location: Location | null): Id<Binding> | null {
         if (location === null || rowCount(location.path) !== 0) {
             return null;
         }

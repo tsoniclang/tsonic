@@ -669,12 +669,13 @@ test("the target may initialize a fresh refusal but cannot overwrite shared inpu
     }
 });
 
-test("a use carries the observed place without granting an operand reader", () => {
+test("the body answers where a use lies without granting an operand reader", () => {
     const reader =
-        'import {Use} from "@program/targets/control/events"; function f(use:Use){return [use.place,use.observe,use.access];}';
+        'import {Use} from "@program/targets/control/events"; import type {SelectedBody} from "@program/targets/control/bodies"; ' +
+        "function f(body:SelectedBody,use:Use){return [body.place(use),use.observe,use.access];}";
     check(reader);
     assert.throws(() => check(reader + "new Use();"), /cannot construct Use/);
-    assert.throws(() => check(reader.replace("use.place", "use.slot")), /Use.slot/);
+    assert.throws(() => check(reader.replace("body.place(use)", "use.place")), /Use.place/);
 });
 
 test("kernel identities are closed and a writer cannot address a loan node", () => {

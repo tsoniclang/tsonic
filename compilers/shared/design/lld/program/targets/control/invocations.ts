@@ -91,6 +91,26 @@ export function savesWithin(view: Observations, known: mut<Uint32Vector>, use: U
  * the saves within all later inputs. Preserve source order in the result.
  * Return null when an earlier effect requires unavailable storage.
  */
-export function strictOperands(view: Observations, known: mut<Uint32Vector>, children: List<Child>): List<Use> | null {
+export function strictOperands(
+    view: Observations,
+    known: mut<Uint32Vector>,
+    children: List<Child>,
+    call: Invocation | null,
+    offset: uint32,
+): List<Use> | null {
+    design();
+}
+
+/** [lld]
+ * How the called signature takes an input. The position counts the receiver of the call, if it has one. A receiver
+ * that the signature does not declare has no answer. Null also for a machine operation, whose signature states only
+ * the type of its result.
+ */
+export function formalMode(
+    program: Program,
+    call: Invocation,
+    position: uint32,
+    received: boolean,
+): PassingMode | null {
     design();
 }

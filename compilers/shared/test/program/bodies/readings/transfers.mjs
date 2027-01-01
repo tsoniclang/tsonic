@@ -13,17 +13,19 @@ function selected(api, source, name, expected, loans = null) {
     const positions = new Map(
         Array.from(text.matchAll(/^x(\d+) \{site=\{[^}]* start=(\d+)/gm), m => [m[1], Number(m[2])]),
     );
+    // The place of a use is that of its expression.
+    const roots = new Map(Array.from(text.matchAll(/^x(\d+) \{.*? place=\{root=(b\d+) path=/gm), m => [m[1], m[2]]));
     const answers = Array.from(
         text.matchAll(
-            /expression=x(\d+) access=(CopyValue|Lend|MoveValue) mode=\{access=(\w+)\} place=\{root=(b\d+) path=.*? last=(true|false)/g,
+            /expression=x(\d+) access=(CopyValue|Lend|MoveValue) mode=\{access=(\w+)\} .*?last=(true|false)/g,
         ),
     )
-        .filter(m => m[4] === root)
+        .filter(m => roots.get(m[1]) === root)
         .sort((a, b) => positions.get(a[1]) - positions.get(b[1]))
         .map(m => {
             assert.ok(positions.has(m[1]));
             if (m[2] === moved) {
-                assert.equal(m[5], "true", source);
+                assert.equal(m[4], "true", source);
             }
             if (m[2] === "Lend") {
                 return m[3];
@@ -208,7 +210,11 @@ export function optionalTransfers(api) {
             }
         }
         const arms = uses
-            .filter(use => use.place?.path.some(step => api.variantComponent(step) === "ArmPath"))
+            .filter(use =>
+                api
+                    .textExpression(body, use.expression)
+                    .place?.path.some(step => api.variantComponent(step) === "ArmPath"),
+            )
             .sort(
                 (a, b) =>
                     api.textExpression(body, a.expression).site.start -
@@ -222,7 +228,12 @@ export function optionalTransfers(api) {
         for (const use of arms) {
             if (api.variantAccess(use.access) === moved) {
                 assert.equal(use.last, true, name);
-                assert.equal(api.textBinding(body, use.place.root.value.position).storage.partial, true, name);
+                assert.equal(
+                    api.textBinding(body, api.textExpression(body, use.expression).place.root.value.position).storage
+                        .partial,
+                    true,
+                    name,
+                );
             }
         }
     }
@@ -325,7 +336,9 @@ export function choiceReads(api) {
     assert.equal(chosen(api, source, "mix").access[0], copy);
     const converted = chosen(api, source, "converted");
     const cast = converted.body.rows.expressions.find(
-        row => api.variantExpression(row.kind) === "Cast" && row.kind.value.value.place,
+        row =>
+            api.variantExpression(row.kind) === "Cast" &&
+            api.textExpression(converted.body, row.kind.value.value.expression).place,
     );
     assert.equal(api.variantAccess(cast.kind.value.value.access), copy);
 }

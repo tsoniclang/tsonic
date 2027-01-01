@@ -81,8 +81,8 @@ export function selectPlace(
     design();
 }
 
-/** [lld] Use the supplied place or a unique checked backing for the complete lent projection. Preserve saved selectors. */
-export function projectionPlace(page: Source, use: Use): borrow<Location | null, use> {
+/** [lld] Read the place from the selected body or the unique checked backing from the use for the complete lent projection. Preserve saved selectors. */
+export function projectionPlace(page: Source, use: Use): borrow<Location | null, page | use> {
     design();
 }
 

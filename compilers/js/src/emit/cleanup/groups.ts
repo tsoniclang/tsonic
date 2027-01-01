@@ -100,7 +100,7 @@ export function payload(event: Event): BindingRef | null {
 
 export function checkResults(frame: mut<Frame>, source: Source, event: Event): void {
     for (let i: uint32 = 0; i < contexts(event); i += 1) {
-        frame.link.report(checkDelivery(source.program, source.layout, event.at(i), event.site));
+        frame.link.report(checkDelivery(source.program, source.layout, event.at(i), source.body.site(event.point)));
     }
 }
 

@@ -63,6 +63,7 @@ import {
 import type { ResultBinding } from "../../../types/rows/origins.js";
 import type { TypeId, TypeRow } from "../../../types/rows/type-rows.js";
 import { valueType } from "./dispatch.js";
+import { LentPart, LentPlace, SameLoan } from "../../loans/table.js";
 import type { LoanFlow, LoanScope } from "../../loans/flow.js";
 import type { LoanNodes } from "../../loans/nodes.js";
 import type { Program } from "../../rows/program.js";
@@ -422,11 +423,11 @@ class Referents {
         let outside = zeros(loans.edgeCount());
         for (let i: uint32 = 0; i < loans.edgeCount(); i += 1) {
             const edge = loans.edge(i);
-            const place = edge.place;
+            const relation = edge.relation;
             if (edge.to === loans.nodes.outside || edge.from === loans.nodes.outside) {
                 outside.replace(i, 1);
                 stops.replace(i, 1);
-            } else if (!edge.same && (place === null || !place.whole)) {
+            } else if (is<LentPart>(relation) || (is<LentPlace>(relation) && !relation.whole)) {
                 stops.replace(i, 1);
             }
         }
@@ -675,15 +676,15 @@ class Lists {
             return false;
         }
         const edge = loans.edge(write - 1);
-        if (!edge.same) {
+        if (!is<SameLoan>(edge.relation)) {
             return false;
         }
         const borrowEdge = loans.firstTo(edge.from);
         if (borrowEdge === 0 || loans.nextTo(borrowEdge) !== 0) {
             return false;
         }
-        const place = loans.edge(borrowEdge - 1).place;
-        if (place === null || place.body !== this.number) {
+        const place = loans.edge(borrowEdge - 1).relation;
+        if (!is<LentPlace>(place) || place.body !== this.number) {
             return false;
         }
         const root = this.code.body.place(place.place).root;

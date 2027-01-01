@@ -492,8 +492,8 @@ export async function savedBase(api) {
                         return v.p.n;
                     }
                 `;
-                const input = savedLoan(api, program, "run");
-                assert.equal(input.place.path.at(-1).value.index, index, call);
+                const place = savedLoan(api, program, "run");
+                assert.equal(place.path.at(-1).value.index, index, call);
             }
         }
     }
@@ -520,7 +520,7 @@ function savedLoan(api, source, entry) {
         assert.equal(right.reborrow, false);
     }
     const call = api.textExpression(body, base.expression).kind.value;
-    return call.receiver ?? call.inputs[0];
+    return api.textExpression(body, (call.receiver ?? call.inputs[0]).expression).place;
 }
 
 export function localLoans(api) {

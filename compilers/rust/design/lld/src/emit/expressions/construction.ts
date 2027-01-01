@@ -45,15 +45,24 @@ export function installField(
     design();
 }
 
-/** [lld] Open a new list whose first range is this value: reserve the full length, then add the saved items that stand before the
- * range. Gives the source of the range, which has a name if it can be used once only. Called by the list literal. */
+/** [lld] Evaluate the first range once. Reuse a whole place or a named value. Otherwise save the value before reading its length and its items. */
+export function rangeSource(
+    frame: mut<Frame>,
+    page: Source,
+    range: AppendRange<Use>,
+    value: ExpressionId,
+): ExpressionId {
+    design();
+}
+
+/** [lld] Reserve space for the leading range and all fixed items. Append the saved items preceding that range in source order. */
 export function openList(
     frame: mut<Frame>,
     receiver: BindingRef,
     range: AppendRange<Use>,
-    value: ExpressionId,
+    source: ExpressionId,
     items: IdList<Expression>,
-): ExpressionId {
+): void {
     design();
 }
 

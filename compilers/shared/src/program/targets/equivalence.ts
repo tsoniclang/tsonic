@@ -126,7 +126,6 @@ export function uses(a: Use | null, b: Use | null): boolean {
         a.expression.position === b.expression.position &&
         a.mode.same(b.mode) &&
         access(a.access, b.access) &&
-        location(a.place, b.place) &&
         points(a.observe, b.observe) &&
         binding(a.save, b.save) &&
         a.sourceUnchanged === b.sourceUnchanged &&
@@ -379,7 +378,6 @@ export function events(a: List<Event>, b: List<Event>, pairing: Pairing): boolea
             x.reachable !== y.reachable ||
             x.priorWrite !== y.priorWrite ||
             !phase(x.phase, y.phase) ||
-            !site(x.site, y.site) ||
             !points(x.point, y.point) ||
             x.frameOccupancy !== null ||
             y.frameOccupancy !== null ||

@@ -58,7 +58,6 @@ export function captureSharing(api) {
         const { storage } = body.bindings.find(binding => binding.name === "n");
         const sharing = order !== "only";
         assert.equal(storage.captured, sharing, order);
-        assert.equal(storage.changedAfterCapture, sharing, order);
         assert.equal(storage.sharedCell, sharing, order);
     }
 }

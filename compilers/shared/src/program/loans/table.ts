@@ -1,9 +1,22 @@
 import { type Uint32Vector, zeros } from "../../base/identity/uint32-vector.js";
 import type { OperationId } from "../../core/operations/operation.js";
 import type { PlaceId } from "../../core/storage/place.js";
-import { type ImplicitlyCopyable, type mut, type uint32 } from "../../platform/core.js";
+import { type ImplicitlyCopyable, is, type mut, type uint32 } from "../../platform/core.js";
 import { appendRow, createList, type List, rowCount } from "../../platform/list.js";
 import type { PlaceStart } from "./place.js";
+
+// Both nodes are the same loan.
+export class SameLoan implements ImplicitlyCopyable {}
+
+// A release or an operation lends a part of a value. No place of a body names it.
+export class LentPart implements ImplicitlyCopyable {
+    // The part is in another object.
+    readonly crosses: boolean;
+
+    constructor(crosses: boolean) {
+        this.crosses = crosses;
+    }
+}
 
 // A place in one body that is lent.
 export class LentPlace implements ImplicitlyCopyable {
@@ -12,32 +25,36 @@ export class LentPlace implements ImplicitlyCopyable {
     // The last steps of the place that belong to the way.
     readonly steps: uint32;
     readonly whole: boolean;
+    // The way goes into another object: the field of a `@reference` object, or an element of a list.
+    readonly crosses: boolean;
 
     constructor(body: uint32, place: PlaceId, start: PlaceStart) {
         this.body = body;
         this.place = place;
         this.steps = start.rest;
         this.whole = start.whole;
+        this.crosses = start.crosses;
     }
 }
+
+export type LoanRelation = SameLoan | LentPlace | LentPart;
 
 // The loan `to` comes from `from`: it is the same loan, or a loan of something that is reached from there.
 export class LoanEdge implements ImplicitlyCopyable {
     readonly from: uint32;
     readonly to: uint32;
-    // Both are the same loan. Otherwise `to` is a loan of its own.
-    readonly same: boolean;
-    // The way goes into another object: the field of a `@reference` object, or an element of a list.
-    readonly crosses: boolean;
-    // What is lent. Null if both are the same loan, or if a release or an operation lends a part.
-    readonly place: LentPlace | null;
+    readonly relation: LoanRelation;
 
-    constructor(from: uint32, to: uint32, same: boolean, crosses: boolean, place: LentPlace | null) {
+    constructor(from: uint32, to: uint32, relation: LoanRelation) {
         this.from = from;
         this.to = to;
-        this.same = same;
-        this.crosses = crosses;
-        this.place = place;
+        this.relation = relation;
+    }
+
+    // Whether `to` is reached through another object than `from`.
+    crosses(): boolean {
+        const relation = this.relation;
+        return is<LentPlace>(relation) ? relation.crosses : is<LentPart>(relation) && relation.crosses;
     }
 }
 
@@ -76,7 +93,7 @@ export class LoanTable {
 
     same(this: mut<LoanTable>, from: uint32 | null, to: uint32 | null): void {
         if (from !== null && to !== null) {
-            appendRow(this.edges, new LoanEdge(from, to, true, false, null));
+            appendRow(this.edges, new LoanEdge(from, to, new SameLoan()));
         }
     }
 
@@ -88,12 +105,12 @@ export class LoanTable {
 
     // A loan of this place begins.
     lend(this: mut<LoanTable>, start: PlaceStart, to: uint32, body: uint32, place: PlaceId): void {
-        appendRow(this.edges, new LoanEdge(start.node, to, false, start.crosses, new LentPlace(body, place, start)));
+        appendRow(this.edges, new LoanEdge(start.node, to, new LentPlace(body, place, start)));
     }
 
     // The part of a value is released with it, or an operation lends it.
     part(this: mut<LoanTable>, from: uint32, to: uint32, crosses: boolean): void {
-        appendRow(this.edges, new LoanEdge(from, to, false, crosses, null));
+        appendRow(this.edges, new LoanEdge(from, to, new LentPart(crosses)));
     }
 
     change(this: mut<LoanTable>, node: uint32, whole: boolean, body: uint32, operation: OperationId): void {

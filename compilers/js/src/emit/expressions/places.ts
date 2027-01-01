@@ -69,15 +69,15 @@ export function selectPlace(frame: mut<Frame>, source: Source, use: Use, selecte
         const index = frame.keep(key, "index");
         return new Address(base, index, null, null);
     }
-    const place: borrow<Location | null> = use.place;
+    const place: borrow<Location | null> = source.body.place(use);
     if (place === null) {
         throw new Error("Missing selected location");
     }
     return placeAddress(frame, source, place);
 }
 
-export function wholeBinding(use: Use): BindingRef | null {
-    const place: borrow<Location | null> = use.place;
+export function wholeBinding(source: Source, use: Use): BindingRef | null {
+    const place: borrow<Location | null> = source.body.place(use);
     if (place === null) {
         return null;
     }
@@ -95,7 +95,7 @@ export function keyedLoan(frame: mut<Frame>, source: Source, use: Use, address: 
     if (address.key !== null || address.known !== null) {
         return new Stored(address.base, passedKey(frame.link.tree, address));
     }
-    const root = wholeBinding(use);
+    const root = wholeBinding(source, use);
     if (use.mode.mutable() && root !== null) {
         const home = source.body.binding(root);
         const shape = source.layout.shapes.at(home.type);
@@ -192,7 +192,7 @@ export function save(frame: mut<Frame>, source: Source, use: Use, value: Stored)
 
 // The loan of a whole owned local forbids a replacement of it, so its name can be repeated.
 function lentName(frame: mut<Frame>, source: Source, use: Use, value: Stored): Stored {
-    const place: borrow<Location | null> = use.place;
+    const place: borrow<Location | null> = source.body.place(use);
     if (!is<Lend>(use.access) || place === null || rowCount(place.path) !== 0 || value.key !== null) {
         return value;
     }

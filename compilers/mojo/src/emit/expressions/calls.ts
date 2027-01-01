@@ -269,7 +269,7 @@ export function directCaptures(
 }
 
 function indexed(reading: Reading, use: Use): BindingRef | null {
-    const place: borrow<Location | null> = use.place;
+    const place: borrow<Location | null> = reading.body.place(use);
     if (place === null || is<CopyValue>(use.access) || is<MoveValue>(use.access)) {
         return null;
     }
@@ -512,7 +512,7 @@ function ownOrigin(frame: mut<Frame>, input: Use, value: ExpressionId): Id<Type>
     if (is<Receiver>(root)) {
         return frame.link.plain(originRead);
     }
-    const place: borrow<Location | null> = input.place;
+    const place: borrow<Location | null> = frame.body.place(input);
     if (!is<Reference>(root) || place === null || !is<BindingRef>(place.root)) {
         return null;
     }

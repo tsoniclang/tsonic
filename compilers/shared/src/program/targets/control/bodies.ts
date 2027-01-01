@@ -360,8 +360,6 @@ export class ExpressionSite {
 export class Expression {
     readonly narrowing: Narrowing | null;
     readonly copied: boolean;
-    readonly suggestion: string;
-    readonly firstSuffix: uint32;
     readonly names: Suggestion;
     readonly site: SourceSite;
     readonly type: TypeId;
@@ -384,9 +382,7 @@ export class Expression {
         this.reachable = source.reachable;
         this.narrowing = source.narrowing;
         this.copied = source.copied;
-        this.suggestion = source.preferred.stem;
         this.names = source.preferred;
-        this.firstSuffix = source.preferred.firstSuffix;
         this.place = move(source.place);
         source.place = null;
         this.kernel = move(kernel);
@@ -400,7 +396,6 @@ export class Sharing implements ImplicitlyCopyable {
     readonly addressRequired: boolean;
     readonly sharedCell: boolean;
     readonly captured: boolean;
-    readonly changedAfterCapture: boolean;
     readonly replacesInput: boolean;
     readonly storedLoan: boolean;
     readonly interfaceLoan: boolean;
@@ -419,7 +414,6 @@ export class Sharing implements ImplicitlyCopyable {
         this.addressRequired = addressRequired;
         this.sharedCell = captured && changedAfterCapture;
         this.captured = captured;
-        this.changedAfterCapture = changedAfterCapture;
     }
 }
 
@@ -464,7 +458,6 @@ export class Storage {
     readonly loanNode: uint32 | null;
     readonly sharedCell: boolean;
     readonly captured: boolean;
-    readonly changedAfterCapture: boolean;
     readonly conditional: boolean;
     readonly partial: boolean;
     readonly movesOutOfCapture: boolean;
@@ -493,7 +486,6 @@ export class Storage {
         this.loanNode = sharing.loanNode;
         this.sharedCell = sharing.sharedCell;
         this.captured = sharing.captured;
-        this.changedAfterCapture = sharing.changedAfterCapture;
         this.conditional = lifetime.occupancy.conditional;
         this.partial = lifetime.occupancy.partial;
         this.movesOutOfCapture = lifetime.occupancy.movesOutOfCapture;
@@ -508,8 +500,6 @@ export class Storage {
 export class Binding {
     readonly declared: TypeId | null;
     readonly lendInitial: boolean;
-    readonly suggestion: string;
-    readonly firstSuffix: uint32;
     readonly names: Suggestion;
     readonly site: SourceSite;
     readonly declaration: StatementRef | null;
@@ -532,8 +522,6 @@ export class Binding {
         const name = source.name;
         this.name = is<string>(name) ? name : null;
         this.names = is<string>(name) ? new Suggestion(name, 2) : name;
-        this.suggestion = this.names.stem;
-        this.firstSuffix = this.names.firstSuffix;
         this.type = type;
         this.scope = source.scope;
         this.mode = mode;
@@ -674,6 +662,17 @@ export class SelectedBody {
             throw new Error("Expression reference outside this selected body");
         }
         return rowAt(this.rows.expressions, id.position);
+    }
+
+    // The source of an event is that of the row it belongs to.
+    site(point: Point): SourceSite {
+        const node = point.node;
+        return is<StatementRef>(node) ? this.statement(node).site : this.expression(node).site;
+    }
+
+    // Where the value of a use lies, if it lies anywhere.
+    place(use: Use): borrow<Location | null, this> {
+        return this.expression(use.expression).place;
     }
 
     binding(id: BindingRef): borrow<Binding, this> {

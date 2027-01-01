@@ -13,6 +13,7 @@ import type { Entry } from "../../../src/program/rows/boundary.js";
 import { BodyList } from "../../../src/program/rows/body-list.js";
 import { LoanFlow } from "../../../src/program/loans/flow.js";
 import { LoanSources } from "../../../src/program/loans/sources.js";
+import { LentPlace, SameLoan } from "../../../src/program/loans/table.js";
 import { Outline } from "../../../src/program/rows/outline.js";
 import type { Program } from "../../../src/program/rows/program.js";
 import { TypeContents } from "../../../src/program/types/type-contents.js";
@@ -129,9 +130,9 @@ export function edgesTo(flow: LoanFlow, node: uint32): Uint32Vector {
 export function lentSteps(flow: LoanFlow, node: uint32): Uint32Vector {
     let found = new Uint32Vector(0xffff_ffff);
     for (let edge = flow.firstFrom(node); edge !== 0; edge = flow.nextFrom(edge)) {
-        const place = flow.edge(edge - 1).place;
-        if (place !== null) {
-            found.append(place.steps);
+        const relation = flow.edge(edge - 1).relation;
+        if (is<LentPlace>(relation)) {
+            found.append(relation.steps);
         }
     }
     return move(found);
@@ -143,10 +144,11 @@ export function beginning(flow: LoanFlow, edge: uint32): uint32 {
 // `lends` for an edge with a place, else `same`, `part`, or `crossing part`.
 export function kindOf(flow: LoanFlow, edge: uint32): string {
     const row = flow.edge(edge);
-    if (row.place !== null) {
+    const relation = row.relation;
+    if (is<LentPlace>(relation)) {
         return "lends";
     }
-    return row.same ? "same" : row.crosses ? "crossing part" : "part";
+    return is<SameLoan>(relation) ? "same" : row.crosses() ? "crossing part" : "part";
 }
 
 // Whether something that comes from the node, in the same object, is compared.
@@ -205,18 +207,12 @@ export function sound(program: Program, flow: LoanFlow): boolean {
     const bodies = new BodyList(program);
     for (let position: uint32 = 0; position < flow.edgeCount(); position += 1) {
         const edge = flow.edge(position);
-        const place = edge.place;
+        const place = edge.relation;
         if (edge.from >= flow.nodes.count() || edge.to >= flow.nodes.count()) {
             return false;
         }
-        if (edge.same && edge.crosses) {
-            return false;
-        }
-        if (place === null) {
+        if (!is<LentPlace>(place)) {
             continue;
-        }
-        if (edge.same) {
-            return false;
         }
         const code: borrow<Body> = bodies.code(program, place.body).body;
         if (place.steps > code.rows.places.at(place.place).steps.count) {
@@ -243,8 +239,8 @@ function lends(flow: LoanFlow, body: uint32, borrowed: Borrow): boolean {
     const result = flow.nodes.slot(body, borrowed.result);
     for (let position: uint32 = 0; position < flow.edgeCount(); position += 1) {
         const edge = flow.edge(position);
-        const place = edge.place;
-        if (place !== null && edge.to === result && place.body === body && place.place.same(borrowed.place)) {
+        const place = edge.relation;
+        if (is<LentPlace>(place) && edge.to === result && place.body === body && place.place.same(borrowed.place)) {
             return true;
         }
     }
@@ -268,7 +264,7 @@ function shows(flow: LoanFlow, code: Body, body: uint32, build: InterfaceBuild):
 function connected(flow: LoanFlow, from: uint32, to: uint32): boolean {
     for (let edge = flow.firstTo(to); edge !== 0; edge = flow.nextTo(edge)) {
         const row = flow.edge(edge - 1);
-        if (row.from === from && row.same) {
+        if (row.from === from && is<SameLoan>(row.relation)) {
             return true;
         }
     }

@@ -205,17 +205,17 @@ export function componentType(part: Component): TypeId {
               : part.type;
 }
 
-export function projectionPlace(page: Source, use: Use): borrow<Location | null, use> {
-    if (use.place !== null || !is<Lend>(use.access) || rowCount(use.support) !== 1) {
-        return use.place;
+export function projectionPlace(page: Source, use: Use): borrow<Location | null, page | use> {
+    if (page.body.place(use) !== null || !is<Lend>(use.access) || rowCount(use.support) !== 1) {
+        return page.body.place(use);
     }
     const kind: borrow<ExpressionKind<Use, Invocation, Suspension>> = page.body.expression(use.expression).kind;
     if (!is<Projection<Use>>(kind)) {
-        return use.place;
+        return page.body.place(use);
     }
     const right = rowAt(use.support, 0);
     if (rowCount(right.part) !== 0 || !right.reborrow || (use.mode.mutable() && !right.rights.mutable())) {
-        return use.place;
+        return page.body.place(use);
     }
     return right.backing;
 }
@@ -303,7 +303,12 @@ export function coercedItem(page: Source, type: TypeId): boolean {
 // A union has no pointer form. A place of it that is only read stays a place.
 export function readsUnion(page: Source, use: Use): boolean {
     const type = page.body.expression(use.expression).type;
-    return use.mode.read() && use.save === null && use.place !== null && page.program.types.kind(type).same(kindUnion);
+    return (
+        use.mode.read() &&
+        use.save === null &&
+        page.body.place(use) !== null &&
+        page.program.types.kind(type).same(kindUnion)
+    );
 }
 
 export function readAddress(frame: Frame, page: Source, use: Use, value: ExpressionId): boolean {

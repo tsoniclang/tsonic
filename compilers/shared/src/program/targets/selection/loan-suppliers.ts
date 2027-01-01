@@ -7,7 +7,7 @@ import type { Field } from "../../../core/storage/layout.js";
 import type { Slot, SlotId } from "../../../core/storage/slot.js";
 import { type borrow, type ImplicitlyCopyable, is, move, type mut, type uint32 } from "../../../platform/core.js";
 import { appendRow, createList, type List, rowAt, rowCount } from "../../../platform/list.js";
-import type { LoanEdge } from "../../loans/table.js";
+import { LentPart, type LoanEdge, SameLoan } from "../../loans/table.js";
 import type { Program } from "../../rows/program.js";
 import { type Facts, loanBoundaries } from "./facts.js";
 
@@ -38,11 +38,11 @@ export class FieldSuppliers {
 // The path following the last dereference is empty for an exact reborrow.
 // An arm has a step even when it counted as whole for replacement.
 function sourceOf(program: Program, selected: Facts, edge: LoanEdge, result: mut<FieldSuppliers>): boolean {
-    if (edge.same) {
+    const lent = edge.relation;
+    if (is<SameLoan>(lent)) {
         return true;
     }
-    const lent = edge.place;
-    if (lent === null) {
+    if (is<LentPart>(lent)) {
         result.projected = true;
         return false;
     }

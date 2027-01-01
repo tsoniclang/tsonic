@@ -67,7 +67,7 @@ export async function partialConstructor(api) {
     assert.equal(constructor.fails, true);
     const body = api.textInstance(selected, constructor.target.value);
     const [first, clear] = statements(api, body);
-    const field = first.kind.value.place.place;
+    const field = api.textExpression(body, first.kind.value.place.expression).place;
     const b = body.signature.parameters[1];
     const key = range(api, body, clear.kind.value.value, api.textBinding(body, b.position).type);
     const cleanup = api.textCleanup(body);
@@ -146,7 +146,7 @@ function suggestedStorage(api) {
         ].join("\n"),
     )("sum");
     const body = readBody(api, sample);
-    const stems = body.expressions.map(({ row }) => [row.suggestion, row.firstSuffix]);
+    const stems = body.expressions.map(({ row }) => [row.names.stem, row.names.firstSuffix]);
     for (const [stem, suffix] of [
         ["count", 2],
         ["line", 2],
@@ -160,8 +160,8 @@ function suggestedStorage(api) {
     }
     for (const { value } of body.named("read")) {
         const binding = api.bindingAt(sample, value.root.value);
-        assert.equal(binding.suggestion, binding.name);
-        assert.equal(binding.firstSuffix, 2);
+        assert.equal(binding.names.stem, binding.name);
+        assert.equal(binding.names.firstSuffix, 2);
     }
 }
 
@@ -225,12 +225,12 @@ export function selectionTests(client) {
         const inputs = body.named("call").find(row => row.value.inputs.length === 3).value.inputs;
         for (const [index, formal] of ["sends", "shares", "once"].entries()) {
             const input = inputs[index];
-            assert.equal(body.expression(input).row.suggestion, formal);
+            assert.equal(body.expression(input).row.names.stem, formal);
             assert.ok(input.save, formal);
             const binding = api.bindingAt(body.sample, input.save);
             assert.equal(binding.name, null);
-            assert.equal(binding.suggestion, formal);
-            assert.equal(binding.firstSuffix, 2);
+            assert.equal(binding.names.stem, formal);
+            assert.equal(binding.names.firstSuffix, 2);
         }
     });
 
@@ -262,7 +262,7 @@ export function selectionTests(client) {
         const param = inspect(
             "function find(): int32 {return 1;} function show(itemCount: int32): int32 {return itemCount;} export function run(): int32 {return show(find());}",
         );
-        assert.ok(param.named("call").some(({ row }) => row.suggestion === "itemCount"));
+        assert.ok(param.named("call").some(({ row }) => row.names.stem === "itemCount"));
         const field = inspect(
             "function find(): int32 {return 1;} export function run(): {totalSize: int32} {return {totalSize: find()};}",
         );
@@ -334,11 +334,11 @@ export function selectionTests(client) {
         const arms = inspect(
             "class Meant {n: int32; constructor(){this.n=1;}} export function run(choice: Meant | boolean):int32 {if(is<Meant>(choice)) return choice.n; return 0;}",
         );
-        assert.ok(arms.named("projection").some(({ row }) => row.suggestion === "meant"));
+        assert.ok(arms.named("projection").some(({ row }) => row.names.stem === "meant"));
         const optional = inspect(
             "export function run(invoice: int32 | null):int32 {return invoice === null ? 0 : invoice;}",
         );
-        assert.ok(optional.named("projection").some(({ row }) => row.suggestion === "invoice"));
+        assert.ok(optional.named("projection").some(({ row }) => row.names.stem === "invoice"));
         const branch = inspect(
             "function readSize():int32{return 1;} export function run(valid:boolean):int32 {const total = valid ? readSize() : 0; return total;}",
         );

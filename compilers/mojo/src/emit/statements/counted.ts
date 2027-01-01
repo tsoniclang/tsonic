@@ -9,42 +9,14 @@ import { Assign, For, While, type Variable } from "../../tree/statement.js";
 import { type ExpressionId, invoke1, invoke2 } from "../frame/expression.js";
 import type { Frame } from "../frame/frame.js";
 
-// Keep the exact checked initializer and bound. The exclusive upper bound
-// makes the final advance representable, even for the largest positive limit.
-export function counted(frame: mut<Frame>, initial: Variable, test: ExpressionId, body: Block): ExpressionId | null {
+// Shared has proved the counter, its bounds and the step of one for every integer type. The upper bound is not reached,
+// so the last advance is representable even at the largest value. A start of zero needs no mention, unless the end is
+// a literal too and nothing else would give the type.
+export function counted(frame: mut<Frame>, initial: Variable, test: ExpressionId): ExpressionId | null {
     const start = initial.value;
-    if (start === null || body.count === 0) {
-        return null;
-    }
-    const type = frame.link.tree.types.at(initial.type).name;
-    if (!is<Intrinsic>(type) || (type.name !== intrinsicInt32.name && type.name !== intrinsicUInt32.name)) {
-        return null;
-    }
     const comparison = frame.link.tree.expressions.at(test);
-    if (!is<Binary>(comparison) || comparison.operator.text !== operatorLess.text) {
-        return null;
-    }
-    const counter = frame.link.tree.expressions.at(comparison.left);
-    if (!is<Reference>(counter) || !counter.binding.same(initial.binding)) {
-        return null;
-    }
-    const step = frame.link.tree.statement(body, body.count - 1);
-    if (!is<Assign>(step)) {
-        return null;
-    }
-    const target = frame.link.tree.expressions.at(step.target);
-    const advance = frame.link.tree.expressions.at(step.value);
-    if (
-        !is<Reference>(target) ||
-        !target.binding.same(initial.binding) ||
-        !is<Binary>(advance) ||
-        !advance.left.same(step.target) ||
-        advance.operator.text !== operatorAdd.text
-    ) {
-        return null;
-    }
-    const delta = frame.link.tree.expressions.at(advance.right);
-    if (!is<IntegerLiteral>(delta) || delta.high !== 0 || delta.low !== 1) {
+    const type = frame.link.tree.types.at(initial.type).name;
+    if (start === null || !is<Binary>(comparison) || !is<Intrinsic>(type)) {
         return null;
     }
     const callee = frame.link.tree.addExpression(intrinsicRange);

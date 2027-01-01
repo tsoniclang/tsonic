@@ -208,7 +208,7 @@ function observedUse(frame: mut<Frame>, source: Source, use: Use, value: Stored,
         return point === null ? value : delivery(frame, source, eventAt(source.body, point), value);
     }
     const home = use.save;
-    const place: borrow<Location | null> = use.place;
+    const place: borrow<Location | null> = source.body.place(use);
     let saved: Stored;
     if (
         home !== null &&
@@ -389,7 +389,7 @@ export function writeCast(
             const outside = explicitWork(frame, source, check, failed);
             const raw = outside ? frame.saved(input.value, source.body.expression(node.value.expression)) : input.value;
             frame.enter();
-            const value = convert(frame, numeric, raw, new FaultSite("Convert", check.site));
+            const value = convert(frame, numeric, raw, new FaultSite("Convert", source.body.site(check.point)));
             result = protectedOperation(frame, source, check, new Stored(value, null), false);
         }
     } else if (delivery !== null) {
@@ -443,7 +443,7 @@ export function writeScalar(frame: mut<Frame>, source: Source, id: ExpressionRef
                     : args.at(0);
                 const b = outside ? frame.saved(args.at(1), source.body.expression(right.expression)) : args.at(1);
                 frame.enter();
-                const site = new FaultSite(operation.operation.operator.label, check.site);
+                const site = new FaultSite(operation.operation.operator.label, source.body.site(check.point));
                 const raw = arithmetic(frame, operation.operation, a, b, site);
                 value = protectedOperation(frame, source, check, new Stored(raw, null), false).value;
             }
@@ -664,7 +664,7 @@ export function writeFunctionValue(
     let captures = createList<Stored>();
     for (let i: uint32 = 0; i < rowCount(node.captures); i += 1) {
         const use = rowAt(node.captures, i);
-        const root = wholeBinding(use);
+        const root = wholeBinding(source, use);
         if (is<Lend>(use.access) && use.save === null && root !== null && source.body.binding(root).storage.captured) {
             // A nested lexical loan keeps the same live binding across the whole dereference.
             operand(frame, source, use, false);

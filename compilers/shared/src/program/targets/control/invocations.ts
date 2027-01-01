@@ -20,13 +20,13 @@ import { MachineTarget } from "../../../core/operations/machine.js";
 import type { OperationId } from "../../../core/operations/operation.js";
 import type { BodyId, ExternalId, ExternalKey, InstanceKey } from "../../../core/storage/key.js";
 import { roleAcknowledged } from "../../../core/storage/origin.js";
-import type { CallSignature } from "../../../core/storage/signature.js";
+import { CallSignature } from "../../../core/storage/signature.js";
 import { type borrow, Error, is, move, type mut, type uint32 } from "../../../platform/core.js";
 import { appendRow, createList, type List, popRow, rowAt, rowCount } from "../../../platform/list.js";
 import { PassingMode, type TypeId } from "../../../types/rows/type-rows.js";
 import { type Dispatch, valueType } from "../selection/dispatch.js";
 import type { StorageUses } from "../selection/storage.js";
-import { siteOf } from "../../rows/program.js";
+import { type Program, siteOf } from "../../rows/program.js";
 import { SelectionIssue } from "../selection/facts.js";
 import type { Suppliers } from "../selection/suppliers.js";
 import {
@@ -343,13 +343,39 @@ export function savesWithin(view: Observations, known: mut<Uint32Vector>, use: U
     return false;
 }
 
+// How the called function takes an input. The position counts the receiver of the call, if it has one. The contract of
+// a machine operation is only the type of its result.
+export function formalMode(
+    program: Program,
+    call: Invocation,
+    position: uint32,
+    received: boolean,
+): PassingMode | null {
+    const signature = call.signature;
+    if (is<CallSignature>(signature)) {
+        const first: uint32 = received && !signature.receiver ? 1 : 0;
+        return position < first ? null : program.input(program.at(signature.inputs, position - first)).content;
+    }
+    return is<MachineTarget>(call.target) ? null : program.types.parameterAccess(signature, position);
+}
+
 // Work backwards only to decide which earlier evaluations precede a
 // saved observation. Hand the original order to every target.
-export function strictOperands(view: Observations, known: mut<Uint32Vector>, children: List<Child>): List<Use> | null {
+export function strictOperands(
+    view: Observations,
+    known: mut<Uint32Vector>,
+    children: List<Child>,
+    call: Invocation | null,
+    offset: uint32,
+): List<Use> | null {
     let pending = createList<Use>();
     let saved = false;
     for (let i = rowCount(children); i !== 0; i -= 1) {
-        const item = view.ordered(rowAt(children, i - 1), saved);
+        const item = view.ordered(
+            rowAt(children, i - 1),
+            saved,
+            call === null ? null : formalMode(view.program, call, i - 1 + offset, offset !== 0),
+        );
         if (item === null) {
             return null;
         }

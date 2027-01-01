@@ -496,7 +496,7 @@ test("a failing invocation in finally keeps its temporary cleanup on the escapin
         assert.equal(rows.length, name === "escape" ? 1 : 2, name);
         for (const row of rows) {
             const path = row.failed.value;
-            assert.deepEqual(path.fault, event.site);
+            assert.deepEqual(path.fault, body.site(event));
             assert.equal(api.variantReason(path.transfer.pending.reason), "Raise");
             assert.equal(row.context.waiting.length, name === "escape" ? 0 : 1);
             assert.equal(api.variantArrival(path.transfer.arrival), name === "escape" ? "Finish" : "CatchAt");
@@ -831,14 +831,14 @@ test("implicit faults in finally share only failures that replace the pending tr
             .filter(event => event.check !== null && [event.outcomes.value].flat().some(row => row.failed?.value));
         const phases = new Map();
         for (const event of faults) {
-            const text = body.source.slice(event.site.start, event.site.end);
+            const text = body.source.slice(body.site(event).start, body.site(event).end);
             assert.ok(!phases.has(text));
             phases.set(text, api.phaseName(event.phase));
             const cases = [event.outcomes.value].flat();
             assert.equal(cases.length, name === "escape" ? 1 : 2, text);
             for (const row of cases) {
                 const path = row.failed.value;
-                assert.deepEqual(path.fault, event.site);
+                assert.deepEqual(path.fault, body.site(event));
                 assert.ok(row.completed.value.transfer);
                 assert.equal(api.variantReason(path.transfer.pending.reason), "Raise");
                 assert.equal(row.context.waiting.length, name === "escape" ? 0 : 1);

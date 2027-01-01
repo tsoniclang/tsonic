@@ -326,7 +326,7 @@ const fields = new Map([
     ["program/targets/control/bodies.Result", words("type mode origins")],
     [
         "program/targets/control/bodies.Storage",
-        words(`addressRequired replacesInput sharedCell captured changedAfterCapture conditional partial
+        words(`addressRequired replacesInput sharedCell captured conditional partial
         movesOutOfCapture suspended escapes directCallOnly readOnlyInput support list requiresBacking`),
     ],
     ["ValueRole", words("names")],

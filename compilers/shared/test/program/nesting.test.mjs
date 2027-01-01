@@ -407,7 +407,7 @@ stagedBindings(compile, () => api);
 function savedRead(body, use, next, handoff) {
     assert.equal(api.variantAccess(use.access), "CopyValue");
     assert.ok(use.save);
-    assert.notDeepEqual(use.save, use.place.root.value);
+    assert.notDeepEqual(use.save, body.place(use).root.value);
     assert.deepEqual(use.observe.node.value, use.expression);
     assert.ok(body.event(use.observe).reachable);
     assert.ok(body.expression(use).row.site.end <= body.expression(next).row.site.start);
@@ -464,7 +464,7 @@ export function run(x: mut<int32>): int32 { return three(x, x, change(x)); }`)()
     assert.deepEqual(calls(body, call), ["change(x)", "three(x, x, change(x))"]);
     savedRead(body, a, b, call.value.handoff);
     savedRead(body, b, c, call.value.handoff);
-    assert.deepEqual(a.place.root, b.place.root);
+    assert.deepEqual(body.place(a).root, body.place(b).root);
     assert.notDeepEqual(a.save, b.save);
     assert.notDeepEqual(a.observe, b.observe);
     assert.equal(c.save, null);
@@ -503,9 +503,8 @@ export function run(x: int32): int32 { return ${text}; }`)();
 });
 
 function destination(body, input, name) {
-    const target = input.place;
+    const target = body.place(input);
     assert.ok(target);
-    assert.deepEqual(target, body.expression(input).row.place);
     const binding = api.bindingAt(body.sample, target.root.value);
     assert.equal(binding.name, name);
     return binding.storage;
@@ -520,7 +519,7 @@ export function sum(xs: int32[]): int32 {
 }`)("sum");
     const update = body.named("update")[0].value;
     assert.equal(destination(body, update.place, "total").addressRequired, false);
-    assert.deepEqual(update.place.place.path, []);
+    assert.deepEqual(body.place(update.place).path, []);
     assert.equal(update.saved, null);
     const traversal = body.named("traversal")[0].value;
     assert.equal(traversal.deliver.sourceUnchanged, true);
@@ -562,7 +561,7 @@ export function accumulate(f: mut<File>): int32 {
     const update = body.named("update")[0].value;
     // An exported mutable parameter keeps its caller's location, even for a field update.
     assert.equal(destination(body, update.place, "f").addressRequired, true);
-    assert.equal(update.place.place.path.at(-1).value.index, 0);
+    assert.equal(body.place(update.place).path.at(-1).value.index, 0);
     const input = body.named("call")[0].value.inputs[0];
     assert.equal(destination(body, input, "local").addressRequired, true);
 });
@@ -600,7 +599,7 @@ export function run(xs: mut<int32[]>, i: uint32): void {
     ];
     for (const input of inputs) {
         destination(body, input, "xs");
-        const element = input.place.path.at(-1).value;
+        const element = body.place(input).path.at(-1).value;
         assert.ok(element.bound !== null);
         assert.deepEqual(input.selectors, [element.index.value]);
     }
@@ -653,7 +652,7 @@ test("a compound update carries its old numeric value through right-side suspens
     assert.equal(wait.name, "wait");
     assert.ok(body.event(update.old).reachable);
     assert.ok(update.saved);
-    assert.notDeepEqual(update.saved, update.place.place.root.value);
+    assert.notDeepEqual(update.saved, body.place(update.place).root.value);
     assert.equal(api.bindingAt(body.sample, update.saved).name, null);
     assert.ok(wait.value.waiting.cancellable);
     assert.ok(wait.value.waiting.cases.length > 0);
@@ -903,9 +902,8 @@ test("a nonreturning right operand keeps the original simple, indexed and compou
         const body = select(fn);
         const store = body.named("store")[0].value;
         const destination = store.place;
-        assert.ok(destination.place);
-        assert.equal(api.bindingAt(body.sample, destination.place.root.value).name, name);
-        assert.deepEqual(body.expression(destination).row.place, destination.place);
+        assert.ok(body.place(destination));
+        assert.equal(api.bindingAt(body.sample, body.place(destination).root.value).name, name);
         if (fn === "indexed") {
             assert.equal(destination.selectors.length, 1);
             assert.equal(body.named("call").length, 2);

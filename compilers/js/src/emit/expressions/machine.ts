@@ -207,7 +207,7 @@ function list(
     }
     if (listSwap.same(op.action)) {
         const whole = new Whole(frame, source, target.type, first);
-        return whole.exchange(frame, parts.at(1), parts.at(2), new FaultSite("Swap", event.site));
+        return whole.exchange(frame, parts.at(1), parts.at(2), new FaultSite("Swap", source.body.site(event.point)));
     }
     if (!is<ListShape>(shape)) {
         throw new Error("Expected a list shape");
@@ -273,7 +273,7 @@ function scalar(
     const op = target.operation;
     let parts = values(frame, inputs);
     if (is<SliceAction>(op)) {
-        return sliceOf(frame, source, new FaultSite("Slice", event.site), target.type, parts);
+        return sliceOf(frame, source, new FaultSite("Slice", source.body.site(event.point)), target.type, parts);
     }
     if (is<ErrorAction>(op)) {
         if (errorMessage.same(op.action)) {
@@ -296,7 +296,7 @@ function scalar(
     }
     const helper = instruction(target, source.program.types.kind(target.type), false);
     const name = scalarCode8.same(op.action) ? "code8" : scalarCode16.same(op.action) ? "code16" : "char";
-    frame.locate(parts, new FaultSite(name, event.site));
+    frame.locate(parts, new FaultSite(name, source.body.site(event.point)));
     return frame.link.invoke(helper, parts);
 }
 
@@ -361,7 +361,7 @@ export function emitMachine(
                 throw new Error("Expected a list shape");
             }
             const args = values(frame, inputs);
-            const site = new FaultSite("Remove", event.site);
+            const site = new FaultSite("Remove", source.body.site(event.point));
             return new Stored(remove(frame, site, shape.packed, args, used), null);
         }
         const output = list(frame, source, event, inputs, target);

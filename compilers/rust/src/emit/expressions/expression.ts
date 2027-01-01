@@ -61,6 +61,7 @@ import {
     installGroup,
     arrives,
     openList,
+    rangeSource,
     buildsAll,
     gatherArray,
 } from "./construction.js";
@@ -928,13 +929,8 @@ function listLiteral(frame: mut<Frame>, page: Source, id: ExpressionRef, node: C
             }
             let source = value;
             if (!open) {
-                source = openList(
-                    frame,
-                    node.receiver,
-                    part,
-                    value,
-                    grows === growsNot ? prefix : new IdList<Expression>(),
-                );
+                source = rangeSource(frame, page, part, value);
+                openList(frame, node.receiver, part, source, grows === growsNot ? prefix : new IdList<Expression>());
                 open = true;
             }
             appendRange(frame, page, node.receiver, part, source);
@@ -981,9 +977,12 @@ export function prepareCall(
             (!is<Lend>(use.access) || (is<Immediate>(use.activation) && !constantElement(page, use)));
         const literal = !use.literalLoanEscapes && is<Literal>(page.body.expression(use.expression).kind);
         const copy = i + 1 < rowCount(call.inputs) && is<Cloned>(frame.tree.expressionAt(value));
-        const waits = copy || laterValue || (holdsOwner && use.place === null && !use.mode.mutable());
+        const placed = page.body.place(use) !== null;
+        const waits = copy || laterValue || (holdsOwner && !placed && !use.mode.mutable());
         if (use.save === null && !literal && waits) {
-            const direct = sharedInput(frame, page, use, value) || directInput(frame, call, values, use, value);
+            const direct =
+                sharedInput(frame, page, use, value) ||
+                ((placed || !use.mode.mutable()) && directInput(frame, call, values, use, value));
             const input = direct && !use.mode.mutable() ? value : heldInput(frame, page, use, value);
             if (direct) {
                 values.append(input);

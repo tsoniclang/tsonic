@@ -329,8 +329,9 @@ export class Observations {
      * storage cannot postpone a call or a bounds check while computing
      * the value. An ordering save takes precedence over sourceUnchanged.
      * If the required save lacks a verified home, stop publication.
+     * The called signature gives the convention of an input.
      */
-    ordered(child: Child, savedLater: boolean): Use | null {
+    ordered(child: Child, savedLater: boolean, formal: PassingMode | null): Use | null {
         design();
     }
 

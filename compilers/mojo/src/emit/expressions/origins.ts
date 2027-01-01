@@ -58,7 +58,7 @@ export class Owners {
 
     // The suppliers of one loan. Shared names them by their place in this body.
     add(this: mut<Owners>, reading: Reading, frame: mut<Frame>, use: Use): void {
-        const own: borrow<Location | null> = use.place;
+        const own: borrow<Location | null> = reading.body.place(use);
         if (own !== null && ownedPath(reading, own)) {
             this.place(reading, frame, own, false);
             return;
@@ -73,7 +73,7 @@ export class Owners {
                 this.place(reading, frame, backing, false);
             }
         }
-        const place: borrow<Location | null> = use.place;
+        const place: borrow<Location | null> = reading.body.place(use);
         if (count !== 0 || use.literalLoanEscapes) {
             return;
         }
@@ -86,7 +86,7 @@ export class Owners {
 
     // The loans that a record brings along: reader.origin_r
     carried(this: mut<Owners>, reading: Reading, frame: mut<Frame>, use: Use): void {
-        const place: borrow<Location | null> = use.place;
+        const place: borrow<Location | null> = reading.body.place(use);
         if (place === null || !is<BindingRef>(place.root) || !frame.declared(place.root)) {
             this.known = false;
             return;

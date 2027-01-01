@@ -893,7 +893,7 @@ export class Departures {
             );
             let fields = createList<Location>();
             const releaseFrom = fieldsAt(view, at, fields);
-            const source = new EventSite(view.point(at), phase, origin, proof, releaseFrom);
+            const source = new EventSite(view.point(at), phase, proof, releaseFrom);
             appendRow(
                 rows,
                 new Event(source, checkAt(view, at), this.cases(at, origin, phases), move(fields), this.growth.at(at)),

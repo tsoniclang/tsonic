@@ -93,7 +93,7 @@ export function partCall(
     for (let position: uint32 = 1; position < values.count(); position += 1) {
         inputs.append(values.at(position));
     }
-    inputs.append(frame.link.place(eventAt(frame.body, call.invoke).site));
+    inputs.append(frame.link.place(frame.body.site(call.invoke)));
     return runtimeCalls(frame.link, name, inputs);
 }
 
@@ -101,7 +101,7 @@ export function partCall(
 export function part(frame: mut<Frame>, call: Call<Use, Invocation>, values: IdList<Expression>): ExpressionId {
     const type = inputType(frame, call, 0);
     if (values.count() > 1 && frame.link.inDevice()) {
-        const origin = eventAt(frame.body, call.invoke).site;
+        const origin = frame.body.site(call.invoke);
         return devicePart(frame, type, values, origin);
     }
     if (values.count() > 1) {

@@ -97,27 +97,35 @@ export function installField(
     proceed(frame, page, field.install);
 }
 
-// The leading range gives the list its capacity. The items before it are saved values. Returns the source of the range.
+// The leading range is read twice, for its length and for its items.
+export function rangeSource(
+    frame: mut<Frame>,
+    page: Source,
+    range: AppendRange<Use>,
+    value: ExpressionId,
+): ExpressionId {
+    if ((range.whole && page.body.place(range.source) !== null) || is<Variable>(frame.tree.expressionAt(value))) {
+        return value;
+    }
+    const saved = frame.fresh();
+    frame.statement(new Hold(saved, value));
+    return frame.tree.read(saved);
+}
+
+// The leading range gives the list its capacity. The items before it are saved values.
 export function openList(
     frame: mut<Frame>,
     receiver: BindingRef,
     range: AppendRange<Use>,
-    value: ExpressionId,
+    source: ExpressionId,
     items: IdList<Expression>,
-): ExpressionId {
-    let source = value;
-    if (!(range.whole && range.source.place !== null) && !is<Variable>(frame.tree.expressionAt(value))) {
-        const saved = frame.fresh();
-        frame.statement(new Hold(saved, value));
-        source = frame.tree.read(saved);
-    }
+): void {
     const name = frame.name(receiver);
     frame.statement(new ReserveList(name, source, items.count() + range.remaining));
     const target = frame.local(receiver);
     for (let i: uint32 = 0; i < items.count(); i += 1) {
         frame.statement(new PushItem(target, items.at(i)));
     }
-    return source;
 }
 
 export function appendRange(

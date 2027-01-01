@@ -143,13 +143,13 @@ export class UnionNames {
                 this.place(
                     program.types,
                     row.type,
-                    new PlaceName(row.site, routine, noun === null ? row.suggestion : noun),
+                    new PlaceName(row.site, routine, noun === null ? row.names.stem : noun),
                 );
             }
             for (let j: uint32 = 0; j < body.expressionCount(); j += 1) {
                 const row = body.expression(body.expressionRef(j));
                 if (program.types.memberCount(row.type) > 3) {
-                    this.place(program.types, row.type, new PlaceName(row.site, routine, row.suggestion));
+                    this.place(program.types, row.type, new PlaceName(row.site, routine, row.names.stem));
                 }
             }
             if (program.types.memberCount(body.signature.result.type) > 3) {

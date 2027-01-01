@@ -330,7 +330,7 @@ function writeScalar(reading: Reading, frame: mut<Frame>, id: ExpressionRef, nod
 
 // An operand that the operation only reads. It gets no copy of its own.
 function inspected(reading: Reading, frame: mut<Frame>, use: Use): ExpressionId {
-    if (use.save === null && is<CopyValue>(use.access) && use.place !== null) {
+    if (use.save === null && is<CopyValue>(use.access) && reading.body.place(use) !== null) {
         const value = writeExpression(reading, frame, use.expression, use);
         if (value === null) {
             throw new Error("Missing operand");

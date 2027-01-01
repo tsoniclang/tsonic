@@ -123,7 +123,7 @@ export class LoanFlow {
     crossings(): Uint32Vector {
         let result = zeros(this.edgeCount());
         for (let position: uint32 = 0; position < this.edgeCount(); position += 1) {
-            if (this.edge(position).crosses) {
+            if (this.edge(position).crosses()) {
                 result.replace(position, 1);
             }
         }

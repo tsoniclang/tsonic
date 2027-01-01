@@ -327,7 +327,7 @@ export async function earlierOperand(api) {
                     : value.left;
         assert.equal(api.variantAccess(first.access), "CopyValue", name);
         assert.ok(first.save, name);
-        assert.notDeepEqual(first.save, first.place.root.value, name);
+        assert.notDeepEqual(first.save, api.textExpression(body, first.expression).place.root.value, name);
         assert.notDeepEqual(first.observe, first.handoff, name);
         checked.add(place + "-" + operation);
     }
@@ -416,7 +416,7 @@ export function immediateReads(api) {
                 assert.ok(later.save);
             }
         } else {
-            assert.equal(use.place, null, name);
+            assert.equal(api.textExpression(body, use.expression).place, null, name);
             assert.equal(use.convert, null, name);
             assert.equal(use.separated, null, name);
             assert.equal(use.save, null, name);

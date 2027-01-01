@@ -527,7 +527,7 @@ function answer(variant: uint32): Outcomes {
 
 export function selectContext(second: uint32, wanted: uint32, single: boolean, explicit: boolean): uint32 {
     const at = new Point(new StatementRef(new BodyStamp(1), 0), 0);
-    const siteOf = new EventSite(at, new Enter(), site(0), new EventProof(true, false, false, null), 0);
+    const siteOf = new EventSite(at, new Enter(), new EventProof(true, false, false, null), 0);
     let rows = createList<Outcomes>();
     appendRow(rows, answer(0));
     appendRow(rows, answer(second));

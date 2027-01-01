@@ -98,7 +98,7 @@ export function checkBound(
     }
     frame.enter();
     const outside = binary(frame.link.tree, check.inclusive ? operatorGreater : operatorGreaterEqual, index, length);
-    frame.fault(outside, runtimeBounds, new FaultSite("Index", event.site));
+    frame.fault(outside, runtimeBounds, new FaultSite("Index", source.body.site(event.point)));
     const checkItems = frame.leave();
     const body = frame.link.tree.block(checkItems);
     protectedWork(frame, source, body, event, null);
