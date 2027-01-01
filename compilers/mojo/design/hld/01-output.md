@@ -6,7 +6,7 @@
 
 Rule 62 holds without an exception: one struct for each generic class, `struct Map[K: Movable, V: Movable]`. No argument, end, copy, constructor or loan splits a struct. Read the body to write from `groups.written`. Read every field, binding, call and result with its declared type, so a parameter is known by its declaration and never by comparing closed types.
 
-**Header.** Each parameter of the class has the bound `Movable`. Everything else that an argument can do is asked where it is used. The struct is `Copyable where conforms_to(T, Copyable)` if the class has a copy whenever its arguments have one. It is `Deinitable where conforms_to(T, Deinitable)` if only its arguments can require an end. If the class itself has an end, it is `Planned, not Deinitable`. The origins of its own loans follow the type parameters ([part 3 §2](03-loans-and-releases.md#2-the-forms-of-a-loan)). An argument brings its own origins along.
+**Header.** Each parameter of the class has the bound `Movable`. Everything else that an argument can do is asked where it is used. The struct is `Copyable where conforms_to(T, Copyable)` if the class has a copy whenever its arguments have one. It is `Deinitable where conforms_to(T, Deinitable)` if only its arguments can require an end. If the class itself has an end, it is `Planned, not Deinitable`. Otherwise it is `Planned` and `Deinitable where …` at the same time: a closed `Map[String, UInt32]` ends by itself, and a generic body can end any application with `end`. The origins of its own loans follow the type parameters ([part 3 §2](03-loans-and-releases.md#2-the-forms-of-a-loan)). An argument brings its own origins along.
 
 **Ends.** The runtime owns one trait and one function.
 
@@ -27,7 +27,7 @@ Rule 62 holds without an exception: one struct for each generic class, `struct M
 
 `counts.replace(key, 2)` is a total call and `files.replace[Failure](key, file^)` can fail. The caller reads which one from its selected effect. A body that fails for another reason too raises `Failure` and has no `E`. `raised[E](error)` converts a concrete error inside such a method. The case `E = Never` removes that branch at compile time.
 
-**Reading a parameter.** A read loan of a parameter type is `ReadOf[T, o]`: `StringSpan[o]` for a String, the value for a trivial register type, otherwise `Pointer[T, o]`. `lendany(place)` forms it, and `copyany` makes the copy that a program asks for. A mutable loan is `Pointer[T, m]` for every T. The form follows the declared type of the input, so closed callers of `get(key: borrow<K>)` use it as well. An optional or a union as argument is lent whole.
+**Reading a parameter.** A read loan of a parameter type is `ReadOf[T, o]`: `StringSpan[o]` for a String, the value for a trivial register type, otherwise `Pointer[T, o]`. `lendany(place)` forms it, and `copyany` makes the copy that a program asks for. A mutable loan is `Pointer[T, m]` for every T. The form follows the declared type of the input, so closed callers of `get(key: borrow<K>)` use it as well. The function names the origin of such an input as a parameter of its own with a default: `def get[o: ImmOrigin = ImmStaticOrigin](self, key: ReadOf[Self.K, o])`. Mojo infers it from a String or an object, and a number has none, so there the default counts. A caller never writes it. An optional or a union as argument is lent whole.
 
 **Work chosen by a type.** When the calls at one site of the written body go to different method bodies, write one function that chooses at compile time, and call it:
 
@@ -178,6 +178,7 @@ The [file disposition](writer.md#file-disposition) lists the transitions. This i
         contracts.ts           Static requirement projections for native methods
         changes.ts             one origin for each loan for change inside a type
         definitions.ts         native parameters of generic definitions and the two limits of Mojo
+        open.ts                the form and the owned parameters of a type in a written body
         layout.ts              Mojo storage and ABI choices using selection.facts.index, contents and outside
         loan.ts                Native pointer, view and independent scalar representation
         pending.ts              storage groups for recursive release traversal
