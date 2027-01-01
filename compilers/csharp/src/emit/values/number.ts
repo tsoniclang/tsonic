@@ -1,3 +1,4 @@
+import { expressionType } from "../types/declared.js";
 import { domainBFloat16, domainFloat16, domainInt128, domainUInt128 } from "@names/declarations/standard";
 import { signedInteger } from "@types/domains/numbers";
 import {
@@ -50,6 +51,11 @@ import type { Use } from "@program/targets/control/events";
 
 export function comparison(frame: mut<Frame>, source: Source, node: Compare<Use>, left: uint32, right: uint32): uint32 {
     const relation = node.relation;
+    const own = expressionType(source.layout.shapes, frame.scopes, source.body, node.left.expression);
+    if (own.variable) {
+        const prefix = relation.same(relationEqual) ? "" : "!";
+        return frame.add(new Syntax([`${prefix}${own.itemRelease}.Same(`, ", ", ")"], [left, right]));
+    }
     const op = relation.same(relationEqual)
         ? "=="
         : relation.same(relationNotEqual)

@@ -1,3 +1,4 @@
+import { type Routines } from "./routines.js";
 import { Id } from "@base/identity/id";
 import { PairIndex } from "@base/identity/pair-index";
 import type { InstanceKey } from "@core/storage/key";
@@ -23,15 +24,24 @@ import { Written } from "./scopes.js";
 // Which parameters of a declaration have a policy: Map<K, V, KItems, VItems>. A parameter has one if a field stores its
 // value, if a written body ends, copies or compares it, or if it goes to a declaration that has one at that position.
 export class Policies {
-    // By declaration and position.
+    // By declaration and position: the number of the parameter.
     private rows: PairIndex;
+    // By the number of the parameter and the member.
+    private asked: PairIndex;
+    // By closed type and the member.
+    private supplied: PairIndex;
+    // Every member that a body uses: zero for the equality, or the first application of a chosen function plus one.
+    members: uint32[];
 
-    constructor(program: Program, selected: Selection, source: Definitions) {
+    constructor(program: Program, selected: Selection, source: Definitions, routines: Routines) {
         this.rows = new PairIndex();
+        this.asked = new PairIndex();
+        this.supplied = new PairIndex();
+        this.members = [];
         // A parameter can reach its storage through another declaration, so repeat until nothing is new.
         let last: uint32 = 0xffff_ffff;
-        while (this.rows.count() !== last) {
-            last = this.rows.count();
+        while (this.rows.count() + this.asked.count() !== last) {
+            last = this.rows.count() + this.asked.count();
             for (let i: uint32 = 0; i < program.types.count(); i += 1) {
                 const type = new Id<TypeRow>(i);
                 if (program.types.open(type)) {
@@ -45,14 +55,63 @@ export class Policies {
             }
             for (let i: uint32 = 0; i < program.instances(); i += 1) {
                 if (selected.facts.index.body(i)) {
-                    this.body(program, selected, source, new Id<InstanceKey>(i));
+                    this.body(program, selected, source, routines, new Id<InstanceKey>(i));
                 }
             }
         }
+        this.supply(program, selected, source);
     }
 
     has(declaration: uint32, position: uint32): boolean {
         return this.rows.lookup(declaration, position) !== null;
+    }
+
+    // The members that a parameter asks of its policy.
+    bounds(declaration: uint32, position: uint32): uint32[] {
+        const row = this.rows.lookup(declaration, position);
+        let result: uint32[] = [];
+        for (const member of this.members) {
+            if (row !== null && this.asked.lookup(row, member) !== null) {
+                result.push(member);
+            }
+        }
+        return move(result);
+    }
+
+    // The members that the one policy of a closed type has beside copy and end.
+    extra(type: uint32): uint32[] {
+        let result: uint32[] = [];
+        for (const member of this.members) {
+            if (this.supplied.lookup(type, member) !== null) {
+                result.push(member);
+            }
+        }
+        return move(result);
+    }
+
+    // A closed type has every member that one of its parameters asks for.
+    private supply(this: mut<Policies>, program: Program, selected: Selection, source: Definitions): void {
+        for (let i: uint32 = 0; i < program.types.count(); i += 1) {
+            const type = new Id<TypeRow>(i);
+            for (const argument of argumentsOf(program, source, new Written(null, type, 0))) {
+                for (const member of this.bounds(argument.declaration, argument.position)) {
+                    this.supplied.insert(argument.actual.type.position, member, 1);
+                }
+            }
+        }
+        for (let i: uint32 = 0; i < program.instances(); i += 1) {
+            const id = new Id<InstanceKey>(i);
+            const declaration = program.rows.generic(id);
+            if (declaration === null || !selected.facts.index.body(i)) {
+                continue;
+            }
+            const subject = routineSubject(program, selected, id);
+            for (let j = subject.offset; j < subject.count; j += 1) {
+                for (const member of this.bounds(declaration.position, j - subject.offset)) {
+                    this.supplied.insert(subject.actual(program, j).position, member, 1);
+                }
+            }
+        }
     }
 
     private fields(this: mut<Policies>, program: Program, source: Definitions, type: TypeId): void {
@@ -81,6 +140,7 @@ export class Policies {
         program: Program,
         selected: Selection,
         source: Definitions,
+        routines: Routines,
         id: Id<InstanceKey>,
     ): void {
         const subject = routineSubject(program, selected, id);
@@ -101,6 +161,9 @@ export class Policies {
         }
         this.operations(program, source, subject, body, id);
         this.calls(program, selected, source, subject, body, id);
+        if (routines.open(id.position)) {
+            this.choices(program, source, routines, subject, body, id);
+        }
     }
 
     private expression(source: Definitions, body: SelectedBody, id: Id<InstanceKey>, ref: ExpressionRef): Written {
@@ -134,12 +197,57 @@ export class Policies {
         for (let i: uint32 = 0; i < rowCount(sites.copies); i += 1) {
             this.stores(program, source, subject, this.expression(source, body, id, rowAt(sites.copies, i)));
         }
+    }
+
+    // The comparisons and the chosen functions of a body with parameters.
+    private choices(
+        this: mut<Policies>,
+        program: Program,
+        source: Definitions,
+        routines: Routines,
+        subject: Subject,
+        body: SelectedBody,
+        id: Id<InstanceKey>,
+    ): void {
+        const sites = source.operations(id);
         for (let i: uint32 = 0; i < rowCount(sites.comparisons); i += 1) {
             const left = compared(body, rowAt(sites.comparisons, i));
-            if (left !== null) {
-                this.stores(program, source, subject, this.expression(source, body, id, left));
+            const declared = left === null ? null : source.expression(id, left);
+            if (declared !== null) {
+                this.member(program, subject, declared, 0);
             }
         }
+        for (let i: uint32 = 0; i < rowCount(sites.calls); i += 1) {
+            const ref = rowAt(sites.calls, i);
+            const target = instanceTarget(body.expression(ref).kind);
+            const key = target === null ? null : source.call(id, ref);
+            const first = target === null ? null : routines.chosen(target);
+            if (key !== null && first !== null) {
+                this.member(program, subject, program.types.argument(key.actuals, 0), first.position + 1);
+            }
+        }
+    }
+
+    private member(this: mut<Policies>, program: Program, subject: Subject | null, type: TypeId, member: uint32): void {
+        const shape = program.types.at(type).shape;
+        if (is<Variable>(shape)) {
+            const row = this.demand(program, subject, type, shape);
+            if (row !== null) {
+                this.ask(row, member);
+            }
+        } else if (program.types.open(type)) {
+            throw new Error("A policy member for a type that contains a parameter");
+        }
+    }
+
+    private ask(this: mut<Policies>, row: uint32, member: uint32): void {
+        this.asked.insert(row, member, 1);
+        for (const known of this.members) {
+            if (known === member) {
+                return;
+            }
+        }
+        this.members.push(member);
     }
 
     private calls(
@@ -172,6 +280,9 @@ export class Policies {
                 if (this.has(callee.position, at)) {
                     const actual = program.types.argument(key.actuals, at);
                     this.stores(program, source, subject, new Written(actual, program.at(closed.actuals, at), 0));
+                    for (const member of this.bounds(callee.position, at)) {
+                        this.member(program, subject, actual, member);
+                    }
                 }
             }
         }
@@ -224,6 +335,12 @@ export class Policies {
             for (const argument of use) {
                 if (this.has(argument.declaration, argument.position)) {
                     this.stores(program, source, subject, argument.actual);
+                    const open = argument.actual.declared;
+                    for (const member of this.bounds(argument.declaration, argument.position)) {
+                        if (open !== null) {
+                            this.member(program, subject, open, member);
+                        }
+                    }
                 } else {
                     this.names(program, source, subject, argument.actual);
                 }
@@ -253,17 +370,17 @@ export class Policies {
         subject: Subject | null,
         type: TypeId,
         shape: Variable,
-    ): void {
+    ): uint32 | null {
         if (shape.asked) {
-            return;
+            return null;
         }
         const owner = subject === null ? null : subject.owner;
         const position = subject === null ? null : subject.position(program, type);
+        const next = this.rows.count();
         if (subject !== null && owner !== null && position !== null && position < subject.offset) {
-            this.rows.insert(program.types.nominalOwner(owner).position, position, 1);
-        } else {
-            this.rows.insert(shape.declaration.position, shape.position, 1);
+            return this.rows.insert(program.types.nominalOwner(owner).position, position, next) ?? next;
         }
+        return this.rows.insert(shape.declaration.position, shape.position, next) ?? next;
     }
 }
 

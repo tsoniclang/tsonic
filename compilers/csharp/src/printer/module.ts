@@ -1,3 +1,4 @@
+import { choiceInterface, itemPolicy } from "./runtime/items.js";
 import { leading, trailing } from "./comments.js";
 import type { Notes } from "../tree/item.js";
 import type { Struct } from "../tree/item.js";
@@ -291,8 +292,7 @@ export function printModule(symbols: mut<Symbols>, tree: Tree, types: Struct[]):
     for (const item of types) {
         const end: borrow<Routine | null> = item.end;
         if (end !== null) {
-            symbols.active = symbols.modules.homes.get(item.id);
-            const lines = ending(symbols, end);
+            const lines = ending(symbols, end, symbols.modules.homes.get(item.id));
             symbols.ends.set(item.type.struct(), move(lines));
         }
     }
@@ -334,6 +334,12 @@ function helpers(symbols: mut<Symbols>, parts: mut<Part[]>, initial: uint32, tre
         lines.push(`        static C${item.id}() { Storage = ${operand(symbols, null, item.value)}; }`);
         lines.push("    }");
         append(parts, shared, lines);
+    }
+    for (const row of tree.choices) {
+        append(parts, shared, choiceInterface(symbols, row));
+    }
+    for (const row of tree.items) {
+        append(parts, shared, itemPolicy(symbols, row, tree.choices));
     }
     for (const row of tree.policies) {
         lines = [];

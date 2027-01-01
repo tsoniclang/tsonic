@@ -230,7 +230,8 @@ export class ShapeTable {
         this.definitions = new Definitions(program, selected, null);
         this.addressed = new Addressed(program, selected);
         this.styleNames = style;
-        const generics = new Generics(program, selected, this.definitions, style);
+        this.routines = new Routines(program, selected, this.definitions);
+        const generics = new Generics(program, selected, this.definitions, this.routines, style);
         lastingRows(program, selected, flags);
         let pending: Measure[] = [];
         let sizes = zeros(program.types.count());
@@ -267,7 +268,6 @@ export class ShapeTable {
         joinNullable(program, this.addressed, flags, sizes);
         joinForms(program, generics, flags, sizes);
         this.generics = move(generics);
-        this.routines = new Routines(program, selected, this.definitions);
         selected.facts.contents.owned().spread(platform);
         let released = zeros(program.types.count());
         for (let i: uint32 = 0; i < program.types.count(); i += 1) {

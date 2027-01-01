@@ -283,7 +283,11 @@ function namePolicies(program: Program, selected: Selection, table: mut<ShapeTab
                     : selected.facts.names.type(type);
             const stem = identifierKey(className(title(name, true)));
             let policy = distinct(stem, stemsForEnds);
-            while (used.contains("Release" + policy) || used.contains("Unwind" + policy)) {
+            while (
+                used.contains("Release" + policy) ||
+                used.contains("Unwind" + policy) ||
+                used.contains("Items" + policy)
+            ) {
                 policy = distinct(stem, stemsForEnds);
             }
             table.endNames.set(i, policy);

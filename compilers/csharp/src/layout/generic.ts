@@ -1,3 +1,6 @@
+import { identifierKey } from "../tree/item.js";
+import { Host } from "@program/targets/control/bodies";
+import { type Routines } from "./routines.js";
 import { Id } from "@base/identity/id";
 import { type Uint32Vector, zeros } from "@base/identity/uint32-vector";
 import type { ImplicitlyCopyable } from "@platform/core";
@@ -89,7 +92,7 @@ export function constraints(names: NativeParameter[]): string {
     let text = "";
     for (const row of names) {
         if (!row.policy.isEmpty()) {
-            text += ` where ${row.policy} : struct, Items<${row.name}>`;
+            text += ` where ${row.policy} : struct, Items<${row.name}>${row.bounds}`;
         }
     }
     return text;
@@ -98,12 +101,15 @@ export function constraints(names: NativeParameter[]): string {
 // Every generic declaration of the program, selected before the closed layouts.
 export class Generics {
     readonly policies: Policies;
+    // By member of a policy, in the order of `policies.members`.
+    private names: string[];
     private forms: GenericForm[];
     // By closed type: its form plus one.
     private index: Uint32Vector;
 
-    constructor(program: Program, selected: Selection, definitions: Definitions, style: boolean) {
-        this.policies = new Policies(program, selected, definitions);
+    constructor(program: Program, selected: Selection, definitions: Definitions, routines: Routines, style: boolean) {
+        this.policies = new Policies(program, selected, definitions, routines);
+        this.names = memberNames(program, selected, this.policies.members, style);
         this.forms = [];
         this.index = zeros(program.types.count());
         let keys = new Map<uint32, uint32>();
@@ -122,6 +128,26 @@ export class Generics {
                 this.index.replace(i, known);
             }
         }
+    }
+
+    // The name of a policy member: Same, or that of the chosen function.
+    member(member: uint32): string {
+        const members: borrow<uint32[]> = this.policies.members;
+        for (let i: uint32 = 0; i < members.len(); i += 1) {
+            if (members[i] === member) {
+                return this.names[i];
+            }
+        }
+        throw new Error("Missing a policy member");
+    }
+
+    // EqualItems<K>, CompilerServices.HashItems<K>
+    bounds(members: uint32[], name: string): string {
+        let text = "";
+        for (const member of members) {
+            text += member === 0 ? `, EqualItems<${name}>` : `, CompilerServices.${this.member(member)}Items<${name}>`;
+        }
+        return text;
     }
 
     form(type: TypeId): borrow<GenericForm | null, this> {
@@ -187,12 +213,13 @@ export class Generics {
             }
             const source = rowAt(formals, at).name;
             if (!typed(program, subject.actual(program, i))) {
-                names.push(new NativeParameter("", ""));
+                names.push(new NativeParameter("", "", ""));
                 continue;
             }
             const name = distinct(title(source ?? `T${at + 1}`, style), taken);
             const policy = this.policies.has(declaration.position, at) ? distinct(name + "Items", taken) : "";
-            names.push(new NativeParameter(name, policy));
+            const bounds = this.bounds(this.policies.bounds(declaration.position, at), name);
+            names.push(new NativeParameter(name, policy, bounds));
         }
         return move(names);
     }
@@ -218,11 +245,13 @@ export class Generics {
         }
         for (let i: uint32 = 0; i < sources.len(); i += 1) {
             const native = typed(program, use[i].actual.type) ? distinct(title(sources[i], style), taken) : "";
-            names.push(new NativeParameter(native, ""));
+            names.push(new NativeParameter(native, "", ""));
         }
         for (let i: uint32 = 0; i < names.len(); i += 1) {
-            if (!names[i].name.isEmpty() && this.policies.has(use[i].declaration, use[i].position)) {
-                names[i] = new NativeParameter(names[i].name, distinct(names[i].name + "Items", taken));
+            const name = names[i].name;
+            if (!name.isEmpty() && this.policies.has(use[i].declaration, use[i].position)) {
+                const bounds = this.bounds(this.policies.bounds(use[i].declaration, use[i].position), name);
+                names[i] = new NativeParameter(name, distinct(name + "Items", taken), bounds);
             }
         }
         let extras: ExtraParameter[] = [];
@@ -239,6 +268,24 @@ export class Generics {
         }
         this.forms.push(new GenericForm(type, move(names), move(extras)));
     }
+}
+
+// Two chosen functions with the same name stay two members.
+function memberNames(program: Program, selected: Selection, members: uint32[], style: boolean): string[] {
+    let taken = new Set<string>();
+    for (const name of ["Releases", "Copy", "Release", "Same"]) {
+        taken.insert(name);
+    }
+    let names: string[] = [];
+    for (const member of members) {
+        if (member === 0) {
+            names.push("Same");
+            continue;
+        }
+        const name = selected.body(member - 1, new Host()).definition.name;
+        names.push(distinct(identifierKey(title(name ?? "choose", style)), taken));
+    }
+    return move(names);
 }
 
 // C# has parameters for types only. A static value and a type function choose a second body of a method.

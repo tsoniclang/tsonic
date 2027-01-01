@@ -14,6 +14,12 @@ internal interface Items<T> : ReleaseItem<T>
     static virtual T Copy(T value) => throw new System.InvalidOperationException("Copy of a move-only element");
 }
 
+// A body with parameters compares two values of T through their policy.
+internal interface EqualItems<T>
+{
+    static abstract bool Same(T left, T right);
+}
+
 internal readonly struct PlainItems<T> : Items<T>
 {
     public static bool Releases => false;

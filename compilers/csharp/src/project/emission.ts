@@ -1,3 +1,4 @@
+import { itemPolicies } from "../emit/types/policy.js";
 import { type Applied } from "../tree/applied.js";
 import { Id } from "@base/identity/id";
 import type { TypeRow } from "@types/rows/type-rows";
@@ -156,6 +157,7 @@ export function emitProject(program: Program, options: CSharpOptions, selection:
     if (frameIssue !== null) {
         return refused(frameIssue);
     }
+    itemPolicies(program, layout, tree);
     const handles = preparePublications(exports, layout, tree);
     let support = replace(layout.requests.runtime, new Runtime());
     const written = layout.structs.len();

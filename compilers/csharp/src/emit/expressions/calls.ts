@@ -1,3 +1,4 @@
+import { chosenCall } from "../types/signature.js";
 import type { Definitions, Representatives } from "@program/targets/definitions";
 import { dispatchKey } from "../../layout/view.js";
 import { resultRole } from "@program/targets/selection/suggestions";
@@ -230,7 +231,10 @@ function writeInvocation(
             frame.type.refReturn = "";
         }
     }
-    const value = frame.add(move(code));
+    const choice = is<Id<InstanceKey>>(target)
+        ? chosenCall(source.layout.shapes, frame.scopes, source.body, id, target)
+        : null;
+    const value = choice === null ? frame.add(move(code)) : frame.add(memberCall(choice.method, values));
     const type = frame.routine.expressionTypes[value];
     let reference = "";
     if (
@@ -255,6 +259,17 @@ function writeInvocation(
     const result = protectedValue(frame, source, event, value, reference);
     const ready = finishValue(frame, source, call.invoke, result, reference);
     return frame.storedResult !== null ? ready : loaded(frame, ready);
+}
+
+// KItems.Hash(key)
+export function memberCall(method: string, values: uint32[]): Syntax {
+    let parts: string[] = [method + "("];
+    let inputs: uint32[] = [];
+    for (let i: uint32 = 0; i < values.len(); i += 1) {
+        inputs.push(values[i]);
+        parts.push(i + 1 === values.len() ? ")" : ", ");
+    }
+    return new Syntax(move(parts), move(inputs));
 }
 
 export function protectedValue(

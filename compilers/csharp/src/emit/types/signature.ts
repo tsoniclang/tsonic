@@ -1,3 +1,4 @@
+import { type ImplicitlyCopyable } from "@platform/core";
 import { Applied } from "../../tree/applied.js";
 // The parameters of a function and what a call gives for them: first those of the class, then those of the function.
 import { Id } from "@base/identity/id";
@@ -76,6 +77,39 @@ export function callArguments(
     code.applied = move(applied);
 }
 
+// A function with one body for each type, called for a parameter: KItems.Hash, and the K.
+export class ChosenCall implements ImplicitlyCopyable {
+    readonly method: string;
+    readonly type: Type;
+
+    constructor(method: string, type: Type) {
+        this.method = method;
+        this.type = type;
+    }
+}
+
+export function chosenCall(
+    shapes: Shapes,
+    scopes: Scopes,
+    body: SelectedBody,
+    id: ExpressionRef,
+    target: Id<InstanceKey>,
+): ChosenCall | null {
+    const table: borrow<ShapeTable> = shapes.table;
+    const first = table.routines.chosen(target);
+    const caller = first === null ? null : openBody(shapes, body);
+    const key = caller === null ? null : table.definitions.call(caller, id);
+    if (first === null || key === null) {
+        return null;
+    }
+    const program: borrow<Program> = shapes.program;
+    const actual = program.at(program.instance(target).application.actuals, 0);
+    const type = slotType(shapes, scopes, new Written(program.types.argument(key.actuals, 0), actual, 0));
+    return type.variable
+        ? new ChosenCall(`${type.itemRelease}.${table.generics.member(first.position + 1)}`, type)
+        : null;
+}
+
 // The type of an input or of the result, as the called function declares it: Maybe<uint> for the `V | null` of a Map.
 export function formalSlot(
     shapes: Shapes,
@@ -89,7 +123,8 @@ export function formalSlot(
     const program: borrow<Program> = shapes.program;
     const table: borrow<ShapeTable> = shapes.table;
     if (!table.routines.open(target.position)) {
-        return slotType(shapes, scopes, new Written(null, closed, 0));
+        const choice = chosenCall(shapes, scopes, body, id, target);
+        return choice === null || input === null ? slotType(shapes, scopes, new Written(null, closed, 0)) : choice.type;
     }
     const caller = openBody(shapes, body);
     const key = caller === null ? null : table.definitions.call(caller, id);

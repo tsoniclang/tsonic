@@ -79,9 +79,11 @@ function steps(symbols: mut<Symbols>, lines: mut<string[]>, row: Routine, indent
 }
 
 // The End of a generic struct.
-export function ending(symbols: mut<Symbols>, row: Routine): string[] {
+export function ending(symbols: mut<Symbols>, row: Routine, home: uint32 | null): string[] {
     let lines: string[] = [];
     symbols.enter(row);
+    symbols.active = home;
+    symbols.host = "";
     lines.push(`    internal void End${row.result.storageSuffix}()`);
     lines.push("    {");
     if (row.result.separate) {

@@ -721,6 +721,23 @@ If the witnesses have different native signatures, or one is no struct of the pr
 
 A C# signature has no failure mode. A selected failure keeps its local cleanup and handler. Where the written body has a continuation for an end that is total in one application, the same handler stands there and never runs.
 
+### What a policy adds for its type
+
+A shared body cannot write `==` between two values of a parameter, and it cannot name a function that has one body for each type. Both become static members of the policy of that parameter:
+
+    internal interface HashItems<T> { static abstract uint Hash(in T key); }
+
+    internal struct KeyIndex<K, KItems> where KItems : struct, Items<K>, EqualItems<K>, HashItems<K>
+    {
+        internal uint HashOf(in K key) => KItems.Hash(key);
+    }
+
+`EqualItems<T>` has `Same` and is part of the runtime. Each function that shared calls `chosen` has one interface of its own with one member. The name of a member is unique in the program, so two functions with the same signature stay two members. A parameter has an interface if a written body uses its member, or if it goes to a parameter that has it.
+
+A closed type at such a parameter has one policy in the whole program, `CompilerServices.ItemsUint32`. It implements every interface asked of this type, and each member calls the function that the program selected for it. Every other container of the type names the same policy, so `List<uint>` stays one type. Copy and end come from the policy that the type has without these members.
+
+A body stays closed if it compares a parameter by order, computes with it, or passes a type that contains a parameter where a member is asked.
+
 ### Receiver names and storage members
 
 Check an ordinary member name against the final declaration stem of

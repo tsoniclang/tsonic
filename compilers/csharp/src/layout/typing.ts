@@ -411,6 +411,15 @@ export function itemPolicy(shapes: Shapes, item: Type): string {
     if (item.variable && item.itemRelease.isEmpty()) {
         throw new Error("A parameter without a policy in a container");
     }
+    const closed = item.closed;
+    if (!item.variable && closed !== null && shapes.table.generics.policies.extra(closed).len() !== 0) {
+        return `CompilerServices.Items${shapes.table.endNames[closed]}`;
+    }
+    return storagePolicy(shapes, item);
+}
+
+// The policy that copies and ends the values of a type.
+export function storagePolicy(shapes: Shapes, item: Type): string {
     if (!item.itemRelease.isEmpty()) {
         return item.itemRelease;
     }

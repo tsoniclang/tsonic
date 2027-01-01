@@ -51,8 +51,6 @@ export class Layout {
     containers: Set<uint32>;
     policies: Set<uint32>;
     structs: TypeId[];
-    // The selected unions with null that have the struct of the union without null.
-    nullable: Set<uint32>;
     widths: Set<uint32>;
     rawAddress: boolean;
 
@@ -88,7 +86,6 @@ export class Layout {
         this.containers = new Set<uint32>();
         this.policies = new Set<uint32>();
         this.structs = [];
-        this.nullable = new Set<uint32>();
         this.widths = new Set<uint32>();
         this.rawAddress = false;
     }
@@ -190,9 +187,6 @@ export class Layout {
             return null;
         }
         const own = program.types.withoutAbsence(type);
-        if (!own.same(type)) {
-            this.nullable.insert(type.position);
-        }
         if (this.done.contains(own.position)) {
             return aggregateType(this.shapes, own);
         }

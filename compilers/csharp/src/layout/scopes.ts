@@ -30,14 +30,16 @@ export class Written implements ImplicitlyCopyable {
     }
 }
 
-// A parameter with its native name, and the policy of its values: V and VItems.
+// A parameter with its native name, the policy of its values and what it asks of that policy: V, VItems and EqualItems<V>.
 export class NativeParameter implements ImplicitlyCopyable {
     readonly name: string;
     readonly policy: string;
+    readonly bounds: string;
 
-    constructor(name: string, policy: string) {
+    constructor(name: string, policy: string, bounds: string) {
         this.name = name;
         this.policy = policy;
+        this.bounds = bounds;
     }
 }
 

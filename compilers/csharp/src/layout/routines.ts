@@ -1,8 +1,21 @@
+import { PairIndex } from "@base/identity/pair-index";
+import { Variable, type TypeId } from "@types/rows/type-rows";
+import { kindBoolean, kindChar, kindString } from "@types/domains/domains";
+import { relationEqual, relationNotEqual } from "@types/domains/operators";
 // Which bodies the program writes. All applications of a generic function share one body with its parameters. An
 // application keeps a body of its own, with closed types, only where C# cannot write the shared one.
 import { Id } from "@base/identity/id";
 import { type Uint32Vector, zeros } from "@base/identity/uint32-vector";
-import { Call, type ExpressionKind, FunctionValue } from "@core/bodies/expressions";
+import {
+    Call,
+    type ExpressionKind,
+    FunctionValue,
+    Cast,
+    Compare,
+    Interpolate,
+    Negate,
+    Scalar,
+} from "@core/bodies/expressions";
 import type { ExpressionRef } from "@core/bodies/structure";
 import type { ClosureKey, ExternalKey, InstanceKey } from "@core/storage/key";
 import { rowAt, rowCount } from "@platform/list";
@@ -17,7 +30,7 @@ import {
 } from "@program/targets/control/bodies";
 import type { Suspension, Use } from "@program/targets/control/events";
 import type { Definitions, Representatives } from "@program/targets/definitions";
-import { instanceTarget } from "@program/targets/parameters/dependence";
+import { Dependence, instanceTarget, Needs } from "@program/targets/parameters/dependence";
 import { routineSubject } from "@program/targets/parameters/subject";
 import type { Selection } from "@program/targets/publication/select";
 import { spellable, typed } from "./generic.js";
@@ -25,45 +38,58 @@ import { Written } from "./scopes.js";
 
 export class Routines {
     readonly groups: Representatives;
+    private readonly dependence: Dependence;
     // By instance: one if its body has closed types.
     private readonly closed: Uint32Vector;
 
     constructor(program: Program, selected: Selection, definitions: Definitions) {
         const count = program.instances();
         let closed = zeros(count);
+        let ranks = zeros(count);
         for (let i: uint32 = 0; i < count; i += 1) {
             const id = new Id<InstanceKey>(i);
-            if (selected.facts.index.body(i) && !shared(program, selected, definitions, id)) {
-                closed.replace(i, 1);
+            if (selected.facts.index.body(i)) {
+                ranks.replace(i, rank(program, selected, id));
+                if (!shared(program, selected, definitions, id)) {
+                    closed.replace(i, 1);
+                }
             }
         }
-        // A caller with a parameter cannot name one of several closed bodies.
+        let groups = grouped(program, definitions, closed, ranks);
+        while (separate(program, selected, groups, closed)) {
+            groups = grouped(program, definitions, closed, ranks);
+        }
+        let needs = new Needs(count);
+        for (let i: uint32 = 0; i < count; i += 1) {
+            if (closed.at(i) !== 0) {
+                needs.close(i);
+            }
+            if (selected.facts.needsExecutor(i)) {
+                needs.hide(i);
+            }
+        }
+        const dependence = new Dependence(program, selected, definitions, move(needs));
         let moved = true;
         while (moved) {
             moved = false;
             for (let i: uint32 = 0; i < count; i += 1) {
+                const id = new Id<InstanceKey>(i);
                 if (
                     closed.at(i) === 0 &&
                     selected.facts.index.body(i) &&
-                    callsClosed(program, selected, definitions, new Id<InstanceKey>(i), closed)
+                    callsClosed(program, selected, definitions, id, closed, dependence)
                 ) {
                     closed.replace(i, 1);
                     moved = true;
                 }
             }
-        }
-        let keys = zeros(count);
-        let ranks = zeros(count);
-        for (let i: uint32 = 0; i < count; i += 1) {
-            if (closed.at(i) !== 0) {
-                keys.replace(i, i + 1);
-            }
-            if (selected.facts.index.body(i)) {
-                ranks.replace(i, rank(program, selected, new Id<InstanceKey>(i)));
+            if (!moved) {
+                groups = grouped(program, definitions, closed, ranks);
+                moved = separate(program, selected, groups, closed);
             }
         }
-        const types = program.types.count();
-        this.groups = definitions.refine(zeros(types), keys, zeros(types), ranks);
+        this.groups = move(groups);
+        this.dependence = move(dependence);
         this.closed = move(closed);
     }
 
@@ -74,6 +100,12 @@ export class Routines {
 
     open(number: uint32): boolean {
         return number < this.closed.count() && this.closed.at(number) === 0;
+    }
+
+    // The first application of a function that has one body for each type, such as hash<K>(key: K). Null for any other.
+    chosen(target: Id<InstanceKey>): Id<InstanceKey> | null {
+        const first = this.dependence.first(target);
+        return this.dependence.chosen(first) ? first : null;
     }
 
     // Whether the body is for one application only, although its function or its class has parameters.
@@ -92,6 +124,56 @@ export class Routines {
             ? this.groups.implementation(selected, this.groups.routine(new Id<InstanceKey>(number)))
             : selected.body(number, new Host());
     }
+}
+
+function grouped(
+    program: Program,
+    definitions: Definitions,
+    closed: Uint32Vector,
+    ranks: Uint32Vector,
+): Representatives {
+    let keys = zeros(closed.count());
+    for (let i: uint32 = 0; i < closed.count(); i += 1) {
+        if (closed.at(i) !== 0) {
+            keys.replace(i, i + 1);
+        }
+    }
+    const types = program.types.count();
+    return definitions.refine(zeros(types), keys, zeros(types), ranks);
+}
+
+// A caller with a parameter cannot name one of several bodies, so the applications of such a function are closed.
+function separate(program: Program, selected: Selection, groups: Representatives, closed: mut<Uint32Vector>): boolean {
+    let firsts = new PairIndex();
+    let several = new Set<uint32>();
+    for (let i: uint32 = 0; i < closed.count(); i += 1) {
+        const declaration = written(program, selected, i, closed);
+        if (declaration !== null) {
+            const group = groups.routine(new Id<InstanceKey>(i)).position;
+            const first = firsts.insert(declaration, 0, group);
+            if (first !== null && first !== group) {
+                several.insert(declaration);
+            }
+        }
+    }
+    let changed = false;
+    for (let i: uint32 = 0; i < closed.count(); i += 1) {
+        const declaration = written(program, selected, i, closed);
+        if (declaration !== null && several.contains(declaration)) {
+            closed.replace(i, 1);
+            changed = true;
+        }
+    }
+    return changed;
+}
+
+// The declaration of a body with parameters.
+function written(program: Program, selected: Selection, number: uint32, closed: Uint32Vector): uint32 | null {
+    if (!selected.facts.index.body(number) || closed.at(number) !== 0) {
+        return null;
+    }
+    const id = new Id<InstanceKey>(number);
+    return routineSubject(program, selected, id).count === 0 ? null : program.instance(id).origin.node.position;
 }
 
 // The body with the most exits and ends comes first. It has every step that one of the others needs.
@@ -135,12 +217,65 @@ function shared(program: Program, selected: Selection, source: Definitions, id: 
         if (
             !spellable(program, source, new Written(source.expression(id, ref), row.type, 0)) ||
             source.requirement(id, ref) !== null ||
+            computes(program, source, body, id, row.kind) ||
             !callable(program, source, body, id, row.kind)
         ) {
             return false;
         }
     }
     return true;
+}
+
+// A policy has one member for the equality of its type. Every other operation on a parameter needs the closed type.
+function computes(
+    program: Program,
+    source: Definitions,
+    body: SelectedBody,
+    id: Id<InstanceKey>,
+    kind: ExpressionKind<Use, Invocation, Suspension>,
+): boolean {
+    if (is<Compare<Use>>(kind)) {
+        const left = bare(program, source, id, kind.left.expression);
+        const right = bare(program, source, id, kind.right.expression);
+        if (!left && !right) {
+            return false;
+        }
+        const equality = kind.relation.same(relationEqual) || kind.relation.same(relationNotEqual);
+        return !left || !right || !equality || !plainEquality(program, body.expression(kind.left.expression).type);
+    }
+    if (is<Scalar<Use>>(kind)) {
+        const right: borrow<Use | null> = kind.right;
+        return (
+            bare(program, source, id, kind.left.expression) ||
+            (right !== null && bare(program, source, id, right.expression))
+        );
+    }
+    if (is<Negate<Use>>(kind)) {
+        return bare(program, source, id, kind.value.expression);
+    }
+    if (is<Cast<Use>>(kind)) {
+        return kind.numeric !== null && bare(program, source, id, kind.value.expression);
+    }
+    if (is<Interpolate<Use>>(kind)) {
+        for (let i: uint32 = 0; i < rowCount(kind.parts); i += 1) {
+            if (bare(program, source, id, rowAt(kind.parts, i).expression)) {
+                return true;
+            }
+        }
+    }
+    return false;
+}
+
+// A value whose type is a parameter itself.
+function bare(program: Program, source: Definitions, id: Id<InstanceKey>, ref: ExpressionRef): boolean {
+    const declared = source.expression(id, ref);
+    return declared !== null && is<Variable>(program.types.at(declared).shape);
+}
+
+// Numbers, characters, texts and truth values are equal by `==`.
+function plainEquality(program: Program, type: TypeId): boolean {
+    const kind = program.types.kind(type);
+    return kind.numeric() || kind.same(kindBoolean) || kind.same(kindChar) || kind.same(kindString);
 }
 
 // A native function, a function value and an interface have one closed bridge for each signature. A nested function is
@@ -189,8 +324,10 @@ function callsClosed(
     source: Definitions,
     id: Id<InstanceKey>,
     closed: Uint32Vector,
+    dependence: Dependence,
 ): boolean {
-    if (routineSubject(program, selected, id).count === 0) {
+    const subject = routineSubject(program, selected, id);
+    if (subject.count === 0) {
         return false;
     }
     const body = selected.body(id.position, new Host());
@@ -204,6 +341,12 @@ function callsClosed(
         const key = source.call(id, ref);
         if (key === null) {
             return true;
+        }
+        if (
+            dependence.chosen(dependence.first(target)) &&
+            subject.position(program, program.types.argument(key.actuals, 0)) !== null
+        ) {
+            continue;
         }
         const owner = key.owner;
         if (owner !== null && program.types.open(owner)) {
