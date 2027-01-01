@@ -1,4 +1,4 @@
-import { argumentsOf } from "./types.js";
+import { pathArguments } from "./types.js";
 import { conditional, logical, optionalPredicate, mapped } from "./condition.js";
 import {
     Absurd,
@@ -164,7 +164,7 @@ export function printExpression(out: mut<Writer>, tree: Tree, id: Id<Expression>
     } else if (is<Indirect>(row)) {
         indirect(out, tree, row, propagate);
     } else if (is<Remap | UnionView>(row)) {
-        mapped(out, tree, row, printExpression);
+        mapped(out, tree, row, printExpression, postfix);
     } else if (is<Extract>(row) || is<Matches>(row)) {
         new ArmPrinter(expression).selection(out, tree, id, row);
     } else if (is<Optional | Payload>(row)) {
@@ -439,6 +439,7 @@ function object(out: mut<Writer>, tree: Tree, id: Id<Expression>, row: Field | O
         return;
     }
     out.path(row.name);
+    pathArguments(out, tree, row.actuals);
     if (row.fields.count === 0 && row.marker === null) {
         return out.text(row.identity ? " { _identity: 0 }" : "");
     }
@@ -615,16 +616,11 @@ function invocation(out: mut<Writer>, tree: Tree, row: Builtin | Invoke | Foreig
                 routinePath(out, row.item);
             } else {
                 out.path(concat("crate::", row.item.scope()));
-                out.text("::");
-                argumentsOf(out, tree, argumentsToOwner, "");
+                pathArguments(out, tree, argumentsToOwner);
                 out.text(concat("::", row.item.name));
             }
         }
-        const actuals = row.actuals;
-        if (actuals !== null) {
-            out.text("::");
-            argumentsOf(out, tree, actuals, "");
-        }
+        pathArguments(out, tree, row.actuals);
     }
     out.text("(");
     const inputs = is<Foreign>(row) ? row.inputs : is<Builtin>(row) ? row.inputs : row.inputs;

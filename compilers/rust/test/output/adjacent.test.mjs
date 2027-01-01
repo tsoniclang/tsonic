@@ -76,3 +76,19 @@ test("the loan of a stored union is one method of its enum", () => {
     assert.equal(text.split("pub fn view(&self) -> LeftOrRightLoan<'_>").length, 2);
     assert.match(part(text, "sum("), /\.view\(\)/);
 });
+
+test("a view method borrows the field reached through an optional owner", () => {
+    const { project, diagnostic } = emit(
+        source +
+            `
+export function projected(present: boolean, left: boolean): int32 {
+    const owner: Holder | null = present ? new Holder(left ? new Left(6) : new Right("x")) : null;
+    return owner === null ? -1 : sides(owner.item);
+}`,
+    );
+    assert.equal(diagnostic, null);
+    checkClient(
+        project,
+        "assert_eq!(library::projected(false,true),-1);assert_eq!(library::projected(true,true),6);assert_eq!(library::projected(true,false),7);",
+    );
+});

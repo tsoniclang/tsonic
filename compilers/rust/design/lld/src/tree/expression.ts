@@ -231,7 +231,14 @@ export class ObjectValue implements ImplicitlyCopyable {
     readonly fields: Run<Initializer>;
     readonly identity: boolean;
     readonly marker: string | null;
-    constructor(name: string, fields: Run<Initializer>, identity: boolean, marker: string | null) {
+    readonly actuals: Run<Type> | null;
+    constructor(
+        name: string,
+        fields: Run<Initializer>,
+        identity: boolean,
+        marker: string | null,
+        actuals: Run<Type> | null,
+    ) {
         design();
     }
 }

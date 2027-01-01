@@ -722,7 +722,7 @@ function writeFunctionValue(
     }
     const name = environmentName(target);
     const parts = frame.tree.initializers.run(fields);
-    const object = frame.expression(new ObjectValue(concat("crate::tsonic_types::", name), parts, false, null));
+    const object = frame.expression(new ObjectValue(concat("crate::tsonic_types::", name), parts, false, null, null));
     if (frame.directRecord(id)) {
         return object;
     }

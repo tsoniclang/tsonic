@@ -29,9 +29,9 @@ function supplier(dir) {
 
 function invalidImports(dir, compiler) {
     const probes = [
-        'import { getrusage } from "libc"; class rusage { field: int32; constructor() { this.field = 0; } } ' +
+        'import { unsafe } from "lang:unsafe"; import { getrusage } from "libc"; class rusage { field: int32; constructor() { this.field = 0; } } ' +
             "export function main(): void { let row = new rusage(); unsafe(() => getrusage(0, row)); }",
-        'import { getuid } from "libc"; export function main(): int32 { return unsafe(() => getuid()); }',
+        'import { unsafe } from "lang:unsafe"; import { getuid } from "libc"; export function main(): void { const uid: int32 = unsafe(() => getuid()); }',
         'import { getuid } from "libc"; export function main(): void { getuid(); }',
     ];
     for (const source of probes) {
@@ -41,7 +41,7 @@ function invalidImports(dir, compiler) {
             error => {
                 const message = String(error.stdout) + String(error.stderr);
                 assert.match(message, /src\/main\.ts:1:\d+ [A-Z]+\d+/);
-                assert.doesNotMatch(message, /Missing native file|Cargo\.toml|LINK07|INTERNAL/);
+                assert.doesNotMatch(message, /Missing native file|Cargo\.toml|LINK07|BIND04|ENTRY02|INTERNAL/);
                 return true;
             },
         );
@@ -278,7 +278,7 @@ export function main(): void { launch(7); }
 function application(dir, compiler) {
     writeFileSync(
         join(dir, "src/main.ts"),
-        `import { idle as elapsed } from "platform:loop";
+        `import { idle as elapsed } from "common:executor/broker";
 export async function main(): Task<void> { elapsed(); }
 `,
     );
@@ -293,10 +293,17 @@ export async function main(): Task<void> { elapsed(); }
     );
     run(dir, process.execPath, compiler, "build");
     const emitted = readFileSync(join(dir, "out/rust/main.rs"), "utf8");
-    assert.match(emitted, /#\[forbid\(unsafe_code\)\]\s+mod tsonic_driver \{/);
-    assert.match(emitted, /impl Wake for Right/);
-    assert.match(emitted, /close_frame\(Pin::as_mut\(&mut future\), release\)/);
-    assert.match(emitted, /tsonic_driver::application\(/);
+    const driver = readFileSync(join(dir, "out/rust/driver/__.rs"), "utf8");
+    const input = readFileSync(join(dir, "out/rust/project/main.rs"), "utf8");
+    assert.match(emitted, /plain\(\|\| \{ driver::__::start\(\) \}\)/);
+    assert.match(driver, /#!\[forbid\(unsafe_code\)\]/);
+    assert.match(driver, /common::executor::driver::launch as drive/);
+    assert.match(driver, /drive\(\s*\w+::Plain\(\|\w+\| started\(main\(/);
+    assert.match(input, /common::executor::broker::idle as elapsed/);
+    assert.match(input, /elapsed\(&executor\)/);
+    const runtime = readFileSync(join(dir, "node_modules/@tsonic/rust/runtime/async/task.rs"), "utf8");
+    assert.match(runtime, /close_frame\(self\.frame\.as_mut\(\), &self\.release\)/);
+    assert.match(runtime, /waiter\.wake\(\)/);
     assert.doesNotMatch(emitted, /tsonic_runtime::start::run|wait::idle_time/);
 }
 
@@ -308,7 +315,7 @@ function dedicated(): void {
     const value: int32 = 41;
     const thread = spawn<int32>(() => value + 1);
     if (move(thread).join() !== 42) throw new Error("wrong result");
-    const completed = spawn<void>(() => {});
+    const completed = spawn(() => {});
     move(completed).join();
     { const detached = spawn<uint32>(() => job(5)); }
     const failed = spawn<uint32>(() => job(0));
@@ -388,20 +395,16 @@ export function main(): void { background(observe()); }
 }
 
 function workerCall(dir, root) {
-    const receive = root.match(/fn receive<[^]*?Ok\(Poll::Pending\)/)?.[0];
-    assert.ok(receive);
-    const current = receive.match(/let ticket = (crate::\w+::\w+)\(\)\??;/);
-    const worker = receive.match(
-        /cell\.wake = Some\(cx\.waker\(\)\.clone\(\)\);\s*\}\s*(crate::(\w+)::(\w+))\(\)(\??);\s*Ok\(Poll::Pending\)/,
+    const jobs = readFileSync(join(dir, "out/rust/tsonic/common/threads/jobs.rs"), "utf8");
+    assert.match(jobs, /pub async fn pooled\([^]*?receive!\(\w+\.wait\(\)/);
+    assert.match(
+        root,
+        /platform_rust::threads::submit\(move \|\| \{ let job = worker\.lock\(\)\.unwrap\(\)\.take\(\)\.unwrap\(\); job\.call\(\)/,
     );
-    assert.ok(current && worker && current.index < worker.index);
-    assert.notEqual(current[1], worker[1]);
-    const paths = [...root.matchAll(/#\[path = "([^"]+)"\] mod (\w+);/g)];
-    const path = paths.find(entry => entry[2] === worker[2]);
-    assert.ok(path);
-    const body = readFileSync(join(dir, "out/rust", path[1]), "utf8");
-    const result = worker[4] ? "Result<(), tsonic_runtime::Failure>" : "()";
-    assert.ok(body.includes(`fn ${worker[3]}() -> ${result} {`));
+    const frame = readFileSync(join(dir, "out/rust/tsonic/common/tasks/frame.rs"), "utf8");
+    assert.match(root, /common::tasks::frame::frame\([^\n]+poll\.call\(\)[^\n]+end\.call\(\)/);
+    assert.match(root, /Rights::new\(rights\.stop, rights\.wake,/);
+    assert.match(frame, /poll\.call\(executor\)/);
 }
 
 function suspension(dir, compiler) {
@@ -409,21 +412,33 @@ function suspension(dir, compiler) {
     run(dir, process.execPath, compiler, "build");
     const root = readFileSync(join(dir, "out/rust/main.rs"), "utf8");
     const types = readFileSync(join(dir, "out/rust/tsonic_types.rs"), "utf8");
-    assert.match(types, /fn end\(self: Box<Self>\)[^\n]+self\.0\.try_release\(\)/);
-    assert.match(types, /Self::Bound\(f\) = self \{ return f\.end\(\)/);
-    const firstPoll = root.indexOf("Pin::as_mut(&mut future).poll(&mut Context::from_waker(Waker::noop()))");
-    assert.ok(firstPoll >= 0 && firstPoll < root.indexOf("let ticket = enter(future,"));
-    assert.match(root, /reply\.publish\(answer\)\?;\s*return Ok\(Task \{ reply, ticket: None \}\)/);
-    assert.match(root, /tsonic_runtime::wait::submit\(Box::new/);
+    assert.match(
+        types,
+        /impl TryRelease for Function_\d+ [^]*?Self::Captures\d+\(environment\) => TryRelease::try_release\(environment\)/,
+    );
+    const runtime = readFileSync(join(dir, "node_modules/@tsonic/rust/runtime/async/task.rs"), "utf8");
+    assert.match(
+        runtime,
+        /slot\.pending\.replace\(Some\(Box::pin\(future\)\)\);\s*slot\.step\(&mut Context::from_waker\(Waker::noop\(\)\)\)\?;\s*Ok\(Task \{ state: Some\(Installed::new\(slot\)\)/,
+    );
+    assert.match(
+        runtime,
+        /self\.result\.replace\(Some\(match error \{ Some\(e\) => Failed\(e\), None => Delivered\(\(\)\)/,
+    );
     workerCall(dir, root);
-    assert.match(root, /fn suspend\(register: [^\n]+referenced: Option</);
-    assert.match(root, /let ticket = crate::\w+::current\(\)/);
-    assert.match(root, /let id = crate::\w+::subscribe\(register, detach, referenced, deliver\)/);
-    assert.match(root, /fn cancel\(ticket: u64\)[^\n]+crate::\w+::cancel\(ticket\)/);
-    assert.match(root, /target\.publish\(match error/);
-    assert.match(root, /tsonic_driver::suspend\([^,]+, [^,]+, None\)\?/);
-    assert.match(root, /tsonic_driver::suspend\([^,]+, [^,]+, Some\(/);
-    assert.match(root, /tsonic_driver::background\(/);
+    const install = readFileSync(join(dir, "out/rust/tsonic/common/tasks/install.rs"), "utf8");
+    assert.match(root, /fn suspend\(register: [^\n]+question: Option</);
+    assert.match(
+        root,
+        /task::subscription\(move \|deliver\| [^\n]+install\(register, detach, question, [^\n]+deliver\.call\(error\)/,
+    );
+    assert.match(root, /Ok\(cancellation\(action, executor\)\)/);
+    assert.match(install, /let ticket = subscribe\(\w+, \w+, referenced, deliver, executor\)\?/);
+    assert.match(install, /field0: ticket/);
+    assert.match(install, /cancel\(environment\.field0, executor\)/);
+    assert.match(root, /Ok\(suspend\([^,]+, [^,]+, None, executor\)\?/);
+    assert.match(root, /Ok\(suspend\([^,]+, [^,]+, Some\(\w+\), executor\)\?/);
+    assert.match(root, /Ok\(background\(argument, executor\)\?/);
     assert.doesNotMatch(root, /tsonic_runtime::task::begin/);
     run(dir, "cargo", "run", "--offline", "--locked", "--quiet");
     run(dir, "cargo", "run", "--offline", "--locked", "--release", "--quiet");

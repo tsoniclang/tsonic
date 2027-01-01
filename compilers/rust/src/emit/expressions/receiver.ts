@@ -54,13 +54,10 @@ export function completeReceiver(frame: mut<Frame>, page: Source, receiver: Bind
     const values = frame.tree.initializers.run(initializers);
     const path = page.layout.structs.path(type);
     frame.tree.usage.name(path);
+    const marker = page.layout.families.marker(page.program, page.layout.fields, type);
+    const actuals = marker === null ? null : frame.type(page, receiver).actuals;
     return frame.expression(
-        new ObjectValue(
-            path,
-            values,
-            needsStride(page.program, page.layout.boxes, type),
-            page.layout.families.marker(page.program, page.layout.fields, type),
-        ),
+        new ObjectValue(path, values, needsStride(page.program, page.layout.boxes, type), marker, actuals),
     );
 }
 
@@ -308,7 +305,9 @@ function directRecord(frame: mut<Frame>, page: Source, receiver: BindingRef, blo
         items.append(frame.tree.initializers.add(init));
     }
     const values = frame.tree.initializers.run(items);
-    const object = frame.expression(new ObjectValue(record.name, values, record.identity, record.marker));
+    const object = frame.expression(
+        new ObjectValue(record.name, values, record.identity, record.marker, record.actuals),
+    );
     let rows = new IdList<Statement>();
     rows.append(frame.tree.addStatement(new Return(object, tail.success, false), 0));
     return frame.tree.block(rows);

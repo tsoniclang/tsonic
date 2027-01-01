@@ -157,6 +157,7 @@ function structure(tree: mut<Tree>, forms: Forms, type: TypeId, fields: IdList<I
             parts,
             needsStride(forms.program, forms.layout.boxes, type),
             forms.layout.families.marker(forms.program, forms.layout.fields, type),
+            null,
         ),
     );
 }

@@ -370,12 +370,18 @@ export class ArmPrinter {
         }
         const write = loan ?? changing(tree, id);
         const whole = tree.expressionAt(first);
-        if (first.same(id) && is<Payload>(whole) && !whole.boxed && is<Variable>(tree.expressionAt(whole.owner))) {
+        if (
+            !write &&
+            first.same(id) &&
+            is<Payload>(whole) &&
+            !whole.boxed &&
+            is<Variable>(tree.expressionAt(whole.owner))
+        ) {
             if (loan === null) {
                 out.text("*");
             }
             this.expression(out, tree, whole.owner);
-            out.text(write ? ".as_mut().unwrap()" : ".as_ref().unwrap()");
+            out.text(".as_ref().unwrap()");
             return true;
         }
         out.text(loan === null ? "*(match " : "match ");

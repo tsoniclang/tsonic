@@ -38,6 +38,11 @@ export function printType(out: mut<Writer>, tree: Tree, type: Type): void {
     design();
 }
 
+/** [lld] Print explicit type arguments on a record, routine or owner path. Omit the separator and the group together when arguments can be inferred. */
+export function pathArguments(out: mut<Writer>, tree: Tree, args: Run<Type> | null): void {
+    design();
+}
+
 /** [lld] The list of lifetimes after the name of a function, empty where its result holds no loan. Used by module, struct and here. */
 /** [lld] Print one ordered group of type arguments, including the enclosing angles. */
 export function argumentsOf(out: mut<Writer>, tree: Tree, args: Run<Type>, initial: string): void {

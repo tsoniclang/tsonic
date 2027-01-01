@@ -1,5 +1,6 @@
 /** [lld]
  * Move a rebound input into a typed Hold with local lifetimes before its first use. A manual slot already gives this separation.
+ * Convert a borrowed union view to its selected owned input home with the ordinary arm conversion before the task cut.
  * Owns: One visit to the closed body in its selected execution domain.
  * Retain all checks of each selected application. Insert only the representative as a Rust definition.
  * After checking all events, give a constructor its direct record body when completion and return coincide.

@@ -15,7 +15,10 @@ export function selectedBody(selection: Selection, number: uint32, domain: Domai
 
 function borrowedInput(program: Program, layout: Layout, body: SelectedBody, id: BindingRef): boolean {
     const input = body.binding(id);
-    return !input.mode.owned() && (layout.pointer(input.type, input.mode) || layout.lifetime(input.type));
+    return (
+        !input.mode.owned() &&
+        (layout.pointer(input.type, input.mode) || layout.viewAddress(input.type) || layout.lifetime(input.type))
+    );
 }
 
 export function callerLoan(program: Program, layout: Layout, body: SelectedBody): boolean {

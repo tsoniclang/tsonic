@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { heap, runClient } from "../support/build.mjs";
-import { checkClient, emit } from "./source.mjs";
+import { checkClient, emit, emitText } from "./source.mjs";
 
 test("a Rust caller can distinguish direct tasks, returned task owners and plain results", () => {
     const { project, diagnostic } = emit(`
@@ -304,5 +304,32 @@ export async function run(): Task<int32> {
         `use tsonic_runtime::task::Delivery::Delivered;
         let task = library::run(&library::case_driver::Executor)?;
         assert!(matches!(task.wait().await, Delivered(36)));`,
+    );
+});
+
+test("a started task owns an optional text payload across a wait and lends it once to its child", () => {
+    const { project, diagnostic } = emitText(`
+async function step(): Task<uint32> { return 1; }
+async function count(text: string | null): Task<uint32> {
+    if (text === null) return 0;
+    return text.byteCount();
+}
+async function delayed(text: string | null): Task<uint32> {
+    const n = await step();
+    return n + await count(text);
+}
+function start(text: string | null): Task<uint32> { return delayed(text); }
+export async function run(): Task<uint32> {
+    const present = start("abc");
+    const absent = start(null);
+    const n = await move(present);
+    return n + await move(absent);
+}`);
+    assert.equal(diagnostic, null);
+    checkClient(
+        project,
+        `use tsonic_runtime::task::Delivery::Delivered;
+        let task = library::run(&library::case_driver::Executor)?;
+        assert!(matches!(task.wait().await, Delivered(5)));`,
     );
 });

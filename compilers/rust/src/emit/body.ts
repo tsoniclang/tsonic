@@ -1,5 +1,8 @@
 import { Temporary } from "../tree/binding.js";
-import { primaryWord } from "./frame/bindings.js";
+import { kindUnion } from "@types/domains/domains";
+import { ArmSource } from "./values/arm.js";
+import { convertUnion } from "./values/union.js";
+import { localMode, primaryWord } from "./frame/bindings.js";
 import { environmentRole } from "@program/targets/selection/suggestions";
 import { Id } from "@base/identity/id";
 import type { InstanceKey } from "@core/storage/key";
@@ -26,6 +29,54 @@ import { cloneValue } from "./types/generic.js";
 import { Effects, Convention, Routine } from "../tree/routine.js";
 import { Hold, Storage } from "../tree/statement.js";
 import { Parameter } from "../tree/type.js";
+
+// The signature separates borrowed inputs from local values before the body can suspend.
+function initializeHomes(frame: mut<Frame>, page: Source): void {
+    const signature: borrow<Signature> = page.body.signature;
+    for (let i: uint32 = 0; i < rowCount(signature.homes); i += 1) {
+        const home = rowAt(signature.homes, i);
+        const owner = frame.name(home.home);
+        let value = frame.local(home.input);
+        const destination = page.body.binding(home.home);
+        const input = page.body.binding(home.input);
+        if (
+            input.name !== null &&
+            destination.name !== null &&
+            input.name === destination.name &&
+            input.type.same(destination.type) &&
+            page.program.types.kind(destination.type).numeric() &&
+            !destination.mutable &&
+            !input.mutable &&
+            !destination.mode.mutable() &&
+            !destination.storage.addressRequired &&
+            !destination.storage.captured &&
+            !destination.storage.sharedCell &&
+            !destination.storage.requiresBacking &&
+            !frame.tree.isReference(value) &&
+            !frame.tree.bindings.at(owner).manual
+        ) {
+            frame.tree.redirect(owner, value);
+            continue;
+        }
+        if (
+            localMode(page.layout, destination).owned() &&
+            input.mode.read() &&
+            page.program.types.kind(input.type).same(kindUnion) &&
+            page.layout.viewAddress(input.type) &&
+            !frame.wholeBinding(page, home.input)
+        ) {
+            // A view borrows its payload, not the enclosing enum.
+            const source = new ArmSource(input.type, value, true, false);
+            value = convertUnion(frame, page, source, destination.type, false);
+        } else if (destination.mode.owned() && frame.tree.isReference(value)) {
+            value = frame.tree.dereference(value);
+            if (!page.layout.bitwise(destination.type)) {
+                value = frame.expression(cloneValue(page, destination.type, value));
+            }
+        }
+        frame.statement(new Hold(owner, value));
+    }
+}
 
 export function writeBody(link: mut<Link>, number: uint32, domain: Domain): Routine | Refusal {
     const body = selectedBody(link.layout.selection, number, domain);
@@ -91,39 +142,7 @@ export function writeBody(link: mut<Link>, number: uint32, domain: Domain): Rout
             enterRegion(frame, region);
         }
     }
-    for (let i: uint32 = 0; i < rowCount(signature.homes); i += 1) {
-        const home = rowAt(signature.homes, i);
-        const owner = frame.name(home.home);
-        let value = frame.local(home.input);
-        const destination = page.body.binding(home.home);
-        const input = page.body.binding(home.input);
-        if (
-            input.name !== null &&
-            destination.name !== null &&
-            input.name === destination.name &&
-            input.type.same(destination.type) &&
-            page.program.types.kind(destination.type).numeric() &&
-            !destination.mutable &&
-            !input.mutable &&
-            !destination.mode.mutable() &&
-            !destination.storage.addressRequired &&
-            !destination.storage.captured &&
-            !destination.storage.sharedCell &&
-            !destination.storage.requiresBacking &&
-            !frame.tree.isReference(value) &&
-            !frame.tree.bindings.at(owner).manual
-        ) {
-            frame.tree.redirect(owner, value);
-            continue;
-        }
-        if (destination.mode.owned() && frame.tree.isReference(value)) {
-            value = frame.tree.dereference(value);
-            if (!page.layout.bitwise(destination.type)) {
-                value = frame.expression(cloneValue(page, destination.type, value));
-            }
-        }
-        frame.statement(new Hold(owner, value));
-    }
+    initializeHomes(frame, page);
     if (is<ConstructorBody>(form)) {
         declareReceiver(frame, page, form.receiver);
     }

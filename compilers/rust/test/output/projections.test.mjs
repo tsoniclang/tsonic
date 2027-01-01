@@ -88,8 +88,8 @@ test("only the active right operand can see a short-circuit payload", () => {
             return !accept(other) && allow(null) && accept(good) && allow(good);
         }
     `);
-    assert.match(body, /::Good\((\w+)\) => positive\(\1\.n\)/);
-    assert.match(body, /Some\((\w+)\) => positive\(\1\.n\)/);
+    assert.match(body, /matches!\(x, \w+::Good\((\w+)\) if positive\(\1\.n\)\?\)/);
+    assert.match(body, /!matches!\(x, Some\((\w+)\) if !\(positive\(\1\.n\)\?\)\)/);
     assert.doesNotMatch(body, /unreachable!|\.unwrap\(/);
     checkClient(project, "assert!(library::run(1)?);assert!(!library::run(0)?);assert!(library::run(-1).is_err());");
 });
@@ -361,7 +361,8 @@ export function run(left:boolean,right:boolean):int32 {
     assert.equal(body.match(/let \w+ = match x \{/g)?.length, 2);
     assert.equal(body.match(/\bmatch x\b/g)?.length, 2);
     assert.equal(body.match(/::[AB]\((\w+)\) => \1,/g)?.length, 2);
-    assert.doesNotMatch(body, /unreachable!\(\)|matches!\(/);
+    assert.doesNotMatch(body, /unreachable!\(\)|matches!\(x,/);
+    assert.equal(body.match(/matches!\(y, \w+::[AB]\(\w+\) if /g)?.length, 2);
     checkClient(
         project,
         "assert_eq!(library::run(true,true),10);assert_eq!(library::run(false,false),14);assert_eq!(library::run(false,true),0);assert_eq!(library::run(true,false),0);",
@@ -578,7 +579,7 @@ test("a borrowed optional predicate reads its field only on presence and keeps o
         }
     `);
     assert.match(body, /always \|\| x\.as_ref\(\)\.is_some_and\(\|(\w+)\| \1\.once\)/);
-    assert.match(body, /None => true/);
+    assert.match(body, /!matches!\(x, Some\((\w+)\) if !\(\1\.once\)\)/);
     checkClient(project, "assert!(library::run());");
 });
 

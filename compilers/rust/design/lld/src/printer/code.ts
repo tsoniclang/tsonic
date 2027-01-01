@@ -17,7 +17,7 @@
  * Mark the arguments of calls, vector elements and remap arms as nested groups. Delimiters and the comma of a singleton tuple stay with the enclosing expression.
  * Use field separators as optional breaks in a record literal. Keep the identity byte first.
  * A native error marked for conversion uses ? on propagation or map_err before any local failure action.
- * Write qualified owner arguments before the method name. Supply the marker after the source initializers.
+ * Write qualified owner arguments before the method name. Print the selected arguments on a marked record path and the marker after the source initializers.
  * Use method syntax for concrete clone receivers selected by the emitter. Allow integer literals to take their type from fixed runtime parameters.
  * Excludes: Choosing ownership, control flow or evaluation order.
  */

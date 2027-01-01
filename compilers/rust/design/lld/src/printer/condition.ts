@@ -1,4 +1,4 @@
-import type { Remap } from "../tree/expression.js";
+import type { Remap, UnionView } from "../tree/expression.js";
 import type { Block } from "../tree/block.js";
 import type { Branch, Hold, Statement } from "../tree/statement.js";
 /** [lld]
@@ -26,6 +26,7 @@ import type { Binary, Expression, IfValue } from "../tree/expression.js";
 import type { Tree } from "../tree/tree.js";
 import type { Writer } from "./writer.js";
 
+type Postfix = (out: mut<Writer>, tree: Tree, id: Id<Expression>) => void;
 type Print = (out: mut<Writer>, tree: Tree, id: Id<Expression>, propagate: boolean) => void;
 
 /** [lld] Fold a generated live sample into its sole, immediately adjacent branch test. Keep the sample across writes, other work, multiple readers and decorated tests. */
@@ -45,6 +46,11 @@ export function singleGroup(tree: Tree, body: Block): Block | null {
 
 /** [lld] Print else if only for a sole branch with no separate comment and no let-else, label or constant block. */
 export function alternative(tree: Tree, body: Block): Branch | null {
+    design();
+}
+
+/** [lld] Print the original arm match or use the ordinary postfix printer for the selected view receiver, including a dereference of a projected place. Map a present option once. */
+export function mapped(out: mut<Writer>, tree: Tree, row: Remap | UnionView, render: Print, postfix: Postfix): void {
     design();
 }
 

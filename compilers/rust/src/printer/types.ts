@@ -118,6 +118,13 @@ export function printType(out: mut<Writer>, tree: Tree, type: Type): void {
     renderType(out, tree, type, type.bound);
 }
 
+export function pathArguments(out: mut<Writer>, tree: Tree, args: Run<Type> | null): void {
+    if (args !== null) {
+        out.text("::");
+        argumentsOf(out, tree, args, "");
+    }
+}
+
 export function argumentsOf(out: mut<Writer>, tree: Tree, args: Run<Type>, initial: string): void {
     typeArguments(out, tree, args, false, initial);
 }

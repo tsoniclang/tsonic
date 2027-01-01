@@ -1,8 +1,6 @@
 import { concat } from "../platform/format.js";
 import { TextIndex } from "@base/text/text-index";
 import {
-    Extract,
-    Payload,
     UnionView,
     Address,
     Cloned,
@@ -36,6 +34,7 @@ import { type Expression, IfValue } from "../tree/expression.js";
 import type { Tree } from "../tree/tree.js";
 import type { Writer } from "./writer.js";
 
+type Postfix = (out: mut<Writer>, tree: Tree, id: Id<Expression>) => void;
 type Print = (out: mut<Writer>, tree: Tree, id: Id<Expression>, propagate: boolean) => void;
 
 export function patternInput(out: mut<Writer>, tree: Tree, value: Id<Expression>, reference: boolean): Id<Expression> {
@@ -417,26 +416,12 @@ export function alternative(tree: Tree, body: Block): Branch | null {
 }
 
 // The arms of one union as those of another.
-export function mapped(out: mut<Writer>, tree: Tree, row: Remap | UnionView, render: Print): void {
+export function mapped(out: mut<Writer>, tree: Tree, row: Remap | UnionView, render: Print, postfix: Postfix): void {
     if (is<Remap>(row)) {
-        remap(out, tree, row, render);
-    } else {
-        unionView(out, tree, row, render);
+        return remap(out, tree, row, render);
     }
-}
-
-// A reference and a safe place take the method directly, because Rust borrows the receiver of a call.
-function unionView(out: mut<Writer>, tree: Tree, row: UnionView, render: Print): void {
     const place = tree.expressionAt(row.arms.value);
-    const subject = is<Load>(place) && place.safe ? place.pointer : row.arms.value;
-    const grouped = is<Load | Address | Remap | Extract | Payload>(tree.expressionAt(subject));
-    if (grouped) {
-        out.text("(");
-    }
-    render(out, tree, subject, true);
-    if (grouped) {
-        out.text(")");
-    }
+    postfix(out, tree, is<Load>(place) && place.safe ? place.pointer : row.arms.value);
     if (row.optional) {
         out.text(".as_ref().map(");
         out.path(row.source);

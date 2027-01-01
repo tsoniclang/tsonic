@@ -84,8 +84,15 @@ test("a generic conversion can leave a bare payload or a tagged union", async ()
     const { project, diagnostic } = emit(row.content.source);
     assert.equal(diagnostic, null);
     const text = project.files.map(file => file.text).join("\n");
-    assert.match(text, /\n    Some\(b\.unwrap\(\)\)\n\}/);
-    assert.match(text, /Some\((?:KOrT2|T2OrK)::(K|T2)\((?:k|t2)\)\) => (?:KOrT2|T2OrK)::\1/);
+    assert.match(
+        text,
+        /fn f_k\(b: Option<K>\) -> Option<K> \{\s*if b\.is_none\(\) \{\s*return None;\s*\}\s*Some\(b\.unwrap\(\)\)\s*\}/,
+    );
+    assert.match(
+        text,
+        /fn f_t2\(b: Option<(KOrT2|T2OrK)>\) -> Option<\1> \{\s*if b\.is_none\(\) \{\s*return None;\s*\}\s*Some\(b\.unwrap\(\)\)\s*\}/,
+    );
+    checkClient(project, "assert_eq!(library::run(), 47);");
 });
 
 test("widening a read loan keeps the borrowed object address", () => {
@@ -708,5 +715,26 @@ test("borrowed literal names survive unrelated constants and avoid authored stat
         assert.equal(text.match(/static TEXT_ALIVE_2: Text =/g)?.length, 1);
         assert.equal(text.match(/identity\(&TEXT_ALIVE_2\)/g)?.length, 1);
         runClient(project, "fn main(){assert_eq!(library::run(),2);}");
+    }
+});
+
+test("type function parameters preserve different nominal heads and captured arguments", async () => {
+    const { shared } = await import("../support/adapter.mjs");
+    const { readCases } = await shared("read.mjs");
+    const cases = [
+        "generics/arguments/calls:different-nominal-heads",
+        "generics/constructors/abstraction:same-owner-first",
+    ];
+    const rows = await readCases(cases);
+    assert.equal(rows.length, cases.length);
+    for (const { name, content } of rows) {
+        const { project, diagnostic } = emit(content.source);
+        assert.equal(diagnostic, null, name);
+        if (name === cases[1]) {
+            const text = project.files.map(file => file.text).join("\n");
+            assert.match(text, /Pair::<i32, Text> \{ marker: PhantomData \}/);
+            assert.match(text, /Pair::<Text, i32> \{ marker: PhantomData \}/);
+        }
+        checkClient(project, name === cases[0] ? "assert_eq!(library::run(), 121);" : "assert_eq!(library::run(), 7);");
     }
 });

@@ -544,6 +544,7 @@ function product(
                   initializers,
                   false,
                   forms.layout.families.marker(forms.program, forms.layout.fields, side.id),
+                  null,
               ),
           );
     return tree.expressions.add(new Converted(value, local, "product", body, null));

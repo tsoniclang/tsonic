@@ -16,7 +16,7 @@ import type { mut } from "@platform/core";
 import type { ExpressionId, Frame } from "../frame/frame.js";
 import type { Source } from "../frame/source.js";
 
-/** [lld] Assemble the selected receiver only after all installs have succeeded. Pass each logical field through the physical initializer selected by the packed layout. */
+/** [lld] Assemble the selected receiver only after all installs have succeeded. Pass each logical field through the physical initializer selected by the packed layout. For a phantom marker, keep the binding type arguments even when the installs become one literal. */
 export function completeReceiver(frame: mut<Frame>, page: Source, receiver: BindingRef): ExpressionId {
     design();
 }
