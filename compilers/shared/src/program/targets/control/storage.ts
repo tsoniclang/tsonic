@@ -830,6 +830,29 @@ function laterSibling(
     );
 }
 
+function ownWidening(
+    code: Verified,
+    points: PointUses,
+    maker: OperationId,
+    site: OperationId,
+    next: OperationId,
+): boolean {
+    const tree = code.body.structure();
+    const ref = tree.link(maker).point.node;
+    if (!is<ExpressionRef>(ref)) {
+        return false;
+    }
+    const child = points.edge(ref);
+    const convert = child.convert;
+    return (
+        convert !== null &&
+        child.decision === null &&
+        sameNode(child.take.node, tree.link(site).point.node) &&
+        points.count(convert) === 1 &&
+        points.operation(convert, 0).same(next)
+    );
+}
+
 export function crossed(
     code: Verified,
     outline: Outline,
@@ -860,6 +883,9 @@ export function crossed(
         }
         // Unpin closes a verifier reservation. It emits no release or other work.
         if (is<Copy | Borrow | Unpin>(op) && !code.fails(next)) {
+            continue;
+        }
+        if (operands !== null && is<Widen>(op) && !code.fails(next) && ownWidening(code, operands, maker, site, next)) {
             continue;
         }
         if (operands === null || !laterSibling(code, operands, maker, site, next)) {

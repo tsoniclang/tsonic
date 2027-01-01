@@ -9,6 +9,7 @@
  * The working indices die when publication finishes.
  * Build the selected action plan once before choosing homes. Use the same plan when publishing departures.
  * The stamp for a written form selects its verified proof and joined return convention. Publish either the original declared types or the storage types of its representative. Both see the same additional failure edges.
+ * A sole dereference of a read input denotes its scalar value. A field reached through it is still a projection.
  */
 
 import type { OperationId } from "../../../core/operations/operation.js";
@@ -18,7 +19,9 @@ import type { Homes } from "../control/homes.js";
 import { design } from "../../../design.js";
 import type { KernelLinks } from "../selection/kernel-links.js";
 import type { StorageUses } from "../selection/storage.js";
-import type { Frame, Install } from "../../../core/bodies/release.js";
+import type { Target } from "../../../core/operations/call.js";
+import type { Fillers } from "../../../core/bodies/fillers.js";
+import type { Frame, Install, Support as ProofSupport } from "../../../core/bodies/release.js";
 import type { BindingRef, BodyStamp, ExpressionRef, Point } from "../../../core/bodies/structure.js";
 import type { PointUses } from "../../../core/bodies/uses.js";
 import type { Actions } from "../control/exits.js";
@@ -32,7 +35,7 @@ import type { TypeId } from "../../../types/rows/type-rows.js";
 import type { Program } from "../../rows/program.js";
 import type { Facts } from "../selection/facts.js";
 import type { Binding, Domain } from "../control/bodies.js";
-import type { Access, Location, MeasuredLength, Resumption } from "../control/events.js";
+import type { Access, Location, MeasuredLength, Resumption, Support } from "../control/events.js";
 
 /** [lld]
  * Establish transfer and home requirements before publishing any child access.
@@ -52,7 +55,36 @@ export class WrittenStamp implements ImplicitlyCopyable {
     }
 }
 
+/** [lld] Recognize the selected list insertion operation. */
+export function insertion(target: Target): boolean {
+    design();
+}
+
+/** [lld] Translate a verified support to the selected path and backing location, preserving access, reborrow and final use. */
+export function translated(view: Observations, right: ProofSupport, last: boolean): Support {
+    design();
+}
+
 export class Observations {
+    readonly readSaves: Uint32Vector;
+    readonly subjects: Uint32Vector;
+    readonly makers: origins<Fillers, program>;
+
+    /** [lld] Keep the index bindings of a place in projection order. */
+    selectors(place: PlaceId | null): List<BindingRef> {
+        design();
+    }
+
+    /** [lld] Translate the selected rights of the slot to supports, retaining the requested scope of the access. */
+    supports(slot: SlotId, whole: boolean): List<Support> {
+        design();
+    }
+
+    /** [lld] Use the selected body's owner with the supplied expression position. */
+    local(id: ExpressionRef): ExpressionRef {
+        design();
+    }
+
     /** [lld] The closed types, locations and signatures used by this selection. */
     readonly program: borrow<Program, program>;
     /** [lld] Use the final demand, dispatch, loan, failure and end answers. */

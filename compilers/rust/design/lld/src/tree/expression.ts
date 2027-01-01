@@ -1,4 +1,10 @@
-import { type LaunchAction, type ArmAction, type ForeignAccess, type Adjustment } from "./choices.js";
+import {
+    type FieldStorage,
+    type LaunchAction,
+    type ArmAction,
+    type ForeignAccess,
+    type Adjustment,
+} from "./choices.js";
 /** [lld]
  * Owns: Closed Rust expression rows of one tree.
  * Store each explicit type argument at its particular invocation.
@@ -7,6 +13,7 @@ import { type LaunchAction, type ArmAction, type ForeignAccess, type Adjustment 
  * A variant or a present option can bind its value in an immediate match. Carry its Rust word on the path or payload.
  * Invoke records receiver syntax once. Presence tests a place for a present or absent optional value.
  * Invoke has the same result convention as Dispatch. Null means a plain value. True uses its selected failure route. False unwraps a call proved total.
+ * Use the closed field storage choice. Only layout reads descriptor spelling. Reject an unknown choice before emission.
  * Excludes: Source semantics and printing.
  */
 
@@ -226,7 +233,7 @@ export class Minus implements ImplicitlyCopyable {
 
 export class Field implements ImplicitlyCopyable {
     /** [lld] Form of a native field whose stored type differs from the source type. */
-    storage: string;
+    storage: FieldStorage;
     /** [lld] Rust path of the struct that has this field, for a pattern below an arm of a union. Null where the object is not
      * below an arm, and where no pattern can name the field. Set by values/storage and values/arm, read by printer/access. */
     structure: string | null;

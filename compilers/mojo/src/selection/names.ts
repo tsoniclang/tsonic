@@ -114,7 +114,15 @@ export class OutputNames {
         }
         const visible = publicTypes(program, layout.contents, order.selection.facts.entries);
         const candidates = new Candidates(program, layout, order);
-        let families = new Families(program, layout, order.types, visible, candidates.witnesses, records.uses);
+        let families = new Families(
+            program,
+            layout,
+            order.types,
+            visible,
+            candidates.witnesses,
+            records.uses,
+            functions.uniform(program, order.externals),
+        );
         families.limit(program, layout, order.types);
         constructors.share(families, records);
         const structs = new OutputStructs(program, order, layout, names, families);

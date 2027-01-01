@@ -493,7 +493,7 @@ function calling(link: mut<Link>, type: TypeId, name: string): Method {
         } else if (is<Id<ExternalKey>>(target)) {
             const count = dispatch.link.program.external(target).signature.inputs.count;
             dispatch.passes(inputs, count, false);
-            const value = foreignCall(dispatch.link, dispatch.loop, target, inputs, null);
+            const value = foreignCall(dispatch.link, dispatch.loop, target, null, inputs, null);
             dispatch.calls(row, !incoming && position + 1 === rowCount(rows), value, gives);
             continue;
         }

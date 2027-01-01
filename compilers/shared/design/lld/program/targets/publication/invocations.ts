@@ -12,7 +12,7 @@ import type { StorageUses } from "../selection/storage.js";
 import type { SelectionIssue } from "../selection/facts.js";
 import type { Suppliers } from "../selection/suppliers.js";
 import type { Invocation } from "../control/bodies.js";
-import type { Observations } from "../control/observations.js";
+import type { Observations } from "./observations.js";
 
 /** [lld] Expose the checked device literal only on the matching last argument of its invocation. */
 export function deviceText(view: Observations, id: ExpressionRef): Literal | null {

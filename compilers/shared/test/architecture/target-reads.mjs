@@ -283,7 +283,7 @@ allow("program/types/outside", "Outside");
 allow("program/types/public-names", "TypeNames");
 allow("program/targets/refusal", "unsupported siteOf Refusal SourceSite");
 allow("program/targets/releasing", "Releasing");
-allow("program/targets/definitions", "Definitions Representatives Formal");
+allow("program/targets/definitions", "Definitions Representatives Formal ExternalForms");
 allow("program/targets/families", "SharedShape ShapeParameter");
 allow("program/targets/parameters/subject", "Subject routineSubject classSubject");
 allow("program/targets/parameters/dependence", "Dependence Needs instanceTarget");
@@ -295,7 +295,7 @@ export function targetSources() {
 }
 
 const constructible = words(
-    "PackedProjection ById ByName Host Device BindingRef Refusal SourceSite NativeSlots Releasing Supply Definitions Dependence Needs ValueUses",
+    "PackedProjection ById ByName Host Device BindingRef Refusal SourceSite NativeSlots Releasing Supply Definitions ExternalForms Dependence Needs ValueUses",
 );
 // Part 24 also grants read-only field types. Use the declaring path here.
 // This gives no additional imports from the modules behind a selection.

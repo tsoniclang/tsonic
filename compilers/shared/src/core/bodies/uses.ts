@@ -860,17 +860,31 @@ class PhaseIndex {
     }
 }
 
+// The slots that one use needs. Those that hold the used storage or a loan of it come first. The selectors, such as the
+// index of an element, and what supplies them come after these. A change through the use leaves them as they are.
+class Supporting {
+    readonly slots: IdList<Slot>;
+    readonly addressed: uint32;
+
+    constructor(slots: owned<IdList<Slot>>, addressed: uint32) {
+        this.slots = move(slots);
+        this.addressed = addressed;
+    }
+}
+
 // At a use, an address retains its root and the slots that supply its
 // selectors. Follow certified parent grants only while the loan needs them.
 class Dependencies {
     private seen: Uint32Vector;
     private epoch: uint32;
     private pending: IdList<Slot>;
+    private selectors: IdList<Slot>;
 
     constructor(size: uint32) {
         this.seen = zeros(size);
         this.epoch = 0;
         this.pending = new IdList<Slot>();
+        this.selectors = new IdList<Slot>();
     }
 
     private slot(this: mut<Dependencies>, id: SlotId): void {
@@ -889,7 +903,7 @@ class Dependencies {
         for (let i: uint32 = 0; i < place.steps.count; i += 1) {
             const index = selector(body.step(body.at(place.steps, i)));
             if (index !== null) {
-                this.slot(index);
+                this.selectors.append(index);
             }
         }
     }
@@ -923,7 +937,18 @@ class Dependencies {
         }
     }
 
-    collect(this: mut<Dependencies>, code: Verified, makers: Fillers, use: Use): IdList<Slot> {
+    private drain(this: mut<Dependencies>, code: Verified, makers: Fillers, result: mut<IdList<Slot>>): void {
+        while (this.pending.count() !== 0) {
+            const slot = this.pending.pop();
+            result.append(slot);
+            const source = makers.source(slot);
+            if (source !== null && code.reached(source)) {
+                this.source(code.body, source);
+            }
+        }
+    }
+
+    collect(this: mut<Dependencies>, code: Verified, makers: Fillers, use: Use): Supporting {
         this.epoch += 1;
         this.subject(code.body, use.subject);
         for (let i: uint32 = 0; i < use.support.count; i += 1) {
@@ -935,7 +960,7 @@ class Dependencies {
                 for (let j: uint32 = 0; j < right.through.count; j += 1) {
                     const index = selector(code.body.step(code.at(right.through, j)));
                     if (index !== null) {
-                        this.slot(index);
+                        this.selectors.append(index);
                     }
                 }
                 const parent = right.parent;
@@ -946,22 +971,22 @@ class Dependencies {
             }
         }
         let result = new IdList<Slot>();
-        while (this.pending.count() !== 0) {
-            const slot = this.pending.pop();
-            result.append(slot);
-            const source = makers.source(slot);
-            if (source !== null && code.reached(source)) {
-                this.source(code.body, source);
-            }
+        this.drain(code, makers, result);
+        const addressed = result.count();
+        // What a selector reads can have selectors of its own.
+        while (this.selectors.count() !== 0) {
+            const index = this.selectors.pop();
+            this.slot(index);
+            this.drain(code, makers, result);
         }
-        return move(result);
+        return new Supporting(move(result), addressed);
     }
 }
 
 export class PointUses {
     readonly valid: boolean;
     private readonly table: PhaseIndex;
-    private readonly dependencies: List<IdList<Slot>>;
+    private readonly dependencies: List<Supporting>;
 
     constructor(code: Verified, makers: Fillers) {
         let table = new PhaseIndex(code.body.structure(), code.body.placeCount());
@@ -976,7 +1001,7 @@ export class PointUses {
                 }
             }
         }
-        let rows = createList<IdList<Slot>>();
+        let rows = createList<Supporting>();
         if (valid) {
             let dependencies = new Dependencies(code.body.slotCount());
             for (let i: uint32 = 0; i < code.useCount(); i += 1) {
@@ -1031,6 +1056,11 @@ export class PointUses {
     }
 
     supporting(use: Id<Use>): borrow<IdList<Slot>, this> {
-        return rowAt(this.dependencies, use.position);
+        return rowAt(this.dependencies, use.position).slots;
+    }
+
+    // How many of the supporting slots, from the first, hold the used storage or a loan of it. The others only select.
+    addressed(use: Id<Use>): uint32 {
+        return rowAt(this.dependencies, use.position).addressed;
     }
 }

@@ -10,11 +10,11 @@ import { Id } from "@base/identity/id";
 import { PairIndex } from "@base/identity/pair-index";
 import { Uint32Vector, zeros } from "@base/identity/uint32-vector";
 import type { InstanceId, InstanceKey } from "@core/storage/key";
-import { type borrow, Error, is, move, type mut, type origins, type uint32 } from "@platform/core";
+import { type borrow, Error, is, move, type mut, type origins, type owned, type uint32 } from "@platform/core";
 import { rowAt, rowCount } from "@platform/list";
 import type { Program } from "@program/rows/program";
 import { ConstructorBody, Host } from "@program/targets/control/bodies";
-import { Definitions, type Representatives } from "@program/targets/definitions";
+import { Definitions, ExternalForms, type Representatives } from "@program/targets/definitions";
 import type { SharedShape } from "@program/targets/families";
 import { ClassType, type TypeId, type TypeRow, Variable } from "@types/rows/type-rows";
 import { fieldRun } from "./class.js";
@@ -594,8 +594,9 @@ export class Families {
         visible: Uint32Vector,
         witnesses: Uint32Vector,
         uses: ValueUses,
+        externals: owned<ExternalForms>,
     ) {
-        const source = new Definitions(program, layout.selected);
+        const source = new Definitions(program, layout.selected, move(externals));
         const types = program.types.count();
         const bodies = program.instances();
         const shapes = layoutCounts(source.groups, types);

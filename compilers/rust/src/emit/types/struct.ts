@@ -1,4 +1,12 @@
-import { structParameters, fieldStorage, releaseArguments, releaseParameters } from "./generic.js";
+import type { Families } from "../../layout/definitions.js";
+import {
+    readParameters,
+    structParameters,
+    fieldStorage,
+    releaseArguments,
+    releaseParameters,
+    releasePredicates,
+} from "./generic.js";
 import { definitionHome, type OutputModules } from "../../selection/modules.js";
 import { rowCount } from "@platform/list";
 import { environment } from "./environment.js";
@@ -25,7 +33,7 @@ import {
     StructForm,
 } from "../../tree/item.js";
 import { Address, type Expression, Invoke, Receiver } from "../../tree/expression.js";
-import { Attempt, Evaluate, type Statement } from "../../tree/statement.js";
+import { Attempt, Destroy, Evaluate, type Statement } from "../../tree/statement.js";
 import { type borrow, is, move, type mut, type uint32 } from "@platform/core";
 import type { Program } from "@program/rows/program";
 import { Refusal, siteOf } from "@program/targets/refusal";
@@ -39,7 +47,7 @@ import { arrow } from "./arrow.js";
 import { globals } from "../values/constant.js";
 import { staticTraits, trait } from "./interface.js";
 import { kindCallable, kindInterface, kindList, kindRecord } from "@types/domains/domains";
-import { tagged } from "../../layout/union.js";
+import { tagged, readRecord } from "../../layout/union.js";
 import { variant } from "./variant.js";
 import { Forms, fieldType, nativeArgument, rustPath, valueType } from "./typing.js";
 import { threadPromises } from "./promise.js";
@@ -78,7 +86,7 @@ function declarations(
     modules: mut<OutputModules>,
 ): Refusal | null {
     const typesOf = new Forms(program, forms);
-    let releases = new PairIndex();
+    const suppliers = new Suppliers(typesOf, structs);
     if (!staticTraits(tree, typesOf)) {
         return internal("static interface requirement", null);
     }
@@ -136,14 +144,10 @@ function declarations(
         const aliasModule = forms.selection.facts.names.home(type);
         if (aliasName !== null && aliasModule !== null) {
             const application = valueType(tree, typesOf, type);
-            if (application === null) {
+            if (application === null || application.actuals === null) {
                 return internal("closed application alias", site);
             }
-            const args = application.actuals;
-            if (args === null) {
-                return internal("missing alias arguments", site);
-            }
-            let alias = new NativeAlias(aliasName, application.name, args);
+            let alias = new NativeAlias(aliasName, application.name, application.actuals);
             alias.applicationLifetimes = application.lifetimes;
             modules.declare(aliasModule, alias);
         }
@@ -158,25 +162,21 @@ function declarations(
         if (!threadPromises(tree, typesOf, type, row.form.lifetimes)) {
             return internal("condition of a promise", site);
         }
+        if (!suppliers.supplyEnds(tree, modules, typesOf, type, row)) {
+            return internal("end argument application", site);
+        }
         if (!forms.ends(type)) {
             continue;
         }
-        const cleanup = program.cleanup(type);
-        const hook = is<CleanupRow>(cleanup) && !forms.nativeEnd(type) ? cleanup.hook : null;
-        const receiver: uint32 = hook === null ? 0 : 1 + forms.families.groups.routine(hook).position;
-        if (releases.insert(owner.position, receiver, 1) !== null) {
+        const stepOnly = !forms.families.releaseOwner(type).same(type);
+        if (stepOnly && (forms.stepGroup(type) === null || forms.descendingField(type) !== null)) {
             continue;
         }
-        const method = releaseMethod(tree, program, forms, type);
-        if (is<Refusal>(method)) {
-            return method;
+        const end = structureEnd(tree, typesOf, type, row, stepOnly);
+        if (is<Refusal>(end)) {
+            return end;
         }
-        if (method !== null) {
-            let end = new StructEnd(row, method);
-            if (row.parameters !== null) {
-                end.releaseArguments = releaseArguments(tree, typesOf, type);
-                end.releaseParameters = releaseParameters(tree, typesOf, type);
-            }
+        if (end !== null) {
             place(tree, modules, typesOf, owner, end);
         }
     }
@@ -191,6 +191,108 @@ function declarations(
         }
     }
     return null;
+}
+
+function structureEnd(
+    tree: mut<Tree>,
+    forms: Forms,
+    type: TypeId,
+    row: Struct,
+    stepOnly: boolean,
+): StructEnd | Refusal | null {
+    const method = releaseMethod(tree, forms.program, forms.layout, type);
+    if (method === null || is<Refusal>(method)) {
+        return method;
+    }
+    let end = new StructEnd(row, method);
+    end.stepOnly = stepOnly;
+    if (row.parameters !== null) {
+        if (stepOnly) {
+            const application = valueType(tree, forms, type);
+            if (application === null || application.actuals === null) {
+                return internal("queue step application", null);
+            }
+            end.releaseArguments = application.actuals;
+        } else {
+            end.releaseArguments = releaseArguments(tree, forms, type);
+            end.releaseParameters = releaseParameters(tree, forms, type);
+            if (end.releaseParameters !== null) {
+                end.predicates = releasePredicates(tree, forms, type);
+            }
+        }
+    }
+    return end;
+}
+
+class Suppliers {
+    private readonly open: PairIndex;
+
+    constructor(forms: Forms, structs: OutputStructs) {
+        const families: borrow<Families> = forms.layout.families;
+        let found = new PairIndex();
+        for (let i: uint32 = 0; i < structs.types.count(); i += 1) {
+            const type = structs.types.at(i);
+            if (
+                !families.ends.consumingEnd(type) ||
+                !families.releaseOwner(type).same(type) ||
+                !families.applied(type)
+            ) {
+                continue;
+            }
+            const count = families.arity(forms.program, type);
+            let all = count !== 0 && families.width(forms.program, type) === count;
+            for (let j: uint32 = 0; j < count && all; j += 1) {
+                all = !families.fixedRelease(forms.program, type, j);
+            }
+            if (all) {
+                found.insert(families.groups.layout(type).position, families.ends.operation(type), 1);
+            }
+        }
+        this.open = move(found);
+    }
+
+    supplyEnds(tree: mut<Tree>, modules: mut<OutputModules>, forms: Forms, type: TypeId, row: Struct): boolean {
+        const families: borrow<Families> = forms.layout.families;
+        const owner = families.groups.layout(type);
+        const plain = families.bounds.plainLayout(owner);
+        if (plain && !owner.same(type)) {
+            return true;
+        }
+        const ordinary =
+            families.bounds.suppliesEnd(type, owner, false) && this.open.lookup(owner.position, 1) === null;
+        const checked = families.bounds.suppliesEnd(type, owner, true) && this.open.lookup(owner.position, 2) === null;
+        if (!ordinary && !checked) {
+            return true;
+        }
+        const application = !plain && row.parameters !== null ? valueType(tree, forms, type) : null;
+        if (!plain && row.parameters !== null && application === null) {
+            return false;
+        }
+        const explicit = families.ends.consumingEnd(type);
+        for (let action: uint32 = 0; action < 2; action += 1) {
+            const fails = action !== 0;
+            if (fails ? !checked : !ordinary) {
+                continue;
+            }
+            let supplied = supplyEnd(tree, row, fails, explicit);
+            if (plain) {
+                supplied.releaseParameters = row.parameters;
+            } else if (application !== null) {
+                supplied.releaseArguments = application.actuals;
+            }
+            place(tree, modules, forms, owner, supplied);
+        }
+        return true;
+    }
+}
+
+function supplyEnd(tree: mut<Tree>, row: Struct, fails: boolean, explicit: boolean): StructEnd {
+    let body = new IdList<Statement>();
+    if (explicit) {
+        const receiver = tree.expressions.add(new Receiver(false));
+        body.append(tree.addStatement(new Destroy(receiver, false, false), 0));
+    }
+    return new StructEnd(row, new Cleanup(tree.block(body), fails, false, false, null));
 }
 
 function place(
@@ -222,11 +324,16 @@ function structure(tree: mut<Tree>, typesOf: Forms, type: TypeId, exposed: boole
         exposed && program.types.kind(type).same(kindRecord) && !forms.releasing.has(type) && !forms.carriesLoan(type)
             ? tree.getters.count()
             : null;
+    const reads = readRecord(program, forms.families.source, type) ? readParameters(tree, typesOf, type) : null;
     for (let j: uint32 = 0; j < fields.count; j += 1) {
         const word = fieldName(program, forms.fields, type, j);
         tree.fields.add(new FieldWord(word, fieldParameter(word, forms.styleNames, j)));
         if (access !== null) {
             tree.getters.add(getterName(word, forms.styleNames));
+        }
+        if (reads !== null) {
+            types.append(tree.types.item(reads, j));
+            continue;
         }
         const form = fieldType(tree, typesOf, type, j);
         if (form === null) {
@@ -246,9 +353,11 @@ function structure(tree: mut<Tree>, typesOf: Forms, type: TypeId, exposed: boole
         tree.fields.count() - fields.count,
     );
     form.authored = true;
-    form.lifetimes = forms.lifetimeCount(type);
+    form.lifetimes = reads === null ? forms.lifetimeCount(type) : 0;
     let row = new Struct(forms.structs.name(type), run, form, attributes);
-    if (forms.families.applied(type)) {
+    if (reads !== null) {
+        row.parameters = reads;
+    } else if (forms.families.applied(type)) {
         const parameters = structParameters(tree, forms.families.width(program, type));
         row.parameters = parameters;
         const marker = forms.families.marker(program, forms.fields, type);

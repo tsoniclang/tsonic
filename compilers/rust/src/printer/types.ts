@@ -16,6 +16,9 @@ import {
     stepOwner,
 } from "./release/header.js";
 import {
+    typeParameters,
+    Names,
+    namedArguments,
     binding,
     bindingAttributes,
     declaredLifetimes,
@@ -29,9 +32,44 @@ import { concat, decimal } from "../platform/format.js";
 import { type Captured, type ClosureCase, type FunctionValue, type JobValue, TaskStart } from "../tree/expression.js";
 import type { ArrowForm, Parameter, Type } from "../tree/type.js";
 import { type Arrow, type Enumeration, StructEnd } from "../tree/item.js";
-import { type ImplicitlyCopyable, is, type mut, type uint32 } from "@platform/core";
+import { Error, is, type mut, type uint32 } from "@platform/core";
 import type { Tree } from "../tree/tree.js";
 import type { Writer } from "./writer.js";
+
+export function whereBounds(out: mut<Writer>, tree: Tree, predicates: Run<Type> | null, declared: uint32): void {
+    if (predicates === null) {
+        return;
+    }
+    out.line();
+    out.text("where");
+    out.depth += 1;
+    for (let i: uint32 = 0; i < predicates.count; i += 1) {
+        out.line();
+        const subject = tree.types.at(tree.types.item(predicates, i));
+        const bounds = subject.bounds;
+        if (bounds === null) {
+            throw new Error("Missing Rust predicate trait");
+        }
+        if (subject.declared !== 0) {
+            out.text("for<");
+            for (let j: uint32 = 0; j < subject.declared; j += 1) {
+                if (j !== 0) {
+                    out.text(", ");
+                }
+                out.text(lifetimeName(declared + j + 1));
+            }
+            out.text("> ");
+        }
+        printType(out, tree, subject);
+        for (let j: uint32 = 0; j < bounds.count; j += 1) {
+            out.text(j === 0 ? ": " : " + ");
+            printType(out, tree, tree.types.at(tree.types.item(bounds, j)));
+        }
+        out.text(",");
+    }
+    out.depth -= 1;
+    out.line();
+}
 
 export function releaseApplication(
     out: mut<Writer>,
@@ -41,6 +79,9 @@ export function releaseApplication(
 ): void {
     releaseTrait(out, form);
     appliedOwner(out, tree, row, "'_");
+    if (is<StructEnd>(row)) {
+        whereBounds(out, tree, row.predicates, 0);
+    }
     releaseSignature(out, form);
 }
 
@@ -66,20 +107,24 @@ export function stepHeader(
     const row = owner.declaration;
     const queue = owner.tied ? concat(queueName(group), "<'a>") : queueName(group);
     const parameters = row === null ? null : is<StructEnd>(row) ? row.releaseParameters : row.releaseParameters;
+    const stepOnly = is<StructEnd>(row) && row.stepOnly;
     if (row === null) {
         releaseHeader(out, concat(owner.name, lifetimeArguments(owner.lifetimes, "'_")), form);
-    } else {
+    } else if (!stepOnly) {
         let declared = new ReleaseForm(form.fails, form.executor, false, false);
         declared.binders = typeParameters(tree, parameters, "", true);
         releaseApplication(out, tree, row, declared);
     }
     const binders = typeParameters(tree, parameters, owner.tied ? "<'a" : "", true);
-    stepTrait(out, queue, form, binders);
+    stepTrait(out, queue, form, binders, stepOnly);
     const lifetime = owner.tied ? "'a" : "'_";
     if (row === null) {
         out.text(concat(owner.name, lifetimeArguments(owner.lifetimes, lifetime)));
     } else {
         appliedOwner(out, tree, row, lifetime);
+        if (is<StructEnd>(row)) {
+            whereBounds(out, tree, row.predicates, 0);
+        }
     }
     stepSignature(out, queue, form.executor, owner.changes);
 }
@@ -97,58 +142,6 @@ export function parameter(out: mut<Writer>, tree: Tree, row: Parameter): void {
     out.text(binding(tree, row.name));
     out.text(": ");
     inputType(out, tree, row.type);
-}
-
-// The names that a type gives to its loans: one for an address, and one or several for what is inside. 0 has no name.
-class Names implements ImplicitlyCopyable {
-    readonly address: uint32;
-    readonly content: uint32;
-    // The first of several names of the content in Tree.lifetimes.
-    readonly several: uint32 | null;
-
-    readonly permanent: boolean;
-    readonly inferred: boolean;
-
-    constructor(address: uint32, content: uint32, several: uint32 | null, permanent: boolean, inferred: boolean) {
-        this.inferred = inferred;
-        this.permanent = permanent;
-        this.address = address;
-        this.content = content;
-        this.several = several;
-    }
-
-    // Behind a reference.
-    inside(): Names {
-        return new Names(this.content, this.content, this.several, this.permanent, this.inferred);
-    }
-
-    // A value that holds its loan itself has one name for both.
-    one(): string {
-        return this.permanent ? "'static" : lifetimeName(this.content === 0 ? this.address : this.content);
-    }
-}
-
-function namedArguments(tree: Tree, type: Type, names: Names): string {
-    const several = names.several;
-    if (
-        names.inferred &&
-        !names.permanent &&
-        !type.permanent &&
-        names.address === 0 &&
-        names.content === 0 &&
-        several === null
-    ) {
-        return "";
-    }
-    if (several === null || type.lifetimes < 2) {
-        return lifetimePrefix(type.lifetimes, names.one());
-    }
-    let result = "";
-    for (let i: uint32 = 0; i < type.lifetimes; i += 1) {
-        const name = lifetimeName(tree.lifetimes.at(several + i));
-        result = concat(result, concat(i === 0 ? "<" : ", ", name));
-    }
-    return result;
 }
 
 function arrayType(out: mut<Writer>, tree: Tree, element: Type, extent: uint32, names: Names): void {
@@ -195,21 +188,6 @@ function typeArguments(out: mut<Writer>, tree: Tree, args: Run<Type>, inferred: 
         spellType(out, tree, argument, argument.bound, inferred);
     }
     out.text(">");
-}
-
-export function typeParameters(tree: Tree, args: Run<Type> | null, initial: string, declares: boolean): string {
-    let text = initial;
-    if (args !== null) {
-        for (let i: uint32 = 0; i < args.count; i += 1) {
-            const param = tree.types.at(tree.types.item(args, i));
-            text = concat(text, concat(text === "" ? "<" : ", ", param.name));
-            const requirement = param.requirement;
-            if (declares && requirement !== null) {
-                text = concat(text, concat(": ", requirement));
-            }
-        }
-    }
-    return text === "" ? "" : concat(text, ">");
 }
 
 export function generics(result: Type): string {
@@ -306,6 +284,18 @@ function render(out: mut<Writer>, tree: Tree, type: Type, names: Names): void {
         out.path(spelling);
     }
     const actuals = type.actuals;
+    if (type.readFields && actuals !== null) {
+        out.text("<");
+        for (let i: uint32 = 0; i < actuals.count; i += 1) {
+            if (i !== 0) {
+                out.text(", ");
+            }
+            const field = tree.types.at(tree.types.item(actuals, i));
+            render(out, tree, field, names.field(tree, field));
+        }
+        out.text(">");
+        return;
+    }
     const prefix = namedArguments(tree, type, names);
     if (actuals !== null) {
         typeArguments(out, tree, actuals, names.inferred, prefix);
@@ -936,8 +926,6 @@ function adapterArguments(out: mut<Writer>, row: FunctionValue, capture: boolean
     out.text(")");
 }
 
-// The API describes a type by its public alias, even when the internal
-// routine is re-exported directly. Match the whole type atom, never a prefix.
 export function published(tree: Tree, name: string): string {
     for (let i: uint32 = 0; i < tree.publicNames.count(); i += 1) {
         const row = tree.publicNames.row(i);

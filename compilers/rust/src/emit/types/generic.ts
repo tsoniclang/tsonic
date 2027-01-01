@@ -1,8 +1,11 @@
+import type { Program } from "@program/rows/program";
+import { DirectField } from "../../tree/choices.js";
 import { Cleanup } from "@core/storage/layout";
 import type { Term } from "../../layout/bounds.js";
 import type { Families } from "../../layout/definitions.js";
 import type { Layout } from "../../layout/layout.js";
-import { nullable } from "../../layout/union.js";
+import { RustNames, typeWord } from "../../selection/names.js";
+import { nullable, readRecord } from "../../layout/union.js";
 import { optionalPayload } from "@program/types/type-contents";
 import { Host } from "@program/targets/control/bodies";
 import { rowAt, rowCount } from "@platform/list";
@@ -12,7 +15,7 @@ import type { Expression } from "../../tree/expression.js";
 import { Id } from "@base/identity/id";
 import { IdList } from "@base/identity/list";
 import type { PairIndex } from "@base/identity/pair-index";
-import type { InstanceId, InstanceKey } from "@core/storage/key";
+import type { ExternalId, InstanceId, InstanceKey } from "@core/storage/key";
 import { ExpressionRef, type Point } from "@core/bodies/structure";
 import { Error, is, type mut, type uint32 } from "@platform/core";
 import { sliceUnits } from "@platform/strings";
@@ -37,7 +40,7 @@ import type { Run } from "../../tree/run.js";
 import { Type } from "../../tree/type.js";
 import type { Routine } from "../../tree/routine.js";
 import type { Source } from "../frame/source.js";
-import { Forms, valueType } from "./typing.js";
+import { Forms, valueType, fieldType } from "./typing.js";
 
 function parameter(index: uint32): Type {
     const letter = sliceUnits("TUVWXYZABCDEFGHIJKLMNOPQRS", index, index + 1);
@@ -80,6 +83,30 @@ export function releaseArguments(tree: mut<Tree>, forms: Forms, owner: TypeId): 
     return tree.types.run(actuals);
 }
 
+export function releasePredicates(tree: mut<Tree>, forms: Forms, owner: TypeId): Run<Type> | null {
+    const fields = forms.program.fieldsOf(owner);
+    if (fields === null || forms.layout.nativeEnd(owner)) {
+        return null;
+    }
+    let predicates = new IdList<Type>();
+    for (let i: uint32 = 0; i < fields.count; i += 1) {
+        if (!forms.layout.families.nestedEnd(forms.program, owner, i)) {
+            continue;
+        }
+        const field = forms.program.field(forms.program.at(fields, i));
+        const name = endBound(forms.layout, field.type, true);
+        if (name !== null) {
+            let subject = argument(tree, forms, owner, field.declared, field.type);
+            let bounds = new IdList<Type>();
+            bounds.append(tree.types.add(new Type(name, null, null, null)));
+            subject.declared = 0;
+            subject.bounds = tree.types.run(bounds);
+            predicates.append(tree.types.add(subject));
+        }
+    }
+    return predicates.count() === 0 ? null : tree.types.run(predicates);
+}
+
 export function releaseParameters(tree: mut<Tree>, forms: Forms, owner: TypeId): Run<Type> | null {
     const count = forms.layout.families.arity(forms.program, owner);
     const cleanup = forms.program.cleanup(owner);
@@ -90,11 +117,11 @@ export function releaseParameters(tree: mut<Tree>, forms: Forms, owner: TypeId):
             continue;
         }
         let slot = parameter(i);
-        const ordered =
-            forms.layout.families.orderedStorage(forms.program, owner, i) ||
-            (hook !== null && forms.layout.families.orderedElement(forms.program, hook, i));
-        const called = hook !== null && forms.layout.families.varying(hook, i);
-        if (ordered || called || forms.program.types.kind(owner).same(kindUnion)) {
+        const ordered = forms.layout.families.orderedStorage(forms.program, owner, i);
+        const called = hook === null ? null : endOfParameter(forms.program, forms.layout, hook, i);
+        if (called !== null) {
+            slot.requirement = called;
+        } else if (ordered || forms.program.types.kind(owner).same(kindUnion)) {
             const argument = forms.layout.families.argument(forms.program, owner, owner, i);
             slot.requirement = endBound(forms.layout, argument, ordered);
         }
@@ -103,17 +130,35 @@ export function releaseParameters(tree: mut<Tree>, forms: Forms, owner: TypeId):
     return slots.count() === 0 ? null : tree.types.run(slots);
 }
 
-function endOfParameter(page: Source, id: InstanceId, position: uint32): string | null {
-    const app = page.program.instance(id).application;
+function endOfParameter(program: Program, layout: Layout, caller: InstanceId, position: uint32): string | null {
+    const families: borrow<Families> = layout.families;
+    const id = families.groups.routine(caller);
+    if (!families.bounds.requiresEnd(id, position) || !families.usesOwnerArgument(program, id, position)) {
+        return null;
+    }
+    const app = program.instance(id).application;
     const owner = app.owner;
-    const width: uint32 = owner === null ? 0 : page.layout.families.arity(page.program, owner);
+    const width: uint32 = owner === null ? 0 : families.arity(program, owner);
     const type =
         owner !== null && position < width
-            ? page.layout.families.argument(page.program, owner, owner, position)
-            : page.program.at(app.actuals, position - width);
-    const ordered = page.layout.nativeEnd(type) && page.layout.families.orderedElement(page.program, id, position);
-    const bound = endBound(page.layout, type, ordered);
-    return bound !== null && page.layout.families.usesOwnerArgument(page.program, id, position) ? bound : null;
+            ? families.argument(program, owner, owner, position)
+            : program.at(app.actuals, position - width);
+    const ordered = layout.nativeEnd(type) && families.orderedElement(program, id, position);
+    let result = endBound(layout, type, ordered);
+    const local: uint32 = ordered ? 1 : families.ends.operation(type);
+    for (let action: uint32 = 1; action <= 4; action += 1) {
+        if (action === local) {
+            continue;
+        }
+        const supplied = families.bounds.forwardedEnd(id, position, action);
+        if (supplied !== null) {
+            const name = endBound(layout, supplied, false);
+            if (name !== null) {
+                result = result === null ? name : concat(result, concat(" + ", name));
+            }
+        }
+    }
+    return result;
 }
 
 // Each application in a predicate quantifies its own fresh loans.
@@ -253,7 +298,7 @@ function parameters(
         if (page !== null) {
             const key = page.body.id;
             if (is<Id<InstanceKey>>(key)) {
-                const release = endOfParameter(page, key, offset + i);
+                const release = endOfParameter(page.program, page.layout, key, offset + i);
                 if (release !== null) {
                     const prior = slot.requirement;
                     slot.requirement = prior === null ? release : concat(prior, concat(" + ", release));
@@ -263,6 +308,42 @@ function parameters(
         rows.append(tree.types.add(slot));
     }
     return rows.count() === 0 ? null : tree.types.run(rows);
+}
+
+function readName(forms: Forms, type: TypeId, index: uint32): string {
+    const family = forms.layout.families.source.record(type);
+    if (family === null) {
+        throw new Error("Missing declaration of a record of reads");
+    }
+    const pattern = family.pattern;
+    const field = forms.program.types.argument(pattern, index);
+    for (let i: uint32 = 0; i < rowCount(family.parameters); i += 1) {
+        const slot = rowAt(family.parameters, i);
+        const name = slot.name;
+        if (name === null || !field.same(slot.type)) {
+            continue;
+        }
+        let unique = true;
+        for (let j: uint32 = 0; j < forms.program.types.argumentCount(pattern); j += 1) {
+            if (j !== index && forms.program.types.argument(pattern, j).same(field)) {
+                unique = false;
+            }
+        }
+        if (unique) {
+            return name;
+        }
+    }
+    return typeWord(forms.program.types.fieldName(pattern, index), true);
+}
+
+export function readParameters(tree: mut<Tree>, forms: Forms, type: TypeId): Run<Type> {
+    let names = new RustNames();
+    let parameters = new IdList<Type>();
+    for (let i: uint32 = 0; i < forms.program.types.argumentCount(type); i += 1) {
+        const word = names.styled("", decimal(i), readName(forms, type, i), "_");
+        parameters.append(tree.types.add(new Type(word, null, null, null)));
+    }
+    return tree.types.run(parameters);
 }
 
 export function structParameters(tree: mut<Tree>, count: uint32): Run<Type> | null {
@@ -299,6 +380,9 @@ function parameterSlot(forms: Forms, scope: InstanceId | TypeId | null, shape: V
         }
         throw new Error("Missing parameter of Rust family");
     }
+    if (forms.program.types.kind(scope).same(kindNominal)) {
+        return forms.layout.families.fixedRelease(forms.program, scope, shape.position) ? null : shape.position;
+    }
     const contract = forms.program.types.at(scope).shape;
     if (is<InterfaceType>(contract)) {
         if (shape.declaration.same(contract.declaration)) {
@@ -311,6 +395,31 @@ function parameterSlot(forms: Forms, scope: InstanceId | TypeId | null, shape: V
         }
     }
     throw new Error("Missing parameter of Rust contract");
+}
+
+export function bridgeType(tree: mut<Tree>, forms: Forms, id: ExternalId, position: uint32, storage: Type): Type {
+    const member = forms.program.external(id);
+    const owner = member.application.owner;
+    const pattern = member.pattern;
+    if (owner === null || pattern === null || forms.layout.families.source.external(id) === null) {
+        return storage;
+    }
+    const count = member.signature.inputs.count;
+    const offset: uint32 = member.signature.receiver ? 1 : 0;
+    if (position < offset || (position === count && !member.signature.receiver)) {
+        let applied = new Type(forms.layout.structs.path(owner), null, null, null);
+        applied.actuals = structParameters(tree, forms.program.types.argumentCount(owner));
+        return wrapped(tree, storage, applied);
+    }
+    const formal =
+        position === count
+            ? forms.program.types.resultType(pattern)
+            : forms.program.types.parameterType(pattern, position - offset);
+    const shape = forms.program.types.at(formal).shape;
+    if (!is<Variable>(shape)) {
+        throw new Error("Missing parameter of an open native class operation");
+    }
+    return wrapped(tree, storage, parameter(shape.position));
 }
 
 export function contractType(tree: mut<Tree>, forms: Forms, contract: TypeId, open: TypeId, closed: TypeId): Type {
@@ -395,6 +504,7 @@ function application(tree: mut<Tree>, forms: Forms, id: TypeId, actuals: Run<Typ
     tree.usage.name(path);
     let value = new Type(path, null, null, null);
     value.actuals = actuals;
+    value.readFields = readRecord(forms.program, forms.layout.families.source, id);
     value.lifetimes = choice ? (forms.layout.lifetime(id) ? 1 : 0) : forms.layout.lifetimeCount(id);
     return value;
 }
@@ -409,7 +519,31 @@ function typeArguments(
     let args = new IdList<Type>();
     const count = forms.layout.families.width(forms.program, id);
     const declared = forms.layout.families.arity(forms.program, id);
+    const reads = readRecord(forms.program, forms.layout.families.source, id);
     for (let i: uint32 = 0; i < count; i += 1) {
+        if (reads) {
+            const storage = fieldType(tree, forms, id, i);
+            if (storage === null) {
+                throw new Error("Missing read field storage");
+            }
+            const origin = open === null ? null : forms.program.types.argument(open, i);
+            let field = storage;
+            if (origin !== null && forms.program.types.open(origin) && field.name === "&") {
+                const actual = forms.program.types.argument(id, i);
+                const shape = forms.program.types.at(origin).shape;
+                if (!is<Variable>(shape) || parameterSlot(forms, scope, shape, origin) !== null) {
+                    const value = argument(tree, forms, scope, origin, actual);
+                    let reference = new Type("&", tree.types.add(value), null, null);
+                    reference.letter = field.letter;
+                    reference.inside = field.inside;
+                    reference.names = field.names;
+                    reference.permanent = field.permanent;
+                    field = reference;
+                }
+            }
+            args.append(tree.types.add(field));
+            continue;
+        }
         const origin =
             open === null || i >= declared ? null : forms.layout.families.argument(forms.program, id, open, i);
         const actual = argument(
@@ -457,6 +591,10 @@ export function routineStorage(tree: mut<Tree>, page: Source, open: TypeId | nul
     ) {
         return storage;
     }
+    const shape = page.program.types.at(open).shape;
+    if (is<Variable>(shape) && page.layout.families.binder(page.program, key, shape) === null) {
+        return storage;
+    }
     const value = argument(tree, new Forms(page.program, page.layout), key, open, id);
     return wrapped(tree, storage, value);
 }
@@ -500,20 +638,40 @@ export function variantStorage(tree: mut<Tree>, forms: Forms, union: TypeId, arm
     return wrapped(tree, storage, value);
 }
 
-export function requireCopy(requirements: mut<PairIndex>, page: Source, use: Use): void {
-    const key = page.body.id;
-    if (!is<Id<InstanceKey>>(key) || !page.layout.families.generic(key)) {
-        return;
+function copyParameter(page: Source, key: InstanceId, use: Use): uint32 | null {
+    if (!page.layout.families.generic(key)) {
+        return null;
     }
     const open = page.written().expression(use.expression).type;
     const shape = page.program.types.at(open).shape;
-    if (is<Variable>(shape) && !shape.asked) {
-        const position = page.layout.families.binder(page.program, key, shape);
-        if (position === null) {
-            return;
+    return is<Variable>(shape) ? page.layout.families.binder(page.program, key, shape) : null;
+}
+
+export function copyUse(page: Source, use: Use, value: Id<Expression>): Cloned | null {
+    const key = page.body.id;
+    if (is<Id<InstanceKey>>(key)) {
+        const position = copyParameter(page, key, use);
+        if (position !== null) {
+            return page.layout.families.needsClone(key, position) ? new Cloned(value, "") : null;
         }
-        const plain = page.layout.bitwise(page.body.expression(use.expression).type);
-        requirements.insert(position, plain ? 1 : 2, 1);
+    }
+    const type = page.body.expression(use.expression).type;
+    if (page.layout.bitwise(type)) {
+        return null;
+    }
+    if (page.program.types.storageKind(type).same(kindString)) {
+        return new Cloned(value, "to_owned");
+    }
+    return cloneValue(page, type, value);
+}
+
+export function requireCopy(requirements: mut<PairIndex>, page: Source, use: Use): void {
+    const key = page.body.id;
+    if (is<Id<InstanceKey>>(key)) {
+        const position = copyParameter(page, key, use);
+        if (position !== null) {
+            requirements.insert(position, page.layout.families.needsClone(key, position) ? 2 : 1, 1);
+        }
     }
 }
 
@@ -540,16 +698,30 @@ export function bindRoutine(
         return;
     }
     const retained = parameters(tree, 0, offset, requirements, page);
-    item.ownerParameters = retained;
     const width = page.layout.families.width(page.program, owner);
-    if (retained === null || retained.count !== width) {
+    item.ownerParameters = retained;
+    if (width > offset) {
+        let slots = new IdList<Type>();
+        if (retained !== null) {
+            for (let i: uint32 = 0; i < retained.count; i += 1) {
+                slots.append(tree.types.item(retained, i));
+            }
+        }
+        for (let i = offset; i < width; i += 1) {
+            slots.append(tree.types.add(parameter(count + i)));
+        }
+        item.ownerParameters = tree.types.run(slots);
+    }
+    if (width > offset || retained === null || retained.count !== width) {
         let args = new IdList<Type>();
         const forms = new Forms(page.program, page.layout);
         for (let i: uint32 = 0; i < width; i += 1) {
             const actual =
-                i < offset && page.layout.families.varying(id, i)
-                    ? parameter(i)
-                    : argument(tree, forms, null, null, page.layout.families.storageArgument(page.program, owner, i));
+                i >= offset
+                    ? parameter(count + i)
+                    : page.layout.families.varying(id, i)
+                      ? parameter(i)
+                      : argument(tree, forms, null, null, page.layout.families.storageArgument(page.program, owner, i));
             args.append(tree.types.add(actual));
         }
         item.application = owner.position;
@@ -568,7 +740,7 @@ function determines(tree: Tree, id: Id<Expression>): boolean {
         return value.safe && determines(tree, value.pointer);
     }
     if (is<Field>(value)) {
-        return value.storage === "direct";
+        return is<DirectField>(value.storage);
     }
     return is<Literal | Truth | Local | Invoke>(value);
 }

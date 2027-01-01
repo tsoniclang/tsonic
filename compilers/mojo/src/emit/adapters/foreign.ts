@@ -1,6 +1,6 @@
 import { Id } from "@base/identity/id";
 import { IdList } from "@base/identity/list";
-import type { ExternalId, InstanceId } from "@core/storage/key";
+import type { ExternalId, InstanceId, InstanceKey } from "@core/storage/key";
 import { Error, is, move } from "@platform/core";
 import type { mut, uint32 } from "@platform/core";
 import { boundReceiver } from "@source/external";
@@ -16,7 +16,7 @@ import type { ExpressionId } from "../frame/expression.js";
 import { heldRead, holding } from "../frame/held.js";
 import type { Link } from "../frame/link.js";
 import { holdsExecutor } from "../types/callbacks.js";
-import { valueType } from "../types/typing.js";
+import { declaredType, valueType } from "../types/typing.js";
 import { nativeCount, numberKind } from "../../layout/shape.js";
 import {
     ArchiveLink,
@@ -24,6 +24,7 @@ import {
     convertNothing,
     convertTransfer,
     convertUInt,
+    type NativeParameter,
     RuntimeLink,
 } from "../../selection/links.js";
 import { Invoke, Member, Specialize } from "../../tree/expression.js";
@@ -53,11 +54,39 @@ function ofType(link: mut<Link>, type: Id<Type>, value: ExpressionId): Expressio
     return invoke1(link.tree, callee, value);
 }
 
-export function nativeCallee(link: mut<Link>, id: ExternalId, object: ExpressionId | null): ExpressionId {
+// The argument as the body with the call writes it: load[Self.T]
+function writtenArgument(
+    link: mut<Link>,
+    id: ExternalId,
+    source: InstanceKey | null,
+    parameter: NativeParameter,
+): Id<Type> {
+    const formal = parameter.formal;
+    if (source === null || formal === null) {
+        return valueType(link, parameter.type);
+    }
+    const parent = link.program.external(id).declaringClass;
+    const owner = source.owner;
+    const open =
+        parent === null || !parent.same(formal.declaration)
+            ? link.program.types.argument(source.actuals, formal.position)
+            : owner === null
+              ? null
+              : link.program.types.argument(owner, formal.position);
+    return declaredType(link, open, parameter.type);
+}
+
+// `source` is the call as its declaration writes it. Null in a body without parameters.
+export function nativeCallee(
+    link: mut<Link>,
+    id: ExternalId,
+    source: InstanceKey | null,
+    object: ExpressionId | null,
+): ExpressionId {
     const row = link.names.functions.at(id);
     if (row.name === "__init__" && row.owner !== null) {
         const result = link.program.external(id).signature.result;
-        const type = valueType(link, result);
+        const type = declaredType(link, source === null ? null : source.owner, result);
         return typeValue(link.tree, type);
     }
     const owner = row.owner;
@@ -77,7 +106,9 @@ export function nativeCallee(link: mut<Link>, id: ExternalId, object: Expression
             continue;
         }
         const count = nativeCount(link.program, type);
-        parameters.append(count === null ? valueType(link, type) : link.plain(new CountName(count)));
+        parameters.append(
+            count === null ? writtenArgument(link, id, source, parameter) : link.plain(new CountName(count)),
+        );
     }
     const types = parameters.count() === 0 ? null : link.tree.types.run(parameters);
     if (object !== null) {
@@ -149,11 +180,12 @@ function nativeInputs(
 function invocation(
     link: mut<Link>,
     id: ExternalId,
+    source: InstanceKey | null,
     object: ExpressionId | null,
     inputs: IdList<Expression>,
 ): ExpressionId {
     const signature = link.program.external(id).signature;
-    const callee = nativeCallee(link, id, object);
+    const callee = nativeCallee(link, id, source, object);
     if (signature.content.owned()) {
         return invoke(link.tree, callee, inputs);
     }
@@ -166,6 +198,7 @@ export function foreignCall(
     link: mut<Link>,
     caller: ExpressionId | null,
     id: ExternalId,
+    source: InstanceKey | null,
     given: IdList<Expression>,
     scopedWorker: InstanceId | null,
 ): ExpressionId {
@@ -184,7 +217,7 @@ export function foreignCall(
     const row = link.names.functions.at(id);
     const signature = link.program.external(id).signature;
     const object = signature.receiver ? given.at(0) : null;
-    const value = invocation(link, id, object, inputs);
+    const value = invocation(link, id, source, object, inputs);
     if (link.program.types.kind(signature.result).same(kindSequence)) {
         const at = method0(link.tree, value, "leave");
         const sequence = valueType(link, signature.result);

@@ -303,7 +303,7 @@ export function functionValue(
         const name = frame.link.instance(target);
         return reference(frame.link.tree, name);
     }
-    return nativeCallee(frame.link, target, null);
+    return nativeCallee(frame.link, target, null, null);
 }
 
 // Whether the value comes from a call or a choice and nobody else holds it.

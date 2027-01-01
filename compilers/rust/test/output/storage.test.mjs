@@ -777,3 +777,69 @@ test("type function parameters preserve different nominal heads and captured arg
         checkClient(project, name === cases[0] ? "assert_eq!(library::run(), 121);" : "assert_eq!(library::run(), 7);");
     }
 });
+
+test("one cursor record carries scalar, string, object and union reads", () => {
+    const { project, diagnostic } = emit(`
+import { Map } from "common:collections";
+class Count {
+    readonly n: int32;
+    constructor(n: int32) { this.n = n; }
+}
+type Value = Count | string;
+export function total(): int32 {
+    let numbers = new Map<string, int32>();
+    let words = new Map<string, string>();
+    let counts = new Map<string, Count>();
+    let choices = new Map<string, Value>();
+    numbers.set("number", 10);
+    words.set("word", "yes");
+    counts.set("count", new Count(12));
+    choices.set("choice", new Count(19));
+    let n: int32 = 0;
+    for (const item of numbers) if (item.key === "number") n += item.value;
+    for (const item of words) if (item.key === "word" && item.value === "yes") n += 1;
+    for (const item of counts) if (item.key === "count") n += item.value.n;
+    for (const item of choices) {
+        const v = item.value;
+        if (item.key === "choice" && is<Count>(v)) n += v.n;
+    }
+    return n;
+}`);
+    assert.equal(diagnostic, null, JSON.stringify(diagnostic));
+    const text = project.files.map(file => file.text).join("\n");
+    assert.equal(text.match(/\bstruct RecordKeyValue\w*\b/g)?.length, 1);
+    assert.match(text, /struct RecordKeyValue\w*<K, V>\s*\{[^}]*key: K,[^}]*value: V/);
+    assert.match(text, /RecordKeyValue\w*<&'\w+ [A-Z]\w*, /);
+    runClient(project, "fn main(){assert_eq!(library::total().unwrap(),42);}");
+});
+
+test("repeated and compound reads name their field storage and preserve the original loan", () => {
+    const { project, diagnostic } = emit(`
+type Both<K> = { first: borrow<K>; second: borrow<K> };
+type Group<K> = { rows: borrow<K[]> };
+class Count {
+    readonly n: int32;
+    constructor(n: int32) { this.n = n; }
+}
+function both<K>(value: K): origins<Both<K>, value> {
+    return { first: value, second: value };
+}
+function group<K>(values: K[]): origins<Group<K>, values> { return { rows: values }; }
+export function total(): int32 {
+    const one = new Count(14);
+    const text = "yes";
+    const a = both<Count>(one);
+    const b = both<string>(text);
+    const list: Count[] = [new Count(14)];
+    const words: string[] = [text];
+    const c = group<Count>(list);
+    const d = group<string>(words);
+    if (b.first !== d.rows[0] || b.second !== text) return 0;
+    return a.first.n + a.second.n + c.rows[0].n;
+}`);
+    assert.equal(diagnostic, null, JSON.stringify(diagnostic));
+    const text = project.files.map(file => file.text).join("\n");
+    assert.match(text, /struct \w+<First, Second>\s*\{[^}]*first: First,[^}]*second: Second/);
+    assert.match(text, /struct \w+<Rows>\s*\{[^}]*rows: Rows/);
+    runClient(project, "fn main(){assert_eq!(library::total().unwrap(),42);}");
+});

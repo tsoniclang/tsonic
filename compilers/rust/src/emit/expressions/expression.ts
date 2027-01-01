@@ -51,7 +51,7 @@ import { readPassing } from "@types/rows/type-rows";
 import { invocationEffect, plain } from "../adapters/plain.js";
 import { proceed } from "../cleanup/entries.js";
 import { continues } from "../cleanup/route.js";
-import { apart, constantElement } from "./adjacent.js";
+import { apart, constantElement, directBase } from "./adjacent.js";
 import { prepareInput, taskBody, directInput, heldInput, handoff, invoke, ownCircle, pinned } from "./calls.js";
 import {
     appendRange,
@@ -976,7 +976,11 @@ export function prepareCall(
         const literal = !use.literalLoanEscapes && is<Literal>(page.body.expression(use.expression).kind);
         const copy = i + 1 < rowCount(call.inputs) && is<Cloned>(frame.tree.expressionAt(value));
         const placed = page.body.place(use) !== null;
-        const waits = copy || laterValue || (holdsOwner && !placed && !use.mode.mutable());
+        const beforeMove =
+            holdsOwner &&
+            !use.mode.mutable() &&
+            (!placed || (use.mode.read() && directBase(frame, value, false) === null));
+        const waits = copy || laterValue || beforeMove;
         if (use.save === null && !literal && waits) {
             const direct =
                 (placed || !use.mode.mutable()) &&

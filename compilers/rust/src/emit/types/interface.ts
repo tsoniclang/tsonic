@@ -74,7 +74,7 @@ function method(
         is<Witness>(key) ? forms.program.name(key.requirement.member) : forms.program.requirement(key).name,
     );
     if (receives) {
-        const executor = executorReference(tree, forms.layout);
+        const executor = executorReference(tree, forms.layout.executorPath());
         if (executor === null) {
             return null;
         }

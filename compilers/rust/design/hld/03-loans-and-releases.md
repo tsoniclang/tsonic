@@ -281,6 +281,12 @@ Rust releases a live local at scope exit. Struct fields drop in declaration orde
 
 The type selects the trait. Use Release for an infallible type and
 TryRelease for a fallible one. The projected action selects the exit.
+A shared body can require the fallible operation even when one application
+has only a native leaf to end. The runtime supplies both operations for
+unit, booleans, characters, numbers and String. They consume the value
+normally, and the fallible form succeeds. These inline operations leave
+no extra check for a plain leaf. There is no default for arbitrary types.
+An explicit hook still has to supply its own implementation.
 For a known empty optional callback, check success of TryRelease
 without adding a failure edge. Otherwise use the supplied residual failure departure.
 For a detached range the helper completes EndRemaining and returns its

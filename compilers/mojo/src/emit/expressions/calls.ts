@@ -1,3 +1,4 @@
+import { calledSource } from "../operations/invoke.js";
 import { routineSubject } from "@program/targets/parameters/subject";
 import { type Link } from "../frame/link.js";
 import { runtimeCall } from "../adapters/apply.js";
@@ -380,15 +381,6 @@ export function separateElements(
 export function declaredOwner(frame: Frame, call: Call<Use, Invocation>): TypeId | null {
     const source = calledSource(frame, call);
     return source === null ? null : source.owner;
-}
-
-// The callee as the declaration of the caller names it.
-function calledSource(frame: Frame, call: Call<Use, Invocation>): InstanceKey | null {
-    const caller = frame.body.id;
-    const node = call.invoke.node;
-    return frame.link.variables === null || !is<Id<InstanceKey>>(caller) || !is<ExpressionRef>(node)
-        ? null
-        : frame.link.names.families.source.call(caller, node);
 }
 
 // Whether an input names the parameter, so that Mojo finds the argument from it.

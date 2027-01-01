@@ -6,7 +6,6 @@ import type { Selection } from "@program/targets/publication/select";
 import type { TypeId } from "@types/rows/type-rows";
 import { type mut, type uint32 } from "@platform/core";
 import type { Program } from "@program/rows/program";
-import type { Layout } from "./layout.js";
 import { Binding, LocalName } from "../tree/binding.js";
 import { type Expression, Adapt } from "../tree/expression.js";
 import type { Tree } from "../tree/tree.js";
@@ -36,15 +35,11 @@ export function caller(tree: mut<Tree>): Id<Binding> {
 // Append after source parameters so a method receiver remains first.
 export function callerParameter(
     tree: mut<Tree>,
-    layout: Layout,
+    path: string | null,
     inputs: mut<IdList<Parameter>>,
     held: boolean,
 ): Id<Binding> | null {
-    const executor = layout.selection.facts.driver.executor;
-    const type =
-        held && executor !== null
-            ? new Type(layout.structs.path(executor), null, null, null)
-            : executorReference(tree, layout);
+    const type = held && path !== null ? new Type(path, null, null, null) : executorReference(tree, path);
     if (type === null) {
         return null;
     }
@@ -53,12 +48,11 @@ export function callerParameter(
     return binding;
 }
 
-export function executorReference(tree: mut<Tree>, layout: Layout): Type | null {
-    const type = layout.selection.facts.driver.executor;
-    if (type === null) {
+export function executorReference(tree: mut<Tree>, path: string | null): Type | null {
+    if (path === null) {
         return null;
     }
-    const owner = tree.types.add(new Type(layout.structs.path(type), null, null, null));
+    const owner = tree.types.add(new Type(path, null, null, null));
     return new Type("&", owner, null, null);
 }
 

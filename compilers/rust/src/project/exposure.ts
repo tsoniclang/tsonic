@@ -210,14 +210,17 @@ export function exposeTypes(
     for (let i: uint32 = 0; i < structs.exposed + structs.sequences.count(); i += 1) {
         const type = i < structs.exposed ? structs.types.at(i) : structs.sequences.at(i - structs.exposed);
         const owner = publicOwner(program, layout, type).position;
-        if (declared.at(owner) !== 0) {
+        const prior = declared.at(owner);
+        if (prior !== 0) {
+            const first = rowAt(rows, prior - 1);
+            spellings.add(first.source, first.home);
             continue;
         }
         const row = projection(program, names, type, layout);
         if (row === null) {
             continue;
         }
-        declared.replace(owner, 1);
+        declared.replace(owner, rowCount(rows) + 1);
         spellings.add(row.source, row.home);
         for (let j: uint32 = 0; j < counts.at(owner); j += 1) {
             const index = aliases.lookup(owner, j);

@@ -5,7 +5,8 @@ import { endCall, endTail, ReleaseForm, smallRelease } from "./release/header.js
 import { enumStep } from "./release/step.js";
 import { LoanEnum, type Enumeration } from "../tree/item.js";
 import type { Tree } from "../tree/tree.js";
-import { typeParameters, renderType, releaseApplication } from "./types.js";
+import { typeParameters } from "./names.js";
+import { renderType, releaseApplication } from "./types.js";
 import { printExpression } from "./code.js";
 import { remap } from "./condition.js";
 import type { Writer } from "./writer.js";

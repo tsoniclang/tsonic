@@ -17,6 +17,7 @@ import type { TypeId } from "@types/rows/type-rows";
  * Supply the selected type names when requesting arm names, including record aliases and intrinsic scalars.
  * Excludes: Re-evaluating a producer or deciding whether an optional read is legal.
  * Require a typed Presence with the same stable place and polarity. A Method conveys no presence proof.
+ * Use the closed field storage choice. Only layout reads descriptor spelling. Reject an unknown choice before emission.
  */
 import { design } from "../../../design.js";
 import type { Fault } from "@types/domains/operators";

@@ -200,4 +200,14 @@ export class PointUses {
     supporting(use: Id<Use>): borrow<IdList<Slot>, this> {
         design();
     }
+
+    /** [lld]
+     * The number of supporting slots, from the first, that hold the used
+     * storage or a loan of it. The rest select a part, such as the index of
+     * an element, or supply such a selector. A change through this use leaves
+     * the selectors unchanged.
+     */
+    addressed(use: Id<Use>): uint32 {
+        design();
+    }
 }

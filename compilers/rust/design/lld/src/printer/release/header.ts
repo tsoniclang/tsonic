@@ -69,8 +69,14 @@ export class StepOwner implements ImplicitlyCopyable {
     }
 }
 
-/** [lld] Close the release implementation and print the step trait up to the receiver. Use the supplied binders and the lifetime of the shared queue. */
-export function stepTrait(out: mut<Writer>, queue: string, form: ReleaseForm, binders: string): void {
+/** [lld] Close the release implementation when present and print the step trait up to the receiver. Use the supplied binders and the lifetime of the shared queue. */
+export function stepTrait(
+    out: mut<Writer>,
+    queue: string,
+    form: ReleaseForm,
+    binders: string,
+    stepOnly: boolean,
+): void {
     design();
 }
 

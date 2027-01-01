@@ -1,3 +1,4 @@
+import { DirectField, SignedSize, UnsignedSize } from "../tree/choices.js";
 import { rolePointer, roleSimdPacked } from "@source/facts";
 import { domainInt64, domainUInt64 } from "@names/declarations/standard";
 import { concat } from "../platform/format.js";
@@ -260,15 +261,16 @@ function members(program: Program, layout: ClassLayout, id: string, fields: List
                 return false;
             }
             const type = program.field(program.at(layout.fields, i)).type;
-            if (field.storage === "usize" || field.storage === "isize") {
+            const storage = field.storage;
+            if (storage === null) {
+                return false;
+            }
+            if (is<UnsignedSize | SignedSize>(storage)) {
                 const domain = program.types.kind(type).domain();
-                if (domain === null || !domain.same(field.storage === "usize" ? domainUInt64 : domainInt64)) {
+                if (domain === null || !domain.same(is<UnsignedSize>(storage) ? domainUInt64 : domainInt64)) {
                     return false;
                 }
-            } else if (field.storage !== "direct") {
-                if (field.storage !== "raw-result" && field.storage !== "raw-constant") {
-                    return false;
-                }
+            } else if (!is<DirectField>(storage)) {
                 const payload = optionalPayload(program, type);
                 if (payload === null || !pointerClass(program, payload)) {
                     return false;

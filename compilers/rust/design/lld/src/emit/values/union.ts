@@ -18,6 +18,7 @@
  * When an immediate second remap only renames every possible output tag, compose it with the first. Match the full intermediate variant including optionality. Retain the first source, payload action, borrowing and excluded arms. Never bypass a saved result.
  * Excludes: Visiting operands or recovering a shared decision.
  * A native address of an owned String supplies its text through as_str when forming an optional view.
+ * An optional read of a varying parameter keeps the whole payload by reference. At a closed call, turn that reference into the selected scalar copy or string slice after checking failure. Preserve absence.
  */
 
 import { design } from "../../../design.js";
@@ -80,6 +81,17 @@ export function widen(
  * This does not change its representation into an optional loan.
  */
 export function storedView(frame: Frame, page: Source, use: Use): boolean {
+    design();
+}
+
+/** [lld] For an optional parameter loan, inject the address of the returned payload. Use ordinary union delivery for absence or a complete value. */
+export function deliverResult(
+    frame: mut<Frame>,
+    page: Source,
+    input: Use,
+    value: ExpressionId,
+    target: TypeId,
+): ExpressionId {
     design();
 }
 

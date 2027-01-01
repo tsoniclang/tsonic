@@ -1,9 +1,13 @@
 import {
     BranchChoice,
     Definitions,
+    ExternalForms,
     type Representatives,
     TargetLimit,
 } from "../../../src/program/targets/definitions.js";
+import { PairIndex } from "../../../src/base/identity/pair-index.js";
+import { mutablePassing, type PassingMode } from "../../../src/types/rows/type-rows.js";
+import type { External } from "../../../src/program/rows/boundary.js";
 import { zeros } from "../../../src/base/identity/uint32-vector.js";
 import type { CallableLink, Dispatch } from "../../../src/program/targets/selection/dispatch.js";
 import { Id } from "../../../src/base/identity/id.js";
@@ -66,7 +70,7 @@ import {
 import { allBindings } from "./projection.tsonic.js";
 
 export function operationCounts(assembly: Assembly, selected: Selection, number: uint32): List<uint32> {
-    const definitions = new Definitions(assembly.program, selected);
+    const definitions = new Definitions(assembly.program, selected, null);
     const sites = definitions.operations(new Id<InstanceKey>(number));
     let result = createList<uint32>();
     appendRow(result, rowCount(sites.ends));
@@ -79,7 +83,7 @@ export function operationCounts(assembly: Assembly, selected: Selection, number:
 // Compare binder identity, including equal actuals supplied at distinct positions.
 export function originalTypes(assembly: Assembly, selected: Selection, number: uint32): List<uint32> {
     const program: borrow<Program> = assembly.program;
-    const definitions = new Definitions(program, selected);
+    const definitions = new Definitions(program, selected, null);
     const id = new Id<InstanceKey>(number);
     const body = selected.body(number, new Host());
     let result = createList<uint32>();
@@ -178,7 +182,7 @@ function namedParameter(actual: string | null, expected: string): boolean {
 }
 
 export function ruleDeclaration(assembly: Assembly, selected: Selection, number: uint32): boolean {
-    const definitions = new Definitions(assembly.program, selected);
+    const definitions = new Definitions(assembly.program, selected, null);
     const formals = definitions.formals(new Id<InstanceKey>(number));
     if (rowCount(formals) === 0) {
         return false;
@@ -227,7 +231,7 @@ export function ruleDeclaration(assembly: Assembly, selected: Selection, number:
 }
 
 export function inputNames(assembly: Assembly, selected: Selection, body: SelectedBody): List<string> {
-    const definitions = new Definitions(assembly.program, selected);
+    const definitions = new Definitions(assembly.program, selected, null);
     let result = createList<string>();
     for (let i: uint32 = 0; i < rowCount(body.signature.parameters); i += 1) {
         const input = body.binding(rowAt(body.signature.parameters, i));
@@ -237,7 +241,7 @@ export function inputNames(assembly: Assembly, selected: Selection, body: Select
 }
 
 export function frameArguments(assembly: Assembly, selected: Selection, number: uint32): List<uint32> {
-    const definitions = new Definitions(assembly.program, selected);
+    const definitions = new Definitions(assembly.program, selected, null);
     const body = selected.body(number, new Host());
     const ref = rowAt(body.signature.parameters, 0);
     const closed = body.binding(ref).type;
@@ -276,7 +280,7 @@ export function directChoices(
     other: uint32 | null,
 ): List<uint32> {
     const program: borrow<Program> = assembly.program;
-    const definitions = new Definitions(program, selected);
+    const definitions = new Definitions(program, selected, null);
     const id = new Id<InstanceKey>(number);
     let keys = zeros(program.instances());
     keys.replace(split, 7);
@@ -306,7 +310,7 @@ export function directChoices(
 
 export function branchEnds(assembly: Assembly, selected: Selection, number: uint32, last: boolean): List<uint32> {
     const program: borrow<Program> = assembly.program;
-    const definitions = new Definitions(program, selected);
+    const definitions = new Definitions(program, selected, null);
     const id = new Id<InstanceKey>(number);
     let ranks = zeros(program.instances());
     if (last) {
@@ -334,7 +338,7 @@ export function branchEnds(assembly: Assembly, selected: Selection, number: uint
 }
 
 export function writtenRequirements(assembly: Assembly, selected: Selection, number: uint32): List<uint32> {
-    const definitions = new Definitions(assembly.program, selected);
+    const definitions = new Definitions(assembly.program, selected, null);
     const id = new Id<InstanceKey>(number);
     const written = definitions.groups.written(selected, id);
     const formals = definitions.formals(id);
@@ -364,7 +368,7 @@ export function writtenRequirements(assembly: Assembly, selected: Selection, num
 
 export function requirementEffects(assembly: Assembly, selected: Selection, number: uint32): List<boolean> {
     const program: borrow<Program> = assembly.program;
-    const definitions = new Definitions(program, selected);
+    const definitions = new Definitions(program, selected, null);
     let keys = zeros(program.instances());
     keys.replace(number, 1);
     const types = zeros(program.types.count());
@@ -386,7 +390,7 @@ export function requirementEffects(assembly: Assembly, selected: Selection, numb
 
 export function familyRequirements(assembly: Assembly, selected: Selection, number: uint32): List<boolean> {
     const program: borrow<Program> = assembly.program;
-    const definitions = new Definitions(program, selected);
+    const definitions = new Definitions(program, selected, null);
     const body = selected.body(number, new Host());
     let result = createList<boolean>();
     const returned = body.signature.result;
@@ -400,6 +404,23 @@ export function familyRequirements(assembly: Assembly, selected: Selection, numb
     return move(result);
 }
 
+export function selectedExternal(assembly: Assembly, index: uint32): borrow<External, assembly> {
+    return assembly.program.external(new Id<ExternalKey>(index));
+}
+
+export function changeMode(): PassingMode {
+    return mutablePassing;
+}
+
+export function sharedExternal(assembly: Assembly): boolean {
+    let pairs = new PairIndex();
+    pairs.insert(0, 0, 0);
+    pairs.insert(1, 0, 0);
+    const evidence = new ExternalForms(assembly.program, pairs);
+    const first = evidence.representative(new Id<ExternalKey>(1));
+    return first !== null && first.position === 0;
+}
+
 export function writtenDefinitions(
     assembly: Assembly,
     selected: Selection,
@@ -407,7 +428,7 @@ export function writtenDefinitions(
     routine: uint32 | null,
 ): List<uint32> {
     const program: borrow<Program> = assembly.program;
-    const definitions = new Definitions(program, selected);
+    const definitions = new Definitions(program, selected, null);
     if (layout === null && routine === null) {
         return representatives(program, definitions.groups);
     }
@@ -426,7 +447,7 @@ export function writtenDefinitions(
 // The same definitions when one routine must not represent its group.
 export function rankedDefinitions(assembly: Assembly, selected: Selection, routine: uint32): List<uint32> {
     const program: borrow<Program> = assembly.program;
-    const definitions = new Definitions(program, selected);
+    const definitions = new Definitions(program, selected, null);
     const fields = zeros(program.types.count());
     const calls = zeros(program.instances());
     let ranks = zeros(program.instances());

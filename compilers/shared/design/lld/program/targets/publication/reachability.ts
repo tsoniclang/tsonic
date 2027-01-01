@@ -15,7 +15,7 @@ import type { Occurrence, Point, StatementRef } from "../../../core/bodies/struc
 import type { List } from "../../../platform/list.js";
 import type { Actions } from "../control/exits.js";
 import type { Landings } from "../control/signals.js";
-import type { Observations } from "../control/observations.js";
+import type { Observations } from "./observations.js";
 
 /** [lld]
  * Index entry once per selected body. A reached operation witnesses

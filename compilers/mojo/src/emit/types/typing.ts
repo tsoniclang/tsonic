@@ -459,7 +459,7 @@ export function inferredType(link: mut<Link>, source: TypeId | null, type: TypeI
         }
     }
     if (foreignClassName(link.program, type) !== null) {
-        return libraryType(link, type, true);
+        return libraryType(link, source, type, true);
     }
     if (link.names.families.applied(type)) {
         const closed = specialized(link, source, type);
@@ -598,6 +598,9 @@ export function declaredType(link: mut<Link>, source: TypeId | null, type: TypeI
     if (link.names.families.applied(type)) {
         return specialized(link, source, type);
     }
+    if (foreignClassName(link.program, type) !== null) {
+        return libraryType(link, source, type, false);
+    }
     return valueType(link, type);
 }
 
@@ -724,12 +727,14 @@ export function workerResult(link: mut<Link>, type: TypeId): Id<Type> {
     return link.layout.releasing.requiresPlan(type) ? runtime1(link, runtimeReturned, value) : value;
 }
 
-// A struct of a native library. An input leaves the origins to Mojo, because its caller supplies them.
-function libraryType(link: mut<Link>, type: TypeId, infer: boolean): Id<Type> {
+// A struct of a native library: Allocation[Counts, Self.T]. An input leaves the origins to Mojo, because its caller supplies
+// them.
+function libraryType(link: mut<Link>, source: TypeId | null, type: TypeId, infer: boolean): Id<Type> {
     const layout: borrow<ClassLayout | null> = link.program.classLayout(type);
     if (rawPointer(layout)) {
         const element = link.program.types.argument(type, 0);
-        const target = valueType(link, element);
+        const open = source === null ? null : link.program.types.argument(source, 0);
+        const target = declaredType(link, open, element);
         const from = link.plain(intrinsicUntracked);
         return link.typeOf2(intrinsicPointer, target, from);
     }
@@ -740,7 +745,8 @@ function libraryType(link: mut<Link>, type: TypeId, infer: boolean): Id<Type> {
     for (let position: uint32 = 0; position < count; position += 1) {
         const argument = link.program.types.argument(type, position);
         const size = nativeCount(link.program, argument);
-        inputs.append(size === null ? valueType(link, argument) : link.plain(new CountName(size)));
+        const open = source === null ? null : link.program.types.argument(source, position);
+        inputs.append(size === null ? declaredType(link, open, argument) : link.plain(new CountName(size)));
     }
     const origins = new NativeOrigins(link.program, type);
     if (origins.reads && !infer) {
@@ -772,7 +778,7 @@ function made(link: mut<Link>, type: TypeId): Id<Type> {
         return structType(link, type);
     }
     if (foreignClassName(link.program, type) !== null) {
-        return libraryType(link, type, false);
+        return libraryType(link, null, type, false);
     }
     const kind = link.program.types.kind(type);
     return container(link, type, kind);

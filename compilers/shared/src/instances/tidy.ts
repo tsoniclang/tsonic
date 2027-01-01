@@ -28,7 +28,7 @@ import {
 } from "../platform/core.js";
 import { allOf, type Kept } from "./retention/kept.js";
 import { Renumbering } from "./retention/renumber.js";
-import { complete, Uses } from "./retention/uses.js";
+import { complete, Uses, keepsPositions } from "./retention/uses.js";
 
 function filled<Row extends ImplicitlyCopyable>(marks: Uint32Vector, count: mut<Arena<Row>>, row: Row): void {
     for (let i: uint32 = 0; i < marks.count(); i += 1) {
@@ -235,9 +235,16 @@ export function withoutIdleNames(body: owned<Body>, stamps: mut<BodyStamps>): Bo
 // Closing a body can leave rows idle, including transfers of a result that has become void.
 export function withoutIdleRows(body: owned<Body>, kept: Kept, stamps: mut<BodyStamps>): Body {
     const uses = new Uses(body, kept);
-    return !kept.expanded && kept.count === body.rows.operations.count() && complete(uses)
-        ? move(body)
-        : tidy(body, kept, uses, stamps, null);
+    const same = !kept.expanded && kept.count === body.rows.operations.count();
+    if (same && complete(uses)) {
+        return move(body);
+    }
+    let copy = tidy(body, kept, uses, stamps, null);
+    const open: borrow<TemplateTypes | null> = body.rows.template;
+    if (same && open !== null && keepsPositions(uses)) {
+        copy.rows.template = new TemplateTypes(body, open.choices);
+    }
+    return move(copy);
 }
 
 export function chosenForm(body: Body, stamps: mut<BodyStamps>): Body {

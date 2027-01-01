@@ -1,9 +1,10 @@
 import { EnvironmentHome } from "../tree/choices.js";
+import type { Type } from "../tree/type.js";
 import type { Run } from "../tree/run.js";
 import { sliceUnits } from "@platform/strings";
 import type { CheckedPayload } from "../tree/statement.js";
 import { Authored } from "./files.js";
-import { Error, is, type mut, type uint32 } from "@platform/core";
+import { Error, is, type mut, type uint32, type ImplicitlyCopyable } from "@platform/core";
 import { numberText } from "./numbers.js";
 import { quote } from "./words.js";
 import { Literal } from "../tree/literal.js";
@@ -18,6 +19,76 @@ import type { Tree } from "../tree/tree.js";
 export function payloadVariant(tree: Tree, label: uint32, id: Id<Binding>): string | null {
     const index = tree.pendingVariants.lookup(label, id.position);
     return index === null ? null : concat(concat("Ts0Payload", decimal(label)), concat("::P", decimal(index)));
+}
+
+// The names that a type gives to its loans: one for an address, and one or several for what is inside. 0 has no name.
+export class Names implements ImplicitlyCopyable {
+    readonly address: uint32;
+    readonly content: uint32;
+    // The first of several names of the content in Tree.lifetimes.
+    readonly several: uint32 | null;
+
+    readonly permanent: boolean;
+    readonly inferred: boolean;
+
+    constructor(address: uint32, content: uint32, several: uint32 | null, permanent: boolean, inferred: boolean) {
+        this.inferred = inferred;
+        this.permanent = permanent;
+        this.address = address;
+        this.content = content;
+        this.several = several;
+    }
+
+    // Behind a reference.
+    inside(): Names {
+        return new Names(this.content, this.content, this.several, this.permanent, this.inferred);
+    }
+
+    field(tree: Tree, type: Type): Names {
+        const named = this.several;
+        const permanent = this.permanent || type.permanent;
+        if (named === null || permanent) {
+            const name = this.content === 0 ? this.address : this.content;
+            return new Names(name, name, null, permanent, this.inferred);
+        }
+        const inner = type.inner;
+        const lent = type.name === "&" || type.name === "&mut";
+        const content = lent && inner !== null ? tree.types.at(inner) : type;
+        const address: uint32 = lent ? tree.lifetimes.at(named + type.letter - 1) : 0;
+        const start = named + type.inside - 1;
+        const carries = content.lifetimes !== 0 || content.name === "Option";
+        const first: uint32 = carries ? tree.lifetimes.at(start) : 0;
+        const several: uint32 | null = content.lifetimes > 1 ? start : null;
+        return new Names(address, first, several, false, this.inferred);
+    }
+
+    // A value that holds its loan itself has one name for both.
+    one(): string {
+        return this.permanent ? "'static" : lifetimeName(this.content === 0 ? this.address : this.content);
+    }
+}
+
+export function namedArguments(tree: Tree, type: Type, names: Names): string {
+    const several = names.several;
+    if (
+        names.inferred &&
+        !names.permanent &&
+        !type.permanent &&
+        names.address === 0 &&
+        names.content === 0 &&
+        several === null
+    ) {
+        return "";
+    }
+    if (several === null || type.lifetimes < 2) {
+        return lifetimePrefix(type.lifetimes, names.one());
+    }
+    let result = "";
+    for (let i: uint32 = 0; i < type.lifetimes; i += 1) {
+        const name = lifetimeName(tree.lifetimes.at(several + i));
+        result = concat(result, concat(i === 0 ? "<" : ", ", name));
+    }
+    return result;
 }
 
 export function lifetimeName(number: uint32): string {
@@ -185,4 +256,19 @@ export function globalName(out: mut<Writer>, row: Global): void {
 
 export function routinePath(out: mut<Writer>, item: RoutineName): void {
     out.path(concat("crate::", concat(item.scope(), concat("::", item.name))));
+}
+
+export function typeParameters(tree: Tree, args: Run<Type> | null, initial: string, declares: boolean): string {
+    let text = initial;
+    if (args !== null) {
+        for (let i: uint32 = 0; i < args.count; i += 1) {
+            const param = tree.types.at(tree.types.item(args, i));
+            text = concat(text, concat(text === "" ? "<" : ", ", param.name));
+            const requirement = param.requirement;
+            if (declares && requirement !== null) {
+                text = concat(text, concat(": ", requirement));
+            }
+        }
+    }
+    return text === "" ? "" : concat(text, ">");
 }

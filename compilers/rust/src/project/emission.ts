@@ -17,7 +17,7 @@ import { printType } from "../printer/types.js";
 import { NestedBlocks, Writer } from "../printer/writer.js";
 import { type FieldName, localField } from "../layout/class.js";
 import { callbacks } from "../selection/once.js";
-import { checkArguments } from "../selection/arguments.js";
+import { checkArguments, uniformLinks } from "../selection/arguments.js";
 import { type borrow, is, move, type mut, type owned, type uint32 } from "@platform/core";
 import { type List, appendRow, createList, editRow, popRow, rowAt, rowCount, swapRows } from "@platform/list";
 import { foreign } from "../emit/adapters/foreign.js";
@@ -108,7 +108,8 @@ export function emitSelected(program: Program, options: RustOptions, output: mut
     if (!validModulePrefix(options.modulePrefix)) {
         return refused(new Refusal("RUST_LINK", "Invalid private module prefix", null));
     }
-    const origins = new Definitions(program, selection);
+    const bridges = uniformLinks(program, providers, options.links, links, options.bounds);
+    const origins = new Definitions(program, selection, move(bridges));
     let ends = new EndPlan(program, selection);
     const families = new Families(program, ends, origins, structs.types, structs.exposed);
     let modules = new OutputModules(program, output, families, rootNames(aliases, structs, links), options);
@@ -132,7 +133,12 @@ export function emitSelected(program: Program, options: RustOptions, output: mut
     }
     notices(root, program, layout);
     for (let i: uint32 = 0; i < providers.externals.count(); i += 1) {
-        const reason = foreign(root, new Forms(program, layout), providers.externals.at(i), options, rowAt(links, i));
+        const id = providers.externals.at(i);
+        const representative = origins.external(id);
+        if (representative !== null && !representative.same(id)) {
+            continue;
+        }
+        const reason = foreign(root, new Forms(program, layout), id, options, rowAt(links, i));
         if (reason !== null) {
             return refused(reason);
         }

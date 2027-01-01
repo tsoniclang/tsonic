@@ -144,7 +144,7 @@ function native(
         const site = frame.link.variant.allocation();
         callee = shared(frame, target, object, site);
     } else {
-        callee = nativeCallee(frame.link, target, object);
+        callee = nativeCallee(frame.link, target, null, object);
     }
     let inputs = new IdList<Expression>();
     for (let i: uint32 = receiver ? 1 : 0; i < values.count(); i += 1) {
@@ -233,6 +233,15 @@ export class PreparedCall implements ImplicitlyCopyable {
     }
 }
 
+// The callee as the declaration of the caller names it.
+export function calledSource(frame: Frame, call: Call<Use, Invocation>): InstanceKey | null {
+    const caller = frame.body.id;
+    const node = call.invoke.node;
+    return frame.link.variables === null || !is<Id<InstanceKey>>(caller) || !is<ExpressionRef>(node)
+        ? null
+        : frame.link.names.families.source.call(caller, node);
+}
+
 export function writeTarget(
     reading: Reading,
     frame: mut<Frame>,
@@ -248,7 +257,8 @@ export function writeTarget(
     } else if (is<Device>(invocation.domain)) {
         result = deviceCall(frame, invocation, values, prepared);
     } else if (is<Id<ExternalKey>>(chosen)) {
-        result = foreignCall(frame.link, frame.loop, chosen, values, invocation.scopedWorker);
+        const source = calledSource(frame, call);
+        result = foreignCall(frame.link, frame.loop, chosen, source, values, invocation.scopedWorker);
     } else {
         let args = new IdList<Expression>();
         const receiver: borrow<Use | null> = call.receiver;

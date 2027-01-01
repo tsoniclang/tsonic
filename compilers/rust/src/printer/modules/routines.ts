@@ -8,8 +8,8 @@ import type { Type } from "../../tree/type.js";
 import type { Tree } from "../../tree/tree.js";
 import { Routine } from "../../tree/routine.js";
 import { attributes, comments, exportName } from "../attributes.js";
-import { binding, lifetimePrefix, lifetimeName } from "../names.js";
-import { argumentsOf, generics, parameter, inputType, printType, typeParameters } from "../types.js";
+import { typeParameters, binding, lifetimePrefix, lifetimeName } from "../names.js";
+import { whereBounds, argumentsOf, generics, parameter, inputType, printType } from "../types.js";
 import { block, routineBlock, sequence } from "../statement.js";
 import type { Writer } from "../writer.js";
 
@@ -153,42 +153,6 @@ function routineLifetimes(tree: Tree, row: Routine): string {
     return typeParameters(tree, row.parameters, result, true);
 }
 
-function routineBounds(out: mut<Writer>, tree: Tree, row: Routine): void {
-    const predicates = row.predicates;
-    if (predicates === null) {
-        return;
-    }
-    out.line();
-    out.text("where");
-    out.depth += 1;
-    for (let i: uint32 = 0; i < predicates.count; i += 1) {
-        out.line();
-        const subject = tree.types.at(tree.types.item(predicates, i));
-        const bounds = subject.bounds;
-        if (bounds === null) {
-            throw new Error("Missing Rust predicate trait");
-        }
-        if (subject.declared !== 0) {
-            out.text("for<");
-            for (let j: uint32 = 0; j < subject.declared; j += 1) {
-                if (j !== 0) {
-                    out.text(", ");
-                }
-                out.text(lifetimeName(row.result.declared + j + 1));
-            }
-            out.text("> ");
-        }
-        printType(out, tree, subject);
-        for (let j: uint32 = 0; j < bounds.count; j += 1) {
-            out.text(j === 0 ? ": " : " + ");
-            printType(out, tree, tree.types.at(tree.types.item(bounds, j)));
-        }
-        out.text(",");
-    }
-    out.depth -= 1;
-    out.line();
-}
-
 function routine(out: mut<Writer>, tree: Tree, row: Routine): string | null {
     const owner = row.item.owner;
     if (owner === null) {
@@ -269,7 +233,7 @@ function routine(out: mut<Writer>, tree: Tree, row: Routine): string | null {
     if (prefix !== null || row.ready) {
         out.text("> + 'static + use<>");
     }
-    routineBounds(out, tree, row);
+    whereBounds(out, tree, row.predicates, row.result.declared);
     if (row.effects.yields) {
         producer(out, tree, row);
     } else {

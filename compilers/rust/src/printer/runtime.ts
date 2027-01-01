@@ -6,6 +6,7 @@ import {
     CopyOption,
     LendOption,
     LendTextOption,
+    ViewTextOption,
     OwnText,
     OwnTextOption,
     TakeCow,
@@ -265,6 +266,8 @@ export function adjustmentEnd(out: mut<Writer>, name: Adjustment): void {
     }
     if (is<CloneOption>(name)) {
         out.text(".cloned()");
+    } else if (is<ViewTextOption>(name)) {
+        out.text(".map(String::as_str)");
     } else if (is<LendTextOption>(name)) {
         out.text(".as_deref()");
     } else if (is<OwnTextOption>(name)) {

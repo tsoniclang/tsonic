@@ -1,4 +1,11 @@
-import { type LaunchAction, type ArmAction, type ForeignAccess, type Adjustment } from "./choices.js";
+import {
+    DirectField,
+    type FieldStorage,
+    type LaunchAction,
+    type ArmAction,
+    type ForeignAccess,
+    type Adjustment,
+} from "./choices.js";
 import type { Block } from "./block.js";
 import type { Growth, MachineElement } from "./instruction.js";
 import {
@@ -293,14 +300,14 @@ export class Minus implements ImplicitlyCopyable {
 
 export class Field implements ImplicitlyCopyable {
     // Form of a native field whose stored type differs from the source type.
-    storage: string;
+    storage: FieldStorage;
     // The struct of this field, for a pattern below an arm of a union.
     structure: string | null;
     readonly object: Id<Expression>;
     readonly name: string;
     constructor(object: Id<Expression>, name: owned<string>) {
         this.structure = null;
-        this.storage = "direct";
+        this.storage = new DirectField();
         this.object = object;
         this.name = name;
     }

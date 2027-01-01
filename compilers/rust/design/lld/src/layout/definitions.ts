@@ -13,13 +13,23 @@ import type { EndPlan } from "./ends.js";
  * A record family uses the selected pattern by field position. Its open parameters occur in real fields. Follow block elements under the same correspondence.
  * Keep synchronous static requirements on selected variable receivers. Separate unrepresentable calls before propagating splits. Collect bounds from the final groups only.
  * Use a shared union binding for each tagged layout. Require proven open and closed substitutions. Only a union or structural record may take a layout key.
- * Recurse through one optional payload independently on both sides. Admit loans in fixed fields. A bare parameter behind a reference retains its own inner loans. A reference to an applied nominal type without inner loans uses the same outer lifetime and mutability and substitutes the corresponding arguments of the inner declaration. Refine for a borrowed view, unsupported open shape, opaque call ABI or a result using a different representation. Direct read formals use &K across applications that can supply this address. Split a string read input from a family that demands an exact address. A str slice may designate part of an owner.
+ * Recurse through one optional payload independently on both sides. Admit loans in fixed fields. A bare parameter behind a reference retains its own inner loans. A reference to an applied nominal type without inner loans uses the same outer lifetime and mutability and substitutes the corresponding arguments of the inner declaration. Refine for a borrowed view, unsupported open shape, opaque call ABI or a result using a different representation. Direct read formals use &K across applications that can supply this address. Split a string read input from a family that demands an exact address. A str slice may designate part of an owner. Intern that access convention at the input and keep independent parameters open.
  * Owns: Rust groups for selected definitions and the storage facts used to distinguish them.
  * Refine each open read result by representation. Directly transferred owned parameters need no special loan convention.
  * Compare actual Rust access conventions. Use the shared class representative without any Rust layout key, even for a single application. Identify open parameters absent from the chosen storage.
  * Excludes: Deciding equivalence of shared program operations or deriving a parameter from its closed value.
  * A return home with no declaration and a temporary with a hidden declaration are internal uses of an open parameter.
  * Only written positions correspond between bodies. Retain the parameters of a supported structural pattern used within a generic declaration even with one closed use. A destructor on one exact receiver requires explicit release if it cannot apply to the entire declaration.
+ * Separate the receiver of a release from the representative of its layout. One layout can need
+ * different traits, executor arguments or retained hooks. A native destructor covers the full layout.
+ * A containing class can carry an opaque native-dependent field. A method independent of that field stays open.
+ * A record with corresponding fields keeps one declaration across end effects and queues. Prefer the ordinary end of the same effect to cover a recursive record. A queue step uses the closed record arguments.
+ * Omit a separate method binder when the receiver already binds that parameter by declaration.
+ * Distinguish a retained body's executor input before solving dependent method choices.
+ * A record end calling a parameter's cleanup stays generic in that parameter even if
+ * only one selected application demands this operation. Keep recursive steps tied to their queue.
+ * Record storage requires a consuming operation only for parameters appearing in owned fields. Direct addresses contribute no obligation.
+ * Group every all-read record by its shared declaration even when the selected read operations, address counts or exposure differ.
  */
 import { design } from "../../design.js";
 import type { IdList } from "@base/identity/list";
@@ -54,6 +64,11 @@ export class Families {
         design();
     }
     /** [lld] Use native destruction for this field only if the selected field drops natively in every member of the layout. */
+    /** [lld] The type that supplies the end body for this operation and retained receiver. */
+    releaseOwner(owner: TypeId): TypeId {
+        design();
+    }
+
     nativeField(owner: TypeId, position: uint32, field: TypeId): boolean {
         design();
     }
@@ -88,6 +103,11 @@ export class Families {
     stored(program: Program, type: TypeId, position: uint32): boolean {
         design();
     }
+    /** [lld] Require the field's own consuming operation on a nested generic class outside the owner's recursive component. */
+    nestedEnd(program: Program, owner: TypeId, position: uint32): boolean {
+        design();
+    }
+
     /** [lld] Does a physical end explicitly release a field which contains this binder? */
     orderedStorage(program: Program, type: TypeId, position: uint32): boolean {
         design();
@@ -101,6 +121,10 @@ export class Families {
     }
     /** [lld] Compare original argument positions across the final group. Owner positions precede method positions. */
     varying(id: InstanceId, position: uint32): boolean {
+        design();
+    }
+    /** [lld] For a varying parameter, use Clone if any selected member of this routine group needs a non-bitwise copy. */
+    needsClone(id: InstanceId, position: uint32): boolean {
         design();
     }
     /** [lld] Identify a retained variable using its declaration and position. A fixed argument has no Rust binder. */

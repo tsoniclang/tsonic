@@ -15,6 +15,7 @@ import type { Child, OpenQuotation, OpenScalar, Pause } from "../../../core/bodi
 import { Choose, Cursor, type StatementKind, Traversal } from "../../../core/bodies/statements.js";
 import { Acquire, BindingRef, Check, ExpressionRef, Point, StatementRef } from "../../../core/bodies/structure.js";
 import type { Use, Verified } from "../../../core/bodies/verified.js";
+import { Widen } from "../../../core/operations/build.js";
 import { Call, type Target } from "../../../core/operations/call.js";
 import { Bound } from "../../../core/operations/compute.js";
 import type { OperationId, OperationRow } from "../../../core/operations/operation.js";
@@ -212,8 +213,32 @@ function readsOriginal(view: Observations, source: OperationId, use: Use): boole
 }
 
 // Neither the value nor its loan waits past the call.
-function standsInCall(view: Observations, child: Child, use: Use): boolean {
-    const backing = child.convert === null && child.decision === null ? wholeBacking(view.code, use) : null;
+function standsInCall(view: Observations, child: Child, use: Use, base: SlotId | null): boolean {
+    if (child.decision !== null) {
+        return false;
+    }
+    const conversion = child.convert;
+    if (conversion !== null) {
+        const read = view.readSaves.at(child.expression.position);
+        const slot = read === 0 ? base : new Id<Slot>(read - 1);
+        if (slot === null || view.points.count(conversion) !== 1) {
+            return false;
+        }
+        const step = view.points.operation(conversion, 0);
+        const op = view.code.body.row(step).operation;
+        const loan = use.subject;
+        const maker = view.makers.source(slot);
+        return (
+            maker !== null &&
+            view.code.body.slot(slot).content.owned() &&
+            is<Widen>(op) &&
+            is<Id<Slot>>(loan) &&
+            op.result.same(loan) &&
+            !view.code.fails(step) &&
+            readsTemporary(view, use, maker)
+        );
+    }
+    const backing = wholeBacking(view.code, use);
     const slot = backing === null ? null : wholeSlot(view.code.body, backing);
     const maker = slot === null ? null : view.makers.source(slot);
     return maker !== null && readsTemporary(view, use, maker);
@@ -322,6 +347,7 @@ function finishesHere(view: Observations, ref: ExpressionRef, slot: SlotId): boo
         is<Projection<Child>>(row.kind) &&
         !is<AtIndex<Child>>(row.kind.part) &&
         row.kind.base.expression.position === ref.position &&
+        !is<Lend | SelectOnly>(view.action(parent)) &&
         !view.selected.contents.containsLoan(row.type)
     );
 }
@@ -341,7 +367,7 @@ export function savedIn(view: Observations, child: Child, direct: boolean): Slot
     const kept = acquiredHome(view, child) ?? index ?? (is<SelectOnly | Lend>(action) ? baseHome(view, ref) : null);
     if (
         direct &&
-        ((use !== null && lends && standsInCall(view, child, use)) ||
+        ((use !== null && lends && index === null && standsInCall(view, child, use, kept)) ||
             (kept !== null && index === null && finishesHere(view, ref, kept)))
     ) {
         return endedHome(view, ref);

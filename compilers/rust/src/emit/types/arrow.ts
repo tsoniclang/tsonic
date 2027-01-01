@@ -171,7 +171,7 @@ export function arrow(tree: mut<Tree>, forms: Forms, id: TypeId, exposed: boolea
         inputs.append(tree.types.add(lent));
     }
     if (valueExecutor(forms.layout.selection, id)) {
-        const executor = executorReference(tree, forms.layout);
+        const executor = executorReference(tree, forms.layout.executorPath());
         if (executor === null) {
             return false;
         }

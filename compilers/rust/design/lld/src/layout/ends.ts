@@ -51,6 +51,10 @@ export class EndPlan {
     stepGroup(type: TypeId): uint32 | null {
         design();
     }
+    /** [lld] Whether a selected structure already emits a consuming end, even if ordinary calls can simply drop it. */
+    consumingEnd(type: TypeId): boolean {
+        design();
+    }
     /** [lld] All reachable physical actions are ordinary Rust destruction. */
     nativeEnd(type: TypeId): boolean {
         design();

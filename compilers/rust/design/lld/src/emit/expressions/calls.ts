@@ -31,6 +31,8 @@
  * Choose receiver syntax once, before owner arguments. Account for the exact self type and dropped borrow.
  * Use the prelude consuming traits and the release trait implemented by the owner. Keep joint arguments explicit.
  * For each direct routine call use the result convention of the written group and the failure route of this invocation.
+ * Use the closed field storage choice. Only layout reads descriptor spelling. Reject an unknown choice before emission.
+ * Call the selected generic external bridge with inference from its owner or constructor inputs. Keep the closed target when the native link differs.
  */
 
 import { design } from "../../../design.js";

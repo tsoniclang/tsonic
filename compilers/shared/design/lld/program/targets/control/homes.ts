@@ -26,6 +26,8 @@ import type { Support } from "../../../core/bodies/release.js";
 import type { DeviceSupplier } from "../selection/demand.js";
 import type { Suggestion } from "../selection/suggestions.js";
 import type { DelayedReads, Transfers } from "../selection/transfers.js";
+import type { Call } from "../../../core/operations/call.js";
+import type { Input } from "../../../core/storage/signature.js";
 import type { Id } from "../../../base/identity/id.js";
 import type { Verified, Use } from "../../../core/bodies/verified.js";
 import type { PointUses } from "../../../core/bodies/uses.js";
@@ -254,4 +256,15 @@ export class Homes {
     progress(source: BindingRef): BindingRef | null {
         design();
     }
+}
+
+/** [lld] Identify an immediate read of the corresponding direct callee input. Require the taken slot, the selected use, the input mode and the absence of any retained loan to agree before allowing the direct use. */
+export function immediateInput(
+    program: Program,
+    selected: Facts,
+    code: Verified,
+    call: Call,
+    use: Use,
+): Id<Input> | null {
+    design();
 }

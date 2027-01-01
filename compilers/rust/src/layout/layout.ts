@@ -357,9 +357,13 @@ export class Layout {
         return this.families.ends.ends(type);
     }
 
-    releaseExecutor(type: TypeId): string | null {
+    executorPath(): string | null {
         const id = this.selection.facts.driver.executor;
-        return id !== null && this.families.ends.caller(type) ? this.structs.path(id) : null;
+        return id === null ? null : this.structs.path(id);
+    }
+
+    releaseExecutor(type: TypeId): string | null {
+        return this.families.ends.caller(type) ? this.executorPath() : null;
     }
 
     stepGroup(type: TypeId): uint32 | null {
@@ -387,6 +391,19 @@ export class Layout {
         }
         const number = this.selection.facts.bodies.instance(id);
         return this.wholeUnion(type, this.selection.unions.input(number, position), true);
+    }
+
+    optionalReference(id: InstanceId): boolean {
+        if (!this.families.generic(id) || !this.program.instance(id).signature.content.read()) {
+            return false;
+        }
+        const open = this.families.source.result(id);
+        const payload = open === null ? null : optionalPayload(this.program, open);
+        if (payload === null) {
+            return false;
+        }
+        const shape = this.program.types.at(payload).shape;
+        return is<Variable>(shape) && this.families.binder(this.program, id, shape) !== null;
     }
 
     wholeResult(id: InstanceId, type: TypeId): boolean {

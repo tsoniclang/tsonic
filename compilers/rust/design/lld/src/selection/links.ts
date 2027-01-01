@@ -1,5 +1,6 @@
 /** [lld]
  * Owns: External operations and what implements them.
+ * Establish a uniform bridge only for generic class members whose owner and parameters cross unchanged. Check the complete path, argument and result conversions, error and safety against every proposed link. Retain closed bridges for specializations, constraints and asynchronous adapters.
  * Excludes: Rediscovering selection, reachability or effects.
  */
 

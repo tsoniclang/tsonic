@@ -1,10 +1,16 @@
+import { ExternalForms } from "@program/targets/definitions";
+import { nativeOwner } from "../layout/class.js";
+import { Variable } from "@types/rows/type-rows";
+import { PairIndex } from "@base/identity/pair-index";
+import type { ExternalKey } from "@core/storage/key";
+import type { Id } from "@base/identity/id";
 import { rolePointer, roleSimdPacked } from "@source/facts";
 import type { ClassLayout } from "@core/storage/layout";
 import { is, move, type borrow, type mut, type owned, type uint32 } from "@platform/core";
 import { appendRow, createList, type List, rowAt, rowCount } from "@platform/list";
 import type { External } from "@program/rows/boundary";
 import type { Program } from "@program/rows/program";
-import type { Providers } from "./links.js";
+import type { Link, Links, Providers } from "./links.js";
 import { Refusal, siteOf } from "@program/targets/refusal";
 import { kindSlice, kindStaticValue } from "@types/domains/domains";
 import { zeros } from "@base/identity/uint32-vector";
@@ -306,4 +312,129 @@ export function checkArguments(
         }
     }
     return null;
+}
+
+// The native function must accept the class arguments without inspecting
+// them. A path alone is insufficient evidence for that claim.
+function genericMember(program: Program, id: Id<ExternalKey>, link: Link, links: Links, bounds: Bounds): boolean {
+    const member = program.external(id);
+    const owner = member.application.owner;
+    const signature = member.pattern;
+    const parent = member.declaringClass;
+    if (
+        owner === null ||
+        signature === null ||
+        parent === null ||
+        member.application.actuals.count !== 0 ||
+        link.waits ||
+        link.close !== null ||
+        nativeOwner(program, owner) ||
+        program.types.argumentCount(owner) === 0
+    ) {
+        return false;
+    }
+    const layout = program.classLayout(owner);
+    const external = layout === null ? null : layout.form.external;
+    if (external === null) {
+        return false;
+    }
+    for (let i: uint32 = 0; i < rowCount(bounds.required); i += 1) {
+        const bound = rowAt(bounds.required, i).id;
+        if (is<string>(bound) ? bound === external : bound === id.position) {
+            return false;
+        }
+    }
+    const count = member.signature.inputs.count;
+    const offset: uint32 = member.signature.receiver ? 1 : 0;
+    if (program.types.parameterCount(signature) + offset !== count) {
+        return false;
+    }
+    for (let i: uint32 = 0; i <= count; i += 1) {
+        const form = links.conversion(link, i);
+        const result = i === count;
+        if (!result && i < offset) {
+            if (form !== "&" && form !== "&mut") {
+                return false;
+            }
+            continue;
+        }
+        if (result && !member.signature.receiver) {
+            if (form !== "direct") {
+                return false;
+            }
+            continue;
+        }
+        const open = result ? program.types.resultType(signature) : program.types.parameterType(signature, i - offset);
+        const shape = program.types.at(open).shape;
+        if (
+            !is<Variable>(shape) ||
+            shape.asked ||
+            !shape.declaration.same(parent) ||
+            (form !== "direct" && !(result && form === "borrow"))
+        ) {
+            return false;
+        }
+        const actual = program.types.argument(owner, shape.position);
+        if (result) {
+            if (!member.signature.result.same(actual)) {
+                return false;
+            }
+        } else {
+            const input = program.input(program.at(member.signature.inputs, i));
+            if (!input.type.same(actual) || !input.content.owned()) {
+                return false;
+            }
+        }
+    }
+    return true;
+}
+
+function sameBridge(links: Links, a: Link, b: Link): boolean {
+    if (
+        a.path !== b.path ||
+        a.error !== b.error ||
+        a.safety !== b.safety ||
+        a.count !== b.count ||
+        a.waits ||
+        b.waits ||
+        a.close !== null ||
+        b.close !== null
+    ) {
+        return false;
+    }
+    for (let i: uint32 = 0; i < a.count; i += 1) {
+        if (links.conversion(a, i) !== links.conversion(b, i)) {
+            return false;
+        }
+    }
+    return true;
+}
+
+export function uniformLinks(
+    program: Program,
+    providers: Providers,
+    links: Links,
+    selected: List<Link | null>,
+    bounds: Bounds,
+): ExternalForms {
+    let proposed = new PairIndex();
+    let first = new PairIndex();
+    for (let i: uint32 = 0; i < providers.externals.count(); i += 1) {
+        const id = providers.externals.at(i);
+        const link = rowAt(selected, i);
+        if (link === null || !genericMember(program, id, link, links, bounds)) {
+            continue;
+        }
+        const member = program.external(id);
+        const prior = first.insert(member.origin.node.position, member.overload, i);
+        if (prior === null) {
+            proposed.insert(id.position, 0, id.position);
+        } else {
+            const representative = rowAt(selected, prior);
+            if (representative !== null && sameBridge(links, link, representative)) {
+                proposed.insert(id.position, 0, providers.externals.at(prior).position);
+            }
+        }
+    }
+    return new ExternalForms(program, proposed);
 }

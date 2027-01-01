@@ -111,6 +111,10 @@ export class EndPlan {
         return group === null ? null : this.walks.lookup(group, this.caller(type) ? 1 : 0);
     }
 
+    consumingEnd(type: TypeId): boolean {
+        return this.ends(type) && !this.drops(this.program, type) && !this.nativeDescent(type);
+    }
+
     nativeEnd(type: TypeId): boolean {
         return this.ends(type) && this.orderedEnds.at(type.position) === 0;
     }

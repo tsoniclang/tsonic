@@ -1,3 +1,4 @@
+import { DirectField, type FieldStorage, RawConstant, RawResult, SignedSize, UnsignedSize } from "../tree/choices.js";
 import { rolePointer } from "@source/facts";
 import { type Uint32Vector, zeros } from "@base/identity/uint32-vector";
 import type { ClassLayout } from "@core/storage/layout";
@@ -139,9 +140,20 @@ export class FieldName implements ImplicitlyCopyable {
     readonly owner: string;
     readonly source: string;
     readonly native: string;
-    readonly storage: string;
+    readonly storage: FieldStorage | null;
     constructor(owner: owned<string>, source: owned<string>, native: owned<string>, storage: owned<string>) {
-        this.storage = storage;
+        this.storage =
+            storage === "direct"
+                ? new DirectField()
+                : storage === "usize"
+                  ? new UnsignedSize()
+                  : storage === "isize"
+                    ? new SignedSize()
+                    : storage === "raw-result"
+                      ? new RawResult()
+                      : storage === "raw-constant"
+                        ? new RawConstant()
+                        : null;
         this.owner = owner;
         this.source = source;
         this.native = native;
@@ -196,6 +208,19 @@ export function nativeField(program: Program, paths: FieldNames, type: TypeId, p
         }
     }
     return null;
+}
+
+export function fieldTaken(program: Program, fields: FieldNames, type: TypeId, name: string): boolean {
+    const layout = program.classLayout(type);
+    if (layout === null) {
+        return false;
+    }
+    for (let i: uint32 = 0; i < layout.fields.count; i += 1) {
+        if (fieldName(program, fields, type, i) === name) {
+            return true;
+        }
+    }
+    return false;
 }
 
 export function fieldName(program: Program, names: FieldNames, type: TypeId, position: uint32): string {

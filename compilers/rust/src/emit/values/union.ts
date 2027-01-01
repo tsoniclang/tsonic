@@ -7,6 +7,8 @@ import {
     ReboxArm,
     SameArm,
     OwnTextOption,
+    ViewTextOption,
+    CopyOption,
     TextSlice,
 } from "../../tree/choices.js";
 import type { InstanceKey } from "@core/storage/key";
@@ -338,6 +340,23 @@ export function wholeArgument(
     return frame.expression(new Address(value, false, true));
 }
 
+export function deliverResult(
+    frame: mut<Frame>,
+    page: Source,
+    input: Use,
+    value: ExpressionId,
+    target: TypeId,
+): ExpressionId {
+    if (page.optionalResult()) {
+        const payload = optionalPayload(page.program, target);
+        if (payload !== null && page.body.expression(input.expression).type.same(payload)) {
+            const reference = wholeArgument(frame, page, input, value, payload);
+            return frame.expression(new Optional(reference));
+        }
+    }
+    return deliverUnion(frame, page, input, value, target);
+}
+
 export function deliverUnion(
     frame: mut<Frame>,
     page: Source,
@@ -657,7 +676,17 @@ export function resultUnion(
     const to = page.program.types.kind(type).same(kindUnion);
     const target: borrow<Target> = call.target.target;
     const whole = read && is<Id<InstanceKey>>(target) && page.layout.wholeResult(target, given);
-    const place = whole ? frame.tree.loanPlace(value) : value;
+    let place = whole ? frame.tree.loanPlace(value) : value;
+    if (from && read && is<Id<InstanceKey>>(target) && page.layout.optionalReference(target)) {
+        const payload = optionalPayload(page.program, given);
+        if (payload !== null) {
+            if (page.program.types.kind(payload).same(kindString)) {
+                place = frame.expression(new Adapt(value, new ViewTextOption()));
+            } else if (!page.layout.pointer(payload, readPassing)) {
+                place = frame.expression(new Adapt(value, new CopyOption()));
+            }
+        }
+    }
     if (given.same(type) || (!from && !to) || absence(page.program, type)) {
         return place;
     }

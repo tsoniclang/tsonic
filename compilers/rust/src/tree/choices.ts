@@ -40,6 +40,7 @@ export class TextSlice implements ImplicitlyCopyable {}
 export class EmptyArrayValue implements ImplicitlyCopyable {}
 export class ReadAddress implements ImplicitlyCopyable {}
 export class CloneOption implements ImplicitlyCopyable {}
+export class ViewTextOption implements ImplicitlyCopyable {}
 export class LendTextOption implements ImplicitlyCopyable {}
 export class OwnTextOption implements ImplicitlyCopyable {}
 export class LendOption implements ImplicitlyCopyable {}
@@ -47,6 +48,11 @@ export class BoxOption implements ImplicitlyCopyable {}
 export class CopyOption implements ImplicitlyCopyable {}
 export class OwnText implements ImplicitlyCopyable {}
 export class TakeCow implements ImplicitlyCopyable {}
+export class DirectField implements ImplicitlyCopyable {}
+export class UnsignedSize implements ImplicitlyCopyable {}
+export class SignedSize implements ImplicitlyCopyable {}
+export type FieldStorage = DirectField | UnsignedSize | SignedSize | RawResult | RawConstant;
+
 export class RawOutput implements ImplicitlyCopyable {}
 export class RawResult implements ImplicitlyCopyable {}
 export class RawConstant implements ImplicitlyCopyable {}
@@ -63,6 +69,7 @@ export type Adjustment =
     | EmptyArrayValue
     | ReadAddress
     | CloneOption
+    | ViewTextOption
     | LendTextOption
     | OwnTextOption
     | LendOption

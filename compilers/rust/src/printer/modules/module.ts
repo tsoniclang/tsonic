@@ -6,19 +6,10 @@ import type { Binding } from "../../tree/binding.js";
 import { Parts, type ImportNames } from "./imports.js";
 import { Authored, RustFile, RustVariant } from "../files.js";
 import { type borrow, Error, is, move, type mut, type owned, type uint32 } from "@platform/core";
-import {
-    argumentsOf,
-    typeParameters,
-    arrowType,
-    generics,
-    inputType,
-    printType,
-    published,
-    renderType,
-} from "../types.js";
+import { argumentsOf, arrowType, generics, inputType, printType, published, renderType } from "../types.js";
 import { queues } from "../release/work.js";
 import { driverModule } from "../driver.js";
-import { binding, declarationSite, lifetimePrefix } from "../names.js";
+import { typeParameters, binding, declarationSite, lifetimePrefix } from "../names.js";
 import { TextIndex } from "@base/text/text-index";
 import { type List, appendRow, createList, rowAt, rowCount } from "@platform/list";
 import { findUnits, scalarAt, sliceUnits, startsAt, unitLength } from "@platform/strings";

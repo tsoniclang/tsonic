@@ -58,6 +58,7 @@
  * Excludes: Reading verification instructions or deciding program behavior.
  * Emit the types module when it owns recursive work queues, even with no other items.
  * Compute the numbered field requirement over all selected applications of each declaration before assigning any word.
+ * Resolve all closed providers before grouping. Emit each selected generic bridge once, under its representative name.
  */
 
 import { design } from "../../design.js";

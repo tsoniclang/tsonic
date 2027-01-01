@@ -18,6 +18,16 @@
  * End calls use the explicit attempt for fallible ends. Adapt an infallible end if its shared definition returns a result.
  * Build one struct and one native Drop or one explicit release per retained hook receiver. Keep the release implementation in the declaration module. Do not discard a distinct receiver when reusing a declaration.
  * Check thread promises for each application independently of the shared declaration.
+ * Select each end through the layout's release representative, independently of the unique data declaration.
+ * Emit each selected queue step once, including when another receiver supplies its ordinary release.
+ * Emit only demanded local end implementations. A native leaf is consumed by value.
+ * A fallible view of an infallible end consumes through that end and returns success.
+ * Share over a native layout and retain the exact arguments of mixed layouts.
+ * A shared consuming end cannot remove the closed step required by a recursive queue.
+ * Emit that queue's step alone at the concrete argument list of the visited application.
+ * A descent has its own iteration and needs no separate step.
+ * Index consuming implementations which bind every argument by layout and operation. A closed supplier cannot occupy the same receiver and operation, even when its local end uses a different operation.
+ * For a record of reads use the field storage parameters in place of both ordinary type and lifetime parameters. The applied field types carry the names.
  */
 
 import type { OutputModules } from "../../selection/modules.js";

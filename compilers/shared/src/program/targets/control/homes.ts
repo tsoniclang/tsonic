@@ -618,11 +618,12 @@ class StorageFacts {
             // A later end has a use of its own, even when it runs on a failed exit.
             if (!use.action.same(usePut) && points.valid) {
                 const needed = points.supporting(key);
+                const addressed = points.addressed(key);
                 for (let k: uint32 = 0; k < needed.count(); k += 1) {
                     const slot = needed.at(k);
                     let state: mut<SlotState> = editRow(states, slot.position);
                     state.demands += 1;
-                    if (use.action.same(useChange) || use.access.mutable()) {
+                    if (k < addressed && (use.action.same(useChange) || use.access.mutable())) {
                         state.stable = false;
                     }
                     if (

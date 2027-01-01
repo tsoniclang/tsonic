@@ -10,7 +10,7 @@ import {
     transferReads,
     transferExits,
 } from "./readings/transfers.mjs";
-import { distinctCalls, genericCases, inferredCalls, writtenDefinitions } from "./readings/generics.mjs";
+import { distinctCalls, externalModes, genericCases, inferredCalls, writtenDefinitions } from "./readings/generics.mjs";
 import { test } from "node:test";
 import { libraries } from "../../../../../tests/programs/comparisons/libraries.mjs";
 import { compare } from "../../cases/comparison/compare.mjs";
@@ -216,6 +216,7 @@ test("every admitted root publishes both cleanup projections in each reached dom
     await context.test("repeated narrowed calls select exactly one body at the surviving type", () =>
         inferredCalls(api),
     );
+    await context.test("one native link cannot join different passing modes", () => externalModes(api));
     await context.test("equivalent written declarations retain every closed application", () =>
         writtenDefinitions(api),
     );

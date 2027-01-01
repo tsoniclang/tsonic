@@ -430,11 +430,13 @@ function filled(marks: Uint32Vector): boolean {
 }
 
 // Whether each row of the body is used.
+export function keepsPositions(uses: Uses): boolean {
+    return uses.retained().complete() && filled(uses.slots) && filled(uses.steps);
+}
+
 export function complete(uses: Uses): boolean {
     return (
-        uses.retained().complete() &&
-        filled(uses.slots) &&
-        filled(uses.steps) &&
+        keepsPositions(uses) &&
         filled(uses.members) &&
         filled(uses.places) &&
         filled(uses.taken) &&

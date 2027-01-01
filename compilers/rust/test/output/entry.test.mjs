@@ -10,7 +10,47 @@ import { dirname, join } from "node:path";
 import { runtime, application, build, execute, runClient } from "../support/build.mjs";
 import assert from "node:assert/strict";
 import test from "node:test";
-import { emit } from "./source.mjs";
+import { emit, checkClient } from "./source.mjs";
+
+test("a method independent of a nested native field keeps one receiver", () => {
+    const { project, diagnostic } = emit(
+        'import { Atomic } from "common:atomic";\n' +
+            'import { Copy } from "lang:capabilities";\n' +
+            "class Counter<T extends Copy> {\n" +
+            "    word: Atomic<T>; label: string;\n" +
+            '    constructor(value:T) { this.word=new Atomic<T>(value); this.label="counter"; }\n' +
+            "    readLabel():string { return this.label.clone(); }\n" +
+            "}\n" +
+            "export function small(n:int32):string { return new Counter<int32>(n).readLabel(); }\n" +
+            "export function large(n:uint64):string { return new Counter<uint64>(n).readLabel(); }",
+    );
+    assert.equal(diagnostic, null);
+    const text = project.files.map(file => file.text).join("\n");
+    assert.equal(text.match(/\bstruct Counter\w*\s*</g)?.length, 1);
+    assert.equal(text.match(/\bfn read_label\w*\(/g)?.length, 1);
+    checkClient(project, 'assert_eq!(library::small(1), "counter"); assert_eq!(library::large(1), "counter");');
+});
+
+test("a string read leaves the independent value type open", () => {
+    const { project, diagnostic } = emit(`
+        class Lookup<K, V> {
+            value: V;
+            constructor(value: owned<V>) { this.value = move(value); }
+            probe(key: K): int32 { return 42; }
+        }
+        export function narrow(key: string, value: int32): int32 {
+            return new Lookup<string, int32>(value).probe(key);
+        }
+        export function wide(key: string, value: int64): int32 {
+            return new Lookup<string, int64>(value).probe(key);
+        }
+    `);
+    assert.equal(diagnostic, null);
+    const code = project.files.map(file => file.text).join("\n");
+    assert.equal((code.match(/fn probe\b/g) ?? []).length, 1);
+    assert.match(code, /fn probe\([^{}]*key: &str/);
+    checkClient(project, 'assert_eq!(library::narrow("a", 1), library::wide("b", 2));');
+});
 
 test("map updates check the actual key and evaluate the fallback only on a miss", () => {
     const { project, diagnostic } = emit(`import { Map } from "common:collections";

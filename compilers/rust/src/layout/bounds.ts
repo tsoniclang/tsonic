@@ -1,3 +1,8 @@
+import { MachineTarget, Storage, storageEnd } from "@core/operations/machine";
+import { BindingRef } from "@core/bodies/structure";
+import { EndValue, EndRange, EndOffer } from "@program/targets/control/cleanup";
+import type { EndPlan } from "./ends.js";
+import { kindUnion, kindRecord } from "@types/domains/domains";
 import { arity, argument } from "./union.js";
 import { Id } from "@base/identity/id";
 import { PairIndex } from "@base/identity/pair-index";
@@ -11,14 +16,33 @@ import { Host, type Invocation, type Target } from "@program/targets/control/bod
 import type { Use, Suspension } from "@program/targets/control/events";
 import type { Selection } from "@program/targets/publication/select";
 import type { Definitions, Representatives } from "@program/targets/definitions";
-import { ClassType, InterfaceType, Variable, type TypeId } from "@types/rows/type-rows";
+import { ClassType, InterfaceType, Variable, type TypeId, type TypeRow } from "@types/rows/type-rows";
+
+export function receiverSlot(program: Program, source: Definitions, id: InstanceId, position: uint32): uint32 | null {
+    const receiver = source.receiver(id);
+    if (receiver === null) {
+        return null;
+    }
+    const shape = program.types.at(receiver).shape;
+    if (!is<ClassType>(shape)) {
+        return null;
+    }
+    const owner = shape.declaration;
+    for (let i: uint32 = 0; i < program.types.argumentCount(receiver); i += 1) {
+        const slot = program.types.at(program.types.argument(receiver, i)).shape;
+        if (is<Variable>(slot) && !slot.asked && !slot.declaration.same(owner) && slot.position === position) {
+            return i;
+        }
+    }
+    return null;
+}
 
 export function slotOf(program: Program, source: Definitions, id: InstanceId, shape: Variable): uint32 {
     const owner = program.instance(id).application.owner;
     if (owner !== null) {
         const nominal = program.types.at(owner).shape;
         if (!is<ClassType>(nominal) || !shape.declaration.same(nominal.declaration)) {
-            return arity(program, source, owner) + shape.position;
+            return receiverSlot(program, source, id, shape.position) ?? arity(program, source, owner) + shape.position;
         }
     }
     return shape.position;
@@ -153,19 +177,24 @@ class Choices {
         return application(terms, closed, children);
     }
 
+    forwardedType(edge: Forwarding, slot: uint32): TypeId {
+        const owner = this.program.instance(edge.target).application.owner;
+        const image = edge.open.owner;
+        const count: uint32 = owner === null ? 0 : arity(this.program, this.source, owner);
+        const open =
+            owner !== null && image !== null && slot < count
+                ? argument(this.program, this.source, owner, image, slot)
+                : this.program.types.argument(edge.open.actuals, slot - count);
+        return open;
+    }
+
     forwarded(terms: mut<List<Term>>, edge: Forwarding, old: Term): Term {
         if (!old.varies) {
             return old;
         }
         const slot = old.slot;
         if (slot !== null) {
-            const owner = this.program.instance(edge.target).application.owner;
-            const image = edge.open.owner;
-            const count: uint32 = owner === null ? 0 : arity(this.program, this.source, owner);
-            const open =
-                owner !== null && image !== null && slot < count
-                    ? argument(this.program, this.source, owner, image, slot)
-                    : this.program.types.argument(edge.open.actuals, slot - count);
+            const open = this.forwardedType(edge, slot);
             return this.image(terms, edge.caller, open, this.closed(edge.target, slot));
         }
         let children = createList<Term>();
@@ -393,24 +422,183 @@ function include(
     appendRow(clauses, bound);
 }
 
+// A selected argument can mention several of the caller's parameters. Only
+// the free positions of this routine can become its Rust obligations.
+function demand(view: Choices, required: mut<PairIndex>, id: InstanceId, open: TypeId): void {
+    if (!view.program.types.open(open)) {
+        return;
+    }
+    const position = view.slot(id, open);
+    if (position !== null) {
+        required.insert(view.groups.routine(id).position, position, 1);
+        return;
+    }
+    if (view.program.types.kind(open).same(kindUnion)) {
+        for (let i: uint32 = 0; i < view.program.types.memberCount(open); i += 1) {
+            demand(view, required, id, view.program.types.member(open, i));
+        }
+        return;
+    }
+    const record = view.program.types.kind(open).same(kindRecord);
+    if (!record && !view.program.types.applied(open)) {
+        return;
+    }
+    for (let i: uint32 = 0; i < view.program.types.argumentCount(open); i += 1) {
+        if (!record || view.program.types.fieldAccess(open, i).owned()) {
+            demand(view, required, id, view.program.types.argument(open, i));
+        }
+    }
+}
+
+function releaseDemand(view: Choices, ends: EndPlan, edges: List<Forwarding>, selected: mut<PairIndex>): PairIndex {
+    let required = new PairIndex();
+    for (let i: uint32 = 0; i < view.program.instances(); i += 1) {
+        const id = new Id<InstanceKey>(i);
+        if (!ends.selection.facts.index.body(i) || !view.groups.routine(id).same(id)) {
+            continue;
+        }
+        const app = view.program.instance(id).application;
+        const owner = app.owner;
+        if (app.actuals.count === 0 && (owner === null || arity(view.program, view.source, owner) === 0)) {
+            continue;
+        }
+        const body = ends.selection.body(i, new Host());
+        const sites = view.source.operations(id);
+        for (let j: uint32 = 0; j < rowCount(sites.calls); j += 1) {
+            const call: borrow<ExpressionKind<Use, Invocation, Suspension>> = body.expression(
+                rowAt(sites.calls, j),
+            ).kind;
+            if (!is<Call<Use, Invocation>>(call)) {
+                continue;
+            }
+            const target: borrow<Target> = call.target.target;
+            if (
+                !is<MachineTarget>(target) ||
+                !is<Storage>(target.operation) ||
+                !storageEnd.same(target.operation.action)
+            ) {
+                continue;
+            }
+            const open = view.source.expression(id, rowAt(call.inputs, 0).expression);
+            if (open !== null) {
+                demand(view, required, id, open);
+            }
+        }
+        for (let j: uint32 = 0; j < rowCount(sites.ends); j += 1) {
+            const end = rowAt(sites.ends, j);
+            const root = is<EndValue>(end)
+                ? end.value.root
+                : is<EndRange>(end)
+                  ? end.source
+                  : is<EndOffer>(end)
+                    ? end.value
+                    : end.binding;
+            if (!is<BindingRef>(root)) {
+                continue;
+            }
+            const row = body.binding(root);
+            const open = view.source.binding(id, root);
+            if (open !== null && (is<EndValue>(end) || (row.mode.owned() && ends.ends(row.type)))) {
+                demand(view, required, id, open);
+            }
+        }
+    }
+    let before: uint32 = 0;
+    while (before !== required.count() + selected.count()) {
+        before = required.count() + selected.count();
+        for (let i: uint32 = 0; i < rowCount(edges); i += 1) {
+            const edge = rowAt(edges, i);
+            const callee = view.groups.routine(edge.target);
+            const owner = view.program.instance(edge.target).application.owner;
+            const width: uint32 = owner === null ? 0 : arity(view.program, view.source, owner);
+            const count: uint32 = edge.open.actuals.count + width;
+            for (let j: uint32 = 0; j < count; j += 1) {
+                if (required.lookup(callee.position, j) === null) {
+                    continue;
+                }
+                const open = view.forwardedType(edge, j);
+                demand(view, required, edge.caller, open);
+                const slot = view.slot(edge.caller, open);
+                if (slot === null) {
+                    continue;
+                }
+                // The witnesses with the most demanding ends may differ on the two sides of a call.
+                const actual = view.closed(callee, j);
+                const operation = ends.operation(actual);
+                for (let end: uint32 = 1; end <= 4; end += 1) {
+                    const value = operation === end ? actual.position : selected.lookup(callee.position, j * 4 + end);
+                    if (value !== null) {
+                        selected.insert(edge.caller.position, slot * 4 + end, value);
+                    }
+                }
+            }
+        }
+    }
+    return move(required);
+}
+
+// End traits live on the argument's type, not on the type using it.
+// Supply only the operations that a retained routine actually requires.
+function endSuppliers(view: Choices, ends: EndPlan, required: PairIndex): PairIndex {
+    let result = new PairIndex();
+    for (let i: uint32 = 0; i < view.program.instances(); i += 1) {
+        const id = new Id<InstanceKey>(i);
+        const first = view.groups.routine(id);
+        if (first.same(id) || !ends.selection.facts.index.body(i)) {
+            continue;
+        }
+        const app = view.program.instance(id).application;
+        const owner = app.owner;
+        const width: uint32 = owner === null ? 0 : arity(view.program, view.source, owner);
+        for (let j: uint32 = 0; j < width + app.actuals.count; j += 1) {
+            if (view.positions.lookup(first.position, j) === null || required.lookup(first.position, j) === null) {
+                continue;
+            }
+            const wanted = ends.operation(view.closed(first, j));
+            const type = view.closed(id, j);
+            if (ends.releasing.has(type) && !ends.ends(type)) {
+                continue;
+            }
+            const supplied = ends.consumingEnd(type);
+            const actual: uint32 = supplied && ends.nativeEnd(type) ? 1 : ends.operation(type);
+            if ((wanted === 1 || wanted === 2) && actual < wanted) {
+                result.insert(type.position, wanted, 1);
+                if (actual === 0) {
+                    result.insert(view.groups.layout(type).position, wanted + 2, 1);
+                }
+            }
+        }
+    }
+    for (let i: uint32 = 0; i < view.program.types.count(); i += 1) {
+        const type = new Id<TypeRow>(i);
+        if (ends.consumingEnd(type)) {
+            result.insert(view.groups.layout(type).position, 0, 1);
+        }
+    }
+    return move(result);
+}
+
 export class Bounds {
     readonly witnesses: List<Witness>;
     readonly arguments: List<Term>;
     readonly clauses: List<Bound>;
     private readonly groups: Uint32Vector;
     private readonly implementations: Uint32Vector;
-    constructor(
-        program: Program,
-        selection: Selection,
-        source: Definitions,
-        groups: Representatives,
-        positions: PairIndex,
-    ) {
+    private readonly releases: PairIndex;
+    private readonly suppliers: PairIndex;
+    private readonly forwarded: PairIndex;
+    constructor(program: Program, ends: EndPlan, source: Definitions, groups: Representatives, positions: PairIndex) {
         const view = new Choices(program, groups, source, positions);
         let witnesses = createList<Witness>();
         let terms = createList<Term>();
         let direct = createList<Bound>();
-        const edges = collect(view, selection, witnesses, terms, direct);
+        const edges = collect(view, ends.selection, witnesses, terms, direct);
+        let forwarded = new PairIndex();
+        const releases = releaseDemand(view, ends, edges, forwarded);
+        this.forwarded = move(forwarded);
+        this.suppliers = endSuppliers(view, ends, releases);
+        this.releases = move(releases);
+
         const implementations = applications(program, witnesses, terms);
         const sets = contracts(witnesses, implementations);
         let clauses = createList<Bound>();
@@ -451,6 +639,24 @@ export class Bounds {
         this.witnesses = move(witnesses);
         this.arguments = move(terms);
         this.clauses = move(clauses);
+    }
+    suppliesEnd(type: TypeId, owner: TypeId, fails: boolean): boolean {
+        const offset: uint32 = this.plainLayout(owner) ? 2 : 0;
+        const operation: uint32 = fails ? 2 : 1;
+        return this.suppliers.lookup(type.position, offset + operation) !== null;
+    }
+
+    plainLayout(owner: TypeId): boolean {
+        return this.suppliers.lookup(owner.position, 0) === null;
+    }
+
+    forwardedEnd(id: InstanceId, position: uint32, operation: uint32): TypeId | null {
+        const actual = this.forwarded.lookup(id.position, position * 4 + operation);
+        return actual === null ? null : new Id<TypeRow>(actual);
+    }
+
+    requiresEnd(id: InstanceId, position: uint32): boolean {
+        return this.releases.lookup(id.position, position) !== null;
     }
     sameSubject(left: uint32, right: uint32): boolean {
         const a = rowAt(this.clauses, left);

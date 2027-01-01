@@ -44,6 +44,11 @@ export class Uses {
     }
 }
 
+/** [lld] The body tree and all stored slot and step positions survive unchanged. */
+export function keepsPositions(uses: Uses): boolean {
+    design();
+}
+
 /** [lld] A fast return requires unchanged structure as well as dense proof rows. It can only move the same body. */
 export function complete(uses: Uses): boolean {
     design();

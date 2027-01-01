@@ -4,7 +4,14 @@ import { Id } from "../../base/identity/id.js";
 import { PairIndex } from "../../base/identity/pair-index.js";
 import { Uint32Vector, zeros } from "../../base/identity/uint32-vector.js";
 import { type BindingRef, ExpressionRef, StatementRef, Point } from "../../core/bodies/structure.js";
-import { type InstanceId, InstanceKey, RequirementKey, ExternalKey, ClosureKey } from "../../core/storage/key.js";
+import {
+    type ExternalId,
+    type InstanceId,
+    InstanceKey,
+    RequirementKey,
+    ExternalKey,
+    ClosureKey,
+} from "../../core/storage/key.js";
 import {
     Error,
     is,
@@ -107,15 +114,94 @@ function parameterOf(program: Program, declaration: DeclarationId, position: uin
     return type === null || program.rows.parameterName(type) === null ? null : type;
 }
 
+// Closed evidence is retained even when the writer proves the same native
+// link. The declaration fixes parameter obligations and safety conditions.
+function sameExternal(program: Program, id: ExternalId, first: ExternalId): boolean {
+    const left = program.external(id);
+    const right = program.external(first);
+    const pattern = left.pattern;
+    const other = right.pattern;
+    if (
+        pattern === null ||
+        other === null ||
+        !pattern.same(other) ||
+        !left.origin.node.same(right.origin.node) ||
+        left.overload !== right.overload ||
+        left.rules.id !== right.rules.id ||
+        left.rules.unsafe !== right.rules.unsafe
+    ) {
+        return false;
+    }
+    const a = left.signature;
+    const b = right.signature;
+    if (
+        a.receiver !== b.receiver ||
+        a.inputs.count !== b.inputs.count ||
+        !a.content.same(b.content) ||
+        !a.origins.same(b.origins)
+    ) {
+        return false;
+    }
+    for (let i: uint32 = 0; i < a.inputs.count; i += 1) {
+        const input = program.input(program.at(a.inputs, i));
+        if (!input.content.same(program.input(program.at(b.inputs, i)).content)) {
+            return false;
+        }
+    }
+    const x = left.rules.effects;
+    const y = right.rules.effects;
+    const end = x.ends;
+    const otherEnd = y.ends;
+    return (
+        x.mayFail === y.mayFail &&
+        x.executionMayFail === y.executionMayFail &&
+        x.closeMayFail === y.closeMayFail &&
+        (end === null ? otherEnd === null : otherEnd !== null && end === otherEnd) &&
+        x.independent === y.independent &&
+        x.needsExecutor === y.needsExecutor &&
+        x.statedWork === y.statedWork &&
+        x.fixed === y.fixed &&
+        x.noResultCalls === y.noResultCalls &&
+        (left.deviceBody === null) === (right.deviceBody === null)
+    );
+}
+
+export class ExternalForms {
+    private readonly entries: PairIndex;
+
+    constructor(program: Program, proposed: PairIndex) {
+        let entries = new PairIndex();
+        for (let i: uint32 = 0; i < proposed.count(); i += 1) {
+            const id = new Id<ExternalKey>(proposed.leftAt(i));
+            const first = new Id<ExternalKey>(proposed.valueAt(i));
+            const root = proposed.lookup(first.position, 0);
+            if (proposed.rightAt(i) !== 0 || root === null || root !== first.position) {
+                throw new Error("Missing native operation representative");
+            }
+            if (sameExternal(program, id, first)) {
+                entries.insert(id.position, 0, first.position);
+            }
+        }
+        this.entries = move(entries);
+    }
+
+    representative(id: ExternalId): ExternalId | null {
+        const first = this.entries.lookup(id.position, 0);
+        return first === null ? null : new Id<ExternalKey>(first);
+    }
+}
+
 class DefinitionScope {
     readonly program: borrow<Program, program>;
     readonly selected: borrow<Selection, selected>;
     readonly sources: Uint32Vector;
+    readonly links: ExternalForms | null;
 
-    constructor(program: Program, selected: Selection) {
+    constructor(program: Program, selected: Selection, links: owned<ExternalForms | null>) {
         this.program = program;
         this.selected = selected;
         this.sources = families(program, selected);
+        this.links = move(links);
     }
 
     argument(subject: Subject, parameter: TypeId): TypeId | null {
@@ -513,7 +599,9 @@ function calls(scope: DefinitionScope, path: mut<Decisions>, body: SelectedBody,
                 }
             }
         } else if (is<Id<ExternalKey>>(target)) {
-            path.add(target.position, reason);
+            const links: borrow<ExternalForms | null> = scope.links;
+            const shared = links === null ? null : links.representative(target);
+            path.add(shared === null ? target.position : shared.position, reason);
         } else if (is<Id<ClosureKey>>(target)) {
             path.add(target.position, reason);
         } else if (is<Callable>(target) || is<DispatchSlot>(target)) {
@@ -780,11 +868,16 @@ export class Definitions {
     readonly groups: Representatives;
     private readonly names: UnionNames;
 
-    constructor(program: Program, selected: Selection) {
-        const scope = new DefinitionScope(program, selected);
+    constructor(program: Program, selected: Selection, links: owned<ExternalForms | null>) {
+        const scope = new DefinitionScope(program, selected, move(links));
         this.groups = solve(scope, null, null, null, null);
         this.names = new UnionNames(program, selected);
         this.scope = move(scope);
+    }
+
+    external(id: ExternalId): ExternalId | null {
+        const links: borrow<ExternalForms | null> = this.scope.links;
+        return links === null ? null : links.representative(id);
     }
 
     formals(subject: InstanceId | TypeId | DeclarationId): List<Formal> {
@@ -813,6 +906,12 @@ export class Definitions {
     contract(type: TypeId): borrow<StaticContract | null, this> {
         const owner = ownerOf(this.scope.program, type);
         return this.scope.program.rows.contract(owner);
+    }
+
+    receiver(id: InstanceId): TypeId | null {
+        const body = this.scope.selected.body(id.position, new Host());
+        const receiver = body.signature.receiver;
+        return receiver === null ? null : body.binding(receiver).declared;
     }
 
     result(id: InstanceId): TypeId | null {

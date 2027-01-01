@@ -1,6 +1,7 @@
 /** [lld]
  * The home in which an observed value waits for its use. Two questions, each with one owner. Which slot could hold the
  * value is decided here by the role of the child. Whether it has to wait is decided in held.ts.
+ * For a widened immediate read use the fresh operand from its computed base or single held read, subject to the same lifetime and effect checks.
  */
 
 import { design } from "../../../design.js";
@@ -18,7 +19,8 @@ import type { Observations } from "./observations.js";
  * 2. An access and its check must read the same index. Keep a computed or changing index once. Omit a copy only when
  *    indexSource names the original binding for both reads.
  * 3. Keep the root of a computed place if selection needs it later. An immediate test or field read ending
- *    at its parent can take a fresh value directly. Retain escaping and suspended roots.
+ *    at its parent can take a fresh value directly. Retain the base of a projected loan or forwarded place even
+ *    if the value stores no loans. Retain escaping and suspended roots.
  * 4. A computed call operand with an immediate reader may stand at the call. Its value and its loan must have
  *    a single use, with no retained address, delayed activation, suspension, later saved operand or independent end.
  *    The bounds of the loan, the written operand order and the selected cleanup decide this for every type.

@@ -56,6 +56,8 @@ export class Type implements ImplicitlyCopyable {
     bounds: Run<Type> | null;
     // A closed spelling in this file, never a replacement for the actual arguments.
     application: string | null;
+    // The arguments carry the individual read types and their loan names.
+    readFields: boolean;
     actuals: Run<Type> | null;
     requirement: string | null;
     // How many lifetimes the named type has.
@@ -83,6 +85,7 @@ export class Type implements ImplicitlyCopyable {
 
     constructor(name: owned<string>, inner: Id<Type> | null, extent: uint32 | null, second: Id<Type> | null) {
         this.application = null;
+        this.readFields = false;
         this.actuals = null;
         this.bounds = null;
         this.requirement = null;

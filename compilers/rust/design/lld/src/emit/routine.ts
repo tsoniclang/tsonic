@@ -7,6 +7,7 @@ import type { SourceSite } from "@program/targets/refusal";
  * Reuse the same line storage for statement comments. Treat docs inside a function as ordinary comments.
  * Use the result origin for a shared function and retain separate parameters for the implementation and its method.
  * Apply the result origin lifetime to a whole-enum reference when the body returns such an address.
+ * Preserve the loan of the binder under Option, including its declared origin, independently of the witness type.
  * Excludes: Converting a producer to a second entry by inspecting consumers.
  */
 

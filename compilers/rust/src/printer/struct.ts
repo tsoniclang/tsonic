@@ -25,7 +25,7 @@ import {
 import type { Tree } from "../tree/tree.js";
 import { attributes } from "./attributes.js";
 import { sequence } from "./statement.js";
-import { declarationSite, lifetimePrefix, lifetimeArguments } from "./names.js";
+import { typeParameters, declarationSite, lifetimePrefix, lifetimeArguments } from "./names.js";
 import {
     argumentsOf,
     closeCall,
@@ -36,7 +36,6 @@ import {
     renderType,
     stepHeader,
     releaseApplication,
-    typeParameters,
 } from "./types.js";
 import type { Writer } from "./writer.js";
 

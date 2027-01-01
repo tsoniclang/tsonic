@@ -31,7 +31,7 @@ import {
 } from "@types/domains/domains";
 import { type PassingMode, type TypeId, readPassing } from "@types/rows/type-rows";
 import { nativeOwner, pointerClass } from "../../layout/class.js";
-import { nullable, tagged } from "../../layout/union.js";
+import { nullable, tagged, readRecord } from "../../layout/union.js";
 import { representation } from "../../layout/carrier.js";
 import { scalarType } from "../../layout/shape.js";
 import { Type } from "../../tree/type.js";
@@ -137,7 +137,16 @@ function machineType(tree: mut<Tree>, forms: Forms, row: Carrier): Type | null {
 function appliedType(tree: mut<Tree>, forms: Forms, id: TypeId, spelling: Type): Type | null {
     let args = new IdList<Type>();
     const count = forms.layout.families.width(forms.program, id);
+    const reads = readRecord(forms.program, forms.layout.families.source, id);
     for (let i: uint32 = 0; i < count; i += 1) {
+        if (reads) {
+            const storage = fieldType(tree, forms, id, i);
+            if (storage === null) {
+                return null;
+            }
+            args.append(tree.types.add(storage));
+            continue;
+        }
         const child = valueRow(tree, forms, forms.layout.families.storageArgument(forms.program, id, i));
         if (child === null) {
             return null;
@@ -145,6 +154,7 @@ function appliedType(tree: mut<Tree>, forms: Forms, id: TypeId, spelling: Type):
         args.append(child);
     }
     let applied = spelling;
+    applied.readFields = reads;
     applied.actuals = tree.types.run(args);
     return applied;
 }

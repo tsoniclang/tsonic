@@ -1,3 +1,4 @@
+import type { ExternalId } from "@core/storage/key";
 import type { Id } from "@base/identity/id";
 import type { Cloned } from "../../tree/expression.js";
 import type { Expression } from "../../tree/expression.js";
@@ -23,6 +24,16 @@ import type { PairIndex } from "@base/identity/pair-index";
  * Emit declared class parameters in order. A native field with no open Rust spelling uses
  * the corresponding additional argument of that struct. Keep those arguments through a closed impl.
  * An actual selected by a type function retains its identity, including the arguments it captures.
+ * Use the closed field storage choice. Only layout reads descriptor spelling. Reject an unknown choice before emission.
+ * A type argument contributes a release bound only if an owned end or a forwarded requirement demands it.
+ * Bind untouched native storage on a shared receiver after the source parameters, avoiding method parameter collisions.
+ * Type an unchanged native owner with the bridge binders and each transported argument with its declared position. Recover the formals from the original callable signature. Keep the exact reference around the substituted type.
+ * Use the same parameter requirement for an end hook and the call to its retained routine.
+ * An infallible application of a fallible retained hook must still satisfy that routine's bounds.
+ * A varying slot unused by a hook contributes no bound merely by being present.
+ * Combine the end required by this body and all different end traits of forwarded parameters.
+ * When the body uses no local end, an actual forwarded trait is still required.
+ * Project each open read field into the scope of the current body. References keep the selected address and read storage which is already concrete keeps its own form.
  */
 import { design } from "../../../design.js";
 import type { InstanceId } from "@core/storage/key";
@@ -37,6 +48,11 @@ import type { Routine } from "../../tree/routine.js";
 import type { Source } from "../frame/source.js";
 import type { Forms } from "./typing.js";
 
+/** [lld] Use the source parameter name for a single direct read field and a name derived from the field otherwise. Select a different Rust word for each field. */
+export function readParameters(tree: mut<Tree>, forms: Forms, type: TypeId): Run<Type> {
+    design();
+}
+
 /** [lld] Make the distinct parameters of a shared nominal definition. */
 export function structParameters(tree: mut<Tree>, count: uint32): Run<Type> | null {
     design();
@@ -50,11 +66,16 @@ export function variantStorage(tree: mut<Tree>, forms: Forms, union: TypeId, arm
 export function fieldStorage(tree: mut<Tree>, forms: Forms, owner: TypeId, index: uint32, storage: Type): Type {
     design();
 }
-/** [lld] Apply declared parameters to the outermost storage, keeping the selected reference form. */
+/** [lld] Apply declared parameters to the outermost storage, keeping the selected reference form. A fixed variable keeps its entire selected storage, including a string slice. */
 export function routineStorage(tree: mut<Tree>, page: Source, open: TypeId | null, id: TypeId, storage: Type): Type {
     design();
 }
 /** [lld] Ask for a bound at an actual copy, including a lent projection delivered as a scalar value. A whole loan delivered by address needs none. */
+/** [lld] Copy the selected use with the same operation used to infer its bound. A fixed string read supplies a slice, even when other parameters vary. A bitwise copy needs no expression. */
+export function copyUse(page: Source, use: Use, value: Id<Expression>): Cloned | null {
+    design();
+}
+
 export function requireCopy(requirements: mut<PairIndex>, page: Source, use: Use): void {
     design();
 }
@@ -94,6 +115,11 @@ export function cloneValue(page: Source, type: TypeId, value: Id<Expression>): C
 }
 
 /** [lld] Apply the method signature with the argument names of the open contract. Retain the passing mode of the selected witness. */
+/** [lld] Keep concrete storage for a closed bridge. Otherwise replace its contained class or parameter with the declared generic form. */
+export function bridgeType(tree: mut<Tree>, forms: Forms, id: ExternalId, position: uint32, storage: Type): Type {
+    design();
+}
+
 export function contractType(tree: mut<Tree>, forms: Forms, contract: TypeId, open: TypeId, closed: TypeId): Type {
     design();
 }
@@ -105,6 +131,11 @@ export function wrapped(tree: mut<Tree>, storage: Type, value: Type): Type {
 
 /** [lld] Retain fixed arguments as typed Rust values in the implementation target. Leave the target absent for a fully general declaration. */
 export function releaseArguments(tree: mut<Tree>, forms: Forms, owner: TypeId): Run<Type> | null {
+    design();
+}
+
+/** [lld] Require the exact consuming operation of an owned field with open arguments. Within the same ownership component keep direct parameter bounds to avoid a circular proof. */
+export function releasePredicates(tree: mut<Tree>, forms: Forms, owner: TypeId): Run<Type> | null {
     design();
 }
 

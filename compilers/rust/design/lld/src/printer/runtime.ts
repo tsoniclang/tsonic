@@ -5,6 +5,7 @@ import { type Adjustment } from "../tree/choices.js";
  * Identify each operation at its own unsafe opening so the safety inventory counts the prefix copy and the single write independently.
  * Print the prefix and suffix of each typed conversion around its one operand.
  * Keep selection of an adaptation in the adapter or emitter.
+ * Map each present borrowed string to its slice. Do not lend the temporary Option.
  * Excludes: Choosing ownership, control flow or evaluation order.
  */
 

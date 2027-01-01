@@ -878,7 +878,7 @@ export function run(): int32 {
     runClient(project, "fn main(){assert_eq!(library::run(),42);}");
 });
 
-test("a lent field copied into an optional result needs Copy only on that method", () => {
+test("a lent field stays borrowed in an optional result and copies only at a closed scalar call", () => {
     const { project, diagnostic } = emit(`
 class Holder<K> {
     key: origins<K, key>;
@@ -903,8 +903,11 @@ export function go(): int32 {
 }`);
     assert.equal(diagnostic, null);
     const code = project.files.find(file => file.path === "app/main.rs").text;
-    assert.match(code, /impl<T: Copy> Keys<'_, T> \{[^}]*fn read\(/, code);
-    assert.match(code, /impl<'a, T> Keys<'a, T> \{[^}]*fn direct\(&self\) -> &'a T/, code);
+    const methods = code.match(/impl<'a, T> Keys<'a, T> \{([\s\S]*?)\n\}/)?.[1];
+    assert.ok(methods, code);
+    assert.match(methods, /fn read\(&self, ok: bool\) -> Option<&'a T>/, code);
+    assert.match(code, /\(a\.read\(ok\)\)\.copied\(\)/, code);
+    assert.match(methods, /fn direct\(&self\) -> &'a T/, code);
     runClient(project, "fn main(){assert_eq!(library::go(),42);}");
 });
 
@@ -956,4 +959,21 @@ test("an author's isSome is not evidence for a presence pattern", () => {
     const code = project.files.find(file => file.path === "app/main.rs").text;
     assert.match(code, /c\.is_some\(\)/);
     runClient(project, "fn main() { assert_eq!(library::total(), 17); }");
+});
+
+test("a projected optional read retains the temporary through the selected arm", () => {
+    const { project, diagnostic } = emit(`
+        class Label {
+            readonly text: string | null;
+            constructor(text: owned<string | null>) { this.text = move(text); }
+        }
+        function label(some: boolean): Label {
+            if (some) return new Label("value");
+            return new Label(null);
+        }
+        function inspect(text: string): boolean { return text === "value"; }
+        export function run(some: boolean): boolean { return inspect(label(some).text ?? ""); }
+    `);
+    assert.equal(diagnostic, null);
+    runClient(project, "fn main() { assert!(library::run(true)); assert!(!library::run(false)); }");
 });

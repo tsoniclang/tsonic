@@ -40,6 +40,7 @@ import {
     Place,
     type PlaceId,
     SharedStep,
+    TargetStep,
     type Step,
 } from "../../../core/storage/place.js";
 import {
@@ -296,11 +297,26 @@ export class Observations {
             return index;
         }
         const op = this.code.body.row(maker).operation;
-        const original = is<Copy>(op) ? wholeSlot(this.code.body, op.place) : null;
-        if (original === null) {
+        if (!is<Copy>(op)) {
+            return index;
+        }
+        const place = this.code.body.place(op.place);
+        const original = place.root;
+        if (!is<Id<Slot>>(original)) {
             return index;
         }
         const slot = this.code.body.slot(original);
+        const steps = place.steps;
+        if (
+            steps.count !== 0 &&
+            !(
+                steps.count === 1 &&
+                slot.content.read() &&
+                is<TargetStep>(this.code.body.step(this.code.body.at(steps, 0)))
+            )
+        ) {
+            return index;
+        }
         const state = this.homes.state(original);
         if (
             (!is<InputSlot>(slot.role) && !isLocal(slot)) ||
