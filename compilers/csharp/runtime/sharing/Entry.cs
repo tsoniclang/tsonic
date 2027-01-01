@@ -6,7 +6,7 @@ namespace Tsonic.Runtime;
 
 // LLD 5a. The queue, start failure and an early close compete for
 // one operation. Only the claimant can invoke or end its environment.
-internal sealed class Entry<T, Policy> where T : struct where Policy : struct, ReleaseItem<T>
+internal sealed class Entry<T, Policy> where Policy : struct, ReleaseItem<T>
 {
     private Func<T>? operation;
     private readonly Action end;
@@ -37,7 +37,7 @@ internal sealed class Entry<T, Policy> where T : struct where Policy : struct, R
     private T Run()
     {
         var run = Interlocked.Exchange(ref operation, null) ?? throw new OperationCanceledException();
-        T result = default;
+        T result = default!;
         Fault? failure = null;
         try { result = run(); }
         catch (Exception error) when (Fault.Capture(error, out var body)) { failure = body; }
@@ -59,7 +59,7 @@ internal sealed class Entry<T, Policy> where T : struct where Policy : struct, R
 // The thread holds the completion alive until publication. Only the
 // handle can join. Neither joining nor releasing an item holds the gate.
 internal sealed class Dedicated<T, Policy> : IDisposable
-    where T : struct where Policy : struct, ReleaseItem<T>
+    where Policy : struct, ReleaseItem<T>
 {
     private readonly Lock gate = new();
     private readonly Thread worker;
@@ -94,7 +94,7 @@ internal sealed class Dedicated<T, Policy> : IDisposable
 
     private void Publish(Func<T> run)
     {
-        T result = default;
+        T result = default!;
         Fault? error = null;
         try { result = run(); }
         catch (Exception problem) when (Fault.Capture(problem, out var saved)) { error = saved; }
@@ -136,7 +136,7 @@ internal sealed class Dedicated<T, Policy> : IDisposable
             detached = true;
             if (failure != null) throw failure;
             var result = value;
-            value = default;
+            value = default!;
             return result;
         }
     }
@@ -150,7 +150,7 @@ internal sealed class Dedicated<T, Policy> : IDisposable
             detached = true;
             if (!completed || failure != null) return;
             result = value;
-            value = default;
+            value = default!;
         }
         Discard(result);
     }

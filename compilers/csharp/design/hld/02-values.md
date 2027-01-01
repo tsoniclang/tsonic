@@ -13,7 +13,7 @@ Layout determines size, shape, indirection, unions and views. The modules in src
 | --- | --- |
 | `runtime/storage/` | `Capacity.cs` checks sizes. `Loan.cs` represents managed locations. `Handles.cs` implements public leases. |
 | `runtime/collections/` | `Arrays.cs`, `ManagedArrays.cs`, `Fixed.cs`, `List.cs`, `Items.cs`, `Slice.cs` and `TextArrays.cs` own element storage. |
-| `runtime/text/` | `Text.cs` owns text storage, `Format.cs` interpolation, `Boundary.cs` conversions and `Message.cs` failure text. |
+| `runtime/text/` | `Scalars.cs` advances a Unicode scalar in a string, `Format.cs` formats non-string parts, `Boundary.cs` checks incoming UTF-16 and `Message.cs` failure text. |
 | `runtime/numbers/` | `Number.cs` implements numeric edges, `SmallFloat.cs` half formats, `NumberText.cs` numeric parts and `Scalar.cs` scalar conversions. |
 
 ## 2. The form of each type
@@ -61,7 +61,7 @@ declarations. Private fields are internal. Keep frozen and restricted separate.
 | Primitive.Float32 | `x:float32` | `float x` | binary32 | — | .NET type |
 | Primitive.Float64 | `x:float64` | `double x` | binary64 | — | .NET type |
 | Primitive.Boolean | `x:boolean` | `bool x` | Primitive.Boolean | — | true or false |
-| Primitive.String | `s+="x"` | `string s` | no lent range, repeated append or retained interior | `Text` over string or private buffer | `s+=x` on a growing chain needs geometric growth. A lent range shares backing. |
+| Primitive.String | `s+="x"` | `string s` | every position, including an argument of a generic | — | A copy shares an immutable CLR string. |
 | Library.Array | `a:int32[3]` | `V3<int> a=default` with InlineArray(3) | 1–256 places and no escaping projection | managed array for a large, recursive or retained row. Clone on independent copy | `b=a` followed by `b[0]=1` must leave a alone on copy |
 | Library.List | `a:Row[]` | `Row[] a` | no length or capacity operation in its storage group. Element writes are fine. | `List<Row>` for growth with value access. Otherwise array and count. | `a[i].points++` on a List indexer fails for a struct. List has no safe span projection under the safety rules. |
 | Library.Slice | `a.slice(i,j)` | `ReadOnlySpan<int>` | local range | `ReadOnlyMemory<int>` or typed owner and limits | `await f()` between bind and use cannot retain a span |
@@ -128,8 +128,22 @@ Indirect storage gives a value record no identity.
 
 Reserve zero for absence where present. Preserve every valid value including zero,
 an empty string and an empty sequence. Collapse one closed arm to its
-type. Select T? for a simple optional scalar before constructing expressions.
-Read HasValue and only the proven payload. Require support across the connected
+type. Select T? for a simple optional scalar and string? for text before
+constructing expressions. A nullable CLR reference uses the reference's null.
+An assembly handle uses object or object? and the assembly boundary supplies
+the exact cast. A typed provider handle keeps its declared class. An opaque
+CLR value uses its declared struct or the nullable form of that struct.
+An immutable read of a simple nullable result returns the value. A saved
+argument or field initializer already has its selected representation. Use
+the saved value once, including for absence. An absent literal with no
+required home can supply the typed default directly. A conversion
+or absent result has no address to lend. To update a narrowed payload, keep
+the evaluated location of the nullable, project the old payload once and
+install the new value in the original location.
+Keep the same choice through storage, ordinary loans, suspended results and
+native adapters. Test for null before extracting a payload. Supply a tag
+only on conversion to a general sum. A task's completion and an iterator's
+progress are independent of a null payload. Require support across the connected
 representation, including calls and storage. A mutable arm location or a
 non-nullable generic constraint can require a tag and separate typed fields.
 For general sums use one tag per closed alternative, no overlapping fields and
@@ -142,7 +156,10 @@ zero for a loan. Project only the active arm.
 Use the C# 15 non-boxing pattern for disjoint CLR arms when conversions
 are unambiguous and every payload permits unrestricted value access.
 Exclude subtyping, collisions after CLR mapping, loans, mutable backing
-and any owner with an end. Emit `[Union]`, `IUnion`, typed constructors,
+and any owner with an end. A struct cannot define a conversion from a
+base type. Use a named factory for object and System.ValueType, as for
+an interface or a repeated CLR type. A base arm overlaps other types,
+so keep the explicit discriminator and exclude the disjoint pattern. Emit `[Union]`, `IUnion`, typed constructors,
 `HasValue`, `TryGetValue(out T)` and `Value`. The writer uses typed
 patterns for by-value matches and never calls the boxing `Value` getter.
 Zero has no value and no successful extraction. Accept zero as a real
@@ -326,92 +343,45 @@ materialization of a loan, start with one empty result, fill its selected
 field and set the tag after the field is ready. A move-only arm
 cannot be copied and the scalar path needs no field operations.
 
-## 7. Text and scalar values
+## 7. Strings and scalar values
 
-For Join, prepare the parts in order. Keep the checked kind even for a
-folded literal. A `char` writes one Unicode scalar into the inline part
-buffer as one or two UTF-16 units. A `uint32` writes decimal digits. Borrow their ranges through the
-length and fill passes. A caught Fault retains its immutable range.
-Scalar traversal produces one validated `char` per Unicode scalar.
+Write the native C# `string` keyword for a string in a field, parameter,
+result, local or type argument. A string copy shares the reference.
+An escaped literal is a complete value. Empty text is `""`. Reserve
+null for absence. The union of string and null has exactly the two
+CLR states of `string?`. Check for null before extracting the string.
+On widening to a tagged union supply the selected tag. A class named Text has only its declared meaning.
 
-A plain string needs no descriptor. For a retained range or growing text
-keep a well-formed UTF-16 range with a start and a length. The backing
-is a string for literals and unmodified CLR input or a private managed
-character array with a tail reservation cursor. An empty value needs
-no backing. A range copy shares its immutable content. Read with a
-bounded span. No mutable span escapes construction or tail reservation.
-A whole backing string passes to a
-CLR string parameter directly. A sliced or buffered range costs a new
-string and a linear copy per such conversion. A synchronous span needs
-neither. Plain string slicing copies a nontrivial substring and repeated
-concatenation copies the prefix on every append, quadratic for a growing
-loop. A private buffer and range avoid both costs while preserving
-immutable views. They add a discriminator, offsets and tail reservation.
+Check non-null foreign results and callback inputs for paired UTF-16
+surrogates before admitting a string. Search the input span for the first surrogate before checking pairs. Return the original reference
+on success. Check each element of an imported array. A native exception
+can supply a malformed diagnostic, so repair that snapshot alone.
+Outgoing strings pass directly to string and synchronous span parameters.
+A separately owned outgoing array still needs independent storage.
+Foreign storage that lends a slot must keep that slot stable.
 
-Write comparisons as ordinary operators, for example `code == "SYN03"`
-or `first != second`. Keep `Text.Literal("message")` for construction.
-A native string may contain an unpaired surrogate. Only the comparison
-accepts it directly. Compare its units without admitting the string as
-a Tsonic value. Null and malformed strings cannot equal any well-formed
-text. Retain checked import at the native boundary.
+Use `==` and `!=` for ordinal equality. Traverse Unicode scalars by
+advancing the UTF-16 offset by one or two units. A char formats one
+scalar. A uint32 formats decimal digits. Format integers through 128
+bits in invariant culture. Preserve the original floating bits, shortest
+round-trip digits and the tie and notation rules of Join.
 
-Compare text for equality by length, range identity and finally exact
-UTF-16 units. Keep a saved range unchanged after its source is replaced.
-Use ordinary library bodies for operations expressed by source calls.
-Format from the original bits. Use shortest round-trip digits with the
-tie and notation rules of Join of a float. Write to the measured span.
+Evaluate the selected parts in order, exactly once. A lone string
+passes through. Join several prepared strings with `string.Concat`.
+Format only the non-string operands. A replacement installs the
+completed result after every fallible part succeeds. Saved references
+keep observing the original string, including on self-append. Repeated
+append copies the prefix each time. Only author-written builder code
+can request different growth behavior.
 
-### Text and list replacement
-
-Use `Event.giveTo` at the selected acquisition. Growth requires an
-exact match to the executing store. For a conditional expression test
-the grant on the executed arm only. Preserve the original prefix through
-all potentially failing suffix evaluations, ownership changes, checks
-and required reentry. No grant means ordinary independent construction
-and replacement. A grant permits a physical optimization only when
-the CLR representation can keep all observable operations unchanged.
-
-For a list prepare the appended values first. Check the final count
-without overflow. At commitment use existing exclusive capacity or
-reserve geometrically and copy the live prefix once. Preserve the
-specified acquisition, copy, cleanup and install actions even when
-the backing remains the same. No mutation of an aliased old value.
-
-For text, check the result length before mutation. Return on an empty
-suffix. Reserve a tail in the existing buffer only if the range ends
-at the used frontier and the entire suffix fits. CompareExchange the
-frontier from that end to the new end. A losing writer, a string, a
-non-tail view or insufficient capacity requires a new geometrically
-sized buffer. Copy just the prefix range once. Fill the new interval
-from the prepared suffix, then publish the longer range. No reader uses
-the frontier as its length. A failed writer cannot modify published
-characters. A self-append reads the old interval. Charge linear total
-copying along a growing chain, with an additional prefix copy per fork.
-
-For a permitted text extension use `Text.Extend(ref s,piece)` at the
-matching installation only after the suffix succeeds. Keep a separate
-prepared range whenever another action can observe the old value.
-
-A store that reads its own old value uses the grant as follows. For
-`s = s + part` and `s += part` copy the range of the old text into a
-local, join the remaining parts once and call `Text.Extend(ref t, rest)`.
-The place keeps the old range until the replacement, so a failing part
-leaves it unchanged. For `xs = [...xs, a]` with one whole leading spread,
-no element duty and a replacement that ends nothing, prepare only `[a]`
-and append it to the list in its place at the installation. A CLR array
-form or an unlike type constructs an independent list.
-
-For decimal integer output through 128 bits, count digits
-including any sign and write directly to the final span with invariant
-TryFormat. Mixed joins carry integer bits and sign until that write.
-For one integer among text inputs compute the decimal width and
-total length once. Write the digits between the text ranges in the chosen
-buffer, consuming each claim in input order. A single text transfers
-directly. Use Text.Single for one formatted value. General joins retain
-the ordered part list.
-
-Read text parts by reference. Writers initialize the entire visible
-range before exposure. Unused capacity is never readable as text.
+For lists use `Event.giveTo` only at the matching installation on the
+executed path. Prepare appended values first and check the final count
+without overflow. If a whole leading spread has no element duty and
+the replacement ends nothing, append the prepared suffix in place.
+Use exclusive capacity or grow geometrically and copy the live prefix
+once. Keep all selected acquisitions, copies, cleanup and installation.
+Leave an aliased old value intact. Without the grant, or for a CLR array
+or unlike type, construct a separate list.
 
 ## 8. Package layouts
 
@@ -548,7 +518,7 @@ expression, callback or right side as a bounds failure.
 For list construction and growth, fill only the added range. The exact
 `PlainItems<T>` policy permits Span.Fill in windows of at most Int32.MaxValue
 elements. Other policies copy each seed in order, even if release is empty.
-Shrink in reverse order. Export managed lists by reading each live Element(i).Value once.
+Shrink in reverse order. Export managed lists by reading each live Element(i) once.
 Test a repeated object across import, export and release. Reserve a permanent
 cell for each selected lent constant before printing. Read the checked constant
 arm, including filled arrays. Do not match by text or representation.

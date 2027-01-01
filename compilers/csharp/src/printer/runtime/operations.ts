@@ -29,12 +29,9 @@ function suspend(symbols: Symbols, lines: mut<string[]>, row: Adapter): void {
 }
 
 function hostFailure(lines: mut<string[]>, row: Adapter): void {
-    lines.push(`        uint? kind = a0.Tag == ${row.values[0]}U ? a0.Read<uint>() : null;`);
-    lines.push(`        int? number = a1.Tag == ${row.values[1]}U ? a1.Read<int>() : null;`);
-    lines.push(
-        `        global::Tsonic.Runtime.Text? code = a1.Tag == ${row.values[2]}U ? a1.Read<global::Tsonic.Runtime.Text>() : null;`,
-    );
-    lines.push("        throw global::Tsonic.Runtime.Fault.Host(kind, number, code, a2, a3);");
+    lines.push(`        int? number = a1.Tag == ${row.values[0]}U ? a1.Read<int>() : null;`);
+    lines.push(`        string? code = a1.Tag == ${row.values[1]}U ? a1.Read<string>() : null;`);
+    lines.push("        throw global::Tsonic.Runtime.Fault.Host(a0, number, code, a2, a3);");
 }
 
 function body(symbols: Symbols, lines: mut<string[]>, row: Adapter): void {

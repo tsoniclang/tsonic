@@ -434,7 +434,9 @@ export function scalarStep(frame: mut<Frame>, source: Source, use: Use, collecti
     frame.emit(new Declare(offset, zero, false));
     const index = frame.add(new Reference(offset));
     const current = frame.add(new Reference(item));
-    return frame.add(new Syntax(["", ".TryNextScalar(ref ", ", out var ", ")"], [text, index, current]));
+    let step = new Syntax([".TryNextScalar(", ", ref ", ", out var ", ")"], [text, index, current]);
+    step.qualifier = "global::Tsonic.Runtime.StringScalars";
+    return frame.add(move(step));
 }
 
 export function forEachSource(

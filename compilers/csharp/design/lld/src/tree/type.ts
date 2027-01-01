@@ -5,6 +5,12 @@ export class Type implements ImplicitlyCopyable {
     readonly keyword: string;
     /** [lld] Selected once for every application of the same record declaration. */
     storageSuffix: string;
+    /** [lld] True for the CLR nullable representation selected by layout, independent of local aliases. */
+    nullable(): boolean {
+        design();
+    }
+    /** [lld] A native nullable reference projects to its non-null reference directly. Nullable value types extract a value. */
+    nullableReference: boolean;
     operation(name: string): string {
         design();
     }

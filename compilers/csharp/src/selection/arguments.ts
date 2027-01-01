@@ -23,7 +23,7 @@ export function transport(program: Program, id: TypeId): Type | null {
     if (type === null || kind.same(kindError) || type.keyword === "global::Tsonic.Runtime.BFloat") {
         return null;
     }
-    return type.storage() && type.keyword !== "global::Tsonic.Runtime.Text" ? null : type;
+    return type.storage() && type.keyword !== "string" ? null : type;
 }
 
 // The verifier has already proved the lifetime and effect of every
@@ -89,7 +89,7 @@ function scalarToken(name: string, display: boolean): string {
         "global::System.Half",
         "float",
         "double",
-        "global::Tsonic.Runtime.Text",
+        "string",
     ];
     const clr: string[] = [
         "Void",
@@ -111,7 +111,7 @@ function scalarToken(name: string, display: boolean): string {
     ];
     for (let i: uint32 = 0; i < names.len(); i += 1) {
         if (display && name === "System." + clr[i]) {
-            return clr[i] === "String" ? "string" : names[i].replaceAll("global::", "");
+            return names[i].replaceAll("global::", "");
         }
         if (!display && names[i] === name) {
             return "System." + clr[i];
@@ -179,7 +179,7 @@ function array(program: Program, layout: mut<Layout>, id: TypeId, access: Passin
         return null;
     }
     let value = new Transport(type, part, 0, (opaque ? part.keyword : metadata(part)) + "[]");
-    value.conversion = part.keyword === "global::Tsonic.Runtime.Text" ? "TextArrays" : "Arrays";
+    value.conversion = part.keyword === "string" ? "TextArrays" : "Arrays";
     if (access.read()) {
         value.mode = "in ";
     }
@@ -226,7 +226,7 @@ function optional(program: Program, layout: mut<Layout>, id: TypeId, access: Pas
             return null;
         }
         return new Transport(
-            access.read() ? new Type("global::Tsonic.Runtime.UnionLoan") : type,
+            access.read() && type.union ? new Type("global::Tsonic.Runtime.UnionLoan") : type,
             clrHandle(program, actual) ? managedType() : foreignType(layout.shapes, actual),
             armTag(program, actual),
             owner,
@@ -248,11 +248,11 @@ function optional(program: Program, layout: mut<Layout>, id: TypeId, access: Pas
         return null;
     }
     const name =
-        scalar.keyword === "global::Tsonic.Runtime.Text"
+        scalar.keyword === "string"
             ? "System.String"
             : "System.Nullable\u00601<" + (plain === null ? scalar.keyword : metadata(scalar)) + ">";
     return new Transport(
-        access.read() ? new Type("global::Tsonic.Runtime.UnionLoan") : type,
+        access.read() && type.union ? new Type("global::Tsonic.Runtime.UnionLoan") : type,
         scalar,
         armTag(program, actual),
         name,
@@ -275,21 +275,12 @@ function span(program: Program, layout: mut<Layout>, id: TypeId, access: Passing
         return parts;
     }
     const scalar = transport(program, program.types.argument(id, 0));
-    if (
-        scalar === null ||
-        (scalar.keyword === "global::Tsonic.Runtime.Text" && access.mutable()) ||
-        scalar.keyword === "void"
-    ) {
+    if (scalar === null || (scalar.keyword === "string" && access.mutable()) || scalar.keyword === "void") {
         return null;
     }
     const type = layout.select(program, id);
     if (type === null) {
         return null;
-    }
-    if (scalar.keyword === "global::Tsonic.Runtime.Text") {
-        let texts = new Transport(type, scalar, 0, "System.ReadOnlySpan\u00601<System.String>");
-        texts.conversion = "TextArrays";
-        return texts;
     }
     const name = access.mutable() ? "Span" : "ReadOnlySpan";
     let part = new Transport(type, scalar, 0, "System." + name + "\u00601<" + metadata(scalar) + ">");
@@ -360,7 +351,7 @@ export function passage(program: Program, layout: mut<Layout>, id: TypeId, acces
         return span(program, layout, id, access);
     }
     const type = transport(program, id);
-    if (type === null || (access.mutable() && type.keyword === "global::Tsonic.Runtime.Text")) {
+    if (type === null || (access.mutable() && type.keyword === "string")) {
         return null;
     }
     let part = new Transport(type, type, 0, metadata(type));

@@ -290,7 +290,7 @@ function matches(
     }
     if (
         !link.resultForm.isEmpty() &&
-        (result.scalar.scalar || result.scalar.keyword === "global::Tsonic.Runtime.Text") &&
+        (result.scalar.scalar || result.scalar.keyword === "string") &&
         closed === prefix + "readonly&" + expected
     ) {
         return true;
@@ -352,20 +352,21 @@ function inputsOf(
         } else if (value.type.block) {
             return false;
         }
-        if (value.mode === "ref " && value.scalar.keyword === "global::Tsonic.Runtime.Managed" && !link.exclusive) {
-            // A method of a CLR class changes its object. Only a struct needs its own location.
-            if (!link.instance || i !== 0) {
+        const receiver = link.instance && i === 0;
+        if (value.scalar.keyword === "object" && value.mode === "ref ") {
+            if (!receiver || link.exclusive) {
                 return false;
             }
             value.mode = "in ";
         }
-        if (
-            link.instance &&
-            i === 0 &&
-            value.scalar.keyword !== "global::Tsonic.Runtime.Managed" &&
-            !opaqueValue(program, input.type)
-        ) {
-            return false;
+        if (receiver && value.scalar.keyword !== "object") {
+            if (!opaqueValue(program, input.type)) {
+                return false;
+            }
+            // The ref belongs on the adapter parameter. Invoke the member on that location.
+            if (value.conversion === "ref ") {
+                value.conversion = "";
+            }
         }
         if (i < link.forms.len()) {
             const form = link.forms[i];
@@ -622,7 +623,6 @@ export function assemblyAdapter(
                   : owner.spelling + "." + method;
     }
     let adapter = new Adapter(id, name, result, row.rules.effects.mayFail, row.rules.effects.executionMayFail);
-    adapter.exclusive = link.exclusive;
     adapter.access = link.access === "constructor" ? "method" : link.instance ? "instance:" + link.access : link.access;
     let types: string[] = [];
     if (!inputsOf(program, layout, row, link, adapter)) {

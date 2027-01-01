@@ -164,7 +164,7 @@ export function writeInto(frame: mut<Frame>, source: Source, use: Use, target: T
     design();
 }
 
-/** [lld] Evaluate the argument at its source position and use the selected parameter representation. A lent sum supplied to a single member delivers that member. For a known callable selected as a direct lexical function, read the actual selected formal just as for an instance. Pass a stored address if the closure body requires one. Indirect function values keep the ordinary delegate ABI. Resolve the selected formal before deciding whether an owned argument can go straight to the parameter. A constant or owned temporary for a retained read goes into fresh storage. An ordinary value argument still takes its destination conversion. Match the selected formal storage. Pass an exact whole union through its checked read, or as a typed location for retention. Keep the operand selected by shared and preserve its saves, order and accesses. */
+/** [lld] Evaluate the argument at its source position and use the selected parameter representation. A lent sum supplied to a single member delivers that member. For a known callable selected as a direct lexical function, read the actual selected formal just as for an instance. Pass a stored address if the closure body requires one. Indirect function values keep the ordinary delegate ABI. Resolve the selected formal before deciding whether an owned argument can go straight to the parameter. A constant or owned temporary for a retained read goes into fresh storage. Use writeInto for a nullable read passed by value so that the saved binding supplies the conversion source, including for absence. Match the selected formal storage. Pass an exact whole union through its checked read, or as a typed location for retention. Keep the operand selected by shared and preserve its saves, order and accesses. */
 export function writeArgument(frame: mut<Frame>, source: Source, node: Call<Use, Invocation>, index: uint32): uint32 {
     design();
 }
@@ -211,7 +211,7 @@ export function installGroup(
     design();
 }
 
-/** [lld] Write the selected field or element into its declared native representation before installation. Preserve the actual location of a borrowed field. A field without a descriptor still needs ordinary value conversion when its concrete source and destination differ. */
+/** [lld] Write the selected field or element into its declared native representation before installation. Preserve the actual location of a borrowed field. Use writeInto for a field without an address or descriptor, including when a save converted its initializer. */
 export function initialValue(frame: mut<Frame>, source: Source, item: Initializer<Use>, receiver: BindingRef): uint32 {
     design();
 }

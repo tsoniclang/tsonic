@@ -157,7 +157,6 @@ export class Variable implements ImplicitlyCopyable {
     fromSource: boolean;
     name: string;
     type: Type;
-    optional: string;
     /** [lld] The selected input mode can become in on a shared open readonly parameter before printing. */
     mode: string;
     /** [lld] A by-reference input excluded by the selected by-reference result origins. Declaration only. */

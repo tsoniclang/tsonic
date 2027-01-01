@@ -9,7 +9,6 @@ export function needsFault(used: Runtime): boolean {
         used.bindings ||
         used.numbers ||
         used.faults ||
-        used.text ||
         used.collections ||
         used.boundary ||
         used.message
@@ -47,7 +46,6 @@ export function runtimeFiles(used: Runtime): string[] {
     const faults = needsFault(used);
     if (faults) {
         files.push("Fault.cs");
-        files.push("text/Text.cs");
         files.push("text/Boundary.cs");
     }
     if (used.numbers) {
@@ -70,6 +68,9 @@ export function runtimeFiles(used: Runtime): string[] {
     }
     if (used.pending || used.bindings || used.tasks) {
         files.push("storage/Pending.cs");
+    }
+    if (used.scalarReader) {
+        files.push("text/Scalars.cs");
     }
     if (used.format) {
         files.push("text/Format.cs");

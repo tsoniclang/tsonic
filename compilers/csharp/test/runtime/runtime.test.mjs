@@ -140,7 +140,7 @@ class Probe
 
 test("interpolation uses shortest digits at each input width", () => {
     run(
-        ["text/Text.cs", "text/Format.cs", "numbers/NumberText.cs", "Fault.cs"],
+        ["text/Scalars.cs", "text/Format.cs", "numbers/NumberText.cs", "Fault.cs"],
         `using System;
 namespace Tsonic.Runtime;
 static class Messages { internal const string Order = "order"; }
@@ -148,9 +148,9 @@ class Probe
 {
     static void Main()
     {
-        var text = Text.Concat([Text.Part.Of(1000000000000000.25), Text.Part.Of(false), Text.Part.Of(-0.0),
-            Text.Part.Of(1e-6), Text.Part.Of(1e21), Text.Part.Of(ulong.MaxValue), Text.Part.Brain(0x3dcd),
-            Text.Part.Of(double.Epsilon)]);
+        var text = string.Concat(StringFormat.Of(1000000000000000.25), StringFormat.Of(false), StringFormat.Of(-0.0),
+            StringFormat.Of(1e-6), StringFormat.Of(1e21), StringFormat.Of(ulong.MaxValue), StringFormat.Brain(0x3dcd),
+            StringFormat.Of(double.Epsilon));
         if (text != "1000000000000000.2false-00.0000011e+21184467440737095516150.15e-324")
             throw new Exception();
     }
@@ -301,7 +301,7 @@ static class Probe {
 
 test("a ValueTask result is delivered on the publisher loop and native messages are normalized", () => {
     run(
-        [...tasks, "async/Imports.cs", "async/Publication.cs", "text/Text.cs", "text/Boundary.cs"],
+        [...tasks, "async/Imports.cs", "async/Publication.cs", "text/Scalars.cs", "text/Boundary.cs"],
         String.raw`using System;
 using System.Threading.Tasks;
 namespace Tsonic.Runtime;
@@ -342,7 +342,7 @@ test("native owner moves once and native arrays are independent copies", () => {
             "storage/Foreign.cs",
             "storage/Capacity.cs",
             "Fault.cs",
-            "text/Text.cs",
+            "text/Scalars.cs",
             "text/Boundary.cs",
             "collections/Items.cs",
             "collections/List.cs",

@@ -1,6 +1,6 @@
 import { valueName, title } from "../../layout/platform.js";
 import { replace } from "lang:storage";
-import { aggregateType } from "../../layout/shape.js";
+import { armType } from "../../layout/shape.js";
 import { activeType } from "@program/types/type-contents";
 import { rowAt, rowCount } from "@platform/list";
 import { internal } from "../../selection/diagnostic.js";
@@ -79,7 +79,7 @@ export function lentConstants(program: Program, layout: mut<Layout>, tree: mut<T
 function constantType(program: Program, layout: mut<Layout>, id: ConstantId): Type | null {
     const row = program.value(id);
     if (is<TextConstant>(row)) {
-        return new Type("global::Tsonic.Runtime.Text");
+        return new Type("string");
     }
     if (
         is<ScalarConstant>(row) ||
@@ -181,7 +181,7 @@ export function constantOperand(shapes: Shapes, id: ConstantId): Operand | null 
     if (program.types.kind(row.type).same(kindArray) || program.types.kind(row.type).same(kindList)) {
         return array(shapes, row);
     }
-    let aggregate = new Aggregate(new Type(aggregateType(shapes, row.type).keyword));
+    let aggregate = new Aggregate(armType(shapes, row.type));
     if (tagged(program, row.type)) {
         const child = activeType(program, row.type, id);
         if (child === null) {

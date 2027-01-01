@@ -6,11 +6,11 @@ using System.Threading.Tasks;
 namespace Tsonic.Runtime;
 
 internal class Producer<T, Policy> : Execution<Unit, PlainItems<Unit>>, Source<T>
-    where T : struct where Policy : struct, ReleaseItem<T>
+    where Policy : struct, ReleaseItem<T>
 {
     private readonly Park park;
     private bool offered;
-    private T item;
+    private T item = default!;
     public Flow Worker => this;
     internal override bool Available => offered || Ready;
 
@@ -44,7 +44,7 @@ internal class Producer<T, Policy> : Execution<Unit, PlainItems<Unit>>, Source<T
     public bool Read(out T result)
     {
         result = item;
-        item = default;
+        item = default!;
         if (!offered) { Finish(); return false; }
         offered = false;
         return true;
@@ -66,7 +66,7 @@ internal class Producer<T, Policy> : Execution<Unit, PlainItems<Unit>>, Source<T
             {
                 producer.offered = false;
                 var unread = producer.item;
-                producer.item = default;
+                producer.item = default!;
                 try { producer.policy.Release(ref unread); }
                 catch (Fault error) { throw new Closed(error); }
             }
@@ -77,7 +77,7 @@ internal class Producer<T, Policy> : Execution<Unit, PlainItems<Unit>>, Source<T
 
 // The CLR owns the iterator state. Only a wait in the generated body
 // can keep a move pending. That wait is registered on this Flow.
-internal abstract class AsyncIterator<T> : Flow, Source<T> where T : struct
+internal abstract class AsyncIterator<T> : Flow, Source<T>
 {
     private IAsyncEnumerator<T>? iterator;
     private ValueTask<bool> move;
@@ -97,7 +97,7 @@ internal abstract class AsyncIterator<T> : Flow, Source<T> where T : struct
     private bool Result(ValueTask<bool> next, out T item)
     {
         bool more = next.GetAwaiter().GetResult();
-        item = more ? iterator!.Current : default;
+        item = more ? iterator!.Current : default!;
         return more;
     }
 
@@ -110,7 +110,7 @@ internal abstract class AsyncIterator<T> : Flow, Source<T> where T : struct
         if (!pending) return Result(next, out item);
         move = next;
         reading = true;
-        item = default;
+        item = default!;
         return false;
     }
 
@@ -159,7 +159,7 @@ internal abstract class AsyncIterator<T> : Flow, Source<T> where T : struct
     }
 }
 
-internal sealed class Advance<T> : Gate where T : struct
+internal sealed class Advance<T> : Gate
 {
     private Cursor<T> cursor;
     private readonly Source<T> source;

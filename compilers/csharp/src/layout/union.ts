@@ -3,6 +3,7 @@ import type { TypeNames } from "@program/types/public-names";
 import { Id } from "@base/identity/id";
 import type { TypeRow } from "@types/rows/type-rows";
 import { distinct, identifierKey, initial } from "../tree/item.js";
+import { clrHandle, opaqueValue, scalarName, storedHandle } from "./class.js";
 import { valueName } from "./platform.js";
 import { optionalPayload } from "@program/types/type-contents";
 import type { Program } from "@program/rows/program";
@@ -26,9 +27,19 @@ export function armTag(program: Program, arm: TypeId): uint32 {
     return absence(program, arm) ? 0 : arm.position + 1;
 }
 
-export function optionalText(program: Program, type: TypeId): uint32 | null {
-    const text = optionalPayload(program, type);
-    return text !== null && program.types.kind(text).same(kindString) ? armTag(program, text) : null;
+export function nullablePayload(program: Program, type: TypeId): TypeId | null {
+    const part = optionalPayload(program, type);
+    if (part === null) {
+        return null;
+    }
+    const kind = program.types.kind(part);
+    return kind.same(kindString) ||
+        scalarName(kind) !== null ||
+        clrHandle(program, part) ||
+        storedHandle(program, part) ||
+        opaqueValue(program, part)
+        ? part
+        : null;
 }
 
 function bounded(text: string): string {

@@ -43,8 +43,8 @@ export function main(): void {
     );
     invoke(cwd, "build", 0);
     const code = moduleSource(cwd);
-    assert.equal(code.match(/Text\.Extend\(ref [\w@.]+, value\);/g)?.length, 2);
-    assert.doesNotMatch(code, /Text\.Extend\(ref [\w@.]+, [\w@]+\.(?:Copy|Take)\(\)\)/);
+    assert.equal(code.match(/string\.Concat\([\w@.]+, value\)/g)?.length, 2);
+    assert.doesNotMatch(code, /string\.Concat\([\w@.]+, [\w@]+\.(?:Copy|Take)\(\)\)/);
     execFileSync("dotnet", ["run", "--project", "Example.csproj", "-c", "Release", ...sdkTargets(cwd)], {
         cwd,
         timeout: 90000,
@@ -903,8 +903,8 @@ export function main(): void {
     );
     invoke(cwd, "build", 0);
     const code = moduleSource(cwd);
-    assert.match(code, /return Text\.Equal\(dir, path\.root\);/);
-    assert.doesNotMatch(code, /path\.root\.Copy\(\)/);
+    assert.match(code, /return \(?dir == path\._root\)?;/);
+    assert.doesNotMatch(code, /path\._root\.Copy\(\)/);
     execFileSync("dotnet", ["run", "--project", "Example.csproj", "-c", "Release", ...sdkTargets(cwd)], {
         cwd,
         timeout: 90000,

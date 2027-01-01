@@ -313,6 +313,8 @@ export class ArmTest {
 }
 
 export class Widening {
+    /** [lld] A nullable source is matched by presence, without reading a tag or evaluating the operand twice. */
+    nullableSource: boolean;
     readonly source: Operand;
     readonly destination: Type | null;
     tags: uint32[];
@@ -353,12 +355,9 @@ export class TextLiteral implements ImplicitlyCopyable {
 }
 
 export class TextCall {
-    integerAt: uint32 | null;
-    owner: string;
     formats: string[];
-    readonly method: string;
     arguments: Operand[];
-    constructor(method: string) {
+    constructor() {
         design();
     }
 }

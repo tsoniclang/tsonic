@@ -225,9 +225,9 @@ public static class units {
     );
     invoke(cwd, "build", 0);
     const code = moduleSource(cwd);
-    assert.match(code, /\.@?unit\(new Text\.Input\(a0\), a1\)/);
+    assert.match(code, /\.@?unit\(a0, a1\)/);
     for (const method of ["view", "copy"]) {
-        assert.match(code, new RegExp(String.raw`\.@?${method}\(new Text\.Input\(a0\), new Arrays\.Input\(a1\)\)`));
+        assert.match(code, new RegExp(String.raw`\.@?${method}\(a0, new Arrays\.Input\(a1\)\)`));
     }
     execFileSync("dotnet", ["run", "--project", "Example.csproj", ...sdkTargets(cwd)], { cwd, timeout: 60000 });
 });
@@ -292,7 +292,7 @@ export function main(): void {
     );
     invoke(cwd, "build", 0);
     const code = moduleSource(cwd);
-    assert.match(code, /Text\.Extend\(ref /);
+    assert.match(code, /string\.Concat\(/);
     execFileSync("dotnet", ["run", "--project", "Example.csproj", ...sdkTargets(cwd)], { cwd, timeout: 60000 });
 });
 
@@ -918,15 +918,15 @@ class Probe : IDisposable {
         executor.enter(caller => {
         var p = new Probe();
         int x = 0;
-        var ready = ${owner}.set(caller, ref x);
+        var ready = ${owner}.Set(caller, ref x);
         if (x != 31) throw new Exception("synchronous prefix");
-        ${owner}.drain(caller);
+        ${owner}.Drain(caller);
         ready.GetAwaiter().GetResult();
-        if (${owner}.view(27).n != 27) throw new Exception("scalar");
-        if (${owner}.first(["ab", "c"]) != "ab") throw new Exception("text");
-        if (${owner}.read(new() { @é = 5 }) != 5) throw new Exception("name");
-        if (${owner}.apply(p.Add) != 5 || p.count != 0) throw new Exception("lent");
-        if (${owner}.run(p.Take) != 9 || p.count != 1) throw new Exception("owned");
+        if (${owner}.View(27).N != 27) throw new Exception("scalar");
+        if (${owner}.First(["ab", "c"]) != "ab") throw new Exception("text");
+        if (${owner}.Read(new() { @é = 5 }) != 5) throw new Exception("name");
+        if (${owner}.Apply(p.Add) != 5 || p.count != 0) throw new Exception("lent");
+        if (${owner}.Run(p.Take) != 9 || p.count != 1) throw new Exception("owned");
         });
     }
 }`,

@@ -11,14 +11,14 @@ internal struct Foreign
     private sealed class Resource(IDisposable item)
     {
         internal readonly IDisposable Item = item;
-        private Dictionary<string, Cell<Text>>? loans;
+        private Dictionary<string, Cell<string>>? loans;
 
-        internal Loan<Text> Borrow(string value)
+        internal Loan<string> Borrow(string value)
         {
             loans ??= new(StringComparer.Ordinal);
             if (!loans.TryGetValue(value, out var cell))
             {
-                cell = new(Text.Import(value));
+                cell = new(StringBoundary.Import(value));
                 loans.Add(value, cell);
             }
             return new(cell);
@@ -26,7 +26,7 @@ internal struct Foreign
     }
 
     private Resource? resource;
-    internal readonly Loan<Text> Borrow(string value) => resource!.Borrow(value);
+    internal readonly Loan<string> Borrow(string value) => resource!.Borrow(value);
 
     internal static Foreign Create(IDisposable value)
     {

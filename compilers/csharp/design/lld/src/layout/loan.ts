@@ -18,6 +18,7 @@ export function loan(program: Program, id: TypeId, read: boolean): boolean {
     design();
 }
 
+/** [lld] A slice carries its own view. A read of a callable, interface, scalar or native nullable payload carries the delivered value. Exclude these results from field loan cells and from byref binding of call expressions. */
 export function carried(program: Program, type: TypeId, read: boolean): boolean {
     design();
 }
@@ -37,7 +38,7 @@ export function selectedResult(groups: Representatives, type: Type, result: Resu
     design();
 }
 
-/** [lld] Select the existing carrier for a view, interface or read union. For a byref transported as a descriptor, return Loan<T> by value. Otherwise return ref or ref readonly for a byref. A native loan already uses a descriptor. */
+/** [lld] Select the existing carrier for a view, interface or read union. Return a read of a native nullable by value, including a default or a lifted payload. For a byref transported as a descriptor, return Loan<T> by value. Otherwise return ref or ref readonly for a byref. A native loan already uses a descriptor. */
 export function resultType(type: Type, read: boolean, ownedResult: boolean, descriptor: boolean): Type {
     design();
 }

@@ -46,6 +46,7 @@ import { emitMachine } from "./machine.js";
 import {
     Invoke,
     Child,
+    DefaultValue,
     Syntax,
     Reference,
     type Expression,
@@ -266,7 +267,12 @@ function writeInvocation(
     ) {
         if (signature.content.mutable() || type.interior) {
             reference = "ref ";
-        } else if (!type.scalar && !type.union && type.keyword !== "global::Tsonic.Runtime.Binding") {
+        } else if (
+            !type.scalar &&
+            !type.union &&
+            !type.nullable() &&
+            type.keyword !== "global::Tsonic.Runtime.Binding"
+        ) {
             reference = "in ";
         }
     }
@@ -350,7 +356,7 @@ export function protectedValue(
         frame.performed = call;
     } else if (!reference.isEmpty()) {
         const reserve = frame.temporary(type, resultRole.names(frame.names));
-        const initial = frame.add(new Syntax(["default"], []));
+        const initial = frame.add(new DefaultValue());
         frame.emit(new Declare(reserve, initial, false));
         const slot = frame.add(new Reference(reserve));
         result = frame.hold(slot, reference, frame.names);

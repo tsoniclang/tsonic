@@ -321,10 +321,7 @@ export function buildAdapters(
         const output = adapter.result;
         const part = output.taskPart;
         if (part !== null) {
-            const validates =
-                part.keyword === "global::Tsonic.Runtime.Text" ||
-                output.conversion === "TextArrays" ||
-                output.extent !== null;
+            const validates = part.keyword === "string" || output.conversion === "TextArrays" || output.extent !== null;
             if (validates && !adapter.executionMayFail) {
                 return new Refusal(
                     "CSHARP_LINK",

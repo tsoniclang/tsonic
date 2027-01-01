@@ -18,6 +18,8 @@ import { indexCast, extentOf, elementOf } from "../values/array.js";
 import { Type } from "../../tree/type.js";
 import { collectTail, appendTail } from "./iteration.js";
 import { growList, onlyInstalls } from "../values/growth.js";
+import { armOf } from "../values/place.js";
+import { tagged } from "../../layout/union.js";
 import { deliverValue } from "../values/union.js";
 
 // The CLR can throw from Dispose even when there is no source hook.
@@ -173,8 +175,28 @@ export function install(frame: mut<Frame>, source: Source, at: Point, location: 
     return location;
 }
 
+export function oldValue(frame: mut<Frame>, source: Source, place: Use, target: uint32): uint32 {
+    const id = source.body.expression(place.expression).type;
+    if (!frame.routine.expressionTypes[target].nullable() || tagged(source.program, id)) {
+        return target;
+    }
+    const previous = frame.type;
+    const read = armOf(frame, source, target, id);
+    frame.type = previous;
+    return read;
+}
+
 export function storePlace(frame: mut<Frame>, source: Source, use: Use, repeated: boolean): uint32 {
-    const target = writeTarget(frame, source, use, use.mode.mutable(), null);
+    const written = writeTarget(frame, source, use, use.mode.mutable(), null);
+    const step: borrow<Expression> = frame.routine.expressions[written];
+    // A narrowed payload read is a value. Preserve the nullable home for the store.
+    const target =
+        is<Syntax>(step) &&
+        step.projection &&
+        step.children.len() === 1 &&
+        frame.routine.expressionTypes[step.children[0]].nullable()
+            ? step.children[0]
+            : written;
     if (!repeated || use.save !== null) {
         return target;
     }

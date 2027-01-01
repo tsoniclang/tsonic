@@ -74,9 +74,6 @@ export function referenceCode(symbols: Symbols, value: Reference): string {
     const cell =
         value.constant && symbols.constantCells.contains(value.slot) && symbols.constantOwners.containsKey(value.slot);
     const base = value.constant ? symbols.constant(value.slot) + (cell ? ".value" : "") : symbols.slots[value.slot];
-    if (!value.constant && symbols.nullable.contains(value.slot) && value.fields.len() !== 0) {
-        return base + ".GetValueOrDefault()";
-    }
     return projection(symbols, base, value);
 }
 

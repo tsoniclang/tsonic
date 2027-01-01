@@ -6,7 +6,7 @@ namespace Tsonic.Runtime;
 
 // A job owns one observation right. The waiting body, a root,
 // or the releasing thread takes the only observation right.
-internal partial struct Job<T, Policy> where T : struct where Policy : struct, ReleaseItem<T>
+internal partial struct Job<T, Policy> where Policy : struct, ReleaseItem<T>
 {
     private Execution<T, Policy>? execution;
     private Task<T>? completed;
@@ -73,7 +73,7 @@ internal partial struct Job<T, Policy> where T : struct where Policy : struct, R
     }
 
     internal Wait<T> Wait<U, Release>(ref Execution<U, Release>? caller)
-        where U : struct where Release : struct, ReleaseItem<U>
+        where Release : struct, ReleaseItem<U>
     {
         var task = TakeForWait(out var pending);
         return new(task, pending == null ? null : new ChildGate(caller ??= new(), pending));

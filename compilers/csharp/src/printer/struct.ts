@@ -14,7 +14,7 @@ export function printLayouts(widths: Set<uint32>, rawAddress: boolean, views: st
     for (const width of widths) {
         if (width !== 0) {
             lines.push(`[global::System.Runtime.CompilerServices.InlineArray(${width})]`);
-            lines.push(`internal struct V${width}<T> : Extent<T,V${width}<T>> where T : struct`);
+            lines.push(`internal struct V${width}<T> : Extent<T,V${width}<T>>`);
             lines.push("{");
             lines.push("    private T first;");
             lines.push(`    public static uint Length => ${width}U;`);
@@ -199,7 +199,8 @@ function variant(lines: mut<string[]>, item: Struct, symbols: Symbols): void {
         if (item.storedFields.containsKey(i)) {
             lines.push(storedField(item, i, symbols, "        ", "        "));
         } else if (item.type.separate) {
-            lines.push(`        internal sealed class Case${tag} : Payload { internal ${field} Item; }`);
+            const required = field === "string" ? "required " : "";
+            lines.push(`        internal sealed class Case${tag} : Payload { internal ${required}${field} Item; }`);
             lines.push(`        internal ref ${field} ${item.names[i]} => ref ((Case${tag})this).Item;`);
         } else {
             lines.push(`        internal ${field} ${item.names[i]};`);

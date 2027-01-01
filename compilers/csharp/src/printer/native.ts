@@ -25,7 +25,7 @@ export function converted(symbols: Symbols, input: Transport, name: string): str
         return `(${name}.Tag == 0 ? null : ${name}.Data.${symbols.arm(input.armIndex)}.Export())`;
     }
     if (input.conversion === "TextInput") {
-        return `new ${symbols.support("Text")}.Input(${name})`;
+        return name;
     }
     if (input.conversion === "ByteInput") {
         return `new ${symbols.support("Arrays")}.Input(${name})`;
@@ -61,22 +61,18 @@ export function converted(symbols: Symbols, input: Transport, name: string): str
     if (input.type.block) {
         return `${symbols.support(input.conversion)}.Export(${name})`;
     }
-    if (keyword === "global::Tsonic.Runtime.Managed" && input.armIndex === 0) {
-        return `((${input.spelling})${name}.Value!)`;
+    if (keyword === "object") {
+        const suffix = input.type.nullable() ? "?" : "";
+        return `((${input.spelling}${suffix})${name})`;
     }
     if (input.scalar.foreign() && input.armIndex === 0) {
         return input.scalar.foreignValue ? `${name}.Value` : `${name}.As<${input.native}>()`;
     }
-    if (input.type.view && input.conversion === "TextArrays") {
-        return `${symbols.support("TextArrays")}.Export(${name})`;
-    }
     if (input.type.view) {
         return `${name}.${input.conversion}()`;
     }
-    if (input.armIndex === 0) {
-        return keyword === "global::Tsonic.Runtime.Text"
-            ? `${symbols.support("Text")}.Export(${name})`
-            : input.conversion + name;
+    if (input.armIndex === 0 || input.type.nullable()) {
+        return input.conversion + name;
     }
     const read = input.scalar.scalar ? "Read" : "As";
     const arm =
@@ -86,15 +82,11 @@ export function converted(symbols: Symbols, input: Transport, name: string): str
     if (input.scalar.block) {
         return `(${name}.Tag == 0 ? null : ${symbols.support(input.conversion)}.Export(${arm}))`;
     }
-    if (keyword === "global::Tsonic.Runtime.Managed") {
-        return `(${name}.Tag == 0 ? null : (${input.spelling})${arm}.Value!)`;
-    }
     if (input.scalar.foreign()) {
         const owned = input.scalar.foreignValue ? `(${input.native}?)${arm}.Value` : `${arm}.As<${input.native}>()`;
         return `(${name}.Tag == 0 ? null : ${owned})`;
     }
-    const present =
-        keyword === "global::Tsonic.Runtime.Text" ? `${symbols.support("Text")}.Export(${arm})` : `(${keyword}?)${arm}`;
+    const present = keyword === "string" ? arm : `(${keyword}?)${arm}`;
     return `(${name}.Tag == 0 ? null : ${present})`;
 }
 
@@ -162,12 +154,12 @@ export function returned(symbols: Symbols, output: Transport, call: string): str
         const extent = count === null ? "" : `, ${count}U`;
         return `${symbols.spelling(output.type.keyword)}.From(${symbols.support(output.conversion)}.ImportOptional(${call}${extent}))`;
     }
-    if (output.scalar.keyword === "global::Tsonic.Runtime.Managed") {
+    if (output.scalar.keyword === "object") {
         if (output.armIndex === 0) {
-            const managed = `${symbols.support("Managed")}.Wrap(${call})`;
+            const managed = `${symbols.support("Managed")}.Required(${call})`;
             return output.type.address ? `${symbols.support("Loan")}.Snapshot(${managed})` : managed;
         }
-        return `${symbols.spelling(output.type.keyword)}.From(${symbols.support("Managed")}.Optional(${call}))`;
+        return call;
     }
     if (output.scalar.foreign()) {
         if (output.armIndex === 0) {
@@ -175,11 +167,16 @@ export function returned(symbols: Symbols, output: Transport, call: string): str
         }
         return `${symbols.spelling(output.type.keyword)}.From(${symbols.spelling(output.scalar.keyword)}.Optional(${call}))`;
     }
-    const text = output.scalar.keyword === "global::Tsonic.Runtime.Text";
-    if (output.armIndex === 0) {
-        return text ? `${symbols.support("Text")}.Import(${call})` : call;
+    if (output.type.nullable()) {
+        return output.type.keyword === "string?"
+            ? `${symbols.support("StringBoundary")}.ImportOptional(${call})`
+            : call;
     }
-    return `${symbols.spelling(output.type.keyword)}.From(${text ? `${symbols.support("Text")}.ImportOptional(${call})` : call})`;
+    const text = output.scalar.keyword === "string";
+    if (output.armIndex === 0) {
+        return text ? `${symbols.support("StringBoundary")}.Import(${call})` : call;
+    }
+    return `${symbols.spelling(output.type.keyword)}.From(${call})`;
 }
 
 // Do all potentially failing argument conversions before releasing a
@@ -324,7 +321,11 @@ function prepare(symbols: Symbols, row: Adapter, inputs: mut<string[]>, before: 
             continue;
         }
         const expression = argument(symbols, row, input, `a${i}`);
-        if (!any || input.conversion === "ref ") {
+        if (
+            !any ||
+            input.conversion === "ref " ||
+            (i === 0 && row.access.startsWith("instance") && input.mode === "ref ")
+        ) {
             inputs.push(expression);
         } else {
             if (input.byReference && expression === `a${i}`) {
@@ -382,12 +383,7 @@ function instance(row: Adapter, inputs: string[]): string {
 
 function outType(value: Transport): string {
     const name = value.scalar.keyword;
-    const spelled =
-        name === "global::Tsonic.Runtime.Text"
-            ? "string"
-            : name === "global::Tsonic.Runtime.Managed"
-              ? value.spelling
-              : name;
+    const spelled = name === "object" ? value.spelling : name;
     return value.armIndex === 0 ? spelled : spelled + "?";
 }
 
@@ -466,12 +462,6 @@ export function adapter(symbols: Symbols, lines: mut<string[]>, row: Adapter): v
     if (!row.impossible) {
         prepare(symbols, row, inputs, before);
     }
-    if (!row.impossible && row.exclusive) {
-        before.push(`receiver = ${inputs[0]};`);
-        before.push("loaded = true;");
-        inputs[0] = "receiver";
-        cleanup.push("if (loaded) a0 = global::Tsonic.Runtime.Managed.Wrap(receiver);");
-    }
     if (!row.impossible) {
         additional(row, inputs);
         if (row.nativeCaller) {
@@ -512,10 +502,6 @@ export function adapter(symbols: Symbols, lines: mut<string[]>, row: Adapter): v
     lines.push(`    internal static ${result} N${row.id}(${signature.join(", ")})`);
     lines.push("    {");
     writebacks(symbols, lines, row, cleanup);
-    if (row.exclusive) {
-        lines.push(`        ${row.inputs[0].spelling} receiver = default;`);
-        lines.push("        bool loaded = false;");
-    }
     if (cleanup.len() !== 0 || row.fails) {
         lines.push("        try {");
         for (const action of before) {

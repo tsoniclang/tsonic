@@ -2,11 +2,12 @@ import { type Frame, discard, stableHome } from "../frame/frame.js";
 import type { Source } from "../frame/source.js";
 import type { TypeTest, Cast } from "@core/bodies/expressions";
 import type { Use } from "@program/targets/control/events";
-import { tagged, armTag, absence, sameStruct } from "../../layout/union.js";
+import { tagged, armTag, absence, sameStruct, nullablePayload } from "../../layout/union.js";
 import { rowCount, rowAt } from "@platform/list";
 import {
     type Expression,
     Reference,
+    Syntax,
     Literal,
     TextLiteral,
     localLiteral,
@@ -20,16 +21,29 @@ import {
 } from "../../tree/expression.js";
 import type { TypeId } from "@types/rows/type-rows";
 import { armType } from "../../layout/shape.js";
+import { optionalPayload } from "@program/types/type-contents";
 import { kindNever } from "@types/domains/domains";
 import { armOf } from "./place.js";
 import { Type } from "../../tree/type.js";
+
+export function presence(frame: mut<Frame>, value: uint32, present: boolean): uint32 {
+    const nullable = frame.routine.expressionTypes[value].nullable();
+    const check = nullable ? (present ? " is not null" : " is null") : present ? ".Tag != 0U" : ".Tag == 0U";
+    return frame.add(new Syntax(["", check], [value]));
+}
 
 export function tagSource(frame: Frame, value: uint32): uint32 {
     // The shared arm number survives a change in the set of possible arms.
     let subject = value;
     while (true) {
         const conversion: borrow<Expression> = frame.routine.expressions[subject];
-        if (!is<Widening>(conversion) || conversion.destination === null || !is<Child>(conversion.source)) {
+        if (
+            !is<Widening>(conversion) ||
+            conversion.nullableSource ||
+            conversion.destination === null ||
+            conversion.destination.nullable() ||
+            !is<Child>(conversion.source)
+        ) {
             break;
         }
         subject = conversion.source.index;
@@ -52,6 +66,25 @@ export function test(frame: mut<Frame>, source: Source, node: TypeTest<Use>, val
         }
         return frame.add(localLiteral(new Type("bool"), 0, match ? 1 : 0));
     }
+    if (frame.routine.expressionTypes[value].nullable()) {
+        let empty = false;
+        let present = false;
+        for (let i: uint32 = 0; i < rowCount(node.types); i += 1) {
+            const arm = rowAt(node.types, i);
+            if (absence(source.program, arm)) {
+                empty = true;
+            } else {
+                present = true;
+            }
+        }
+        if (empty === present) {
+            if (!is<Reference>(frame.routine.expressions[value])) {
+                discard(frame, value);
+            }
+            return frame.add(localLiteral(new Type("bool"), 0, empty ? 1 : 0));
+        }
+        return presence(frame, value, present);
+    }
     let result = new ArmTest(new Child(tagSource(frame, value)));
     for (let i: uint32 = 0; i < rowCount(node.types); i += 1) {
         result.tags.push(armTag(source.program, rowAt(node.types, i)));
@@ -64,7 +97,8 @@ export function widenValue(frame: mut<Frame>, source: Source, node: Cast<Use>, v
     // A flow refinement changes the possible tags, not the borrowed payload.
     if (
         frame.routine.expressionTypes[value].keyword === "global::Tsonic.Runtime.UnionLoan" &&
-        tagged(source.program, target)
+        tagged(source.program, target) &&
+        nullablePayload(source.program, target) === null
     ) {
         return value;
     }
@@ -75,8 +109,26 @@ export function widenValue(frame: mut<Frame>, source: Source, node: Cast<Use>, v
 }
 
 export function deliverValue(frame: mut<Frame>, source: Source, from: TypeId, to: TypeId, value: uint32): uint32 {
+    const actual = frame.routine.expressionTypes[value];
+    const payload = nullablePayload(source.program, to);
+    if (payload !== null && actual.keyword === "global::Tsonic.Runtime.UnionLoan") {
+        const previous = frame.type;
+        frame.type = armType(source.layout.shapes, to);
+        const optional = frame.type.keyword;
+        const item = armType(source.layout.shapes, payload);
+        const method = item.scalar ? "Read" : "As";
+        const held = frame.keep(value);
+        const result = frame.add(
+            new Syntax(
+                ["(", ".Tag == 0U ? default(" + optional + ") : ", "." + method + "<" + item.keyword + ">())"],
+                [held, held],
+            ),
+        );
+        frame.type = previous;
+        return result;
+    }
     if (
-        frame.routine.expressionTypes[value].keyword === "global::Tsonic.Runtime.UnionLoan" &&
+        actual.keyword === "global::Tsonic.Runtime.UnionLoan" &&
         tagged(source.program, to) &&
         (!tagged(source.program, from) || sameStruct(source.program, from, to))
     ) {
@@ -128,10 +180,37 @@ export function unionRead(frame: mut<Frame>, source: Source, use: Use, value: ui
     }
     const saved = use.save;
     const id =
-        saved !== null && native.union ? source.body.binding(saved).type : source.body.expression(use.expression).type;
+        saved !== null && (native.union || native.nullable())
+            ? source.body.binding(saved).type
+            : source.body.expression(use.expression).type;
     const outer = frame.type;
     frame.type = new Type("global::Tsonic.Runtime.UnionLoan");
     frame.requests.runtime.addresses = true;
+    if (native.nullable()) {
+        const part = optionalPayload(source.program, id);
+        if (part === null) {
+            throw new Error("Missing payload of a nullable input");
+        }
+        const held = frame.keep(value);
+        const tag = armTag(source.program, part);
+        const scalar = armType(source.layout.shapes, part).scalar;
+        const method = scalar ? "Scalar" : "Of";
+        const begin = scalar ? "" : "global::Tsonic.Runtime.Loan.Snapshot(";
+        const extract = native.nullableReference ? "!" : ".GetValueOrDefault()";
+        const end = extract + (scalar ? ")" : "))");
+        const result = frame.add(
+            new Syntax(
+                [
+                    "(",
+                    ` is not null ? global::Tsonic.Runtime.UnionLoan.${method}(${tag}U, ${begin}`,
+                    end + " : default(global::Tsonic.Runtime.UnionLoan))",
+                ],
+                [held, held],
+            ),
+        );
+        frame.type = outer;
+        return result;
+    }
     const original: borrow<Expression> = frame.routine.expressions[value];
     let result: uint32;
     const empty = is<Aggregate>(original) && original.armIndex !== null && original.armIndex === 0;
@@ -192,6 +271,7 @@ function deliverArms(frame: mut<Frame>, source: Source, selected: TypeId, target
         frame.type = type;
     }
     let arms = new Widening(new Child(input), type);
+    arms.nullableSource = frame.routine.expressionTypes[input].nullable();
     for (let i: uint32 = 0; i < source.program.types.memberCount(selected); i += 1) {
         const member = source.program.types.member(selected, i);
         for (let j: uint32 = 0; j < source.program.types.memberCount(target); j += 1) {

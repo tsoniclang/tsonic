@@ -24,7 +24,7 @@ import type { Program } from "@program/rows/program";
 import type { TypeId } from "@types/rows/type-rows";
 import { Type } from "../tree/type.js";
 import { kindString, kindSlice, kindCallable, kindInterface } from "@types/domains/domains";
-import { absence, tagged } from "./union.js";
+import { absence, nullablePayload, tagged } from "./union.js";
 
 // Shared prepares a scalar read independently unless its result can
 // refer to the parameter. Result origins number parameters after this.
@@ -43,7 +43,7 @@ export function scalarInput(type: Type, origins: ResultBinding, receiver: boolea
 }
 
 export function loan(program: Program, id: TypeId, read: boolean): boolean {
-    return read && tagged(program, id);
+    return read && tagged(program, id) && nullablePayload(program, id) === null;
 }
 
 // A borrowed binding already identifies its payload. Returning an address
@@ -52,7 +52,11 @@ export function carried(program: Program, type: TypeId, read: boolean): boolean 
     const kind = program.types.kind(type);
     return (
         kind.same(kindSlice) ||
-        (read && (kind.same(kindCallable) || kind.same(kindInterface) || scalarName(kind) !== null))
+        (read &&
+            (kind.same(kindCallable) ||
+                kind.same(kindInterface) ||
+                scalarName(kind) !== null ||
+                nullablePayload(program, type) !== null))
     );
 }
 
@@ -107,7 +111,7 @@ export function memberConvention(shapes: Shapes, body: SelectedBody, group: uint
     for (let i: uint32 = 0; i < rowCount(body.signature.parameters); i += 1) {
         const id = rowAt(body.signature.parameters, i);
         const input = body.binding(id);
-        if (input.mode.read() && tagged(shapes.program, input.type)) {
+        if (loan(shapes.program, input.type, input.mode.read())) {
             forms.push(`${i}` + (unionInput(shapes, body, id) ? "w" : "d"));
         }
     }
@@ -247,7 +251,7 @@ export function resultType(type: Type, read: boolean, ownedResult: boolean, desc
     let result = type;
     result.writableView = type.view && !read;
     result.borrowed = read && type.keyword === "global::Tsonic.Runtime.Binding";
-    result.address = !(read && type.scalar) && !result.borrowed && !type.view && !ownedResult;
+    result.address = !(read && (type.scalar || type.nullable())) && !result.borrowed && !type.view && !ownedResult;
     if (result.address && !descriptor) {
         result.refReturn = read && !type.interior ? "ref readonly " : "ref ";
     }
@@ -343,7 +347,7 @@ export function loanCells(shapes: Shapes): Set<uint32> {
             const target = program.field(id);
             if (
                 target.content.owned() ||
-                tagged(program, target.type) ||
+                loan(program, target.type, true) ||
                 carried(program, target.type, target.content.read())
             ) {
                 continue;

@@ -8,7 +8,6 @@ export class Imports {
     visible: Set<string>;
     referencedSupport: Set<string>;
     runtimeAlias: string;
-    textAlias: boolean;
     roots: Set<string>;
     constructor() {
         this.usingNames = new Set<string>();
@@ -19,7 +18,6 @@ export class Imports {
         this.aliases = new Map<string, string>();
         this.visible = new Set<string>();
         this.runtimeAlias = "";
-        this.textAlias = false;
         this.referencedSupport = new Set<string>();
         this.roots = new Set<string>();
     }
@@ -84,9 +82,6 @@ export class Imports {
 
     header(space: string, runtime: boolean): string {
         let lines: string[] = [];
-        if (runtime && this.textAlias) {
-            insertUsing(lines, "using Text = global::Tsonic.Runtime.Text;");
-        }
         if (runtime && !this.runtimeAlias.isEmpty()) {
             insertUsing(lines, "using " + this.runtimeAlias + " = global::Tsonic.Runtime;");
         }

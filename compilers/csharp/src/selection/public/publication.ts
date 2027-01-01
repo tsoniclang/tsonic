@@ -30,7 +30,7 @@ import {
 } from "@types/domains/domains";
 import { Transport } from "../../tree/binding.js";
 import { Type } from "../../tree/type.js";
-import { errorType, aggregateType, sequenceStorage, sequenceType, taskType } from "../../layout/shape.js";
+import { armType, errorType, aggregateType, sequenceStorage, sequenceType, taskType } from "../../layout/shape.js";
 import { armTag, tagged, absence } from "../../layout/union.js";
 import type { TypeId } from "@types/rows/type-rows";
 import { Publication, Projection, PublicRoot } from "../../tree/publication.js";
@@ -77,7 +77,7 @@ function simple(shapes: Shapes, id: TypeId): Transport | null {
     if (scalar === null) {
         return null;
     }
-    const name = scalar.keyword === "global::Tsonic.Runtime.Text" ? "string" : scalar.keyword;
+    const name = scalar.keyword;
     if (array) {
         const block = sequenceType(shapes, id);
         if (block === null) {
@@ -94,7 +94,7 @@ function simple(shapes: Shapes, id: TypeId): Transport | null {
         return value;
     }
     if (!arm.same(id)) {
-        return new Transport(aggregateType(shapes, id), scalar, armTag(program, arm), name + "?");
+        return new Transport(armType(shapes, id), scalar, armTag(program, arm), name + "?");
     }
     return new Transport(scalar, scalar, 0, name);
 }
@@ -135,6 +135,7 @@ function publication(shapes: Shapes, entry: Entry, names: Names, ownership: Type
     if (
         read &&
         !result.type.scalar &&
+        !result.type.nullable() &&
         !program.types.kind(sig.result).same(kindString) &&
         !(ownStruct(program, sig.result) && program.copies(sig.result) && !result.type.indirect)
     ) {

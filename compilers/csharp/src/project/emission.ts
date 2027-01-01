@@ -179,7 +179,7 @@ export function emitProject(program: Program, options: CSharpOptions, selection:
     if (handles) {
         addHandles(project, exports);
     }
-    if (used.managed || used.numbers || used.text || used.collections) {
+    if (used.managed || used.numbers || used.scalarUnits || used.collections) {
         project.files.push(messages());
     }
     scopeReturns(tree);
@@ -232,9 +232,6 @@ function includeSupport(
     collections: boolean,
     handles: boolean,
 ): void {
-    if (used.boundary) {
-        used.text = true;
-    }
     if (selection.main !== null && selection.selected.facts.failures.body(selection.main)) {
         used.faults = true;
     }
@@ -242,9 +239,6 @@ function includeSupport(
         used.collections = true;
     }
     publicRuntime(exports, used);
-    if (selection.main === null && used.text) {
-        used.boundary = true;
-    }
     if (handles) {
         used.records = true;
         used.objects = true;
@@ -669,13 +663,6 @@ function planImports(program: Program, symbols: mut<Symbols>, types: Struct[], s
         for (const name of symbols.imports[id].visible) {
             taken.insert(name);
         }
-        const importedText =
-            symbols.runtime &&
-            taken.contains("Text") &&
-            symbols.imports[id].referencedSupport.contains("Text") &&
-            !symbols.imports[id].visible.contains("Text") &&
-            !symbols.imports[id].bindings.containsKey("Text");
-        let needsTextName = false;
         let productKeys: string[] = [];
         let ambiguousMembers: string[] = [];
         for (const binding of symbols.imports[id].bindings) {
@@ -690,7 +677,6 @@ function planImports(program: Program, symbols: mut<Symbols>, types: Struct[], s
         }
         for (const item of symbols.imports[id].products) {
             const productName = identifierKey(symbols.modules.declared.get(item.key) ?? item.key);
-            needsTextName = needsTextName || productName === "Text";
             taken.insert(productName);
             productKeys.push(item.key);
         }
@@ -740,11 +726,6 @@ function planImports(program: Program, symbols: mut<Symbols>, types: Struct[], s
             const local = distinct(alias, taken);
             symbols.imports[id].aliases.set(key, local);
             symbols.imports[id].visible.insert(identifierKey(local));
-        }
-        if (importedText && !needsTextName) {
-            symbols.imports[id].textAlias = true;
-            symbols.imports[id].visible.remove("Text");
-            taken.remove("Text");
         }
         if (symbols.runtime && hidesSupport(symbols, id, taken)) {
             const alias = distinct("TsonicRuntime", taken);

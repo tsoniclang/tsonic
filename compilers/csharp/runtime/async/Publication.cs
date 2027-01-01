@@ -3,7 +3,7 @@ using System.Threading.Tasks;
 
 namespace Tsonic.Runtime;
 
-internal partial struct Job<T, Policy> where T : struct where Policy : struct, ReleaseItem<T>
+internal partial struct Job<T, Policy> where Policy : struct, ReleaseItem<T>
 {
     // Conversion and release stay on the owner, including a ready result.
     internal Task<TResult> Publish<TResult>(Action<Root, bool> admit, Func<T, TResult> convert, bool transfer = false)

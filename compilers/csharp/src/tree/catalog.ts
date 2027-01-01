@@ -5,7 +5,7 @@ import {
     Widening,
     Aggregate,
     Environment,
-    TextLiteral,
+    Syntax,
     TextCall,
     CollectionCall,
     Binary,
@@ -46,7 +46,7 @@ export class Runtime {
     policies: boolean;
     bindings: boolean;
     message: boolean;
-    text: boolean;
+    scalarReader: boolean;
     format: boolean;
     collections: boolean;
     numbers: boolean;
@@ -81,7 +81,7 @@ export class Runtime {
         this.policies = false;
         this.bindings = false;
         this.message = false;
-        this.text = false;
+        this.scalarReader = false;
         this.format = false;
         this.collections = false;
         this.numbers = false;
@@ -105,7 +105,7 @@ export class Runtime {
         if (type.keyword === "global::Tsonic.Runtime.ErrorValue") {
             this.message = true;
         }
-        if (type.keyword === "global::Tsonic.Runtime.Managed") {
+        if (type.keyword === "object" || type.keyword === "object?") {
             this.managed = true;
         }
         if (type.foreignValue) {
@@ -115,7 +115,6 @@ export class Runtime {
             this.foreign = true;
             this.boundary = true;
             this.addresses = true;
-            this.text = true;
         }
         if (type.runner !== "" || type.nestedTask) {
             this.tasks = true;
@@ -125,9 +124,6 @@ export class Runtime {
         }
         if (type.keyword === "global::Tsonic.Runtime.Binding" || type.nestedBinding) {
             this.bindings = true;
-        }
-        if (type.keyword === "global::Tsonic.Runtime.Text") {
-            this.text = true;
         }
         if (type.keyword === "global::Tsonic.Runtime.UnionLoan") {
             this.addresses = true;
@@ -152,9 +148,6 @@ export class Runtime {
             for (const child of item.items) {
                 this.operand(child);
             }
-        }
-        if (is<TextLiteral>(item)) {
-            this.text = true;
         }
         if (is<Literal>(item)) {
             this.type(item.type);
@@ -182,16 +175,14 @@ export class Runtime {
         if (is<Environment>(value)) {
             this.bindings = true;
         }
-        if (is<TextLiteral>(value)) {
-            this.operand(value);
+        if (is<Syntax>(value) && value.qualifier === "global::Tsonic.Runtime.StringScalars") {
+            this.scalarReader = true;
         }
-        if (is<TextCall>(value) && value.owner === "global::Tsonic.Runtime.ErrorValue") {
-            this.message = true;
-        }
-        if (is<TextCall>(value) && value.owner === "global::Tsonic.Runtime.Text") {
-            this.text = true;
-            if (value.method === "Concat" || value.method === "Extend") {
-                this.format = true;
+        if (is<TextCall>(value)) {
+            for (const format of value.formats) {
+                if (!format.isEmpty()) {
+                    this.format = true;
+                }
             }
         }
         if (is<CollectionCall>(value)) {
@@ -231,6 +222,9 @@ export class Runtime {
         if (value.conversion === "Arrays") {
             this.arrays = true;
         }
+        if (value.scalar.keyword === "string" || value.conversion === "TextArrays") {
+            this.boundary = true;
+        }
         if (value.conversion === "TextArrays") {
             this.textArrays = true;
         }
@@ -259,7 +253,6 @@ export class Runtime {
     statement(this: mut<Runtime>, item: Statement): void {
         if (is<Raise>(item) || (is<Try>(item) && item.handler !== null)) {
             this.message = true;
-            this.text = true;
         }
         if (is<Try>(item)) {
             this.faults = true;
@@ -269,7 +262,7 @@ export class Runtime {
     adapter(this: mut<Runtime>, row: Adapter): void {
         for (const item of row.outputs) {
             this.type(item.transport.scalar);
-            if (item.transport.scalar.keyword === "global::Tsonic.Runtime.Text") {
+            if (item.transport.scalar.keyword === "string") {
                 this.boundary = true;
             }
         }
@@ -300,7 +293,7 @@ export class Runtime {
         if (part !== null) {
             this.type(part);
         }
-        if (row.result.scalar.keyword === "global::Tsonic.Runtime.Text" || row.fails) {
+        if (row.result.scalar.keyword === "string" || row.fails) {
             this.boundary = true;
         }
         for (const input of row.inputs) {
@@ -326,7 +319,7 @@ export class Runtime {
             }
             this.type(input.type);
             this.type(input.scalar);
-            if (input.scalar.keyword === "global::Tsonic.Runtime.Text") {
+            if (input.scalar.keyword === "string") {
                 this.boundary = true;
             }
         }

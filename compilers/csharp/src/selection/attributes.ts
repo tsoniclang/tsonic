@@ -1,3 +1,4 @@
+import { carrierWord } from "@types/rows/carrier";
 import { Aggregate } from "../tree/expression.js";
 import { Host, Ordinary } from "@program/targets/control/bodies";
 import { type List, rowAt, rowCount } from "@platform/list";
@@ -332,16 +333,20 @@ function argumentProperties(layout: Layout, tree: Tree, types: mut<Struct[]>): v
         ) {
             continue;
         }
-        for (let j: uint32 = 0; j < types[i].fields.len(); j += 1) {
+        const program: borrow<Program> = layout.shapes.program;
+        const fields = program.fieldsOf(type);
+        if (fields === null) {
+            continue;
+        }
+        for (let j: uint32 = 0; j < types[i].fields.len() && j < fields.count; j += 1) {
             const part = types[i].fields[j];
+            const member = fieldAt(program, type, j).type;
+            const carrier = program.types.carrier(member);
             if (
                 (part.scalar ||
-                    part.keyword === "global::Tsonic.Runtime.Managed" ||
-                    (!part.borrowed &&
-                        !part.separate &&
-                        part.listForm.isEmpty() &&
-                        j < fieldRun(layout.shapes.program, type).count &&
-                        ownStruct(layout.shapes.program, fieldAt(layout.shapes.program, type, j).type))) &&
+                    part.keyword === "object" ||
+                    (carrier !== null && carrierWord.same(carrier.kind)) ||
+                    (!part.borrowed && !part.separate && part.listForm.isEmpty() && ownStruct(program, member))) &&
                 !part.cell &&
                 !part.address &&
                 !part.storage() &&

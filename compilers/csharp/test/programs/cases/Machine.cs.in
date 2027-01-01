@@ -79,7 +79,7 @@ internal static class MachineProbe
         Collections();
         uint scalar = @37(65U);
         Check(@34(scalar) == 65 && @35(scalar) == 65 && @36(scalar) == 65);
-        var text = Text.Import("detail");
+        var text = StringBoundary.Import("detail");
         var native = new Exception("native");
         Check(@38(text).Exception.Message == "detail");
         Check(ReferenceEquals(@39(native).Exception.InnerException, native));

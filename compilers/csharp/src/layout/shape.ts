@@ -15,7 +15,7 @@ import { BindingRef } from "@core/bodies/structure";
 import type { InstanceKey } from "@core/storage/key";
 import { rowCount } from "@platform/list";
 import { Host, ConstructorBody, Ordinary } from "@program/targets/control/bodies";
-import { carrierName, payloadNames } from "./union.js";
+import { carrierName, nullablePayload, payloadNames } from "./union.js";
 import { type Carrier, carrierBlock } from "@types/rows/carrier";
 import { Element, carrierType } from "./carrier.js";
 import { rolePointer, roleSimdPacked } from "@source/facts";
@@ -90,7 +90,7 @@ export function plainType(kind: Kind): Type | null {
         return binding;
     }
     if (kind.same(kindString)) {
-        return new Type("global::Tsonic.Runtime.Text");
+        return new Type("string");
     }
     if (kind.same(kindAbsence)) {
         return new Type("byte");
@@ -125,6 +125,18 @@ export function nativeBlock(shapes: Shapes, type: TypeId): boolean {
 // Use the selected closed payloads for function and interface values.
 // An imported delegate without a closed construction can still own a target.
 export function selectedPlain(shapes: Shapes, type: TypeId): Type | null {
+    const nullable = nullablePayload(shapes.program, type);
+    if (nullable !== null) {
+        const kind = shapes.program.types.kind(nullable);
+        const payload = plainType(kind) ?? handleValue(shapes, nullable);
+        if (payload === null) {
+            return null;
+        }
+        let result = new Type(payload.keyword + "?");
+        result.nullableReference =
+            kind.same(kindString) || clrHandle(shapes.program, nullable) || storedHandle(shapes.program, nullable);
+        return result;
+    }
     let value = plainType(shapes.program.types.storageKind(type));
     if (value !== null && value.keyword === "global::Tsonic.Runtime.Binding") {
         value.retained = nativeBlock(shapes, type);
@@ -139,6 +151,7 @@ function unionHomes(program: Program, selected: Selection): Map<uint32, TypeId> 
         if (
             !program.types.open(type) &&
             program.types.kind(type).same(kindUnion) &&
+            nullablePayload(program, type) === null &&
             selected.facts.names.home(type) !== null
         ) {
             const group = program.types.withoutAbsence(type);
@@ -175,7 +188,10 @@ export function prepareShapes(
         if (program.types.open(type)) {
             continue;
         }
-        if (!ownStruct(program, type) && !program.types.kind(type).same(kindUnion)) {
+        if (
+            !ownStruct(program, type) &&
+            (!program.types.kind(type).same(kindUnion) || nullablePayload(program, type) !== null)
+        ) {
             continue;
         }
         if (!program.types.withoutAbsence(type).same(type)) {
@@ -594,7 +610,10 @@ export function storage(shapes: Shapes, type: TypeId): boolean {
     if (wide(shapes, type) || nativeBlock(shapes, type) || identity(program, type) || platformOwner(program, type)) {
         return true;
     }
-    if (!ownStruct(program, type) && !program.types.kind(type).same(kindUnion)) {
+    if (
+        !ownStruct(program, type) &&
+        (!program.types.kind(type).same(kindUnion) || nullablePayload(program, type) !== null)
+    ) {
         return false;
     }
     return aggregateType(shapes, type).retained;
@@ -706,7 +725,7 @@ export function errorType(): Type {
 }
 
 export function managedType(): Type {
-    return new Type("global::Tsonic.Runtime.Managed");
+    return new Type("object");
 }
 
 function application(shapes: Shapes, id: TypeId, primary: uint32): Product | null {
@@ -734,7 +753,8 @@ function application(shapes: Shapes, id: TypeId, primary: uint32): Product | nul
             product.policies.insert(position);
         } else if (open !== null && shapes.program.types.open(open)) {
             if (product.slot(shapes.program, open) !== null) {
-                if (scalarName(shapes.program.types.kind(field.type)) === null) {
+                const part = selectedPlain(shapes, field.type);
+                if (part === null || (!part.scalar && part.keyword !== "string" && !part.nullable())) {
                     return null;
                 }
             } else if (!product.connect(shapes.program, open, field.type)) {

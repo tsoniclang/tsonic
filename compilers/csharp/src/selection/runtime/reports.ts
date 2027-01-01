@@ -1,13 +1,13 @@
 import type { Program } from "@program/rows/program";
 import type { TypeId } from "@types/rows/type-rows";
-import { kindInt32, kindString } from "@types/domains/domains";
+import { kindInt32, kindString, kindUInt32 } from "@types/domains/domains";
 import { optionalPayload } from "@program/types/type-contents";
 import { armTag } from "../../layout/union.js";
 import type { Adapter } from "../../tree/binding.js";
 
 export function failureTags(program: Program, kind: TypeId, code: TypeId, row: mut<Adapter>): boolean {
     const present = optionalPayload(program, kind);
-    if (present === null) {
+    if (present === null || !program.types.kind(present).same(kindUInt32)) {
         return false;
     }
     let number: uint32 = 0;
@@ -24,7 +24,6 @@ export function failureTags(program: Program, kind: TypeId, code: TypeId, row: m
     if (number === 0 || text === 0) {
         return false;
     }
-    row.values.push(armTag(program, present));
     row.values.push(number);
     row.values.push(text);
     return true;

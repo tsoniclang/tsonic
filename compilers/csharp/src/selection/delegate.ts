@@ -1,18 +1,14 @@
 import { type Field, type ClassLayout, Cleanup, type InterfaceLayout } from "@core/storage/layout";
-import { optionalText } from "../layout/union.js";
+import { nullablePayload } from "../layout/union.js";
 import { fieldAt, ownStruct } from "../layout/class.js";
 import type { Program } from "@program/rows/program";
 import type { ParameterRule, InputRules } from "@source/external";
 import type { TypeId, PassingMode } from "@types/rows/type-rows";
-import { kindCallable, kindList } from "@types/domains/domains";
+import { kindCallable, kindList, kindString } from "@types/domains/domains";
 import type { Layout } from "../layout/layout.js";
 import { Type } from "../tree/type.js";
 import { DelegateCall, Transport } from "../tree/binding.js";
 import { transport } from "./arguments.js";
-
-function spelling(part: Type): string {
-    return part.keyword === "global::Tsonic.Runtime.Text" ? "string" : part.keyword;
-}
 
 function name(args: string[], output: string): string {
     const action = output === "void";
@@ -42,7 +38,8 @@ export function delegateName(program: Program, id: TypeId): string | null {
     for (let i: uint32 = 0; i < program.types.parameterCount(id); i += 1) {
         const parameterType = program.types.parameterType(id, i);
         const parameterAccess = program.types.parameterAccess(id, i);
-        if (parameterAccess.read() && optionalText(program, parameterType) !== null) {
+        const payload = nullablePayload(program, parameterType);
+        if (parameterAccess.read() && payload !== null && program.types.kind(payload).same(kindString)) {
             args.push("string?");
             continue;
         }
@@ -50,9 +47,9 @@ export function delegateName(program: Program, id: TypeId): string | null {
         if (part === null || parameterAccess.mutable() || part.keyword === "void") {
             return null;
         }
-        args.push(spelling(part));
+        args.push(part.keyword);
     }
-    return name(args, spelling(result));
+    return name(args, result.keyword);
 }
 
 function exported(program: Program, id: TypeId, mode: PassingMode, later: boolean): Transport | null {
@@ -98,11 +95,11 @@ function singleMethod(program: Program, id: TypeId, consuming: boolean): Transpo
         if (part === null || part.keyword === "void") {
             return null;
         }
-        args.push(spelling(part));
+        args.push(part.keyword);
     }
     let type = new Type("global::Tsonic.Runtime.Binding");
     type.borrowed = true;
-    let slot = new Transport(type, type, 0, name(args, spelling(result)));
+    let slot = new Transport(type, type, 0, name(args, result.keyword));
     slot.callback = id.position;
     slot.conversion = "Method";
     return slot;
@@ -213,7 +210,7 @@ export class Results {
     result(this: mut<Results>, program: Program, id: TypeId, rules: InputRules): Transport | null {
         if (!program.types.kind(id).same(kindCallable)) {
             const part = transport(program, id);
-            return part === null ? null : new Transport(part, part, 0, spelling(part));
+            return part === null ? null : new Transport(part, part, 0, part.keyword);
         }
         if (!this.active.insert(id.position) || !program.types.resultBinding(id).access.value()) {
             return null;
@@ -233,7 +230,7 @@ export class Results {
                 if (part.keyword === "void") {
                     return null;
                 }
-                let scalar = new Transport(part, part, 0, spelling(part));
+                let scalar = new Transport(part, part, 0, part.keyword);
                 if (parameterAccess.read()) {
                     scalar.mode = "in ";
                 }

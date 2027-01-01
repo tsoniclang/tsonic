@@ -22,7 +22,12 @@ export function install(frame: mut<Frame>, source: Source, at: Point, location: 
     design();
 }
 
-/** [lld] Respect the checked save and evaluate the place once. A direct native variable or a chain of plain native struct fields on an ordinary local denotes a fixed location. Use that location directly for both reads and writes. This is a test of the emitted C# address form only. Keep one ref before the old read for a repeated element, call, indirection, or field through a loan. Never remove an authored ref or a selected save. */
+/** [lld] Read a proven present arm from the captured nullable location only when the checked store operates on the narrowed payload. An ordinary store reads its location directly. */
+export function oldValue(frame: mut<Frame>, source: Source, place: Use, target: uint32): uint32 {
+    design();
+}
+
+/** [lld] Respect the checked save and evaluate the place once. A narrowed native nullable payload has no separately assignable location. Preserve the entire nullable location through an update, projecting only the old read. A direct native variable or a chain of plain native struct fields on an ordinary local denotes a fixed location. Use that location directly for both reads and writes. This is a test of the emitted C# address form only. Keep one ref before the old read for a repeated element, call, indirection, or field through a loan. Never remove an authored ref or a selected save. */
 export function storePlace(frame: mut<Frame>, source: Source, use: Use, repeated: boolean): uint32 {
     design();
 }

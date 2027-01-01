@@ -24,7 +24,6 @@ export class Dispatch {
     receiversKept: Set<uint32>;
     readonly id: uint32;
     result: Type;
-    optionalTexts: Map<uint32, uint32>;
     inputs: Variable[];
     targets: uint32[];
     adapters: uint32[];
@@ -39,7 +38,6 @@ export class Dispatch {
         this.receiversKept = new Set<uint32>();
         this.id = id;
         this.result = result;
-        this.optionalTexts = new Map<uint32, uint32>();
         this.inputs = [];
         this.targets = [];
         this.adapters = [];

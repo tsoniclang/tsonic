@@ -84,7 +84,7 @@ internal abstract class Flow
 }
 
 internal class Execution<T, Policy>(Policy policy = default) : Flow
-    where T : struct where Policy : struct, ReleaseItem<T>
+    where Policy : struct, ReleaseItem<T>
 {
     private Policy release = policy;
     internal void Release(ref T result) => release.Release(ref result);

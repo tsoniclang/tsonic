@@ -15,8 +15,6 @@ export class Imports {
     referencedSupport: Set<string>;
     /** [lld] Reserve a namespace alias only for a collision with a needed runtime type. */
     runtimeAlias: string;
-    /** [lld] Resolve an imported type that would otherwise shadow the runtime Text, without taking any name from source. */
-    textAlias: boolean;
     roots: Set<string>;
     constructor() {
         design();

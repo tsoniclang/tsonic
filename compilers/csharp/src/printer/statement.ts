@@ -4,6 +4,7 @@ import { withCaller } from "./runtime/executor.js";
 import { ReadyTask, AsyncTask } from "../tree/routine.js";
 import {
     Aggregate,
+    DefaultValue,
     Syntax,
     Reference,
     Literal,
@@ -269,6 +270,9 @@ function component(symbols: Symbols, row: Routine, value: Statement, indent: str
             return `${prefix}${type} ${name}`;
         }
         const item: borrow<Expression> = row.expressions[initial];
+        if (is<DefaultValue>(item) && (type === "string" || type === "object") && byref.isEmpty()) {
+            return `${prefix}${type} ${name} = default!`;
+        }
         const inferred = byref.isEmpty() && showsType(symbols, item, typeName(variable.type));
         const declaration = `${prefix}${inferred ? "var" : type} ${name}`;
         const operator = byref.isEmpty() ? "=" : "= ref";

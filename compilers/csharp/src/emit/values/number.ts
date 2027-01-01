@@ -30,7 +30,7 @@ import {
     NumericCall,
 } from "../../tree/expression.js";
 import { NumericMethod } from "../../tree/operator.js";
-import { storedHandle } from "../../layout/class.js";
+import { clrHandle, storedHandle } from "../../layout/class.js";
 import type { Frame } from "../frame/frame.js";
 import type { Source } from "../frame/source.js";
 import type { Scalar, Negate, Cast, Compare } from "@core/bodies/expressions";
@@ -66,7 +66,8 @@ export function comparison(frame: mut<Frame>, source: Source, node: Compare<Use>
     if (is<PlainSubject>(subject)) {
         value.text = subject.same(compareText);
         if (subject.same(compareIdentity)) {
-            if (storedHandle(source.program, source.body.expression(node.left.expression).type)) {
+            const id = source.body.expression(node.left.expression).type;
+            if (storedHandle(source.program, id) || clrHandle(source.program, id)) {
                 const prefix = relation.same(relationEqual) ? "" : "!";
                 return frame.add(
                     new Syntax([`${prefix}global::System.Object.ReferenceEquals(`, ", ", ")"], [left, right]),

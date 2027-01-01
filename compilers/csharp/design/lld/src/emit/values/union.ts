@@ -5,6 +5,11 @@ import type { Use } from "@program/targets/control/events";
 import { design } from "../../../design.js";
 import type { TypeId } from "@types/rows/type-rows";
 
+/** [lld] Test the native null or tag zero once on the already evaluated operand. */
+export function presence(frame: mut<Frame>, value: uint32, present: boolean): uint32 {
+    design();
+}
+
 /** [lld] For an immediate discriminant or an unsaved borrowed union argument follow only the operand of a tagged-to-tagged arm conversion. The shared tag and address of its active field already identify the borrowed value. Stop at any other expression, preserving the original evaluation and any saved value. */
 export function tagSource(frame: Frame, value: uint32): uint32 {
     design();
@@ -20,7 +25,7 @@ export function widenValue(frame: mut<Frame>, source: Source, node: Cast<Use>, v
     design();
 }
 
-/** [lld] Deliver an already checked alternative into its destination representation, including byte absence, tagged storage and exact identity. Types with one struct need no conversion. For a matching union or an individual arm saved as a descriptor, read the selected union from that descriptor at value delivery. A loan destination uses unionRead directly. */
+/** [lld] Deliver an already checked alternative into its destination representation, including byte absence, tagged storage and exact identity. Types with one struct need no conversion. For a matching union or an individual arm saved as a descriptor, read the selected union from that descriptor at value delivery. A loan destination uses unionRead directly. A native nullable and a wider tagged sum convert once at the boundary. Read a general loan by its selected carrier. */
 export function deliverValue(frame: mut<Frame>, source: Source, from: TypeId, to: TypeId, value: uint32): uint32 {
     design();
 }

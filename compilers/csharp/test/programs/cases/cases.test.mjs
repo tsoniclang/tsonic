@@ -371,7 +371,7 @@ test("clients sharing a runtime keep distinct caught faults without a site table
         calls: [{ call: "run" }],
         output: {
             exports: [{ name: "run", owner: "Tsonic.Exports.Example.Probe", executor: "", method: "Run" }],
-            runtime: ["Fault.cs", "text/Text.cs", "text/Boundary.cs"],
+            runtime: ["Fault.cs", "text/Scalars.cs", "text/Boundary.cs"],
             files: [
                 {
                     path: "generated/example/main.cs",

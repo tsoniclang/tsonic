@@ -97,6 +97,10 @@ export function armOf(frame: mut<Frame>, source: Source, receiver: uint32, arm: 
         }
         return frame.add(new Syntax(["default(byte)"], []));
     }
+    if (owner.nullable()) {
+        const extract = owner.nullableReference ? "!" : ".GetValueOrDefault()";
+        return frame.add(placeStep(["", extract], [receiver]));
+    }
     if (owner.keyword === "global::Tsonic.Runtime.UnionLoan") {
         const spelling = type.indirect ? "global::Tsonic.Runtime.Owner" : type.keyword;
         const method = type.scalar ? "Read" : "As";

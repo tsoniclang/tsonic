@@ -75,8 +75,8 @@ import { constantOperand } from "../values/constant.js";
 import { fieldAt } from "../../layout/class.js";
 import { fieldStorage } from "../types/struct.js";
 import { fieldOf, sharedField, armOf } from "../values/place.js";
-import { tagged, absence, sameStruct } from "../../layout/union.js";
-import { deliverValue, test, widenValue, unionRead } from "../values/union.js";
+import { tagged, absence, sameStruct, nullablePayload } from "../../layout/union.js";
+import { deliverValue, presence, test, widenValue, unionRead } from "../values/union.js";
 import { eventAt, nativeAt } from "../frame/events.js";
 import { elementOf, beginAggregate, array, sliceOf } from "../values/array.js";
 import { conversion, binaryNumber, unaryNumber, comparison } from "../values/number.js";
@@ -103,7 +103,7 @@ import {
     groupValue,
 } from "./construction.js";
 import { joinText } from "../values/text.js";
-import { growsList, growsText, growText } from "../values/growth.js";
+import { growsList } from "../values/growth.js";
 import { suspend } from "../suspension/resume.js";
 import type { TypeId } from "@types/rows/type-rows";
 import { MachineTarget } from "@core/operations/machine";
@@ -423,8 +423,8 @@ export function writeConditional(
     const places =
         !stored &&
         (writable ||
-            (addressable(source, node.yes) &&
-                addressable(source, node.no) &&
+            (addressable(frame, source, node.yes, first) &&
+                addressable(frame, source, node.no, second) &&
                 (!frame.type.union || returning || sameLayout(frame, first, second)) &&
                 !frame.type.view));
     if (frame.routine.blocks[yes].nodes.len() === 0 && frame.routine.blocks[no].nodes.len() === 0) {
@@ -588,9 +588,7 @@ export function writeInterpolate(frame: mut<Frame>, source: Source, id: Expressi
         }
         values.push(piece);
     }
-    return growsText(frame, source, node)
-        ? growText(frame, source, node, values)
-        : joinText(frame, source, node, values, 0);
+    return joinText(frame, source, node, values);
 }
 
 export function writeFunctionValue(
@@ -739,8 +737,9 @@ export function writeInto(frame: mut<Frame>, source: Source, use: Use, target: T
         return value;
     }
     const saved = use.save;
+    const slot = frame.routine.expressionTypes[value];
     const from =
-        saved !== null && frame.routine.expressionTypes[value].union
+        saved !== null && (slot.union || slot.nullable())
             ? source.body.binding(saved).type
             : source.body.expression(use.expression).type;
     return deliverValue(frame, source, from, target, value);
@@ -786,9 +785,9 @@ export function writeArgument(frame: mut<Frame>, source: Source, node: Call<Use,
     } else if (!use.mode.owned() && dispatchLocation(source, node, index)) {
         return writeStoredLoan(frame, source, use);
     }
-    if (use.mode.owned()) {
+    if (use.mode.owned() || (use.mode.read() && nullablePayload(source.program, type) !== null)) {
         const value = writeInto(frame, source, use, type);
-        return directInput(frame, source, use, value) ?? value;
+        return use.mode.owned() ? (directInput(frame, source, use, value) ?? value) : value;
     }
     const value = writeUse(frame, source, use);
     return inputPlace(frame, source, use, type, value);
@@ -833,10 +832,8 @@ export function installGroup(
 
 export function initialValue(frame: mut<Frame>, source: Source, item: Initializer<Use>, receiver: BindingRef): uint32 {
     const owner = source.body.binding(receiver).type;
-    const fields = source.program.fieldsOf(owner);
-    if (fields === null) {
-        const type = source.program.types.argument(owner, 0);
-        return writeInto(frame, source, item.value, type);
+    if (source.program.fieldsOf(owner) === null) {
+        return writeInto(frame, source, item.value, source.program.types.argument(owner, 0));
     }
     const field = fieldAt(source.program, owner, item.position);
     if (field.content.owned()) {
@@ -846,10 +843,11 @@ export function initialValue(frame: mut<Frame>, source: Source, item: Initialize
     if (storage.address) {
         return writeStoredLoan(frame, source, item.value);
     }
-    const value = writeUse(frame, source, item.value);
-    return storage.keyword === "global::Tsonic.Runtime.UnionLoan"
-        ? unionRead(frame, source, item.value, value)
-        : deliverValue(frame, source, source.body.expression(item.value.expression).type, field.type, value);
+    if (storage.keyword === "global::Tsonic.Runtime.UnionLoan") {
+        const value = writeUse(frame, source, item.value);
+        return unionRead(frame, source, item.value, value);
+    }
+    return writeInto(frame, source, item.value, field.type);
 }
 
 export function coalesce(frame: mut<Frame>, source: Source, node: Coalesce<Use>, result: TypeId): uint32 {
@@ -879,12 +877,12 @@ export function coalesce(frame: mut<Frame>, source: Source, node: Coalesce<Use>,
     frame.type = frame.routine.expressionTypes[first];
     const held = left.save === null ? frame.hold(first, "", source.body.expression(left.expression).names) : first;
     frame.type = outputType;
-    const condition = frame.add(new Syntax(["", ".Tag == 0U"], [held]));
+    const condition = presence(frame, held, false);
     const empty = frame.routine.child();
     const present = frame.routine.child();
     frame.routine.enter(empty);
     const stopped = source.program.types.kind(source.body.expression(fallback.expression).type).same(kindNever);
-    const borrowed = left.mode.read() && fallback.mode.read() && tagged(source.program, result);
+    const borrowed = left.mode.read() && fallback.mode.read() && outputType.union;
     let right = stopped
         ? writeUse(frame, source, fallback)
         : borrowed
@@ -941,8 +939,8 @@ export function coalesce(frame: mut<Frame>, source: Source, node: Coalesce<Use>,
         let choice = new NativeConditional(condition, right, live);
         choice.byRef =
             left.mode.read() &&
-            addressable(source, left) &&
-            addressable(source, fallback) &&
+            addressable(frame, source, left, held) &&
+            addressable(frame, source, fallback, right) &&
             !target.scalar &&
             !target.view &&
             !target.borrowed &&
@@ -976,7 +974,7 @@ function coalescePlace(frame: mut<Frame>, source: Source, node: Coalesce<Use>, r
     }
     const row: borrow<Expression> = frame.routine.expressions[first];
     const held = is<Reference>(row) ? first : frame.hold(first, "ref ", source.body.expression(left.expression).names);
-    const condition = frame.add(new Syntax(["", ".Tag == 0U"], [held]));
+    const condition = presence(frame, held, false);
     const outer = frame.type;
     const extracted = sameStruct(source.program, original, result) ? held : armOf(frame, source, held, result);
     frame.type = outer;

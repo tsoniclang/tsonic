@@ -255,7 +255,7 @@ export async function see(label: string, ticket: Ticket, other: Ticket): Task<in
     const source = readFileSync(join(cwd, "out/csharp/generated/Exports.cs"), "utf8");
     assert.match(
         source,
-        /using var lease2 = a2\.Encoded_Cell\.Acquire\(false\);[^]*using var lease3 = a3\.Encoded_Cell\.Acquire\(false\);[^]*Text\.Import\(a1\);[^]*in lease2\.Value, in lease3\.Value/,
+        /using var lease2 = a2\.Encoded_Cell\.Acquire\(false\);[^]*using var lease3 = a3\.Encoded_Cell\.Acquire\(false\);[^]*StringBoundary\.Import\(a1\);[^]*in lease2\.Value, in lease3\.Value/,
     );
     writeFileSync(
         join(cwd, "Probe.cs"),
@@ -1038,7 +1038,7 @@ export function main(): void {
     for (const type of ["Work", "Text", "Cell"]) {
         assert.match(code, new RegExp("struct " + type + "\\b"));
     }
-    assert.match(code, /global::Tsonic\.Runtime\.Text\b/);
+    assert.doesNotMatch(code, /global::Tsonic\.Runtime\.Text\b/);
     const { files } = JSON.parse(readFileSync(join(out, "manifest.json"), "utf8"));
     assert.ok(files.some(name => name.endsWith("/Pending.cs")));
     assert.ok(files.some(name => name.endsWith("/Loan.cs")));

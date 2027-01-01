@@ -32,7 +32,6 @@ export class Symbols {
     readonly hidden: Set<string>;
     instanceNames: Map<string, Set<string>>;
     scope: Set<string>;
-    nullable: Set<uint32>;
     cellFields: Map<string, Set<uint32>>;
     indirectFields: Map<string, Set<uint32>>;
     readonly payloads: Map<uint32, string>;
@@ -86,7 +85,6 @@ export class Symbols {
         this.hidden = conflicts(tree, types, this.modules);
         this.instanceNames = new Map<string, Set<string>>();
         this.scope = new Set<string>();
-        this.nullable = new Set<uint32>();
         this.cellFields = new Map<string, Set<uint32>>();
         this.indirectFields = new Map<string, Set<uint32>>();
         this.products = new Map<uint32, string>();
@@ -547,7 +545,6 @@ export class Symbols {
         this.executor.caller = row.caller;
         this.lists.clear();
         this.policies.clear();
-        this.nullable.clear();
         let taken = new Set<string>();
         for (const name of row.taken) {
             taken.insert(name);
@@ -602,9 +599,6 @@ export class Symbols {
                 this.slots[i] = slot.backing + ".Value";
             }
             this.defaults[i] = this.slots[i] + " = default!";
-            if (!slot.optional.isEmpty()) {
-                this.nullable.insert(i);
-            }
             const item = slot.type;
             if (item.block) {
                 const policy = this.executor.policy(item.policy);

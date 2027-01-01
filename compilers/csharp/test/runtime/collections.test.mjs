@@ -89,11 +89,6 @@ test("collection changes publish the specified state before each possibly failin
 });
 
 const growth = `
-partial struct Text
-{
-    internal readonly uint Reserved => backing is Buffer buffer ? (uint)buffer.Data.Length : units;
-}
-
 struct Tracked : Items<int>
 {
     public static bool Releases => true;
@@ -111,9 +106,9 @@ class Probe
 {
     static void Main()
     {
-        var text = Text.Import("a");
+        var text = StringBoundary.Import("a");
         var view = text;
-        var suffix = Text.Literal("x");
+        var suffix = "x";
         var list = ListBlock<int,Tracked>.Create(1);
         list.Element(0) = 7;
         ListBlock<int,Tracked> item = default;
@@ -122,36 +117,35 @@ class Probe
         fresh.Append(2, list.Part());
         if (fresh.Reserved != 3) throw new Exception("literal capacity");
         fresh.End();
-        long units = 0, elements = 0;
+        long elements = 0;
         for (int i = 0; i < 4096; ++i)
         {
-            uint previous = text.Reserved, count = list.Reserved;
+            uint count = list.Reserved;
             var pending = item.Copy();
             try
             {
                 if (i == 1) throw new Fault("before");
-                Text.Extend(ref text, suffix);
+                text += suffix;
                 list.AppendOwned(0, pending.Take());
                 if (i == 2) throw new Fault("after");
             }
             catch (Fault f)
             {
-                if (f.Message == "before" && (Text.Export(text) != "ax" || list.Count() != 2)) throw new Exception();
-                if (f.Message == "after" && (Text.Export(text) != "axx" || list.Count() != 3)) throw new Exception();
+                if (f.Message == "before" && (text != "ax" || list.Count() != 2)) throw new Exception();
+                if (f.Message == "after" && (text != "axx" || list.Count() != 3)) throw new Exception();
             }
             finally { pending.End(); }
-            if (previous != text.Reserved) units += text.Reserved;
             if (count != list.Reserved) elements += list.Reserved;
         }
-        if (Text.Export(view) != "a" || Text.Export(text) != "a" + new string('x',4095)) throw new Exception("view");
-        if (units > 16384 || elements > 16384 || list.Count() != 4096) throw new Exception("growth");
+        if (view != "a" || text != "a" + new string('x',4095)) throw new Exception("view");
+        if (elements > 16384 || list.Count() != 4096) throw new Exception("growth");
         if (Tracked.ends != 2 || Tracked.copies != 4097) throw new Exception("prefix copied or ended");
         item.End(); list.End();
         if (Tracked.ends != 4099) throw new Exception("owner imbalance");
     }
 }`;
 
-test("replacement grows geometrically, preserves shared prefixes and ends each claim once", () => {
+test("list replacement grows geometrically, preserves shared prefixes and ends each claim once", () => {
     run([...files, "text/Format.cs", "numbers/NumberText.cs"], header + growth, {
         "collections/List.cs": [
             "private readonly uint CapacityUsed",
@@ -163,33 +157,32 @@ test("replacement grows geometrically, preserves shared prefixes and ends each c
 const prepared = `
 class Probe
 {
-    static string Show(Text t) => Text.Export(t);
     static void Main()
     {
-        var text = Text.Import("abc");
+        var text = StringBoundary.Import("abc");
         var old = text;
-        var suffix = Text.Import("🌙");
-        var tail = Text.Concat([Text.Part.Of(suffix), Text.Part.Of(-12), Text.Part.Of(false)]);
-        Text.Extend(ref text, tail);
+        var suffix = StringBoundary.Import("🌙");
+        var tail = string.Concat(suffix, StringFormat.Of(-12), StringFormat.Of(false));
+        text += tail;
         var held = text;
-        if (Show(held) != "abc🌙-12false" || Show(old) != "abc") throw new Exception("claim");
+        if (held != "abc🌙-12false" || old != "abc") throw new Exception("claim");
         uint scan = 0;
         foreach (uint c in new uint[] {97,98,99,0x1f319,45,49,50,102,97,108,115,101})
-            if (!text.TryNextScalar(ref scan, out uint at) || at != c) throw new Exception("scalar");
-        if (text.TryNextScalar(ref scan, out _) || scan != 13) throw new Exception("end");
-        var other = Text.Concat(old, old);
-        var bracketed = Text.Concat("{", old, "}");
-        if (Show(bracketed) != "{abc}") throw new Exception("typed parts");
-        if (Show(other) != "abcabc" || Show(old) != "abc") throw new Exception("copy");
-        var self = Text.Import("pair");
-        Text.Extend(ref self, self);
-        if (Show(self) != "pairpair") throw new Exception("same block");
-        Text.Extend(ref self, default);
-        if (Show(self) != "pairpair") throw new Exception("empty suffix");
+            if (!StringScalars.TryNextScalar(text, ref scan, out uint at) || at != c) throw new Exception("scalar");
+        if (StringScalars.TryNextScalar(text, ref scan, out _) || scan != 13) throw new Exception("end");
+        var other = string.Concat(old, old);
+        var bracketed = string.Concat("{", old, "}");
+        if (bracketed != "{abc}") throw new Exception("typed parts");
+        if (other != "abcabc" || old != "abc") throw new Exception("copy");
+        var self = StringBoundary.Import("pair");
+        self += self;
+        if (self != "pairpair") throw new Exception("same block");
+        self += "";
+        if (self != "pairpair") throw new Exception("empty suffix");
     }
 }`;
 
-const formatted = [...files, "text/Text.cs", "text/Format.cs", "numbers/NumberText.cs"];
+const formatted = [...files, "text/Scalars.cs", "text/Format.cs", "numbers/NumberText.cs"];
 test("prepared parts preserve prefixes and scalar traversal skips surrogate halves", () =>
     run(formatted, header + prepared));
 test("a count wider than a CLR span follows the terminal storage rule before access", () => {
@@ -226,6 +219,10 @@ class Probe {
     static void Main() {
         var a = new object();
         var b = new object();
+        try {
+            ManagedArrays.Import(new object?[] { a, null });
+            throw new Exception("accepted absent reference");
+        } catch (InvalidOperationException) {}
         var items = ManagedArrays.Import(new[] { a, b, a });
         object[] results;
         try { results = ManagedArrays.Export<object>(items); }

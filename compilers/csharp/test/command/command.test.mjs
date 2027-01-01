@@ -194,7 +194,7 @@ export declare function width(value: string): uint32;`,
     invoke(cwd, "build", 0);
     const code = moduleSource(cwd);
     assert.equal(code.match(/global::@render\.@width\(/g)?.length, 1);
-    assert.match(code, /global::@render\.@width\(Text\.Export\(a0\)\)/);
+    assert.match(code, /global::@render\.@width\(a0\)/);
     execFileSync("dotnet", ["run", "--project", "Example.csproj", ...sdkTargets(cwd)], { cwd, timeout: 90000 });
 });
 
@@ -433,7 +433,7 @@ export function main(): void {
     execFileSync("dotnet", ["run", "--project", "Example.csproj", ...sdkTargets(cwd)], { cwd, timeout: 90000 });
 });
 
-test("assembly adapters close declaring type arguments and write changed value receivers back", () => {
+test("assembly adapters close declaring type arguments and change typed receivers in place", () => {
     const cwd = temporaryDirectory("csharp receiver ");
     invoke(cwd, "new", 0);
     application(cwd);
@@ -510,7 +510,7 @@ test("managed entry points preserve nullable results and borrowed task arguments
     writeFileSync(
         join(cwd, "tsonic.json"),
         JSON.stringify({
-            targets: { csharp: { exports: { "src/main.ts": ["lookup", "later", "items", "drain"] } } },
+            targets: { csharp: { exports: { "src/main.ts": ["lookup", "later", "items", "drain", "firstKey"] } } },
         }),
     );
     writeFileSync(
@@ -522,6 +522,7 @@ export function lookup(value: string | null): string | null {
 }
 export async function later(value: string): Task<string> { return value; }
 export function items(): int32[] { return [1, 2]; }
+export function firstKey(value: uint32 | null): borrow<uint32 | null, value> { return value; }
 `,
     );
     invoke(cwd, "build", 0);
@@ -540,6 +541,7 @@ class Probe {
         });
     }
     static async System.Threading.Tasks.Task Check(${exports[1].executor} caller) {
+        if (${owner}.FirstKey(null) != null || ${owner}.FirstKey(0) != 0) throw new Exception("key");
         if (${owner}.Lookup(null) != null || ${owner}.Lookup("a") != "a") throw new Exception();
         if (await ${owner}.Later(caller, "😀") != "😀" || ${owner}.Items()[1] != 2) throw new Exception();
     }
@@ -702,9 +704,9 @@ export function pass(row: owned<Row>): Row { return move(row); }`,
 class Probe {
     static void Main() {
         int[][] data = [[1, 2], [], [3]];
-        var copy = ${owner}.pass(new() { label = "row", cells = data });
+        var copy = ${owner}.Pass(new() { Label = "row", Cells = data });
         data[0][1] = 9;
-        if (copy.label != "row" || copy.cells[0][1] != 2 || copy.cells[1].Length != 0 || copy.cells[2][0] != 3)
+        if (copy.Label != "row" || copy.Cells[0][1] != 2 || copy.Cells[1].Length != 0 || copy.Cells[2][0] != 3)
             throw new Exception();
     }
 }`,
@@ -735,10 +737,10 @@ export function empty(values: owned<string[0]>): string[0] { return move(values)
         `using System;
 class Probe {
     static void Main() {
-        var got = ${owner}.pass([new(){label="first",n=8},new(){label="second",n=2}]);
-        if (got.Length != 2 || got[0].label != "first" || got[1].n != 2) throw new Exception();
-        if (${owner}.empty([]).Length != 0) throw new Exception();
-        try { ${owner}.pass([]); } catch (ArgumentException) { return; }
+        var got = ${owner}.Pass([new(){Label="first",N=8},new(){Label="second",N=2}]);
+        if (got.Length != 2 || got[0].Label != "first" || got[1].N != 2) throw new Exception();
+        if (${owner}.Empty([]).Length != 0) throw new Exception();
+        try { ${owner}.Pass([]); } catch (ArgumentException) { return; }
         throw new Exception("missing length check");
     }
 }`,
@@ -943,7 +945,7 @@ export function main(): void {
     execFileSync("dotnet", ["run", "--project", "Example.csproj", ...sdkTargets(cwd)], { cwd, timeout: 90000 });
 });
 
-test("a text extension alone supplies the runtime for a prepared suffix", () => {
+test("a text extension joins its prepared suffix without a runtime builder", () => {
     const cwd = temporaryDirectory("text extension ");
     application(cwd);
     mkdirSync(join(cwd, "src"));
@@ -954,7 +956,7 @@ test("a text extension alone supplies the runtime for a prepared suffix", () => 
     );
     invoke(cwd, "build", 0);
     const code = moduleSource(cwd);
-    assert.match(code, /Text\.Extend\(ref /);
+    assert.match(code, /string\.Concat\(/);
     assert.doesNotMatch(code, /Text\.(?:Single|Concat|Part)\b/);
     execFileSync("dotnet", ["run", "--project", "Example.csproj", "-c", "Release", ...sdkTargets(cwd)], {
         cwd,

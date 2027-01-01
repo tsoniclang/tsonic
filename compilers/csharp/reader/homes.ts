@@ -76,12 +76,12 @@ export function head(source: Assembly, path: string, names: Spellings, ownership
         }
         return move(item);
     }
-    const enumeration = base(source.doc, row) === "System.Enum";
-    item.whole("category", enumeration ? "value" : "handle");
-    if (enumeration) {
+    const value = valueType(source.doc, row);
+    item.whole("category", value ? "value" : "handle");
+    if (!value) {
+        item.whole("identity", "yes");
+    } else if (base(source.doc, row) === "System.Enum") {
         item.whole("equality", "yes");
-    } else {
-        item.whole("identity", valueType(source.doc, row) ? "no" : "yes");
     }
     return move(item);
 }

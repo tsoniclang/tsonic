@@ -252,6 +252,12 @@ enumerator before detaching the source. If construction fails the
 original cursor still owns close. Otherwise only the public enumerator
 closes it. Detach before a possibly failing close.
 
+An enumerator has no item before its first successful advance. Its current
+item, including through the nongeneric interface, can itself be null.
+When a protected iterator body departs on every path, it has no normal
+fallthrough to record. A task with no result delivers only the unit
+placeholder to its waiting frame.
+
 Choose one of the following forms. Prefer the first whenever it meets
 all conditions. At the public boundary transfer the single close right
 to the enumerator. Preserve the same identity when a cursor moves.

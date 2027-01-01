@@ -88,7 +88,7 @@ internal sealed class ChildGate(Flow owner, Flow child) : Gate(owner)
     internal Closed? Interruption => closing ? new Closed(failure) : null;
 }
 
-internal readonly struct Wait<T>(Task<T> child, ChildGate? gate) : ICriticalNotifyCompletion where T : struct
+internal readonly struct Wait<T>(Task<T> child, ChildGate? gate) : ICriticalNotifyCompletion
 {
     public Wait<T> GetAwaiter() => this;
     public bool IsCompleted => gate == null;

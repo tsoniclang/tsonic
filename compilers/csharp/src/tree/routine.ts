@@ -55,8 +55,7 @@ export function stableAliases(row: Routine): Map<uint32, uint32> {
             slot.captured ||
             !slot.backing.isEmpty() ||
             slot.type.address ||
-            slot.type.cell ||
-            !slot.optional.isEmpty()
+            slot.type.cell
         ) {
             continue;
         }
@@ -72,7 +71,6 @@ export function stableAliases(row: Routine): Map<uint32, uint32> {
             local.type.cell ||
             local.type.address ||
             !local.backing.isEmpty() ||
-            !local.optional.isEmpty() ||
             local.type.keyword !== slot.type.keyword ||
             local.type.parameter !== slot.type.parameter
         ) {
@@ -287,7 +285,6 @@ export class Variable implements ImplicitlyCopyable {
     fromSource: boolean;
     name: string;
     type: Type;
-    optional: string;
     mode: string;
     scoped: boolean;
     addressDeclaration: uint32 | null;
@@ -302,7 +299,6 @@ export class Variable implements ImplicitlyCopyable {
         this.name = "";
         this.suggestion = "";
         this.fromSource = false;
-        this.optional = "";
         this.addressDeclaration = null;
         this.captured = false;
         this.localStorage = mode.isEmpty();

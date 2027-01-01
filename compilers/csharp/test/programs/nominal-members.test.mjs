@@ -332,10 +332,180 @@ test("type function parameters preserve different nominal heads and captured arg
     for (const { name, content } of rows) {
         const expected = name === cases[0] ? 121 : 7;
         run(
-            content.source +
+            (name === cases[0] ? 'import { typefn } from "lang:comptime";\n' : "") +
+                content.source +
                 `\nexport function main(): void {
     if (run() !== ${expected}) { throw new Error("type function result"); }
 }`,
         );
     }
+});
+
+test("native strings keep their identity in a generic field, scalar traversal and a failed replacement", () => {
+    const code = run(`class Pocket<T> {
+    value: T;
+    constructor(value: owned<T>) { this.value = move(value); }
+}
+function suffix(fail: boolean): string {
+    if (fail) throw new Error("suffix");
+    return "🌙";
+}
+function extend(value: owned<string>, fail: boolean): string {
+    const saved = value;
+    try { value += suffix(fail); }
+    catch { if (value !== saved) throw new Error("partial"); }
+    if (saved !== "x") throw new Error("alias");
+    return value;
+}
+export function main(): void {
+    const word = new Pocket<string>(extend("x", false));
+    const check = new Pocket<int32>(2);
+    let n: int32 = 0;
+    for (const c of word.value) { if (c.code !== 0) n += 1; }
+    if (n !== check.value || word.value !== "x🌙" || extend("x", true) !== "x") throw new Error("result");
+}`);
+    assert.match(code, /Pocket<string>/);
+    assert.match(code, /string Extend\(string value, bool fail\)/);
+    assert.match(code, /string\.Concat\(/);
+    assert.match(code, /StringScalars\.TryNextScalar\(/);
+    assert.doesNotMatch(code, /\bText\b|StringBuilder|StringFormat\./);
+});
+
+test("native nullable fields preserve empty text and zero across calls, widening and pop", () => {
+    const code = run(`type Pair = { label: string | null; count: int32 | null };
+function pair(label: string | null, count: int32 | null): Pair { return { label, count }; }
+function widen(text: string | null): string | int32 | null { return text; }
+function textOf(value: string | int32 | null): string | null {
+    if (is<int32>(value)) return null;
+    return value;
+}
+export function main(): void {
+    let parts: string[] = [""];
+    const ready = pair(parts.pop(), 0);
+    const empty = pair(parts.pop(), null);
+    if ((ready.label ?? "bad") !== "" || (ready.count ?? 1) !== 0) throw new Error("present");
+    if (empty.label !== null || empty.count !== null) throw new Error("absent");
+    if ((textOf(widen(ready.label)) ?? "bad") !== "" || textOf(widen(empty.label)) !== null) throw new Error("conversion");
+}`);
+    assert.match(code, /string\? _?[Ll]abel\b/);
+    assert.match(code, /int\? _?[Cc]ount\b/);
+    assert.doesNotMatch(code, /struct Optional(?:String|Int32)\b/);
+});
+
+test("native optional updates read the payload and write back to the original place", () => {
+    const code = run(`type Row = { count: uint32 | null };
+function update(value: uint32 | null): uint32 | null {
+    let current = value;
+    if (current !== null) current += 1;
+    return current;
+}
+export function main(): void {
+    let row: Row = { count: 0 };
+    if (row.count !== null) row.count += 3;
+    if ((row.count ?? 0) !== 3 || (update(0) ?? 0) !== 1 || update(null) !== null) {
+        throw new Error("nullable update");
+    }
+}`);
+    assert.match(code, /uint\?/);
+    assert.doesNotMatch(code, /= ref [^;]*\.GetValueOrDefault\(\)/);
+});
+
+test("nullable CLR handles preserve identity and nullable structs preserve value copies", () => {
+    const code = run(`import { StringBuilder } from "System.Text";
+import { SpinWait } from "System.Threading";
+function choose(builder: StringBuilder, present: boolean): StringBuilder | null {
+    if (present) return builder;
+    return null;
+}
+function state(present: boolean): SpinWait | null {
+    if (present) return new SpinWait();
+    return null;
+}
+export function main(): void {
+    const builder = new StringBuilder();
+    const other = new StringBuilder();
+    const saved = choose(builder, true);
+    if (saved === null || saved !== builder || saved === other || choose(builder, false) !== null) {
+        throw new Error("reference identity");
+    }
+    saved.Append("ok");
+    if (builder.ToString() !== "ok") throw new Error("alias");
+    const optional = state(true);
+    if (optional === null || state(false) !== null) throw new Error("optional struct");
+    let value = optional;
+    let copy = value;
+    copy.SpinOnce();
+    if (value.Count() !== 0 || copy.Count() !== 1) throw new Error("struct copy");
+}`);
+    assert.match(code, /object\? Choose\(/);
+    assert.match(code, /SpinWait\? State\(/);
+    assert.match(code, /ref global::@System\.@Threading\.@SpinWait a0/);
+    assert.match(code, /a0\.@SpinOnce\(\)/);
+    assert.doesNotMatch(code, /Managed\.Required\(new global::@System\.@Threading\.@SpinWait\(/);
+    assert.doesNotMatch(code, /struct (?:Managed|OptionalStringBuilder|OptionalSpinWait)\b/);
+});
+
+test("CLR base arms use named factories and keep the selected reference or string", () => {
+    const code = run(`import { StringBuilder } from "System.Text";
+function choose(builder: StringBuilder, text: boolean): StringBuilder | string {
+    if (text) return "plain";
+    return builder;
+}
+function read(input: StringBuilder | string): string {
+    if (is<string>(input)) return input;
+    return input.ToString();
+}
+export function main(): void {
+    const builder = new StringBuilder();
+    builder.Append("built");
+    if (read(choose(builder, false)) !== "built" || read(choose(builder, true)) !== "plain") {
+        throw new Error("arm");
+    }
+}`);
+    assert.match(code, /internal static \w+ From\w+\((?:in )?object value\)/);
+    assert.doesNotMatch(code, /implicit operator \w+\((?:in )?object value\)/);
+    assert.doesNotMatch(code, /struct \w+ : global::System\.Runtime\.CompilerServices\.IUnion/);
+});
+
+test("CLR base arms preserve text with an imported System.ValueType alternative", () => {
+    const code = run(`import { ValueType } from "System";
+function choose(text: string): ValueType | string { return text; }
+function read(input: ValueType | string): string {
+    if (is<string>(input)) return input;
+    return "other";
+}
+export function main(): void {
+    if (read(choose("word")) !== "word") throw new Error("base");
+}`);
+    assert.match(code, /internal static \w+ From\w+\((?:in )?(?:object|global::@System\.@ValueType) value\)/);
+    assert.doesNotMatch(code, /implicit operator \w+\((?:in )?(?:object|global::@System\.@ValueType) value\)/);
+});
+
+test("nullable map results bind by value for string, integer and conditional reads", () => {
+    const code = run(`import { Map } from "common:collections";
+function read(names: Map<string, string>, counts: Map<string, uint32>, first: boolean): void {
+    const prior = names.get("name");
+    const count = counts.get("key");
+    const selected = first ? names.get("name") : names.get("missing");
+    if (prior === null || prior !== "value" || count === null || count !== 37) throw new Error("read");
+    if (first) {
+        if (selected === null || selected !== prior) throw new Error("present");
+    } else if (selected !== null) {
+        throw new Error("absent");
+    }
+}
+export function main(): void {
+    let names = new Map<string, string>();
+    let counts = new Map<string, uint32>();
+    names.set("name", "value");
+    counts.set("key", 37);
+    read(names, counts, true);
+    read(names, counts, false);
+}`);
+    assert.match(code, /internal readonly string\? Get\(in string key\)/);
+    assert.match(code, /internal readonly uint\? Get\(in string key\)/);
+    assert.match(code, /string\? prior = names\.Get\("name"\);/);
+    assert.match(code, /uint\? count = counts\.Get\("key"\);/);
+    assert.match(code, /string\? selected = first \? names\.Get\("name"\) : names\.Get\("missing"\);/);
+    assert.doesNotMatch(code, /ref readonly (?:string|uint)\? \w+ = ref [^;]*\.Get\(/);
 });

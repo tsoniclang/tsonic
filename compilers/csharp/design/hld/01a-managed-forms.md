@@ -58,7 +58,7 @@ Use these forms whenever the checked facts permit them. Spelling is derived from
 | Field | `points:int32` | `int points;` | free field name | escape keyword | `event` needs `@event` |
 | Local | `let credit=f` | `var credit=f;` | free name | scoped suffix | C# prohibits some inner shadowing |
 | Constant | `let n:int32=3` | `int n=3;` | exact literal | typed bit conversion only for exceptional bit patterns | NaN payloads can be lost on printing |
-| Text literal | `let s="ab"` | `Text s = Text.Literal("ab");` | literal range | escaped UTF-16 units when required | a quote or newline would break ordinary syntax |
+| Text literal | `let s="ab"` | `string s = "ab";` | native literal | escaped UTF-16 units when required | a quote or newline would break ordinary syntax |
 | Declaration order | `const a=f(); const b=g(a);` | source order | available checked declarations | ordered initialization method | g must follow f even across modules |
 
 ## Source positions

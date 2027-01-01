@@ -164,7 +164,7 @@ both generic and nongeneric IList and a local type beside a namesake.
 | `object` | An opaque CLR Object handle. Use a nullable arm when allowed. Keep its reference identity. |
 | Nullable value or nullable reference | Union with `null`. Without evidence allow null on output and require a present input. Preserve nullable context, attributes and nesting. Omit a form that collapses two states. |
 | Class or opaque reference | Handle with identity. Preserve reference identity and base conversions. A field-only options type with independent values can use category value when proven. An optional field absent at the call is omitted. |
-| Struct with hidden state, including decimal and wide native integers | Value in a managed cell. Keep value-copy semantics even if fields include references. A changing receiver is `mut`. An enum is a value with constants, exact width and `with` and `has` for flags. |
+| Struct with hidden state, including decimal and wide native integers | Store the declared CLR struct directly. Keep value-copy semantics even if fields include references. A changing receiver is `mut`. An enum is a value with constants, exact width and `with` and `has` for flags. |
 | Interface | Include required members. Default implementations stay on the concrete class. Use a handle if any requirement cannot be described. Use `InterfaceLayout.requirements` and `Delivery.methods` by id for a program implementation that can cross safely. |
 | Tuple | Use metadata names or `first`, `second` and successors. Keep nested elements in field order. |
 | `in`, `ref readonly`, `ref` | Loan for reading or change as appropriate. Pass the actual place for change. A read-only result of number or text is copied. Other loan results require provable origins and a stable representation. |
@@ -229,8 +229,8 @@ Keep identity for mutation, retention and alias observations regardless of spare
 | Span<int> | `edit(xs.slice(i,j))` | `Host.Edit(s.Span())` borrows writable storage. The caller sees changes. |
 | int[] by value | `send(xs)` | `Host.Send(Arrays.Export(xs))` copies only live elements where all required observations agree. |
 | int[] by transfer | `take(move(xs))` | Transfer a detached exact-length array only where identity and the contract permit it. Otherwise copy the live prefix and consume the input once. |
-| int[] with visible writes | `const h=xs.toArray(); Array.Reverse(h); h.get(0)` | `toArray()` copies the live elements once. `System.Array.Reverse((int[])h.Value!);` reverses that same array. For [1,2] h now starts with 2. Reversing another copy would leave 1. |
-| int[] result | `const h=fetch(); use(h); h.toList()` | `var h=Managed.Wrap(Host.Fetch()); Host.Use((int[])h.Value!);` preserves the retained array. Only `toList()` copies it back. |
+| int[] with visible writes | `const h=xs.toArray(); Array.Reverse(h); h.get(0)` | `toArray()` copies the live elements once. `System.Array.Reverse((int[])h);` reverses that same array. For [1,2] h now starts with 2. Reversing another copy would leave 1. |
+| int[] result | `const h=fetch(); use(h); h.toList()` | `var h=Managed.Required(Host.Fetch()); Host.Use((int[])h);` preserves the retained array. Only `toList()` copies it back. |
 
 ### Inherited members and explicit enumeration
 
@@ -406,10 +406,17 @@ CLR names. Input zero supplies the receiver on an instance call. It does
 not count as a parameter in the metadata signature. Substitute whole
 method parameter tokens in that signature with the actual CLR names
 and compare convention, arity, input list and result before emission.
-Constructors return void in metadata and deliver an object to the caller.
+Constructors return void in metadata and deliver the constructed type.
+The assembly reader uses the defining CLR type to distinguish a value from
+a reference, including a struct without visible fields. An enum alone gains
+the enum equality rule. Preserve separately declared ownership. A value
+receiver names its actual location throughout a changing call, even on a
+failure. No boxed temporary or delayed write back is needed.
 Use an ordinary managed reference for reference identity, including ClrArray,
-and project the exact CLR type at each use. Keep an outer nullable tag
-separate. Close T parameters from the declaring type separately from M parameters
+and project the exact CLR type at each use. Use null itself for an absent
+reference and Nullable<T> for an optional CLR struct. Validate required
+references on import. For a non-retaining ReadOnlySpan<string> borrow the
+exact validated range synchronously. Close T parameters from the declaring type separately from M parameters
 of the selected method. For `let b=a.clone(); b.inc()` copy the struct to
 b's distinct cell. Pass its actual field by ref on success and failure.
 Respect both write effects. For an omitted suffix compare the selected prefix
@@ -436,14 +443,14 @@ starts conversion. If a later import fails, close the partial record.
 Transfer the full record before its cleanup on success.
 
 A public entry accepts nullable scalars and text, and by-value arrays
-of plain scalars or strings. Retain the outer optional tag through the
-last conversion. For a task reading a public input, put the converted
+of plain scalars or strings. Use the same nullable scalar and reference representations
+on both sides of the last conversion. For a task reading a public input, put the converted
 value in a managed cell before lending it. The wrapper awaits the
 published task, then performs visible ends in reverse input order. Closing a publication closes its producer before cancellation
 is delivered. No pointer into a managed async frame crosses a wait.
 
 The command assigns assembly descriptions the package instance defined
-by assemblyInstance. Select Managed for a handle declared in that instance.
+by assemblyInstance. Select object for an assembly handle, or object? where it can be absent.
 File declarations also have external IDs. They retain their provider's
 typed representation. Any raw pointer use belongs to the package of part 10.
 

@@ -161,7 +161,7 @@ function delayedHandler(stack: mut<Piece[]>, symbols: Symbols, row: Routine, pre
     design();
 }
 
-/** [lld] Catch only MoveNext or awaited MoveNextAsync, yield Current outside catch and dispose outside that catch. Replay the selected continuation only after ordinary exhaustion or early exit. */
+/** [lld] Catch only MoveNext or awaited MoveNextAsync, yield Current outside catch and dispose outside that catch. Replay the selected continuation only after ordinary exhaustion or early exit. Set the ordinary completion selector only if the body block can fall through according to Routine.add. */
 function caughtReader(stack: mut<Piece[]>, symbols: Symbols, row: Routine, prefix: string, guard: Try): void {
     design();
 }

@@ -8,7 +8,7 @@ import type { Struct } from "../tree/item.js";
 import type { Tree } from "../tree/tree.js";
 import type { CSharpOptions } from "./options.js";
 
-/** [lld] Only unaddressed scalars, managed handles and inline products without storage obligations can use value properties on a type with no record construction. An owned field with a physical release must accept a reference even in a type seen only as an argument. Respect every explicit native field, packed layout and attribute. */
+/** [lld] Only unaddressed scalars, managed handles, words and inline products without storage obligations can use value properties on a type with no record construction. An owned field with a physical release must accept a reference even in a type seen only as an argument. Respect every explicit native field, packed layout and attribute. */
 export function applyAttributes(
     program: Program,
     options: CSharpOptions,

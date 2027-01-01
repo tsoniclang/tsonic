@@ -73,10 +73,10 @@ import { operation } from "../values/number.js";
 import { type ExpressionKind, FunctionValue } from "@core/bodies/expressions";
 import { retainedLoan } from "../../layout/loan.js";
 import { growing } from "../values/growth.js";
-import { bindParts, storePlace, replace as replaceValue } from "./stores.js";
+import { bindParts, oldValue, storePlace, replace as replaceValue } from "./stores.js";
 import type { Fault } from "@types/domains/operators";
 import { checkBound, protectedValue, finishValue } from "../expressions/calls.js";
-import { deliverValue, unionRead } from "../values/union.js";
+import { deliverValue, presence, unionRead } from "../values/union.js";
 import { sliceOf, extentOf, enumerate } from "../values/array.js";
 import { writeTest, labels, testArm, appendArm } from "./choices.js";
 import { armType } from "../../layout/shape.js";
@@ -319,8 +319,8 @@ export function writeDeclare(frame: mut<Frame>, source: Source, id: StatementRef
                 initial.save === null &&
                 source.body.expression(initial.expression).type.position === binding.type.position &&
                 !convertedPlace(source, initial);
-            if (initial !== null && frame.routine.variables[home].mode === "in ") {
-                declaration.materialized = initial.save === null && !addressable(source, initial);
+            if (initial !== null && value !== null && frame.routine.variables[home].mode === "in ") {
+                declaration.materialized = initial.save === null && !addressable(frame, source, initial, value);
             }
             frame.emit(move(declaration));
         }
@@ -371,7 +371,7 @@ export function writeStore(frame: mut<Frame>, source: Source, id: StatementRef, 
     if (previous !== null) {
         const slot = frame.homes.local(previous.saved);
         const view = frame.routine.variables[slot].type.keyword === "global::Tsonic.Runtime.UnionLoan";
-        const saved = view ? unionRead(frame, source, node.place, target) : target;
+        const saved = view ? unionRead(frame, source, node.place, target) : oldValue(frame, source, node.place, target);
         frame.emit(new NativeDeclare(slot, saved, false));
         completeAt(frame, source, previous.old);
     }
@@ -383,7 +383,9 @@ export function writeStore(frame: mut<Frame>, source: Source, id: StatementRef, 
         if (!source.body.expression(node.value.expression).reachable) {
             return;
         }
-        const decision = condition.presence ? frame.add(new Syntax(["", ".Tag != 0"], [target])) : target;
+        const decision = condition.presence
+            ? presence(frame, target, true)
+            : oldValue(frame, source, node.place, target);
         const test = condition.when ? decision : frame.add(new Negated(new Child(decision)));
         frame.emit(new If(test, block, null));
         frame.routine.enter(block);
@@ -411,12 +413,13 @@ export function writeStore(frame: mut<Frame>, source: Source, id: StatementRef, 
 export function writeUpdate(frame: mut<Frame>, source: Source, id: StatementRef, node: Update<Use>): void {
     const target = storePlace(frame, source, node.place, true);
     const previous = frame.type;
-    frame.type = frame.routine.expressionTypes[target];
+    const read = oldValue(frame, source, node.place, target);
+    frame.type = frame.routine.expressionTypes[read];
     const saved = node.saved;
-    let left = target;
+    let left = read;
     if (saved !== null) {
         const home = frame.homes.local(saved);
-        frame.emit(new NativeDeclare(home, target, false));
+        frame.emit(new NativeDeclare(home, read, false));
         left = frame.add(new Reference(home));
     }
     const prefix = frame.routine.child();
@@ -426,7 +429,7 @@ export function writeUpdate(frame: mut<Frame>, source: Source, id: StatementRef,
     frame.routine.leave();
     if (frame.routine.blocks[prefix].nodes.len() !== 0) {
         if (saved === null) {
-            left = frame.keep(target);
+            left = frame.keep(read);
         }
         frame.routine.appendPrefix(prefix);
     }
@@ -918,7 +921,7 @@ function writeCursor(
     frame.routine.enter(body);
     const advance = request(frame, source, loop, cursor);
     const result = frame.keep(advance);
-    const empty = frame.add(new Syntax(["", ".Tag == 0U"], [result]));
+    const empty = presence(frame, result, false);
     const stop = frame.routine.child();
     frame.routine.enter(stop);
     const protocol: borrow<Protocol<Use>> = loop.protocol;

@@ -67,7 +67,7 @@ export function operand(symbols: Symbols, row: Routine | null, value: Operand): 
         return childCode(symbols, row, value.index);
     }
     if (is<TextLiteral>(value)) {
-        return textLiteral(symbols, value);
+        return quoted(value.value);
     }
     if (is<Aggregate>(value)) {
         return aggregateCode(symbols, row, value);
@@ -76,10 +76,6 @@ export function operand(symbols: Symbols, row: Routine | null, value: Operand): 
         return referenceCode(symbols, value);
     }
     return numberText(value, symbols);
-}
-
-function textLiteral(symbols: Symbols, value: TextLiteral): string {
-    return `${symbols.support("Text")}.Literal(${quoted(value.value)})`;
 }
 
 function aggregateCode(symbols: Symbols, row: Routine | null, value: Aggregate): string {
@@ -316,7 +312,7 @@ export function lineValue(symbols: Symbols, row: Routine, index: uint32, lead: s
         return value.byRef ? "(" + body + ")" : body;
     }
     if (is<Widening>(value)) {
-        return convert(symbols, operand(symbols, row, value.source), value.destination, value.tags, indent);
+        return convert(symbols, operand(symbols, row, value.source), value, indent);
     }
     return flat;
 }
@@ -370,7 +366,7 @@ export function initialAddress(symbols: Symbols, row: Routine, index: uint32): s
         return null;
     }
     const variable = row.variables[item.slot];
-    if (!variable.backing.isEmpty() || variable.captured || symbols.nullable.contains(item.slot)) {
+    if (!variable.backing.isEmpty() || variable.captured) {
         return null;
     }
     for (const member of item.fields) {
@@ -396,7 +392,12 @@ export function childCode(symbols: Symbols, row: Routine, index: uint32): string
     }
     if (is<Aggregate>(item)) {
         const arm = item.armIndex;
-        if (arm !== null && arm !== 0 && symbols.constructorsByArm[item.type.keyword][arm].isEmpty()) {
+        if (
+            arm !== null &&
+            arm !== 0 &&
+            !item.type.nullable() &&
+            symbols.constructorsByArm[item.type.keyword][arm].isEmpty()
+        ) {
             return "(" + aggregateCode(symbols, row, item) + ")";
         }
     }
@@ -480,15 +481,10 @@ export function expression(symbols: Symbols, row: Routine, value: Expression, si
         return environment(symbols, row, value);
     }
     if (is<TextLiteral>(value)) {
-        return textLiteral(symbols, value);
+        return quoted(value.value);
     }
     if (is<TextCall>(value)) {
-        return runtimeExpression(
-            symbols,
-            row,
-            value,
-            value.method === "Concat" || value.method === "Extend" ? "" : site,
-        );
+        return runtimeExpression(symbols, row, value);
     }
     if (is<OptionalElement>(value)) {
         return optionalElement(symbols, value);
@@ -500,7 +496,7 @@ export function expression(symbols: Symbols, row: Routine, value: Expression, si
         return armCondition(symbols, row, value, false, false);
     }
     if (is<Widening>(value)) {
-        return widening(symbols, row, value);
+        return convert(symbols, operand(symbols, row, value.source), value, null);
     }
     if (is<Aggregate>(value)) {
         return aggregateCode(symbols, row, value);
@@ -516,6 +512,9 @@ export function expression(symbols: Symbols, row: Routine, value: Expression, si
         return castExpression(symbols, row, value, site, false);
     }
     if (is<DefaultValue>(value)) {
+        if (value.keyword === "string") {
+            return quoted("");
+        }
         return value.keyword.isEmpty() ? "default" : "default(" + symbols.spelling(value.keyword) + ")";
     }
     if (is<Reference>(value)) {
@@ -569,13 +568,18 @@ function rounded(symbols: Symbols, type: Type, input: string): string {
 export function tagged(symbols: Symbols, type: Type, armIndex: uint32, value: string): string {
     const name = symbols.spelling(type.keyword);
     if (armIndex === 0) {
-        return symbols.absent.contains(type.keyword) ? symbols.qualifier(type.keyword) + ".Absent" : `default(${name})`;
+        return !type.nullable() && symbols.absent.contains(type.keyword)
+            ? symbols.qualifier(type.keyword) + ".Absent"
+            : `default(${name})`;
     }
     return presentArm(symbols, type, armIndex, value, false);
 }
 
 function presentArm(symbols: Symbols, type: Type, arm: uint32, value: string, contextual: boolean): string {
     const name = symbols.spelling(type.keyword);
+    if (type.nullable()) {
+        return contextual ? value : "(" + name + ")(" + value + ")";
+    }
     const factory = symbols.constructorsByArm[type.keyword][arm];
     if (!factory.isEmpty()) {
         return symbols.qualifier(type.keyword) + "." + factory + "(" + value + ")";
@@ -583,20 +587,21 @@ function presentArm(symbols: Symbols, type: Type, arm: uint32, value: string, co
     return contextual ? value : "(" + name + ")(" + value + ")";
 }
 
-function widening(symbols: Symbols, row: Routine, data: Widening): string {
-    return convert(symbols, operand(symbols, row, data.source), data.destination, data.tags, null);
-}
-
-function convert(symbols: Symbols, source: string, type: Type | null, tags: uint32[], indent: string | null): string {
+function convert(symbols: Symbols, source: string, data: Widening | OptionalElement, indent: string | null): string {
+    const nullable = is<Widening>(data) && data.nullableSource;
+    const type = is<Widening>(data) ? data.destination : data.type;
     const local = symbols.patternLocal;
     let arms: string[] = [];
-    for (const armIndex of tags) {
-        const item = armIndex === 0 ? "(byte)0" : `${local}.Data.${symbols.arm(armIndex)}`;
-        const pattern = `{ Tag: ${symbols.tag(armIndex)} } ${local} => `;
+    for (const armIndex of data.tags) {
+        const absent = armIndex === 0;
+        const item = absent ? "(byte)0" : nullable ? local : `${local}.Data.${symbols.arm(armIndex)}`;
+        const pattern = nullable ? (absent ? "null" : "{} " + local) : `{ Tag: ${symbols.tag(armIndex)} } ${local}`;
         const value = type === null ? item : tagged(symbols, type, armIndex, item);
-        arms.push(pattern + value);
+        arms.push(pattern + " => " + value);
     }
-    arms.push("_ => throw new global::System.Diagnostics.UnreachableException()");
+    if (!nullable || arms.len() < 2) {
+        arms.push("_ => throw new global::System.Diagnostics.UnreachableException()");
+    }
     if (indent !== null) {
         const line = "\n" + indent;
         const next = line + "    ";
@@ -605,56 +610,23 @@ function convert(symbols: Symbols, source: string, type: Type | null, tags: uint
     return `(${source} switch { ${arms.join(", ")} })`;
 }
 
-function integerText(symbols: Symbols, row: Routine, call: TextCall, at: uint32): string {
-    let before: string[] = [];
-    let after: string[] = [];
-    for (let i: uint32 = 0; i < call.arguments.len(); i += 1) {
-        if (i < at) {
-            before.push(operand(symbols, row, call.arguments[i]));
-        }
-        if (i > at) {
-            after.push(operand(symbols, row, call.arguments[i]));
-        }
-    }
-    return `${symbols.support("Text")}.Integer([${before.join(", ")}], ${operand(symbols, row, call.arguments[at])}, [${after.join(", ")}])`;
-}
-
-function runtimeExpression(symbols: Symbols, row: Routine, call: TextCall, site: string): string {
-    if (call.integerAt !== null) {
-        return integerText(symbols, row, call, call.integerAt);
-    }
+function runtimeExpression(symbols: Symbols, row: Routine, call: TextCall): string {
     let parts: string[] = [];
     for (let i: uint32 = 0; i < call.arguments.len(); i += 1) {
         const argument: borrow<Operand> = call.arguments[i];
-        if (call.method === "Concat" && is<Child>(argument)) {
-            const part: borrow<Expression> = row.expressions[argument.index];
-            if (is<TextLiteral>(part)) {
-                parts.push(quoted(part.value));
-                continue;
-            }
-            if (row.expressionTypes[argument.index].keyword === "global::Tsonic.Runtime.Text") {
-                parts.push(directCode(symbols, row, argument.index));
-                continue;
-            }
-        }
-        const text = operand(symbols, row, argument);
-        if (call.method === "Concat") {
-            const format = call.formats[i];
-            const input = format === "Brain" ? `(${text}).Bits` : text;
-            parts.push(`${symbols.support("Text")}.Part.${format}(${input})`);
+        const format = call.formats[i];
+        const text = is<Child>(argument) ? directCode(symbols, row, argument.index) : operand(symbols, row, argument);
+        if (format.isEmpty()) {
+            parts.push(text);
         } else {
-            parts.push(call.method === "Extend" && i === 0 ? `ref ${text}` : text);
+            const input = format === "Brain" ? `(${text}).Bits` : text;
+            parts.push(`${symbols.support("StringFormat")}.${format}(${input})`);
         }
     }
-    if (!site.isEmpty()) {
-        parts.push(site);
+    if (parts.len() === 0) {
+        return quoted("");
     }
-    const inputs = parts.join(", ");
-    const name = symbols.spelling(call.owner);
-    if (call.method === "Concat" && parts.len() === 1) {
-        return `${symbols.support("Text")}.Single(${inputs})`;
-    }
-    return `${name}.${call.method}(${inputs})`;
+    return parts.len() === 1 ? parts[0] : "string.Concat(" + parts.join(", ") + ")";
 }
 
 function choiceCode(symbols: Symbols, row: Routine, value: Conditional, grouped: boolean): string {
@@ -707,7 +679,7 @@ function binaryOperand(symbols: Symbols, row: Routine, value: Operand, parent: B
     if (is<Child>(value)) {
         const child: borrow<Expression> = row.expressions[value.index];
         if (parent.text && is<DefaultValue>(child) && child.keyword.isEmpty()) {
-            return "default(" + symbols.support("Text") + ")";
+            return quoted("");
         }
         if ((parent.operator === "&&" || parent.operator === "||") && is<ArmTest | Negated>(child)) {
             return directCode(symbols, row, value.index);
@@ -800,19 +772,6 @@ function castExpression(symbols: Symbols, row: Routine, value: Cast, site: strin
     return wrapped || !value.modular ? converted : "unchecked" + converted;
 }
 
-function comparisonLiteral(row: Routine, value: Operand): string | null {
-    if (is<TextLiteral>(value)) {
-        return value.value;
-    }
-    if (is<Child>(value)) {
-        const child: borrow<Expression> = row.expressions[value.index];
-        if (is<TextLiteral>(child)) {
-            return child.value;
-        }
-    }
-    return null;
-}
-
 function binaryExpression(symbols: Symbols, row: Routine, value: Binary, wrapped: boolean, grouped: boolean): string {
     const cast = value.cast;
     const first = binaryOperand(symbols, row, value.left, value, false);
@@ -833,17 +792,8 @@ function binaryExpression(symbols: Symbols, row: Routine, value: Binary, wrapped
         const negate = value.operator === "==" ? "!" : "";
         return `${negate}double.IsNaN((double)(${first}))`;
     }
-    if (value.text) {
-        if (value.operator !== "==" && value.operator !== "!=") {
-            throw new Error("Unexpected ordered text comparison");
-        }
-        const right = comparisonLiteral(row, b);
-        const left = right === null ? comparisonLiteral(row, a) : null;
-        const actual = left === null ? first : binaryOperand(symbols, row, b, value, false);
-        const literal = right ?? left;
-        const expected = literal === null ? binaryOperand(symbols, row, b, value, true) : quoted(literal);
-        const comparison = actual + " " + value.operator + " " + expected;
-        return grouped ? comparison : "(" + comparison + ")";
+    if (value.text && value.operator !== "==" && value.operator !== "!=") {
+        throw new Error("Unexpected ordered text comparison");
     }
     if (value.pointerIdentity) {
         const prefix = value.operator === "==" ? "" : "!";
@@ -1000,7 +950,7 @@ function optionalElement(symbols: Symbols, value: OptionalElement): string {
             ? item
             : value.tags.len() === 0
               ? tagged(symbols, value.type, value.armIndex, item)
-              : convert(symbols, item, value.type, value.tags, null);
+              : convert(symbols, item, value, null);
         return `(${source}.Count > 0 ? ${arm} : default(${symbols.spelling(value.type.keyword)}))`;
     }
     const at = index === null ? `${source}.Count() - 1U` : `${index}U`;
@@ -1010,7 +960,7 @@ function optionalElement(symbols: Symbols, value: OptionalElement): string {
         ? item
         : value.tags.len() === 0
           ? tagged(symbols, value.type, value.armIndex, item)
-          : convert(symbols, item, value.type, value.tags, null);
+          : convert(symbols, item, value, null);
     return `(${source}.Count() > ${index ?? 0}U ? ${present} : default(${symbols.spelling(value.type.keyword)}))`;
 }
 
@@ -1032,10 +982,6 @@ function armCondition(symbols: Symbols, row: Routine, test: ArmTest, negative: b
         return negative ? "true" : "false";
     }
     const input: borrow<Operand> = test.source;
-    if (is<Reference>(input) && !input.constant && symbols.nullable.contains(input.slot)) {
-        const name = symbols.slots[input.slot];
-        return (test.tags[0] === 0) !== negative ? `!${name}.HasValue` : `${name}.HasValue`;
-    }
     const read = operand(symbols, row, input);
     let tests: string[] = [];
     for (const armIndex of test.tags) {

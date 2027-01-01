@@ -152,7 +152,7 @@ export function main(): void {
     if (numbers.rows[0] !== 12 || !flags.rows[0]) throw new Error("rows");
 }`);
     assert.equal([...code.matchAll(/internal struct Bucket/g)].length, 1);
-    assert.match(code, /struct Bucket<T, TItems> where T : struct where TItems : struct, Items<T>/);
+    assert.match(code, /struct Bucket<T, TItems> where TItems : struct, Items<T>/);
     assert.match(code, /ListBlock<T, TItems> _rows;/);
     assert.match(code, /ListBlock<T, TItems>\.Adopt\(\[\]\)/);
     assert.match(code, /new Bucket<int, PlainItems<int>>\(\)/);
@@ -212,11 +212,11 @@ export function main(): void {
 }`);
     assert.match(
         code,
-        /ref readonly T GetEntry<T, TItems>\(\n {8}scoped in ItemsBox<T, TItems> box, uint at\) where T : struct where TItems : struct, Items<T>/,
+        /ref readonly T GetEntry<T, TItems>\(\n {8}scoped in ItemsBox<T, TItems> box, uint at\) where TItems : struct, Items<T>/,
     );
     assert.match(
         code,
-        /ref T EditEntry<T, TItems>\(\n {8}scoped ref ItemsBox<T, TItems> box, uint at\) where T : struct where TItems : struct, Items<T>/,
+        /ref T EditEntry<T, TItems>\(\n {8}scoped ref ItemsBox<T, TItems> box, uint at\) where TItems : struct, Items<T>/,
     );
     const edit = code.match(/ref T EditEntry<T, TItems>\([^]*?\n    \}/)?.[0];
     assert.ok(edit, "missing generic edit");
@@ -243,7 +243,7 @@ test("imported products shadow the runtime even when only their neighbour is nam
         }
     }
     const all = [...names].sort();
-    for (const name of ["Fault", "Text", "Cell", "Binding", "Loan"]) {
+    for (const name of ["Fault", "StringBoundary", "StringScalars", "Cell", "Binding", "Loan"]) {
         assert.ok(names.has(name), name);
     }
     const models = all.map(name => `class ${name} { n: int32; constructor() { this.n = 1; } }`).join("\n");
@@ -275,8 +275,8 @@ ${checks}
     );
     assert.match(code, /using TsonicRuntime = global::Tsonic\.Runtime;/);
     assert.match(code, /catch \(TsonicRuntime\.Fault\b/);
-    assert.match(code, /using Text = global::Tsonic\.Runtime\.Text;/);
-    assert.match(code, /(?<!\.)\bText\.Literal/);
+    assert.doesNotMatch(code, /using Text = global::Tsonic\.Runtime\.Text;/);
+    assert.doesNotMatch(code, /\bText\.Literal/);
     for (const name of all) {
         assert.ok(code.includes("struct " + name), name);
     }
@@ -402,7 +402,7 @@ export function main(): void {
     assert.doesNotMatch(body, /= (?:\w+\.)*(?:SettingsName|Defaults)\b/);
 });
 
-test("a runtime type hidden by a source namespace uses one short unambiguous import", () => {
+test("a runtime type hidden by a source namespace leaves native string names unchanged", () => {
     const code = run(
         `import { label } from "./text/labels";
 function read(value: string): string { return value + "!"; }
@@ -414,8 +414,8 @@ export function main(): void {
         { "text/labels.ts": 'export function label(): string { return "row"; }' },
     );
     assert.doesNotMatch(code, /using Runtime = global::Tsonic\.Runtime;/);
-    assert.match(code, /using TsonicRuntime = global::Tsonic\.Runtime;/);
-    assert.match(code, /TsonicRuntime\.Text Read\(in TsonicRuntime\.Text value\)/);
+    assert.doesNotMatch(code, /using TsonicRuntime = global::Tsonic\.Runtime;/);
+    assert.match(code, /string Read\((?:in )?string value\)/);
     assert.doesNotMatch(code, /global::Tsonic\.Runtime\.Text Read/);
 });
 
@@ -433,8 +433,8 @@ function from(caption: string, captionIndex: uint32): uint32 {
 export function main(): void {
     if (count("a😀") !== 2 || from("a😀", 3) !== 5) throw new Error("scalar positions");
 }`);
-    assert.match(code, /TryNextScalar\(ref captionIndex, out var letter\)/);
-    assert.match(code, /TryNextScalar\(ref index, out var letter\)/);
+    assert.match(code, /TryNextScalar\([^,]+, ref captionIndex, out var letter\)/);
+    assert.match(code, /TryNextScalar\([^,]+, ref index, out var letter\)/);
 });
 
 test("clearing a borrowed option has no physical save for the absent payload", () => {
@@ -552,7 +552,7 @@ export function main(): void {
     if (!apply(row, "ok") || row.amount !== 3 || apply(row, null)) throw new Error("field");
 }`);
     assert.match(code, /Increment\(ref row\._amount\)/);
-    assert.doesNotMatch(code, /ref readonly (?:\w+\.)?Text @string = ref /);
+    assert.doesNotMatch(code, /ref readonly string @string = ref /);
 });
 
 test("long method headers break between parameters while short declarations stay compact", () => {
@@ -951,7 +951,7 @@ export function main(): void {
     assert.match(code, /bool AcceptBig\((?:in )?UnionLoan x\)/);
 });
 
-test("text compares a literal with the visible range and constructs returned values explicitly", () => {
+test("text compares and returns native literals in source order", () => {
     const code = run(`function mention(code: string, alt: string): string {
     if (code === "SYN03") return "token";
     if ("END" !== code && code === alt) return "same";
@@ -962,9 +962,9 @@ export function main(): void {
         throw new Error("comparison");
 }`);
     assert.match(code, /code == "SYN03"/);
-    assert.match(code, /code != "END"/);
+    assert.match(code, /"END" != code/);
     assert.match(code, /code == alt/);
-    assert.match(code, /return Text\.Literal\("token"\);/);
+    assert.match(code, /return "token";/);
     assert.doesNotMatch(code, /Text\.Equal\(/);
 });
 
@@ -989,7 +989,7 @@ export function main(): void {
     assert.match(code, /private EntryKey \w+Storage;/);
     assert.match(code, /struct Key<T>/);
     assert.match(code, /Key<bool>/);
-    assert.match(code, /Key<Text>/);
+    assert.match(code, /Key<string>/);
 });
 
 test("a phantom key carries an unaddressed inline product without an unassigned field", () => {

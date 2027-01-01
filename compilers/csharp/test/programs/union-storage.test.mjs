@@ -122,7 +122,7 @@ export function main(): void {
     const value = forward("7");
     if (value === null || value !== "row7") throw new Error("forward");
 }`);
-    assert.match(code, /OptionalString Forward\(in Text n\)\s*\{\s*return Name\(n\);\s*\}/);
+    assert.match(code, /string\? Forward\((?:in )?string n\)\s*\{\s*return Name\(n\);\s*\}/);
 });
 
 test("a union with only move-only payloads has no unreachable materialization tail", () => {
@@ -815,9 +815,9 @@ export function main(): void {
     if (describe(growing) !== "a:b" || describe(fixed) !== "x:y") throw new Error("range");
 }`);
     assert.match(code, /\.Adopt\(\[\]\)/);
-    assert.match(code, /describe\(Slice<Text> inputs\)/);
+    assert.match(code, /describe\(Slice<string> inputs\)/);
     assert.match(code, /describe\(growing\.Part\(\)\)/);
-    assert.match(code, /describe\(new Slice<(?:global::Tsonic\.Runtime\.)?Text>\(@fixed, \(uint\)@fixed\.Length\)\)/);
+    assert.match(code, /describe\(new Slice<string>\(@fixed, \(uint\)@fixed\.Length\)\)/);
 });
 
 test("anonymous carriers reserve declared siblings and bounded names survive widening", () => {
@@ -926,7 +926,7 @@ export function main(): void {
     if (present(null) || !present("text")) throw new Error("absent read");
 }`);
     assert.doesNotMatch(code, /Loan\.Of\(new Cell<\w+>\(default/);
-    assert.match(code, /Present\(default(?:\(UnionLoan\))?\)/);
+    assert.match(code, /Present\(default\(string\?\)\)/);
 });
 
 test("an ordered cleanup suffix preserves a moved result and runs after the explicit prefix on failure", () => {

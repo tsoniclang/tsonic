@@ -78,7 +78,6 @@ export class Adapter {
     access: string;
     pointerOrigin: string;
     retainedRange: boolean;
-    exclusive: boolean;
     elementPolicy: string;
     packType: string;
     packCount: uint32;

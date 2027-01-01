@@ -342,7 +342,7 @@ methods keep their native forms. Keep reporting the ratio and reason.
 | texts | 1.25 | Compare ordinal equality and scalar ordering for managed strings and shared ranges. |
 | words | 1.40 | Compare exact contents and replacement order. Report range and string conversion costs separately. |
 | removals | 1.50 | Keep insertion order, mix each integer key with the process seed and retain gaps until compaction. The CLR dictionary uses integer hashes and reusable slots. |
-| optional | 1.20 | Test the checked arm tag and move the selected payload into the join slot. The reference tests the CLR nullable presence bit. |
+| optional | 1.20 | Test native nullable presence and deliver the selected payload. Both programs use the CLR presence bit. |
 | caught | 1.50 | A thrown fault keeps its immutable message and site. Reading the message creates no release duty. |
 | floatText | 1.50 | Apply the language exponent rules to the shortest digits. Write and release an owned text. The reference uses the CLR round-trip string. |
 | items | 1.40 | Each request takes the cursor and commits it only after Current succeeds. A failed request consumes it. The reference has a fixed enumerator for the loop. |

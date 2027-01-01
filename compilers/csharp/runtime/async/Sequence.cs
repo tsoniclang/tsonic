@@ -7,7 +7,7 @@ using System.Threading.Tasks;
 
 namespace Tsonic.Runtime;
 
-internal interface Source<T> where T : struct
+internal interface Source<T>
 {
     Flow? Worker { get; }
     void Request();
@@ -20,7 +20,7 @@ internal interface Source<T> where T : struct
     }
 }
 
-internal abstract class Iterator<T> : Source<T> where T : struct
+internal abstract class Iterator<T> : Source<T>
 {
     private IEnumerator<T>? iterator;
     private bool more;
@@ -47,7 +47,7 @@ internal abstract class Iterator<T> : Source<T> where T : struct
 
     public bool Read(out T item)
     {
-        item = more ? iterator!.Current : default;
+        item = more ? iterator!.Current : default!;
         return more;
     }
 
@@ -64,7 +64,7 @@ internal abstract class Iterator<T> : Source<T> where T : struct
     }
 }
 
-internal readonly struct Turn<T> where T : struct
+internal readonly struct Turn<T>
 {
     internal readonly Cursor<T> Rest;
     internal readonly T Item;
@@ -72,14 +72,14 @@ internal readonly struct Turn<T> where T : struct
     internal Turn(Cursor<T> rest, T item) { Rest = rest; Item = item; }
 }
 
-internal struct Cursor<T> where T : struct
+internal struct Cursor<T>
 {
     // Converting a nested cursor can copy the descriptor. It must transfer
     // the same registration that the original owner's cleanup will see.
     private sealed class Registration(Source<T> source)
     {
         internal Source<T>? Active = source;
-        internal T Current;
+        internal T Current = default!;
     }
 
     private readonly Registration? registration;
@@ -114,7 +114,7 @@ internal struct Cursor<T> where T : struct
     internal struct Enumerator(Cursor<T> cursor) : IDisposable
     {
         private Cursor<T> remaining = cursor;
-        private T current;
+        private T current = default!;
         public readonly T Current => current;
         public bool MoveNext() => remaining.MoveNext(out current);
         public void Dispose() => remaining.End();
@@ -134,7 +134,7 @@ internal struct Cursor<T> where T : struct
             {
                 var cell = remaining.registration!;
                 var value = cell.Current;
-                cell.Current = default;
+                cell.Current = default!;
                 return value;
             }
         }
@@ -192,8 +192,8 @@ internal struct Cursor<T> where T : struct
     private sealed class Published(Cursor<T> initial) : IEnumerator<T>
     {
         private Cursor<T> cursor = initial;
-        public T Current { get; private set; }
-        object System.Collections.IEnumerator.Current => Current;
+        public T Current { get; private set; } = default!;
+        object? System.Collections.IEnumerator.Current => Current;
         public bool MoveNext()
         {
             if (!cursor.Live) return false;
@@ -216,14 +216,14 @@ internal struct Cursor<T> where T : struct
     {
         private bool closed;
         private bool more;
-        private T current;
+        private T current = default!;
         public Flow? Worker => null;
         public void Request() => more = MoveNext(out current);
         [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
         internal bool Step(out T item)
         {
             if (iterator.MoveNext()) { item = iterator.Current; return true; }
-            item = default;
+            item = default!;
             return false;
         }
         public bool MoveNext(out T item)
@@ -320,7 +320,7 @@ internal struct Cursor<T> where T : struct
 // A published cursor has one reader. The enumerator owns the source until end, disposal or exit
 // from the host. This also works for cursors nested in copied containers.
 internal abstract class PublishedCursor<T, Policy, P>
-    where T : struct where Policy : struct, ReleaseItem<T>
+    where Policy : struct, ReleaseItem<T>
 {
     private readonly int owner = Environment.CurrentManagedThreadId;
     protected Source<T>? source;
@@ -371,7 +371,7 @@ internal abstract class PublishedCursor<T, Policy, P>
 
 internal sealed class PublishedValues<T, Policy, P>(Source<T> input, Func<T, P> convert, Policy policy = default)
     : PublishedCursor<T, Policy, P>(input, convert, policy), IEnumerable<P>, IEnumerator<P>
-    where T : struct where Policy : struct, ReleaseItem<T>
+    where Policy : struct, ReleaseItem<T>
 {
     public IEnumerator<P> GetEnumerator() { Claim(); return this; }
     System.Collections.IEnumerator System.Collections.IEnumerable.GetEnumerator() => GetEnumerator();
@@ -390,7 +390,7 @@ internal sealed class PublishedValues<T, Policy, P>(Source<T> input, Func<T, P> 
 
 internal sealed class PublishedAsyncValues<T, Policy, P>
     : PublishedCursor<T, Policy, P>, IAsyncEnumerable<P>, IAsyncEnumerator<P>
-    where T : struct where Policy : struct, ReleaseItem<T>
+    where Policy : struct, ReleaseItem<T>
 {
     private readonly Root root;
     private CancellationToken token;

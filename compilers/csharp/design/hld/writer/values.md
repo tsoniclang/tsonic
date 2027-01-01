@@ -177,7 +177,12 @@ needs no local declaration. A temporary read of a constructed
 value is a value even when shared supplies its future location in
 `Use.place`. The deciding location precedes the save. Use
 `Expression.place`, `Use.access` and the eventual type of the home.
-Materialize a read of a value, bind a ref to a location. For a
+Materialize a read of a value, bind a ref to a location. A loan in
+the source can arrive as a native value. In particular a call returning
+a nullable scalar or string by value supplies no CLR address. Apply
+the result layout at the call, including saved operands and arms of
+a choice. A conditional expression can supply a ref only if its
+emitted arms actually form a ref conditional. For a
 `SelectOnly` use do not observe the occupant. Print `in` only where
 a direct receiver is an address, an explicit parameter needs it
 and the result aliases the receiver. Suppress `in` for a Binding

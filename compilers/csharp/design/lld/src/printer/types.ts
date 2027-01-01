@@ -21,7 +21,6 @@ export class Symbols {
     readonly hidden: Set<string>;
     instanceNames: Map<string, Set<string>>;
     scope: Set<string>;
-    nullable: Set<uint32>;
     /** [lld] Physical cell fields by product and logical index. Preserve logical names for all paths and use the cell itself only for construction or a whole loan. */
     cellFields: Map<string, Set<uint32>>;
     /** [lld] A storage conversion, property, cell or indirect field cannot initialize a native alias through its getter. */

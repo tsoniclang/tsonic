@@ -27,6 +27,7 @@ export function metadata(type: Type): string {
     design();
 }
 
+/** [lld] An immutable string slice supplies ReadOnlySpan<string> over the same range. A retaining array still receives a separate array. */
 export function passage(program: Program, layout: mut<Layout>, id: TypeId, access: PassingMode): Transport | null {
     design();
 }

@@ -1,12 +1,7 @@
 import type { Symbols } from "./types.js";
-import { Type } from "../tree/type.js";
 import { returned, converted } from "./native.js";
 import { DelegateCall, Transport } from "../tree/binding.js";
 import type { Dispatch, Tree } from "../tree/tree.js";
-
-function managed(keyword: string): string {
-    return keyword === "global::Tsonic.Runtime.Text" ? "string" : keyword;
-}
 
 function invocation(lines: mut<string[]>, row: Dispatch, entry: string): void {
     let signature: string[] = [];
@@ -20,42 +15,29 @@ function invocation(lines: mut<string[]>, row: Dispatch, entry: string): void {
     values.push("binding");
     for (let i: uint32 = 0; i < row.inputs.len(); i += 1) {
         const input = row.inputs[i];
-        const armIndex = row.optionalTexts.get(i);
-        if (armIndex !== null) {
-            signature.push(`string? a${i}`);
-            values.push(
-                `a${i} == null ? default(global::Tsonic.Runtime.UnionLoan) : global::Tsonic.Runtime.UnionLoan.Of(${armIndex}U, global::Tsonic.Runtime.Loan.Snapshot(t${i}))`,
-            );
-            continue;
-        }
-        signature.push(`${managed(input.type.keyword)} a${i}`);
-        const name = input.type.keyword === "global::Tsonic.Runtime.Text" ? `t${i}` : `a${i}`;
+        signature.push(`${input.type.keyword} a${i}`);
+        const name = input.type.keyword === "string" || input.type.keyword === "string?" ? `t${i}` : `a${i}`;
         values.push(
             row.kept.contains(i) && input.mode !== ""
                 ? `global::Tsonic.Runtime.Loan.Snapshot(${name})`
                 : input.mode + name,
         );
     }
-    lines.push(`        internal ${managed(row.result.keyword)} Invoke(${signature.join(", ")}) {`);
+    lines.push(`        internal ${row.result.keyword} Invoke(${signature.join(", ")}) {`);
     lines.push("            Enter();");
     lines.push("            try {");
     for (let i: uint32 = 0; i < row.inputs.len(); i += 1) {
         const input = row.inputs[i];
-        const optional = row.optionalTexts.containsKey(i);
-        if (input.type.keyword !== "global::Tsonic.Runtime.Text" && !optional) {
+        const optional = input.type.keyword === "string?";
+        if (input.type.keyword !== "string" && !optional) {
             continue;
         }
-        const prefix = optional ? `a${i} == null ? default : ` : "";
-        lines.push(`                var t${i} = ${prefix}global::Tsonic.Runtime.Text.Import(a${i});`);
+        const method = optional ? "ImportOptional" : "Import";
+        lines.push(`                var t${i} = global::Tsonic.Runtime.StringBoundary.${method}(a${i});`);
     }
     const method = row.slot === null ? `D${row.id}` : `I${row.id}_0`;
     const call = `${method}(${values.join(", ")})`;
-    if (row.result.keyword === "global::Tsonic.Runtime.Text") {
-        lines.push(`                var result = ${call};`);
-        lines.push("                return global::Tsonic.Runtime.Text.Export(result);");
-    } else {
-        lines.push(`                ${row.result.keyword === "void" ? "" : "return "}${call};`);
-    }
+    lines.push(`                ${row.result.keyword === "void" ? "" : "return "}${call};`);
     lines.push("            } finally { Leave(); }");
     lines.push("        }");
 }
@@ -113,12 +95,10 @@ export function callbacks(symbols: Symbols, groups: mut<string[][]>, tree: Tree,
         const host = tree.hosts.get(row.id);
         if (host !== null && emitted.insert(row.id)) {
             let body: string[] = [];
-            const result = new Transport(row.result, row.result, 0, managed(row.result.keyword));
+            const result = new Transport(row.result, row.result, 0, row.result.keyword);
             let call = new DelegateCall(row.id, host.native, result);
             for (const arg of row.inputs) {
-                const armIndex = row.optionalTexts.get(call.inputs.len());
-                const part = armIndex === null ? arg.type : new Type("global::Tsonic.Runtime.Text");
-                let input = new Transport(arg.type, part, armIndex ?? 0, managed(part.keyword));
+                let input = new Transport(arg.type, arg.type, 0, arg.type.keyword);
                 input.mode = arg.mode;
                 call.inputs.push(input);
             }

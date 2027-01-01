@@ -30,7 +30,7 @@ sealed class Missing(int kind) : Exception
 class Probe
 {
     [MethodImpl(MethodImplOptions.NoInlining)]
-    static Text Observe(Text message)
+    static string Observe(string message)
     {
         var value = ErrorValue.Create(message);
         var e = value.Exception;
@@ -39,17 +39,17 @@ class Probe
         var b = ErrorValue.Read(copy);
         if (!ReferenceEquals(e, copy.Raise())) throw new Exception("lost error");
         if (a != message || b != a) throw new Exception("copied message");
-        if (e.Message != Text.Export(message) || !ReferenceEquals(e, Text.Snapshot(e))) throw new Exception("rethrow");
+        if (e.Message != message || !ReferenceEquals(e, StringBoundary.Snapshot(e))) throw new Exception("rethrow");
         return b;
     }
 
     static void Errors()
     {
-        var original = Text.Import(new string('x', 1048575) + "🌙!");
+        var original = StringBoundary.Import(new string('x', 1048575) + "🌙!");
         var saved = Observe(original);
         GC.Collect();
         GC.WaitForPendingFinalizers();
-        if (!Text.Export(saved).EndsWith("🌙!")) throw new Exception("message lifetime");
+        if (!saved.EndsWith("🌙!")) throw new Exception("message lifetime");
         for (int i = 0; i < 3; ++i)
         {
             var missing = new Missing(i);
@@ -58,7 +58,7 @@ class Probe
             {
                 string expected = i == 2 ? "" : nameof(Missing);
                 if (snapshot.Message != expected || snapshot.InnerException != missing ||
-                    !ReferenceEquals(snapshot, Text.Snapshot(snapshot)) || missing.Reads != 1)
+                    !ReferenceEquals(snapshot, StringBoundary.Snapshot(snapshot)) || missing.Reads != 1)
                     throw new Exception("unavailable foreign message");
             }
         }
@@ -84,16 +84,23 @@ class Probe
     static void Main()
     {
         Errors();
-        var one = Text.Import(new string('x', 7));
-        var other = Text.Import(new string('x', 7));
-        var empty = default(Text);
-        if (empty != "" || empty != Text.Literal("") || one != other || !one.Equals(other) ||
-            one == "xxxxxxx!" || one == Text.Literal("xxxxxxy") || empty == (string?)null)
+        string source = new string('x', 7);
+        var one = StringBoundary.Import(source);
+        if (!ReferenceEquals(source, one)) throw new Exception("input copied");
+        foreach (var invalid in new string?[] { null, "\ud800", "x\udc00", "\ud800x" })
+        {
+            try { StringBoundary.Import(invalid); throw new Exception("invalid text admitted"); }
+            catch (InvalidOperationException) { }
+        }
+        var other = StringBoundary.Import(new string('x', 7));
+        var empty = string.Empty;
+        if (empty != "" || empty != "" || one != other || !one.Equals(other) ||
+            one == "xxxxxxx!" || one == "xxxxxxy" || empty == (string?)null)
             throw new Exception("visible text equality");
         object boxed = other;
-        if (!one.Equals(boxed) || one.Equals((object)"xxxxxxx") || one.GetHashCode() != other.GetHashCode())
+        if (!one.Equals(boxed) || !one.Equals((object)"xxxxxxx") || one.GetHashCode() != other.GetHashCode())
             throw new Exception("equal ranges");
-        if (Text.Literal("�") == "\ud800" || Text.Literal("🌙") != "🌙")
+        if ("�" == "\ud800" || "🌙" != "🌙")
             throw new Exception("ordinal comparison");
     }
 }`;
@@ -123,8 +130,8 @@ static class Probe {
         const string hi = "340282366920938463463374607431768211455";
         var low = Int128.MinValue;
         var high = UInt128.MaxValue;
-        var mixed = Text.Concat([Text.Part.Of(low), Text.Part.Of(Text.Import("/")), Text.Part.Of(high)]);
-        if (Text.Export(mixed) != lo + "/" + hi || Text.Export(Text.Integer([], high, [])) != hi) { return 3; }
+        var mixed = string.Concat(StringFormat.Of(low), "/", StringFormat.Of(high));
+        if (mixed != lo + "/" + hi || StringFormat.Of(high) != hi) { return 3; }
         var top = UInt128.One << 100;
         var midpoint = top + (UInt128.One << 76);
         if (SmallFloat.ToSingle(midpoint) != MathF.ScaleB(1, 100) ||

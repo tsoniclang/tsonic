@@ -45,7 +45,8 @@ test(
         const manifest = JSON.parse(readFileSync(join(cwd, "out/csharp/manifest.json"), "utf8"));
         const version = readFileSync(join(home, "share/tsonic-csharp/version"), "utf8").trim();
         assert.equal(manifest.program, "tsonic-csharp " + version);
-        assert.ok(manifest.files.includes("runtime/text/Text.cs"));
+        assert.ok(!manifest.files.includes("runtime/text/Scalars.cs"));
+        assert.ok(!manifest.files.includes("runtime/text/Format.cs"));
         assert.ok(!JSON.stringify(manifest).includes(home));
     },
 );

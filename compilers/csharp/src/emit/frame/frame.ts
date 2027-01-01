@@ -41,14 +41,11 @@ export class StoredResult implements ImplicitlyCopyable {
 
 export class Growing implements ImplicitlyCopyable {
     readonly store: StatementRef;
-    // The binding of a compound store that holds the old text, if the store may extend it.
-    readonly old: BindingRef | null;
     // The replacement ends nothing, so it can add to the old list.
     readonly plain: boolean;
 
-    constructor(store: StatementRef, old: BindingRef | null, plain: boolean) {
+    constructor(store: StatementRef, plain: boolean) {
         this.store = store;
-        this.old = old;
         this.plain = plain;
     }
 }

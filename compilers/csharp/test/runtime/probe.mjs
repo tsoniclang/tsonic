@@ -7,7 +7,7 @@ export function run(files, source, replacements = {}) {
     const cwd = temporaryDirectory("csharp runtime ");
     const all = new Set(files);
     if (all.has("Fault.cs")) {
-        for (const path of ["text/Text.cs", "text/Boundary.cs"]) {
+        for (const path of ["text/Scalars.cs", "text/Boundary.cs"]) {
             all.add(path);
         }
     }

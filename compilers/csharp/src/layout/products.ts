@@ -71,7 +71,7 @@ export class Product {
                 continue;
             }
             const name = this.names[slot];
-            result += ` where ${name} : struct where ${name}Items : struct, Items<${name}>`;
+            result += ` where ${name}Items : struct, Items<${name}>`;
         }
         return result;
     }

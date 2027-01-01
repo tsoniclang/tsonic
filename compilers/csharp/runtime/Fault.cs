@@ -12,25 +12,24 @@ internal sealed partial class Fault : Exception
         Origin ??= site;
         return this;
     }
-    private readonly Text message;
+    private readonly string message;
 
     [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
-    internal static Fault At(string text, string? site = null) => new(Text.Import(text), site: site);
+    internal static Fault At(string text, string? site = null) => new(StringBoundary.Import(text), site: site);
 
     // The filter runs before unwinding a provider's finally blocks.
     internal static bool Capture(Exception error, out Fault saved)
     {
         if (error is OutOfMemoryException) { saved = null!; return false; }
-        saved = Text.Snapshot(error);
+        saved = StringBoundary.Snapshot(error);
         return true;
     }
 
-    internal Fault(Text owned, Exception? cause = null, string? site = null) : base(null, cause)
+    internal Fault(string owned, Exception? cause = null, string? site = null) : base(null, cause)
     {
         message = owned;
         Origin = site;
     }
-    internal Fault(string value) : this(Text.Import(value)) {}
-    internal Text Read() => message;
-    public override string Message => Text.Export(message);
+    internal string Read() => message;
+    public override string Message => message;
 }

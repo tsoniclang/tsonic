@@ -389,12 +389,14 @@ export class ArmTest {
 }
 
 export class Widening {
+    nullableSource: boolean;
     readonly source: Operand;
     readonly destination: Type | null;
     tags: uint32[];
     constructor(source: owned<Operand>, destination: Type | null) {
         this.source = move(source);
         this.destination = destination;
+        this.nullableSource = false;
         this.tags = [];
     }
 }
@@ -442,16 +444,10 @@ export class TextLiteral implements ImplicitlyCopyable {
 }
 
 export class TextCall {
-    integerAt: uint32 | null;
-    owner: string;
     formats: string[];
-    readonly method: string;
     arguments: Operand[];
-    constructor(method: string) {
-        this.integerAt = null;
-        this.owner = "global::Tsonic.Runtime.Text";
+    constructor() {
         this.formats = [];
-        this.method = method;
         this.arguments = [];
     }
 }

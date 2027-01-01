@@ -15,7 +15,7 @@ import {
 } from "../tree/expression.js";
 
 /** [lld] A native list keeps the target-typed collection expression and its capacity. An open block uses the receiver parameter for both Adopt and Create. A dense plain inline array calls Fixed.Create with one collection expression for the scoped span. Constants have no containing routine. A Child operand always has one. For a dense array-backed block give Adopt a collection expression in the original element order, including [] for zero elements. Create(0) uses the CLR empty array. Preserve each fill evaluation and release. */
-/** [lld] Use the native Text.Literal descriptor directly over a quoted CLR literal. It has no per-use allocation or failing operation. */
+/** [lld] Write the escaped native string literal at its use. */
 /** [lld] Qualify exact requirement calls by their open receiver type and retain the receiver as the first argument. */
 export function operand(symbols: Symbols, row: Routine | null, value: Operand): string {
     design();
@@ -68,8 +68,8 @@ function optionalElement(symbols: Symbols, value: OptionalElement): string {
     design();
 }
 
-/** [lld] Emit text parts as ordered native arguments. Let the span element type convert literal and Text inputs and preserve explicit format selection for other types. Single retains its one-part behavior. */
-function runtimeExpression(symbols: Symbols, row: Routine, call: TextCall, site: string): string {
+/** [lld] Join the prepared arguments once with string.Concat. Use the original checked type for non-string formatting and pass a lone string through. */
+function runtimeExpression(symbols: Symbols, row: Routine, call: TextCall): string {
     design();
 }
 
@@ -98,7 +98,7 @@ function arithmeticOperand(symbols: Symbols, row: Routine, value: Operand, wrapp
     design();
 }
 
-/** [lld] Use unchecked only when the Binary requires it. Adjacent modular calculations can share it. A required cast alone never makes an operation modular. In a nested binary keep the parentheses and any explicit narrowing cast. Small floating operations retain their individual rounding. Text allows equality and inequality only. Use == and != and reject any other text relation as an invariant violation. Print a literal as a native string only on the right of a Text comparison. A literal on the left can move after the sole evaluated operand. Keep a Text operand for two literals. A target-typed default must name Text before overload resolution. */
+/** [lld] Use unchecked only when the Binary requires it. Adjacent modular calculations can share it. A required cast alone never makes an operation modular. In a nested binary keep the parentheses and any explicit narrowing cast. Small floating operations retain their individual rounding. Text allows equality and inequality only. Use == and != and reject any other text relation as an invariant violation. Keep both operands in source order. Spell the empty string explicitly. */
 function binaryExpression(symbols: Symbols, row: Routine, value: Binary, wrapped: boolean, grouped: boolean): string {
     design();
 }

@@ -6,7 +6,7 @@ namespace Tsonic.Runtime;
 
 // Convert on the owning thread. Detached owners retain their disposal duty.
 internal sealed class Imported<T, Policy> : Execution<T, Policy>
-    where T : struct where Policy : struct, ReleaseItem<T>
+    where Policy : struct, ReleaseItem<T>
 {
     internal async Task<T> Receive<U>(Native<U> wait, Func<U, T> convert, bool fails)
     {
@@ -17,12 +17,12 @@ internal sealed class Imported<T, Policy> : Execution<T, Policy>
         }
         catch (Exception error) when (fails && error is not Closed and not OutOfMemoryException)
         {
-            throw Text.Snapshot(error);
+            throw StringBoundary.Snapshot(error);
         }
     }
 }
 
-internal partial struct Job<T, Policy> where T : struct where Policy : struct, ReleaseItem<T>
+internal partial struct Job<T, Policy> where Policy : struct, ReleaseItem<T>
 {
     // LLD 5a. Establish the recipient on the submitting thread. A late
     // result remains owned by Native even after the awaiter has closed.
@@ -48,7 +48,7 @@ internal partial struct Job<T, Policy> where T : struct where Policy : struct, R
     internal static Job<T, Policy> Import(Task operation, bool fails)
     {
         var frame = new Imported<T, Policy>();
-        return frame.Attach(frame.Receive(new Native<Unit>(frame, operation), static _ => default(T), fails));
+        return frame.Attach(frame.Receive(new Native<Unit>(frame, operation), static _ => default(T)!, fails));
     }
 
     internal static Job<T, Policy> Import(ValueTask operation, bool fails) =>

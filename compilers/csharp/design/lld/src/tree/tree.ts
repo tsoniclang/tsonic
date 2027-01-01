@@ -24,7 +24,6 @@ export class Dispatch {
     receiversKept: Set<uint32>;
     readonly id: uint32;
     result: Type;
-    optionalTexts: Map<uint32, uint32>;
     inputs: Variable[];
     targets: uint32[];
     adapters: uint32[];

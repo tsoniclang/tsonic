@@ -31,10 +31,12 @@ export function variant(program: Program, layout: Layout, type: TypeId): Struct 
         } else {
             first.set(key, armIndex);
         }
-        if (program.types.kind(arm).same(kindInterface)) {
+        const base = key === "object" || key === "global::@System.@ValueType";
+        if (base || program.types.kind(arm).same(kindInterface)) {
             result.namedArms.insert(armIndex);
         }
         if (
+            base ||
             field.storage() ||
             field.stackOnly ||
             field.address ||

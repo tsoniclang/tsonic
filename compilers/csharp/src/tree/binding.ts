@@ -110,7 +110,6 @@ export class Adapter {
     access: string;
     pointerOrigin: string;
     retainedRange: boolean;
-    exclusive: boolean;
     elementPolicy: string;
     packType: string;
     packCount: uint32;
@@ -126,7 +125,6 @@ export class Adapter {
         this.access = "method";
         this.pointerOrigin = "";
         this.retainedRange = false;
-        this.exclusive = false;
         this.elementPolicy = "";
         this.packType = "";
         this.packCount = 0;

@@ -30,6 +30,7 @@ export function storageMatches(
     design();
 }
 
+/** [lld] A changing struct receiver requires the checked ref parameter and uses its original typed location on every exit. The receiver is the target of the invocation. The ref argument prefix belongs only on ordinary parameters. An object receiver is a class handle passed by in. */
 export function assemblyAdapter(
     program: Program,
     layout: mut<Layout>,

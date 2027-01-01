@@ -151,7 +151,7 @@ class Parameters {
                     suffix += ", " + bound.name + (bound.exact ? "<" + name + ">" : "");
                 }
             }
-            if (!suffix.isEmpty() || this.policies.containsKey(i)) {
+            if (!suffix.isEmpty()) {
                 where += ` where ${name} : struct` + suffix;
             }
             if (this.policies.containsKey(i)) {

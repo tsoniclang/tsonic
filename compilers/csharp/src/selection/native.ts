@@ -328,7 +328,7 @@ function inputs(program: Program, layout: mut<Layout>, row: External, adapter: m
         }
         if ((!method || i !== 0) && input.content.read() && !produces(program.types.kind(sig.result))) {
             if (
-                field.type.keyword === "global::Tsonic.Runtime.Text" &&
+                field.type.keyword === "string" &&
                 program.types.kind(input.type).same(kindString) &&
                 localLoan(program, row, i)
             ) {

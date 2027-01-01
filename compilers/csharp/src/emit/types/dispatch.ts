@@ -3,7 +3,6 @@ import { dispatchInput } from "../../selection/runtime/executor.js";
 import { DispatchRequest } from "../../layout/requirements.js";
 import { internal } from "../../selection/diagnostic.js";
 import { resultType, scalarInput } from "../../layout/loan.js";
-import { optionalText } from "../../layout/union.js";
 import { delivery } from "./interface.js";
 import { type Alternatives, dispatchKey } from "../../layout/view.js";
 import { Id } from "@base/identity/id";
@@ -32,10 +31,6 @@ function signature(program: Program, layout: mut<Layout>, request: DispatchReque
         const field = layout.select(program, parameterType);
         if (field === null) {
             return null;
-        }
-        const tag = optionalText(program, parameterType);
-        if (tag !== null && parameterAccess.read()) {
-            row.optionalTexts.set(i, tag);
         }
         const bits = scalarInput(field, program.types.resultBinding(type), false, i);
         row.inputs.push(parameter(field, parameterAccess, 0, bits));

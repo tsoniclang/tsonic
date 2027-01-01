@@ -64,7 +64,7 @@ import { MachineTarget, projection as lentPart } from "@core/operations/machine"
 import { Variable } from "../../tree/routine.js";
 import { unionRead, deliverValue, tagSource } from "../values/union.js";
 import { Declare, type Statement } from "../../tree/statement.js";
-import { retainedLoan } from "../../layout/loan.js";
+import { carried, retainedLoan } from "../../layout/loan.js";
 
 export function selectPlace(frame: mut<Frame>, source: Source, place: Location, root: uint32): uint32 {
     let value = root;
@@ -340,7 +340,10 @@ export function inputPlace(frame: mut<Frame>, source: Source, use: Use, type: Ty
         return immediate;
     }
     const native = frame.routine.expressionTypes[value];
-    if (use.mode.read() && (native.union || native.keyword === "global::Tsonic.Runtime.UnionLoan")) {
+    if (
+        use.mode.read() &&
+        (native.union || native.nullable() || native.keyword === "global::Tsonic.Runtime.UnionLoan")
+    ) {
         const outer = frame.type;
         const arm = armOf(frame, source, value, type);
         frame.type = outer;
@@ -498,13 +501,13 @@ export function save(frame: mut<Frame>, source: Source, use: Use, value: uint32)
     const target = frame.routine.variables[index].type;
     if (target.keyword === "global::Tsonic.Runtime.UnionLoan") {
         initial = unionRead(frame, source, use, value);
-    } else if (target.union && destination.mode.owned()) {
+    } else if (target.nullable() || (target.union && destination.mode.owned())) {
         const original = source.body.expression(use.expression).type;
         initial = deliverValue(frame, source, original, destination.type, value);
     }
     const delivered: borrow<Expression> = frame.routine.expressions[initial];
     if (
-        target.union &&
+        (target.union || target.nullable()) &&
         use.mode.read() &&
         is<Aggregate>(delivered) &&
         delivered.armIndex !== null &&
@@ -521,7 +524,7 @@ export function save(frame: mut<Frame>, source: Source, use: Use, value: uint32)
     }
     let declaration = new Declare(index, initial, false);
     declaration.savedOperand = use.save !== null;
-    const address = addressable(source, use);
+    const address = addressable(frame, source, use, initial);
     declaration.materialized = !address && frame.routine.variables[index].mode === "in ";
     if (
         address &&
@@ -687,14 +690,22 @@ export function convertedPlace(source: Source, use: Use): boolean {
     return false;
 }
 
-export function addressable(source: Source, use: Use): boolean {
+export function addressable(frame: Frame, source: Source, use: Use, value: uint32): boolean {
     if (!is<Lend | SelectOnly>(use.access) || convertedPlace(source, use)) {
         return false;
     }
     const node: borrow<ExpressionKind<Use, Invocation, Suspension>> = source.body.expression(use.expression).kind;
     if (is<Call<Use, Invocation>>(node)) {
         const signature = node.target.signature;
-        return is<CallSignature>(signature) && !signature.content.owned();
+        return (
+            is<CallSignature>(signature) &&
+            !signature.content.owned() &&
+            !carried(source.program, signature.result, signature.content.read())
+        );
+    }
+    const emitted: borrow<Expression> = frame.routine.expressions[value];
+    if (is<NativeConditional>(emitted)) {
+        return emitted.byRef;
     }
     return is<Read | Projection<Use> | Conditional<Use>>(node);
 }

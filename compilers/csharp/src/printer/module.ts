@@ -179,10 +179,10 @@ function method(symbols: mut<Symbols>, lines: mut<string[]>, row: Routine, tree:
 
 function transferHelper(lines: mut<string[]>, row: Routine): void {
     if (!row.transfer.isEmpty()) {
-        lines.push(`        static V ${row.transfer}<V>(ref V home) where V : struct`);
+        lines.push(`        static V ${row.transfer}<V>(ref V home)`);
         lines.push("        {");
         lines.push("            var value = home;");
-        lines.push("            home = default;");
+        lines.push("            home = default!;");
         lines.push("            return value;");
         lines.push("        }");
         lines.push("");

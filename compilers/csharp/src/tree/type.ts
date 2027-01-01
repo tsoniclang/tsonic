@@ -3,6 +3,10 @@ import type { ImplicitlyCopyable } from "@platform/core";
 export class Type implements ImplicitlyCopyable {
     readonly keyword: string;
     storageSuffix: string;
+    nullable(): boolean {
+        return this.keyword.endsWith("?");
+    }
+    nullableReference: boolean;
     operation(name: string): string {
         return "." + name + this.storageSuffix + "()";
     }
@@ -85,6 +89,7 @@ export class Type implements ImplicitlyCopyable {
     constructor(keyword: string) {
         this.keyword = keyword;
         this.storageSuffix = "";
+        this.nullableReference = false;
         this.parameter = "";
         this.origin = null;
         this.application = null;

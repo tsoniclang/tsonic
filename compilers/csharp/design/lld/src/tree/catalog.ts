@@ -32,7 +32,7 @@ export class Runtime {
     policies: boolean;
     bindings: boolean;
     message: boolean;
-    text: boolean;
+    scalarReader: boolean;
     format: boolean;
     collections: boolean;
     numbers: boolean;

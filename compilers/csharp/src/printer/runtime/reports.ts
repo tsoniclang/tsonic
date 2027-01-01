@@ -17,13 +17,15 @@ export function reportSource(host: boolean, claim: boolean): string {
     if (host) {
         lines.push("    internal uint? Kind { get; private init; }");
         lines.push("    internal int? Number { get; private init; }");
-        lines.push("    internal Text? Code { get; private init; }");
-        lines.push("    internal Text? Place { get; private init; }");
+        lines.push("    internal string? Code { get; private init; }");
+        lines.push("    internal string? Place { get; private init; }");
         lines.push(`    uint? ${contract}.Kind => Kind;`);
         lines.push(`    int? ${contract}.Number => Number;`);
-        lines.push(`    string? ${contract}.Code => Code is Text text ? Text.Export(text) : null;`);
-        lines.push(`    string? ${contract}.Place => Place is Text text ? Text.Export(text) : null;`);
-        lines.push("    internal static Fault Host(uint? kind, int? number, Text? code, Text message, Text place)");
+        lines.push(`    string? ${contract}.Code => Code;`);
+        lines.push(`    string? ${contract}.Place => Place;`);
+        lines.push(
+            "    internal static Fault Host(uint? kind, int? number, string? code, string message, string place)",
+        );
         lines.push("        => new Fault(message) { Kind = kind, Number = number, Code = code, Place = place };");
     }
     lines.push("}");

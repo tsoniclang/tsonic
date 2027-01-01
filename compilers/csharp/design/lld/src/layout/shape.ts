@@ -26,6 +26,7 @@ export function nativeBlock(shapes: Shapes, type: TypeId): boolean {
     design();
 }
 
+/** [lld] For an eligible optional, resolve the closed payload first. Use its native nullable spelling and retain whether it is a reference. */
 export function selectedPlain(shapes: Shapes, type: TypeId): Type | null {
     design();
 }
@@ -123,6 +124,7 @@ export function errorType(): Type {
     design();
 }
 
+/** [lld] Store the CLR object reference itself. Project the exact declaration at the native call. */
 export function managedType(): Type {
     design();
 }

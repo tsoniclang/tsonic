@@ -8,7 +8,6 @@ import { metadata, transport, outcome } from "./arguments.js";
 import { optionalPayload } from "@program/types/type-contents";
 import { managedType } from "../layout/shape.js";
 import { armTag } from "../layout/union.js";
-import { Type } from "../tree/type.js";
 import type { ImplicitlyCopyable } from "@platform/core";
 import { qualified } from "../layout/platform.js";
 
@@ -77,7 +76,7 @@ function substitute(token: string, args: Name[], owners: Name[]): string {
 export function clrName(program: Program, layout: Layout, type: TypeId): Name | null {
     const scalar = transport(program, type);
     if (scalar !== null) {
-        return new Name(metadata(scalar), scalar.keyword === "global::Tsonic.Runtime.Text" ? "string" : scalar.keyword);
+        return new Name(metadata(scalar), scalar.keyword);
     }
     const row: borrow<ClassLayout | null> = program.classLayout(type);
     if (row === null || (!clrHandle(program, type) && !opaqueValue(program, type) && !platformOwner(program, type))) {
@@ -141,12 +140,7 @@ export function clrField(program: Program, layout: mut<Layout>, id: TypeId, acce
     }
     const optional = !part.same(id);
     const armIndex: uint32 = optional ? armTag(program, part) : 0;
-    let result = new Transport(
-        optional && access.read() ? new Type("global::Tsonic.Runtime.UnionLoan") : type,
-        managedType(),
-        armIndex,
-        name.signature,
-    );
+    let result = new Transport(type, managedType(), armIndex, name.signature);
     result.spelling = name.spelling;
     if (access.mutable()) {
         result.mode = "ref ";

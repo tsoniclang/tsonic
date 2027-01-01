@@ -61,7 +61,7 @@ Check the remaining files against this list in both directions.
         Boundary.cs
         Format.cs
         Message.cs
-        Text.cs
+        Scalars.cs
     reader/
       inspection/
         Fields.cs
@@ -423,10 +423,9 @@ in Tsonic.Generated. Put all conversion bodies and projection helpers there.
 Qualify references across these namespaces. A public Text, CompilerServices or Projection0 then keeps its name without hiding internal types. Relocate both namespaces
 together in the embedded reader and case batches. Test Text with a string field.
 
-Pass interpolation pieces in order to Text.Concat. Its scoped parameter
-span accepts literals and Text directly through the same Part conversion.
-Keep typed conversions for character, floating and numeric formatting.
-Do not introduce string conversion, boxing or an extra array for the call.
+Pass prepared strings in order to string.Concat. Use typed formatting
+for characters, booleans, floating point values and integers. Preserve
+the selected source type. A single string is already the result.
 
 Keep the selected source positions in the compiler. One internal writer
 decision governs both debugger directives and runtime locations. It is off
@@ -460,9 +459,8 @@ Keep runtime types in Tsonic.Runtime and support in Tsonic.Generated.
 Place user products in the directory namespace of their definition.
 Qualify any type hidden by an authored name. Preserve Socket, Registration,
 Block, Text, List, Task and String even when the runtime needs those names.
-If an imported namespace exposes an unused Text, resolve the runtime type
-once with a file-local using alias. Keep a source declaration or binding of
-Text in its own scope. Qualify remaining hidden runtime names through
+Keep a source declaration or binding of Text in its own scope.
+Qualify hidden runtime names through
 TsonicRuntime when that alias is available. A local collision still needs
 an unambiguous path. Use the ordinary negation expression for a reversed
 condition. Its operand printer owns the grouping of the test.
@@ -553,7 +551,7 @@ P means the public form of a component. For a C# caller report the first incompa
 | Tsonic | CLR form and direction | Lifetime and cost |
 | --- | --- | --- |
 | Numbers and boolean | CLR scalar, both ways | Keep the exact value, width and signedness. |
-| Text, optional values | string, nullable P | Copy text by length. Use null only for absence. |
+| Strings, optional values | string, nullable P | Validate native input once and pass the reference. Use null only for absence. |
 | Class requiring @finish, directly or through owned fields | Refused | Export a wrapper that finishes the resource before returning. |
 | Arrays, lists, data records and classes with public data only | P[], generated struct | Copy recursively, check extents and write back changes. Linear in contents. |
 | Union | Public typed union for disjoint, unambiguous, freely transferable CLR arms | Convert just the active arm. Preserve its tag when handout would expose ownership or the CLR types overlap. Use distinct exports when there is no lossless public form. |
@@ -614,9 +612,8 @@ in the manifest. Regenerate after changes. Compile source providers and
 generated files together. A failure in generated code with unchanged
 valid inputs is a defect in this target or its descriptions.
 
-Write an escaped string literal at its use. CLR string literals already have
-stable backing. The native text constructor only describes that backing and
-does not copy or allocate it. Do not emit a second table of static fields.
+Write an escaped string literal directly at its use. CLR literals
+already have stable backing. No second table of static fields is needed.
 Omit a final bare return at the outer end of a direct void method when
 there is no comment on the return. Keep all value returns, early exits,
 cleanup transfers and task and iterator completions.
@@ -776,6 +773,11 @@ struct. Declare it beside the argument's row under the visible source
 alias, otherwise the row and class names together. Convert in either
 direction by copying the fields in declaration order. No user constructor,
 allocation, unsafe access or new ownership action is involved.
+
+A product needed only as a type argument can have unassigned members.
+Use value properties for plain unaddressed fields, including a word with
+no live atomic operation. Keep actual storage for any member that needs
+an address, layout, attribute or end operation.
 
 Only direct fields and union payloads proven to permit a value transfer
 may change representation. A required address, a dependent layout or

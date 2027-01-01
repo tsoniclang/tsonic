@@ -612,7 +612,9 @@ function caughtReader(stack: mut<Piece[]>, symbols: Symbols, row: Routine, prefi
     stack.push(new Piece(prefix, "{", null));
     stack.push(new Piece(prefix, `${waiting}using (var ${cursor} = ${reader.method}())`, null));
     stack.push(new Piece(prefix, "}", null));
-    stack.push(new Piece(nested, `${selector} = 1U;`, null));
+    if (!row.blocks[guard.body].departs) {
+        stack.push(new Piece(nested, `${selector} = 1U;`, null));
+    }
     pushNodes(stack, row, nested, guard.body);
     stack.push(new Piece(prefix, "{", null));
     stack.push(new Piece(prefix, `${kind}<${item}> ${reader.method}()`, null));

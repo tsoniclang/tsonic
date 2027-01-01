@@ -112,11 +112,11 @@ export function main(): void {
     );
     execFileSync(process.execPath, [resolve(process.env.TSONIC_CSHARP_COMMAND), "build"], { cwd });
     const code = moduleSource(cwd);
-    assert.match(code, /!Text\.Equal\(/);
-    const types = moduleSource(cwd);
-    assert.match(types, /AggressiveInlining\)\]\s+internal static OptionalInt32 From\(int\? value\)/);
+    assert.match(code, / != /);
+    assert.match(code, /\bint\?\s+/);
+    assert.doesNotMatch(code, /struct OptionalInt32\b/);
     assert.doesNotMatch(code, /uint link\d+|\.Get\([^;]+, out /);
-    assert.match(code, /\.TryNextScalar\(ref \w+, out var c\)/);
+    assert.match(code, /\.TryNextScalar\([^,]+, ref \w+, out var c\)/);
     assert.match(code, /foreach \(int x in rows\)/);
     execFileSync("dotnet", ["run", "--project", "Example.csproj", ...sdkTargets(cwd)], { cwd, timeout: 90000 });
 });
@@ -181,7 +181,7 @@ export function main(): void {
     );
     execFileSync(process.execPath, [resolve(process.env.TSONIC_CSHARP_COMMAND), "build"], { cwd, timeout: 90000 });
     const code = moduleSource(cwd);
-    assert.match(code, /Text\.Extend\(ref /);
+    assert.match(code, /string\.Concat\(/);
     assert.match(code, /\.AppendOwned\(0U, @?\w+\)/);
     execFileSync("dotnet", ["run", "--project", "Example.csproj", ...sdkTargets(cwd)], { cwd, timeout: 60000 });
 });
@@ -582,7 +582,7 @@ export async function main(): Task<void> {
     const code = moduleSource(cwd);
     assert.match(code, /IAsyncEnumerator<int> Produce\(\)/);
     assert.match(code, /: AsyncIterator<int>/);
-    assert.match(code, /: AsyncIterator<Text>/);
+    assert.match(code, /: AsyncIterator<string>/);
     assert.match(code, /await \w+\.MoveNextAsync\(\)/);
     execFileSync("dotnet", ["run", "--project", "Example.csproj", "-c", "Release", ...sdkTargets(cwd)], {
         cwd,

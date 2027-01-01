@@ -1023,7 +1023,7 @@ export function main(): void {
     command(cwd, "build");
     const out = join(cwd, "out/csharp/generated/project");
     const main = readFileSync(join(out, "Main.cs"), "utf8");
-    assert.match(main, /global::Tsonic\.Runtime\.Text Label\(/);
+    assert.match(main, /string Label\(/);
     assert.match(main, /using global::Platform;/);
     const holder = readFileSync(join(out, "Records/Holder.cs"), "utf8");
     assert.match(holder, /using Model;/);

@@ -21,7 +21,8 @@ export function armTag(program: Program, arm: TypeId): uint32 {
     design();
 }
 
-export function optionalText(program: Program, type: TypeId): uint32 | null {
+/** [lld] Return the sole non-null arm for a primitive, string, CLR handle or opaque CLR value with absence. Layout spells the selected payload in its own context. General sums and payloads with a separate lifetime retain a tag. */
+export function nullablePayload(program: Program, type: TypeId): TypeId | null {
     design();
 }
 

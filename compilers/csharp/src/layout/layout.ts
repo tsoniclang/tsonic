@@ -12,7 +12,7 @@ import { Releasing } from "@program/targets/releasing";
 import type { TypeId } from "@types/rows/type-rows";
 import { Type } from "../tree/type.js";
 import { storedHandle, opaqueValue, fieldAt, fieldRun, inlineCount, ownStruct, platformOwner } from "./class.js";
-import { tagged } from "./union.js";
+import { nullablePayload, tagged } from "./union.js";
 import {
     wide,
     carrierValue,
@@ -144,6 +144,12 @@ export class Layout {
         const recursive = this.releasing.group(type) !== null;
         const scalar = selectedPlain(this.shapes, type);
         if (scalar !== null) {
+            if (scalar.nullable()) {
+                const payload = nullablePayload(program, type);
+                if (payload === null || this.physical(program, payload) === null) {
+                    return null;
+                }
+            }
             return scalar;
         }
         const task = taskType(this.shapes, type);
@@ -215,7 +221,7 @@ export class Layout {
     }
 
     private local(this: mut<Layout>, program: Program, type: TypeId, handle: Type): Type | null {
-        if (handle.keyword === "global::Tsonic.Runtime.Managed") {
+        if (handle.keyword === "object") {
             return handle;
         }
         if (opaqueValue(program, type) || storedHandle(program, type)) {

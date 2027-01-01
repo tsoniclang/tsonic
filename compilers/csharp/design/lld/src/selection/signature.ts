@@ -29,6 +29,7 @@ export function containing(program: Program, layout: Layout, owner: TypeId | nul
     design();
 }
 
+/** [lld] Native nullable fields travel in their selected representation even for reads. */
 export function clrField(program: Program, layout: mut<Layout>, id: TypeId, access: PassingMode): Transport | null {
     design();
 }

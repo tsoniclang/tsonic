@@ -183,7 +183,9 @@ export function main(): void {
     );
     execFileSync(process.execPath, [resolve(process.env.TSONIC_CSHARP_COMMAND), "build"], { cwd });
     const base = join(cwd, "out/csharp");
-    assert.match(moduleSource(cwd), /internal uint Tag;[^]*internal int a\d+;/);
+    const code = moduleSource(cwd);
+    assert.match(code, /internal static int\? Value\(bool present\)/);
+    assert.doesNotMatch(code, /struct OptionalInt32\b/);
     execFileSync("dotnet", ["run", "--project", join(cwd, "Example.csproj"), ...sdkTargets(cwd)], {
         cwd,
         timeout: 30000,
@@ -801,7 +803,9 @@ export function main(): void {
     execFileSync(process.execPath, [resolve(process.env.TSONIC_CSHARP_COMMAND), "build"], { cwd, timeout: 90000 });
     const code = moduleSource(cwd);
     assert.match(code, /Fixed<int, V3<int>>\.Create\(\[3, 5, 7\]\)/);
-    assert.match(code, /goto passes;/);
+    assert.match(code, /for \(int i = 0; i < count; i\+\+\)/);
+    assert.equal(code.match(/\bcontinue;/g)?.length, 2);
+    assert.doesNotMatch(code, /goto passes;/);
     execFileSync("dotnet", ["run", "--project", "Example.csproj", "-c", "Release", ...sdkTargets(cwd)], {
         cwd,
         timeout: 90000,

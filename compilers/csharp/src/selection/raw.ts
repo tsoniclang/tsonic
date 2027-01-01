@@ -27,7 +27,7 @@ export function rawCall(link: Supplier): boolean {
 function part(program: Program, layout: mut<Layout>, id: TypeId, form: string): Transport | null {
     if (form === "direct" || form === "LayoutQuery") {
         const value = transport(program, id);
-        if (value === null || value.keyword === "global::Tsonic.Runtime.Text") {
+        if (value === null || value.keyword === "string") {
             return null;
         }
         return new Transport(value, value, 0, metadata(value));
@@ -41,7 +41,7 @@ function part(program: Program, layout: mut<Layout>, id: TypeId, form: string): 
     }
     const scalar = transport(program, program.types.argument(id, 0));
     const address = layout.select(program, id);
-    if (scalar === null || address === null || scalar.keyword === "global::Tsonic.Runtime.Text") {
+    if (scalar === null || address === null || scalar.keyword === "string") {
         return null;
     }
     let result = new Transport(address, scalar, 0, "*<" + metadata(scalar) + ">");
