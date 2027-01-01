@@ -204,6 +204,17 @@ class DefinitionScope {
         this.links = move(links);
     }
 
+    external(id: ExternalId): ExternalId | null {
+        const links: borrow<ExternalForms | null> = this.links;
+        const first = links === null ? null : links.representative(id);
+        if (first === null || first.same(id)) {
+            return first;
+        }
+        return this.selected.facts.needsExecutorExternal(id) === this.selected.facts.needsExecutorExternal(first)
+            ? first
+            : null;
+    }
+
     argument(subject: Subject, parameter: TypeId): TypeId | null {
         const shape = this.program.types.at(parameter).shape;
         if (!is<Variable>(shape) || shape.asked) {
@@ -600,8 +611,7 @@ function calls(scope: DefinitionScope, path: mut<Decisions>, body: SelectedBody,
                 }
             }
         } else if (is<Id<ExternalKey>>(target)) {
-            const links: borrow<ExternalForms | null> = scope.links;
-            const shared = links === null ? null : links.representative(target);
+            const shared = scope.external(target);
             path.add(shared === null ? target.position : shared.position, reason);
         } else if (is<Id<ClosureKey>>(target)) {
             path.add(target.position, reason);
@@ -877,8 +887,7 @@ export class Definitions {
     }
 
     external(id: ExternalId): ExternalId | null {
-        const links: borrow<ExternalForms | null> = this.scope.links;
-        return links === null ? null : links.representative(id);
+        return this.scope.external(id);
     }
 
     formals(subject: InstanceId | TypeId | DeclarationId): List<Formal> {

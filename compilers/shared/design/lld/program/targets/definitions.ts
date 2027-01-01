@@ -26,6 +26,8 @@
  * A writer may prove one external link at multiple applications. Require the same declaration, open signature, overload, origins, receiver and modes. A different failure, suspension or execution contract cannot share that operation. Keep each closed application for verification.
  * Keep each non-empty supplier set, its input position and all executor needs in the choice.
  * An empty or unknown set contributes no decision to the group.
+ * Before using an attested native operation compare its selected executor demand with that of the
+ * representative. Use the same answer at a call decision and when writing the native bridge.
  */
 import { design } from "../../design.js";
 import type { Result, Storage, SelectedBody } from "./control/bodies.js";
@@ -241,7 +243,7 @@ export class Definitions {
      * type, an interface self or an open member identifies its own owner. Never
      * conflate class, method and interface parameters with equal spellings.
      */
-    /** [lld] The one attested link for this application, or null for a closed call. */
+    /** [lld] The attested link with matching selected executor demand, or null for a closed call. */
     external(id: ExternalId): ExternalId | null {
         design();
     }
