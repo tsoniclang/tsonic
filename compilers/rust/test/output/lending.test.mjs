@@ -474,13 +474,9 @@ function load(n: int32): Vector { return new Vector(n); }
 export function run(): int32 { return load(1).combine(load(2), load(3)); }`);
     assert.equal(diagnostic, null);
     const text = project.files.find(file => file.path === "app/main.rs").text;
-    const loaded = [...text.matchAll(/(\w+) = load\((\d+)i32\)/g)];
-    assert.deepEqual(
-        loaded.map(match => match[2]),
-        ["1", "2", "3"],
-    );
-    const [receiver, second, third] = loaded.map(match => match[1]);
-    assert.ok(text.includes(receiver + ".combine(&" + second + ", &" + third + ")"), text);
+    assert.match(text, /load\(1i32\)\.combine\(&load\(2i32\), &load\(3i32\)\)/);
+    assert.equal(text.match(/\bload\(\di32\)/g)?.length, 3);
+    checkClient(project, "assert_eq!(library::run(), 6);");
 });
 
 test("a narrowed absence widens to a reading input with a different payload", async () => {

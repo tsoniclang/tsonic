@@ -616,6 +616,8 @@ Rules 42, 47 and 62. When a result borrows a formal type from storage, return a 
 
 For a union including Option require the selected supply to prove that the result borrows the complete stored value, with no newly constructed arm, narrower source, implicit copy, move or unknown origin. A view assembled from individual arms retains a separate definition. Use the same decision in the family key, signature, return and caller. Preserve the ordinary closed convention for a fixed result type.
 
+A synthetic read of that same formal on the way to its borrowed result inherits the result convention. It adds no independent parameter. Exclude the receiver, parameters and any declared local from this rule. Pass the original address of an indexed read when its shared reference already has the required type. Borrow the payload directly on an optional reference.
+
 ### Transfer of an adjacent input
 
 Rules 31, 39–47. A save in the selected program does not necessarily need a second Rust local. A read-only reference to an immutable plain local can be formed directly at an immediate use. Keep a temporary for a changed place, an escaping loan, captured or suspended storage, a manual owner, a required conversion, or a selected copy with its own acquisition.
@@ -623,6 +625,8 @@ Rules 31, 39–47. A save in the selected program does not necessarily need a se
 At call handoff take the contiguous suffix of unannotated synthetic holds whose sole use is that input. Inspect it in reverse while assembling the call in source order. Substitute only a bare local or its stable shared address. Require the same representation. Leave a separate hold wherever another input could need that local at an earlier activation, the save is an owner with cleanup, or the binding can be read again. No effect, store, user declaration or comment can be crossed. A discarded hold no longer claims the preferred name of a surviving local. Rewrapping an initializer for a producer cursor retains its declaration and name.
 
 An immediately consumed call result can stay in its operand, including the receiver or the base of a scalar field. Inspect the already prepared Rust inputs from right to left. A preceding effect, deferred mutable borrow, surviving home, capture, joint grant, explicit end, suspension or loan carried by the result prevents a transfer across that boundary. Retain the initializer with its failure operator at the original evaluation point. Conditions keep short-circuit order. An empty statement prefix does not require a block.
+
+Within a choice an owner may have a declaration before the choice and an assignment in its arm. If an adjacent call consumes that arm-local value directly, remove both parts together. Require a matching last reservation and last assignment in the current block. Keep the reservation for an arm that lends to the enclosing choice, a manual end, or any value observed outside the expression.
 
 ### Declaration loans and comments
 

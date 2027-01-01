@@ -238,10 +238,25 @@ function convention(
         if (open === null || !is<Variable>(program.types.at(open).shape)) {
             continue;
         }
+        const input = formal(body, i);
+        const receiver = body.signature.receiver;
+        // The save of a borrowed formal is internal to its open expression.
+        // It does not impose a second, closed return convention.
+        if (
+            row.mode.read() &&
+            row.declaration === null &&
+            !input &&
+            (receiver === null || receiver.position !== i) &&
+            result.mode.read() &&
+            output !== null &&
+            open.same(output)
+        ) {
+            continue;
+        }
         if (!row.mode.owned() && distinctAccess(program, selection, row.type, row.mode.read())) {
             return id.position;
         }
-        const uniform = row.mode.read() && (formal(body, i) || row.declaration === null);
+        const uniform = row.mode.read() && (input || row.declaration === null);
         if (
             uniform &&
             (body.canSuspend ||

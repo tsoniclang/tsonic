@@ -493,7 +493,8 @@ export function convertUnion(
     }
     if (sameOption && single !== null && page.layout.pointer(single, readPassing)) {
         if (read && !source.loan) {
-            return frame.expression(new Method(origin, "as_ref"));
+            const place = frame.tree.expressionAt(origin);
+            return frame.expression(new Method(is<Load>(place) && place.safe ? place.pointer : origin, "as_ref"));
         }
         if (!read && source.loan && page.program.implicit(single)) {
             return frame.expression(new Method(origin, page.layout.bitwise(single) ? "copied" : "cloned"));

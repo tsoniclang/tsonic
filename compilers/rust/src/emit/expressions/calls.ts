@@ -552,7 +552,7 @@ export function adjacentInput(frame: mut<Frame>, page: Source, use: Use, value: 
         row.storage.escapes ||
         row.storage.suspended ||
         row.storage.captured ||
-        row.storage.conditional ||
+        frame.lentArm(saved) ||
         row.storage.requiresBacking ||
         page.layout.families.groups.storedLoan(row.storage)
     ) {
@@ -576,6 +576,9 @@ export function adjacentInput(frame: mut<Frame>, page: Source, use: Use, value: 
         !page.layout.ends(row.type) &&
         !page.layout.carriesLoan(row.type) &&
         is<Call<Use, Invocation>>(origin.kind);
+    if (row.storage.conditional && !call) {
+        return value;
+    }
     if (is<Address>(argument)) {
         if (argument.mutable || !call) {
             return value;

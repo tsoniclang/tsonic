@@ -1,4 +1,5 @@
 /** [lld]
+ * Transfer the last generated assignment in a choice together with its matching last ordinary reservation, only to the unique adjacent consumer in this block.
  * A selected scalar bound by reference to a type parameter has a reference in the signature and supplies the underlying place to the ordinary use rules.
  * Use the formal layout for the held mode and the type of a read passed by value.
  * Owns: The native routine, current block and named joins under construction.

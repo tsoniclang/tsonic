@@ -1,4 +1,5 @@
 /** [lld]
+ * A conditional home with no end or surviving loan may transfer an adjacent call. Retain any home that lends into the enclosing choice.
  * For an owned, non-lending result, inline a single adjacent evaluated call at its first use, including a shared receiver. Visit inputs from the last to the first so a saved earlier argument cannot cross a later effect. Stop at an earlier activation or an observable release.
  * For a static requirement use the member effect and the call effect of its final family. Retain selected paths and propagate a verified additional failure directly.
  * A statically dispatched call reads the member failure convention. Use qualified owner arguments whenever receiver notation is unavailable.

@@ -649,7 +649,7 @@ test("a complete tagged result shares the borrowed generic reader with a nominal
             const optional:(Count|null)[]=[new Count(3)];
             const numbers:int32[]=[4];
             const first=at<Choice>(mixed);
-            if (typeof first === "string") return 0;
+            if (is<string>(first)) return 0;
             const second=at<Count|null>(optional);
             if (second===null) return 0;
             return first.n+at<Count>(plain).n+second.n+at<int32>(numbers);
@@ -658,6 +658,7 @@ test("a complete tagged result shares the borrowed generic reader with a nominal
     assert.equal(diagnostic, null);
     const body = project.files.find(file => file.path === "app/main.rs").text;
     assert.equal(body.match(/fn at\w*[(<]/g)?.length, 1);
+    assert.match(body, /at\(&optional\)\?\.as_ref\(\)/);
     assert.match(body, /fn at<(?:'a, )?T>\([^)]*\) -> Result<&(?:'a )?T, Failure>/);
     runClient(project, "fn main(){assert_eq!(library::run().unwrap(),49);}");
 });
@@ -680,7 +681,7 @@ test("an adjacent call stays under the short circuit in receiver, argument and f
     `);
     assert.equal(diagnostic, null);
     const code = project.files.map(f => f.text).join("\n");
-    assert.match(code, /&& read\(n\)\?\.same\(3\)/);
+    assert.match(code, /&& read\(n\)\?\.same\(3i32\)/);
     assert.match(code, /&& check\(&read\(n\)\?\)/);
     assert.match(code, /&& read\(n\)\?\.n != 0/);
     runClient(

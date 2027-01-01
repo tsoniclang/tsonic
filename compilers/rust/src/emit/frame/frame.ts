@@ -371,9 +371,34 @@ export class Frame {
     }
 
     unhold(this: mut<Frame>, name: Id<Binding>, inline: boolean): ExpressionId | null {
-        const value = this.held(name);
+        let value = this.held(name);
+        const count = this.pending.count();
+        const reserved = this.reservations.count();
+        if (
+            value === null &&
+            inline &&
+            this.choices !== 0 &&
+            reserved !== 0 &&
+            this.blocks.count() !== 0 &&
+            count > this.blocks.at(this.blocks.count() - 1)
+        ) {
+            const last = this.tree.statementAt(this.pending.at(count - 1));
+            const slot = this.tree.statementAt(this.reservations.at(reserved - 1));
+            if (
+                is<Assign>(last) &&
+                !last.authored &&
+                !last.assembly &&
+                last.target.same(name) &&
+                is<Declare>(slot) &&
+                !slot.authored &&
+                slot.variable.name.same(name) &&
+                this.tree.reads(name) === 1
+            ) {
+                this.reservations.truncate(reserved - 1);
+                value = last.value;
+            }
+        }
         if (value !== null) {
-            const count = this.pending.count();
             this.pending.truncate(count - 1);
             if (inline) {
                 this.tree.substitute(name, value);
