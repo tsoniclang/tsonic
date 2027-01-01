@@ -146,6 +146,7 @@ export function main(): void {
     offered(null);
     offered(0);
     offered("");
+    offered("ENOENT");
     raise(null, null, "last", "outside");
 }
 `);

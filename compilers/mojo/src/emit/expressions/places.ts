@@ -33,8 +33,6 @@ import {
     MoveValue,
 } from "@program/targets/control/events";
 import type { Suspension, Location, Use } from "@program/targets/control/events";
-import { intrinsicString } from "../../tree/intrinsic.js";
-import { plainInvoke } from "../adapters/view.js";
 import { kindAbsence, kindUnion, kindArray, kindString, kindList } from "@types/domains/domains";
 import { relationEqual } from "@types/domains/operators";
 import type { PassingMode, TypeId } from "@types/rows/type-rows";
@@ -57,7 +55,7 @@ import type { Frame } from "../frame/frame.js";
 import { heldValue, heldSpan, heldAs, holding, exposed } from "../frame/held.js";
 import type { Reading } from "../frame/source.js";
 import { followed, movedOut, onward, still } from "../slots/moved.js";
-import { copyLoan, readLoan } from "../values/arm.js";
+import { copyLoan, copyValue, readLoan } from "../values/arm.js";
 import { constantOperand, declaredPlace } from "../values/constant.js";
 import { relation } from "../values/number.js";
 import { PackedValue, insideArray, insideField, storedField, packedLoan } from "../values/packed.js";
@@ -65,7 +63,6 @@ import { typedInput } from "../values/union.js";
 import { UnionBase, sharedPlace, armPlace } from "../values/unions.js";
 import { fieldAt } from "../../layout/class.js";
 import { loanForm, loanValue } from "../../layout/loan.js";
-import { plainType } from "../../layout/shape.js";
 import { scalar, dispatched, onlyArm } from "../../layout/union.js";
 import type { IdList } from "@base/identity/list";
 import type { Expression } from "../../tree/expression.js";
@@ -226,14 +223,7 @@ export function copiedRead(
             return copyLoan(frame, type, form, value);
         }
     }
-    if (plainType(frame.link.program, type)) {
-        return value;
-    }
-    const native = frame.link.tree.form(value);
-    if ((native.staticText || native.textSpan) && reading.program.types.storageKind(type).same(kindString)) {
-        return plainInvoke(frame.link, intrinsicString, value);
-    }
-    return method0(frame.link.tree, value, "copy");
+    return copyValue(frame.link, type, value);
 }
 
 export function save(reading: Reading, frame: mut<Frame>, id: BindingRef, value: ExpressionId): ExpressionId {

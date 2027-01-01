@@ -1,3 +1,4 @@
+/** [lld] Use the ordinary value copy of a selected read when building a native optional code. Only the present text branch takes ownership of bytes. */
 /** [lld] Ask the ordinary union arm test and projection about the same read carrier for a host failure code. The adapter never selects a discriminator representation. */
 import { design } from "../../../design.js";
 import { type RuntimeRole } from "@source/facts";

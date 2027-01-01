@@ -185,7 +185,9 @@ test("nested generic names preserve each parameter through optional fields, call
     const { files } = projectsOf({ source }).projects[0];
     const code = files.map(file => file.text).join("\n");
     assert.match(code, /struct Id\[/);
-    assert.match(code, /var key: Id\[Self\.Element\]/);
+    assert.match(code, /struct Change\[K: .*, V: .*\]/);
+    assert.match(code, /var key: Id\[Self\.K\]/);
+    assert.match(code, /var before: Optional\[Id\[Self\.V\]\]/);
     assert.match(code, /var values: List\[Optional\[Id\[/);
     assert.equal(runOutput(files, "nested-nominal"), "");
 });
@@ -218,10 +220,7 @@ test("an independent method keeps its type parameter distinct from its owner's f
     `;
     const { files } = projectsOf({ source }).projects[0];
     const code = files.map(file => file.text).join("\n");
-    assert.match(
-        code,
-        /def pair\[Element: .*Element2: .*\].*Start\[Element\].*Key\[Element2\].*Pair\[Element, Element2\]/,
-    );
+    assert.match(code, /def pair\[K: .*V: .*\].*Start\[K\].*Key\[V\].*Pair\[K, V\]/);
     assert.equal(runOutput(files, "method-parameters"), "");
 });
 
@@ -288,8 +287,8 @@ test("a generic struct with a loan keeps its origin after the type variables", (
     `;
     const { files } = projectsOf({ source }).projects[0];
     const code = files.map(file => file.text).join("\n");
-    assert.match(code, /struct Entry\[Element: .*, origin_r: ImmOrigin\]/);
-    assert.match(code, /out self: Entry\[Self\.Element, ImmUnsafeAnyOrigin\]/);
+    assert.match(code, /struct Entry\[T: .*, origin_r: ImmOrigin\]/);
+    assert.match(code, /out self: Entry\[Self\.T, ImmUnsafeAnyOrigin\]/);
     assert.equal(runOutput(files, "generic-loan"), "");
 });
 
@@ -445,7 +444,7 @@ test("one generic direct release carries the payload error while optional cleanu
     const { files } = projectsOf({ source, boundary: true }).projects[0];
     const entry = files.find(file => file.path.endsWith("entry.mojo")).text;
     assert.equal(entry.match(/^struct \w+\[\w+: Planned\]/gm)?.length, 1);
-    assert.match(entry, /comptime Error = Self\.(\w+)\.Error\s+var item: Self\.\1/);
+    assert.match(entry, /comptime Error = Self\.T\.Error\s+var item: Self\.T\b/);
     assert.equal(entry.match(/releasemaybe\(self\.item\^\)/g)?.length, 2);
     assert.equal(runOutput(files, "shared-release"), "");
 });

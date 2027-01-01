@@ -1,3 +1,5 @@
+import { kindString } from "@types/domains/domains";
+import { plainType } from "../../layout/shape.js";
 import { intrinsicString, intrinsicStringSpan } from "../../tree/intrinsic.js";
 import { operatorIsNot } from "../../tree/operator.js";
 import { plainInvoke } from "../adapters/view.js";
@@ -77,6 +79,17 @@ function textOption(link: mut<Link>, type: TypeId, value: ExpressionId, read: bo
     const callee = typeValue(link.tree, target);
     const some = invoke1(link.tree, callee, text);
     return link.tree.addExpression(new Choice(there, some, none));
+}
+
+export function copyValue(link: mut<Link>, type: TypeId, value: ExpressionId): ExpressionId {
+    if (plainType(link.program, type)) {
+        return value;
+    }
+    const native = link.tree.form(value);
+    if ((native.staticText || native.textSpan) && link.program.types.storageKind(type).same(kindString)) {
+        return plainInvoke(link, intrinsicString, value);
+    }
+    return method0(link.tree, value, "copy");
 }
 
 // A loan containing the arm itself needs no conversion. Other loans must supply the stored payload.

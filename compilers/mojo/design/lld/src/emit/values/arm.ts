@@ -13,6 +13,11 @@ export function inUnion(link: mut<Link>, union: TypeId, parts: ExpressionId): Ex
     design();
 }
 
+/** [lld] Copy a projected read into an owned value. Pass implicit scalars as values, construct String from a span or static bytes, and use the native copy method for other payloads. */
+export function copyValue(link: mut<Link>, type: TypeId, value: ExpressionId): ExpressionId {
+    design();
+}
+
 export function copyLoan(frame: mut<Frame>, type: TypeId, form: LoanForm, value: ExpressionId): ExpressionId {
     design();
 }

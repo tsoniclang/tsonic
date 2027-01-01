@@ -1,3 +1,4 @@
+/** [lld] Copy a projected value with the same native operation as other reads, including a span whose bytes must become owned. */
 /** [lld] A local read of concrete text uses the same typed descriptor as a field or return. Reserve references to original places for pointer loans. */
 /** [lld] Only an owning observation of a span materializes the bytes. A local read save holds the descriptor, with no pointer to a temporary string and no repeated projection. */
 /** [lld] A widened text read passes on a span. A read of a text arm tests its presence and uses the span directly. */

@@ -1,3 +1,4 @@
+import { copyValue } from "../values/arm.js";
 import { type RuntimeRole, roleFailureHost } from "@source/facts";
 import { Id } from "@base/identity/id";
 import { IdList } from "@base/identity/list";
@@ -28,7 +29,6 @@ import {
     invoke3,
     named,
     reference,
-    method0,
     typeValue,
 } from "../frame/expression.js";
 import type { Link } from "../frame/link.js";
@@ -82,7 +82,7 @@ function detail(link: mut<Link>, code: ExpressionId, union: TypeId, kind: Kind):
         const base = new UnionBase(union, code, true);
         const present = holdsArm(link, base, type);
         const payload = armPlace(link, base, type);
-        const owned = kind.same(kindString) ? method0(link.tree, payload, "copy") : payload;
+        const owned = copyValue(link, type, payload);
         const value = valueType(link, type);
         const optional = link.typeOf1(intrinsicOptional, value);
         const make = typeValue(link.tree, optional);

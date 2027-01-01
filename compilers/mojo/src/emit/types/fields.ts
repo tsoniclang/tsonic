@@ -1,13 +1,11 @@
+import { copyValue } from "../values/arm.js";
 import { intrinsicStringSpan } from "../../tree/intrinsic.js";
-import { plainInvoke } from "../adapters/view.js";
-import { intrinsicString } from "../../tree/intrinsic.js";
 
 import type { Id } from "@base/identity/id";
 import { IdList } from "@base/identity/list";
 import type { ImplicitlyCopyable, mut, uint32 } from "@platform/core";
 import type { TypeId } from "@types/rows/type-rows";
 import { loanForm } from "../../layout/loan.js";
-import { plainType } from "../../layout/shape.js";
 import { runtimeFailure, runtimeTakeOption } from "../../runtime/catalog.js";
 import { absence } from "../../layout/union.js";
 import { type Binding, temporary } from "../../tree/binding.js";
@@ -195,11 +193,9 @@ function transfer(link: mut<Link>, type: TypeId, arm: TypeId, self: ExpressionId
         return form.wide ? wideArm(link, arm, child) : readField(link, arm, child);
     }
     const place = readChoice(link, type, self, arm, true);
-    if (spanArm(link, arm)) {
-        return plainInvoke(link, intrinsicString, place);
-    }
-    const value = loanForm(link.program, arm, false).whole ? place : load(link.tree, place, false);
-    return plainType(link.program, arm) ? value : method0(link.tree, value, "copy");
+    const value =
+        spanArm(link, arm) || loanForm(link.program, arm, false).whole ? place : load(link.tree, place, false);
+    return copyValue(link, arm, value);
 }
 
 // `lent` gives a read of the union, `copied` a union of its own. A wide read has the origin that shared has proven.

@@ -168,30 +168,40 @@ export class Link {
         }
         let variables = new IdList<TypeParameter>();
         if (owner !== null) {
+            const formals = this.names.families.source.formals(owner);
             for (let i: uint32 = 0; i < this.program.types.argumentCount(owner); i += 1) {
                 const type = this.program.types.argument(owner, i);
                 const index = this.names.families.variable(owner, routine, i);
                 if (index !== null) {
-                    variables.append(this.variable(type, index));
+                    const name = i < rowCount(formals) ? rowAt(formals, i).name : null;
+                    variables.append(this.variable(type, index, name));
                 }
             }
         }
         if (routine !== null) {
             const offset: uint32 = owner === null ? 0 : this.program.types.argumentCount(owner);
+            const formals = this.names.families.source.formals(routine);
             const key = this.program.instance(routine).application;
             for (let i: uint32 = 0; i < key.actuals.count; i += 1) {
                 const type = this.program.at(key.actuals, i);
                 const index = this.names.families.variable(owner, routine, offset + i);
                 if (index !== null) {
-                    variables.append(this.variable(type, index));
+                    const name = i < rowCount(formals) ? rowAt(formals, i).name : null;
+                    variables.append(this.variable(type, index, name));
                 }
             }
         }
         this.variables = this.tree.typeParameters.run(variables);
     }
 
-    private variable(this: mut<Link>, type: TypeId, index: uint32): Id<TypeParameter> {
-        const binding = new Binding(index === 0 ? "Element" : concat("Element", decimal(index + 1)));
+    private variable(this: mut<Link>, type: TypeId, index: uint32, name: string | null): Id<TypeParameter> {
+        const binding = new Binding(
+            name !== null
+                ? this.names.spelling.type(name)
+                : index === 0
+                  ? "Element"
+                  : concat("Element", decimal(index + 1)),
+        );
         const id = this.tree.bindings.add(binding);
         const constraint = this.constraint(type);
         return this.tree.typeParameters.add(new TypeParameter(id, constraint));
