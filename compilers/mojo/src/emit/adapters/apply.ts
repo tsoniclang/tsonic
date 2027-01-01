@@ -69,15 +69,15 @@ export function applied2(
 }
 
 // Follow projections back to storage. A conversion to the type of a loan would lend a temporary.
-export function requirePlace(link: Link, input: ExpressionId): void {
+export function hasStorage(link: Link, input: ExpressionId): boolean {
     let at = input;
     while (true) {
         const row = link.tree.expressions.at(at);
         if (is<Reference>(row) && !link.tree.form(at).staticText && !link.tree.form(at).textSpan) {
-            return;
+            return true;
         }
         if (is<Receiver>(row) || is<Load>(row)) {
-            return;
+            return true;
         }
         if (is<Subscript>(row)) {
             at = row.value;
@@ -91,17 +91,24 @@ export function requirePlace(link: Link, input: ExpressionId): void {
             break;
         }
         if (row.byReference || link.calls(at, runtimePlaceat) || link.calls(at, runtimeAcknowledgedindex)) {
-            return;
+            return true;
         }
         const callee = link.tree.expressions.at(row.callee);
         if (is<Specialize>(callee) && link.staticPlace(callee.callee)) {
-            return;
+            return true;
         }
         if (link.calls(at, runtimeUnionarm) || link.calls(at, runtimePlaceas) || link.calls(at, runtimePackedat)) {
             at = link.tree.expressions.item(row.inputs, 0);
             continue;
         }
         break;
+    }
+    return false;
+}
+
+export function requirePlace(link: Link, input: ExpressionId): void {
+    if (hasStorage(link, input)) {
+        return;
     }
     throw new Error("A Mojo loan needs a place with storage");
 }

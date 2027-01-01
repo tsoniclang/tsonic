@@ -20,7 +20,7 @@ import {
 import { Evaluate } from "../../tree/statement.js";
 import { Choice } from "../../tree/expression.js";
 import { absent } from "../../tree/literal.js";
-import { applied, applied2, runtimeCall } from "../adapters/apply.js";
+import { applied, applied2, runtimeCall, hasStorage } from "../adapters/apply.js";
 import {
     binary,
     shown,
@@ -48,7 +48,7 @@ export function inUnion(link: mut<Link>, union: TypeId, parts: ExpressionId): Ex
     return invoke1(link.tree, callee, parts);
 }
 
-// Testing and projecting a text option must evaluate its producer just once.
+// Borrowing needs storage. Testing and projecting a text option also needs one evaluation.
 function stableOption(
     frame: mut<Frame>,
     type: TypeId,
@@ -57,6 +57,9 @@ function stableOption(
     read: boolean,
 ): ExpressionId {
     if (form.same(loanMaybe) && !followed(frame.link.tree, value)) {
+        if (read && !hasStorage(frame.link, value)) {
+            return frame.temporary(value, false);
+        }
         const arm = onlyArm(frame.link.program, type);
         if (arm !== null && spanArm(frame.link, arm)) {
             return frame.temporary(value, read);
