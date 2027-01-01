@@ -620,7 +620,8 @@ function callExpression(
     for (let i: uint32 = 0; (op.receiver !== null || op.callee !== null) && !saved && i < rowCount(inputs); i += 1) {
         saved = savesWithin(view, known, rowAt(inputs, i));
     }
-    const receiver = op.receiver === null ? null : view.ordered(op.receiver, saved, formalMode(view.program, call, 0));
+    const receiver =
+        op.receiver === null ? null : view.ordered(op.receiver, saved, formalMode(view.program, call, 0, true));
     if (op.receiver !== null && receiver === null) {
         return missingObservation(view, id);
     }

@@ -13,17 +13,19 @@ function selected(api, source, name, expected, loans = null) {
     const positions = new Map(
         Array.from(text.matchAll(/^x(\d+) \{site=\{[^}]* start=(\d+)/gm), m => [m[1], Number(m[2])]),
     );
+    // The place of a use is that of its expression.
+    const roots = new Map(Array.from(text.matchAll(/^x(\d+) \{.*? place=\{root=(b\d+) path=/gm), m => [m[1], m[2]]));
     const answers = Array.from(
         text.matchAll(
-            /expression=x(\d+) access=(CopyValue|Lend|MoveValue) mode=\{access=(\w+)\} place=\{root=(b\d+) path=.*? last=(true|false)/g,
+            /expression=x(\d+) access=(CopyValue|Lend|MoveValue) mode=\{access=(\w+)\} .*?last=(true|false)/g,
         ),
     )
-        .filter(m => m[4] === root)
+        .filter(m => roots.get(m[1]) === root)
         .sort((a, b) => positions.get(a[1]) - positions.get(b[1]))
         .map(m => {
             assert.ok(positions.has(m[1]));
             if (m[2] === moved) {
-                assert.equal(m[5], "true", source);
+                assert.equal(m[4], "true", source);
             }
             if (m[2] === "Lend") {
                 return m[3];

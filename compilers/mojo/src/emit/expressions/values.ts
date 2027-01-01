@@ -80,7 +80,7 @@ export function writeLiteral(
     if (
         use !== null &&
         backingOwner(reading, use) === null &&
-        (!use.mode.owned() || (use.save !== null && !reading.body.binding(use.save).mode.owned())) &&
+        ((!use.mode.owned() && selects(use)) || (use.save !== null && !reading.body.binding(use.save).mode.owned())) &&
         !loanForm(reading.program, actual, false).whole
     ) {
         return constantLoan(frame, reading, node.constant, id, !use.literalLoanEscapes);

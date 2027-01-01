@@ -19,7 +19,7 @@ import {
 import type { ClosureKey } from "../../src/core/storage/key.js";
 import { TextConstant } from "../../src/core/storage/constant.js";
 import type { Invocation } from "../../src/program/targets/control/bodies.js";
-import type { Location, Use } from "../../src/program/targets/control/events.js";
+import type { Use } from "../../src/program/targets/control/events.js";
 import type { Child, Pause } from "../../src/core/bodies/links.js";
 import { BindingRef, type BodyStamp, ExpressionRef, type Point } from "../../src/core/bodies/structure.js";
 import type { Target } from "../../src/core/operations/call.js";
@@ -613,7 +613,7 @@ export function cursorStorage(program: Program, owner: BodyStamp): boolean {
             return false;
         }
         const request = view.use(receiver);
-        const place: borrow<Location | null> = view.place(receiver.expression);
+        const place = view.place(receiver.expression);
         if (!request.mode.mutable() || place === null || !is<BindingRef>(place.root) || rowCount(place.path) !== 0) {
             return false;
         }

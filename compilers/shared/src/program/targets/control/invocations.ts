@@ -343,12 +343,18 @@ export function savesWithin(view: Observations, known: mut<Uint32Vector>, use: U
     return false;
 }
 
-// How the called function takes the input at this position of its signature. The contract of a machine operation
-// is only the type of its result.
-export function formalMode(program: Program, call: Invocation, position: uint32): PassingMode | null {
+// How the called function takes an input. The position counts the receiver of the call, if it has one. The contract of
+// a machine operation is only the type of its result.
+export function formalMode(
+    program: Program,
+    call: Invocation,
+    position: uint32,
+    received: boolean,
+): PassingMode | null {
     const signature = call.signature;
     if (is<CallSignature>(signature)) {
-        return program.input(program.at(signature.inputs, position)).content;
+        const first: uint32 = received && !signature.receiver ? 1 : 0;
+        return position < first ? null : program.input(program.at(signature.inputs, position - first)).content;
     }
     return is<MachineTarget>(call.target) ? null : program.types.parameterAccess(signature, position);
 }
@@ -368,7 +374,7 @@ export function strictOperands(
         const item = view.ordered(
             rowAt(children, i - 1),
             saved,
-            call === null ? null : formalMode(view.program, call, i - 1 + offset),
+            call === null ? null : formalMode(view.program, call, i - 1 + offset, offset !== 0),
         );
         if (item === null) {
             return null;

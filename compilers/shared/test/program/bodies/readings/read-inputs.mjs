@@ -151,7 +151,7 @@ function delayedOwners(api) {
             assert.equal(api.variantAccess(first.access), "CopyValue", label);
             assert.equal(first.sourceUnchanged, true, label);
             assert.equal(first.save, null, label);
-            assert.ok(first.place && first.support.length > 0, label);
+            assert.ok(body.rows.expressions[first.expression.position].place && first.support.length > 0, label);
             assert.deepEqual(first.observe.node.value, first.expression, label);
             if (second) {
                 assert.deepEqual(first.handoff, second.handoff, label);

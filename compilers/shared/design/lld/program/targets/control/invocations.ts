@@ -102,9 +102,15 @@ export function strictOperands(
 }
 
 /** [lld]
- * How the called signature takes the input at this position. Null for a machine operation, whose signature
- * states only the type of its result.
+ * How the called signature takes an input. The position counts the receiver of the call, if it has one. A receiver
+ * that the signature does not declare has no answer. Null also for a machine operation, whose signature states only
+ * the type of its result.
  */
-export function formalMode(program: Program, call: Invocation, position: uint32): PassingMode | null {
+export function formalMode(
+    program: Program,
+    call: Invocation,
+    position: uint32,
+    received: boolean,
+): PassingMode | null {
     design();
 }
