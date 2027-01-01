@@ -6,7 +6,17 @@
  */
 import { design } from "../../../design.js";
 import type { PairIndex } from "../../../base/identity/pair-index.js";
+import type { mut, uint32 } from "../../../platform/core.js";
 import type { SelectedBody } from "../control/bodies.js";
+
+/** [lld] The values of `given`: the value moves, a whole variable is copied, or a part of one is. */
+export const movesValue: uint32 = 1;
+export const copiesWhole: uint32 = 2;
+export const copiesPart: uint32 = 3;
+
+/** [lld] The values of `formed`: the text depends on the native type always, or unless the type is a text or a number. */
+export const typedText: uint32 = 1;
+export const typedEquality: uint32 = 2;
 
 export class ValueUses {
     /** [lld] By body and expression: 1 if the value moves to a new owner, 2 if a copy of a whole variable does, 3 for any other copy. */
@@ -17,7 +27,7 @@ export class ValueUses {
         design();
     }
     /** [lld] Record the operands of one selected body. */
-    collect(body: SelectedBody): void {
+    collect(this: mut<ValueUses>, body: SelectedBody): void {
         design();
     }
 }
