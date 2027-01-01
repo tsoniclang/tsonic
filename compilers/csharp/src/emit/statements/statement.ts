@@ -428,9 +428,6 @@ export function writeUpdate(frame: mut<Frame>, source: Source, id: StatementRef,
     const right = writeUse(frame, source, node.right);
     frame.routine.leave();
     if (frame.routine.blocks[prefix].nodes.len() !== 0) {
-        if (saved === null) {
-            left = frame.keep(read);
-        }
         frame.routine.appendPrefix(prefix);
     }
     if (!eventAt(source.body, node.right.observe).reachable) {

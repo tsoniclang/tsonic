@@ -25,15 +25,11 @@ export function missingSupply(view: Observations, inputs: List<InputHome>): Bind
 }
 
 /** [lld]
- * The home of the old value of an update, if it has to wait for the computation: across a pause or an intervening
- * effect. Null for a computation that takes the value where it is observed.
+ * The home of the old value of an update. Null unless it lives in a frame across a pause. The update holds its place for
+ * change from the read of the old value to the write, and the checker refuses a right side that changes the place
+ * (ACCESS03). So the computation can read the place itself.
  */
-export function heldUpdate(
-    view: Observations,
-    old: Point,
-    compute: Point,
-    saved: BindingRef | null,
-): BindingRef | null {
+export function heldUpdate(view: Observations, saved: BindingRef | null): BindingRef | null {
     design();
 }
 

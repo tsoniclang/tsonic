@@ -643,8 +643,11 @@ class StorageFacts {
                     editRow(states, source.position).partial = true;
                 }
             } else if (use.action.same(useTake) && use.access.owned()) {
-                editRow(states, source.position).consumed = true;
                 const slot = code.body.slot(source);
+                // The last read of a scalar leaves its bits in place.
+                if (!scalar(program, slot)) {
+                    editRow(states, source.position).consumed = true;
+                }
                 if (is<CaptureSlot>(slot.role) && slot.content.owned()) {
                     editRow(states, source.position).takesWholeCapture = true;
                 }

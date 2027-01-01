@@ -222,7 +222,7 @@ export class UpdatePoints implements ImplicitlyCopyable {
     readonly replace: Point;
     /** [lld] Commit the new value to the prepared destination. */
     readonly install: Point;
-    /** [lld] Binding preserving the old observation through the right operand, as specified by Update.saved. */
+    /** [lld] Binding of the old observation. A checked body always names it. A selected body names it only in a frame across a pause. */
     readonly saved: BindingRef | null;
 
     constructor(compute: Point, replace: Point, install: Point, saved: BindingRef | null) {

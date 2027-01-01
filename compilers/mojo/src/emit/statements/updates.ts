@@ -3,9 +3,9 @@ import { writtenSignal, signalReplacement } from "@program/targets/control/bodie
 import { bindParts, splitOwner, replace, storeInput } from "./stores.js";
 import { checkedOperation, checkSplit } from "./exits.js";
 import { complete } from "../cleanup/entries.js";
-import { BindingRef, type StatementRef } from "@core/bodies/structure";
+import { type StatementRef } from "@core/bodies/structure";
 import { decide, failing, handled } from "../frame/signals.js";
-import { impossibleSignal, type Invocation, type Storage } from "@program/targets/control/bodies";
+import { impossibleSignal, type Invocation } from "@program/targets/control/bodies";
 import { movedOut } from "../slots/moved.js";
 import { kindSlice } from "@types/domains/domains";
 import { runtimeFirstpart, runtimeSecondpart, runtimeCheckindex } from "../../runtime/catalog.js";
@@ -21,16 +21,7 @@ import { type Frame } from "../frame/frame.js";
 import { counted, viewed } from "../adapters/view.js";
 import { plainType } from "../../layout/shape.js";
 import { armOut } from "../values/arm.js";
-import {
-    type ExpressionKind,
-    Projection,
-    Field,
-    SharedField,
-    Read,
-    Literal,
-    Scalar,
-    Cast,
-} from "@core/bodies/expressions";
+import { type ExpressionKind, Projection, Field, SharedField, Read } from "@core/bodies/expressions";
 import { required, writeUse } from "../expressions/expression.js";
 import { type borrow, is, type mut } from "@platform/core";
 import { outcomesAt, eventAt } from "../frame/events.js";
@@ -172,52 +163,6 @@ export function writeStore(reading: Reading, frame: mut<Frame>, id: StatementRef
     complete(reading, frame, condition.decision);
 }
 
-// Structural evaluation only. Calls, selected places and waits may invalidate the old value.
-function scalarInput(reading: Reading, use: Use): boolean {
-    const kind: borrow<ExpressionKind<Use, Invocation, Suspension>> = reading.body.expression(use.expression).kind;
-    if (is<Cast<Use>>(kind)) {
-        return kind.numeric !== null && scalarInput(reading, kind.value);
-    }
-    if (is<Scalar<Use>>(kind)) {
-        const right: borrow<Use | null> = kind.right;
-        return scalarInput(reading, kind.left) && (right === null || scalarInput(reading, right));
-    }
-    return is<Literal>(kind) || is<Read>(kind);
-}
-
-// The checked scalar save may share an unaliased local register across the right operand.
-function privateUpdate(reading: Reading, frame: Frame, node: Update<Use>, saved: BindingRef): boolean {
-    const place = reading.body.expression(node.place.expression);
-    const kind: borrow<ExpressionKind<Use, Invocation, Suspension>> = place.kind;
-    if (!is<Read>(kind) || !is<BindingRef>(kind.root)) {
-        return false;
-    }
-    const source = reading.body.binding(kind.root);
-    const destination = reading.body.binding(saved);
-    if (!source.mode.owned() || !source.type.same(destination.type) || source.declaration === null) {
-        return false;
-    }
-    const current: borrow<Storage> = source.storage;
-    const next: borrow<Storage> = destination.storage;
-    return (
-        !current.addressRequired &&
-        !current.captured &&
-        !current.sharedCell &&
-        !current.suspended &&
-        !current.escapes &&
-        !frame.link.names.families.groups.storedLoan(current) &&
-        !current.requiresBacking &&
-        !frame.kept(kind.root) &&
-        !next.addressRequired &&
-        !next.captured &&
-        !next.sharedCell &&
-        !next.suspended &&
-        !next.escapes &&
-        !next.requiresBacking &&
-        !frame.kept(saved)
-    );
-}
-
 export function writeUpdate(reading: Reading, frame: mut<Frame>, id: StatementRef, node: Update<Use>): void {
     const place = required(reading, frame, node.place);
     const base = reading.body.expression(node.place.expression);
@@ -228,24 +173,11 @@ export function writeUpdate(reading: Reading, frame: mut<Frame>, id: StatementRe
             (is<Field>(projection.part) || is<SharedField>(projection.part)) &&
             is<Read>(reading.body.expression(projection.base.expression).kind);
     }
-    const simple = scalarInput(reading, node.right);
     const packed = frame.packed(place) !== null;
     const target = direct || packed ? place : frame.temporary(place, true);
     const saved = node.saved;
-    let left = target;
-    if (saved !== null) {
-        if (
-            !packed &&
-            is<Reference>(frame.link.tree.expressions.at(target)) &&
-            privateUpdate(reading, frame, node, saved)
-        ) {
-            frame.bind(saved, target);
-        } else {
-            left = save(reading, frame, saved, target);
-        }
-    } else if (packed || !simple) {
-        left = frame.temporary(target, false);
-    }
+    const left =
+        saved !== null ? save(reading, frame, saved, target) : packed ? frame.temporary(target, false) : target;
     complete(reading, frame, node.old);
     const right = required(reading, frame, node.right);
     const event = eventAt(reading.body, node.compute);

@@ -80,7 +80,7 @@ function writeStore(frame: mut<Frame>, page: Source, id: StatementRef, node: Sto
     design();
 }
 
-/** [lld] Select and check the destination once, observe old before right and compute with operation. If Update.saved is present, store old there before entering right unless stableUpdate proves the local itself is that snapshot. Use the same replacement and installation path as Store. */
+/** [lld] Select and check the destination once, observe old before right and compute with operation. If Update.saved is present, store old there before entering right. Otherwise read the place in the computation. Use the same replacement and installation path as Store. */
 function writeUpdate(frame: mut<Frame>, page: Source, id: StatementRef, node: Update<Use>): void {
     design();
 }

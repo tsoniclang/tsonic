@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { before, test } from "node:test";
 import { bodyClient, compileEntries, readBody } from "../bodies.mjs";
+import { frameSource, withCaseDriver } from "../entry/executor.mjs";
 
 // Which operand waits in a home. One small program for each reason, and beside it the same form without that reason.
 
@@ -10,22 +11,34 @@ before(async () => {
 });
 
 const shared = `
+const limit: int32 = 5;
 class Box {
     count: int32;
     constructor(count: int32) { this.count = count; }
     add(this: mut<Box>): int32 { this.count += 1; return this.count; }
 }
+const corner = new Box(7);
 function pair(x: int32, y: int32): int32 { return x - y; }
 function next(): int32 { return 3; }
 function at(): uint32 { return 1; }
 function failing(x: int32): int32 { if (x > 2) { throw new Error("too large"); } return x; }
 function odd(x: int32): boolean { return x % 2 !== 0; }
 function pin(x: int32): borrow<int32, x> { return x; }
+async function later(x: int32): Task<int32> { return x; }
 `;
 
+function bodyOf(text) {
+    const driver = (client, project) => withCaseDriver(client, frameSource).installCaseDriver(project);
+    return readBody(
+        api,
+        compileEntries(api, `${shared}\nexport ${text}`, text.startsWith("async") ? driver : null)("run"),
+    );
+}
+
 function inputs(text, count) {
-    const body = readBody(api, compileEntries(api, `${shared}\nexport ${text}`)("run"));
-    const calls = body.named("call").filter(row => row.value.inputs.length === count);
+    const calls = bodyOf(text)
+        .named("call")
+        .filter(row => row.value.inputs.length === count);
     assert.equal(calls.length, 1, text);
     return calls[0].value.inputs.map(use => use.save !== null);
 }
@@ -33,6 +46,9 @@ function inputs(text, count) {
 // The result of `pin` lends the sum, so the sum needs a place until `pair` has read it. A choice has no single producer.
 for (const [name, text, expected] of [
     ["a steady field", "function run(): int32 { const x = new Box(1); return pair(x.count, next()); }", [false, false]],
+    ["a module constant", "function run(): int32 { return pair(limit, next()); }", [false, false]],
+    ["a field of a module constant", "function run(): int32 { return pair(corner.count, next()); }", [false, false]],
+    ["a lent module constant", "function run(): boolean { return odd(limit); }", [false]],
     ["a changed field", "function run(): int32 { let x = new Box(1); return pair(x.count, x.add()); }", [true, false]],
     ["a literal", "function run(): int32 { let x = new Box(1); return pair(5, x.add()); }", [false, false]],
     [
@@ -63,6 +79,30 @@ for (const [name, text, expected] of [
         "a call before a choice",
         "function run(b: boolean): int32 { return pair(next(), b ? failing(1) : 2); }",
         [true, true],
+    ],
+]) {
+    test(name, () => assert.deepEqual(inputs(text, expected.length), expected));
+}
+
+// The old value of `n += next()` stands in the computation unless something between the two can change `n`.
+for (const [name, text, expected] of [
+    ["an update by a call", "function run(): int32 { let n = 1; n += next(); return n; }", false],
+    [
+        "an update across a wait",
+        "async function run(): Task<int32> { let n = 1; n += await later(2); return n; }",
+        true,
+    ],
+]) {
+    test(name, () => assert.equal(bodyOf(text).named("update")[0].value.saved !== null, expected));
+}
+
+// Evaluated only at the use, after the wait or the second call.
+for (const [name, text, expected] of [
+    ["the last read of a number", "function run(n: int32): int32 { return pair(n, next()); }", [false, false]],
+    [
+        "the last read of an object",
+        "function run(): int32 { const a = new Name('x'); return both(a, next()); } class Name { text: string; constructor(t: string) { this.text = t; } } function both(a: Name, b: int32): int32 { return b; }",
+        [false, false],
     ],
 ]) {
     test(name, () => assert.deepEqual(inputs(text, expected.length), expected));

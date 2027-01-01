@@ -52,14 +52,7 @@ import {
     Use,
     UsePoints,
 } from "../control/events.js";
-import {
-    crossed,
-    jointActivation,
-    separated,
-    unchangedElements,
-    unchangedSource,
-    wholeBacking,
-} from "../control/storage.js";
+import { jointActivation, separated, unchangedElements, unchangedSource, wholeBacking } from "../control/storage.js";
 import { type Observations, translated } from "./observations.js";
 import { savedIn } from "./saving.js";
 import { choiceSource } from "../selection/sources.js";
@@ -134,28 +127,14 @@ export function missingSupply(view: Observations, inputs: List<InputHome>): Bind
     return null;
 }
 
-// The home of an update's old value, if the value has to wait for the computation.
-export function heldUpdate(
-    view: Observations,
-    old: Point,
-    compute: Point,
-    saved: BindingRef | null,
-): BindingRef | null {
+// The update holds its place from the read of the old value to the write, so nothing changes that value in between.
+// Only a frame needs it in a home of its own.
+export function heldUpdate(view: Observations, saved: BindingRef | null): BindingRef | null {
     if (saved === null) {
         throw new Error("Missing verified update snapshot");
     }
     const slot = rowAt(view.code.body.structure().bindings, saved.position).slot;
-    const waits =
-        view.homes.state(slot).suspended ||
-        (view.points.count(compute) !== 0 &&
-            crossed(
-                view.code,
-                view.homes.outline,
-                view.points.operation(old, 0),
-                view.points.operation(compute, 0),
-                null,
-            ));
-    return waits ? view.binding(slot) : null;
+    return view.homes.state(slot).suspended ? view.binding(slot) : null;
 }
 
 function activationOf(view: Observations, child: Child, use: ProofUse): Activation {

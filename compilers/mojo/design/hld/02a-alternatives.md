@@ -21,18 +21,16 @@ Read the binder, pattern and application arguments through
 the native Variant, including when a new substitution sorts differently.
 A reference inside the union uses its own type parameters. A reference
 from another declaration uses the arguments of that occurrence. Never
-infer them by comparing closed types. Separate incompatible bounds, origins,
-boxes and release paths. Ambiguous arm correspondence requires separate
-definitions.
+infer them by comparing closed types. Only a record or a union can have a
+second declaration: where boxes, tags or the correspondence of arms
+differ. A parameter of a class is not affected by that, because the class
+only names its argument.
 
-A native optional has no separate declaration. Keep its open payload
-when the box decision, loan form and native release agree. Closing the
-optional separately for each use would also split all enclosing classes.
-On a read input infer the contained origin at the call, for example
-`Optional[Pointer[Item, _]]`. This is a parameter of the routine.
-An absent argument supplies a typed empty optional with static origin
-because it has no loan. A present argument supplies its actual origin.
-An initialized optional of a loan infers its type from the value.
+A native optional has no separate declaration. An optional loan of a
+parameter type is `Optional[ReadOf[T, o]]`. An absent argument supplies a
+typed empty optional with static origin because it has no loan. A present
+argument supplies its actual origin. An initialized optional of a loan
+infers its type from the value.
 
 ### Read-only text arms
 

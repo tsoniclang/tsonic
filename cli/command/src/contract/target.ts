@@ -2,7 +2,7 @@
 import type { InputBytes } from "@platform/input";
 import { createList, rowAt, rowCount } from "@platform/list";
 import type { ModuleRow } from "@public/program";
-import { type Choice, select, Selection } from "@program/targets/control/select";
+import { type Choice, select, Selection } from "@program/targets/publication/select";
 import type { Assembly } from "@program/rows/program";
 import { type NativeSlots, programModules } from "@index";
 import { existsSync, readFileSync } from "node:fs";
