@@ -170,6 +170,51 @@ test("a conditionally moved plain owner needs only Rust's native drop flag", () 
     assert.doesNotMatch(body, /Space::|live\d+|_released|Release::release|\.read\(\)/);
 });
 
+test("an end inside a hook returns the innermost failure through a thousand owners", () => {
+    const { project, diagnostic } = emit(`
+import { Block, allocate, put, end } from "lang:storage";
+import { unsafe } from "lang:unsafe";
+import { drop } from "lang:classes";
+class Cell<T> {
+    private data: Block<T>;
+    constructor(value: owned<T>) {
+        this.data = allocate<T>(1);
+        unsafe(() => put(this.data, 0, move(value)));
+    }
+    @drop close(this: mut<Cell<T>>): void {
+        unsafe(() => end(this.data, 0));
+    }
+}
+class Link {
+    readonly next: Cell<Link> | null;
+    readonly job: Task<int32> | null;
+    constructor(next: owned<Cell<Link> | null>, job: owned<Task<int32> | null>) {
+        this.next = move(next);
+        this.job = move(job);
+    }
+}
+export function run(job: owned<Task<int32>>): void {
+    let value = new Link(null, move(job));
+    for (let i = 1; i < 1000; i += 1) value = new Link(new Cell<Link>(move(value)), null);
+}`);
+    assert.equal(diagnostic, null, JSON.stringify(diagnostic));
+    runClient(
+        project,
+        pending +
+            `
+fn main() {
+    library::case_driver::finish(async {
+        let ends = Rc::new(RefCell::new(Vec::new()));
+        library::run(pending(&ends, 0, false))?;
+        let failure = library::run(pending(&ends, 1, true)).unwrap_err();
+        assert_eq!(failure.place(), "other");
+        assert_eq!(*ends.borrow(), [0, 1]);
+        Ok(())
+    }).unwrap();
+}`,
+    );
+});
+
 test("a recursive hook precedes the right subtree and then the left subtree", () => {
     const code = `import { drop } from "lang:classes";
 

@@ -56,6 +56,7 @@
  * Compute generic groups before reserving names. Keep the selected program and open definitions alive through emission.
  * Reserve step field names according to the layout decision for the recursive descent.
  * Excludes: Reading verification instructions or deciding program behavior.
+ * Emit the types module when it owns recursive work queues, even with no other items.
  */
 
 import { design } from "../../design.js";

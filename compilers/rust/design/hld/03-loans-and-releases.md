@@ -259,6 +259,8 @@ Use a loop that takes the next owned link before the current allocation ends. Fo
 
 For one owned recursive field in a homogeneous group with only bitwise siblings, read the group and ownership edges from the shared contents. A boxed optional link to the same type becomes a loop replacing the current owner with the extracted block contents. A list of that same type uses a stack of owning iterators. Push the children after the hook. Take the next child from the back of the top iterator and pop exhausted iterators. Keep the iterator until its last child has ended. Never clone a link or enqueue an address. Keep the last recorded failure across all iterations. A type or recursive wrapper directly required by an erased closure or interface step still needs the corresponding adapter. Do not remove a required adapter.
 
+One walk handles the fields, lists, union arms, interface values and captures of a recursive group. A hook is ordinary source code. An end reached inside it starts a nested walk and returns its outcome to that hook before the hook continues. Native stack use therefore depends on the number of nested hooks. For example, a settings object that removes and ends a child in its hook consumes a call frame at each level. A list linked only through fields stays in one walk.
+
 Invoke hooks with the complete value present before separating children. Follow the checked order for release and any residual storage. Use a typed iterator for list and array suffixes. Never recurse through native Drop on a deep owner.
 
 A step names its work stack and its executor only if its body uses them. The printer keeps the body until its end and then writes the

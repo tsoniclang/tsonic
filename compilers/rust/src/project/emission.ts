@@ -169,7 +169,7 @@ export function emitSelected(program: Program, options: RustOptions, output: mut
         const file = rowAt(modules.files, i);
         appendRow(files, definitions(popRow(drafts), types, file.declarations, references, file.children));
     }
-    if (types.items.count() !== 0) {
+    if (types.items.count() !== 0 || types.queues.groups.count() !== 0) {
         addTypes(root, types, manifest, files, references);
     }
     const start = program.main === null ? "lib.rs" : "main.rs";
