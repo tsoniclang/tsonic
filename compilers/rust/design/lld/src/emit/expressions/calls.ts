@@ -33,6 +33,8 @@
  * For each direct routine call use the result convention of the written group and the failure route of this invocation.
  * Use the closed field storage choice. Only layout reads descriptor spelling. Reject an unknown choice before emission.
  * Call the selected generic external bridge with inference from its owner or constructor inputs. Keep the closed target when the native link differs.
+ * An open actual passed to a chosen function dispatches through the bound on the first read. A closed actual keeps its direct call.
+ * Select whole string inputs of foreign calls before forming a loan. Both argument preparation and the native adapter use the selected input shape.
  */
 
 import { design } from "../../../design.js";

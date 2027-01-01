@@ -52,11 +52,10 @@ import {
     capturedArgument,
 } from "./environment.js";
 import { erasedSubject, receiverFields, readSubject } from "./receiver.js";
+import { loopInput, loopParameter } from "../frame/arguments.js";
 import {
     changesLoans,
     inputForm,
-    loopInput,
-    loopParameter,
     objectPointer,
     pointerTo,
     readsLoans,

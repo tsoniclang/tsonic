@@ -18,7 +18,8 @@ import type { Invocation, Target as SharedTarget } from "@program/targets/contro
 import { CopyValue, Deferred, Immediate, Lend, MoveValue } from "@program/targets/control/events";
 import type { Suspension, Use } from "@program/targets/control/events";
 import type { Selection } from "@program/targets/publication/select";
-import type { PassingMode } from "@types/rows/type-rows";
+import type { SelectedFunction } from "../../layout/bounds.js";
+import { readPassing, type PassingMode } from "@types/rows/type-rows";
 import { kindString, kindUnion, kindVoid } from "@types/domains/domains";
 import type { TypeId, TypeRow } from "@types/rows/type-rows";
 import { proceed } from "../cleanup/entries.js";
@@ -35,7 +36,7 @@ import { stable } from "../values/constant.js";
 import { deliverUnion, storedView, wholeArgument } from "../values/union.js";
 import { callerArgument, externalExecutor } from "../../layout/driver.js";
 import { concat } from "../../platform/format.js";
-import { externalName, requirementName } from "../../selection/names.js";
+import { externalName, requirementName, selectorName } from "../../selection/names.js";
 import {
     Address,
     Builtin,
@@ -181,7 +182,14 @@ export function prepareInput(
     use: Use,
 ): void {
     const target: borrow<SharedTarget> = call.target.target;
-    if (!is<Id<InstanceKey>>(target) || !use.mode.read()) {
+    if (!use.mode.read()) {
+        return;
+    }
+    if (is<Id<ExternalKey>>(target) && page.layout.wholeString(target, position)) {
+        frame.wholeInputs.insert(use.expression.position, 0, 1);
+        return;
+    }
+    if (!is<Id<InstanceKey>>(target)) {
         return;
     }
     const saved = use.save;
@@ -235,12 +243,37 @@ function formalInput(
     return frame.tree.isReference(delivered) ? frame.tree.dereference(delivered) : delivered;
 }
 
+function selectedFunction(page: Source, call: Call<Use, Invocation>): SelectedFunction | null {
+    const own = page.body.id;
+    const point = call.invoke.node;
+    const target: borrow<SharedTarget> = call.target.target;
+    if (
+        !is<Id<InstanceKey>>(own) ||
+        !is<Id<InstanceKey>>(target) ||
+        !is<ExpressionRef>(point) ||
+        !page.layout.families.generic(own)
+    ) {
+        return null;
+    }
+    const choice = page.layout.families.bounds.choice(target);
+    if (choice === null) {
+        return null;
+    }
+    const open = page.layout.families.source.call(own, point);
+    if (open === null) {
+        return null;
+    }
+    const actual = page.program.types.argument(open.actuals, 0);
+    return page.layout.families.binder(page.program, own, actual) === null ? null : choice;
+}
+
 export function handoff(
     frame: mut<Frame>,
     page: Source,
     call: Call<Use, Invocation>,
     values: mut<IdList<Expression>>,
 ): void {
+    const selected = selectedFunction(page, call);
     separate(frame, page, eventAt(page.body, call.handoff), null);
     separate(frame, page, eventAt(page.body, call.invoke), null);
     const receiver: borrow<Use | null> = call.receiver;
@@ -287,7 +320,9 @@ export function handoff(
             operand = deliverUnion(frame, page, use, operand, parameter.type);
         }
         const job = i < offset ? null : jobAt(frame, page, call, i - offset, operand);
-        if (job !== null) {
+        if (selected !== null) {
+            values.replace(i, formalInput(frame, page, use, operand, readPassing));
+        } else if (job !== null) {
             values.replace(i, job);
         } else if (
             wanted !== null &&
@@ -504,6 +539,33 @@ function methodSyntax(tree: Tree, page: Source, receiver: Use | null, invocation
     return !page.layout.consumes(page.body.expression(receiver.expression).type, invocation.item.name);
 }
 
+function staticDispatch(page: Source, call: Call<Use, Invocation>, args: Run<Expression>): Dispatch | null {
+    const own = page.body.id;
+    const point = call.invoke.node;
+    if (!is<Id<InstanceKey>>(own) || !is<ExpressionRef>(point) || !page.layout.families.generic(own)) {
+        return null;
+    }
+    const key = page.layout.families.source.requirement(own, point);
+    if (key !== null) {
+        const receiver = page.program.types.at(key.owner).shape;
+        if (is<TypeVariable>(receiver) && page.layout.families.binder(page.program, own, key.owner) !== null) {
+            const method = requirementName(page.program.name(key.member));
+            const effect = page.layout.families.groups.requirementFails(key)
+                ? page.layout.families.groups.requirementCallFails(page.body, point)
+                : null;
+            return new Dispatch(method, args, effect);
+        }
+        return null;
+    }
+    const selected = selectedFunction(page, call);
+    if (selected === null) {
+        return null;
+    }
+    const word = rowAt(page.layout.structs.selectors, selected.group);
+    const checked = page.layout.families.groups.written(page.layout.selection, selected.target).signature.fails;
+    return new Dispatch(selectorName(word), args, checked ? call.target.fails : null);
+}
+
 function application(
     frame: mut<Frame>,
     page: Source,
@@ -581,19 +643,9 @@ function application(
         if (is<Id<InstanceKey>>(own) && own.position === destination.position) {
             frame.recurse();
         }
-        const point = call.invoke.node;
-        if (is<Id<InstanceKey>>(own) && is<ExpressionRef>(point) && page.layout.families.generic(own)) {
-            const key = page.layout.families.source.requirement(own, point);
-            if (key !== null) {
-                const receiver = page.program.types.at(key.owner).shape;
-                if (is<TypeVariable>(receiver) && page.layout.families.binder(page.program, own, key.owner) !== null) {
-                    const method = requirementName(page.program.name(key.member));
-                    const effect = page.layout.families.groups.requirementFails(key)
-                        ? page.layout.families.groups.requirementCallFails(page.body, point)
-                        : null;
-                    return frame.expression(new Dispatch(method, args, effect));
-                }
-            }
+        const dispatched = staticDispatch(page, call, args);
+        if (dispatched !== null) {
+            return frame.expression(dispatched);
         }
         const resultMode = fails
             ? true

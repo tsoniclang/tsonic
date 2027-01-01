@@ -6,6 +6,8 @@ import type { BindingRef } from "@core/bodies/structure";
  * Excludes: Program body tables, substitution and verification pools.
  */
 
+import type { Projection } from "@core/bodies/expressions";
+import type { Use } from "@program/targets/control/events";
 import type { Program } from "@program/rows/program";
 import type { Layout } from "../../layout/layout.js";
 import type { Cleanup } from "@program/targets/control/cleanup";
@@ -34,7 +36,12 @@ export class Source {
     readonly body: borrow<SelectedBody, body>;
     /** [lld] Single projection for the chosen Rust storage. */
     readonly cleanup: Cleanup;
-    /** [lld] Use the selected direct body's input slots and the shared binding supplier for declared read locals. Preserve closure and generic conventions. */
+    /** [lld] Report the physical storage of a projected field, including a field common to all selected arms. Null for other projections. */
+    fieldView(kind: Projection<Use>): boolean | null {
+        design();
+    }
+
+    /** [lld] Use the selected direct body's input slots and the shared binding supplier for declared read locals. Preserve closure and generic conventions. A borrowed field already stores the view even when its supplier is a whole place. */
     wholeBinding(id: BindingRef): boolean {
         design();
     }

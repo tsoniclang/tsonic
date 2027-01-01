@@ -191,17 +191,42 @@ export class ExternalForms {
     }
 }
 
+// A native form can have both calling conventions. Choose one representative
+// for each, irrespective of which application the target encountered first.
+function selectedLinks(program: Program, selected: Selection, links: ExternalForms | null): PairIndex {
+    let result = new PairIndex();
+    if (links === null) {
+        return move(result);
+    }
+    let heads = new PairIndex();
+    for (let i: uint32 = 0; i < program.externals(); i += 1) {
+        const id = new Id<ExternalKey>(i);
+        const first = links.representative(id);
+        if (first !== null) {
+            const mode: uint32 = selected.facts.needsExecutorExternal(id) ? 1 : 0;
+            const prior = heads.insert(first.position, mode, i);
+            result.insert(i, 0, prior ?? i);
+        }
+    }
+    return move(result);
+}
+
 class DefinitionScope {
     readonly program: borrow<Program, program>;
     readonly selected: borrow<Selection, selected>;
     readonly sources: Uint32Vector;
-    readonly links: ExternalForms | null;
+    readonly links: PairIndex;
 
     constructor(program: Program, selected: Selection, links: owned<ExternalForms | null>) {
         this.program = program;
         this.selected = selected;
         this.sources = families(program, selected);
-        this.links = move(links);
+        this.links = selectedLinks(program, selected, links);
+    }
+
+    external(id: ExternalId): ExternalId | null {
+        const first = this.links.lookup(id.position, 0);
+        return first === null ? null : new Id<ExternalKey>(first);
     }
 
     argument(subject: Subject, parameter: TypeId): TypeId | null {
@@ -600,8 +625,7 @@ function calls(scope: DefinitionScope, path: mut<Decisions>, body: SelectedBody,
                 }
             }
         } else if (is<Id<ExternalKey>>(target)) {
-            const links: borrow<ExternalForms | null> = scope.links;
-            const shared = links === null ? null : links.representative(target);
+            const shared = scope.external(target);
             path.add(shared === null ? target.position : shared.position, reason);
         } else if (is<Id<ClosureKey>>(target)) {
             path.add(target.position, reason);
@@ -877,8 +901,7 @@ export class Definitions {
     }
 
     external(id: ExternalId): ExternalId | null {
-        const links: borrow<ExternalForms | null> = this.scope.links;
-        return links === null ? null : links.representative(id);
+        return this.scope.external(id);
     }
 
     formals(subject: InstanceId | TypeId | DeclarationId): List<Formal> {

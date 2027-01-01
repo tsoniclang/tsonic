@@ -70,6 +70,11 @@ export function validModulePrefix(text: string): boolean {
     design();
 }
 
+/** [lld] A distinct method of the selected function's static trait. */
+export function selectorName(trait: string): string {
+    design();
+}
+
 export function requirementName(name: string): string {
     design();
 }

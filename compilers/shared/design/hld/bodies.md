@@ -95,15 +95,17 @@ Each reached instance has its own closed body. A writer emits each instance sepa
 
 At a call, `Invocation.suppliers` gives one set per formal input. Preserve the selected invocation and the executor needs of both calling and ending each supplier. At an individual call an empty set proves absence and null leaves the answer unresolved. In a grouped body only a non-empty set is an answer. Neither null nor an empty set proves absence. `Invocation.retainsTask` says whether to root a pending task at its producer. A direct await needs no independent root. Saving the task across a different await does.
 
-A loan normally requires an address for a fresh whole result. A number,
-Boolean or character computed for one immediate observing input may stay
-in its operand position. Require an unchanged, unconverted value, a
-synchronous call whose result cannot retain this input, and no intervening
-obligation or later saved operand. Keep the verified backing, access,
-support and activation. A selected base or an address needed for later
-work still has its own home. Copying a scalar inside the callee does not
-extend the life of the address. Use the result origins of this input,
-including the receiver, even if the result borrows a different input.
+A loan normally requires an address for a fresh whole result. A fresh
+operand of any type, including an object or text, may stay at its call
+when the value and its loan each have one use and the call reads it
+immediately and synchronously. Neither the callee nor the result may
+retain its address. A conversion qualifies only when its result is the
+value lent and meets the same conditions. Preserve the verified backing,
+access, support, activation and operand order. Keep a home for delayed
+activation, suspension, a selector needed later, a later saved operand
+or an independent end. An implicit scalar copy in the callee does not
+extend the loan. Check the result origins of this input, including a
+receiver, even if the result borrows another input.
 
 A local declaration can keep a read of its initializer instead of making an
 implicit copy only when `Binding.lendInitial` permits it. This describes the
@@ -195,6 +197,8 @@ A numeric update in a closed body has the chosen operation. For an open operatio
 The current `Origin` identifies a syntax node, role and optional pattern source. Typed expression and statement ids identify rows in a typing arena. Neither gives each evaluation its own identity. A projection remembered twice can lose its earlier site. An erased generic operation leaves no site to find. The selected facts for uses, live places, exits and continuations already exist. What is missing is the forward link from each typed occurrence to those answers.
 
 Keep evaluation identities in `core/bodies/structure`, named children in `core/bodies/statements` and `core/bodies/expressions`, and the private correspondence in `core/bodies/links`. Record correspondence in `lowering/frame/occurrences` through the body builder. Let `instances` carry it with existing relocation. Bind selected views in `program/targets/control/bodies` and scope entries in `program/targets/control/cleanup` using the current action and flag projection. The closed program owns the data. The view adds no second interpreter or target-specific reconstruction. See the [inventory](modules.md).
+
+Removing an operation never removes the open type of another one. Record open call keys before compaction. Keep the original template owner and result. Carry the declared slot and step types and the expression types and call keys through the same numbering as the rows they describe. Omitted rows have no entry. Synthesized storage has no declared row. A compile-time choice keeps its source identity and answer. Move its destination to the corresponding boundary in the retained operations, including the boundary at the end of the body.
 
 One BodyStamps counter belongs to the project. Allocate before each fresh build, trial, closure, relocation and selection of a body in a domain. Discarded stamps stay consumed. Pass the source separately from immutable proof data. A serial is meaningful only within its project. Compare the stamp before indexing. No global generator, wrapping or local restart in an instance or a second selection. The builder reserves dense rows on entry and seals the columns on completion. Body lends its sealed Structure.
 

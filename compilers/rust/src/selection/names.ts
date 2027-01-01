@@ -170,6 +170,10 @@ export function validModulePrefix(text: string): boolean {
     );
 }
 
+export function selectorName(trait: string): string {
+    return concat("ts0_select_", valueWord(trait, true));
+}
+
 export function requirementName(name: string): string {
     return name === "end" ? "ts0_end" : publicIdentifier(name);
 }

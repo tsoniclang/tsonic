@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
-import { readCases } from "../../../cases/read.mjs";
+import { build } from "../../../cases/current.mjs";
+import { projectOf, readCases } from "../../../cases/read.mjs";
 import { checked, selection } from "../readings.mjs";
 
 function statement(api, body, index) {
@@ -354,14 +355,32 @@ export function lentOperand(api) {
         const call = result(api, body);
         assert.equal(api.variantExpression(call), "Call");
         const [arg] = call.value.inputs;
-        assert.equal(arg.save === null, input === "owned<Path>", input);
+        assert.equal(arg.save, null, input);
         if (input === "Path") {
-            assert.deepEqual(arg.save, arg.wholeBacking.root.value);
+            assert.equal(api.variantAccess(arg.access), "Lend");
+            assert.ok(arg.wholeBacking && arg.activation && arg.support.length === 1);
         }
     }
 }
 
 export function immediateReads(api) {
+    const generator = projectOf({
+        library: true,
+        ambient: { app: ["lang:all"] },
+        source: `
+        function* each(n: int32): Sequence<int32> { yield n; }
+        export function sequence(n: int32): int32 {
+            for (const item of each(n + 1)) return item;
+            return 0;
+        }
+        `,
+    });
+    // No loan reaches publication for a generator. Its activation outlives the call.
+    assert.deepEqual(
+        api.checkSource(build(api, generator)).diagnostics.map(row => row.code),
+        ["SUSPEND01"],
+    );
+
     const source = `
         class Path {
             n: int32;
@@ -381,12 +400,22 @@ export function immediateReads(api) {
         function letter(): char { return char("y"); }
         function yes(x: char): boolean { return x === char("y"); }
         function addPath(x: int32, path: Path): boolean { return x > path.n; }
+        class Guard {
+            n: int32;
+            constructor(n: int32) { this.n = n; }
+            @drop close(this: mut<Guard>): void { this.n = 0; }
+        }
+        function guard(x: int32, item: Guard): boolean { return x > item.n; }
+        export function ended(n: int32): boolean { return guard(n + 1, new Guard(n)); }
+        async function taskInput(n: int32): Task<boolean> { return n > 0; }
+        export async function delayed(n: int32): Task<boolean> { return await taskInput(n + 1); }
+        export function closure(n: int32, fn: (item: int32) => boolean): boolean { return fn(n + 1); }
         function size(x: string): boolean { return x === "xx"; }
         function pin(x: int32): borrow<int32, x> { return x; }
         export function number(n: int32): boolean { return positive(n + 1); }
         export function flag(n: int32): boolean { return invert(n > 0); }
         export function character(): boolean { return yes(letter()); }
-        export function saved(n: int32): boolean { return addPath(n + 1, new Path(n)); }
+        export function immediatePair(n: int32): boolean { return addPath(n + 1, new Path(n)); }
         export function text(x: string): boolean { return size(x + "x"); }
         export function retained(n: int32): int32 { return pin(n + 1); }
     `;
@@ -394,7 +423,10 @@ export function immediateReads(api) {
         "number",
         "flag",
         "character",
-        "saved",
+        "immediatePair",
+        "ended",
+        "delayed",
+        "closure",
         "text",
         "retained",
         "returned",
@@ -410,16 +442,20 @@ export function immediateReads(api) {
         const [use, later] = call.kind.value.inputs;
         assert.equal(api.variantAccess(use.access), "Lend", name);
         assert.ok(use.wholeBacking && use.activation && use.support.length === 1, name);
-        if (["saved", "text", "retained"].includes(name)) {
+        if (["ended", "delayed", "closure", "retained"].includes(name)) {
             assert.deepEqual(use.save, use.wholeBacking.root.value, name);
-            if (later) {
-                assert.ok(later.save);
+            if (name === "ended") {
+                assert.deepEqual(later.save, later.wholeBacking.root.value, "the guard has its own end");
             }
         } else {
             assert.equal(api.textExpression(body, use.expression).place, null, name);
             assert.equal(use.convert, null, name);
             assert.equal(use.separated, null, name);
             assert.equal(use.save, null, name);
+            if (name === "immediatePair") {
+                assert.equal(later.save, null);
+                assert.ok(later.wholeBacking && later.activation);
+            }
         }
     }
 }
@@ -448,7 +484,7 @@ function directLoans(api) {
         const loan = name === "receiver" ? call.receiver : call.inputs[0];
         assert.equal(api.variantAccess(loan.access), "Lend", name);
         assert.ok(loan.support.length, name);
-        if (name === "indexed" || name === "temporary") {
+        if (name === "indexed") {
             assert.ok(loan.save, name);
         } else {
             assert.equal(loan.save, null, name);

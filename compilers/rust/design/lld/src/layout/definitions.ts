@@ -33,6 +33,10 @@ import type { EndPlan } from "./ends.js";
  * Ask the shared Subject for parameter positions, receiver aliases and the names occurring inside nominal type arguments.
  * Index ordinary ends first. A step can reuse an ordinary end on the same layout, hook and effect. It never makes another step generic over a queue with concrete jobs. Use concrete arguments in an implementation tied to a queue.
  * Combine the selected access convention with the sequence of native arguments required by the body and its callees. A plain use of a number as storage does not select an arithmetic operation.
+ * A varying record position with no explicit end over all applications of the layout is free
+ * even if only one application selected this end. No body or predicate reads its type.
+ * Reuse the native requirements for every end refinement and for the final predicate table. A type-selected operation leaves its reader generic.
+ * Compare only members of the same retained layout under its representative template. A closed singleton has no argument image requirement.
  */
 import { design } from "../../design.js";
 import type { IdList } from "@base/identity/list";
@@ -52,10 +56,6 @@ export class Families {
     readonly groups: Representatives;
     /** [lld] Seal the representation once the physical end requirements of generic hooks hold. An infallible hook without an executor has the same storage whether invoked by Drop or by a consuming end. Group it by the selected hook. If any member requires consumption, require it for every receiver of that layout and propagate to owners before refining again. Preserve public paths and use actual arguments for exposed applications. Request propagation of target splits from shared. */
     constructor(program: Program, ends: mut<EndPlan>, source: Definitions, types: IdList<TypeRow>, exposed: uint32) {
-        design();
-    }
-    /** [lld] Require an explicit end when a member of the routine family requires it for this argument or for an element in ordered local storage. Use the same decision on a call from the release implementation. */
-    orderedElement(program: Program, id: InstanceId, position: uint32): boolean {
         design();
     }
     /** [lld] Check the declared storage of a receiver argument and its independent uses at selected end and call sites from shared. The marker itself has no end. */

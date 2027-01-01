@@ -786,6 +786,7 @@ class Count {
     constructor(n: int32) { this.n = n; }
 }
 type Value = Count | string;
+function amount(n: int32): int32 { return n; }
 export function total(): int32 {
     let numbers = new Map<string, int32>();
     let words = new Map<string, string>();
@@ -796,7 +797,7 @@ export function total(): int32 {
     counts.set("count", new Count(12));
     choices.set("choice", new Count(19));
     let n: int32 = 0;
-    for (const item of numbers) if (item.key === "number") n += item.value;
+    for (const item of numbers) if (item.key === "number") n += amount(item.value);
     for (const item of words) if (item.key === "word" && item.value === "yes") n += 1;
     for (const item of counts) if (item.key === "count") n += item.value.n;
     for (const item of choices) {

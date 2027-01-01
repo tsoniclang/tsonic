@@ -1,6 +1,7 @@
 /** [lld]
  * Keep the original template stamp and the ordered open types of slots, expressions and the result during substitution. These describe spelling only. Never use them to change the checked operations or to recover an inferred call choice.
  * Owns: `BodyRows`, which lowering fills, and `Body`, which owns them afterwards
+ * Removing an operation never removes the open type of another one. Each surviving slot, step and expression retains its original type in its new position. A call key follows its expression. Branch sources stay in the template and destinations follow operation boundaries.
  * Excludes: facts found by verify
  * Only a template associates an inferred binder with a prepared input row. During selection the same row can also carry the closed members still live. Do not copy either into a published body.
  */
@@ -41,14 +42,20 @@ export class Branch implements ImplicitlyCopyable {
 export class TemplateTypes {
     readonly choices: List<Branch>;
     calls: List<InstanceKey | RequirementKey | null>;
-    /** [lld] Declared types in the original place-step prefix. Substitution appends synthesized steps outside it. A compacted body has no template correspondence. */
+    /** [lld] Declared types in the original place-step prefix. Substitution appends synthesized steps outside it. The retained declared steps stay a prefix after compaction. */
     readonly steps: IdList<TypeRow>;
     readonly owner: BodyStamp;
     readonly slots: IdList<TypeRow>;
     readonly expressions: IdList<TypeRow>;
     readonly result: TypeId | null;
 
-    constructor(source: Body, choices: List<Branch>) {
+    constructor(
+        source: Body,
+        choices: owned<List<Branch>>,
+        steps: owned<IdList<TypeRow>>,
+        slots: owned<IdList<TypeRow>>,
+        expressions: owned<IdList<TypeRow>>,
+    ) {
         design();
     }
 }

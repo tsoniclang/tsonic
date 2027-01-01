@@ -23,11 +23,10 @@ export class Generics {
     constructor(program: Program, layout: Layout, source: Definitions) {
         design();
     }
-/** [lld] The record gets a struct without parameters, which a body with parameters cannot name. */
-close(this: mut<Generics>, type: TypeId): boolean {
- design();
-}
-
+    /** [lld] The record gets a struct without parameters, which a body with parameters cannot name. */
+    close(this: mut<Generics>, type: TypeId): boolean {
+        design();
+    }
 
     /** [lld] Whether the type with the parameters of the declaration names the same native type for every application. */
     written(
@@ -92,11 +91,10 @@ close(this: mut<Generics>, type: TypeId): boolean {
     owns(program: Program, type: TypeId): boolean {
         design();
     }
-/** [lld] The same for this one parameter. */
-ownsVariable(program: Program, type: TypeId, variable: TypeId | null): boolean {
- design();
-}
-
+    /** [lld] The same for this one parameter. */
+    ownsVariable(program: Program, type: TypeId, variable: TypeId | null): boolean {
+        design();
+    }
 }
 
 /** [lld] The forms that take the types inside them as parameters in Mojo as well. */

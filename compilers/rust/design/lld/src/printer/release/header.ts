@@ -3,6 +3,7 @@
  * When the owner is a generic application print the selected release binders after impl. The argument list beside the owner has no bounds.
  * Owns: Shared release signatures, calls and executor arguments.
  * A queued step carries the end implementation that owns the applied receiver.
+ * Print the optional witness on the selected release trait, keeping executor conventions separate.
  * Excludes: Choosing ownership, control flow or evaluation order.
  */
 
@@ -22,6 +23,7 @@ export function endTail(out: mut<Writer>, executor: boolean): void {
 
 /** [lld] The form of one release function: whether it can fail, its executor, whether it changes the owner and whether it is small enough for `#[inline]`. */
 export class ReleaseForm implements ImplicitlyCopyable {
+    witness: string;
     binders: string;
     readonly fails: boolean;
     readonly executor: string | null;

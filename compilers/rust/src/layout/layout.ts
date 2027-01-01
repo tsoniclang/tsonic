@@ -348,6 +348,11 @@ export class Layout {
         return (
             name === intoMethod.method ||
             name === tryIntoMethod.method ||
+            (this.families.applied(type) &&
+                (name === releaseMethod(false, false).method ||
+                    name === releaseMethod(true, false).method ||
+                    name === releaseMethod(false, true).method ||
+                    name === releaseMethod(true, true).method)) ||
             (this.ends(type) &&
                 name === releaseMethod(this.releasing.throws(type), this.releaseExecutor(type) !== null).method)
         );

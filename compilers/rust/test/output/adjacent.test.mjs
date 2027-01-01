@@ -112,6 +112,32 @@ export function direct(n: int32): int32 { return consume(new Item(n)); }`);
     checkClient(project, "assert_eq!(library::lasts(6), 12); assert_eq!(library::direct(6), 6);");
 });
 
+test("a steady field stays in the call and an input changed by a later argument keeps its old value", () => {
+    const { project, diagnostic } = emit(`
+class Value {
+    count: int32;
+    constructor(n: int32) { this.count = n; }
+}
+function next(n: mut<int32>): int32 { n += 1; return n; }
+function combine(a: int32, b: int32): int32 { return a * 10 + b; }
+export function steady(n: int32): int32 {
+    const item = new Value(n);
+    let i: int32 = 0;
+    return combine(item.count, next(i));
+}
+export function changed(n: int32): int32 {
+    let item = new Value(n);
+    return combine(item.count, next(item.count));
+}`);
+    assert.equal(diagnostic, null, JSON.stringify(diagnostic));
+    const code = project.files.find(file => file.path === "app/main.rs").text;
+    const steady = part(code, "steady(");
+    assert.match(steady, /combine\(item\.count, next\(&mut i\)\)/);
+    assert.doesNotMatch(steady, /let \w+ = item\.count;/);
+    assert.match(part(code, "changed("), /let (\w+) = item\.count;\s*combine\(\1, next\(&mut item\.count\)\)/);
+    runClient(project, "fn main() { assert_eq!(library::steady(4), 41); assert_eq!(library::changed(4), 45); }");
+});
+
 test("a failed first element skips later work and a successful list keeps source order", () => {
     const { project, diagnostic } = emit(`
 function take(counter: mut<int32>, fail: boolean): int32 {
@@ -129,6 +155,10 @@ export function trace(fail: boolean): int32 {
 export function straight(x: int32): int32[] { return [x, x + 1]; }`);
     assert.equal(diagnostic, null);
     const code = project.files.find(f => f.path === "app/main.rs").text;
+    assert.match(
+        part(code, "trace("),
+        /match take\(&mut count, fail\)[^]*?break '[^ ]+ \w+;[^]*?match take\(&mut count, false\)/,
+    );
     assert.doesNotMatch(part(code, "straight("), /let \w+ = x;/);
     checkClient(
         project,

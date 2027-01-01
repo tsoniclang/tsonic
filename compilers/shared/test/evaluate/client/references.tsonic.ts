@@ -1,3 +1,5 @@
+import { createList } from "../../../src/platform/list.js";
+import { Specialization } from "../../../src/instances/occurrences.js";
 import { BodyStamps } from "../../../src/core/bodies/structure.js";
 import { proofRows, proofOperation, proofBody } from "../../lowering/proof.tsonic.js";
 import { ListAction, MachineTarget, listPush, ReplaceValue } from "../../../src/core/operations/machine.js";
@@ -5,7 +7,7 @@ import { Id } from "../../../src/base/identity/id.js";
 import { IdList } from "../../../src/base/identity/list.js";
 import { Block } from "../../../src/core/storage/block.js";
 import { Ways } from "../../../src/core/bodies/ways.js";
-import { Body, BodyRows } from "../../../src/core/bodies/body.js";
+import { Body, BodyRows, type Branch as TemplateBranch } from "../../../src/core/bodies/body.js";
 import { ArrayBuild, ArrayFill, Begin, Widen } from "../../../src/core/operations/build.js";
 import { Call, elementUse } from "../../../src/core/operations/call.js";
 import { Arithmetic, below, Bound, OpenCompute, through, Test } from "../../../src/core/operations/compute.js";
@@ -218,8 +220,8 @@ export function closedTypes(name: string): uint32 {
         ways.add(false, true, 0);
     }
     let selected = new Ways();
-    const code = new Code(move(body), move(ways));
-    const instance = substitute(new SharedFields(types, shapes), code, map, selected, stamps);
+    const code = new Code(move(body), move(ways), createList<TemplateBranch>());
+    const instance = substitute(new Specialization(new SharedFields(types, shapes), map), code, null, selected, stamps);
     return digits(sample, instance.rows, instance.rows.operations.at(new Id<OperationRow>(0)).operation);
 }
 

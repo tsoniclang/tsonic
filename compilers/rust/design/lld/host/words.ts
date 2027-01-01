@@ -1,5 +1,6 @@
 /** [lld]
  * Owns: Rust host support for words.
+ * Both word products retain the low 32 bits in every build profile. Combine them with XOR and fold the upper half.
  * Excludes: Visiting executable bodies.
  */
 

@@ -28,6 +28,5 @@ export function parameterType(link: Link, source: TypeId | null): boolean {
 
 /** [lld] The name that the struct of this type gives a parameter: V in struct Row[K, V]. Null if the source is no parameter. */
 export function parameterWord(link: Link, type: TypeId, source: TypeId): string | null {
- design();
+    design();
 }
-

@@ -283,7 +283,7 @@ export function borrowPlace(
     const type = page.body.expression(use.expression).type;
     const boxed = use.mode.read() && page.program.types.kind(type).same(kindInterface) && !page.layout.sliced(type);
     const native = frame.tree.expressionAt(value);
-    if (use.mode.read()) {
+    if (use.mode.read() && frame.wholeInputs.lookup(use.expression.position, 0) === null) {
         const literal = literalRead(frame, value);
         if (literal !== null) {
             return literal;

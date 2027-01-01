@@ -705,8 +705,12 @@ export function loanBacking(reading: Reading, frame: mut<Frame>, use: Use, value
     const type = reading.body.expression(use.expression).type;
     const target = reading.body.binding(owner).type;
     const place = typedInput(frame, type, target, true, value);
-    // Without a saved use the reader takes the value where it stands.
-    if (use.save === null && !frame.link.layout.releasing.requiresPlan(target)) {
+    // An addressless value still needs its backing when the reader takes a pointer.
+    if (
+        use.save === null &&
+        !frame.link.layout.releasing.requiresPlan(target) &&
+        (!owned(frame.link, place) || loanForm(reading.program, target, use.mode.mutable()).whole)
+    ) {
         frame.bind(owner, place);
         return place;
     }

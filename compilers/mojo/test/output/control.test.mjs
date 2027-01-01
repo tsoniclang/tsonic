@@ -423,25 +423,27 @@ export function main(): void {
     const client = generated(app);
     const definitions = generated(app, home);
     const types = generated(app, "tsonic_types");
-    // Index_2 owns Index2 here. The two closed imports must keep distinct local bindings.
+    // The local union and the imported Index are distinct. Only the extent differs between the two arms.
     assert.match(client, /^struct Index2\(/m);
-    const imports = client.match(/^from tsonic_program\.tsonic\.common\.index import (.*)$/m)?.[1];
-    assert.ok(imports);
-    const locals = new Set();
-    for (const name of ["Index2", "Index4"]) {
-        assert.equal(definitions.split("struct " + name + "(").length, 2);
-        assert.ok(types.includes(".payload.isa[" + name + "]()"));
-        const found = imports
+    function indexName(text, declarations) {
+        assert.equal((declarations.match(/^struct Index\[/gm) ?? []).length, 1);
+        assert.doesNotMatch(declarations, /^struct Index(?:2|4)\(/m);
+        const imports = text.match(/^from tsonic_program\.tsonic\.common\.index import (.*)$/m)?.[1];
+        assert.ok(imports);
+        const names = imports
             .split(", ")
             .map(item => item.split(" as "))
-            .find(([remote]) => remote === name);
-        assert.ok(found);
-        const local = found[1] ?? name;
-        assert.notEqual(local, "Index2");
-        assert.ok(client.includes(".payload.isa[" + local + "]()"));
-        locals.add(local);
+            .filter(([remote]) => remote === "Index");
+        assert.equal(names.length, 1);
+        return names[0][1] ?? names[0][0];
     }
-    assert.equal(locals.size, 2);
+    const local = indexName(client, definitions);
+    assert.notEqual(local, "Index2");
+    const common = indexName(types, definitions);
+    for (const extent of [2, 4]) {
+        assert.ok(types.includes(".payload.isa[" + common + "[" + extent + "]]()"));
+        assert.ok(client.includes(".payload.isa[" + local + "[" + extent + "]]()"));
+    }
     assert.doesNotMatch(client + types + definitions, /\.words/);
     const result = limited(await buildInstalled(app, ["-O3"]), []);
     assert.equal(result.code, 0, result.errors);
@@ -449,23 +451,13 @@ export function main(): void {
     const library = await emitInstalled("index-library", input, ["read", "flag"]);
     const libraryClient = generated(library);
     const declared = generated(library, home);
-    const alternatives = libraryClient.match(/struct Both\(.*\):\s+var payload: Variant\[([^\]]+)\]/);
+    const alternatives = libraryClient.match(/struct Both\(.*\):\s+var payload: Variant\[(.+)\]$/m);
     assert.ok(alternatives);
     const arms = alternatives[1].split(", ");
     assert.equal(arms.length, 4);
-    const wanted = new Set(["UInt32", "NoneType"]);
-    for (const extent of ["Index2", "Index4"]) {
-        assert.match(declared, new RegExp("struct " + extent + "\\(.*\\):\\s+var at: UInt32"));
-        const imported = libraryClient.match(/^from tsonic_program\.tsonic\.common\.index import (.*)$/m);
-        assert.ok(imported);
-        const found = imported[1]
-            .split(", ")
-            .map(item => item.split(" as "))
-            .find(([remote]) => remote === extent);
-        assert.ok(found);
-        wanted.add(found[1] ?? found[0]);
-    }
-    assert.equal(wanted.size, 4);
+    const imported = indexName(libraryClient, declared);
+    assert.match(declared, /struct Index\[.+\]\(.*\):\s+var at: UInt32/);
+    const wanted = new Set(["UInt32", "NoneType", imported + "[2]", imported + "[4]"]);
     assert.deepEqual(new Set(arms), wanted);
 });
 

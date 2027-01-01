@@ -57,7 +57,8 @@ import { ending } from "../releases/ending.js";
 import { emptiedRecord, movedOut, onward } from "../slots/moved.js";
 import { stepFrames } from "../types/frames.js";
 import { closeFrames } from "../releases/ending.js";
-import { loopParameter, valueType, objectPointer } from "../types/typing.js";
+import { loopParameter } from "../frame/arguments.js";
+import { valueType, objectPointer } from "../types/typing.js";
 import { applied, runtimeCall3, runtimeCalls } from "./apply.js";
 import { inputType, retire, supplied } from "./subscription.js";
 

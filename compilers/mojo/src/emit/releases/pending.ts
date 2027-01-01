@@ -33,7 +33,8 @@ import {
     typeValue,
 } from "../frame/expression.js";
 import type { Link } from "../frame/link.js";
-import { loopParameter, valueType } from "../types/typing.js";
+import { loopParameter } from "../frame/arguments.js";
+import { valueType } from "../types/typing.js";
 import { takeName } from "../values/fields.js";
 import { hooked, stepRelease } from "./ending.js";
 import { add, call } from "./stepped.js";

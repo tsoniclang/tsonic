@@ -115,7 +115,7 @@ export function literalRead(frame: mut<Frame>, value: ExpressionId): ExpressionI
     design();
 }
 
-/** [lld] Form an immediate or granted address. Only a read of an owned unsliced interface goes through the box. Return a static str for an ordinary literal read and keep an actual reference for an addressable owner. */
+/** [lld] Form an immediate or granted address. Only a read of an owned unsliced interface goes through the box. Return a static str for an ordinary literal read. A selected whole string input borrows the String itself. */
 export function borrowPlace(
     frame: mut<Frame>,
     page: Source,

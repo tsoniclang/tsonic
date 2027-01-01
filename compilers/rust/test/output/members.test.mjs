@@ -977,3 +977,46 @@ test("a projected optional read retains the temporary through the selected arm",
     assert.equal(diagnostic, null);
     runClient(project, "fn main() { assert!(library::run(true)); assert!(!library::run(false)); }");
 });
+
+test("a type-selected numeric function leaves both callers generic and copies only concrete scalar reads", () => {
+    const { project, diagnostic } = emit(`
+        import { base } from "lang:comptime";
+        type Key = base<int32 | uint32>;
+        function order(a: int32, b: int32): boolean { return a < b; }
+        function order(a: uint32, b: uint32): boolean { return a > b; }
+        function compare<K extends Key>(a: K, b: K): boolean { return order(base(a), base(b)); }
+        function testPair<K extends Key>(a: K, b: K): boolean { return compare(a, b); }
+        function via<K extends Key>(a: K, b: K): boolean { return testPair(a, b); }
+        export function run(): boolean {
+            return via<int32>(1, 2) && via<uint32>(2, 1) && !compare<int32>(2, 1);
+        }`);
+    assert.equal(diagnostic, null, JSON.stringify(diagnostic));
+    const text = project.files.map(file => file.text).join("\n");
+    assert.equal(text.match(/fn test_pair\w*[<(]/g)?.length, 1);
+    assert.equal(text.match(/fn via\w*[<(]/g)?.length, 1);
+    assert.match(text, /trait CompareOperation\b/);
+    assert.match(text, /impl CompareOperation for i32\b/);
+    assert.match(text, /impl CompareOperation for u32\b/);
+    runClient(project, "fn main(){assert!(library::run());}");
+});
+
+test("a caller retains the type selecting its method's callback", () => {
+    const { project, diagnostic } = emit(`
+        function apply(f: () => int32): int32 { return f(); }
+        class Source<T> {
+            n: int32;
+            constructor(n: int32) { this.n = n; }
+            read(): int32 { return this.inner(); }
+            private inner(): int32 {
+                const number = this.n;
+                return apply(() => number);
+            }
+        }
+        export function run(): int32 {
+            return new Source<int32>(16).read() + new Source<boolean>(26).read();
+        }`);
+    assert.equal(diagnostic, null, JSON.stringify(diagnostic));
+    const text = project.files.map(file => file.text).join("\n");
+    assert.equal(text.match(/struct Source(?:_\d+)?</g)?.length, 1);
+    runClient(project, "fn main(){assert_eq!(library::run(),42);}");
+});

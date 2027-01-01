@@ -74,6 +74,7 @@ Each folder holds at most 20 units directly, preferably 15. A source, native imp
           interface.ts            The trait of an interface and its impl for each class.
           packing.ts              Physical field declarations and packed alignment.
           promise.ts              Implementations of Send and Sync that a class promises.
+          release.ts              Arguments, bounds and operation witnesses of explicit ends.
           struct.ts               The struct of a class or a record with its release.
           typing.ts               The type of Rust for a value, a loan, an input and a function value.
           variant.ts              The enum of a union, its loan, and the ways between two unions.
@@ -1004,7 +1005,7 @@ concrete method. Use that method with its actual receiver mode, inputs,
 result, failure convention and executor. Use one trait for a compatible
 set of members and one implementation for each selected witness. Generic
 callers substitute the full subject and trait arguments of each required bound, including applications such as `Union<T>`. Bind fresh loan names locally in each predicate.
-Omit only fixed or duplicate predicates. Call through the receiver bound.
+Omit only fixed or duplicate predicates. Call through the receiver bound. When shared identifies a free function selected by one type argument, use the same static bound for its open callers. The first read is the receiver. Each selected implementation forwards all reads to the concrete function with its own input convention.
 No dynamic interface value, heap allocation or new cleanup route is
 involved. Keep the original direct call when the receiver is fixed.
 Refine the group if the selected methods require different conventions,
@@ -1033,12 +1034,11 @@ element would have native destruction as a separate local.
 
 Classify Rust storage before refining definitions. Use the native key for no physical release or ordinary Rust drop on every path. Preserve observable order, failure, executor inputs and recursive queues. The class retains one declaration and one public spelling across these uses. Distinguish the end trait, executor convention and retained hook receiver when selecting a release implementation. Measure variation within each such group. A native Drop applies to the declaration as a whole.
 
-Use a type parameter when a bound expresses the operation. Ordinary native drop needs no release bound. An owner parameter carried only by a marker needs no bound on its own. A method that owns a value of that parameter or forwards it to another operation can still require the bound. An explicit end of ordered storage requires its element operation even if a single element drops natively. A release calling a hook uses the hook's receiver application, retaining fixed arguments and binding the varying ones with the required traits. Preserve that application through owning fields of enclosing types.
+Use a type parameter when a bound expresses the operation. Ordinary native drop needs no release bound. An owner parameter carried only by a marker needs no bound on its own. A method that owns a value of that parameter or forwards it to another operation can still require the bound. An explicit end of ordered storage requires its element operation even if a single element drops natively. A release calling a hook uses the hook's receiver application, retaining fixed arguments and binding the varying ones with the required traits. Preserve that application through owning fields of enclosing types. The runtime defines Release<W = ()> and TryRelease<W = ()>. Every runtime container or helper that only delegates cleanup forwards the same W of its element in Release and TryRelease. Write W explicitly on every generic delegation. When a joined operation needs a foreign subject without that implementation, supply one local zero-size marker as the trait argument for the exact foreign leaf. Its enclosing containers retain their normal order and failure handling. Keep the operation generic in the witness across the group. Forward that obligation through calls and explicit ends. A generated end binds its independent witnesses in the trait argument. Use inference only with one applicable implementation. Use an explicit witness for an ambiguous operation. Preserve the selected end and its failure before completing a fallible adapter. Keep witnesses off stored types. Native Drop cannot bind an operation witness. Keep such an end explicit or diagnose the conflict.
 
 Distinguish explicit fallible or executor-dependent calls when their conventions differ. Keep concrete queued recursive payloads separate. Rank the more general representative first within each compatible group. Rank never joins groups.
 
-Use the selected record pattern for an open structural value. Its
-parameter identities, declaration and field roles come from shared,
+Use the selected record pattern for an open structural value. Its parameter identities, declaration and field roles come from shared,
 including when two arguments have the same closed type. Substitute the
 element of a storage block through that same pattern. Use the ordinary
 Rust block representation, record fields and module naming rules.

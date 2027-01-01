@@ -596,6 +596,10 @@ export function run(task: owned<Task<int32>>): int32 {
     assert.match(rows, /struct Row<T, U>/);
     assert.match(rows, /impl<U: tsonic_runtime::TryRelease> TryRelease for Row<i32, U>/);
     assert.match(rows, /impl<U: tsonic_runtime::TryRelease> Release for Rows<i32, U>/);
+    runMapEnd(project, "assert_eq!(library::run(pending(&ends, 1, false))?, 42);");
+});
+
+function runMapEnd(project, success) {
     runClient(
         project,
         pending +
@@ -603,14 +607,14 @@ export function run(task: owned<Task<int32>>): int32 {
 fn main() {
     library::case_driver::finish(async {
         let ends = Rc::new(RefCell::new(Vec::new()));
-        assert_eq!(library::run(pending(&ends, 1, false))?, 42);
+        ${success}
         assert!(library::run(pending(&ends, 2, true)).is_err());
         assert_eq!(*ends.borrow(), [1, 2]);
         Ok(())
     }).unwrap();
 }`,
     );
-});
+}
 
 test("a joined map end consumes a plain class and invokes the infallible hook of a second class", () => {
     const { project, diagnostic } = emit(`
@@ -1013,5 +1017,33 @@ export function main(): void {
         const sources = { "main.ts": code, "console.ts": "export declare function print(text:string):void;" };
         const order = movedFirst ? "1\n2\n" : "2\n1\n";
         assert.deepEqual(runProgram(sources, []), { code: 0, output: order + order + "caught\n", errors: "" });
+    });
+}
+
+for (const forward of [false, true]) {
+    test("a foreign option shares a failing end " + (forward ? "through an open caller" : "directly"), () => {
+        const { project, diagnostic } = emit(`
+import { Map } from "common:collections";
+import type { Instant as Endpoint } from "std::time";
+${forward ? "function store<T>(map:mut<Map<int32,T>>, value:owned<T>):void { map.set(1,move(value)); }" : ""}
+export function run(task: owned<Task<int32>>): void {
+    let plain = new Map<int32, Endpoint | null>();
+    let failing = new Map<int32, Task<int32>>();
+    ${forward ? "store<Endpoint | null>(plain,null); store<Task<int32>>(failing,move(task));" : "plain.set(1,null); failing.set(1,move(task));"}
+    plain.clear();
+    failing.clear();
+}`);
+        assert.equal(diagnostic, null, JSON.stringify(diagnostic));
+        const text = project.files.map(file => file.text).join("\n");
+        assert.equal(
+            text.match(/impl (?:\w+::)*TryRelease<EndWitness> for (?:\w+::)*(?:Endpoint|Instant)\b/g)?.length,
+            1,
+        );
+        assert.doesNotMatch(text, /TryRelease<EndWitness> for Option</);
+        assert.equal(text.match(/struct Map\w*<T, U>/g)?.length, 1);
+        if (forward) {
+            assert.match(text, /fn store<T, End\d+>/);
+        }
+        runMapEnd(project, "library::run(pending(&ends, 1, false))?;");
     });
 }

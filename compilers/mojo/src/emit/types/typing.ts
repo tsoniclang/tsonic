@@ -4,7 +4,6 @@ import type { InstanceKey, ClosureKey } from "@core/storage/key";
 import { Host, type Target, type Invocation } from "@program/targets/control/bodies";
 import type { UnionSupply } from "@program/targets/publication/select";
 import { rowCount, rowAt } from "@platform/list";
-import { ClassType } from "@types/rows/type-rows";
 import { carrierType } from "./carrier.js";
 import { Id } from "@base/identity/id";
 import { IdList } from "@base/identity/list";
@@ -42,7 +41,7 @@ import {
     runtimeTask,
     runtimeWhich,
 } from "../../runtime/catalog.js";
-import { Binding, temporary } from "../../tree/binding.js";
+import { Binding } from "../../tree/binding.js";
 import {
     Intrinsic,
     intrinsicArray,
@@ -60,7 +59,6 @@ import {
     intrinsicSelf,
 } from "../../tree/intrinsic.js";
 import {
-    Parameter,
     type Convention,
     conventionChange,
     conventionOwn,
@@ -77,7 +75,6 @@ import {
     Associated,
     Type,
 } from "../../tree/type.js";
-import { type ExpressionId, invoke0, reference, typeValue } from "../frame/expression.js";
 import type { Link } from "../frame/link.js";
 
 // The forms of a type of the program: what `Link` knows them by.
@@ -974,14 +971,6 @@ export function inputForm(link: mut<Link>, type: TypeId, content: PassingMode): 
     return new SignatureInput(convention, openInput(link, stored));
 }
 
-export function loopInput(link: mut<Link>): SignatureInput {
-    const executor = link.layout.selected.facts.driver.executor;
-    if (executor === null) {
-        throw new Error("A selected executor loan needs its closed type");
-    }
-    return new SignatureInput(conventionRead, valueType(link, executor));
-}
-
 // Null for a function that gives nothing.
 export function resultType(link: mut<Link>, type: TypeId, owned: boolean, change: boolean): Id<Type> | null {
     if (link.program.types.kind(type).same(kindVoid)) {
@@ -994,48 +983,6 @@ export function resultType(link: mut<Link>, type: TypeId, owned: boolean, change
 export function whichType(link: mut<Link>, number: uint32): Id<Type> {
     const count = link.plain(new CountName(number));
     return runtime1(link, runtimeWhich, count);
-}
-
-// The loop of the thread as an input.
-export function loopParameter(link: mut<Link>, inputs: mut<IdList<Parameter>>): ExpressionId {
-    const binding = link.tree.bindings.add(temporary("executor", 2));
-    const form = loopInput(link);
-    inputs.append(link.tree.parameters.add(new Parameter(form.convention, binding, form.type)));
-    return reference(link.tree, binding);
-}
-
-// The frame protocols keep the same arity for an empty input and an executor loan.
-export function frameInput(link: mut<Link>, loan: boolean): SignatureInput {
-    if (loan) {
-        return loopInput(link);
-    }
-    return new SignatureInput(conventionRead, link.plain(intrinsicNoneType));
-}
-
-export function frameArgument(link: mut<Link>, loop: ExpressionId | null, loan: boolean): ExpressionId {
-    if (!loan) {
-        const type = link.plain(intrinsicNoneType);
-        const empty = typeValue(link.tree, type);
-        return invoke0(link.tree, empty);
-    }
-    if (loop === null) {
-        throw new Error("A demanding frame needs its selected executor");
-    }
-    return loop;
-}
-
-export function closeLoan(link: Link, body: uint32): boolean {
-    const result = link.layout.result(link.program, body);
-    const inside = link.program.types.argument(result, 0);
-    return link.layout.looped(body) || link.layout.releaseLooped(inside);
-}
-
-export function frameParameter(link: mut<Link>, inputs: mut<IdList<Parameter>>, loan: boolean): ExpressionId {
-    // A protocol's keyword is part of its signature even for the empty argument.
-    const binding = link.tree.bindings.add(new Binding("loop"));
-    const form = frameInput(link, loan);
-    inputs.append(link.tree.parameters.add(new Parameter(form.convention, binding, form.type)));
-    return reference(link.tree, binding);
 }
 
 // The type of the frame of a body as everything outside of it writes it: load_frame, or load_frame[ImmUnsafeAnyOrigin].

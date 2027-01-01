@@ -60,7 +60,12 @@ export class Contracts {
         design();
     }
 
+    /** [lld] A requirement is keyed by the routine representative and the full parameter position. A method's own positions follow its receiver parameters, including positions omitted from the native signature. */
     required(routine: InstanceId, position: uint32, trait: uint32): boolean {
+        design();
+    }
+    /** [lld] Ask once for every trait at this full position. A bounded input that does not escape is the witness itself. */
+    bounded(routine: InstanceId, position: uint32): boolean {
         design();
     }
     implementsTrait(type: TypeId, trait: uint32): boolean {

@@ -5,6 +5,7 @@ import type { OutputModules } from "../../selection/modules.js";
  * Static declarations and witnesses use the planned compact input convention and the joined failure of the selected member.
  * Emit the selected static trait once, with its parameters. Each implementation forwards to the actual selected routine and preserves access, result origins, failure and executor. A static trait has no interface cleanup member.
  * Owns: The trait of an interface and its impl for each class.
+ * A chosen free function has one static trait with a read receiver and remaining reads of Self. Keep the actual result, executor and failure shape. Forward reads by value for scalar inputs.
  * Excludes: Reading verification instructions or deciding program behavior.
  */
 

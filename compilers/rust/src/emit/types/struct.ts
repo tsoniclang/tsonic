@@ -1,12 +1,6 @@
 import type { Families } from "../../layout/definitions.js";
-import {
-    readParameters,
-    structParameters,
-    fieldStorage,
-    releaseArguments,
-    releaseParameters,
-    releasePredicates,
-} from "./generic.js";
+import { readParameters, structParameters, fieldStorage } from "./generic.js";
+import { applyEnd } from "./release.js";
 import { definitionHome, type OutputModules } from "../../selection/modules.js";
 import { rowCount } from "@platform/list";
 import { environment } from "./environment.js";
@@ -19,7 +13,7 @@ import { fieldParameter, getterName } from "../../selection/names.js";
 import { internal } from "../../selection/diagnostic.js";
 import { IdList } from "@base/identity/list";
 import { type ClassLayout, Cleanup as CleanupRow } from "@core/storage/layout";
-import type { TypeId } from "@types/rows/type-rows";
+import type { TypeId, TypeRow } from "@types/rows/type-rows";
 import type { Layout } from "../../layout/layout.js";
 import {
     Cleanup,
@@ -32,7 +26,7 @@ import {
     TypeEnd,
     StructForm,
 } from "../../tree/item.js";
-import { Address, type Expression, Invoke, Receiver } from "../../tree/expression.js";
+import { Address, CurrentOwner, type Expression, Invoke, Receiver } from "../../tree/expression.js";
 import { Attempt, Destroy, Evaluate, type Statement } from "../../tree/statement.js";
 import { type borrow, is, move, type mut, type uint32 } from "@platform/core";
 import type { Program } from "@program/rows/program";
@@ -78,6 +72,23 @@ export function emitArrows(tree: mut<Tree>, program: Program, forms: Layout, str
     return null;
 }
 
+function foreignEnds(tree: mut<Tree>, forms: Forms): boolean {
+    const foreign: borrow<PairIndex> = forms.layout.families.bounds.foreign;
+    for (let i: uint32 = 0; i < foreign.count(); i += 1) {
+        const subject = valueType(tree, forms, new Id<TypeRow>(foreign.leftAt(i)));
+        if (subject === null) {
+            return false;
+        }
+        const cleanup = supplyEnd(tree, foreign.rightAt(i) === 2, false);
+        let end = new TypeEnd(forms.layout.structs.endMarker, 0, null, cleanup);
+        end.witness = forms.layout.structs.endMarker;
+        end.introduce = i === 0;
+        end.foreign = subject;
+        tree.items.add(end);
+    }
+    return true;
+}
+
 function declarations(
     tree: mut<Tree>,
     program: Program,
@@ -89,6 +100,9 @@ function declarations(
     const suppliers = new Suppliers(typesOf, structs);
     if (!staticTraits(tree, typesOf)) {
         return internal("static interface requirement", null);
+    }
+    if (!foreignEnds(tree, typesOf)) {
+        return internal("foreign end subject", null);
     }
     for (let i: uint32 = 0; i < structs.types.count(); i += 1) {
         const type = structs.types.at(i);
@@ -175,7 +189,7 @@ function declarations(
         if (stepOnly && (forms.stepGroup(type) === null || forms.descendingField(type) !== null)) {
             continue;
         }
-        const end = structureEnd(tree, typesOf, type, row, stepOnly);
+        const end = structureEnd(tree, typesOf, type, row);
         if (is<Refusal>(end)) {
             return end;
         }
@@ -183,6 +197,12 @@ function declarations(
             place(tree, modules, typesOf, owner, end);
         }
     }
+    return environments(tree, typesOf);
+}
+
+function environments(tree: mut<Tree>, typesOf: Forms): Refusal | null {
+    const program: borrow<Program> = typesOf.program;
+    const forms: borrow<Layout> = typesOf.layout;
     for (let i: uint32 = 0; i < program.closures(); i += 1) {
         const id = new Id<ClosureKey>(i);
         if (
@@ -196,13 +216,8 @@ function declarations(
     return null;
 }
 
-function structureEnd(
-    tree: mut<Tree>,
-    forms: Forms,
-    type: TypeId,
-    row: Struct,
-    stepOnly: boolean,
-): TypeEnd | Refusal | null {
+function structureEnd(tree: mut<Tree>, forms: Forms, type: TypeId, row: Struct): TypeEnd | Refusal | null {
+    const stepOnly = !forms.layout.families.releaseOwner(type).same(type);
     const method = releaseMethod(tree, forms.program, forms.layout, type);
     if (method === null || is<Refusal>(method)) {
         return method;
@@ -217,11 +232,7 @@ function structureEnd(
             }
             end.releaseArguments = application.actuals;
         } else {
-            end.releaseArguments = releaseArguments(tree, forms, type);
-            end.releaseParameters = releaseParameters(tree, forms, type);
-            if (end.releaseParameters !== null) {
-                end.predicates = releasePredicates(tree, forms, type);
-            }
+            applyEnd(tree, forms, type, end);
         }
     }
     return end;
@@ -254,16 +265,34 @@ class Suppliers {
         this.open = move(found);
     }
 
+    private required(families: Families, type: TypeId, partner: TypeId, fails: boolean): boolean {
+        const owner = families.groups.layout(type);
+        const operation: uint32 = fails ? 2 : 1;
+        if (this.open.lookup(owner.position, operation) !== null) {
+            return false;
+        }
+        const direct = families.bounds.suppliesEnd(type, owner, fails);
+        if (type.same(partner)) {
+            return direct;
+        }
+        const other = families.groups.layout(partner);
+        return (
+            this.open.lookup(other.position, operation) === null &&
+            (direct || families.bounds.suppliesEnd(partner, other, fails))
+        );
+    }
+
     supplyEnds(tree: mut<Tree>, modules: mut<OutputModules>, forms: Forms, type: TypeId, row: Struct | null): boolean {
         const families: borrow<Families> = forms.layout.families;
         const owner = families.groups.layout(type);
-        const plain = families.bounds.plainLayout(owner);
+        const partner = row === null ? forms.layout.partner(type) : type;
+        const other = families.groups.layout(partner);
+        const plain = families.bounds.plainLayout(owner) && families.bounds.plainLayout(other);
         if (plain && !owner.same(type)) {
             return true;
         }
-        const ordinary =
-            families.bounds.suppliesEnd(type, owner, false) && this.open.lookup(owner.position, 1) === null;
-        const checked = families.bounds.suppliesEnd(type, owner, true) && this.open.lookup(owner.position, 2) === null;
+        const ordinary = this.required(families, type, partner, false);
+        const checked = this.required(families, type, partner, true);
         if (!ordinary && !checked) {
             return true;
         }
@@ -275,7 +304,7 @@ class Suppliers {
         if (!plain && parameters !== null && application === null) {
             return false;
         }
-        const explicit = families.ends.consumingEnd(type);
+        const explicit = families.ends.consumingEnd(type) || families.ends.consumingEnd(partner);
         for (let action: uint32 = 0; action < 2; action += 1) {
             const fails = action !== 0;
             if (fails ? !checked : !ordinary) {
@@ -430,6 +459,7 @@ function releaseMethod(
         let invoke = new Invoke(layout.routines.at(hook), run, adapt ? false : null);
         if (!native && layout.consumes(type, invoke.item.name)) {
             invoke.receiverSyntax = false;
+            invoke.ownerActuals = new CurrentOwner();
         }
         const call = tree.expressions.add(move(invoke));
         body.append(

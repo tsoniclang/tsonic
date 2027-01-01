@@ -44,6 +44,8 @@ export class PredicateLiterals {
  * to record with the surviving operation. At width two record the second operation with link(id, 1). Give
  * the read its storage type and temporary, preserving the original output, scope and passing rights for Widen.
  * Call sealStructure after writing the destination rows, before the body can be observed.
+ * Retain the open type of every surviving declared row. Use the same retention marks as storage and
+ * Occurrences. Advance each ordered choice to the number of operations written before its destination.
  * Pass the group literals for retained choices and null for an ordinary compaction.
  * A chosen predicate without its required literal is a formation error.
  */
@@ -63,8 +65,8 @@ export function withoutIdleNames(body: owned<Body>, stamps: mut<BodyStamps>): Bo
 }
 
 /** [lld] Move an unchanged body or reissue all references together under the next project stamp.
- * Keep the open types across compaction when operations, syntax, slots and steps keep their positions.
- * An explicit copy can leave an unused call input without changing those positions. */
+ * Project open correspondence once in tidy. Preserve the declared prefixes of slots and steps,
+ * pair calls with retained expressions, and move branch destinations with operation boundaries. */
 export function withoutIdleRows(body: owned<Body>, kept: Kept, stamps: mut<BodyStamps>): Body {
     design();
 }

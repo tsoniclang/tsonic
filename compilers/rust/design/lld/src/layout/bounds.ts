@@ -25,23 +25,35 @@
  * Resolve the positions and receiver aliases of the selected routine through shared Subject. Take a closed argument from that same subject.
  * For each varying slot supply the direct and forwarded operations for all applications, including
  * the representative. Option delegates to its present argument. Request the implementation there.
+ * When a read record escapes directly or under absence, a scalar copy cannot be substituted by an
+ * address. Fix that operand in the producing method. Leave other record fields and the struct open.
+ * Choose each demanded end once, including an ordered native element or a mixed end at the
+ * representative. Carry the actual operation through calls and use the same table for bounds and implementations.
+ * A native end already provides Release. Native Drop writes it alongside Drop.
+ * Ask for an adapter only when the selected operation is stronger.
+ * Use one Dependence for refinement and bounds. A shared chosen function requested by an open caller uses a static predicate on its actual argument. Intern implementations by declaration and native convention. Forward the subject through the same clause queue as an interface bound.
+ * Delegate through each runtime Option, Vec or array to the innermost element.
+ * An adapter for an entirely native family covers the layout including Drop implementations.
+ * If shared separates two bodies at a callback supplier, the Rust call must name a
+ * method available on that receiver. Compare the applications at this split and mark
+ * their differing parameters before closing dependencies through the caller graph.
+ * Record each exact foreign leaf and operation once. Callers of a delegating container need the witness of its leaf.
+ * Propagate each independent operation witness through the selected group and hooks until no bound changes.
+ * Consult every selected application of a demanded slot. If an actual is foreign or its layout carries a witness,
+ * bind the corresponding operation on the routine group even when its representative is an ordinary local owner.
  */
 import { design } from "../../design.js";
 import type { InstanceId, RequirementKey } from "@core/storage/key";
 import type { Selection } from "@program/targets/publication/select";
-import type { ImplicitlyCopyable, mut, uint32 } from "@platform/core";
+import type { ImplicitlyCopyable, mut, uint32, borrow } from "@platform/core";
 import type { List } from "@platform/list";
 import type { Program } from "@program/rows/program";
 import type { EndPlan } from "./ends.js";
 import type { Dependence } from "@program/targets/parameters/dependence";
-import type { TypeId } from "@types/rows/type-rows";
+import type { IdList } from "@base/identity/list";
+import type { TypeId, TypeRow } from "@types/rows/type-rows";
 import type { Definitions, Representatives } from "@program/targets/definitions";
 import type { PairIndex } from "@base/identity/pair-index";
-
-/** [lld] Mark a parameter where a chosen primitive operation or literal needs the exact representation of that argument. Forward marks through the declared substitutions, preserving unaffected parameters. */
-export function nativeNeeds(program: Program, selected: Selection, source: Definitions): Dependence {
-    design();
-}
 
 /** [lld] Refine one access convention only by the marked positions and selected actuals. */
 export function nativeConvention(
@@ -80,23 +92,79 @@ export class Witness implements ImplicitlyCopyable {
     }
 }
 
+/** [lld] Mark only the exact arguments needed by selected native operations. Forward marks through declared substitutions. */
+export class NativeRequirements {
+    readonly types: borrow<IdList<TypeRow>, types>;
+    readonly source: borrow<Definitions, source>;
+    readonly needs: Dependence;
+    constructor(program: Program, selected: Selection, source: Definitions, types: IdList<TypeRow>) {
+        design();
+    }
+}
+
+export class SelectedFunction implements ImplicitlyCopyable {
+    readonly group: uint32;
+    readonly target: InstanceId;
+    readonly receiver: TypeId;
+    constructor(group: uint32, target: InstanceId, receiver: TypeId) {
+        design();
+    }
+}
+
 export class Bound implements ImplicitlyCopyable {
     readonly routine: InstanceId;
     readonly subject: Term;
-    readonly witness: uint32;
+    readonly witness: uint32 | SelectedFunction;
     readonly first: uint32;
-    constructor(routine: InstanceId, subject: Term, witness: uint32, first: uint32) {
+    constructor(routine: InstanceId, subject: Term, witness: uint32 | SelectedFunction, first: uint32) {
+        design();
+    }
+}
+
+/** [lld] Differences between a selected representative and its family, by parameter and by stored position. */
+export class Variation {
+    varying: PairIndex;
+    cloning: PairIndex;
+    explicit: PairIndex;
+    places: PairIndex;
+    constructor() {
+        design();
+    }
+    /** [lld] Mark an owned field or binding if only some applications require an explicit end. */
+    place(this: mut<Variation>, ends: EndPlan, group: uint32, slot: uint32, a: TypeId, b: TypeId): void {
+        design();
+    }
+    /** [lld] Compare the substitutions at this position, including clone and consuming end needs. */
+    compare(this: mut<Variation>, ends: EndPlan, group: uint32, slot: uint32, a: TypeId, b: TypeId): void {
+        design();
+    }
+    /** [lld] Require an explicit end for mixed applications and elements consumed in ordered storage. */
+    ordered(program: Program, ends: EndPlan, id: InstanceId, position: uint32): boolean {
         design();
     }
 }
 
 export class Bounds {
     readonly witnesses: List<Witness>;
+    readonly foreign: PairIndex;
+    readonly links: PairIndex;
+    readonly chosen: List<SelectedFunction>;
     readonly arguments: List<Term>;
     readonly clauses: List<Bound>;
-    constructor(program: Program, ends: EndPlan, source: Definitions, groups: Representatives, positions: PairIndex) {
+    constructor(
+        program: Program,
+        ends: EndPlan,
+        rules: NativeRequirements,
+        groups: Representatives,
+        positions: Variation,
+    ) {
         design();
     }
+    /** [lld] The selected operation on an open parameter, if any. */
+    choice(target: InstanceId): SelectedFunction | null {
+        design();
+    }
+
     /** [lld] Does this application supply an additional ordinary or fallible end to a retained operation? */
     suppliesEnd(type: TypeId, owner: TypeId, fails: boolean): boolean {
         design();
@@ -107,16 +175,17 @@ export class Bounds {
         design();
     }
 
-    /** [lld] Group static traits required of the same substituted subject on the same routine. */
-    /** [lld] The retained witness type for a particular end imposed by a call through this parameter. */
-    forwardedEnd(id: InstanceId, position: uint32, operation: uint32): TypeId | null {
+    /** [lld] Whether one of the applications of this operation needs a local witness. */
+    witnessed(id: InstanceId, position: uint32, operation: uint32): boolean {
         design();
     }
 
-    /** [lld] Demand in this representative after substituting all reachable calls. */
-    requiresEnd(id: InstanceId, position: uint32): boolean {
+    /** [lld] The selected type requiring this operation, directly or through a called definition. */
+    requiredEnd(id: InstanceId, position: uint32, operation: uint32): TypeId | null {
         design();
     }
+
+    /** [lld] Group static traits required of the same substituted subject on the same routine. */
     sameSubject(left: uint32, right: uint32): boolean {
         design();
     }

@@ -25,6 +25,7 @@ export function endTail(out: mut<Writer>, executor: boolean): void {
 export const smallRelease: uint32 = 8;
 
 export class ReleaseForm implements ImplicitlyCopyable {
+    witness: string;
     binders: string;
     readonly fails: boolean;
     readonly executor: string | null;
@@ -34,6 +35,7 @@ export class ReleaseForm implements ImplicitlyCopyable {
         this.fails = fails;
         this.executor = executor;
         this.changes = changes;
+        this.witness = "";
         this.binders = "";
         this.small = small;
     }
@@ -56,6 +58,10 @@ export function releaseTrait(out: mut<Writer>, form: ReleaseForm): void {
     if (executor !== null) {
         out.text("<");
         out.text(executor);
+        out.text(">");
+    } else if (form.witness !== "") {
+        out.text("<");
+        out.text(form.witness);
         out.text(">");
     }
     out.text(" for ");

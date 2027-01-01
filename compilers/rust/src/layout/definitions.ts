@@ -1,7 +1,7 @@
 import { carrierWord } from "@types/rows/carrier";
 import { EndValue, EndRange, EndOffer } from "@program/targets/control/cleanup";
 import { classSubject, routineSubject } from "@program/targets/parameters/subject";
-import { Bounds, staticCall, nativeNeeds, nativeConvention } from "./bounds.js";
+import { Bounds, Variation, staticCall, NativeRequirements, nativeConvention } from "./bounds.js";
 import type { EndPlan } from "./ends.js";
 import { type FieldNames, fieldTaken } from "./class.js";
 import { concat, decimal } from "../platform/format.js";
@@ -424,48 +424,6 @@ function convention(
     return program.instances() + key * 2 + executor;
 }
 
-// Only a difference in substitution can turn a native operation at
-// the representative into an explicit end for another family member.
-function mixedEnd(ends: EndPlan, a: TypeId, b: TypeId): boolean {
-    return !a.same(b) && (ends.operation(a) !== 0 || ends.operation(b) !== 0);
-}
-
-// A family can contain a native drop and an infallible release. Its
-// parameter then needs the release operation whichever member came first.
-class Variation {
-    varying: PairIndex;
-    cloning: PairIndex;
-    explicit: PairIndex;
-    places: PairIndex;
-
-    constructor() {
-        this.varying = new PairIndex();
-        this.cloning = new PairIndex();
-        this.explicit = new PairIndex();
-        this.places = new PairIndex();
-    }
-
-    // Shared compares bindings and fields by position, separately from
-    // the arguments. Two arguments can have the same closed type.
-    place(this: mut<Variation>, ends: EndPlan, group: uint32, slot: uint32, a: TypeId, b: TypeId): void {
-        if (mixedEnd(ends, a, b)) {
-            this.places.insert(group, slot, 1);
-        }
-    }
-
-    compare(this: mut<Variation>, ends: EndPlan, group: uint32, slot: uint32, a: TypeId, b: TypeId): void {
-        if (!a.same(b)) {
-            this.varying.insert(group, slot, 1);
-            if (!ends.bitwise(a) || !ends.bitwise(b)) {
-                this.cloning.insert(group, slot, 1);
-            }
-        }
-        if (mixedEnd(ends, a, b)) {
-            this.explicit.insert(group, slot, 1);
-        }
-    }
-}
-
 // Only the selected instances of this final group determine the free
 // variables of its implementation. A concrete choice in a sibling group
 // must never become a type parameter here.
@@ -539,13 +497,13 @@ function routineRank(program: Program, ends: EndPlan, source: Definitions, id: I
 function refine(
     program: Program,
     ends: EndPlan,
-    source: Definitions,
+    rules: NativeRequirements,
     layouts: Uint32Vector,
     ranks: Uint32Vector,
 ): Representatives {
+    const source: borrow<Definitions> = rules.source;
     const initial = routineCounts(source.groups, program.instances());
     let keys = new PairIndex();
-    const needs = nativeNeeds(program, ends.selection, source);
     let native = new PairIndex();
     let combined = new PairIndex();
     let bodies = zeros(program.instances());
@@ -554,7 +512,7 @@ function refine(
         const id = new Id<InstanceKey>(i);
         if (initial.at(source.groups.routine(id).position) > 1) {
             const key = convention(program, ends.selection, source, keys, id);
-            const required = nativeConvention(program, ends.selection, needs, native, id);
+            const required = nativeConvention(program, ends.selection, rules.needs, native, id);
             const next = combined.count() + 1;
             bodies.replace(i, combined.insert(key, required, next) ?? next);
             const order = routineRank(program, ends, source, id);
@@ -567,11 +525,12 @@ function refine(
 function representationGroups(
     program: Program,
     ends: EndPlan,
-    source: Definitions,
+    rules: NativeRequirements,
     types: IdList<TypeRow>,
     exposed: uint32,
 ): Representatives {
     const selection: borrow<Selection> = ends.selection;
+    const source: borrow<Definitions> = rules.source;
     let ranks = zeros(program.types.count());
     const initial = layoutCounts(source.groups, program.types.count(), types);
     let layouts = zeros(program.types.count());
@@ -609,30 +568,7 @@ function representationGroups(
             ranks.replace(type.position, order);
         }
     }
-    return refine(program, ends, source, layouts, ranks);
-}
-
-// A single element may have an ordinary Rust destructor even when its
-// container must explicitly visit every live member in reverse order.
-function orderedElement(program: Program, ends: EndPlan, id: InstanceId, position: uint32): boolean {
-    const body = ends.selection.body(id.position, new Host());
-    for (let i: uint32 = 0; i < rowCount(body.bindings); i += 1) {
-        const binding = rowAt(body.bindings, i);
-        const open = binding.declared;
-        if (open === null || !binding.mode.owned() || ends.operation(binding.type) === 0) {
-            continue;
-        }
-        const kind = program.types.kind(open);
-        if (!kind.same(kindList) && !kind.same(kindArray)) {
-            continue;
-        }
-        const element = program.types.argument(open, 0);
-        const slot = routineSubject(program, ends.selection, id).position(program, element);
-        if (slot !== null && slot === position) {
-            return true;
-        }
-    }
-    return false;
+    return refine(program, ends, rules, layouts, ranks);
 }
 
 function releaseOwners(program: Program, ends: EndPlan, groups: Representatives, types: IdList<TypeRow>): Uint32Vector {
@@ -719,14 +655,47 @@ function needsExplicitHook(
         const actual = argument(program, source, owner, owner, j);
         if (
             positions.varying.lookup(hook.position, j) === null ||
-            positions.explicit.lookup(hook.position, j) !== null ||
             ends.operation(actual) !== 0 ||
-            (ends.ends(actual) && orderedElement(program, ends, hook, j))
+            positions.ordered(program, ends, hook, j)
         ) {
             return true;
         }
     }
     return false;
+}
+
+// A varying field that never needs an explicit end can stay parametric
+// in every implementation, even when a single application needs this trait.
+function recordPositions(
+    program: Program,
+    ends: EndPlan,
+    source: Definitions,
+    groups: Representatives,
+    types: IdList<TypeRow>,
+): PairIndex {
+    let result = new PairIndex();
+    for (let i: uint32 = 0; i < types.count(); i += 1) {
+        const type = types.at(i);
+        if (!program.types.kind(type).same(kindRecord)) {
+            continue;
+        }
+        const owner = groups.layout(type);
+        if (owner.same(type)) {
+            continue;
+        }
+        const count = arity(program, source, owner);
+        for (let j: uint32 = 0; j < count; j += 1) {
+            const first = argument(program, source, owner, owner, j);
+            const field = argument(program, source, owner, type, j);
+            if (!field.same(first)) {
+                result.insert(owner.position, j * 2, 1);
+            }
+            if (ends.operation(first) !== 0 || ends.operation(field) !== 0) {
+                result.insert(owner.position, j * 2 + 1, 1);
+            }
+        }
+    }
+    return move(result);
 }
 
 export class Families {
@@ -741,9 +710,11 @@ export class Families {
 
     private readonly receivers: Uint32Vector;
     private readonly layoutsBySlot: Variation;
+    private readonly recordSlots: PairIndex;
 
     constructor(program: Program, ends: mut<EndPlan>, source: Definitions, types: IdList<TypeRow>, exposed: uint32) {
-        let groups = representationGroups(program, ends, source, types, exposed);
+        const rules = new NativeRequirements(program, ends.selection, source, types);
+        let groups = representationGroups(program, ends, rules, types, exposed);
         let positions = variation(program, ends, source, groups);
         let counts = layoutCounts(groups, program.types.count(), types);
         while (true) {
@@ -778,28 +749,21 @@ export class Families {
                 break;
             }
             ends.propagate();
-            groups = representationGroups(program, ends, source, types, exposed);
+            groups = representationGroups(program, ends, rules, types, exposed);
             positions = variation(program, ends, source, groups);
             counts = layoutCounts(groups, program.types.count(), types);
         }
         this.source = source;
         this.layouts = move(counts);
         this.nativeFields = new NativeFields(program, source, types, ends.selection);
+        this.recordSlots = recordPositions(program, ends, source, groups, types);
         this.receivers = releaseOwners(program, ends, groups, types);
         this.layoutsBySlot = layoutVariation(program, ends, source, this.receivers, types);
         this.routines = routineCounts(groups, program.instances());
-        this.bounds = new Bounds(program, ends, source, groups, positions.varying);
+        this.bounds = new Bounds(program, ends, rules, groups, positions);
         this.routinesBySlot = move(positions);
         this.ends = ends;
         this.groups = move(groups);
-    }
-
-    orderedElement(program: Program, id: InstanceId, position: uint32): boolean {
-        const first = this.groups.routine(id);
-        return (
-            this.routinesBySlot.explicit.lookup(first.position, position) !== null ||
-            orderedElement(program, this.ends, first, position)
-        );
     }
 
     // A marker distinguishes two applications without holding a value.
@@ -872,7 +836,10 @@ export class Families {
             return true;
         }
         if (program.types.kind(owner).same(kindRecord)) {
-            if (this.ends.operation(this.argument(program, owner, owner, position)) !== 0) {
+            const layout = this.groups.layout(owner).position;
+            const varies = this.recordSlots.lookup(layout, position * 2) !== null;
+            const native = this.recordSlots.lookup(layout, position * 2 + 1) === null;
+            if ((varies && native) || this.ends.operation(this.argument(program, owner, owner, position)) !== 0) {
                 return false;
             }
         }

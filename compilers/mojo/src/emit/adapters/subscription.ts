@@ -38,7 +38,8 @@ import { movedOut } from "../slots/moved.js";
 import { ending } from "../releases/ending.js";
 import { nativeCode } from "../types/callbacks.js";
 import { valueOf } from "../types/receiver.js";
-import { inputForm, loopParameter, valueType, objectPointer } from "../types/typing.js";
+import { loopParameter } from "../frame/arguments.js";
+import { inputForm, valueType, objectPointer } from "../types/typing.js";
 import { missingValue, someValue } from "../values/arm.js";
 import { applied, runtimeCall, runtimeCalls } from "./apply.js";
 

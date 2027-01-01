@@ -1,3 +1,5 @@
+import { createList } from "../../../src/platform/list.js";
+import { Specialization } from "../../../src/instances/occurrences.js";
 import type { ExternalId } from "../../../src/core/storage/key.js";
 import type { Origin } from "../../../src/core/storage/origin.js";
 import type { Finding } from "../../../src/diagnostics/finding.js";
@@ -8,7 +10,7 @@ import { BodyStamps } from "../../../src/core/bodies/structure.js";
 import { Id } from "../../../src/base/identity/id.js";
 import { IdList } from "../../../src/base/identity/list.js";
 import type { Arena } from "../../../src/base/identity/arena.js";
-import { type Body, BodyRows } from "../../../src/core/bodies/body.js";
+import { type Body, BodyRows, type Branch as TemplateBranch } from "../../../src/core/bodies/body.js";
 import { type Bound, Test } from "../../../src/core/operations/compute.js";
 import type { Constant } from "../../../src/core/storage/constant.js";
 import { Leave } from "../../../src/core/operations/control.js";
@@ -240,7 +242,7 @@ function contained(stamps: mut<BodyStamps>, question: mut<Asked>, template: Body
     const uses = new Uses(template, kept);
     let selected = new Ways();
     kept.project(ways, selected);
-    return new Code(tidy(template, kept, uses, stamps, null), move(selected));
+    return new Code(tidy(template, kept, uses, stamps, null), move(selected), createList<TemplateBranch>());
 }
 
 function relocation(builder: Builder, projection: Projection): Relocation {
@@ -286,7 +288,13 @@ export function applied(
         throw new Error("Rejected closed operation in an evaluation fixture");
     }
     let selected = new Ways();
-    const body = substitute(new SharedFields(builder.types, records), left, map, selected, builder.stamps);
+    const body = substitute(
+        new Specialization(new SharedFields(builder.types, records), map),
+        left,
+        null,
+        selected,
+        builder.stamps,
+    );
     if (selected.count() !== body.operationCount()) {
         throw new Error("Mismatched selected ways");
     }

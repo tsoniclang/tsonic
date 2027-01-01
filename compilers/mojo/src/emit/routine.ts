@@ -49,6 +49,7 @@ import {
     storesErased,
     textInput,
 } from "./types/carried.js";
+import { loopParameter } from "./frame/arguments.js";
 import {
     boundContent,
     cellInput,
@@ -60,7 +61,6 @@ import {
     inferredView,
     interfaceLoan,
     loanRecord,
-    loopParameter,
     openInput,
     ownChanges,
     ownReads,

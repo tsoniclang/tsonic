@@ -27,7 +27,8 @@ import { applied, applied2, runtimeCall } from "../adapters/apply.js";
 import { structForm } from "../releases/ending.js";
 import { binary, type ExpressionId, integer, invoke0, member, reference } from "../frame/expression.js";
 import type { Link } from "../frame/link.js";
-import { frameTypeAt, frameParameter, valueType } from "./typing.js";
+import { frameParameter } from "../frame/arguments.js";
+import { frameTypeAt, valueType } from "./typing.js";
 
 const addressName = "at";
 

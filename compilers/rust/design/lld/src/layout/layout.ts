@@ -168,7 +168,7 @@ export class Layout {
     readonly styleNames: boolean;
     lazyConstants: Uint32Vector;
 
-    /** [lld] Does a visible consuming trait on the owned receiver precede a borrowed method of this name? Use the prelude and the selected release trait for both calls and hooks. */
+    /** [lld] Does a visible consuming trait on the owned receiver precede a borrowed method of this name? Use the prelude and selected end names for both calls and hooks. On an open owner account for the consuming traits of every application. */
     consumes(type: TypeId, name: string): boolean {
         design();
     }

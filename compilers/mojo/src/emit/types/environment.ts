@@ -13,7 +13,8 @@ import { member, method0, method1, reference, load } from "../frame/expression.j
 import type { ExpressionId } from "../frame/expression.js";
 import type { Link } from "../frame/link.js";
 import { endField, ending, Endings } from "../releases/ending.js";
-import { contentType, loopParameter, origin, pointerTo, storeType, openInput } from "./typing.js";
+import { loopParameter } from "../frame/arguments.js";
+import { contentType, origin, pointerTo, storeType, openInput } from "./typing.js";
 import { releaseName } from "../../layout/view.js";
 import { concat, decimal } from "../../platform/format.js";
 import { runtimeFailure, runtimeTakeobject } from "../../runtime/catalog.js";

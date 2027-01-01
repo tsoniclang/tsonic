@@ -32,7 +32,8 @@ import {
 import type { ExpressionId } from "../frame/expression.js";
 import type { Link } from "../frame/link.js";
 import { movedOut, still } from "../slots/moved.js";
-import { changesLoans, frameArgument, ownChanges, ownReads, readsLoans, valueType } from "../types/typing.js";
+import { frameArgument } from "../frame/arguments.js";
+import { changesLoans, ownChanges, ownReads, readsLoans, valueType } from "../types/typing.js";
 import { genericClass, openField } from "../../layout/generic.js";
 import { releaseName } from "../../layout/view.js";
 import { fieldRun, ownStruct } from "../../layout/class.js";

@@ -34,6 +34,9 @@ export function main(): void {
 `;
         const output = await emitInstalled("arc-callback", { "main.ts": source });
         const code = generated(output) + generated(output, "tsonic_types");
+        const arc = generated(output, "tsonic_program/tsonic/common/arc");
+        assert.match(arc, /Allocation\[Counts\[AtomicCount\], (?:Self\.)?T\]\(/);
+        assert.doesNotMatch(arc, /Allocation\[Counts\[AtomicCount\], Job\]\(/);
         assert.match(code, /var job: Arc\[Job\]$/m);
         assert.doesNotMatch(code, /struct (?:Arc|Job|Queue)\w*\[[^\n]*origin_r/);
         const result = limited(await buildInstalled(output, ["-O3"]), []);

@@ -16,6 +16,8 @@ import { UnionNames } from "./union.js";
 export class StructNames {
     unions: UnionNames;
     contracts: List<string>;
+    endMarker: string;
+    selectors: List<string>;
     private positions: Uint32Vector;
     private applications: Uint32Vector;
     private words: List<string>;
@@ -24,6 +26,8 @@ export class StructNames {
 
     constructor(count: uint32) {
         this.contracts = createList<string>();
+        this.endMarker = "";
+        this.selectors = createList<string>();
         this.unions = new UnionNames();
         this.positions = zeros(count);
         this.applications = zeros(count);

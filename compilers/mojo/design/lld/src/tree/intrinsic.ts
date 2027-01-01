@@ -92,4 +92,3 @@ export function intrinsicName(name: string): boolean {
 }
 
 export const intrinsicReadOrigin = new Intrinsic("ImmOrigin");
-

@@ -1,4 +1,5 @@
-import { Witness } from "../../layout/bounds.js";
+import { pointer } from "../../layout/loan.js";
+import { Witness, type SelectedFunction } from "../../layout/bounds.js";
 import { contractType, structParameters, wrapped } from "./generic.js";
 import { rowAt, rowCount } from "@platform/list";
 import { definitionHome, type OutputModules } from "../../selection/modules.js";
@@ -11,7 +12,7 @@ import type { Releasing } from "@program/targets/releasing";
 import type { CallSignature } from "@core/storage/signature";
 import { Id } from "@base/identity/id";
 import { PairIndex } from "@base/identity/pair-index";
-import { requirementName } from "../../selection/names.js";
+import { requirementName, selectorName } from "../../selection/names.js";
 import { concat } from "../../platform/format.js";
 import { IdList } from "@base/identity/list";
 import type { DeliveryKey, InstanceId } from "@core/storage/key";
@@ -22,7 +23,7 @@ import { routinePath } from "../../selection/members.js";
 import { signatureLending } from "../../layout/origins.js";
 import { SliceView, Trait, TraitCall, TraitEnd, TraitMethod } from "../../tree/item.js";
 import type { Tree } from "../../tree/tree.js";
-import type { Type } from "../../tree/type.js";
+import { Type } from "../../tree/type.js";
 import { type Forms, contentType, lentType, valueType } from "./typing.js";
 
 function method(
@@ -305,7 +306,65 @@ function staticTrait(tree: mut<Tree>, forms: Forms, first: uint32, instance: uin
     return true;
 }
 
+// All declared inputs of a type-selected function are reads of the same
+// parameter. Only the concrete implementation knows which reads are copies.
+function selectedTrait(tree: mut<Tree>, forms: Forms, choice: SelectedFunction, declaration: boolean): boolean {
+    const target = choice.target;
+    const signature = forms.program.instance(target).signature;
+    const result = contentType(tree, forms, signature.result, signature.content, false);
+    if (result === null) {
+        return false;
+    }
+    const name = rowAt(forms.layout.structs.selectors, choice.group);
+    const body = forms.layout.selection.facts.bodies.instance(target);
+    const receives = bodyExecutor(forms.layout.selection, body);
+    let inputs = new IdList<Type>();
+    for (let i: uint32 = 1; i < signature.inputs.count; i += 1) {
+        const parameter = tree.types.add(new Type("Self", null, null, null));
+        inputs.append(tree.types.add(new Type("&", parameter, null, null)));
+    }
+    if (receives) {
+        const executor = executorReference(tree, forms.layout.executorPath());
+        if (executor === null) {
+            return false;
+        }
+        inputs.append(tree.types.add(executor));
+    }
+    const plain = !forms.layout.families.groups.written(forms.layout.selection, target).signature.fails;
+    const run = tree.types.run(inputs);
+    let call: TraitCall | null = null;
+    if (!declaration) {
+        const path = routinePath(forms.layout.routines.at(target));
+        let concrete = new TraitCall(path, !plain, false, run.count);
+        const input = forms.program.input(forms.program.at(signature.inputs, 0));
+        const planned = forms.layout.inputMode(target, 0);
+        if (planned === null ? !pointer(forms.program, input.type, input.content) : !planned.read()) {
+            concrete.copyReads = signature.inputs.count;
+        }
+        call = concrete;
+    }
+    let item = new TraitMethod(call, run, result, "read", plain);
+    item.name = selectorName(name);
+    let methods = new IdList<TraitMethod>();
+    methods.append(tree.methods.add(item));
+    const receiver = declaration ? null : valueType(tree, forms, choice.receiver);
+    if (!declaration && receiver === null) {
+        return false;
+    }
+    tree.items.add(new Trait(name, receiver, tree.methods.run(methods), null));
+    return true;
+}
+
 export function staticTraits(tree: mut<Tree>, forms: Forms): boolean {
+    for (let i: uint32 = 0; i < rowCount(forms.layout.families.bounds.chosen); i += 1) {
+        const choice = rowAt(forms.layout.families.bounds.chosen, i);
+        if (choice.group === i && !selectedTrait(tree, forms, choice, true)) {
+            return false;
+        }
+        if (!selectedTrait(tree, forms, choice, false)) {
+            return false;
+        }
+    }
     for (let i: uint32 = 0; i < rowCount(forms.layout.families.bounds.witnesses); i += 1) {
         const first = forms.layout.families.bounds.group(i);
         if (i === first && !staticTrait(tree, forms, first, null)) {

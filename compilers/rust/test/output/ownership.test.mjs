@@ -248,3 +248,95 @@ export function run(): boolean {
     }
     checkClient(project, "assert!(library::run()?);");
 });
+
+for (const nullableFirst of [true, false]) {
+    test("a recursive map value shares its end with the optional view, nullable first = " + nullableFirst, () => {
+        const view = "export function view(): Value | null { return null; }";
+        const { project } = compile(`
+import { Map } from "common:collections";
+class Leaf { text: string; constructor(text: owned<string>) { this.text = move(text); } }
+class Group {
+    fields: Map<string, Value>;
+    constructor(fields: owned<Map<string, Value>>) { this.fields = move(fields); }
+}
+type Value = Leaf | Group;
+${nullableFirst ? view : ""}
+export function read(): uint32 {
+    let map = new Map<string, Value>();
+    map.set("one", new Leaf("text"));
+    let parent = new Map<string, Value>();
+    parent.set("group", new Group(move(map)));
+    return parent.len();
+}
+${nullableFirst ? "" : view}
+export function fallible(task: owned<Task<int32>>): void {
+    let tasks = new Map<string, Task<int32>>();
+    tasks.set("end", move(task));
+}`);
+        const text = project.files.map(file => file.text).join("\n");
+        assert.equal(text.match(/impl TryRelease for Value\b/g)?.length, 1);
+        checkClient(project, "assert_eq!(library::read()?, 1);");
+    });
+}
+
+test("a nested map releases an unwrapped foreign handle through the selected operation", () => {
+    const { project } = compile(`
+import { Map } from "common:collections";
+import type { Instant } from "std::time";
+export function read(tick: owned<Instant>): uint32 {
+    let inner = new Map<string, Instant>();
+    inner.set("now", move(tick));
+    let outer = new Map<string, Map<string, Instant>>();
+    outer.set("key", move(inner));
+    const count = outer.len();
+    outer.clear();
+    return count;
+}
+export function fallible(task: owned<Task<int32>>): void {
+    let tasks = new Map<string, Task<int32>>();
+    tasks.set("end", move(task));
+    tasks.clear();
+}`);
+    const text = project.files.map(file => file.text).join("\n");
+    assert.equal(text.match(/struct Map<T, U>/g)?.length, 1);
+    checkClient(project, "assert_eq!(library::read(std::time::Instant::now())?, 1);");
+});
+
+test("a shared mutex forwards the selected cell end through a reference counted owner", () => {
+    const { project } = compile(`
+import { Mutex } from "common:mutex";
+import { Rc } from "common:rc";
+import type { Instant } from "std::time";
+export function read(tick: owned<Instant | null>): int32 {
+    const holder = new Rc<Mutex<Instant | null>>(new Mutex<Instant | null>(move(tick)));
+    return 1;
+}
+export function failing(task: owned<Task<int32>>): void {
+    const holder = new Rc<Mutex<Task<int32>>>(new Mutex<Task<int32>>(move(task)));
+}`);
+    const text = project.files.map(file => file.text).join("\n");
+    assert.equal(text.match(/struct Mutex<T>/g)?.length, 1);
+    assert.equal(text.match(/struct Rc<T>/g)?.length, 1);
+    assert.match(text, /Self::release\(&mut self\)/);
+    checkClient(project, "assert_eq!(library::read(Some(std::time::Instant::now()))?, 1);");
+});
+
+test("a joined reference counted hook forwards the witness of its mutex", () => {
+    const { project } = compile(`
+import { Mutex } from "common:mutex";
+import { Rc } from "common:rc";
+import type { Instant } from "std::time";
+export function ordinary(): int32 {
+    const first = new Rc<Mutex<int32>>(new Mutex<int32>(2));
+    const second = new Rc<Mutex<Instant | null>>(new Mutex<Instant | null>(null));
+    return 3;
+}
+export function retire(one: owned<Task<int32>>, two: owned<Task<string>>): void {
+    const first = new Rc<Mutex<Task<int32>>>(new Mutex<Task<int32>>(move(one)));
+    const second = new Rc<Mutex<Task<string>>>(new Mutex<Task<string>>(move(two)));
+}`);
+    const text = project.files.map(file => file.text).join("\n");
+    assert.equal(text.match(/struct Rc<T>/g)?.length, 1);
+    assert.equal(text.match(/struct Mutex<T>/g)?.length, 1);
+    checkClient(project, "assert_eq!(library::ordinary()?, 3);");
+});

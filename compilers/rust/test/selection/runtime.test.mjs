@@ -1,3 +1,4 @@
+import { runClient } from "../support/build.mjs";
 import { caseApi } from "../support/adapter.mjs";
 import { emitUniform } from "../support/boundary/frame.mjs";
 import assert from "node:assert/strict";
@@ -109,15 +110,20 @@ import { first } from "./raw";
     const result = emitUniform(assembly, options);
     assert.equal(result.diagnostic, null);
     const source = result.project.files.map(row => row.text).join("\n");
-    assert.match(source, /core::ptr::NonNull<i32>/);
+    assert.match(source, /pub use core::ptr::NonNull as Addr;/);
+    assert.match(source, /fn external_\d+\(argument: &mut \[i32\]\) -> Addr<i32>/);
     assert.match(source, /\.cast::<u32>\(\)/);
     assert.match(source, /\.cast::<i32>\(\)/);
     assert.match(source, /\.read\(\)/);
     // The method is one function of its own. It writes its input once through the address it got.
-    const write = /pub fn (external_\d+)\((\w+): &[\w:]+, (\w+): i32\) \{[^}]*\{ \2\.write\(\3\) \}/.exec(source);
+    const write = /pub fn (external_\d+)\((\w+): &[\w:]+<i32>, (\w+): i32\) \{[^}]*\{ \2\.write\(\3\) \}/.exec(source);
     assert.ok(write);
     assert.match(source, new RegExp(`\\b${write[1]}\\(&p, 7i32\\);`));
     assert.equal(source.match(/\.write\(/g).length, 1);
+    runClient(
+        result.project,
+        "fn main() { let mut x = [3]; assert_eq!(library::replace(&mut x), 3); assert_eq!(x, [7]); }",
+    );
 });
 
 test("a read address starts at the slice offset without an exclusive loan", () => {
@@ -241,6 +247,8 @@ test("a selected packed array copies its numeric lanes without a foreign Clone d
     const result = emitUniform(assembly, options);
     assert.equal(result.diagnostic, null);
     const source = result.project.files.map(row => row.text).join("\n");
-    assert.match(source, /tsonic_runtime::slice::Packed<i32, 3>/);
+    assert.match(source, /pub use tsonic_runtime::slice::Packed as Words;/);
+    assert.match(source, /Words<i32, 3>/);
+    runClient(result.project, "fn main() { let x = [3, 4, 5]; assert_eq!(library::duplicate(&x), x); }");
     assert.doesNotMatch(source, /\bx\.clone\(\)/);
 });

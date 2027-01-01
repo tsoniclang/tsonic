@@ -130,7 +130,7 @@ export function reserveHome(frame: mut<Frame>, root: BindingRef): void {
     design();
 }
 
-/** [lld] Give a newly produced loan its selected whole owned backing. Handle immediate loans with no saved alias and saved loans through the same operation. An original borrowed place keeps its identity. When a copied arm is backed by its wider sum, widen into that owner before borrowing its read view. Never assign an arm directly to a wider binding or wrap a view a second time. */
+/** [lld] Give a newly produced loan its selected whole owned backing. Handle immediate loans with no saved alias and saved loans through the same operation. A native pointer loan of an addressless result needs the selected owned home even without an alias. A whole value or an existing place without cleanup can pass directly. An original borrowed place keeps its identity. When a copied arm is backed by its wider sum, widen into that owner before borrowing its read view. Never assign an arm directly to a wider binding or wrap a view a second time. */
 export function loanBacking(reading: Reading, frame: mut<Frame>, use: Use, value: ExpressionId): ExpressionId {
     design();
 }

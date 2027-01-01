@@ -161,6 +161,13 @@ export function standard(project, options, request) {
             api.linkValue(options, "direct");
             api.linkNeeds(options, "none", null, null, "safe");
         }
+    } else if (name === "std::time") {
+        api.declareType(project, "time#Instant", "Instant", "Instant", "export declare class Instant implements Copy");
+        api.stateFact(project, "time#Instant", "whole", 0, "category", "handle");
+        api.stateFact(project, "time#Instant", "whole", 0, "identity", "yes");
+        api.linkClass(options, "time#Instant", "std::time::Instant");
+        api.linkTrait(options, "time#Instant", "core::cmp::PartialEq");
+        api.linkTrait(options, "time#Instant", "core::marker::Copy");
     } else if (name === "std::ffi") {
         nativeType(project, "ffi#CString", "CString");
         api.declareMember(project, "CString#new", "constructor", "constructor(bytes: owned<uint8[]>);");

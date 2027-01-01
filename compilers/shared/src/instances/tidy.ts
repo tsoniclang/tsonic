@@ -1,13 +1,17 @@
 import { Call } from "../core/operations/call.js";
 import type { DirectRows, Run } from "../core/storage/run.js";
 import { type Constant, type ConstantId, ScalarConstant } from "../core/storage/constant.js";
-import type { BodyStamps } from "../core/bodies/structure.js";
+import { type BodyStamps, ExpressionRef } from "../core/bodies/structure.js";
 import { type Specialization, Occurrences } from "./occurrences.js";
 import { sealStructure } from "./structure.js";
 import type { Arena } from "../base/identity/arena.js";
+import { appendRow, createList, rowAt, rowCount } from "../platform/list.js";
+import { IdList } from "../base/identity/list.js";
+import type { TypeRow } from "../types/rows/type-rows.js";
+import type { InstanceKey, RequirementKey } from "../core/storage/key.js";
 import { Id } from "../base/identity/id.js";
 import { type Uint32Vector, zeros } from "../base/identity/uint32-vector.js";
-import { Body, BodyRows, TemplateTypes } from "../core/bodies/body.js";
+import { Body, BodyRows, Branch, TemplateTypes } from "../core/bodies/body.js";
 import { type Capture, Widen } from "../core/operations/build.js";
 import { LoopMark, ScopeMark } from "../core/storage/marks.js";
 import { type Operation, type OperationId, OperationRow } from "../core/operations/operation.js";
@@ -28,7 +32,7 @@ import {
 } from "../platform/core.js";
 import { allOf, type Kept } from "./retention/kept.js";
 import { Renumbering } from "./retention/renumber.js";
-import { complete, Uses, keepsPositions } from "./retention/uses.js";
+import { complete, Uses } from "./retention/uses.js";
 
 function filled<Row extends ImplicitlyCopyable>(marks: Uint32Vector, count: mut<Arena<Row>>, row: Row): void {
     for (let i: uint32 = 0; i < marks.count(); i += 1) {
@@ -121,6 +125,52 @@ export class PredicateLiterals {
     }
 }
 
+function declaredPrefix(types: IdList<TypeRow>, marks: Uint32Vector): IdList<TypeRow> {
+    let selected = new IdList<TypeRow>();
+    for (let i: uint32 = 0; i < types.count(); i += 1) {
+        if (marks.at(i) !== 0) {
+            selected.append(types.at(i));
+        }
+    }
+    return move(selected);
+}
+
+function projectTemplate(body: Body, rows: mut<BodyRows>, uses: Uses, kept: Kept): void {
+    const open: borrow<TemplateTypes | null> = body.rows.template;
+    if (open === null) {
+        return;
+    }
+    let choices = createList<Branch>();
+    let before: uint32 = 0;
+    let after: uint32 = 0;
+    for (let i: uint32 = 0; i < rowCount(open.choices); i += 1) {
+        const branch = rowAt(open.choices, i);
+        while (before < branch.destination) {
+            after += kept.width(new Id<OperationRow>(before));
+            before += 1;
+        }
+        appendRow(choices, new Branch(branch.source, after, branch.yes));
+    }
+    let expressions = new IdList<TypeRow>();
+    let calls = createList<InstanceKey | RequirementKey | null>();
+    const owner = body.rows.owner;
+    for (let i: uint32 = 0; i < open.expressions.count(); i += 1) {
+        if (uses.retained().expression(new ExpressionRef(owner, i))) {
+            expressions.append(open.expressions.at(i));
+            appendRow<InstanceKey | RequirementKey | null>(calls, rowAt(open.calls, i));
+        }
+    }
+    let result = new TemplateTypes(
+        body,
+        move(choices),
+        declaredPrefix(open.steps, uses.steps),
+        declaredPrefix(open.slots, uses.slots),
+        move(expressions),
+    );
+    result.calls = move(calls);
+    rows.template = move(result);
+}
+
 // Writes the rows that are used, in their old order and without gaps. The numbers of constants, types, arrows and called
 // functions do not change.
 export function tidy(
@@ -202,6 +252,7 @@ export function tidy(
     const root = numbers.list(result, 0);
     const inputs = numbers.slotsOf(result.pool, body.inputs);
     const captures = numbers.slotsOf(result.pool, body.captures);
+    projectTemplate(body, result, uses, kept);
     sealStructure(ids, result);
     return new Body(move(result), inputs, captures, body.result, root);
 }
@@ -239,12 +290,7 @@ export function withoutIdleRows(body: owned<Body>, kept: Kept, stamps: mut<BodyS
     if (same && complete(uses)) {
         return move(body);
     }
-    let copy = tidy(body, kept, uses, stamps, null);
-    const open: borrow<TemplateTypes | null> = body.rows.template;
-    if (same && open !== null && keepsPositions(uses)) {
-        copy.rows.template = new TemplateTypes(body, open.choices);
-    }
-    return move(copy);
+    return tidy(body, kept, uses, stamps, null);
 }
 
 export function chosenForm(body: Body, stamps: mut<BodyStamps>): Body {
@@ -257,7 +303,5 @@ export function chosenForm(body: Body, stamps: mut<BodyStamps>): Body {
     if (!complete(uses)) {
         throw new Error("A chosen form must preserve its original numbering");
     }
-    let copy = tidy(body, all, uses, stamps, null);
-    copy.rows.template = new TemplateTypes(body, open.choices);
-    return move(copy);
+    return tidy(body, all, uses, stamps, null);
 }
