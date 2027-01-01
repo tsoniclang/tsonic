@@ -254,3 +254,41 @@ export async function joinedGuards(api) {
         }
     }
 }
+
+// The check has to expect an error from the end of an interface value. If no class behind it can fail, the cleanup after
+// that error has no steps and its test needs no flag.
+export function excludedFailure(api, compile) {
+    const flags = held => {
+        const body = compile(
+            `
+            ${file}
+            interface Port { read(): int32; }
+            class Quiet implements Port {
+                read(): int32 { return 1; }
+            }
+            class Busy implements Port {
+                work: Task<void>;
+                constructor(work: owned<Task<void>>) { this.work = move(work); }
+                read(): int32 { return 2; }
+            }
+            async function step(): Task<void> {}
+            async function work(): Task<void> {
+                try { await step(); } finally { throw new Error("late"); }
+            }
+            export function run(first: boolean): File {
+                const port: Port = ${held};
+                if (first) { return new File(1); }
+                return new File(2);
+            }
+        `,
+            (client, project) => {
+                addExecutor(client, project);
+                addFrame(client, project);
+            },
+        )();
+        const plan = api.cleanupOf(body.sample, true);
+        return plan.regions.flatMap(region => region?.initial ?? []).length;
+    };
+    assert.equal(flags("new Quiet()"), 0);
+    assert.equal(flags("new Busy(work())"), 1);
+}

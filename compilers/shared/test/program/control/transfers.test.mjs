@@ -6,7 +6,15 @@ import { bodyClient, compileEntries, readBody } from "../bodies.mjs";
 import { followCleanup } from "../bodies/execution/selected/cleanup.mjs";
 import { build } from "../../cases/current.mjs";
 import { projectOf } from "../../cases/read.mjs";
-import { initialGuards, joinedGuards, terminalClear, loopClear, waitClear, protectedClear } from "./guards.mjs";
+import {
+    excludedFailure,
+    initialGuards,
+    joinedGuards,
+    terminalClear,
+    loopClear,
+    waitClear,
+    protectedClear,
+} from "./guards.mjs";
 import { closePermission, endPermissions, endSafety } from "./async-end.mjs";
 import { priorAssignments, fieldAssignments } from "./history.mjs";
 import {
@@ -43,6 +51,7 @@ test("only waiting end protocols cross live guards and loans in release order", 
 test("a shared finalizer needs definite assignment but exclusive returns write only once", () => joinedGuards(api));
 test("a guard needs its initial write only when a path observes it before replacement", () =>
     initialGuards(api, compile));
+test("a failure that selection excludes leaves no flag", () => excludedFailure(api, compile));
 test("a clear on a returning arm and the clear after the last sample are dead", () => terminalClear(api, compile));
 test("the next loop iteration samples a clear before its replacement", () => loopClear(api, compile));
 test("the close of a wait observes a clear before suspension", () => waitClear(api, compile));

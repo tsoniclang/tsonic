@@ -240,6 +240,7 @@ A steady value never waits in a synchronous body: a literal, a module constant o
 | `f(x.count, next())`, and nothing changes `x` | none, `x.count` stands in the call |
 | `f(x.count, x.add())` | a home for `x.count`, because the call changes `x` |
 | `f(first(), second())` | none, both stand in order |
+| `f(new Push(n), next())`, and the input is `Push \| Pop` | none, the value becomes the union before `next()` runs |
 | `xs.push(next())` | none, the place of `xs` is the same after `next()` |
 | `rows[at()].add(next())` | a home for the element, because the index is work |
 | `f(first(), a[index()])` with a home for the index | a home for `first()`, which has to run before the statement of the index |
