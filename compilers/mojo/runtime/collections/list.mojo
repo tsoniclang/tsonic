@@ -58,7 +58,7 @@ def removeat[T: Movable](mut list: List[T], at: UInt32, place: StaticString) rai
     return list.pop(Int(at))
 
 
-def drainlist[T: Movable](ref list: List[T]) -> List[T]:
+def drainlist[T: Movable](mut list: List[T]) -> List[T]:
     """Keep the reservation even when ending an element fails."""
     return exchangeplace(list, List[T](capacity=list.capacity()))
 

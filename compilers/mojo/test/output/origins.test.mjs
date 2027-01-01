@@ -530,7 +530,7 @@ test("a nested constructor follows actual inputs and joins both when reachable s
                 throw new Error("stored");
         }`;
     const { files, code } = fileOf(source);
-    assert.match(code, /ref\[Self\.pair_right_origin\] a: Cell, ref\[Self\.pair_left_origin\] b: Cell/);
+    assert.match(code, /out self: Reversed\[(\w+), (\w+)\], ref\[\2\] a: Cell, ref\[\1\] b: Cell/);
     assert.match(code, /origin_of\(origin_change_0, origin_change_\d+\)/);
     assert.equal(runOutput(files, "nested-origins"), "");
 });
@@ -684,4 +684,36 @@ test("a constructor which changes a retained argument refuses a shared loan", ()
         () => runOutput(shared, "constructor-write-refused"),
         /mutable|no matching function in initialization/,
     );
+});
+
+test("a constructor keeps the loan of a class argument out of its own two change positions", () => {
+    const source =
+        counters +
+        `
+        interface Question { closed(): boolean; }
+        class Query implements Question {
+            hit: mut<Count, hit>;
+            constructor(hit: mut<Count>) { this.hit = hit; }
+            closed(): boolean { return this.hit.n === 0; }
+        }
+        class Walk<Q extends Question> {
+            question: mut<Q, question>;
+            reports: mut<Count, reports>;
+            readonly closed: boolean;
+            constructor(question: mut<Q>, reports: mut<Count>) {
+                this.closed = question.closed();
+                this.question = question;
+                this.reports = reports;
+            }
+        }
+        export function main(): void {
+            let hit = new Count(0);
+            let question = new Query(hit);
+            let reports = new Count(7);
+            const walk = new Walk<Query>(question, reports);
+            if (!walk.closed || walk.question.hit.n !== 0 || walk.reports.n !== 7) throw new Error("walk");
+        }`;
+    const { files, code } = fileOf(source);
+    assert.match(code, /struct Walk\[\w+: [^,]+, question_origin: Origin, reports_origin: Origin\]/);
+    assert.equal(runOutput(files, "walk-question"), "");
 });

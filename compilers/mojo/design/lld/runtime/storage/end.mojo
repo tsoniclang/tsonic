@@ -3,7 +3,7 @@
 comptime Raised = Movable & Deinitable
 
 trait Planned(Movable):
-    """A type whose end has a moment in the program. Optional, List and Array delegate to their element operations."""
+    """A type whose end has a moment in the program. Optional, List, Array and Interior delegate to their element operations."""
     def release[E: Raised = Never](deinit self) raises E:
         ...
 
@@ -14,6 +14,11 @@ def raised[Source: Raised, //, E: Raised](var error: Source) -> E:
 def end[T: Movable, //, E: Raised = Never](var value: T) raises E:
     """At compile time select native destruction for Deinitable. Otherwise the type must be Planned and release itself exactly once."""
     ...
+
+__extension Interior(Planned):
+    def release[E: Raised = Never](deinit self) raises E:
+        """For a non-Deinitable payload, consume the cell once through opencell. End only the transferred occupant with E, including when it fails."""
+        ...
 
 def endmaybe[T: Movable, //, E: Raised = Never](var value: Optional[T]) raises E:
     """Only a present element needs an end. Consume the container in either case."""

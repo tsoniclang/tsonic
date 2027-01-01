@@ -3,7 +3,7 @@
 from std.builtin.rebind import downcast
 from std.os import abort
 
-from .place import forget, takefrom
+from .place import Interior, forget, takefrom, takeoption
 
 comptime Raised = Movable & Deinitable
 
@@ -36,7 +36,7 @@ def end[T: Movable, //, E: Raised = Never](var value: T) raises E:
 @always_inline
 def endmaybe[T: Movable, //, E: Raised = Never](var value: Optional[T]) raises E:
     if value:
-        end[E](value^._unsafe_take_element())
+        end[E](takeoption(value^))
     else:
         value^.deinit_with(forget[T])
 
@@ -71,6 +71,12 @@ def endarray[T: Movable, count: Int, //, E: Raised = Never](var values: Array[T,
         forget(values^)
         if pending:
             raise pending.take()
+
+
+__extension Interior(Planned):
+    @always_inline
+    def release[E: Raised = Never](deinit self) raises E:
+        end[E](self^.opencell())
 
 
 # An extension of the standard library knows its element only as AnyType.

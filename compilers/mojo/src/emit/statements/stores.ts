@@ -369,12 +369,7 @@ function storedLoan(
     const declared = openField(reading.program, frame.link.names.families.source, built, position);
     const held = heldOf(frame.link, declared, type, use.mode);
     const nested = readsLoans(frame.link, type) || changesLoans(frame.link, type);
-    if (
-        held.same(heldChange) &&
-        !frame.link.inDevice() &&
-        storedExactly(reading, frame, use, type, held) &&
-        !frame.link.joinsChanges()
-    ) {
+    if (held.same(heldChange) && !frame.link.inDevice() && storedExactly(reading, frame, use, type, held)) {
         const pointer = frame.link.tree.addExpression(intrinsicPointer);
         const address = namedInput(frame.link.tree, "to", given);
         return invoke1(frame.link.tree, pointer, address);

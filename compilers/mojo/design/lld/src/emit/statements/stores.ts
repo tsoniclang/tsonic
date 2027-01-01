@@ -1,4 +1,4 @@
-/** [lld] Take the address of a stored mutable formal at its actual origin. A field can also appear under an immutable reborrow of the same record. */
+/** [lld] Take the address of a stored mutable formal at its actual origin, independently of any other input bound to a writable origin. A field can also appear under an immutable reborrow of the same record. */
 /** [lld] Reuse an owned save supplied as the source of the installation when the delivered value is that exact save. Leave a selected Keep occupied until installation. Preserve separate evaluation of conversions, updates and computed right sides. */
 /** [lld]
  * Owns: Installing into a prepared place or pattern and consuming the replaced storage.

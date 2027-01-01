@@ -19,7 +19,8 @@ import { BindingRef, type StatementRef } from "@core/bodies/structure";
 import { type borrow, Error, is, move, type mut, type uint32 } from "@platform/core";
 import { type List, rowAt, rowCount } from "@platform/list";
 import { type SelectedBody, type Invocation, Host, ConstructorBody } from "@program/targets/control/bodies";
-import type { TypeId } from "@types/rows/type-rows";
+import { type TypeId, Variable } from "@types/rows/type-rows";
+import { openField } from "../../layout/generic.js";
 import { TakenNames } from "../../selection/taken.js";
 import { Intrinsic, intrinsicAny, intrinsicChange } from "../../tree/intrinsic.js";
 import type { Run } from "../../tree/run.js";
@@ -163,7 +164,13 @@ class Projection {
 }
 
 // A record's own change positions are the trailing arguments. Preserve all type arguments.
-export function argumentOrigins(link: mut<Link>, type: TypeId, value: Id<Type>, source: Id<Type> | null): Id<Type> {
+function recordOrigins(
+    link: mut<Link>,
+    type: TypeId,
+    value: Id<Type>,
+    source: Id<Type> | null,
+    result: boolean,
+): Id<Type> {
     const changes = headerChanges(link, type);
     if (changes === null) {
         return value;
@@ -171,14 +178,17 @@ export function argumentOrigins(link: mut<Link>, type: TypeId, value: Id<Type>, 
     const name = link.tree.types.at(value).name;
     const from = link.tree.types.at(value).inputs;
     if (from.count < changes.count) {
-        throw new Error("A record input needs all of its change positions");
+        throw new Error("A record needs all of its change positions");
     }
     let args = new IdList<Type>();
     for (let i: uint32 = 0; i < from.count - changes.count; i += 1) {
         args.append(link.tree.types.item(from, i));
     }
     for (let i: uint32 = 0; i < changes.count; i += 1) {
-        if (source === null) {
+        if (result) {
+            const declared = link.tree.types.item(changes, i);
+            args.append(link.joinedChange(i, declared));
+        } else if (source === null) {
             args.append(link.writableOrigin(i));
         } else {
             const slot = link.tree.types.at(link.tree.types.item(changes, i)).name;
@@ -196,6 +206,10 @@ export function argumentOrigins(link: mut<Link>, type: TypeId, value: Id<Type>, 
     return link.tree.types.add(new Type(name, run));
 }
 
+export function argumentOrigins(link: mut<Link>, type: TypeId, value: Id<Type>, source: Id<Type> | null): Id<Type> {
+    return recordOrigins(link, type, value, source, false);
+}
+
 export function objectOrigins(link: mut<Link>, type: TypeId, value: Id<Type>, record: Id<Type> | null): Id<Type> {
     let offset = new Projection(type, null, false);
     offset.whole = true;
@@ -204,10 +218,7 @@ export function objectOrigins(link: mut<Link>, type: TypeId, value: Id<Type>, re
 }
 
 export function resultOrigins(link: mut<Link>, type: TypeId, value: Id<Type>): Id<Type> {
-    let offset = new Projection(type, null, false);
-    offset.whole = true;
-    offset.result = true;
-    return offset.apply(link, value);
+    return recordOrigins(link, type, value, null, true);
 }
 
 export function fieldOrigins(link: mut<Link>, owner: TypeId, field: uint32, type: Id<Type>): Id<Type> {
@@ -555,6 +566,13 @@ export function storedOrigin(link: mut<Link>, body: SelectedBody, input: Binding
 
 export function inputOrigins(link: mut<Link>, body: SelectedBody, input: BindingRef, type: Id<Type>): Id<Type> {
     let offset = destination(link, body, input, body.binding(input).mode.mutable());
+    const field = offset.field;
+    if (field !== null) {
+        const declared = openField(link.program, link.names.families.source, offset.owner, field);
+        if (declared !== null && is<Variable>(link.program.types.at(declared).shape)) {
+            return type;
+        }
+    }
     offset.writable = link.names.records.order(body).writesThrough.at(input.position) !== 0;
     return offset.apply(link, type);
 }

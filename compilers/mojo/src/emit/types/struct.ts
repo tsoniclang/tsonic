@@ -224,12 +224,6 @@ function fieldOut(link: mut<Link>, type: TypeId, position: uint32, place: Expres
     return opens(link, declared) ? take(link.tree, place) : movedOut(link, field.type, place);
 }
 
-function constructedType(link: mut<Link>, type: TypeId, receiver: Id<Type>): Id<Type> {
-    const reads = ownReads(link, type) ? link.plain(originRead) : null;
-    const viewed = readFrom(link, receiver, reads, null);
-    return resultOrigins(link, type, viewed);
-}
-
 // def __init__(out self, which: Which[2], var x: Int32, …): every field, for a constant or copy
 function filling(link: mut<Link>, type: TypeId, number: uint32): Method {
     const which = link.tree.bindings.add(new Binding("which"));

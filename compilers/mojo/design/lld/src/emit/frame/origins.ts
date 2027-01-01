@@ -33,7 +33,7 @@ export function objectOrigins(link: mut<Link>, type: TypeId, value: Id<Type>, re
     design();
 }
 
-/** [lld] Spell a constructor result with the union of contributing input origins at each shared recursive position. */
+/** [lld] Use the same trailing change slots for a constructor result and a routine input. Keep origins owned by type arguments within those arguments. Join all contributing inputs at shared recursive slots. */
 export function resultOrigins(link: mut<Link>, type: TypeId, value: Id<Type>): Id<Type> {
     design();
 }
@@ -48,7 +48,7 @@ export function storedOrigin(link: mut<Link>, body: SelectedBody, input: Binding
     design();
 }
 
-/** [lld] Project the change positions inside an input onto those of its destination. Use independent parameters for overlapping recursive positions. Skip the outer position for an input that itself is borrowed for change. Leave origins that the object does not store open. */
+/** [lld] Project the change positions inside an input onto those of its destination. Use independent parameters for overlapping recursive positions. A field declared as a type parameter keeps loans inside the argument itself, even when the method is closed. Skip the outer position for an input that itself is borrowed for change. Leave origins that the object does not store open. */
 export function inputOrigins(link: mut<Link>, body: SelectedBody, input: BindingRef, type: Id<Type>): Id<Type> {
     design();
 }
