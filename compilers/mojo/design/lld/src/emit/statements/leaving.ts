@@ -1,3 +1,4 @@
+/** [lld] Use within only for a read returned through a stable projection of the owner in the selected result binding. Require that exact owner at the root of the selected path before writing the call. */
 /** [lld] Lend the place for a whole result. Never first turn it into an arm view. */
 /** [lld]
  * Owns: Loop tests, returns, throws, jumps and the close of a sequence body.

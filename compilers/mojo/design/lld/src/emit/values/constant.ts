@@ -1,7 +1,7 @@
 import type { ModuleConstantId } from "@core/storage/key";
 import type { ExpressionRef } from "@core/bodies/structure";
 import type { Reading } from "../frame/source.js";
-/** [lld] Publish once in the declaring accessor and return its read reference. A named key combines program key, unique module path and declared binding, with the selected type of a class member. An unnamed escaping literal uses its source module, span and type instead. */
+/** [lld] Publish once in the declaring accessor and return its read reference with the process-long ImmStaticOrigin. A named key combines program key, unique module path and declared binding, with the selected type of a class member. An unnamed escaping literal uses its source module, span and type instead. */
 import { design } from "../../../design.js";
 import { Id } from "@base/identity/id";
 import { IdList } from "@base/identity/list";

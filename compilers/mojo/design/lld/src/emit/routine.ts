@@ -1,3 +1,4 @@
+/** [lld] Resolve the shared result binding against the receiver and declared source parameters after generated prefixes. Preserve carried origins independently of the containing input. */
 /** [lld] Use the selected formal's text span form for synchronous inputs. Record its native form before creating the first reference. */
 /** [lld] Use the pointer result type only for a proven whole read. Keep the declared parameter in a generic result. */
 /** [lld] Select the whole union input by shared body and receiver-inclusive position. Mark the binding as a direct reference for all projections. */

@@ -61,7 +61,7 @@ import { Binding } from "../../tree/binding.js";
 import { type Expression, Specialize } from "../../tree/expression.js";
 import { ConstantItem, FunctionItem } from "../../tree/item.js";
 import { absent, FloatLiteral, IntegerLiteral } from "../../tree/literal.js";
-import { intrinsicInt128, intrinsicRead, intrinsicUInt128 } from "../../tree/intrinsic.js";
+import { intrinsicInt128, intrinsicStaticOrigin, intrinsicUInt128 } from "../../tree/intrinsic.js";
 import { operatorBitOr, operatorNegate, operatorShiftLeft } from "../../tree/operator.js";
 import { Routine } from "../../tree/routine.js";
 import { Return, type Statement } from "../../tree/statement.js";
@@ -224,7 +224,7 @@ function publish(link: mut<Link>, binding: Id<Binding>, key: string, type: TypeI
     const maker = link.tree.bindings.add(new Binding(concat("make_", name)));
     const result = valueType(link, type);
     returning(link, maker, result, value);
-    const origin = link.plain(intrinsicRead);
+    const origin = link.plain(intrinsicStaticOrigin);
     const lent = link.plain(new ReadReference(origin, result));
     const place = kept(link, maker, key, result);
     returning(link, binding, lent, place);

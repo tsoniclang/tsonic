@@ -6,6 +6,7 @@ import { Intrinsic, NumberName } from "../tree/intrinsic.js";
 import type { Run } from "../tree/run.js";
 import type { Tree } from "../tree/tree.js";
 import {
+    OriginOf,
     ReadReference,
     VariableName,
     InteriorOrigin,
@@ -44,11 +45,33 @@ export class TypePrinter {
         this.out.text(this.names.intrinsic(name));
     }
 
+    private origin(this: mut<TypePrinter>, name: OriginOf): void {
+        if (name.immutable) {
+            this.intrinsic("ImmOrigin");
+            this.out.text("(");
+        }
+        this.intrinsic("origin_of");
+        this.out.text("(");
+        if (name.receiver) {
+            this.out.text("self");
+        }
+        for (let i: uint32 = 0; i < name.inputs.count; i += 1) {
+            if (name.receiver || i !== 0) {
+                this.out.text(", ");
+            }
+            const input = this.tree.bindings.item(name.inputs, i);
+            this.name(input);
+        }
+        this.out.text(name.immutable ? "))" : ")");
+    }
+
     type(this: mut<TypePrinter>, id: Id<Type>): void {
         const row = this.tree.types.at(id);
         const name = row.name;
         if (is<Id<Binding>>(name)) {
             this.name(name);
+        } else if (is<OriginOf>(name)) {
+            this.origin(name);
         } else if (is<ReadReference>(name)) {
             this.out.text("ref[");
             this.type(name.origin);

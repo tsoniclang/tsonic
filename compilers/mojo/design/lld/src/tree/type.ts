@@ -1,3 +1,4 @@
+/** [lld] OriginOf holds the native receiver and the exact allocated bindings whose places back this result. Narrow mutable access only at a read boundary. */
 /** [lld] Use the origin of the bytes for a StringSpan arm of a read view. A pointer arm uses the origin of the stored place. */
 import type { owned } from "@platform/core";
 /** [lld] The type owns its incoming name and stores it once. */
@@ -130,6 +131,16 @@ export class TraitPair implements ImplicitlyCopyable {
     }
 }
 
+export class OriginOf implements ImplicitlyCopyable {
+    readonly receiver: boolean;
+    readonly inputs: Run<Binding>;
+    readonly immutable: boolean;
+
+    constructor(receiver: boolean, inputs: Run<Binding>, immutable: boolean) {
+        design();
+    }
+}
+
 export class InteriorOrigin implements ImplicitlyCopyable {
     readonly span: boolean;
     readonly field: string;
@@ -163,6 +174,7 @@ export class ReadReference implements ImplicitlyCopyable {
 export type TypeName =
     | ReadReference
     | VariableName
+    | OriginOf
     | InteriorOrigin
     | TraitPair
     | Associated

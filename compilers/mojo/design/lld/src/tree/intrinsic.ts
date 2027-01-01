@@ -63,6 +63,7 @@ export const intrinsicInt = new Intrinsic("Int");
 export const intrinsicUInt = new Intrinsic("UInt");
 export const intrinsicStringSpan = new Intrinsic("StringSpan");
 export const intrinsicRebind = new Intrinsic("rebind");
+export const intrinsicStaticOrigin = new Intrinsic("ImmStaticOrigin");
 export const intrinsicRead = new Intrinsic("ImmUnsafeAnyOrigin");
 export const intrinsicChange = new Intrinsic("MutUnsafeAnyOrigin");
 

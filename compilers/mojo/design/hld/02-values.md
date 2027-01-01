@@ -60,7 +60,7 @@ A named compile-time text becomes a native String at an owned read. Copying the 
 | class, also with `@reference`; record | a struct in place | the same |
 | `T[N]` | `Array[T, N]` in place | the same |
 | `T[]` | `List[T]` | the same |
-| `Slice<T>` | `Span[T, wildcard]` | `Span[T, origin]` |
+| `Slice<T>` | `Span[T, origin]` | `Span[T, origin]` |
 | `T \| null` | `Optional` of the stored arm, including its box if required | the same |
 | tagged scalar unions | a struct with a single typed `Variant` payload | the same |
 | other host unions | tag and one typed optional per payload | tagged structure |
@@ -99,7 +99,7 @@ row.output.write(piece)
 
 - **Several constructors.** Each is an instance with its own number. Mojo chooses an `__init__` by the types and the names of its inputs, and two of ours can have equal inputs in Mojo: two enums, or a loan and a copy of a number. So the first one is `__init__(out self, …)`, and every further one gets a first input that only names it: `__init__(out self, which: Which[1], …)`, called as `Point(Which[1](), …)`. `Which` has no fields and costs nothing. A constant has the values of all fields and not the inputs of a constructor. So a class with constructors that has constants gets one more, `__init__(out self, which: Which[n], var x: …, var y: …)`, which takes every field. A construction field by field, such as the one in `clone`, calls it too: `Owner(Which[1](), …)`. Use positions for this explicit initializer because local parameter names may differ from field names. If the order differs, save the inputs in source order before arranging them by field position. Without the first input Mojo would look for a written constructor with these names. Two methods or static functions with one name are functions of the module with a number in their name, like every other pair of functions.
 
-- **A struct with loans** has parameters for their origins ([part 3](03-loans-and-releases.md#2-the-forms-of-a-loan)). A function of the program gets such an object with the wildcards. So a constructor names them too, `def __init__(out self: View_1[Read], …)`, and a hook that `release` calls gets the object through a pointer to this type.
+- **A struct with loans** names the stored origins ([part 3](03-loans-and-releases.md#2-the-forms-of-a-loan)). Its constructor takes the corresponding references, such as `ref[Self.origin_r] message: Message`. Each call supplies its actual owner. A release hook receives the receiver with those same origins.
 
 **Recursive layout.** Use inline edges from `Selection.facts.contents`. Break remaining physical cycles with an owned block, e.g. `Optional[Box[Node]]`. Preserve the same arm through widening. Read the optional payload, constant arm and binding path terminal from that same view.
 
@@ -177,7 +177,7 @@ Choose `Array[T, N]` in place for every closed fixed extent, including zero. Onl
 
 ## 6. Lists and slices
 
-A slice is always a loan in the checked program. The emitter gets its type from the form of that loan. A flat list is `List[T]` of Mojo and a slice is a `Span[T, wildcard]`: a pointer and a count. A list of planned owners is the same `List`, and its release goes through the runtime, because Mojo must not free its elements.
+A slice is always a loan in the checked program. The emitter gets its type from the form of that loan. A flat list is `List[T]` of Mojo and a slice is a `Span[T, origin]`: a pointer and a count. A list of planned owners is the same `List`, and its release goes through the runtime, because Mojo must not free its elements.
 
 [Part 10 §2](10-machine.md#2-actions) specifies the full action set. For Len convert the native length once to UInt32. Push and Insert use checked addition and the native append or insert. An insertion checks its position with `splitcheck` at the bounds point of the call. This stands behind the inputs and before the handoff, so a failure still finds the item with its owner. The native insertion after it cannot fail and stands in no `try`. Append from a slice reserves for the slice and later single elements. AppendOwned uses consuming List.extend for a list and initialized moves for an array. Materialize each literal with its declared element type before moving it into a conditional cell. In `[a,...b,c]` construct the prefix and handle each spread at its own cut.
 

@@ -151,6 +151,18 @@ export class TraitPair implements ImplicitlyCopyable {
     }
 }
 
+export class OriginOf implements ImplicitlyCopyable {
+    readonly receiver: boolean;
+    readonly inputs: Run<Binding>;
+    readonly immutable: boolean;
+
+    constructor(receiver: boolean, inputs: Run<Binding>, immutable: boolean) {
+        this.receiver = receiver;
+        this.inputs = inputs;
+        this.immutable = immutable;
+    }
+}
+
 // The lifetime of an optional or variant payload inside the method receiver.
 export class InteriorOrigin implements ImplicitlyCopyable {
     readonly span: boolean;
@@ -191,6 +203,7 @@ export class ReadReference implements ImplicitlyCopyable {
 export type TypeName =
     | ReadReference
     | VariableName
+    | OriginOf
     | InteriorOrigin
     | TraitPair
     | Associated

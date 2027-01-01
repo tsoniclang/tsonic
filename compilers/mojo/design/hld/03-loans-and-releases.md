@@ -58,7 +58,7 @@ Mojo 1.3.0 gives an element of a list and the content of an optional an interior
 
 A caller repeats no origin that Mojo can infer: `var holder = Holder(rows[0])`, `ref message = table.row(key)[]`. A local that several branches fill names the origin of its owner, `Pointer[Message, ImmOrigin(origin_of(rows))]`.
 
-Do not write `ImmUnsafeAnyOrigin` or `MutUnsafeAnyOrigin` for such a loan. In 1.3.0 a `String` read through them converts to a view with the static origin, which keeps no owner. An erased origin remains only where the owner is outside of every signature in the chain, as for a stored function of an interface table. State such a place and its condition in the register. The caller then restores the origin of the receiver at the call.
+Do not write `ImmUnsafeAnyOrigin` or `MutUnsafeAnyOrigin` for a program loan. In Mojo 1.3.0 a String read through such a pointer can convert to a view with a static origin, which loses the owner. A descriptor keeps the origin of its receiver. The stored thin function quantifies that origin, for example `def[O: ImmOrigin](Pointer[NoneType, O]) thin -> Pointer[String, O]`. Give independent inputs independent origins and preserve equalities required by the result binding. Erasing the receiver type to NoneType requires a descriptor made together with the method for that same receiver type.
 
 A read of a selected place stays a loan across the evaluation of a later operand, including an index that requires its own statement. Preserve the native address before the later statements. A choice of two loans still supplies a loan, even if the whole choice has no address of its own. When the shared binding proves `lendInitial`, both an implicit copy and an already selected read can initialize a stable native reference. Keep the author's binding. For a borrowed union retain the native read carrier at that binding and use its payload representation on each projection, test and subsequent delivery. Where the binding cannot retain the loan, materialize the owned value at this boundary.
 
@@ -142,12 +142,12 @@ A loan for reading that can be missing is a loan of a union with `null`. Mojo ne
 | Union | Loan for reading |
 | --- | --- |
 | `int32 \| null` | `Optional[Int32]`, the value |
-| `V \| null` | `Optional[Pointer[V, wildcard]]`. A struct that stores one names the origin of its field |
+| `V \| null` | `Optional[Pointer[V, origin]]`. A struct that stores one names the origin of its field |
 | `Shape \| null` with an interface, or a function type | `Optional` of its loan |
 | other host choices | retain the selected typed payload under [part 2A](02a-alternatives.md) with its actual origin, tag and access |
 
 - **From a stored union**, read the tag and lend that arm in its own form. The tag cannot change while the read loan lives. A loan for change points at the whole union. Lending it for reading follows the same rule.
-- **The wildcard of an optional loan.** The loan of `V | null` can be made from an owned optional, from `null` or from another arm, and a function takes all of them with one type. Mojo 1.3.0 refuses to infer the origin of such an input from `None`. So `lendmaybe` and `lendmaybebox` give the wildcard at once, and every function names it. Mojo keeps the values that a wildcard can point at until the end of their scope. The shared compiler has proven that the owner outlives the loan.
+- **Origin of an optional loan.** A present arm keeps its proved origin. An absent arm carries no address. When None alone cannot determine a parameter, use the expected optional type with the origin of the enclosing binding. Lend the content of a present optional through the owner of the optional.
 - **An optional loan that widens to a union with fields.** The loan of `V | null` has no tag. Build the tag of the wider union from the test for a value: the number of `V` where the optional is present, and the number of `null` otherwise. The optional itself becomes the item of the arm `V`, and every other item is absent. Name the loan first where it is not a place, because the test and the item both read it. A plain insertion of one arm would set the tag of a value that can be missing.
 - Widen a loan by the checked arm correspondence. Keep the original storage alive and preserve identity of every addressable arm.
 - **After a test for scalar arms**, the destination may store the number and tag by value even though the source is a loan. Read the selected typed payload with its original width and tag. For a scalar or function beside `null`, use the optional loan of the arm. Only an owned union or a loan already represented by its value has an `open` method.
@@ -167,9 +167,9 @@ A loan for reading that can be missing is a loan of a union with `null`. Mojo ne
 
 So `f(m.get("a"))` with an input `x: V | null` passes the loan on. After the test `=== null` it is a `borrow<V>`, which is the pointer itself.
 
-**Arms with an origin of their own.** A function or an interface in a stored union carries the origin that the stored type names. The loan of the union names the wildcard for such an arm, and `lent` changes the origin with `rebind`. Mojo has no conversion for it inside an `Optional`. The pointer arms beside it are lent with the wildcard as well, so that the result has one type.
+**Arms with an origin of their own.** Preserve the origin carried by a callable or interface arm. An arm lent from the union derives its origin from the union. The read companion expresses both origins when the binding distinguishes them.
 
-**Conversions to an optional loan.** A loan of a single arm becomes the optional loan with the wildcard origin at the place where it is passed: `Optional[Pointer[V, ImmUnsafeAnyOrigin]](lend(x))`. A choice, an argument, a field and a result use the same conversion. The payload of an optional loan is a pointer. Read it with `value()[]`, and copy the value only where the result is owned.
+**Conversions to an optional loan.** A single lent arm becomes a present optional with the same origin. A choice, an argument, a field and a result use the same conversion. Read the pointer payload with `value()[]`. Copy only for an owned result.
 
 `mut<V | null>` is something else: through it `null` can be stored. It is a pointer for change to the whole place, and cannot be widened. A loan for change that can be missing does not exist in the language.
 
@@ -372,11 +372,11 @@ loops move it or write into it. The home of such an owner is a `Keep`.
 
 A type used only for layout does not acquire a release routine. Require a consuming demand before emitting one. Consume the whole at its checked point only when its native destructor preserves all observable ends. The published ClassForm.category of Owner identifies a platform owner. It can read its loans and perform observable work. Its own end cannot fail under the external contract. A violating provider has broken its contract. For a fallible sibling continue the ordered run and propagate the last failure under §8. Its native destructor ends that one opaque value. The checked program forbids hooks on external classes. For a program class HeldTicket wrapping native Ticket, run the hook on HeldTicket, then end the field once even if the hook failed. In a Tsonic aggregate, propagate the need for ordered destruction through owned edges of TypeContents. A value or handle needing only automatic storage does not impose this order. Read visibility of the last strong owner from shared. Do not search the type table for weak handles. When taking a record apart, passing a register-sized member by value does not consume its container. Discharge the remaining shell once without ending a transferred part.
 
-**The loan of a union with several origins.** A union can hold one arm in its own storage and another arm that is itself a loan, such as a callable or an interface. The origins of the two differ, and Mojo unites no `origin_of` with a parameter. `lent()` of such a union therefore returns the read struct with the origin of a loan that shared has proven, `ImmUnsafeAnyOrigin`. A stored arm is lent with `lend(place)`, and an arm with an origin of its own is given with `rebind`. A union with one origin keeps the exact origin.
+**The loan of a union with several origins.** Names of origins in the read companion follow the selected loan bindings. Project a stored arm from its live owner. Preserve the originating parameter for a callable or interface. Derive the selected view and its arm tests from those same origins.
 
 ## 8. Releases that fail
 
-**A result with a finalizer.** A `return` with an owned value out of a protected body with a finalizer stores the value in a typed result variable declared before the `try`, and returns it after the `finally`. Mojo 1.3.0 otherwise refuses the use of a wildcard origin after a consuming call in the finalizer.
+**A result with a finalizer.** Preserve the value across the finalizer. An owned result saved before the try returns after the finally. A borrowed result keeps the origin of the actual owner through that transfer.
 
 **A departure through a handler.** A `return`, `break` or `continue` out of a native `try` with a handler can cross scopes outside of the `try` whose releases can fail. Their failure must not reach that handler. Leave the `try` first by `break` out of a loop around it with the number of the departure, and run the releases of the outer scopes after it.
 
@@ -412,7 +412,7 @@ Release through fields, lists, unions, interface values and captures uses typed 
 For a Node, push its remaining fields before its hook. Take each child from its typed optional, queue the box release before the child and visit the child first. Empty optionals enqueue nothing. A nested traversal entered by a hook owns a separate work list. Test both a deep chain and a mixed recursive group with failures in the parent and the last child.
 
 - **Order.** The entry for the rest of a value is under the entries of the active part. So a part is complete before the next one begins, and a block is freed after what is in it. That is the order of nested calls.
-- **The value in an adapter.** A struct that holds an owned function value for a job or an entry names the origins of its field as parameters. The release function takes the wildcards. So each end of such a field converts the value first, at a refusal, after the call and in the destructor.
+- **The value in an adapter.** A struct that holds a function for a job or entry names the origins of the field as parameters. The release function accepts those same origins at a refusal, after the call and in the destructor.
 - For a list use a UInt32 cursor with zero for entry and the one-based saved index for the next step. Detach before ending and keep capacity. For a complete transfer the step must accept the exact field origins. Never replace one by a guessed wildcard.
 - **A part with no step number** ends by a call, as everywhere else. A release that a hook starts comes from outside of the group and has a list of its own.
 - **A container in a container**, such as a list of lists of values with a hook, has numbers and steps too, also outside of a group. A container whose element can end by a direct call to `release` uses the runtime helper unless it needs steps.
@@ -482,6 +482,8 @@ typed representation. Do not exclude the source case.
 
 | Runtime module and lines | Lines | Owner and required form |
 | --- | ---: | --- |
+| `storage/place` 25, 131 | 2 | Only a routine return for the exact owner in the shared result binding and the present arm of `lendmaybe` may use `within`. Check the projection path against this owner, including a loan returned through the projection. Reject a mismatch before output. Keep the address stable for the entire origin, with no move, replacement or incompatible change through any enclosing object and no place behind a growable list across a change. Only the read origin changes. |
+| `storage/place` 30, 41, 43 | 5 | Only `_makeconstant` may transfer and retain its allocation for process lifetime. `constantplace` publishes one allocation of the static type under its unique key. `_keepconstant` never releases it. Only a read pointer with the static origin leaves the accessor. |
 | `storage/place` 18, 34, 40 | 3 | Apply G1 and G2. Use a read or mutable reference with its actual origin. A shared Word or cell retains its identity. Only its specified machine operation can change it. No conversion from read to change. |
 | `storage/place` 116, 123, 130, 159, 166 | 5 | Move the actual selected type, take and replenish its typed occupant, consume every field. Do not reinterpret a different type, forget a live owner or use a cast to implement replacement. |
 | `storage/place` 193, 198, 203, 208, 213 | 5 | Apply the storage plan above at creation, entry, projection, installation, take and retirement. An empty home has no T to end. |

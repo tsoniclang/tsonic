@@ -17,6 +17,14 @@ def lend[T: AnyType, //, O: ImmOrigin](ref[O] place: T) -> Pointer[T, O]:
     return Pointer(to=place)
 
 
+@always_inline
+def within[Owner: AnyType, T: AnyType, O: ImmOrigin, P: ImmOrigin, //](
+    ref[O] owner: Owner, ref[P] place: T
+) -> Pointer[T, O]:
+    """Shared proves that owner keeps this interior place live and stable for O."""
+    return Pointer(to=place).unsafe_origin_cast[O]()
+
+
 def _makeconstant[T: Movable, make: def() thin -> T]() -> Optional[Pointer[NoneType, MutUntrackedOrigin]]:
     var owner = OwnedPointer[T](init_with=lambda (): make())
     return owner^.unsafe_take_allocation().unsafe_leak().unsafe_bitcast[NoneType]()
@@ -27,11 +35,12 @@ def _keepconstant(place: Optional[Pointer[NoneType, MutUntrackedOrigin]]):
     pass
 
 
-def constantplace[T: Movable, name: StaticString, make: def() thin -> T]() -> Pointer[T, Read]:
+def constantplace[T: Movable, name: StaticString, make: def() thin -> T]() -> Pointer[T, ImmStaticOrigin]:
     # A key that the compiler joins is otherwise built on the heap at every access.
     var slot = _get_global[get_static_string[name](), _makeconstant[T, make], _keepconstant]()
     ref value = slot.value().unsafe_bitcast[T]()[]
-    return lend(value)
+    # _keepconstant retains the published allocation for the entire process.
+    return lend(value).unsafe_origin_cast[ImmStaticOrigin]()
 
 
 @always_inline
@@ -115,12 +124,11 @@ def sameobject[T: AnyType](first: T, second: T) -> Bool:
 
 
 @always_inline
-def lendmaybe[T: Movable](ref place: Optional[T]) -> Optional[Pointer[T, Read]]:
+def lendmaybe[T: Movable, //, O: ImmOrigin](ref[O] place: Optional[T]) -> Optional[Pointer[T, O]]:
     """The loan of `T | null`: of what is inside, or `None`."""
     if place is None:
         return None
-    var inside: Pointer[T, Read] = lend(place.value())
-    return inside
+    return within(place, place.value())
 
 
 @always_inline

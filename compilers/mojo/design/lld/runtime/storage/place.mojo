@@ -9,6 +9,14 @@ def lend[T: AnyType, //, O: ImmOrigin](ref[O] place: T) -> Pointer[T, O]:
     """Read from the original place and preserve O through projections."""
     ...
 
+def within[Owner: AnyType, T: AnyType, O: ImmOrigin, P: ImmOrigin, //](ref[O] owner: Owner, ref[P] place: T) -> Pointer[T, O]:
+    """Only the selected interior place kept live and stable by owner may use O."""
+    ...
+
+def constantplace[T: Movable, name: StaticString, make: def() thin -> T]() -> Pointer[T, ImmStaticOrigin]:
+    """The published allocation keeps the same address throughout the process."""
+    ...
+
 def lendmut[T: AnyType, //, O: MutOrigin](ref[O] place: T) -> Pointer[T, O]:
     """Require mutable access at the argument and keep its origin."""
     ...
@@ -31,8 +39,8 @@ def _lendinterior[T: Movable](ref cell: Interior[T]) -> Pointer[T, Change]:
     """Grant only the existing occupant of Interior. Keep the address and origin. An ordinary field is not an Interior."""
     ...
 
-def lendmaybe[T: Movable](ref place: Optional[T]) -> Optional[Pointer[T, Read]]:
-    """Lend a present payload as the wildcard loan that every function of the program takes, or give None. The compiler has proven that the owner outlives the loan."""
+def lendmaybe[T: Movable, //, O: ImmOrigin](ref[O] place: Optional[T]) -> Optional[Pointer[T, O]]:
+    """Return None for absence. Otherwise the optional keeps its payload in place throughout the read."""
     ...
 
 def copymaybe[T: Copyable, //, O: ImmOrigin](loan: Optional[Pointer[T, O]]) -> Optional[T]:

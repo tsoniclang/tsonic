@@ -38,6 +38,9 @@ function code(line, state) {
 
 // A rule explains which representation is required. Only the boundary check below admits a use.
 function required(path, word, owner) {
+    if (word === "unsafe_take_allocation" || word === "unsafe_leak") {
+        return path === "storage/place.mojo" && owner === "_makeconstant" ? 15 : null;
+    }
     if (word === "unsafe_write_move_from") {
         return path === "storage/slots.mojo" && (owner === "transferslots" || owner === "slideslots") ? 15 : null;
     }

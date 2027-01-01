@@ -1,3 +1,4 @@
+/** [lld] Print origin_of over the header bindings in shared order, including a native self once. Use ImmOrigin to narrow a change origin to read. */
 /** [lld] Print the origin of the actual view of an interior field. StringSpan borrows its bytes and Pointer borrows its place. */
 /** [lld] Print a returned reference with its explicit origin followed by the referent. */
 /** [lld] Use the same allocated name at every type parameter reference, qualified by Self inside its owner. */

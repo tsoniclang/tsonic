@@ -233,6 +233,19 @@ test("only the owners of loans make them, and no output casts one", async () => 
     assert.doesNotMatch(await readFile("src/tree/intrinsic.ts", "utf8"), /cast/);
 });
 
+test("only the present optional can widen a read in the native runtime", async () => {
+    const uses = [];
+    for (const path of (await filesOf("runtime")).filter(file => file.endsWith(".mojo"))) {
+        for (const line of (await readFile(path, "utf8")).split("\n")) {
+            if (/\bwithin\b/.test(line)) uses.push([path, line.trim()]);
+        }
+    }
+    assert.deepEqual(uses, [
+        ["runtime/storage/place.mojo", "def within[Owner: AnyType, T: AnyType, O: ImmOrigin, P: ImmOrigin, //]("],
+        ["runtime/storage/place.mojo", "return within(place, place.value())"],
+    ]);
+});
+
 test("lowering §22.1 and §22.1.2 reserve untracked origins for raw pointers", async () => {
     const uses = [];
     for (const path of (await filesOf("src")).filter(file => file.endsWith(".ts")).sort()) {
