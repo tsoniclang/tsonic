@@ -9,6 +9,8 @@
  * Infer release demand from owned ends at selected operations. Transport each required position
  * through its call's open substitution on the same forwarding edges as static requirements.
  * Stop at a fixed point, including recursive groups. A borrow or a mention alone needs no bound.
+ * Finish at fixed variables and all other leaves. Only applications have arguments and only unions have members.
+ * An explicit storage end consumes the element of its block. Include that open operand even without a local end.
  * Excludes: Interface selection, method lookup on source types, and selecting a different concrete body.
  */
 import { design } from "../../design.js";

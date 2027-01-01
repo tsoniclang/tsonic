@@ -1,3 +1,4 @@
+import { MachineTarget, Storage, storageEnd } from "@core/operations/machine";
 import { BindingRef } from "@core/bodies/structure";
 import { EndValue, EndRange, EndOffer } from "@program/targets/control/cleanup";
 import type { EndPlan } from "./ends.js";
@@ -419,6 +420,9 @@ function demand(view: Choices, required: mut<PairIndex>, id: InstanceId, open: T
         }
         return;
     }
+    if (!view.program.types.applied(open)) {
+        return;
+    }
     for (let i: uint32 = 0; i < view.program.types.argumentCount(open); i += 1) {
         demand(view, required, id, view.program.types.argument(open, i));
     }
@@ -438,6 +442,26 @@ function releaseDemand(view: Choices, ends: EndPlan, edges: List<Forwarding>): P
         }
         const body = ends.selection.body(i, new Host());
         const sites = view.source.operations(id);
+        for (let j: uint32 = 0; j < rowCount(sites.calls); j += 1) {
+            const call: borrow<ExpressionKind<Use, Invocation, Suspension>> = body.expression(
+                rowAt(sites.calls, j),
+            ).kind;
+            if (!is<Call<Use, Invocation>>(call)) {
+                continue;
+            }
+            const target: borrow<Target> = call.target.target;
+            if (
+                !is<MachineTarget>(target) ||
+                !is<Storage>(target.operation) ||
+                !storageEnd.same(target.operation.action)
+            ) {
+                continue;
+            }
+            const open = view.source.expression(id, rowAt(call.inputs, 0).expression);
+            if (open !== null) {
+                demand(view, required, id, open);
+            }
+        }
         for (let j: uint32 = 0; j < rowCount(sites.ends); j += 1) {
             const end = rowAt(sites.ends, j);
             const root = is<EndValue>(end)
@@ -464,8 +488,8 @@ function releaseDemand(view: Choices, ends: EndPlan, edges: List<Forwarding>): P
             const edge = rowAt(edges, i);
             const callee = view.groups.routine(edge.target);
             const owner = view.program.instance(edge.target).application.owner;
-            const count: uint32 =
-                edge.open.actuals.count + (owner === null ? 0 : arity(view.program, view.source, owner));
+            const width: uint32 = owner === null ? 0 : arity(view.program, view.source, owner);
+            const count: uint32 = edge.open.actuals.count + width;
             for (let j: uint32 = 0; j < count; j += 1) {
                 if (required.lookup(callee.position, j) !== null) {
                     demand(view, required, edge.caller, view.forwardedType(edge, j));

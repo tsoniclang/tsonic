@@ -9,6 +9,7 @@
  * The working indices die when publication finishes.
  * Build the selected action plan once before choosing homes. Use the same plan when publishing departures.
  * The stamp for a written form selects its verified proof and joined return convention. Publish either the original declared types or the storage types of its representative. Both see the same additional failure edges.
+ * A sole dereference of a read input denotes its scalar value. A field reached through it is still a projection.
  */
 
 import type { OperationId } from "../../../core/operations/operation.js";

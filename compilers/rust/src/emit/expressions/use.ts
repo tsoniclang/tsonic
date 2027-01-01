@@ -328,7 +328,7 @@ function storageHome(frame: Frame, page: Source, use: Use): BindingRef | null {
         !is<Lend>(use.access) ||
         !is<Immediate>(use.activation) ||
         use.convert !== null ||
-        page.body.place(use) !== null
+        is<Read | Projection<Use>>(page.body.expression(use.expression).kind)
     ) {
         return use.save;
     }

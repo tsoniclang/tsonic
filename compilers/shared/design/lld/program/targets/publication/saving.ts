@@ -1,6 +1,7 @@
 /** [lld]
  * The home in which an observed value waits for its use. Two questions, each with one owner. Which slot could hold the
  * value is decided here by the role of the child. Whether it has to wait is decided in held.ts.
+ * For a widened immediate read use the original single read of the fresh operand, subject to the same lifetime and effect checks.
  */
 
 import { design } from "../../../design.js";

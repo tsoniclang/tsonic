@@ -2,6 +2,7 @@
  * Owns: Public type aliases for selected entry signatures.
  * Publish each class declaration name once even if several retained applications are public. Preserve distinct public aliases.
  * Collect selected aliases by their shared storage declaration. Keep the first public application in source order.
+ * Several public applications share one declaration in the source module. Qualify the shared short name once.
  * Excludes: Reading verification instructions or deciding program behavior.
  */
 
@@ -22,6 +23,10 @@ export class Spellings {
     }
     /** [lld] Reserve exposed source words before selecting keyword spellings, then qualify repeated exports by their original module identities. The package and each path component use moduleWord. */
     add(this: mut<Spellings>, name: string, home: Module | null): void {
+        design();
+    }
+    /** [lld] Qualify a class shared by several public applications, preserving its unique module path. */
+    shared(this: mut<Spellings>, name: string): void {
         design();
     }
     get(name: string, home: Module | null): string {

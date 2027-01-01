@@ -15,6 +15,7 @@ import type { Child, OpenQuotation, OpenScalar, Pause } from "../../../core/bodi
 import { Choose, Cursor, type StatementKind, Traversal } from "../../../core/bodies/statements.js";
 import { Acquire, BindingRef, Check, ExpressionRef, Point, StatementRef } from "../../../core/bodies/structure.js";
 import type { Use, Verified } from "../../../core/bodies/verified.js";
+import { Widen } from "../../../core/operations/build.js";
 import { Call, type Target } from "../../../core/operations/call.js";
 import { Bound } from "../../../core/operations/compute.js";
 import type { OperationId, OperationRow } from "../../../core/operations/operation.js";
@@ -213,7 +214,27 @@ function readsOriginal(view: Observations, source: OperationId, use: Use): boole
 
 // Neither the value nor its loan waits past the call.
 function standsInCall(view: Observations, child: Child, use: Use): boolean {
-    const backing = child.convert === null && child.decision === null ? wholeBacking(view.code, use) : null;
+    if (child.decision !== null) {
+        return false;
+    }
+    const conversion = child.convert;
+    if (conversion !== null) {
+        const read = view.readSaves.at(child.expression.position);
+        if (read === 0 || view.points.count(conversion) !== 1) {
+            return false;
+        }
+        const step = view.points.operation(conversion, 0);
+        const slot = new Id<Slot>(read - 1);
+        const maker = view.makers.source(slot);
+        return (
+            maker !== null &&
+            view.code.body.slot(slot).content.owned() &&
+            is<Widen>(view.code.body.row(step).operation) &&
+            !view.code.fails(step) &&
+            readsTemporary(view, use, maker)
+        );
+    }
+    const backing = wholeBacking(view.code, use);
     const slot = backing === null ? null : wholeSlot(view.code.body, backing);
     const maker = slot === null ? null : view.makers.source(slot);
     return maker !== null && readsTemporary(view, use, maker);

@@ -15,7 +15,8 @@
  * Excludes: The selection of the place itself.
  * A loan of a fresh temporary can be immediate but Rust may need to consume its storage explicitly.
  * Use its shared whole backing for that storage. Bind before borrowing and consume it at its selected end.
- * Do not create a second owner for a place, a conversion or an already saved input.
+ * Do not create a second owner for an existing read, a conversion or an already saved input.
+ * A fresh expression can itself name its whole backing. Distinguish it from a read of an existing owner.
  */
 
 import { design } from "../../../design.js";
