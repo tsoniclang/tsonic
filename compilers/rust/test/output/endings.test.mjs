@@ -1015,3 +1015,37 @@ export function main(): void {
         assert.deepEqual(runProgram(sources, []), { code: 0, output: order + order + "caught\n", errors: "" });
     });
 }
+
+for (const forward of [false, true]) {
+    test("a foreign option shares a failing end " + (forward ? "through an open caller" : "directly"), () => {
+        const { project, diagnostic } = emit(`
+import { Map } from "common:collections";
+import type { Instant as Endpoint } from "std::time";
+${forward ? "function store<T>(map:mut<Map<int32,T>>, value:owned<T>):void { map.set(1,move(value)); }" : ""}
+export function run(task: owned<Task<int32>>): void {
+    let plain = new Map<int32, Endpoint | null>();
+    let failing = new Map<int32, Task<int32>>();
+    ${forward ? "store<Endpoint | null>(plain,null); store<Task<int32>>(failing,move(task));" : "plain.set(1,null); failing.set(1,move(task));"}
+    plain.clear();
+    failing.clear();
+}`);
+        assert.equal(diagnostic, null, JSON.stringify(diagnostic));
+        const text = project.files.map(file => file.text).join("\n");
+        assert.match(text, /impl (?:\w+::)*TryRelease<EndWitness> for Option<[^>]*(?:Endpoint|Instant)>/);
+        assert.equal(text.match(/struct Map\w*<T, U>/g)?.length, 1);
+        if (forward) {
+            assert.match(text, /fn store<T, End\d+>/);
+        }
+        runClient(
+            project,
+            pending +
+                `fn main() { library::case_driver::finish(async {
+        let ends = Rc::new(RefCell::new(Vec::new()));
+        library::run(pending(&ends, 1, false))?;
+        assert!(library::run(pending(&ends, 2, true)).is_err());
+        assert_eq!(*ends.borrow(), [1, 2]);
+        Ok(())
+    }).unwrap(); }`,
+        );
+    });
+}

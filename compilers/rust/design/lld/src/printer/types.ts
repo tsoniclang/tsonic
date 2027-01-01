@@ -14,6 +14,7 @@ import type { Run } from "../tree/run.js";
  * Use the selected struct end or enumeration to spell its receiver. Do not recover receiver arguments from a storage declaration.
  * Excludes: Choosing ownership, control flow or evaluation order.
  * Print the names of an all-read record inside its field arguments. A public alias keeps its declared lifetime list.
+ * Use the exact applied type of a foreign end. Declare its local marker once and preserve owner arguments on local types.
  */
 
 import { design } from "../../design.js";

@@ -84,6 +84,8 @@ export function collect(project, options) {
             if (request.instance === "platform" && request.specifier === "./native/allocation.rs") {
                 allocationModule(project, request, options);
                 needsPlatform = true;
+            } else if (request.instance === "app" && request.specifier === "std::time") {
+                standard(project, options, request);
             } else if (request.instance === "platform") {
                 if (request.specifier.includes("::")) {
                     standard(project, options, request);

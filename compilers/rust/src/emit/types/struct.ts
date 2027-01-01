@@ -4,6 +4,7 @@ import {
     structParameters,
     fieldStorage,
     releaseArguments,
+    releaseWitness,
     releaseParameters,
     releasePredicates,
 } from "./generic.js";
@@ -19,7 +20,7 @@ import { fieldParameter, getterName } from "../../selection/names.js";
 import { internal } from "../../selection/diagnostic.js";
 import { IdList } from "@base/identity/list";
 import { type ClassLayout, Cleanup as CleanupRow } from "@core/storage/layout";
-import type { TypeId } from "@types/rows/type-rows";
+import type { TypeId, TypeRow } from "@types/rows/type-rows";
 import type { Layout } from "../../layout/layout.js";
 import {
     Cleanup,
@@ -78,6 +79,23 @@ export function emitArrows(tree: mut<Tree>, program: Program, forms: Layout, str
     return null;
 }
 
+function foreignEnds(tree: mut<Tree>, forms: Forms): boolean {
+    const foreign: borrow<PairIndex> = forms.layout.families.bounds.foreign;
+    for (let i: uint32 = 0; i < foreign.count(); i += 1) {
+        const subject = valueType(tree, forms, new Id<TypeRow>(foreign.leftAt(i)));
+        if (subject === null) {
+            return false;
+        }
+        const cleanup = supplyEnd(tree, foreign.rightAt(i) === 2, false);
+        let end = new TypeEnd(forms.layout.structs.endMarker, 0, null, cleanup);
+        end.witness = forms.layout.structs.endMarker;
+        end.introduce = i === 0;
+        end.foreign = subject;
+        tree.items.add(end);
+    }
+    return true;
+}
+
 function declarations(
     tree: mut<Tree>,
     program: Program,
@@ -89,6 +107,9 @@ function declarations(
     const suppliers = new Suppliers(typesOf, structs);
     if (!staticTraits(tree, typesOf)) {
         return internal("static interface requirement", null);
+    }
+    if (!foreignEnds(tree, typesOf)) {
+        return internal("foreign end subject", null);
     }
     for (let i: uint32 = 0; i < structs.types.count(); i += 1) {
         const type = structs.types.at(i);
@@ -219,6 +240,7 @@ function structureEnd(
         } else {
             end.releaseArguments = releaseArguments(tree, forms, type);
             end.releaseParameters = releaseParameters(tree, forms, type);
+            end.witness = releaseWitness(forms, type);
             if (end.releaseParameters !== null) {
                 end.predicates = releasePredicates(tree, forms, type);
             }

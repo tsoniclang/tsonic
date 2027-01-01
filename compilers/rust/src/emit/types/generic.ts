@@ -107,6 +107,37 @@ export function releasePredicates(tree: mut<Tree>, forms: Forms, owner: TypeId):
     return predicates.count() === 0 ? null : tree.types.run(predicates);
 }
 
+function witnessSlot(position: uint32, operation: uint32): string {
+    return concat("End", decimal(position * 4 + operation));
+}
+
+function witnessedTrait(name: string, slot: string): string {
+    return concat(name, concat("<", concat(slot, ">")));
+}
+
+export function releaseWitness(forms: Forms, owner: TypeId): string {
+    const cleanup = forms.program.cleanup(owner);
+    const hook = is<Cleanup>(cleanup) ? cleanup.hook : null;
+    if (hook === null || forms.layout.nativeEnd(owner)) {
+        return "";
+    }
+    const families: borrow<Families> = forms.layout.families;
+    const first = families.groups.routine(hook);
+    const count = families.arity(forms.program, owner);
+    let result = "";
+    for (let i: uint32 = 0; i < count; i += 1) {
+        if (families.fixedRelease(forms.program, owner, i)) {
+            continue;
+        }
+        for (let action: uint32 = 1; action <= 2; action += 1) {
+            if (families.bounds.witnessed(first, i, action)) {
+                result = concat(result, concat(witnessSlot(i, action), ","));
+            }
+        }
+    }
+    return result === "" ? "" : concat("(", concat(result, ")"));
+}
+
 export function releaseParameters(tree: mut<Tree>, forms: Forms, owner: TypeId): Run<Type> | null {
     const count = forms.layout.families.arity(forms.program, owner);
     const cleanup = forms.program.cleanup(owner);
@@ -118,7 +149,7 @@ export function releaseParameters(tree: mut<Tree>, forms: Forms, owner: TypeId):
         }
         let slot = parameter(i);
         const ordered = forms.layout.families.orderedStorage(forms.program, owner, i);
-        const called = hook === null ? null : endOfParameter(forms.program, forms.layout, hook, i);
+        const called = hook === null ? null : endOfParameter(forms.program, forms.layout, hook, i, true);
         if (called !== null) {
             slot.requirement = called;
         } else if (ordered || forms.program.types.kind(owner).same(kindUnion)) {
@@ -126,11 +157,25 @@ export function releaseParameters(tree: mut<Tree>, forms: Forms, owner: TypeId):
             slot.requirement = endBound(forms.layout, argument, ordered);
         }
         slots.append(tree.types.add(slot));
+        if (hook !== null) {
+            const first = forms.layout.families.groups.routine(hook);
+            for (let action: uint32 = 1; action <= 2; action += 1) {
+                if (forms.layout.families.bounds.witnessed(first, i, action)) {
+                    slots.append(tree.types.add(new Type(witnessSlot(i, action), null, null, null)));
+                }
+            }
+        }
     }
     return slots.count() === 0 ? null : tree.types.run(slots);
 }
 
-function endOfParameter(program: Program, layout: Layout, caller: InstanceId, position: uint32): string | null {
+function endOfParameter(
+    program: Program,
+    layout: Layout,
+    caller: InstanceId,
+    position: uint32,
+    explicit: boolean,
+): string | null {
     const families: borrow<Families> = layout.families;
     const id = families.groups.routine(caller);
     if (!families.usesOwnerArgument(program, id, position)) {
@@ -141,8 +186,10 @@ function endOfParameter(program: Program, layout: Layout, caller: InstanceId, po
         const supplied = families.bounds.requiredEnd(id, position, action);
         if (supplied !== null) {
             const name = endBound(layout, supplied, true);
-            if (name !== null) {
-                result = result === null ? name : concat(result, concat(" + ", name));
+            const witnessed = families.bounds.witnessed(id, position, action);
+            if (name !== null && (explicit || !witnessed)) {
+                const bound = witnessed ? witnessedTrait(name, witnessSlot(position, action)) : name;
+                result = result === null ? bound : concat(result, concat(" + ", bound));
             }
         }
     }
@@ -228,8 +275,35 @@ function predicateTrait(tree: mut<Tree>, forms: Forms, index: uint32, loans: mut
     return trait;
 }
 
+// Witnesses on receiver arguments must be bound by the method. Rust
+// rejects them as unconstrained parameters of an inherent impl.
+function operationSlots(tree: mut<Tree>, page: Source, id: InstanceId, rows: mut<IdList<Type>>, mode: uint32): void {
+    const families: borrow<Families> = page.layout.families;
+    const key = families.groups.routine(id);
+    const count = ownerCount(page, id) + page.program.instance(id).application.actuals.count;
+    for (let i: uint32 = 0; i < count; i += 1) {
+        for (let action: uint32 = 1; action <= 2; action += 1) {
+            if (!families.bounds.witnessed(key, i, action)) {
+                continue;
+            }
+            const word = witnessSlot(i, action);
+            if (mode === 0) {
+                let subject = parameter(i);
+                const name = action === 1 ? "tsonic_runtime::Release" : "tsonic_runtime::TryRelease";
+                let bounds = new IdList<Type>();
+                bounds.append(tree.types.add(new Type(witnessedTrait(name, word), null, null, null)));
+                subject.bounds = tree.types.run(bounds);
+                rows.append(tree.types.add(subject));
+            } else {
+                rows.append(tree.types.add(new Type(mode === 1 ? word : "_", null, null, null)));
+            }
+        }
+    }
+}
+
 function predicates(tree: mut<Tree>, page: Source, id: InstanceId, start: uint32): Run<Type> | null {
     let rows = new IdList<Type>();
+    operationSlots(tree, page, id, rows, 0);
     const forms = new Forms(page.program, page.layout);
     for (let i: uint32 = 0; i < rowCount(page.layout.families.bounds.clauses); i += 1) {
         const bound = rowAt(page.layout.families.bounds.clauses, i);
@@ -291,7 +365,7 @@ function parameters(
         if (page !== null) {
             const key = page.body.id;
             if (is<Id<InstanceKey>>(key)) {
-                const release = endOfParameter(page.program, page.layout, key, offset + i);
+                const release = endOfParameter(page.program, page.layout, key, offset + i, false);
                 if (release !== null) {
                     const prior = slot.requirement;
                     slot.requirement = prior === null ? release : concat(prior, concat(" + ", release));
@@ -686,7 +760,15 @@ export function bindRoutine(
     const offset = ownerCount(page, id);
     const count = page.program.instance(id).application.actuals.count;
     item.predicates = predicates(tree, page, id, item.result.declared);
-    item.parameters = parameters(tree, offset, count, requirements, page);
+    const ordinary = parameters(tree, offset, count, requirements, page);
+    let method = new IdList<Type>();
+    if (ordinary !== null) {
+        for (let i: uint32 = 0; i < ordinary.count; i += 1) {
+            method.append(tree.types.item(ordinary, i));
+        }
+    }
+    operationSlots(tree, page, id, method, 1);
+    item.parameters = method.count() === 0 ? null : tree.types.run(method);
     if (owner === null) {
         return;
     }
@@ -863,6 +945,9 @@ export function callTypes(
         const origin = open === null ? null : page.program.types.argument(open.actuals, i);
         const type = argument(tree, forms, scope, origin, page.program.at(actuals, i));
         args.append(tree.types.add(type));
+    }
+    if (args.count() !== 0) {
+        operationSlots(tree, page, id, args, 2);
     }
     return args.count() === 0 ? null : tree.types.run(args);
 }

@@ -10,6 +10,7 @@ import type { Module, StaticValue } from "../../tree/item.js";
  * Honor the three naming allowances only in the crate header when styleNames is false.
  * Re-export the native generic declaration with its actual parameter kinds. Use a type alias for a closed application.
  * Use the declaring type to decide whether to print its end. Only the declaration binds its name.
+ * An implementation on a foreign type has no local type declaration for the usage filter.
  * Excludes: Choosing ownership, control flow or evaluation order.
  */
 

@@ -29,6 +29,8 @@
  * Index consuming implementations which bind every argument by layout and operation. A closed supplier cannot occupy the same receiver and operation, even when its local end uses a different operation.
  * For a record of reads use the field storage parameters in place of both ordinary type and lifetime parameters. The applied field types carry the names.
  * Emit a demanded operation for a local enum in the module declaring that enum. Reuse the same implementation and delegation as for a local struct. Retain the single arm dispatch on the original enum end.
+ * Emit one typed end per foreign subject and selected operation. The first declares the shared marker.
+ * Use the same cleanup body as the adapters on local types. Explicit ends carry the hook obligations.
  */
 
 import type { OutputModules } from "../../selection/modules.js";

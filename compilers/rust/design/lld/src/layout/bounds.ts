@@ -37,6 +37,8 @@
  * If shared separates two bodies at a callback supplier, the Rust call must name a
  * method available on that receiver. Compare the applications at this split and mark
  * their differing parameters before closing dependencies through the caller graph.
+ * Record the exact foreign application and its operation once. Keep the leaf separate for local container delegation.
+ * Propagate each independent operation witness through the selected group and hooks until no bound changes.
  */
 import { design } from "../../design.js";
 import type { InstanceId, RequirementKey } from "@core/storage/key";
@@ -140,6 +142,7 @@ export class Variation {
 
 export class Bounds {
     readonly witnesses: List<Witness>;
+    readonly foreign: PairIndex;
     readonly chosen: List<SelectedFunction>;
     readonly arguments: List<Term>;
     readonly clauses: List<Bound>;
@@ -152,18 +155,23 @@ export class Bounds {
     ) {
         design();
     }
-    /** [lld] Does this application supply an additional ordinary or fallible end to a retained operation? */
     /** [lld] The selected operation on an open parameter, if any. */
     choice(target: InstanceId): SelectedFunction | null {
         design();
     }
 
+    /** [lld] Does this application supply an additional ordinary or fallible end to a retained operation? */
     suppliesEnd(type: TypeId, owner: TypeId, fails: boolean): boolean {
         design();
     }
 
     /** [lld] Whether the selected layout has no explicit end at any application. */
     plainLayout(owner: TypeId): boolean {
+        design();
+    }
+
+    /** [lld] Whether one of the applications of this operation needs a local witness. */
+    witnessed(id: InstanceId, position: uint32, operation: uint32): boolean {
         design();
     }
 

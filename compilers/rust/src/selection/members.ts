@@ -344,6 +344,9 @@ function selectorWord(program: Program, families: Families, i: uint32, style: bo
 }
 
 function reserveContracts(program: Program, families: Families, words: mut<RustNames>, style: boolean): void {
+    if (families.bounds.foreign.count() !== 0) {
+        reserveType(words, "tsonic_types", "EndWitness");
+    }
     for (let i: uint32 = 0; i < rowCount(families.bounds.chosen); i += 1) {
         if (rowAt(families.bounds.chosen, i).group === i) {
             reserveType(words, "tsonic_types", selectorWord(program, families, i, style));
@@ -363,6 +366,9 @@ function contractNames(
     words: mut<RustNames>,
     style: boolean,
 ): void {
+    if (families.bounds.foreign.count() !== 0) {
+        names.endMarker = words.claimType("tsonic_types", "EndWitness");
+    }
     for (let i: uint32 = 0; i < rowCount(families.bounds.chosen); i += 1) {
         const group = rowAt(families.bounds.chosen, i).group;
         const word: string =

@@ -2,7 +2,9 @@
 
 // Invoked only at a release selected by Program. These implementations never
 // run from Drop. Rust still owns the storage left after each explicit release.
-pub trait Release {
+// The default covers runtime implementations. A generated local marker
+// lets the consumer supply an operation on an exact foreign subject.
+pub trait Release<W = ()> {
     fn release(self);
 }
 
@@ -71,7 +73,7 @@ use crate::Failure;
 /// impl Resource { fn close(self) {} }
 /// tsonic_runtime::TryRelease::try_release(Resource).unwrap();
 /// ```
-pub trait TryRelease {
+pub trait TryRelease<W = ()> {
     fn try_release(self) -> Result<(), Failure>;
 }
 

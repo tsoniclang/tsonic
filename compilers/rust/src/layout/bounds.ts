@@ -1,3 +1,4 @@
+import { Cleanup } from "@core/storage/layout";
 import { bodyExecutor } from "./driver.js";
 import { optionalPayload } from "@program/types/type-contents";
 import { MachineTarget, Storage, storageEnd } from "@core/operations/machine";
@@ -802,7 +803,13 @@ function endSubject(program: Program, argumentType: TypeId): TypeId {
 
 // End traits live on the argument's type, not on the type using it.
 // Supply only the operations that a retained routine actually requires.
-function endSuppliers(view: Choices, ends: EndPlan, required: PairIndex): PairIndex {
+function endSuppliers(
+    view: Choices,
+    ends: EndPlan,
+    required: PairIndex,
+    foreign: mut<PairIndex>,
+    policies: mut<PairIndex>,
+): PairIndex {
     let result = new PairIndex();
     for (let i: uint32 = 0; i < view.program.instances(); i += 1) {
         const id = new Id<InstanceKey>(i);
@@ -817,13 +824,21 @@ function endSuppliers(view: Choices, ends: EndPlan, required: PairIndex): PairIn
             if (view.positions.varying.lookup(first.position, j) === null) {
                 continue;
             }
-            const type = endSubject(view.program, view.closed(id, j));
+            const subject = view.closed(id, j);
+            const type = endSubject(view.program, subject);
             if (ends.releasing.has(type) && !ends.ends(type)) {
                 continue;
             }
             const actual: uint32 = ends.nativeEnd(type) ? 1 : ends.operation(type);
             for (let wanted: uint32 = 1; wanted <= 2; wanted += 1) {
                 if (actual >= wanted || required.lookup(first.position, j * 4 + wanted) === null) {
+                    continue;
+                }
+                const layout = view.program.classLayout(type);
+                if (layout !== null && layout.form.external !== null && actual === 0) {
+                    foreign.insert(subject.position, wanted, 1);
+                    policies.insert(first.position, j * 4 + wanted, 1);
+                    policies.insert(first.position, 0, 1);
                     continue;
                 }
                 result.insert(type.position, wanted, 1);
@@ -842,9 +857,59 @@ function endSuppliers(view: Choices, ends: EndPlan, required: PairIndex): PairIn
     return move(result);
 }
 
+// A selected hook can itself require a foreign operation. Its caller
+// quantifies the witness independently, just like a direct forwarding call.
+function propagatePolicies(
+    view: Choices,
+    releases: PairIndex,
+    edges: List<Forwarding>,
+    policies: mut<PairIndex>,
+): void {
+    let prior: uint32 = 0;
+    while (prior !== policies.count()) {
+        prior = policies.count();
+        for (let i: uint32 = 0; i < releases.count(); i += 1) {
+            const caller = releases.leftAt(i);
+            const key = releases.rightAt(i);
+            const subject = releases.lookup(caller, key);
+            if (subject === null || policies.lookup(caller, key) !== null) {
+                continue;
+            }
+            const cleanup = view.program.cleanup(new Id<TypeRow>(subject));
+            const hook = is<Cleanup>(cleanup) ? cleanup.hook : null;
+            if (hook !== null && policies.lookup(view.groups.routine(hook).position, 0) !== null) {
+                policies.insert(caller, key, 1);
+                policies.insert(caller, 0, 1);
+            }
+        }
+        for (let i: uint32 = 0; i < rowCount(edges); i += 1) {
+            const edge = rowAt(edges, i);
+            const target = view.groups.routine(edge.target).position;
+            if (policies.lookup(target, 0) === null) {
+                continue;
+            }
+            const width = routineSubject(view.program, view.selected, edge.target).count;
+            for (let j: uint32 = 0; j < width; j += 1) {
+                for (let operation: uint32 = 1; operation <= 2; operation += 1) {
+                    if (policies.lookup(target, j * 4 + operation) === null) {
+                        continue;
+                    }
+                    const slot = view.slot(edge.caller, view.forwardedType(edge, j));
+                    if (slot !== null) {
+                        policies.insert(edge.caller.position, slot * 4 + operation, 1);
+                        policies.insert(edge.caller.position, 0, 1);
+                    }
+                }
+            }
+        }
+    }
+}
+
 export class Bounds {
     readonly witnesses: List<Witness>;
     readonly chosen: List<SelectedFunction>;
+    readonly foreign: PairIndex;
+    private readonly policies: PairIndex;
     readonly arguments: List<Term>;
     readonly clauses: List<Bound>;
     private readonly groups: Uint32Vector;
@@ -866,7 +931,12 @@ export class Bounds {
         const edges = collect(view, chosen, witnesses, terms, direct);
         this.chosen = move(chosen);
         const releases = releaseDemand(view, ends, edges);
-        this.suppliers = endSuppliers(view, ends, releases);
+        let foreign = new PairIndex();
+        let policies = new PairIndex();
+        this.suppliers = endSuppliers(view, ends, releases, foreign, policies);
+        propagatePolicies(view, releases, edges, policies);
+        this.foreign = move(foreign);
+        this.policies = move(policies);
         this.releases = move(releases);
 
         const implementations = applications(program, witnesses, terms);
@@ -939,6 +1009,10 @@ export class Bounds {
 
     plainLayout(owner: TypeId): boolean {
         return this.suppliers.lookup(owner.position, 0) === null;
+    }
+
+    witnessed(id: InstanceId, position: uint32, operation: uint32): boolean {
+        return this.policies.lookup(id.position, position * 4 + operation) !== null;
     }
 
     requiredEnd(id: InstanceId, position: uint32, operation: uint32): TypeId | null {

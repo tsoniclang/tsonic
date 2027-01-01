@@ -36,6 +36,8 @@ import type { PairIndex } from "@base/identity/pair-index";
  * Project each open read field into the scope of the current body. References keep the selected address and read storage which is already concrete keeps its own form.
  * Obtain each distinct end operation on a retained parameter from Bounds, including ordered native storage.
  * Print a selected function as a bound on the substituted subject without interface arguments.
+ * For an operation requiring a witness bind it on the routine and constrain the parameter in its where clause.
+ * The selected end binds the same independent parameters on its trait. Exclude them from storage and from Drop.
  */
 import { design } from "../../../design.js";
 import type { InstanceId } from "@core/storage/key";
@@ -142,6 +144,11 @@ export function releasePredicates(tree: mut<Tree>, forms: Forms, owner: TypeId):
 }
 
 /** [lld] Bind the end traits on the implementation independently of the arguments on the declaration. Use the selected operation of each varying slot across all members. An explicit release that calls a generic cleanup hook must satisfy the same bound as that method on each varying receiver parameter, including an element ended by the hook inside raw storage. Use the receiver application of the hook, retaining fixed arguments, and propagate the required application through owning storage. Native Drop requires no additional bound. */
+export function releaseWitness(forms: Forms, owner: TypeId): string {
+    design();
+}
+
+/** [lld] Bind the parameters used by the explicit end, including each independent operation witness. */
 export function releaseParameters(tree: mut<Tree>, forms: Forms, owner: TypeId): Run<Type> | null {
     design();
 }

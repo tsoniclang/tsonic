@@ -161,6 +161,9 @@ export function standard(project, options, request) {
             api.linkValue(options, "direct");
             api.linkNeeds(options, "none", null, null, "safe");
         }
+    } else if (name === "std::time") {
+        nativeType(project, "time#Instant", "Instant");
+        api.linkClass(options, "time#Instant", "std::time::Instant");
     } else if (name === "std::ffi") {
         nativeType(project, "ffi#CString", "CString");
         api.declareMember(project, "CString#new", "constructor", "constructor(bytes: owned<uint8[]>);");

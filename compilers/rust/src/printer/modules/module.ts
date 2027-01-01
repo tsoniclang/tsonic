@@ -137,7 +137,7 @@ export function definitions(
             out.bind(row.name);
             structure(out, tree, row);
         } else if (is<TypeEnd>(row)) {
-            if (tree.usage.names(concat(prefix, row.name))) {
+            if (row.foreign !== null || tree.usage.names(concat(prefix, row.name))) {
                 releaseImpl(out, tree, row);
             }
         } else if (is<StaticValue>(row)) {

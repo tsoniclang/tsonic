@@ -72,8 +72,23 @@ export function whereBounds(out: mut<Writer>, tree: Tree, predicates: Run<Type> 
 }
 
 export function releaseApplication(out: mut<Writer>, tree: Tree, row: TypeEnd | Enumeration, form: ReleaseForm): void {
-    releaseTrait(out, form);
-    appliedOwner(out, tree, row, "'_");
+    if (is<TypeEnd>(row) && row.introduce) {
+        out.line();
+        out.text("pub struct ");
+        out.text(row.name);
+        out.text(";");
+    }
+    let selected = form;
+    if (is<TypeEnd>(row)) {
+        selected.witness = row.witness;
+    }
+    releaseTrait(out, selected);
+    const foreign = is<TypeEnd>(row) ? row.foreign : null;
+    if (foreign === null) {
+        appliedOwner(out, tree, row, "'_");
+    } else {
+        printType(out, tree, foreign);
+    }
     if (is<TypeEnd>(row)) {
         whereBounds(out, tree, row.predicates, 0);
     }

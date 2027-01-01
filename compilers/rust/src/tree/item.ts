@@ -218,6 +218,9 @@ export class Struct implements ImplicitlyCopyable {
 }
 
 export class TypeEnd implements ImplicitlyCopyable {
+    foreign: Type | null;
+    witness: string;
+    introduce: boolean;
     predicates: Run<Type> | null;
     stepOnly: boolean;
     readonly name: string;
@@ -234,6 +237,9 @@ export class TypeEnd implements ImplicitlyCopyable {
     ) {
         this.predicates = null;
         this.stepOnly = false;
+        this.foreign = null;
+        this.witness = "";
+        this.introduce = false;
         this.name = name;
         this.lifetimes = lifetimes;
         this.parameters = parameters;

@@ -16,6 +16,7 @@ import { type GateMode } from "./choices.js";
  * Excludes: Source semantics or an executable copy of shared instructions.
  * A consuming end retains its structural predicates on the implementation, separately from the declaration.
  * A selected trait call records whether its read arguments must be copied through their references.
+ * An end may supply the exact foreign subject. Its witness belongs to the trait and only the first foreign end introduces the marker.
  */
 
 import type { Remap } from "./expression.js";
@@ -198,6 +199,9 @@ export class Struct implements ImplicitlyCopyable {
 
 /** [lld] Implement the selected end on its own receiver. An ordinary native drop binds every parameter of the struct. */
 export class TypeEnd implements ImplicitlyCopyable {
+    foreign: Type | null;
+    witness: string;
+    introduce: boolean;
     predicates: Run<Type> | null;
     stepOnly: boolean;
     readonly name: string;
