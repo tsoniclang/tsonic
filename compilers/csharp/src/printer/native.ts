@@ -6,6 +6,22 @@ import { printForeign } from "./foreign.js";
 import { printRuntime } from "./runtime/operations.js";
 import { typeName } from "./types.js";
 
+function absentTest(type: Type, name: string): string {
+    return type.optional
+        ? `!${name}.HasValue`
+        : type.lentOptional
+          ? `global::Tsonic.Runtime.Absent.Is(in ${name})`
+          : `${name}.Tag == 0`;
+}
+
+function presentPart(symbols: Symbols, input: Transport, name: string): string {
+    return input.type.optional
+        ? `${name}.Item`
+        : input.type.lentOptional
+          ? name
+          : `${name}.Data.${symbols.arm(input.armIndex)}`;
+}
+
 export function converted(symbols: Symbols, input: Transport, name: string): string {
     if (input.conversion === "Transfer") {
         return name + input.type.operation("Take");
@@ -23,7 +39,7 @@ export function converted(symbols: Symbols, input: Transport, name: string): str
         if (input.armIndex === 0) {
             return `${name}.Export()`;
         }
-        return `(${name}.Tag == 0 ? null : ${name}.Data.${symbols.arm(input.armIndex)}.Export())`;
+        return `(${absentTest(input.type, name)} ? null : ${presentPart(symbols, input, name)}.Export())`;
     }
     if (input.conversion === "TextInput") {
         return name;
@@ -79,16 +95,16 @@ export function converted(symbols: Symbols, input: Transport, name: string): str
     const arm =
         input.type.keyword === "global::Tsonic.Runtime.UnionLoan"
             ? `${name}.${read}<${keyword}>()`
-            : `${name}.Data.${symbols.arm(input.armIndex)}`;
+            : presentPart(symbols, input, name);
     if (input.scalar.block) {
-        return `(${name}.Tag == 0 ? null : ${symbols.support(input.conversion)}.Export(${arm}))`;
+        return `(${absentTest(input.type, name)} ? null : ${symbols.support(input.conversion)}.Export(${arm}))`;
     }
     if (input.scalar.foreign()) {
         const owned = input.scalar.foreignValue ? `(${input.native}?)${arm}.Value` : `${arm}.As<${input.native}>()`;
-        return `(${name}.Tag == 0 ? null : ${owned})`;
+        return `(${absentTest(input.type, name)} ? null : ${owned})`;
     }
     const present = keyword === "string" ? arm : `(${keyword}?)${arm}`;
-    return `(${name}.Tag == 0 ? null : ${present})`;
+    return `(${absentTest(input.type, name)} ? null : ${present})`;
 }
 
 export function returned(symbols: Symbols, output: Transport, call: string): string {
@@ -350,7 +366,8 @@ function prepare(symbols: Symbols, row: Adapter, inputs: mut<string[]>, before: 
         if (input.armIndex === 0) {
             before.push(`a${i}.Detach();`);
         } else {
-            before.push(`if (a${i}.Tag != 0) a${i}.Data.${symbols.arm(input.armIndex)}.Detach();`);
+            const part = input.type.optional ? `a${i}.Value` : presentPart(symbols, input, `a${i}`);
+            before.push(`if (!(${absentTest(input.type, `a${i}`)})) ${part}.Detach();`);
         }
     }
 }

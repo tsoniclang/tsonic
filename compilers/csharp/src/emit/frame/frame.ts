@@ -92,6 +92,8 @@ export class Frame {
     guardReads: Set<uint32>;
     claimed: uint32 | null;
     samples: Map<string, uint32>;
+    // The arguments of the calls around this expression that are references from a property.
+    places: uint32;
     performed: uint32 | null;
     // The place behind each copy that a policy makes.
     copies: Map<uint32, uint32>;
@@ -180,6 +182,7 @@ export class Frame {
         this.guardReads = new Set<uint32>();
         this.claimed = null;
         this.samples = new Map<string, uint32>();
+        this.places = 0;
         this.performed = null;
         this.copies = new Map<uint32, uint32>();
         this.nextLabel = 0;

@@ -19,6 +19,7 @@ import {
     TaskStart,
     Invoke,
     type Expression,
+    FieldAccess,
 } from "../../tree/expression.js";
 import { kindNever } from "@types/domains/domains";
 import { Type } from "../../tree/type.js";
@@ -613,8 +614,21 @@ export function writeFunctionValue(
     return finishValue(frame, source, node.complete, value, "");
 }
 
+// Whether the place comes from a property or a call that returns a reference.
+function projected(frame: Frame, value: uint32): boolean {
+    let at = value;
+    while (true) {
+        const row: borrow<Expression> = frame.routine.expressions[at];
+        if (!is<FieldAccess>(row)) {
+            return is<Syntax>(row) && row.projection;
+        }
+        at = row.receiver;
+    }
+}
+
 export function writeCall(frame: mut<Frame>, source: Source, id: ExpressionRef, node: Call<Use, Invocation>): uint32 {
     let values: uint32[] = [];
+    const pending = frame.places;
     const callee: borrow<Use | null> = node.callee;
     const receiver: borrow<Use | null> = node.receiver;
     const interrupted = !eventAt(source.body, node.invoke).reachable;
@@ -638,19 +652,23 @@ export function writeCall(frame: mut<Frame>, source: Source, id: ExpressionRef, 
             discard(frame, value);
         } else {
             values.push(value);
+            frame.places += projected(frame, value) ? 1 : 0;
         }
     }
     for (let i: uint32 = 0; i < rowCount(node.inputs); i += 1) {
         const value = writeArgument(frame, source, id, node, i);
         if (!eventAt(source.body, rowAt(node.inputs, i).observe).reachable) {
+            frame.places = pending;
             return value;
         }
         if (interrupted) {
             discard(frame, value);
         } else {
             values.push(value);
+            frame.places += projected(frame, value) ? 1 : 0;
         }
     }
+    frame.places = pending;
     handoff(frame, source, node, values);
     return invoke(frame, source, node, values, id);
 }

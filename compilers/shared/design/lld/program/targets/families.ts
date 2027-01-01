@@ -21,6 +21,10 @@ import type { AliasUse, TypeId } from "../../types/rows/type-rows.js";
 import type { Program } from "../rows/program.js";
 import type { Selection } from "./publication/select.js";
 
+/** [lld]
+ * A nominal arm is found by its declaration. In X | null the one other arm is found by the absence arm if one of the two
+ * is a variable or both have the same kind, such as { value: T } | null and T[] | null. The caller compares the contents.
+ */
 export function arm(types: Types, union: TypeId, source: TypeId): TypeId | null {
     design();
 }

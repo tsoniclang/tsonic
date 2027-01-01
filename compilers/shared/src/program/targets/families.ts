@@ -25,7 +25,8 @@ import type { Selection } from "./publication/select.js";
 
 // A union is sorted anew at each substitution. Only a unique nominal
 // declaration identifies a varying tagged arm. In T | null the other
-// arm follows from the absence arm even when T has no nominal head.
+// arm follows from the absence arm even when T has no nominal head, as
+// in { value: T } | null and T[] | null.
 export function arm(types: Types, union: TypeId, source: TypeId): TypeId | null {
     if (!types.kind(union).same(kindUnion)) {
         return null;
@@ -48,7 +49,9 @@ export function arm(types: Types, union: TypeId, source: TypeId): TypeId | null 
             same ||
             (count === 2 &&
                 !kind.same(kindAbsence) &&
-                (kind.same(kindVariable) || other.same(kindVariable)) &&
+                (kind.same(kindVariable) ||
+                    other.same(kindVariable) ||
+                    (kind.same(other) && !kind.same(kindNominal))) &&
                 types.kind(types.member(union, 1 - i)).same(kindAbsence))
         ) {
             // A later member may still be the exact match.

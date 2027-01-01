@@ -67,7 +67,6 @@ function subscription(program: Program, selected: Selection, layout: mut<Layout>
     let slot = new Transport(type, type, 0, type.keyword);
     slot.conversion = "Descriptor";
     call.inputs.push(slot);
-    row.values.push(armTag(program, error));
     row.delegates.push(move(call));
     return true;
 }
