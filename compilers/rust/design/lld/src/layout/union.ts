@@ -58,6 +58,11 @@ export class UnionNames {
     }
 }
 
+/** [lld] Identify a shared record whose declaration has only read fields. Its parameters denote physical reads in field order, including repeated or compound source types. */
+export function readRecord(program: Program, source: Definitions, type: TypeId): boolean {
+    design();
+}
+
 /** [lld] Count type arguments by their selected family, including the single payload of an option. A non-application or a fixed enum without a selected family contributes no positions. */
 export function arity(program: Program, source: Definitions, type: TypeId): uint32 {
     design();

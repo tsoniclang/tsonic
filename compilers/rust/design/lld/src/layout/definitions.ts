@@ -29,6 +29,7 @@ import type { EndPlan } from "./ends.js";
  * A record end calling a parameter's cleanup stays generic in that parameter even if
  * only one selected application demands this operation. Keep recursive steps tied to their queue.
  * Record storage requires a consuming operation only for parameters appearing in owned fields. Direct addresses contribute no obligation.
+ * Group every all-read record by its shared declaration even when the selected read operations, address counts or exposure differ.
  */
 import { design } from "../../design.js";
 import type { IdList } from "@base/identity/list";

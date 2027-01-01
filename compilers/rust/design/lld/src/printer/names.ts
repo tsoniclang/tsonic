@@ -44,6 +44,11 @@ export class Names implements ImplicitlyCopyable {
         design();
     }
 
+    /** [lld] Supply the selected address and nested content names of one field relative to the current application. */
+    field(tree: Tree, type: Type): Names {
+        design();
+    }
+
     one(): string {
         design();
     }
@@ -123,5 +128,10 @@ export function routinePath(out: mut<Writer>, item: RoutineName): void {
 
 /** [lld] Print the same constructor path at the break, resumption and displacement. Leave a homogeneous value unwrapped. */
 export function payloadVariant(tree: Tree, label: uint32, id: Id<Binding>): string | null {
+    design();
+}
+
+/** [lld] Append declared type parameters to a lifetime list before closing its angles. */
+export function typeParameters(tree: Tree, args: Run<Type> | null, initial: string, declares: boolean): string {
     design();
 }

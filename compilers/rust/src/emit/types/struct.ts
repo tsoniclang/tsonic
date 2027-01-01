@@ -1,5 +1,12 @@
 import type { Families } from "../../layout/definitions.js";
-import { structParameters, fieldStorage, releaseArguments, releaseParameters, releasePredicates } from "./generic.js";
+import {
+    readParameters,
+    structParameters,
+    fieldStorage,
+    releaseArguments,
+    releaseParameters,
+    releasePredicates,
+} from "./generic.js";
 import { definitionHome, type OutputModules } from "../../selection/modules.js";
 import { rowCount } from "@platform/list";
 import { environment } from "./environment.js";
@@ -40,7 +47,7 @@ import { arrow } from "./arrow.js";
 import { globals } from "../values/constant.js";
 import { staticTraits, trait } from "./interface.js";
 import { kindCallable, kindInterface, kindList, kindRecord } from "@types/domains/domains";
-import { tagged } from "../../layout/union.js";
+import { tagged, readRecord } from "../../layout/union.js";
 import { variant } from "./variant.js";
 import { Forms, fieldType, nativeArgument, rustPath, valueType } from "./typing.js";
 import { threadPromises } from "./promise.js";
@@ -317,11 +324,16 @@ function structure(tree: mut<Tree>, typesOf: Forms, type: TypeId, exposed: boole
         exposed && program.types.kind(type).same(kindRecord) && !forms.releasing.has(type) && !forms.carriesLoan(type)
             ? tree.getters.count()
             : null;
+    const reads = readRecord(program, forms.families.source, type) ? readParameters(tree, typesOf, type) : null;
     for (let j: uint32 = 0; j < fields.count; j += 1) {
         const word = fieldName(program, forms.fields, type, j);
         tree.fields.add(new FieldWord(word, fieldParameter(word, forms.styleNames, j)));
         if (access !== null) {
             tree.getters.add(getterName(word, forms.styleNames));
+        }
+        if (reads !== null) {
+            types.append(tree.types.item(reads, j));
+            continue;
         }
         const form = fieldType(tree, typesOf, type, j);
         if (form === null) {
@@ -341,9 +353,11 @@ function structure(tree: mut<Tree>, typesOf: Forms, type: TypeId, exposed: boole
         tree.fields.count() - fields.count,
     );
     form.authored = true;
-    form.lifetimes = forms.lifetimeCount(type);
+    form.lifetimes = reads === null ? forms.lifetimeCount(type) : 0;
     let row = new Struct(forms.structs.name(type), run, form, attributes);
-    if (forms.families.applied(type)) {
+    if (reads !== null) {
+        row.parameters = reads;
+    } else if (forms.families.applied(type)) {
         const parameters = structParameters(tree, forms.families.width(program, type));
         row.parameters = parameters;
         const marker = forms.families.marker(program, forms.fields, type);

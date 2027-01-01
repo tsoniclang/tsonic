@@ -4,7 +4,8 @@ import { Cleanup } from "@core/storage/layout";
 import type { Term } from "../../layout/bounds.js";
 import type { Families } from "../../layout/definitions.js";
 import type { Layout } from "../../layout/layout.js";
-import { nullable } from "../../layout/union.js";
+import { RustNames, typeWord } from "../../selection/names.js";
+import { nullable, readRecord } from "../../layout/union.js";
 import { optionalPayload } from "@program/types/type-contents";
 import { Host } from "@program/targets/control/bodies";
 import { rowAt, rowCount } from "@platform/list";
@@ -39,7 +40,7 @@ import type { Run } from "../../tree/run.js";
 import { Type } from "../../tree/type.js";
 import type { Routine } from "../../tree/routine.js";
 import type { Source } from "../frame/source.js";
-import { Forms, valueType } from "./typing.js";
+import { Forms, valueType, fieldType } from "./typing.js";
 
 function parameter(index: uint32): Type {
     const letter = sliceUnits("TUVWXYZABCDEFGHIJKLMNOPQRS", index, index + 1);
@@ -98,6 +99,7 @@ export function releasePredicates(tree: mut<Tree>, forms: Forms, owner: TypeId):
             let subject = argument(tree, forms, owner, field.declared, field.type);
             let bounds = new IdList<Type>();
             bounds.append(tree.types.add(new Type(name, null, null, null)));
+            subject.declared = 0;
             subject.bounds = tree.types.run(bounds);
             predicates.append(tree.types.add(subject));
         }
@@ -308,6 +310,42 @@ function parameters(
     return rows.count() === 0 ? null : tree.types.run(rows);
 }
 
+function readName(forms: Forms, type: TypeId, index: uint32): string {
+    const family = forms.layout.families.source.record(type);
+    if (family === null) {
+        throw new Error("Missing declaration of a record of reads");
+    }
+    const pattern = family.pattern;
+    const field = forms.program.types.argument(pattern, index);
+    for (let i: uint32 = 0; i < rowCount(family.parameters); i += 1) {
+        const slot = rowAt(family.parameters, i);
+        const name = slot.name;
+        if (name === null || !field.same(slot.type)) {
+            continue;
+        }
+        let unique = true;
+        for (let j: uint32 = 0; j < forms.program.types.argumentCount(pattern); j += 1) {
+            if (j !== index && forms.program.types.argument(pattern, j).same(field)) {
+                unique = false;
+            }
+        }
+        if (unique) {
+            return name;
+        }
+    }
+    return typeWord(forms.program.types.fieldName(pattern, index), true);
+}
+
+export function readParameters(tree: mut<Tree>, forms: Forms, type: TypeId): Run<Type> {
+    let names = new RustNames();
+    let parameters = new IdList<Type>();
+    for (let i: uint32 = 0; i < forms.program.types.argumentCount(type); i += 1) {
+        const word = names.styled("", decimal(i), readName(forms, type, i), "_");
+        parameters.append(tree.types.add(new Type(word, null, null, null)));
+    }
+    return tree.types.run(parameters);
+}
+
 export function structParameters(tree: mut<Tree>, count: uint32): Run<Type> | null {
     return parameters(tree, 0, count, null, null);
 }
@@ -466,6 +504,7 @@ function application(tree: mut<Tree>, forms: Forms, id: TypeId, actuals: Run<Typ
     tree.usage.name(path);
     let value = new Type(path, null, null, null);
     value.actuals = actuals;
+    value.readFields = readRecord(forms.program, forms.layout.families.source, id);
     value.lifetimes = choice ? (forms.layout.lifetime(id) ? 1 : 0) : forms.layout.lifetimeCount(id);
     return value;
 }
@@ -480,7 +519,31 @@ function typeArguments(
     let args = new IdList<Type>();
     const count = forms.layout.families.width(forms.program, id);
     const declared = forms.layout.families.arity(forms.program, id);
+    const reads = readRecord(forms.program, forms.layout.families.source, id);
     for (let i: uint32 = 0; i < count; i += 1) {
+        if (reads) {
+            const storage = fieldType(tree, forms, id, i);
+            if (storage === null) {
+                throw new Error("Missing read field storage");
+            }
+            const origin = open === null ? null : forms.program.types.argument(open, i);
+            let field = storage;
+            if (origin !== null && forms.program.types.open(origin) && field.name === "&") {
+                const actual = forms.program.types.argument(id, i);
+                const shape = forms.program.types.at(origin).shape;
+                if (!is<Variable>(shape) || parameterSlot(forms, scope, shape, origin) !== null) {
+                    const value = argument(tree, forms, scope, origin, actual);
+                    let reference = new Type("&", tree.types.add(value), null, null);
+                    reference.letter = field.letter;
+                    reference.inside = field.inside;
+                    reference.names = field.names;
+                    reference.permanent = field.permanent;
+                    field = reference;
+                }
+            }
+            args.append(tree.types.add(field));
+            continue;
+        }
         const origin =
             open === null || i >= declared ? null : forms.layout.families.argument(forms.program, id, open, i);
         const actual = argument(

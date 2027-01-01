@@ -26,10 +26,8 @@
 import { design } from "../../../design.js";
 import type { IdList } from "@base/identity/list";
 import type {
-    Literal,
     Read,
     Projection,
-    TypeTest,
     Cast,
     Scalar,
     Negate,
@@ -39,7 +37,6 @@ import type {
     ShortCircuit,
     Coalesce,
     Construct,
-    Fill,
     Interpolate,
     FunctionValue,
     Call,
@@ -76,13 +73,8 @@ export function writeExpression(frame: mut<Frame>, page: Source, use: Use): Expr
     design();
 }
 
-/** [lld] Emit the selected form. Each operation records only its own signals at commitment. */
+/** [lld] Emit the selected form. Each operation records only its own signals at commitment. Use the selected constant and record its installation. Read a type test operand once before testing the closed alternative. Supply the closed array type to zero fill without evaluating any operand. */
 function dispatch(frame: mut<Frame>, page: Source, use: Use): ExpressionId | null {
-    design();
-}
-
-/** [lld] Use the selected constant id and expression type for exact bits, text or a module accessor. */
-function writeLiteral(frame: mut<Frame>, page: Source, id: ExpressionRef, node: Literal): ExpressionId | null {
     design();
 }
 
@@ -93,11 +85,6 @@ function writeRead(frame: mut<Frame>, page: Source, id: ExpressionRef, node: Rea
 
 /** [lld] Visit the base before its chosen field, shared member, arm, through-loan or checked selector. Complete acquire after selection and do not repeat an effectful index. */
 function writeProjection(frame: mut<Frame>, page: Source, use: Use, node: Projection<Use>): ExpressionId | null {
-    design();
-}
-
-/** [lld] Read the operand once and test the selected closed alternatives against its native tag. */
-function writeTypeTest(frame: mut<Frame>, page: Source, id: ExpressionRef, node: TypeTest<Use>): ExpressionId | null {
     design();
 }
 
@@ -163,11 +150,6 @@ function writeCoalesce(frame: mut<Frame>, page: Source, consumer: Use, node: Coa
 
 /** [lld] Record demand for the fieldwise constructor on this visit. Emit parts in order and seal the receiver only at complete. */
 function writeConstruct(frame: mut<Frame>, page: Source, id: ExpressionRef, node: Construct<Use>): ExpressionId | null {
-    design();
-}
-
-/** [lld] Use the closed array extent and zero of its element type. There are no operands, including for nested arrays. */
-function writeFill(frame: mut<Frame>, page: Source, id: ExpressionRef, node: Fill): ExpressionId | null {
     design();
 }
 

@@ -33,6 +33,7 @@ import type { PairIndex } from "@base/identity/pair-index";
  * A varying slot unused by a hook contributes no bound merely by being present.
  * Combine the end required by this body and all different end traits of forwarded parameters.
  * When the body uses no local end, an actual forwarded trait is still required.
+ * Project each open read field into the scope of the current body. References keep the selected address and read storage which is already concrete keeps its own form.
  */
 import { design } from "../../../design.js";
 import type { InstanceId } from "@core/storage/key";
@@ -46,6 +47,11 @@ import type { Type } from "../../tree/type.js";
 import type { Routine } from "../../tree/routine.js";
 import type { Source } from "../frame/source.js";
 import type { Forms } from "./typing.js";
+
+/** [lld] Use the source parameter name for a single direct read field and a name derived from the field otherwise. Select a different Rust word for each field. */
+export function readParameters(tree: mut<Tree>, forms: Forms, type: TypeId): Run<Type> {
+    design();
+}
 
 /** [lld] Make the distinct parameters of a shared nominal definition. */
 export function structParameters(tree: mut<Tree>, count: uint32): Run<Type> | null {

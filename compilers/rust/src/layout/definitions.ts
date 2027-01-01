@@ -5,7 +5,7 @@ import type { EndPlan } from "./ends.js";
 import { type FieldNames, fieldTaken } from "./class.js";
 import { concat, decimal } from "../platform/format.js";
 import { bodyExecutor } from "./driver.js";
-import { tagged, arity, argument } from "./union.js";
+import { tagged, arity, argument, readRecord } from "./union.js";
 import { optionalPayload } from "@program/types/type-contents";
 import { Id } from "@base/identity/id";
 import type { IdList } from "@base/identity/list";
@@ -266,6 +266,10 @@ class NativeFields {
         let widths = zeros(program.types.count());
         for (let i: uint32 = 0; i < types.count(); i += 1) {
             const type = types.at(i);
+            if (readRecord(program, source, type)) {
+                widths.replace(type.position, program.types.argumentCount(type));
+                continue;
+            }
             if (program.types.kind(type).same(kindRecord) && supportedRecord(program, selection, source, type)) {
                 widths.replace(type.position, arity(program, source, type));
                 continue;
@@ -597,6 +601,9 @@ function representationGroups(
         if (!kind.same(kindRecord) && !kind.same(kindUnion)) {
             const order = rank(program, ends, type);
             ranks.replace(type.position, order);
+            continue;
+        }
+        if (readRecord(program, source, type)) {
             continue;
         }
         const record = kind.same(kindRecord);

@@ -27,6 +27,7 @@
  * Emit that queue's step alone at the concrete argument list of the visited application.
  * A descent has its own iteration and needs no separate step.
  * Index consuming implementations which bind every argument by layout and operation. A closed supplier cannot occupy the same receiver and operation, even when its local end uses a different operation.
+ * For a record of reads use the field storage parameters in place of both ordinary type and lifetime parameters. The applied field types carry the names.
  */
 
 import type { OutputModules } from "../../selection/modules.js";

@@ -16,6 +16,7 @@ import {
     stepOwner,
 } from "./release/header.js";
 import {
+    typeParameters,
     Names,
     namedArguments,
     binding,
@@ -189,21 +190,6 @@ function typeArguments(out: mut<Writer>, tree: Tree, args: Run<Type>, inferred: 
     out.text(">");
 }
 
-export function typeParameters(tree: Tree, args: Run<Type> | null, initial: string, declares: boolean): string {
-    let text = initial;
-    if (args !== null) {
-        for (let i: uint32 = 0; i < args.count; i += 1) {
-            const param = tree.types.at(tree.types.item(args, i));
-            text = concat(text, concat(text === "" ? "<" : ", ", param.name));
-            const requirement = param.requirement;
-            if (declares && requirement !== null) {
-                text = concat(text, concat(": ", requirement));
-            }
-        }
-    }
-    return text === "" ? "" : concat(text, ">");
-}
-
 export function generics(result: Type): string {
     return result.bound ? declaredLifetimes(result.declared) : "";
 }
@@ -298,6 +284,18 @@ function render(out: mut<Writer>, tree: Tree, type: Type, names: Names): void {
         out.path(spelling);
     }
     const actuals = type.actuals;
+    if (type.readFields && actuals !== null) {
+        out.text("<");
+        for (let i: uint32 = 0; i < actuals.count; i += 1) {
+            if (i !== 0) {
+                out.text(", ");
+            }
+            const field = tree.types.at(tree.types.item(actuals, i));
+            render(out, tree, field, names.field(tree, field));
+        }
+        out.text(">");
+        return;
+    }
     const prefix = namedArguments(tree, type, names);
     if (actuals !== null) {
         typeArguments(out, tree, actuals, names.inferred, prefix);

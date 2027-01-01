@@ -44,6 +44,24 @@ export class Names implements ImplicitlyCopyable {
         return new Names(this.content, this.content, this.several, this.permanent, this.inferred);
     }
 
+    field(tree: Tree, type: Type): Names {
+        const named = this.several;
+        const permanent = this.permanent || type.permanent;
+        if (named === null || permanent) {
+            const name = this.content === 0 ? this.address : this.content;
+            return new Names(name, name, null, permanent, this.inferred);
+        }
+        const inner = type.inner;
+        const lent = type.name === "&" || type.name === "&mut";
+        const content = lent && inner !== null ? tree.types.at(inner) : type;
+        const address: uint32 = lent ? tree.lifetimes.at(named + type.letter - 1) : 0;
+        const start = named + type.inside - 1;
+        const carries = content.lifetimes !== 0 || content.name === "Option";
+        const first: uint32 = carries ? tree.lifetimes.at(start) : 0;
+        const several: uint32 | null = content.lifetimes > 1 ? start : null;
+        return new Names(address, first, several, false, this.inferred);
+    }
+
     // A value that holds its loan itself has one name for both.
     one(): string {
         return this.permanent ? "'static" : lifetimeName(this.content === 0 ? this.address : this.content);
@@ -238,4 +256,19 @@ export function globalName(out: mut<Writer>, row: Global): void {
 
 export function routinePath(out: mut<Writer>, item: RoutineName): void {
     out.path(concat("crate::", concat(item.scope(), concat("::", item.name))));
+}
+
+export function typeParameters(tree: Tree, args: Run<Type> | null, initial: string, declares: boolean): string {
+    let text = initial;
+    if (args !== null) {
+        for (let i: uint32 = 0; i < args.count; i += 1) {
+            const param = tree.types.at(tree.types.item(args, i));
+            text = concat(text, concat(text === "" ? "<" : ", ", param.name));
+            const requirement = param.requirement;
+            if (declares && requirement !== null) {
+                text = concat(text, concat(": ", requirement));
+            }
+        }
+    }
+    return text === "" ? "" : concat(text, ">");
 }

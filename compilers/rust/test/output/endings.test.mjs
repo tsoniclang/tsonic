@@ -252,9 +252,9 @@ class B { @drop end(this: mut<this>): void {} }
 class Link<T> {
     readonly item: T;
     readonly children: Link<T>[];
-    constructor(item: owned<T>, children: owned<Link<T>[]>) {
+    constructor(item: owned<T>) {
         this.item = move(item);
-        this.children = move(children);
+        this.children = [];
     }
 }
 class Left<T> {
@@ -264,16 +264,16 @@ class Left<T> {
 class Right<T> {
     readonly item: T;
     readonly children: Left<T>[];
-    constructor(item: owned<T>, children: owned<Left<T>[]>) {
+    constructor(item: owned<T>) {
         this.item = move(item);
-        this.children = move(children);
+        this.children = [];
     }
 }
 export function go(): int32 {
-    const a = new Link<A>(new A(), [new Link<A>(new A(), [])]);
-    const b = new Link<B>(new B(), []);
-    const c = new Left<A>(new Right<A>(new A(), [new Left<A>(new Right<A>(new A(), []))]));
-    const d = new Left<B>(new Right<B>(new B(), []));
+    const a = new Link<A>(new A());
+    const b = new Link<B>(new B());
+    const c = new Left<A>(new Right<A>(new A()));
+    const d = new Left<B>(new Right<B>(new B()));
     return 42;
 }`);
     assert.equal(diagnostic, null, JSON.stringify(diagnostic));

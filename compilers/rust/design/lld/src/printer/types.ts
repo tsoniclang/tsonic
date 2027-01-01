@@ -13,6 +13,7 @@ import type { Run } from "../tree/run.js";
  * Print applied types from their ordered type rows.
  * Use the selected struct end or enumeration to spell its receiver. Do not recover receiver arguments from a storage declaration.
  * Excludes: Choosing ownership, control flow or evaluation order.
+ * Print the names of an all-read record inside its field arguments. A public alias keeps its declared lifetime list.
  */
 
 import { design } from "../../design.js";
@@ -74,11 +75,6 @@ export function pathArguments(out: mut<Writer>, tree: Tree, args: Run<Type> | nu
 /** [lld] The list of lifetimes after the name of a function, empty where its result holds no loan. Used by module, struct and here. */
 /** [lld] Print one ordered group of type arguments, including the enclosing angles. */
 export function argumentsOf(out: mut<Writer>, tree: Tree, args: Run<Type>, initial: string): void {
-    design();
-}
-
-/** [lld] Append declared type parameters to a lifetime list before closing its angles. */
-export function typeParameters(tree: Tree, args: Run<Type> | null, initial: string, declares: boolean): string {
     design();
 }
 

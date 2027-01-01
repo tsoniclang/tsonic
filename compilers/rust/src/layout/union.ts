@@ -94,6 +94,22 @@ export class UnionNames {
     }
 }
 
+export function readRecord(program: Program, source: Definitions, type: TypeId): boolean {
+    if (!program.types.kind(type).same(kindRecord)) {
+        return false;
+    }
+    const shape = source.record(type);
+    if (shape === null || rowCount(shape.parameters) === 0) {
+        return false;
+    }
+    for (let i: uint32 = 0; i < program.types.argumentCount(shape.pattern); i += 1) {
+        if (!program.types.fieldAccess(shape.pattern, i).read()) {
+            return false;
+        }
+    }
+    return true;
+}
+
 export function arity(program: Program, source: Definitions, type: TypeId): uint32 {
     if (optionalPayload(program, type) !== null) {
         return 1;

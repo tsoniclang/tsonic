@@ -8,8 +8,8 @@ import type { Type } from "../../tree/type.js";
 import type { Tree } from "../../tree/tree.js";
 import { Routine } from "../../tree/routine.js";
 import { attributes, comments, exportName } from "../attributes.js";
-import { binding, lifetimePrefix, lifetimeName } from "../names.js";
-import { whereBounds, argumentsOf, generics, parameter, inputType, printType, typeParameters } from "../types.js";
+import { typeParameters, binding, lifetimePrefix, lifetimeName } from "../names.js";
+import { whereBounds, argumentsOf, generics, parameter, inputType, printType } from "../types.js";
 import { block, routineBlock, sequence } from "../statement.js";
 import type { Writer } from "../writer.js";
 

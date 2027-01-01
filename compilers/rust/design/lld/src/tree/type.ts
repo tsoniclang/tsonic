@@ -51,6 +51,8 @@ export class Type implements ImplicitlyCopyable {
     bounds: Run<Type> | null;
     // A closed spelling in this file, never a replacement for the actual arguments.
     application: string | null;
+    // The arguments carry the individual read types and their loan names.
+    readFields: boolean;
     actuals: Run<Type> | null;
     requirement: string | null;
     /** [lld] How many lifetimes the named type has. 0 without a loan. */
