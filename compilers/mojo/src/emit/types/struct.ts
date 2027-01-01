@@ -54,7 +54,16 @@ import { pendingFields } from "../releases/pending.js";
 import { movedOut } from "../slots/moved.js";
 import { writeBody } from "../body.js";
 import { loopParameter } from "../frame/arguments.js";
-import { fieldType, readFrom, receiverType, separatePart, separateParts, valueType, whichType } from "./typing.js";
+import {
+    fieldType,
+    readFrom,
+    ownReads,
+    receiverType,
+    separatePart,
+    separateParts,
+    valueType,
+    whichType,
+} from "./typing.js";
 
 // Pointer comparison needs nonempty, addressable storage for every owner.
 function emptyReference(link: Link, type: TypeId): boolean {
@@ -139,6 +148,12 @@ function releasing(link: mut<Link>, type: TypeId): Method {
     return named === null ? new Method(releaseName, conventionEnd, null, routine) : closeEnd(link, named, routine);
 }
 
+function constructedType(link: mut<Link>, type: TypeId, receiver: Id<Type>): Id<Type> {
+    const reads = ownReads(link, type) ? link.plain(originRead) : null;
+    const viewed = readFrom(link, receiver, reads, null);
+    return resultOrigins(link, type, viewed);
+}
+
 // def __init__(out self, which: Which[1], …)
 function making(link: mut<Link>, program: Program, layout: Layout, id: InstanceId, type: TypeId): Method {
     if (genericClass(program, type) && !link.names.families.member(id)) {
@@ -151,7 +166,7 @@ function making(link: mut<Link>, program: Program, layout: Layout, id: InstanceI
     let result: Id<Type> | null = null;
     if (link.joinsChanges()) {
         const receiver = receiverType(link, type);
-        result = resultOrigins(link, type, receiver);
+        result = constructedType(link, type, receiver);
     }
     let method = new Method("__init__", conventionMake, result, initialized);
     method.variables = link.signature(null);
@@ -186,17 +201,14 @@ function closedMaking(link: mut<Link>, program: Program, layout: Layout, id: Ins
     link.variables = null;
     link.genericOwner = null;
     // The object keeps its own origins: out self: Row[String, StringSpan[Self.origin_r], Self.origin_r].
-    const reading = link.names.families.generics.reads(program, built);
-    const reads = reading ? link.plain(originRead) : null;
     const closed = valueType(link, built);
-    const viewed = readFrom(link, closed, reads, null);
     link.memberRoutine = id;
     const routine = writeBody(link, program, layout.selected, layout.bodies.instance(id), new Host());
     link.memberRoutine = null;
     const initialized = emptyReference(link, built) ? withIdentity(link, routine) : routine;
     link.variables = variables;
     link.genericOwner = owner;
-    const self = resultOrigins(link, built, viewed);
+    const self = constructedType(link, built, closed);
     let method = new Method("__init__", conventionMake, self, initialized);
     method.variables = link.signature(null);
     return method;
@@ -210,6 +222,12 @@ function fieldOut(link: mut<Link>, type: TypeId, position: uint32, place: Expres
     }
     const declared = openField(link.program, link.names.families.source, type, position);
     return opens(link, declared) ? take(link.tree, place) : movedOut(link, field.type, place);
+}
+
+function constructedType(link: mut<Link>, type: TypeId, receiver: Id<Type>): Id<Type> {
+    const reads = ownReads(link, type) ? link.plain(originRead) : null;
+    const viewed = readFrom(link, receiver, reads, null);
+    return resultOrigins(link, type, viewed);
 }
 
 // def __init__(out self, which: Which[2], var x: Int32, …): every field, for a constant or copy

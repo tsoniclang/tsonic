@@ -55,7 +55,7 @@ import {
 } from "../types/typing.js";
 import { temporary } from "../../tree/binding.js";
 import { Reference, Receiver, Specialize, type Expression } from "../../tree/expression.js";
-import { Associated, originRead, type Type } from "../../tree/type.js";
+import { Associated, OriginOfPlaces, originRead, type Type } from "../../tree/type.js";
 import { Variable } from "../../tree/statement.js";
 
 // The type and the access that a call wants for one input.
@@ -544,8 +544,14 @@ function sharedRecord(
         throw new Error("Missing the place of a shared argument");
     }
     const source = is<Reference>(row) ? frame.link.plain(row.binding) : frame.link.plain(intrinsicReceiver);
-    const read = ownReads(frame.link, type) ? frame.link.plain(new Associated(source, originRead.name)) : null;
-    const exact = readFrom(frame.link, form, read, null);
+    let exact = form;
+    if (ownReads(frame.link, type)) {
+        let places = new IdList<Type>();
+        places.append(frame.link.plain(new Associated(source, originRead.name)));
+        const members = frame.link.tree.types.run(places);
+        const read = frame.link.plain(new OriginOfPlaces(members, true));
+        exact = readFrom(frame.link, form, read, null);
+    }
     const shared = argumentOrigins(frame.link, type, exact, source);
     const view = rebound(frame.link, intrinsicRebind, shared, place);
     return frame.nameRead(binding, view);

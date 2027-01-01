@@ -79,15 +79,15 @@ For `Pair(owner, fail())`, if MoveValue precedes fail the prepared owner follows
 
 ### Standalone blocks with planned releases
 
-A source block directly inside another sequence keeps its own scope when it declares an owner with a planned release. Mojo has no plain block. Use `if True:` for this case. A branch or loop already provides a suite. A block containing only ordinary locals needs no wrapper.
+A source block directly inside another sequence keeps its own scope when it declares an owner with a planned release. Mojo has no plain block. Use `comptime if True:` for this case. The true condition has no runtime cost. A branch or loop already provides a suite. A block containing only ordinary locals needs no wrapper.
 
 For example, the executor takes a lock, reads the questions, releases the guard, polls the questions and takes the lock again. The first read and the last timeout can each fail. Flattening both blocks makes Mojo report an abandoned guard even with the releases in place.
 
-    if True:
+    comptime if True:
         var first = lock(state)
         # Read the questions and release first on each exit.
     poll()
-    if True:
+    comptime if True:
         var second = lock(state)
         # Read the timeout and release second on each exit.
 

@@ -573,7 +573,7 @@ test("timeout releases each guard within its own source block on success and fai
         }`;
     const { files } = projectsOf({ source, boundary: true }).projects[0];
     const code = files.map(file => file.text).join("\n");
-    assert.equal(code.match(/^    if True:/gm)?.length, 2);
+    assert.equal(code.match(/^    comptime if True:/gm)?.length, 2);
     assert.equal(runOutput(files, "two-guards"), "");
 });
 
@@ -607,15 +607,15 @@ test("a nested read shares one view with a loan of the same field and cannot wri
         }`;
     const { files, code } = fileOf(source);
     assert.match(code, /def more\[.*MutOrigin.*\]\(mut at: Positions\[/);
-    assert.equal(code.match(/ref atRead = rebind\[Positions\[/g)?.length, 1);
-    assert.equal(code.match(/warn\(atRead, found\)/g)?.length, 2);
+    assert.equal(code.match(/ref at_read = rebind\[Positions\[/g)?.length, 1);
+    assert.equal(code.match(/warn\(at_read, found\)/g)?.length, 2);
     assert.doesNotMatch(code, /UnsafeAnyOrigin|unsafe_mut_cast/);
     assert.equal(runOutput(files, "shared-positions"), "");
     const broken = files.map(file => ({
         ...file,
         text: file.text.replace(
-            /^(    ref atRead = rebind\[Positions\[.*)$/m,
-            "$1\n    atRead.headers[].right[].n += 2",
+            /^(    ref at_read = rebind\[Positions\[.*)$/m,
+            "$1\n    at_read.headers[].right[].n += 2",
         ),
     }));
     assert.throws(() => runOutput(broken, "write-shared-positions"), /must be mutable|immutable (value|reference)/);
@@ -626,7 +626,7 @@ test("a generic record keeps its element argument when read through a shared vie
         counters +
         `
         class Slot<T> {
-            readonly value: T;
+            readonly value: origins<T, value>;
             here: mut<Count, here>;
             constructor(value: owned<T>, here: mut<Count>) {
                 this.value = move(value);
@@ -644,6 +644,44 @@ test("a generic record keeps its element argument when read through a shared vie
         }`;
     const { files, code } = fileOf(source);
     assert.equal(code.match(/^struct Slot\[/gm)?.length, 1);
-    assert.match(code, /ref slotRead = rebind\[Slot\[\w+, ImmOrigin\(origin_of\(slot\.here_origin\)\)/);
+    assert.match(code, /ref slot_read = rebind\[Slot\[\w+, ImmOrigin\(origin_of\(slot\.here_origin\)\)/);
     assert.equal(runOutput(files, "shared-slot"), "");
+});
+
+test("a constructor which changes a retained argument refuses a shared loan", () => {
+    const source =
+        counters +
+        `
+        function bump(value: mut<Count>): void { value.n += 1; }
+        class Outer {
+            first: mut<Count, first>;
+            other: mut<Count, other>;
+            constructor(first: mut<Count>, other: mut<Count>) {
+                bump(first);
+                this.first = first;
+                this.other = other;
+            }
+        }
+        export function main(): void {
+            let a = new Count(2);
+            let b = new Count(3);
+            const outer = new Outer(a, b);
+            if (outer.first.n !== 3 || outer.other.n !== 3) throw new Error("outer");
+        }`;
+    const { files, code } = fileOf(source);
+    assert.match(
+        code,
+        /def __init__\[(\w+): MutOrigin\]\(out self: Outer\[\1, Self.other_origin\], ref\[\1\] first: Count, ref\[Self.other_origin\] other: Count\)/,
+    );
+    assert.equal(runOutput(files, "constructor-write"), "");
+    const shared = files.map(file => ({
+        ...file,
+        text: file.text
+            .replace("Outer(a, b)", "Outer(lend(a)[], b)")
+            .replace(/^def main_entry/m, "from tsonic_runtime.place import lend\n\ndef main_entry"),
+    }));
+    assert.throws(
+        () => runOutput(shared, "constructor-write-refused"),
+        /mutable|no matching function in initialization/,
+    );
 });

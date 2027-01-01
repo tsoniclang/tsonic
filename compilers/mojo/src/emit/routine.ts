@@ -458,7 +458,11 @@ function recordInput(frame: mut<Frame>, id: BindingRef, change: boolean): Id<Typ
     const read = leadsReads(frame.link, frame.body, id);
     const stores = change && changesLoans(frame.link, frame.body.signature.result.type);
     if (!read && (!stores || !changesLoans(frame.link, row.type))) {
-        if (!row.mode.read() && frame.link.names.families.changes.count(row.type) !== 0) {
+        if (
+            !row.mode.read() &&
+            frame.link.names.families.changes.count(row.type) !== 0 &&
+            frame.link.names.records.order(frame.body).writesThrough.at(id.position) !== 0
+        ) {
             const value = declaredType(frame.link, row.declared, row.type);
             return argumentOrigins(frame.link, row.type, value, null);
         }

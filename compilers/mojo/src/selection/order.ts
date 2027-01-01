@@ -74,6 +74,7 @@ export class Order {
     declared: Uint32Vector;
     whole: Uint32Vector;
     refilled: Uint32Vector;
+    writesThrough: Uint32Vector;
     // The owner of every field that leaves.
     moves: Uint32Vector;
     movedFields: Uint32Vector;
@@ -119,6 +120,7 @@ export class Order {
         this.declared = zeros(count);
         this.whole = zeros(count);
         this.refilled = zeros(count);
+        this.writesThrough = zeros(count);
         this.moves = new Uint32Vector(0xffff_ffff);
         this.movedFields = new Uint32Vector(0xffff_ffff);
         this.paths = createList<ExpressionRef>();
@@ -449,6 +451,7 @@ function written(body: SelectedBody, walk: mut<Order>, target: Use): void {
     if (place !== null && is<BindingRef>(place.root)) {
         walk.change(place.root);
         walk.refilled.replace(place.root.position, walk.order);
+        walk.writesThrough.replace(place.root.position, 1);
         let field: uint32 = 0xffff_ffff;
         if (rowCount(place.path) > 0) {
             const step = rowAt(place.path, 0);
@@ -534,6 +537,16 @@ function fieldMove(walk: mut<Order>, place: Location, owner: uint32, expression:
     }
 }
 
+function argument(body: SelectedBody, walk: mut<Order>, input: Use): void {
+    if (input.mode.mutable() && body.expression(input.expression).reachable) {
+        const place: borrow<Location | null> = body.place(input);
+        if (place !== null && is<BindingRef>(place.root)) {
+            walk.writesThrough.replace(place.root.position, 1);
+        }
+    }
+    use(body, walk, input);
+}
+
 function operands(
     body: SelectedBody,
     walk: mut<Order>,
@@ -610,8 +623,13 @@ function operands(
         }
     } else if (is<Call<Use, Invocation>>(node)) {
         optional(body, walk, node.callee);
-        optional(body, walk, node.receiver);
-        all(body, walk, node.inputs);
+        const receiver: borrow<Use | null> = node.receiver;
+        if (receiver !== null) {
+            argument(body, walk, receiver);
+        }
+        for (let i: uint32 = 0; i < rowCount(node.inputs); i += 1) {
+            argument(body, walk, rowAt(node.inputs, i));
+        }
     } else if (is<Start<Use>>(node)) {
         use(body, walk, node.task);
     } else if (is<Wait<Use, Suspension>>(node)) {

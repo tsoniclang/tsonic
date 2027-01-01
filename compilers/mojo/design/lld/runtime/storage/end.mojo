@@ -3,34 +3,32 @@
 comptime Raised = Movable & Deinitable
 
 trait Planned(Movable):
-    """A type whose end has a moment in the program. List and Optional conform by an extension."""
-    @staticmethod
-    def works() -> Bool:
+    """A type whose end has a moment in the program. Optional, List and Array delegate to their element operations."""
+    def release[E: Raised = Never](deinit self) raises E:
         ...
-    def release[E: Raised](deinit self) raises E:
-        ...
-
-def endworks[T: AnyType]() -> Bool:
-    """Whether the end of a value has work in the program."""
-    ...
 
 def raised[Source: Raised, //, E: Raised](var error: Source) -> E:
     """The same error as the error type of the caller. Stops the program if an end fails that cannot fail."""
     ...
 
 def end[T: Movable, //, E: Raised = Never](var value: T) raises E:
-    """A Planned type releases itself. Any other type ends natively."""
+    """At compile time select native destruction for Deinitable. Otherwise the type must be Planned and release itself exactly once."""
     ...
 
 def endmaybe[T: Movable, //, E: Raised = Never](var value: Optional[T]) raises E:
+    """Only a present element needs an end. Consume the container in either case."""
     ...
 
 def endlist[T: Movable, //, E: Raised = Never](var values: List[T]) raises E:
     """From the last element to the first. All ends run, and the last error goes on."""
     ...
 
+def endarray[T: Movable, count: Int, //, E: Raised = Never](var values: Array[T, count]) raises E:
+    """End natively when possible. Otherwise take elements in reverse order, run every end and propagate the last failure after the vacant array is forgotten."""
+    ...
+
 # A text is read as StringSpan, a trivial value by itself, any other value by a pointer.
-comptime ReadOf[T: Movable, o: ImmOrigin]: Copyable & Deinitable
+comptime ReadOf[T: Movable, o: ImmOrigin]: ImplicitlyCopyable & Deinitable
 
 def lendany[T: Movable, //, o: ImmOrigin](ref[o] value: T) -> ReadOf[T, o]:
     """The origin of the place stays in the loan."""
@@ -38,4 +36,8 @@ def lendany[T: Movable, //, o: ImmOrigin](ref[o] value: T) -> ReadOf[T, o]:
 
 def copyany[T: Movable, o: ImmOrigin](loan: ReadOf[T, o]) -> T:
     """Only for a copy that the source asks for. Requires Copyable at the caller."""
+    ...
+
+def sameany[T: Movable, a: ImmOrigin, b: ImmOrigin](left: ReadOf[T, a], right: ReadOf[T, b]) -> Bool:
+    """Compare text by its spans or a trivial Equatable value by value. Reject all other cases at compile time."""
     ...

@@ -12,16 +12,16 @@ def lend[T: AnyType, //, O: ImmOrigin](ref[O] place: T) -> Pointer[T, O]:
     """Read from the original place and preserve O through projections."""
     ...
 
-def within[Owner: AnyType, T: AnyType, O: ImmOrigin, P: ImmOrigin, //](ref[O] owner: Owner, ref[P] place: T) -> Pointer[T, O]:
-    """Only the selected interior place kept live and stable by owner may use O."""
+def within[O: ImmOrigin, T: AnyType, P: ImmOrigin](ref[P] place: T) -> Pointer[T, O]:
+    """Only the selected interior place kept live and stable by its owner may use O. The caller supplies the proven owner origin as O."""
     ...
 
 def withinmut[O: MutOrigin, T: AnyType, P: MutOrigin](ref[P] place: T) -> Pointer[T, O]:
     """At a change return only, pass the origin of the exact root of this stable mutable projection."""
     ...
 
-def withintext[Owner: AnyType, O: ImmOrigin, //](ref[O] owner: Owner, text: StringSpan) -> StringSpan[O]:
-    """At a return, the same already valid bytes remain stable in owner throughout O."""
+def withintext[O: ImmOrigin](text: StringSpan) -> StringSpan[O]:
+    """At a return, the same already valid bytes remain stable in their owner throughout the selected O. The caller supplies that origin."""
     ...
 
 def constantplace[T: Movable, name: StaticString, make: def() thin -> T]() -> Pointer[T, ImmStaticOrigin]:

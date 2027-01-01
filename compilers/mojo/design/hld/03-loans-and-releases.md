@@ -95,6 +95,14 @@ For suspension or a loan returned by a producer keep the actual owner and select
 
 The loans of the names can overlap for reading. Mojo refuses a write through `atRead`. Bind a repeated read of one stable argument once in its suite. Evaluate a nontrivial argument just once at its original position. Never reuse the reference across a replacement of the owner. A type without mutable loans passes unchanged. A read preserves existing immutable origins. Neither a copy of the record nor a cast to an unknown origin is needed.
 
+**Constructing with write access.** If a routine writes a place or supplies it as a mutable argument, its signature must prove that access. This also holds in a constructor before the loan enters the object. For example, `Outer` can first lend two rows to a resolver that changes them and then keep both loans.
+
+    def __init__[a: MutOrigin, b: MutOrigin](out self: Outer[a, b],
+                                            ref[a] declared: Rows, ref[b] reports: Rows):
+        ...
+
+Use the same selected places and input modes for constructors and other routines. A constructor that simply stores a loan can keep `ref[Self.declared_origin]`. An input with an existing read origin keeps its exact lifetime in a shared argument, for example `ImmOrigin(origin_of(value.origin_r))`.
+
 **Constructing a union.** A union with two or more alternatives that carry a mutable origin has a constructor for each alternative taking just its payload and the existing `Which[tag]` argument. Mojo counts even an empty optional as lending the origins of its type at a call. Initialize absent fields to `None` inside the constructor. Other field unions retain their fieldwise constructor.
 
 Mojo infers the occupied positions from the type of the active payload. An unoccupied mutable position has `EmptyChange`, the empty set of origins. Its one definition takes `origin_of()` without arguments and changes only the mutability of this empty set. No storage is reachable through it. A read view carries the interior origin of each payload and the same mutable positions as the owner.

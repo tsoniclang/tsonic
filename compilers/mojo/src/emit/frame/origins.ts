@@ -65,6 +65,7 @@ class Projection {
     whole: boolean;
     input: uint32 | null;
     result: boolean;
+    writable: boolean;
     record: Id<Type> | null;
     private names: Run<Type> | null;
 
@@ -75,6 +76,7 @@ class Projection {
         this.whole = false;
         this.input = null;
         this.result = false;
+        this.writable = false;
         this.record = null;
         this.names = null;
     }
@@ -88,7 +90,11 @@ class Projection {
             field === null ? this.position : link.names.families.changes.inField(this.owner, field, this.position);
         this.position += 1;
         const input = this.input;
-        if (input !== null && field !== null && link.names.families.changes.overlaps(this.owner, field, index)) {
+        if (
+            input !== null &&
+            field !== null &&
+            (this.writable || link.names.families.changes.overlaps(this.owner, field, index))
+        ) {
             return link.changeInput(input, index);
         }
         if (this.names === null) {
@@ -543,10 +549,12 @@ export function storedOrigin(link: mut<Link>, body: SelectedBody, input: Binding
     if (offset.field === null) {
         return allDestinations(link, body, input);
     }
+    offset.writable = link.names.records.order(body).writesThrough.at(input.position) !== 0;
     return offset.next(link);
 }
 
 export function inputOrigins(link: mut<Link>, body: SelectedBody, input: BindingRef, type: Id<Type>): Id<Type> {
     let offset = destination(link, body, input, body.binding(input).mode.mutable());
+    offset.writable = link.names.records.order(body).writesThrough.at(input.position) !== 0;
     return offset.apply(link, type);
 }
