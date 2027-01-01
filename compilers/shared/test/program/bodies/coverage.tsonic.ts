@@ -21,6 +21,9 @@ import type { Constant } from "../../../src/core/storage/constant.js";
 import { ArmPart, type CleanupPart } from "../../../src/core/storage/layout.js";
 import type { Operand, Taken } from "../../../src/core/storage/place.js";
 import type { InstanceKey } from "../../../src/core/storage/key.js";
+import { kindUnion } from "../../../src/types/domains/domains.js";
+import type { Types } from "../../../src/types/formation/formation.js";
+import type { TypeRow } from "../../../src/types/rows/type-rows.js";
 import { type borrow, Error, is, move, type mut, type uint32 } from "../../../src/platform/core.js";
 import { appendRow, createList, type List, rowAt, rowCount } from "../../../src/platform/list.js";
 import type { BodyList } from "../../../src/program/rows/body-list.js";
@@ -205,6 +208,26 @@ export function readingSelection(assembly: mut<Assembly>, root: uint32 | null): 
 
 export function readingBody(selected: Selection, number: uint32, device: boolean): borrow<SelectedBody, selected> {
     return device ? selected.body(number, new Device()) : selected.body(number, new Host());
+}
+
+// Whether each alternative of the second type is one of the first. Types are given by number.
+export function narrowedReading(assembly: Assembly, whole: uint32, part: uint32): boolean {
+    const types: borrow<Types> = assembly.program.types;
+    const source = new Id<TypeRow>(whole);
+    const result = new Id<TypeRow>(part);
+    const narrow = types.kind(result).same(kindUnion);
+    const count: uint32 = narrow ? types.alternativeCount(result) : 1;
+    for (let i: uint32 = 0; i < count; i += 1) {
+        const wanted = narrow ? types.alternative(result, i) : result;
+        let found = false;
+        for (let j: uint32 = 0; types.kind(source).same(kindUnion) && j < types.alternativeCount(source); j += 1) {
+            found = found || types.alternative(source, j).same(wanted);
+        }
+        if (!found) {
+            return false;
+        }
+    }
+    return true;
 }
 
 export function readings(assembly: Assembly, selected: Selection): List<Reading> {
