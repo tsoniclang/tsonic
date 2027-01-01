@@ -338,7 +338,7 @@ const fields = new Map([
     [
         "Selection",
         words(
-            "facts body environment constantLoanEscapes frameCircle independentField independentInput fieldExtraction unions",
+            "facts body environment constantLoanEscapes frameCircle independentField independentInput fieldExtraction fieldNeedsPlace armNeedsPlace unions",
         ),
     ],
     ["FieldExtraction", words("taken ended unknown")],

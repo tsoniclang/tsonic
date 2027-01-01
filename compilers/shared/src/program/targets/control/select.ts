@@ -31,6 +31,7 @@ import { Graph } from "../../../base/order/graph.js";
 import { ReturnValue, type StatementKind } from "../../../core/bodies/statements.js";
 import { Widen } from "../../../core/operations/build.js";
 import {
+    ArmStep,
     ElementStep,
     FieldStep,
     type Place,
@@ -41,7 +42,19 @@ import {
 } from "../../../core/storage/place.js";
 import { roleImplicitCopy } from "../../../core/storage/origin.js";
 import { type Action, RunEnd } from "../../../core/bodies/release.js";
-import { type Use as ProofUse, type Verified, useEnd, useTake } from "../../../core/bodies/verified.js";
+import {
+    type Use as ProofUse,
+    type Verified,
+    useEnd,
+    useTake,
+    useChange,
+    useLend,
+    usePut,
+    useRead,
+} from "../../../core/bodies/verified.js";
+import { Compare } from "../../../core/operations/compute.js";
+import { OperationRow } from "../../../core/operations/operation.js";
+import { compareIdentity, compareExternal, PlainSubject } from "../../../types/domains/operators.js";
 import { Unpack } from "../../../core/operations/parts.js";
 import { Copy } from "../../../core/operations/transfer.js";
 import { isTemporary, type Slot } from "../../../core/storage/slot.js";
@@ -701,7 +714,18 @@ export class StorageObservations {
     readonly taken: PairIndex;
     readonly ended: PairIndex;
 
-    constructor(independent: owned<PairIndex>, taken: owned<PairIndex>, ended: owned<PairIndex>) {
+    readonly placeFields: PairIndex;
+    readonly placeArms: PairIndex;
+
+    constructor(
+        independent: owned<PairIndex>,
+        taken: owned<PairIndex>,
+        ended: owned<PairIndex>,
+        placeFields: owned<PairIndex>,
+        placeArms: owned<PairIndex>,
+    ) {
+        this.placeFields = move(placeFields);
+        this.placeArms = move(placeArms);
         this.independent = move(independent);
         this.taken = move(taken);
         this.ended = move(ended);
@@ -710,7 +734,15 @@ export class StorageObservations {
 
 // Walk back to the storage that owns this part. A dereference or index
 // separates the affected owner from the handle used to reach it.
-function extracted(view: Observations, place: PlaceId, fields: mut<PairIndex>): void {
+// A null installing flag tracks extraction alone. Otherwise record which
+// projections need a place, excluding a constructor’s initial field write.
+function recordPath(
+    view: Observations,
+    place: PlaceId,
+    fields: mut<PairIndex>,
+    arms: mut<PairIndex>,
+    installing: boolean | null,
+): void {
     const body: borrow<Body> = view.code.body;
     const path = body.place(place);
     const root = path.root;
@@ -719,25 +751,33 @@ function extracted(view: Observations, place: PlaceId, fields: mut<PairIndex>): 
         if (is<TargetStep | ElementStep>(step)) {
             return;
         }
-        if (i === 1 && is<Id<Slot>>(root)) {
+        if (i === 1 && (installing === null || (installing === true && path.steps.count === 1)) && is<Id<Slot>>(root)) {
             const receiver = view.selected.bodies.form(view.program, view.number).receiver;
             if (receiver !== null && receiver.same(root)) {
                 return;
             }
         }
+        const type =
+            i > 1
+                ? stepType(body.step(body.at(path.steps, i - 2)))
+                : is<Id<Slot>>(root)
+                  ? body.slot(root).type
+                  : view.program.constant(root).type;
         if (is<FieldStep>(step)) {
-            const type =
-                i > 1
-                    ? stepType(body.step(body.at(path.steps, i - 2)))
-                    : is<Id<Slot>>(root)
-                      ? body.slot(root).type
-                      : view.program.constant(root).type;
-            fields.insert(type.position, step.position, 1);
+            fields.insert(type.position, installing === null ? step.position : step.position + 1, 1);
+        } else if (is<ArmStep>(step)) {
+            if (installing !== null) {
+                arms.insert(type.position, step.type.position, 1);
+            }
         } else if (is<SharedStep>(step)) {
             for (let j: uint32 = 0; j < step.fields.count; j += 1) {
                 const item = body.member(body.at(step.fields, j));
                 const position = item.position;
-                if (position !== null) {
+                if (installing !== null) {
+                    arms.insert(type.position, item.member.position, 1);
+                    // Zero covers every position when a member is unresolved.
+                    fields.insert(item.member.position, position === null ? 0 : position + 1, 1);
+                } else if (position !== null) {
                     fields.insert(item.member.position, position, 1);
                 }
             }
@@ -745,7 +785,42 @@ function extracted(view: Observations, place: PlaceId, fields: mut<PairIndex>): 
     }
 }
 
-function extractions(view: Observations, taken: mut<PairIndex>, ended: mut<PairIndex>): void {
+function needsPlace(view: Observations, use: ProofUse): boolean {
+    if (use.action.same(useChange) || use.action.same(usePut)) {
+        return true;
+    }
+    if (use.action.same(useLend)) {
+        const slot = use.recipient;
+        const facts: borrow<Facts> = view.selected;
+        if (
+            use.access.mutable() ||
+            !is<Id<Slot>>(slot) ||
+            !is<Host>(view.domain) ||
+            view.number >= facts.bodies.count
+        ) {
+            return true;
+        }
+        const node = facts.loans.nodes.slot(view.number, slot);
+        return facts.lifetimes.escapes(node) || facts.storage.requiresPlace(node);
+    }
+    const site = use.site;
+    if (use.action.same(useRead) && is<Id<OperationRow>>(site)) {
+        const op = view.code.body.row(site).operation;
+        if (is<Compare>(op)) {
+            const subject = op.subject;
+            return is<PlainSubject>(subject) && (subject.same(compareIdentity) || subject.same(compareExternal));
+        }
+    }
+    return false;
+}
+
+function observeStorage(
+    view: Observations,
+    taken: mut<PairIndex>,
+    ended: mut<PairIndex>,
+    fields: mut<PairIndex>,
+    arms: mut<PairIndex>,
+): void {
     const code: borrow<Verified> = view.code;
     for (let i: uint32 = 0; i < code.useCount(); i += 1) {
         const use = code.use(new Id<ProofUse>(i));
@@ -754,7 +829,7 @@ function extractions(view: Observations, taken: mut<PairIndex>, ended: mut<PairI
             continue;
         }
         if (use.action.same(useTake)) {
-            extracted(view, place, taken);
+            recordPath(view, place, taken, arms, null);
         } else if (use.action.same(useEnd)) {
             const site = use.site;
             if (is<Id<Action>>(site)) {
@@ -763,11 +838,13 @@ function extractions(view: Observations, taken: mut<PairIndex>, ended: mut<PairI
                     continue;
                 }
             }
-            extracted(view, place, ended);
+            recordPath(view, place, ended, arms, null);
+        } else if (needsPlace(view, use)) {
+            recordPath(view, place, fields, arms, use.action.same(usePut));
         }
     }
     for (let i: uint32 = 0; i < view.movedPlaces.count(); i += 1) {
-        extracted(view, new Id<Place>(view.movedPlaces.at(i)), taken);
+        recordPath(view, new Id<Place>(view.movedPlaces.at(i)), taken, arms, null);
     }
     for (let id = code.nextReached(0); id !== null; id = code.nextReached(id.position + 1)) {
         const op = code.body.row(id).operation;
@@ -829,6 +906,21 @@ export class Selection {
         return new FieldExtraction(taken, ended, this.facts.outside.crosses(type));
     }
 
+    fieldNeedsPlace(owner: TypeId, position: uint32): boolean {
+        const fields: borrow<PairIndex> = this.storage.placeFields;
+        return (
+            this.facts.outside.crosses(owner) ||
+            fields.lookup(owner.position, 0) !== null ||
+            fields.lookup(owner.position, position + 1) !== null
+        );
+    }
+
+    armNeedsPlace(union: TypeId, member: TypeId): boolean {
+        return (
+            this.facts.outside.crosses(union) || this.storage.placeArms.lookup(union.position, member.position) !== null
+        );
+    }
+
     independentField(field: Id<Field>): boolean {
         return this.storage.independent.lookup(0, field.position) !== null;
     }
@@ -881,6 +973,8 @@ function publish(program: Program, facts: owned<Facts>, stamps: mut<BodyStamps>)
     let rows = createList<SelectedBody>();
     let taken = new PairIndex();
     let ended = new PairIndex();
+    let placeFields = new PairIndex();
+    let placeArms = new PairIndex();
     let bindings = new PairIndex();
     for (let pass: uint32 = 0; pass < 2; pass += 1) {
         const domain: Domain = pass === 0 ? new Host() : new Device();
@@ -891,7 +985,7 @@ function publish(program: Program, facts: owned<Facts>, stamps: mut<BodyStamps>)
                 continue;
             }
             const view = new Observations(program, facts, i, domain, stamps.next());
-            extractions(view, taken, ended);
+            observeStorage(view, taken, ended, placeFields, placeArms);
             if (pass === 0 && i < facts.bodies.count) {
                 unionBindings(view, bindings);
             }
@@ -906,7 +1000,13 @@ function publish(program: Program, facts: owned<Facts>, stamps: mut<BodyStamps>)
         }
     }
     const independent = suppliers.independent(program, facts);
-    const storage = new StorageObservations(move(independent), move(taken), move(ended));
+    const storage = new StorageObservations(
+        move(independent),
+        move(taken),
+        move(ended),
+        move(placeFields),
+        move(placeArms),
+    );
     const unions = new UnionSuppliers(program, facts, rows, move(bindings));
     return new Selection(program, move(facts), move(rows), move(storage), move(unions));
 }

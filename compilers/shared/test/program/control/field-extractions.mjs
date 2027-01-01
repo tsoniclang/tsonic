@@ -27,6 +27,7 @@ const taken = { ...clean, taken: true };
 const ended = { ...clean, ended: true };
 
 export function extractionTests(client) {
+    placeTests(client);
     test("refilling a nested hole preserves the take on each containing type across bodies", () => {
         const read = observe(
             client(),
@@ -126,5 +127,70 @@ export function extractionTests(client) {
         );
         assert.deepEqual(read("run", "pair", 0), clean);
         assert.deepEqual(read("run", "pair", 1), clean);
+    });
+}
+
+// Keep the two storage keys independent. The field is a union and its
+// payload is also supplied as a separate input of the same closed type.
+function places(api, { reference = false, change = false, outside = false, body, helper = "" }) {
+    const source = `
+        ${reference ? "@reference" : ""} class Cell { n: int32; constructor() { this.n = 1; } }
+        class Box { item: Cell | null; constructor() { this.item = new Cell(); } }
+        ${helper}
+        ${outside ? "export " : ""}function probe(box: ${change ? "mut<Box>" : "Box"}, option: Cell | null, other: Cell): int32 {
+            ${body}
+        }
+        ${outside ? "" : "export function run(): int32 { let b = new Box(); return probe(b, null, new Cell()); }"}
+    `;
+    const selected = selection(api, { library: true, source }, outside ? "probe" : "run");
+    const bindings = api.textBody(selected, "probe", null).bindings;
+    const input = name => {
+        const row = bindings.find(b => b.name === name);
+        assert.ok(row, name);
+        return row;
+    };
+    return {
+        field: api.fieldNeedsPlace(selected, input("box"), 0),
+        arm: api.armNeedsPlace(selected, input("option"), input("other")),
+    };
+}
+
+function placeTests(client) {
+    const read = "if (box.item === null) return 0; return box.item.n;";
+    const confined = { field: false, arm: false };
+    const required = { field: true, arm: true };
+    test("field and arm places distinguish nested changes from a confined read", () => {
+        const api = client();
+        assert.deepEqual(places(api, { change: true, body: read }), confined);
+        assert.deepEqual(
+            places(api, { change: true, body: "if (box.item === null) return 0; box.item.n = 2; return 2;" }),
+            required,
+        );
+        assert.deepEqual(places(api, { change: true, body: "box.item = null; return 0;" }), {
+            field: true,
+            arm: false,
+        });
+    });
+    test("field and arm places distinguish returned loans from calls that read by value", () => {
+        const api = client();
+        const helper = "function read(c: Cell): int32 { return c.n; }";
+        assert.deepEqual(
+            places(api, { helper, body: "if (box.item === null) return 0; return read(box.item);" }),
+            confined,
+        );
+        const borrow =
+            'function pick(b: Box): borrow<Cell, b> { if (b.item === null) throw new Error("absent"); return b.item; }';
+        assert.deepEqual(places(api, { helper: borrow, body: "return pick(box).n;" }), required);
+    });
+    test("field and arm places distinguish identity from a comparison of the values", () => {
+        const api = client();
+        const prefix = "if (box.item === null) return 0; return ";
+        assert.deepEqual(places(api, { reference: true, body: prefix + "box.item.n === other.n ? 1 : 0;" }), confined);
+        assert.deepEqual(places(api, { reference: true, body: prefix + "box.item === other ? 1 : 0;" }), required);
+    });
+    test("field and arm places include unknown callers even beside a confined read", () => {
+        const api = client();
+        assert.deepEqual(places(api, { body: read }), confined);
+        assert.deepEqual(places(api, { outside: true, body: read }), required);
     });
 }
