@@ -112,6 +112,7 @@ Check the remaining files against this list in both directions.
         places.test.mjs
         entry.test.mjs
         generic-products.test.mjs
+        one-definition.test.mjs
         nominal-members.test.mjs
         keywords.test.mjs
         programs.test.mjs
@@ -803,9 +804,11 @@ request a copy or move.
 
 ### Cleanup at a type parameter
 
-Use the release path classes from shared for the actual arguments of
-both a nominal layout and a routine, in declaration order. Mark observable
-ends and platform ends that the writer must schedule. Native storage
+Separate the actual arguments of a nominal layout and of a routine, in
+declaration order, by one question: whether the end of the value has
+something to do, in the program or on the platform. The release itself is
+a call of the selected item policy, so that all types with such an end
+share one definition. Native storage
 operations remain the responsibility of the selected item policy. Only
 join compatible path sequences subject to the existing physical, calling
 and bound checks. Pass each remaining split through shared refinement so

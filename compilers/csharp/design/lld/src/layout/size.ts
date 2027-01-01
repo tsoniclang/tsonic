@@ -39,8 +39,8 @@ export class ShapeTable {
     readonly placement: Uint32Vector;
     readonly sizes: Uint32Vector;
     readonly platformEnd: Uint32Vector;
-    /** [lld] Shared path classes of scheduled releases by actual type, including platform obligations. Zero means no planned end. */
-    readonly releasePaths: Uint32Vector;
+    /** [lld] One for a type whose end has something to do, in the program or on the platform. */
+    readonly released: Uint32Vector;
     indices: Uint32Vector;
     aggregates: Type[];
     payloads: Map<uint32, string>;

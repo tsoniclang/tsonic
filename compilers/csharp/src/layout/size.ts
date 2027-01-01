@@ -366,7 +366,8 @@ export class ShapeTable {
     readonly placement: Uint32Vector;
     readonly sizes: Uint32Vector;
     readonly platformEnd: Uint32Vector;
-    readonly releasePaths: Uint32Vector;
+    // One for a type whose end has something to do, either in the program or on the platform.
+    readonly released: Uint32Vector;
     indices: Uint32Vector;
     aggregates: Type[];
     payloads: Map<uint32, string>;
@@ -414,13 +415,13 @@ export class ShapeTable {
         }
         joinNullable(program, this.addressed, flags, sizes);
         selected.facts.contents.owned().spread(platform);
-        let planned = zeros(program.types.count());
+        let released = zeros(program.types.count());
         for (let i: uint32 = 0; i < program.types.count(); i += 1) {
             if (platform.at(i) !== 0 || selected.facts.ends.visible(new Id<TypeRow>(i))) {
-                planned.replace(i, 1);
+                released.replace(i, 1);
             }
         }
-        this.releasePaths = this.definitions.releasePaths(planned);
+        this.released = move(released);
         this.platformEnd = move(platform);
         this.placement = move(flags);
         this.sizes = move(sizes);

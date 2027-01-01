@@ -818,7 +818,7 @@ function memberGroups(
         let paths: string[] = [];
         for (let i: uint32 = 0; i < shapes.program.types.argumentCount(type); i += 1) {
             const arg = shapes.program.types.argument(type, i);
-            paths.push(`${shapes.table.releasePaths.at(arg.position)}`);
+            paths.push(`${shapes.table.released.at(arg.position)}`);
         }
         members.set(candidate.key, new Members(paths.join(",")));
     }
@@ -973,7 +973,12 @@ function refineProducts(shapes: Shapes, families: mut<Map<uint32, Product>>): vo
     for (let i: uint32 = 0; i < keys.count(); i += 1) {
         keys.replace(i, families.containsKey(i) ? families[i].primary : i);
     }
-    const groups = shapes.table.definitions.refine(keys, zeros(shapes.program.instances()));
+    const groups = shapes.table.definitions.refine(
+        keys,
+        zeros(shapes.program.instances()),
+        zeros(shapes.program.types.count()),
+        zeros(shapes.program.instances()),
+    );
     let shared = new Set<uint32>();
     let owners: uint32[] = [];
     for (const family of families) {

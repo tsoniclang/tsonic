@@ -354,7 +354,7 @@ function parameters(
     for (let i: uint32 = 0; i < count; i += 1) {
         const arg = rowAt(body.definition.actuals, i);
         plan.actuals.push(argumentName(program, table, arg));
-        plan.releases.push(`${table.releasePaths.at(arg.position)}`);
+        plan.releases.push(`${table.released.at(arg.position)}`);
         if (varying !== null && !varying.contains(i)) {
             plan.fixed.insert(i);
             plan.names.push(plan.actuals[i]);
@@ -970,7 +970,7 @@ export function specialize(program: Program, selected: Selection, table: ShapeTa
             plans.set(number, move(plan));
         }
     }
-    const refined = definitions.refine(fields, routines);
+    const refined = definitions.refine(fields, routines, zeros(program.types.count()), zeros(program.instances()));
     const varying = varyingInputs(selected, refined, plans, required);
     for (let i: uint32 = 0; i < tree.methods.len(); i += 1) {
         const number = tree.methods[i].method;
