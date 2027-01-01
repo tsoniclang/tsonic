@@ -199,7 +199,8 @@ function release(symbols: Symbols, value: ReleaseValue): string {
 
 function showsType(symbols: Symbols, item: Expression, type: string): boolean {
     if (is<Invoke>(item)) {
-        return construction(symbols, item) === type;
+        const name = construction(symbols, item);
+        return name !== null && name === type;
     }
     if (is<Aggregate>(item)) {
         return item.extent === null && item.armIndex === null && item.type.keyword === type;

@@ -19,6 +19,7 @@ import {
     Child,
     placeStep,
     typedSyntax,
+    loanPlace,
     Syntax,
     runtimeCall,
     FieldAccess,
@@ -253,9 +254,8 @@ function originOf(frame: mut<Frame>, value: uint32): Origin | null {
                 if (arm.scalar) {
                     return null;
                 }
-                let place = new Syntax(["", ".Place"], [base]);
-                place.typeArgument = arm.indirect ? "global::Tsonic.Runtime.Owner" : arm.keyword;
-                return new Origin(frame.add(move(place)), true, at, index);
+                const spelling = arm.indirect ? "global::Tsonic.Runtime.Owner" : arm.keyword;
+                return new Origin(frame.add(loanPlace(base, spelling)), true, at, index);
             }
         } else {
             const key = row.children[1];

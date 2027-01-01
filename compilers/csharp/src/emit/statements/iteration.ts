@@ -18,7 +18,7 @@ import { protectedValue, finishValue } from "../expressions/calls.js";
 import { suspend } from "../suspension/resume.js";
 import { Type } from "../../tree/type.js";
 import { type Statement, Assign, Declare, Evaluate, For, Break, If } from "../../tree/statement.js";
-import { type Expression, Syntax, runtimeCall, Reference } from "../../tree/expression.js";
+import { type Expression, Syntax, loanPlace, runtimeCall, Reference } from "../../tree/expression.js";
 import { completeAt } from "../cleanup/entries.js";
 import { rowCount, rowAt } from "@platform/list";
 import { signalExhausted, type Storage, signalLeft } from "@program/targets/control/bodies";
@@ -271,7 +271,7 @@ export function cursorItem(
         const spelling = type.indirect ? "global::Tsonic.Runtime.Owner" : type.keyword;
         frame.type = type;
         frame.type.address = true;
-        const descriptor = frame.add(new Syntax(["", `.Place<${spelling}>()`], [result]));
+        const descriptor = frame.add(loanPlace(result, spelling));
         frame.type = previous;
         return descriptor;
     }

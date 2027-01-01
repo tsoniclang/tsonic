@@ -841,7 +841,7 @@ When no arm can be copied, the tag and the reference to a separate
 payload need only value access. They may be auto-properties with a
 readonly getter. Inline payloads remain addressable fields. For a
 record with no constructor or aggregate creation, an unaddressed
-scalar or managed handle can be an auto-property. Keep explicit field requests,
+scalar, managed handle or inline product with no storage obligation can be an auto-property. Keep explicit field requests,
 interop layouts, packed fields, ABI attributes, addressed storage,
 reference cells, parameters of an open layout and owners intact.
 

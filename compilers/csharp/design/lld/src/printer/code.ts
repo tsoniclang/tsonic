@@ -53,7 +53,7 @@ export function initialAddress(symbols: Symbols, row: Routine, index: uint32): s
     design();
 }
 
-/** [lld] A stored block element address uses the machine indexed loan operation with its original operands. A confined native element stays a ref. */
+/** [lld] A stored block element address uses the machine indexed loan operation with its original operands. A confined native element stays a ref. Preserve a nested payload conversion as a single operand. A direct expression can omit the outer group. */
 export function childCode(symbols: Symbols, row: Routine, index: uint32): string {
     design();
 }

@@ -9,7 +9,9 @@ These choices belong to native expression and statement construction.
 * Declare an authored local at its actual acquisition with its written
   name. Use `var` for a construction showing exactly the local's type.
   A payload constructor inside a union conversion shows only the payload
-  type. Keep the union name there. Use a typed local where `var` would change numeric width, nullable
+  type. Keep the union name there. Group a nested conversion before a
+  following field, element or method consumes the converted result.
+  Use a typed local where `var` would change numeric width, nullable
   type, target typing or overload selection. Declare separately only
   for a split initialization, a join, a retained home or required cleanup.
   Keep a new capture home on a repeated declaration where an old one lives.

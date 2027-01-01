@@ -270,6 +270,12 @@ export function runtimeCall(owner: string, parts: owned<string[]>, children: own
     return typedSyntax("", "global::Tsonic.Runtime." + owner, move(parts), move(children));
 }
 
+export function loanPlace(receiver: uint32, keyword: string): Syntax {
+    let step = new Syntax(["", ".Place"], [receiver]);
+    step.typeArgument = keyword;
+    return move(step);
+}
+
 export function readUnion(keyword: string, source: uint32): Syntax {
     return typedSyntax("", keyword, [".Read(", ")"], [source]);
 }

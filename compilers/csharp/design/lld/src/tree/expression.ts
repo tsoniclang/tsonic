@@ -212,11 +212,17 @@ export function typedSyntax(prefix: string, type: string, parts: owned<string[]>
     design();
 }
 
-/** [lld] Mark a location projection at construction. Its first operand supplies the base. */
+/** [lld] Keep the payload key separate from the Place method until file binding, for both loop and ordinary loans. */
+export function loanPlace(receiver: uint32, keyword: string): Syntax {
+    design();
+}
+
+/** [lld] Read through the selected union representation. */
 export function readUnion(keyword: string, source: uint32): Syntax {
     design();
 }
 
+/** [lld] Mark a location projection at construction. Its first operand supplies the base. */
 export function placeStep(parts: owned<string[]>, children: owned<uint32[]>): Syntax {
     design();
 }

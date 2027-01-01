@@ -24,7 +24,7 @@ import {
 import { Refusal, siteOf } from "@program/targets/refusal";
 import type { InstanceKey } from "@core/storage/key";
 import type { Layout } from "../layout/layout.js";
-import { fieldAt, fieldRun } from "../layout/class.js";
+import { fieldAt, fieldRun, ownStruct } from "../layout/class.js";
 import { scalarLiteral } from "../layout/shape.js";
 import { Argument, Attribute, Deprecation } from "../tree/attribute.js";
 import { packedTypes } from "./packed.js";
@@ -335,7 +335,13 @@ function argumentProperties(layout: Layout, tree: Tree, types: mut<Struct[]>): v
         for (let j: uint32 = 0; j < types[i].fields.len(); j += 1) {
             const part = types[i].fields[j];
             if (
-                (part.scalar || part.keyword === "global::Tsonic.Runtime.Managed") &&
+                (part.scalar ||
+                    part.keyword === "global::Tsonic.Runtime.Managed" ||
+                    (!part.borrowed &&
+                        !part.separate &&
+                        part.listForm.isEmpty() &&
+                        j < fieldRun(layout.shapes.program, type).count &&
+                        ownStruct(layout.shapes.program, fieldAt(layout.shapes.program, type, j).type))) &&
                 !part.cell &&
                 !part.address &&
                 !part.storage() &&

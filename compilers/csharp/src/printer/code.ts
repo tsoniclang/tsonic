@@ -338,6 +338,9 @@ export function directCode(symbols: Symbols, row: Routine, index: uint32): strin
             }
         }
     }
+    if (is<Aggregate>(item)) {
+        return aggregateCode(symbols, row, item);
+    }
     return childCode(symbols, row, index);
 }
 
@@ -393,6 +396,12 @@ export function childCode(symbols: Symbols, row: Routine, index: uint32): string
     const type = row.expressionTypes[index];
     if (is<MachineUnit>(item) && type.address && type.refReturn.isEmpty()) {
         return machine(symbols, row, item, site, true);
+    }
+    if (is<Aggregate>(item)) {
+        const arm = item.armIndex;
+        if (arm !== null && arm !== 0 && symbols.constructorsByArm[item.type.keyword][arm].isEmpty()) {
+            return "(" + aggregateCode(symbols, row, item) + ")";
+        }
     }
     return expression(symbols, row, item, site);
 }
