@@ -112,6 +112,7 @@ Check the remaining files against this list in both directions.
         places.test.mjs
         entry.test.mjs
         generic-products.test.mjs
+        nominal-members.test.mjs
         keywords.test.mjs
         programs.test.mjs
         suppliers.test.mjs
@@ -689,6 +690,20 @@ them. Supply the enclosing binders and policies at each open helper call.
 Keep a closed application when a varying argument would require a
 different nested declaration or an unavailable policy. Continue to check
 the selected release and native passing conventions independently.
+
+### Lifetimes of indexed results
+
+A reference into the backing array of a growable list survives the
+parameter slot of the list. The selected Tsonic origin still governs
+the loan. For the CLR signature mark by-reference inputs scoped when
+every returned reference selects an array element or forwards a direct
+call with this same guarantee. Begin with element references, so a
+cycle of calls cannot prove its own guarantee. Preserve checked reads.
+
+Such a result can leave a struct instance method. A reference to the
+struct's own inline storage still needs an explicit unscoped receiver.
+Use the extension form where its receiver and generic constraints can
+be expressed. Never relax the CLR escape checks.
 
 ### Native requirement calls under rule 62
 

@@ -40,3 +40,33 @@ export function main(): void {
     assert.match(code, /bool Contains\(in Key<T> key\)/);
     assert.match(code, /Add<T, TItems>\(/);
 });
+
+test("a returned array element crosses scoped helpers and an ordinary struct receiver", () => {
+    const code = run(`class First { n: int32; constructor(n: int32) { this.n = n; } }
+class Second { n: int32; constructor(n: int32) { this.n = n; } }
+class Cells<T> {
+    values: T[];
+    constructor(value: owned<T>) { this.values = [move(value)]; }
+}
+function read<T>(cells: Cells<T>, index: uint32): borrow<T, cells> { return cells.values[index]; }
+class Store<T> {
+    data: Cells<T>;
+    constructor(value: owned<T>) { this.data = new Cells<T>(move(value)); }
+    at(index: uint32): borrow<T, this> { return read(this.data, index); }
+}
+export function main(): void {
+    const first = new Store<First>(new First(4));
+    const second = new Store<Second>(new Second(8));
+    if (first.at(0).n + second.at(0).n !== 12) throw new Error("bad read");
+    try {
+        const missing = first.at(1).n;
+        throw new Error("unchecked");
+    } catch (error) {
+        if (error.message === "unchecked") throw move(error);
+    }
+}`);
+    assert.match(code, /ref readonly T Read<T, TItems>\(\s*scoped in Cells<T, TItems>/);
+    assert.match(code, /readonly ref readonly T At\(uint index\)/);
+    assert.equal(code.match(/internal struct Store\b/g)?.length, 1);
+    assert.doesNotMatch(code, /UnscopedRef/);
+});

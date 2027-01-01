@@ -19,7 +19,9 @@ import { foreignCalls } from "../printer/foreign.js";
 import { nativeSymbols } from "../printer/symbol.js";
 import { Notices } from "../printer/attribute.js";
 import { specialize } from "./definitions.js";
-import { LocalFunction, type Statement } from "../tree/statement.js";
+import type { Routine } from "../tree/routine.js";
+import { CheckedElement, Invoke, Syntax, type Expression } from "../tree/expression.js";
+import { Return, LocalFunction, type Statement } from "../tree/statement.js";
 import { type Tree, SourceFiles } from "../tree/tree.js";
 import type { Adapter, PlainRow } from "../tree/binding.js";
 import { internal } from "../selection/diagnostic.js";
@@ -180,6 +182,7 @@ export function emitProject(program: Program, options: CSharpOptions, selection:
     if (used.managed || used.numbers || used.text || used.collections) {
         project.files.push(messages());
     }
+    scopeReturns(tree);
     const modules = sourceFiles(
         tree,
         types,
@@ -745,6 +748,72 @@ function declarationScopes(
         for (const word of space.split(".")) {
             declareIn(scopes, parent, word);
             parent = parent.isEmpty() ? word : parent + "." + word;
+        }
+    }
+}
+
+function arrayReference(row: Routine, id: uint32, proven: Set<uint32>): boolean {
+    const item: borrow<Expression> = row.expressions[id];
+    if (is<Invoke>(item)) {
+        return item.direct && !item.native && item.slot === null && proven.contains(item.method);
+    }
+    let receiver: uint32 = 0;
+    if (is<CheckedElement>(item)) {
+        receiver = item.receiver;
+    } else if (is<Syntax>(item) && item.projection && item.children.len() === 2) {
+        receiver = item.children[0];
+    } else {
+        return false;
+    }
+    const type = row.expressionTypes[receiver];
+    return type.listForm === "array" || (type.block && type.inlineStorage.isEmpty() && !type.emptyArray);
+}
+
+function arrayReturns(row: Routine, proven: Set<uint32>): boolean {
+    let found = false;
+    for (const item of row.statements) {
+        if (is<Return>(item)) {
+            const value = item.value;
+            if (!item.byRef || value === null || !arrayReference(row, value, proven)) {
+                return false;
+            }
+            found = true;
+        }
+    }
+    return found;
+}
+
+// No returned byref may refer to an input slot. A direct call can
+// forward that guarantee only after the callee has established it.
+function scopeReturns(tree: mut<Tree>): void {
+    let candidates: uint32[] = [];
+    for (let i: uint32 = 0; i < tree.methods.len(); i += 1) {
+        if (!tree.methods[i].result.refReturn.isEmpty()) {
+            candidates.push(i);
+        }
+    }
+    let proven = new Set<uint32>();
+    let changed = true;
+    while (changed) {
+        changed = false;
+        for (const i of candidates) {
+            const row: borrow<Routine> = tree.methods[i];
+            if (!proven.contains(row.method) && arrayReturns(row, proven)) {
+                proven.insert(row.method);
+                changed = true;
+            }
+        }
+    }
+    for (const i of candidates) {
+        if (proven.contains(tree.methods[i].method)) {
+            for (let j: uint32 = 0; j < tree.methods[i].inputs.len(); j += 1) {
+                const slot = tree.methods[i].inputs[j];
+                if (!tree.methods[i].variables[slot].mode.isEmpty()) {
+                    tree.methods[i].variables[slot].scoped = true;
+                }
+            }
+        } else if (tree.methods[i].returnsReceiver) {
+            tree.methods[i].explicitReceiver = true;
         }
     }
 }

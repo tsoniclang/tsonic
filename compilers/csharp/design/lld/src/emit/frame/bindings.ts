@@ -94,6 +94,7 @@ export function mode(content: PassingMode, interior: boolean): string {
 /** [lld] Reserve storage protocol signatures on retained products before assigning an authored instance method. */
 /** [lld] Reuse the reserved constructor only for another application of the same admitted product with an identical CLR signature. Preserve explicit receiver factories for unrepresentable members. */
 /** [lld] Compare against the zero-input signature of each actual storage operation after erasing the receiver. The static storage policy has explicit interface implementations and reserves no authored method name. */
+/** [lld] Reserve a legal instance signature before body emission. Defer the extra receiver lifetime restriction on a byref result until all returned places are available. */
 export function reserveMember(layout: mut<Layout>, row: mut<Routine>, body: SelectedBody): void {
     design();
 }

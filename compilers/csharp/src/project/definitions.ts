@@ -873,7 +873,7 @@ function representation(row: Routine, plan: Parameters): string {
     for (const slot of row.inputs) {
         const variable = row.variables[slot];
         const mode = plan.reads.contains(slot) ? "in " : variable.mode;
-        parts.push(mode + (plan.slots.get(slot) ?? variable.type.keyword));
+        parts.push((variable.scoped ? "scoped " : "") + mode + (plan.slots.get(slot) ?? variable.type.keyword));
     }
     return parts.join("|");
 }

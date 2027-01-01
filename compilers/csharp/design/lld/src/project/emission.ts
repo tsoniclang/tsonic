@@ -82,3 +82,8 @@ function sourcePath(path: string, style: boolean): string {
 function planImports(program: Program, symbols: mut<Symbols>, types: Struct[], style: boolean): void {
     design();
 }
+
+/** [lld] Prove array-backed ref returns for the completed native bodies before grouping signatures. Close direct forwarding over already proven callees. Scope the inputs of those methods and require explicit receivers for the remaining receiver-borrowing signatures. */
+function scopeReturns(tree: mut<Tree>): void {
+    design();
+}

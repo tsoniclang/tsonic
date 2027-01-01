@@ -400,7 +400,6 @@ export function reserveMember(layout: mut<Layout>, row: mut<Routine>, body: Sele
         type.address ||
         layout.detached.contains(row.method) ||
         (row.constructs && type.separate && key === type.keyword + ".ctor()") ||
-        (row.returnsReceiver && !row.result.refReturn.isEmpty()) ||
         type.scalar ||
         type.view ||
         type.block ||
