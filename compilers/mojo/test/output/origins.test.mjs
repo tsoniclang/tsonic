@@ -58,7 +58,7 @@ test("a choice between two loans for a change returns both of them", () => {
     assert.equal(runOutput(files, "choice"), "");
 });
 
-test("each application of a type function has its own struct", () => {
+test("all applications of a class with a type function share one struct", () => {
     const source = `
         class Box<T> { readonly value: T; constructor(value: owned<T>) { this.value = move(value); } }
         class Wrap<T> { readonly value: T; readonly n: int32; constructor(value: owned<T>) { this.value = move(value); this.n = 1; } }
@@ -70,7 +70,7 @@ test("each application of a type function has its own struct", () => {
         }
     `;
     const { files, code } = fileOf(source);
-    assert.match(code, /struct TagBox/);
-    assert.match(code, /struct TagWrap/);
+    assert.equal(code.match(/^struct Tag\b/gm)?.length, 1);
+    assert.match(code, /^struct Tag\[ItemStorage: /m);
     assert.equal(runOutput(files, "type-function"), "");
 });

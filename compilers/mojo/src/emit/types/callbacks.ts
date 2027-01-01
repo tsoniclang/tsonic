@@ -3,12 +3,12 @@ import { IdList } from "@base/identity/list";
 import { type mut, type uint32 } from "@platform/core";
 import type { TypeId } from "@types/rows/type-rows";
 import { releaseName } from "../../layout/view.js";
-import { runtimeKnown, runtimeTakeobject } from "../../runtime/catalog.js";
+import { runtimeFailure, runtimeKnown, runtimeTakeobject } from "../../runtime/catalog.js";
 import { temporary } from "../../tree/binding.js";
 import type { Expression } from "../../tree/expression.js";
 import { copyNever, type Method, StructField, StructForm, StructItem } from "../../tree/item.js";
 import { Evaluate, type Statement, Variable } from "../../tree/statement.js";
-import { conventionPlace, conventionRead, MethodType, Parameter, SignatureInput } from "../../tree/type.js";
+import { conventionPlace, conventionRead, MethodType, Outcome, Parameter, SignatureInput } from "../../tree/type.js";
 import { applied } from "../adapters/apply.js";
 import { type ExpressionId, invoke, load, member, reference } from "../frame/expression.js";
 import type { Link } from "../frame/link.js";
@@ -32,7 +32,10 @@ export function nativeRecord(link: mut<Link>, type: TypeId, methods: IdList<Meth
         const row = link.tree.methods.at(methods.at(i));
         const name = row.name;
         const inputs = row.routine.parameters;
-        const outcome = row.routine.outcome;
+        const throws = link.layout.releasing.throws(type);
+        // The end of a native object raises `Failure`. Only the end of the whole value names the error type of its caller.
+        const error = throws ? link.runtimeType(runtimeFailure) : null;
+        const outcome = row.variables === null ? row.routine.outcome : new Outcome(null, error);
         let parameters = new IdList<Parameter>();
         for (let j: uint32 = 0; j < inputs.count; j += 1) {
             const id = link.tree.parameters.item(inputs, j);
