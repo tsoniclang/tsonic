@@ -272,16 +272,34 @@ class Suppliers {
         this.open = move(found);
     }
 
+    private required(families: Families, type: TypeId, partner: TypeId, fails: boolean): boolean {
+        const owner = families.groups.layout(type);
+        const operation: uint32 = fails ? 2 : 1;
+        if (this.open.lookup(owner.position, operation) !== null) {
+            return false;
+        }
+        const direct = families.bounds.suppliesEnd(type, owner, fails);
+        if (type.same(partner)) {
+            return direct;
+        }
+        const other = families.groups.layout(partner);
+        return (
+            this.open.lookup(other.position, operation) === null &&
+            (direct || families.bounds.suppliesEnd(partner, other, fails))
+        );
+    }
+
     supplyEnds(tree: mut<Tree>, modules: mut<OutputModules>, forms: Forms, type: TypeId, row: Struct | null): boolean {
         const families: borrow<Families> = forms.layout.families;
         const owner = families.groups.layout(type);
-        const plain = families.bounds.plainLayout(owner);
+        const partner = row === null ? forms.layout.partner(type) : type;
+        const other = families.groups.layout(partner);
+        const plain = families.bounds.plainLayout(owner) && families.bounds.plainLayout(other);
         if (plain && !owner.same(type)) {
             return true;
         }
-        const ordinary =
-            families.bounds.suppliesEnd(type, owner, false) && this.open.lookup(owner.position, 1) === null;
-        const checked = families.bounds.suppliesEnd(type, owner, true) && this.open.lookup(owner.position, 2) === null;
+        const ordinary = this.required(families, type, partner, false);
+        const checked = this.required(families, type, partner, true);
         if (!ordinary && !checked) {
             return true;
         }
@@ -293,7 +311,7 @@ class Suppliers {
         if (!plain && parameters !== null && application === null) {
             return false;
         }
-        const explicit = families.ends.consumingEnd(type);
+        const explicit = families.ends.consumingEnd(type) || families.ends.consumingEnd(partner);
         for (let action: uint32 = 0; action < 2; action += 1) {
             const fails = action !== 0;
             if (fails ? !checked : !ordinary) {
