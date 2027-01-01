@@ -617,6 +617,20 @@ const remaining = [
 // LLD 16. Each row names a path, core team decision, measurements and shared tests.
 checkTargetFiles(root, [
     {
+        path: "common/src/text/builder.csharp.ts",
+        decision: "Jeswin, 1 January 2027. A private builder per target, no public type. Ada, A-3882.",
+        measurements:
+            "20,000 appends of 1 to 22 characters with NativeAOT: 5,356 ns each with +=, 3.4 ns with StringBuilder.",
+        tests: "test/contracts for join, UTF-8 and readline",
+    },
+    {
+        path: "packages/json/src/sink.csharp.ts",
+        decision: "Jeswin, 1 January 2027. A private builder per target, no public type. Ada, A-3882.",
+        measurements:
+            "20,000 appends of 1 to 22 characters with NativeAOT: 5,356 ns each with +=, 3.4 ns with StringBuilder.",
+        tests: "packages/json/test/cases/construct.ts and errors.ts",
+    },
+    {
         path: "common/src/collections/buckets.js.ts",
         decision: "Claude and Ada, 29 December 2026, A-2851. Map keys to stable row numbers in the engine.",
         measurements:

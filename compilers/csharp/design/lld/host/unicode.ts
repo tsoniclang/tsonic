@@ -1,7 +1,8 @@
+import { StringBuilder } from "System.Text";
 import { design } from "../design.js";
 
 export class TextPieces {
-    parts: string[];
+    text: StringBuilder;
 
     constructor() {
         design();
@@ -21,9 +22,5 @@ export function appendScalar(output: mut<TextPieces>, scalar: uint32): void {
 }
 
 export function finishText(output: TextPieces): string {
-    design();
-}
-
-export function removePart(output: mut<TextPieces>): boolean {
     design();
 }
