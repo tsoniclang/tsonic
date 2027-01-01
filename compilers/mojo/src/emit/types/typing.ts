@@ -219,9 +219,9 @@ export function inferredObject(link: mut<Link>, type: Id<Type>): Id<Type> {
     let changed = false;
     for (let i: uint32 = 0; i < from.count; i += 1) {
         const old = link.tree.types.item(from, i);
-        const open = link.tree.types.at(old).inputs.count !== 0 && usesAny(link, old);
-        inputs.append(open ? link.plain(intrinsicAny) : old);
-        changed = changed || open;
+        const next = inferredArgument(link, old);
+        inputs.append(next);
+        changed = changed || !next.same(old);
     }
     if (!changed) {
         return type;
@@ -230,14 +230,21 @@ export function inferredObject(link: mut<Link>, type: Id<Type>): Id<Type> {
     return link.tree.types.add(new Type(name, run));
 }
 
-function usesAny(link: Link, type: Id<Type>): boolean {
+export function inferredArgument(link: mut<Link>, type: Id<Type>): Id<Type> {
+    return link.tree.types.at(type).inputs.count !== 0 && findsOrigin(link, type) ? link.plain(intrinsicAny) : type;
+}
+
+function findsOrigin(link: Link, type: Id<Type>): boolean {
     const row = link.tree.types.at(type);
     const name = row.name;
-    if (is<Intrinsic>(name) && name.name === intrinsicAny.name) {
+    if (
+        is<Intrinsic>(name) &&
+        (name.name === intrinsicAny.name || name.name === intrinsicRead.name || name.name === intrinsicChange.name)
+    ) {
         return true;
     }
     for (let i: uint32 = 0; i < row.inputs.count; i += 1) {
-        if (usesAny(link, link.tree.types.item(row.inputs, i))) {
+        if (findsOrigin(link, link.tree.types.item(row.inputs, i))) {
             return true;
         }
     }

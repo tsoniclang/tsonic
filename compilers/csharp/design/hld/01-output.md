@@ -649,6 +649,29 @@ A generic class or generic record has one C# declaration with all its parameters
 
 **Second bodies of one method.** They follow the five reasons of rule 62. A body that needs a fixed argument is a static method of the function container of the module whose first input names that application. A second constructor body is a static factory. One limit of C# has a key of its own: an end that waits, because `Items.Release` is synchronous.
 
+### How a generic definition gets its types
+
+**One rule for every spelling.** The native type of a closed application equals the native type of the open form with its arguments put in:
+
+    Spell(List<Row<string, uint32>>)  ==  Spell(List<Row<K, V>>) with K = string, V = uint
+    ListBlock<Row<string, uint, PlainItems<string>, PlainItems<uint>>, StoredItems<Row<string, uint, …>>>
+
+So one function spells both, and a generic body and its closed callers agree without a comparison. It asks for the scope of the parameters, the declared type and the closed type, and gives the `Type` with which a variable, an expression, a result or a field is created. Nothing renames a type afterwards. What would break the rule is decided once for each declaration:
+
+- A struct of a generic declaration implements `StoredValue` and is an element under `StoredItems`, also for arguments without an end. `Releases` is a constant made from the policies of its arguments, so a block of plain rows has no loop at its end.
+- The placement behind a managed box, a loan cell, an interior word and the names of the storage operations hold for all applications if one of them needs them.
+- Where the rule cannot hold, a field gets a parameter of its own, as above. A fixed array of a parameter type and an atomic word are such fields. A signature with such a type is a second body under the named limit "native form of a signature".
+
+**Values of a parameter type.** They have three operations, and one function writes each: a transfer `Transfer.Take(ref value)`, a copy `KItems.Copy(value)` and an end `KItems.End(ref value)`. A body that only moves, lends, ends, copies or compares such values has the same text for every argument. A conversion, arithmetic, an order, a text built from the value, a type test or a branch on the type depends on the argument. Which parameter positions a body depends on is found once in shared for C# and Mojo, and a call carries the dependence of the callee to its caller.
+
+**One policy for each type.** A closed type has one policy struct in the whole program. It is `PlainItems<T>` or `StoredItems<T>` if the type needs nothing else, otherwise a generated struct that implements `Items` and every work that the program asks of this type. So `Map<string, int>` and a `Row<string, int>` inside it name the same policy, and the rule above holds for policies too. `Items` compares as well: `KItems.Same(left, right)` is the comparison of the type, with the operator `==` for a floating-point number, because `Equals` treats two NaN values as equal.
+
+**Open unions.** A union type with a parameter follows the record: `definitions.union` gives its pattern and arguments, and it has one generic struct. An arm of a parameter type has a named factory, because C# cannot convert implicitly if two arguments are the same type. `T | null` in a signature is `Maybe<T>` of the runtime. A closed caller whose own form is `uint?`, `string?` or a union struct converts the result at the call:
+
+    uint? count = counts.Remove("a").Nullable();
+
+**Order of the work.** Names and policies of every generic declaration, then the closed layouts, then the bodies. Policies are a fixpoint over the declarations: a parameter has one if a field stores the value in a block, if a written body ends, copies or compares a value of it, or if it is handed to a declaration that has one at that position. Every step reads the selected bodies and never the emitted text.
+
 ### Records and containers in generic definitions under rule 62
 
 A record type with a generic alias is a generic struct. The alias declares its parameters, and every closed record that applies the alias supplies the arguments:

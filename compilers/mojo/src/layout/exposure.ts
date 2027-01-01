@@ -324,6 +324,7 @@ function recorded(program: Program, declared: TypeId): boolean {
 }
 
 // A record shows the values behind its loans: struct Entry[K, V, origin_r] has key: ReadOf[Self.K, Self.origin_r].
+// The values that it owns only move with it.
 function held(program: Program, subject: Subject, declared: TypeId, type: TypeId, marks: mut<Uint32Vector>): void {
     const fields = fieldRun(program, type);
     for (let i: uint32 = 0; i < fields.count; i += 1) {
@@ -331,8 +332,6 @@ function held(program: Program, subject: Subject, declared: TypeId, type: TypeId
         const source = program.types.argument(declared, i);
         if (field.content.read() && program.types.open(source)) {
             shown(program, subject, source, field.type, marks);
-        } else {
-            exposed(program, source, subject, marks, false);
         }
     }
 }

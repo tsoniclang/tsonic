@@ -88,6 +88,26 @@ export class Subject implements ImplicitlyCopyable {
         return true;
     }
 
+    // Whether the type is written with this parameter.
+    names(program: Program, type: TypeId, position: uint32): boolean {
+        if (!program.types.open(type)) {
+            return false;
+        }
+        if (is<Variable>(program.types.at(type).shape)) {
+            const place = this.position(program, type);
+            return place !== null && place === position;
+        }
+        const union = program.types.kind(type).same(kindUnion);
+        const count = union ? program.types.memberCount(type) : program.types.argumentCount(type);
+        for (let i: uint32 = 0; i < count; i += 1) {
+            const inside = union ? program.types.member(type, i) : program.types.argument(type, i);
+            if (this.names(program, inside, position)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     // Whether a value of the type owns a value of this one parameter.
     owns(program: Program, generics: Generics, type: TypeId, position: uint32): boolean {
         if (!program.types.open(type)) {

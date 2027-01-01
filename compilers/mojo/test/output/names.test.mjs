@@ -365,10 +365,9 @@ test("generic text loans keep the element address and a self-reading call finish
     const { files } = projectsOf({ source }).projects[0];
     const code = files.map(file => file.text).join("\n");
     assert.doesNotMatch(code, /\btext = both\([^\n]*\btext\b/);
-    assert.match(code, /def first_message\(rows: List\[Message\]\).* -> Pointer\[Message, origin_of\(rows\)\]/);
-    assert.match(code, /def first_string\(rows: List\[String\]\).* -> StringSpan\[origin_of\(rows\)\]/);
-    assert.match(code, /return within\[origin_of\(rows\)\]\(rows\[/);
-    assert.match(code, /return withintext\[origin_of\(rows\)\]\(StringSpan\(rows\[/);
+    assert.match(code, /def first\[T: Movable\]\(rows: List\[T\]\) raises Failure -> ReadOf\[T, origin_of\(rows\)\]:/);
+    assert.equal((code.match(/def first\b/g) ?? []).length, 1);
+    assert.match(code, /return rebind_var\[ReadOf\[T, origin_of\(rows\)\]\]\(lendany\(rows\[/);
     assert.equal(runOutput(files, "generic-text-loan"), "");
 });
 
@@ -509,7 +508,7 @@ test("static requirements share a native trait and preserve each method's effect
     const { files } = projectsOf({ source }).projects[0];
     const code = files.map(file => file.text).join("\n");
     assert.equal((code.match(/trait Rule\b/g) ?? []).length, 1, code);
-    assert.match(code, /def ask\[R: [^\n]*Rule\]/);
+    assert.match(code, /def ask\[R: [^\n]*Rule, origin_rule: ImmOrigin = ImmStaticOrigin\]\(rule: ReadOf\[R, origin_rule\]/);
     assert.equal((code.match(/def ask\b/g) ?? []).length, 1);
     assert.match(code, /def score\(self, n: Int32\) raises Failure -> Int32: \.\.\./);
     assert.match(code, /def direct\(n: Int32\) -> Int32:/);
@@ -548,7 +547,7 @@ test("associated arguments belong to the witness in free functions and dependent
     const { files } = projectsOf({ source }).projects[0];
     const code = files.map(file => file.text).join("\n");
     assert.equal((code.match(/trait Rule\b/g) ?? []).length, 1, code);
-    assert.match(code, /def use\[R: .*Rule.*\]\(rule: R, n: R\.Key\)/, code);
+    assert.match(code, /def use\[R: .*Rule.*\]\(rule: ReadOf\[R, origin_rule\], n: R\.Key\)/, code);
     assert.match(code, /def run\[R: .*\].*Forward\[R\.Key\]/);
     assert.match(code, /def score\(self, n: Self\.Key\)/);
     assert.equal((code.match(/comptime Key = /g) ?? []).length, 2);
