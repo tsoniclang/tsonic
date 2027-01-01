@@ -458,7 +458,7 @@
       ]
     },
     {
-      "rule": "A position of another text fails",
+      "rule": "Offsets are checked against the supplied text. Comparisons use offsets alone.",
       "cases": [
         {
           "name": "a-part-with-two-texts",
@@ -481,7 +481,7 @@
                 "a",
                 "b"
               ],
-              "throws": "The position belongs to another text"
+              "gives": "a"
             }
           ]
         },
@@ -498,7 +498,23 @@
                 "a",
                 "b"
               ],
-              "throws": "The position belongs to another text"
+              "gives": true
+            },
+            {
+              "call": "run",
+              "with": [
+                "a",
+                "bc"
+              ],
+              "throws": "The position is not at the start of a character of this text"
+            },
+            {
+              "call": "run",
+              "with": [
+                "😀",
+                "x"
+              ],
+              "throws": "The position is not at the start of a character of this text"
             }
           ]
         },
@@ -515,7 +531,7 @@
                 "a",
                 "b"
               ],
-              "throws": "The position belongs to another text"
+              "gives": 1
             },
             {
               "call": "run",
@@ -524,6 +540,22 @@
                 "😀"
               ],
               "gives": 4
+            },
+            {
+              "call": "run",
+              "with": [
+                "a",
+                "bc"
+              ],
+              "throws": "The position is not at the start of a character of this text"
+            },
+            {
+              "call": "run",
+              "with": [
+                "😀",
+                "x"
+              ],
+              "throws": "The position is not at the start of a character of this text"
             }
           ]
         },
@@ -540,7 +572,23 @@
                 "a",
                 "b"
               ],
-              "throws": "The position belongs to another text"
+              "gives": 1
+            },
+            {
+              "call": "run",
+              "with": [
+                "a",
+                "bc"
+              ],
+              "throws": "The position is not at the start of a character of this text"
+            },
+            {
+              "call": "run",
+              "with": [
+                "😀",
+                "x"
+              ],
+              "throws": "The position is not at the start of a character of this text"
             }
           ]
         },
@@ -557,7 +605,7 @@
                 "a",
                 "b"
               ],
-              "throws": "The position belongs to another text"
+              "gives": true
             }
           ]
         },
@@ -574,7 +622,7 @@
                 "a",
                 "b"
               ],
-              "throws": "The position belongs to another text"
+              "gives": false
             }
           ]
         },
@@ -612,9 +660,9 @@
               "call": "run",
               "with": [
                 "a",
-                "b"
+                "bb"
               ],
-              "gives": "The position belongs to another text"
+              "gives": "The position is not at the start of a character of this text"
             }
           ]
         }
@@ -758,8 +806,8 @@
             {
               "code": "CALL03",
               "at": "1",
-              "start": 107,
-              "end": 108,
+              "start": 134,
+              "end": 135,
               "expected": "String",
               "actual": "Integer"
             }
@@ -818,6 +866,25 @@
               "end": 100,
               "expected": "Position",
               "actual": "Integer"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "Stepping requires the text receiver",
+      "cases": [
+        {
+          "name": "stepping-without-the-text",
+          "library": true,
+          "refused": [
+            {
+              "code": "CALL02",
+              "at": "p.next()",
+              "start": 105,
+              "end": 113,
+              "expected": 2,
+              "actual": 1
             }
           ]
         }

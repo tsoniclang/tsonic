@@ -1,4 +1,5 @@
 import {
+    next,
     characterCount,
     contains,
     end as textEnd,
@@ -123,7 +124,7 @@ export function makeFolder(path: string, parents: boolean): string | null {
         if (slash === null) {
             return first;
         }
-        start = slash.next() ?? path.textEnd();
+        start = path.next(slash) ?? path.textEnd();
     }
 }
 

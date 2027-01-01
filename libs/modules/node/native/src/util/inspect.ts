@@ -1,4 +1,14 @@
-import { Position, end as textEnd, find, join, offset16, slice, start } from "common:text";
+import {
+    code as textCode,
+    next as textNext,
+    Position,
+    end as textEnd,
+    find,
+    join,
+    offset16,
+    slice,
+    start,
+} from "common:text";
 import { quoteText } from "common:console/format";
 import { stripVTControlCharacters } from "./terminal";
 import type { ResolvedOptions } from "./options";
@@ -18,11 +28,11 @@ export function inspectText(value: string, options: ResolvedOptions): string {
     let cut: boolean = false;
     let cutPos: Position = value.textEnd();
     while (true) {
-        const code = pos.code();
+        const code = value.textCode(pos);
         if (code === null) {
             break;
         }
-        const next = pos.next() ?? end;
+        const next = value.textNext(pos) ?? end;
         const units: int32 = code > 65535 ? 2 : 1;
         total += units;
         if (!cut) {

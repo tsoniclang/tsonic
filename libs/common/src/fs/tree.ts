@@ -1,5 +1,17 @@
 import { Set } from "../collections";
-import { end as textEnd, endsWith, findLast, isEmpty, join, slice, split, start, startsWith } from "../text";
+import {
+    previous as textPrevious,
+    code,
+    end as textEnd,
+    endsWith,
+    findLast,
+    isEmpty,
+    join,
+    slice,
+    split,
+    start,
+    startsWith,
+} from "../text";
 import { changeMode, changeTimes, copyContents, readLink, removeFile, statNumbers } from "./files";
 import { checkPath } from "./validate";
 import { listFolder, makeFolder, makeLink, statOptional } from "./operations";
@@ -71,8 +83,8 @@ class Leave {
 function parent(path: string): string {
     let end = path.textEnd();
     while (end.compare(path.start()) !== 0) {
-        const previous = end.previous();
-        if (previous === null || (previous.code() ?? 0) !== 47) {
+        const previous = path.textPrevious(end);
+        if (previous === null || (path.code(previous) ?? 0) !== 47) {
             break;
         }
         end = previous;

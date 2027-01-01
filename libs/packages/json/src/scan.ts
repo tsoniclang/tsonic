@@ -1,5 +1,5 @@
 import { Set } from "common:collections";
-import { Position, join, start } from "common:text";
+import { code, previous, after, Position, join, start } from "common:text";
 import { Token, decoded, advance, endCode } from "./token";
 import { field, maxDepth, depthMessage } from "./path";
 
@@ -8,9 +8,9 @@ type Open = { object: boolean; id: uint32; count: uint32; name: Position | null 
 type Name = { start: Position; end: Position; escaped: boolean };
 type Location = { path: string; offset: uint32 };
 
-function matches(raw: Name, text: string): boolean {
-    const end = advance(raw.start).after(text);
-    const last = raw.end.previous();
+function matches(source: string, raw: Name, text: string): boolean {
+    const end = source.after(advance(source, raw.start), text);
+    const last = source.previous(raw.end);
     return end !== null && last !== null && end.compare(last) === 0;
 }
 
@@ -19,19 +19,19 @@ function equal(source: string, left: Name, right: Name): boolean {
         return decoded(source, left.start) === decoded(source, right.start);
     }
     if (left.escaped) {
-        return matches(right, decoded(source, left.start));
+        return matches(source, right, decoded(source, left.start));
     }
     if (right.escaped) {
-        return matches(left, decoded(source, right.start));
+        return matches(source, left, decoded(source, right.start));
     }
     let a = left.start;
     let b = right.start;
     while (a.compare(left.end) !== 0 && b.compare(right.end) !== 0) {
-        if ((a.code() ?? endCode) !== (b.code() ?? endCode)) {
+        if ((source.code(a) ?? endCode) !== (source.code(b) ?? endCode)) {
             return false;
         }
-        a = advance(a);
-        b = advance(b);
+        a = advance(source, a);
+        b = advance(source, b);
     }
     return a.compare(left.end) === 0 && b.compare(right.end) === 0;
 }
@@ -240,8 +240,8 @@ export function locate(source: string, at: Position): Location {
     let offset: uint32 = 0;
     let p = source.start();
     while (p.compare(at) !== 0) {
-        offset += (p.code() ?? 0) > 65535 ? 2 : 1;
-        p = advance(p);
+        offset += (source.code(p) ?? 0) > 65535 ? 2 : 1;
+        p = advance(source, p);
     }
     return { path: s.path(), offset };
 }

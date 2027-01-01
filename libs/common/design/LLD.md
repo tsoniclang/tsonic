@@ -123,7 +123,7 @@ These private parts live in common/src. They use ordinary ets and no new primiti
 
 ### Scalar text
 
-In private text/scalars.ts, compare(left, right) returns int32 by the first unequal scalar, then the shorter prefix. trim(text) returns the slice between the first and last scalar outside the checked program's whitespace set. Include U+0085 and exclude U+FEFF. No normalization. Use offset positions and the platform scalar step. Return borrow<string, this> for the selected range, including the empty range. Lend the whole input when unchanged. Only trim the ends.
+In private text/scalars.ts, compare(left, right) returns int32 by the first unequal scalar, then the shorter prefix. trim(text) returns the slice between the first and last scalar outside the checked program's whitespace set. Include U+0085 and exclude U+FEFF. No normalization. Use offset positions and the platform scalar step. Return the selected range as an owned string. Keep the input when unchanged. Only trim the ends.
 
 Use the language characterCount and byteCount properties, at16 and offset16. Retain utf8Width for a scalar. Test first, last and invalid positions including the middle of a surrogate pair.
 

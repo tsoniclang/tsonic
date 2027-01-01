@@ -1,4 +1,4 @@
-import { Position, end as textEnd, find, join, slice, split, start } from "../text";
+import { code as textCode, next as textNext, Position, end as textEnd, find, join, slice, split, start } from "../text";
 export function indentConsoleText(text: string, indent: uint32): string {
     if (indent === 0) {
         return text;
@@ -53,11 +53,11 @@ function chooseQuote(value: string): string {
     let single: boolean = false;
     let doubleQuote: boolean = false;
     while (true) {
-        const code = pos.code();
+        const code = value.textCode(pos);
         if (code === null) {
             break;
         }
-        const next = pos.next() ?? end;
+        const next = value.textNext(pos) ?? end;
         if (code === 39) {
             single = true;
         } else if (code === 34) {
@@ -80,11 +80,11 @@ function escapeText(value: string, quote: string): string {
     let out: string[] = [];
     const quoteCode: uint32 = quote === "'" ? 39 : quote === '"' ? 34 : 96;
     while (true) {
-        const code = pos.code();
+        const code = value.textCode(pos);
         if (code === null) {
             break;
         }
-        const next = pos.next() ?? end;
+        const next = value.textNext(pos) ?? end;
         if (code === 92) {
             out.push("\\\\");
         } else if (code === quoteCode) {

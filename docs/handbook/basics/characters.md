@@ -61,12 +61,12 @@ export function symbol(code: uint32): string {
 
 ## Step through the text
 
-A `Position` keeps the text and a place within it. The start lies before the first character. The end lies after the last. Read `code` at a position to get the number of the character that follows, or `null` at the end.
+A `Position` stores only an offset. It holds no text and borrows nothing. The start lies before the first character. The end lies after the last. Call `text.code(p)` at a position to get the number of the character that follows, or `null` at the end.
 
 ```ts {file="first.ts" call='[first("😀!"), first("")]' gives='["😀", ""]'}
 export function first(text: string): string {
     const from: Position = text.start();
-    const code = from.code();
+    const code = text.code(from);
     if (code === null) { return ""; }
     return fromCode(code) ?? "";
 }
@@ -74,11 +74,11 @@ export function first(text: string): string {
 
 `start` and `end` are functions that `common:prelude` supplies for a string. A local variable with one of these names hides the function, and `text.start()` is then refused with `FIELD04`. Choose another name for the variable, as `from` above.
 
-Move one whole character with `next()` or `previous()`. Trying to move past either end gives `null`. The two positions in `slice` include the start and exclude the end.
+Move one whole character with `text.next(p)` or `text.previous(p)`. Trying to move past either end gives `null`. The two positions in `slice` include the start and exclude the end.
 
 ```ts {file="last.ts" call='[last("go😀"), last("")]' gives='["😀", ""]'}
 export function last(text: string): string {
-    const from = text.end().previous();
+    const from = text.previous(text.end());
     if (from === null) { return ""; }
     return text.slice(from, text.end());
 }
@@ -86,9 +86,11 @@ export function last(text: string): string {
 
 ## Match a position to its text
 
-`first.compare(second)` gives a negative number when `first` lies before `second`, zero for the same place and a positive number otherwise. `===` and `<` are not defined for positions. Both must belong to equal texts. The same rule holds for taking a slice. Even an offset of zero cannot carry a position from one text to a different text.
+`first.compare(second)` compares offsets. It gives a negative number when `first` comes before `second`, zero when the offsets coincide and a positive number otherwise.
 
-```ts {file="borrowed.ts" call='suffix("car", "bus")' throws="The position belongs to another text"}
+Use a position with the text that supplied it. Another text accepts the offset if it also falls on a character boundary there. A position past the end or inside a character causes a report. An offset of zero is valid even in an empty string.
+
+```ts {file="borrowed.ts" call='suffix("car", "bus")' gives='"car"'}
 export function suffix(label: string, other: string): string {
     return label.slice(other.start());
 }

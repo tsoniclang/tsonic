@@ -185,7 +185,7 @@ function withoutOrigin(result: string): string {
         return result;
     }
     const at = result.findLast(", ");
-    const inner = result.start().after("origins<");
+    const inner = result.after(result.start(), "origins<");
     if (at === null) {
         return result;
     }

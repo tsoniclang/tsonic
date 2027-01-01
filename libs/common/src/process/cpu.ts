@@ -1,5 +1,5 @@
 import { Map } from "../collections";
-import { end, find, isEmpty, slice, split, start as textStart, startsWith, trim } from "../text";
+import { after, next, end, find, isEmpty, slice, split, start as textStart, startsWith, trim } from "../text";
 import type { CpuSample } from "platform:os";
 import { decimal, fields, natural } from "./procfs";
 
@@ -26,7 +26,7 @@ function counters(stats: string): Map<uint32, string> {
         if (name === "cpu") {
             continue;
         }
-        const start = name.textStart().after("cpu");
+        const start = name.after(name.textStart(), "cpu");
         if (start === null) {
             invalid();
         }
@@ -75,7 +75,7 @@ class Processor {
                 continue;
             }
             const key = line.slice(line.textStart(), colon).trim();
-            const value = line.slice(colon.next() ?? line.end()).trim();
+            const value = line.slice(line.next(colon) ?? line.end()).trim();
             if (key === "processor") {
                 if (this.id !== null) {
                     invalid();

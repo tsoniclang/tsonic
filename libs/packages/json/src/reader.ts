@@ -1,4 +1,4 @@
-import { Position, end, slice, start } from "common:text";
+import { code as textCode, after as textAfter, Position, end, slice, start } from "common:text";
 import { Token, plainEnd, advance, endCode } from "./token";
 import { Jump, validate, locate } from "./scan";
 import { field } from "./path";
@@ -23,17 +23,17 @@ export class Document {
     }
 
     code(at: Position): uint32 {
-        return at.code() ?? endCode;
+        return this.source.textCode(at) ?? endCode;
     }
     advance(at: Position): Position {
-        return advance(at);
+        return advance(this.source, at);
     }
 
     // Outside validated strings, only whitespace has a code at most 32.
     space(at: Position): Position {
         let p = at;
         while (this.code(p) <= 32) {
-            p = advance(p);
+            p = advance(this.source, p);
         }
         return p;
     }
@@ -66,10 +66,10 @@ export class Document {
     }
 
     text(p: mut<Place>): string {
-        const start = advance(p.at);
-        const end = plainEnd(start);
+        const start = advance(this.source, p.at);
+        const end = plainEnd(this.source, start);
         if (this.code(end) === 34) {
-            p.at = advance(end);
+            p.at = advance(this.source, end);
             return this.source.slice(start, end);
         }
         let t = new Token(this.source, end);
@@ -92,25 +92,25 @@ export class Document {
         let at = p.at;
         let c = this.code(at);
         while (c <= 32) {
-            at = advance(at);
+            at = advance(this.source, at);
             c = this.code(at);
         }
-        p.at = c === 44 ? this.space(advance(at)) : at;
+        p.at = c === 44 ? this.space(advance(this.source, at)) : at;
     }
 
     colon(p: Place): Place {
-        return { at: this.space(advance(this.space(p.at))), id: p.id };
+        return { at: this.space(advance(this.source, this.space(p.at))), id: p.id };
     }
 
     // The syntax pass has proved the spelling. Stop at its first separator.
     endOfWord(start: Position): Position {
-        let at = advance(start);
+        let at = advance(this.source, start);
         while (true) {
             const c = this.code(at);
             if (c <= 32 || c === 44 || c === 93 || c === 125 || c === endCode) {
                 return at;
             }
-            at = advance(at);
+            at = advance(this.source, at);
         }
     }
 
@@ -119,7 +119,7 @@ export class Document {
     }
 
     first(p: Place): Place {
-        return { at: this.space(advance(p.at)), id: p.id + 1 };
+        return { at: this.space(advance(this.source, p.at)), id: p.id + 1 };
     }
 
     more(p: Place): boolean {
@@ -150,7 +150,7 @@ export class Document {
     member(p: Place): Place {
         let t = new Token(this.source, p.at);
         t.text(false);
-        return { at: this.space(advance(this.space(t.at))), id: p.id };
+        return { at: this.space(advance(this.source, this.space(t.at))), id: p.id };
     }
 
     size(p: Place): uint32 {
@@ -174,25 +174,25 @@ export class Document {
     // Compare the raw range when the name is plain. The syntax pass
     // proved that the colon and value follow the closing quote.
     private matches(p: mut<Place>, key: string): boolean {
-        const start = advance(p.at);
-        const end = plainEnd(start);
+        const start = advance(this.source, p.at);
+        const end = plainEnd(this.source, start);
         let matches = false;
         if (this.code(end) === 34) {
-            const after = start.after(key);
+            const after = this.source.textAfter(start, key);
             matches = after !== null && after.compare(end) === 0;
-            p.at = advance(end);
+            p.at = advance(this.source, end);
         } else {
             let t = new Token(this.source, end);
             matches = t.rest(start, true) === key;
             p.at = t.at;
         }
-        p.at = this.space(advance(this.space(p.at)));
+        p.at = this.space(advance(this.source, this.space(p.at)));
         return matches;
     }
 
     find(parent: Place, key: string, label: string, p: mut<Place>): void {
         if (this.present(p)) {
-            const after = p.at.after(label);
+            const after = this.source.textAfter(p.at, label);
             if (after !== null) {
                 p.at = this.space(after);
                 return;

@@ -1,4 +1,16 @@
-import { end, join, start, contains, endsWith, find, findLast, replaceAll, split, startsWith } from "common:text";
+import {
+    after,
+    end,
+    join,
+    start,
+    contains,
+    endsWith,
+    find,
+    findLast,
+    replaceAll,
+    split,
+    startsWith,
+} from "common:text";
 import { Letters } from "./text/letters";
 
 function characters(): void {
@@ -22,7 +34,7 @@ function characters(): void {
 
 function searches(): boolean {
     const text = "a😀a😀a";
-    const middle = text.start().after("a😀");
+    const middle = text.after(text.start(), "a😀");
     if (middle === null) {
         throw new Error("after");
     }
@@ -59,12 +71,12 @@ export function main(): void {
     }
     let foreign = false;
     try {
-        find("a", "", "b".start());
+        find("a", "", "bb".end());
     } catch {
         foreign = true;
     }
     if (!foreign) {
-        throw new Error("foreign empty");
+        throw new Error("invalid start for empty search");
     }
     let failed = false;
     try {

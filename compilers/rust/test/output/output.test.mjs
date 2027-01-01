@@ -341,7 +341,7 @@ test("a found position is kept and slices the text", () => {
     assert.equal(diagnostic, null);
     const code = project.files.map(file => file.text).join("\n");
     assert.match(code, /Option<Position>/);
-    assert.match(code, /let Some\((\w+)\) = &found else \{[^}]*\};\s*slice\(value, \1\)/);
+    assert.match(code, /let Some\((\w+)\) = &found else \{[^}]*\};\s*slice\(value, \*\1\)/);
     assert.doesNotMatch(code, /match found \{|slice\(value, &\*/);
     checkClient(
         project,
@@ -587,15 +587,15 @@ test("a recursive optional field uses stable arm storage and iterative release",
     checkClient(project, "library::empty();");
 });
 
-test("positions of two texts compare through the check of their owner", () => {
+test("position comparison orders offsets without consulting either text", () => {
     const { project, diagnostic } = emitText(`import { start } from "common:text";
         export function atStart(a: string, b: string): boolean { return a.start().compare(b.start()) === 0; }
     `);
     assert.equal(diagnostic, null);
     checkClient(
         project,
-        `assert!(library::at_start("aλ", "aλ")?);
-        assert!(library::at_start("a", "b").is_err());`,
+        `assert!(library::at_start("aλ", "aλ"));
+        assert!(library::at_start("a", "b"));`,
     );
 });
 

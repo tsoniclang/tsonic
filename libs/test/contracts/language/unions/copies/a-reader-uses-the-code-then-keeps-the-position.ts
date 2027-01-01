@@ -1,11 +1,17 @@
-import { Position, start } from "common:text";
+import { next as textNext, code as textCode, Position, start } from "common:text";
 class Reader {
-    at: Position; code: uint32;
-    constructor(text: string) { this.at = text.start(); this.code = 0; }
+    readonly text: borrow<string, text>;
+    at: Position;
+    code: uint32;
+    constructor(text: string) {
+        this.text = text;
+        this.at = text.start();
+        this.code = 0;
+    }
     take(this: mut<Reader>): boolean {
-        const next = this.at.next();
+        const next = this.text.textNext(this.at);
         if (next === null) return false;
-        this.code = next.code() ?? 1114112;
+        this.code = this.text.textCode(next) ?? 1114112;
         this.at = next;
         return true;
     }

@@ -1,11 +1,11 @@
 import { Atomic } from "../atomic";
 import { Rc } from "../rc";
-import { slice, start } from "../text";
+import { after, slice, start } from "../text";
 import { URLSearchParamsEntry, parseForm, writeForm } from "./query";
 import { removeName, setName, sortByName } from "./list";
 
 export function standalone(text: string): URLSearchParamsEntry[] {
-    return parseForm(text.slice(text.start().after("?") ?? text.start()));
+    return parseForm(text.slice(text.after(text.start(), "?") ?? text.start()));
 }
 
 export class Parameters {

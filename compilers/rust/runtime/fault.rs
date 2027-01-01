@@ -192,7 +192,7 @@ fault!(shiftrange, "The shift count is out of range");
 fault!(conversion, "The value does not fit the type");
 fault!(bounds, "The index is out of range");
 fault!(missingkey, "The key is not in the map");
-fault!(foreignplace, "The position belongs to another text");
+fault!(invalidboundary, "The position is not at the start of a character of this text");
 fault!(wrongorder, "The end is before the start");
 fault!(emptyseparator, "The separator is empty");
 fault!(reentry, "The lock is already held");

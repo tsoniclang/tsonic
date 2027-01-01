@@ -48,13 +48,13 @@ export function before(left: string, right: string): boolean {
 
 ## Find a separator
 
-Use `find` for the first occurrence and `findLast` for the last. A search gives a [position](characters.md#step-through-the-text) at the beginning of the match or `null` when nothing matches. A position's `after` method steps past a specific string only if it starts there.
+Use `find` for the first occurrence and `findLast` for the last. A search gives a [position](characters.md#step-through-the-text) at the beginning of the match or `null` when nothing matches. The `text.after(p, part)` method steps past a specific string only if it starts there.
 
 ```ts {file="filename.ts" call='[leaf("out/new/index.html"), leaf("log")]' gives='["index.html", "log"]'}
 export function leaf(path: string): string {
     const slash = path.findLast("/");
     if (slash === null) { return path; }
-    const start = slash.after("/");
+    const start = path.after(slash, "/");
     if (start === null) { return path; }
     return path.slice(start);
 }
@@ -66,7 +66,7 @@ Pass a position as the second argument to continue a search. Searching for an em
 export function middle(line: string): string {
     const first = line.find(",");
     if (first === null) { return ""; }
-    const from = first.after(",");
+    const from = line.after(first, ",");
     if (from === null) { return ""; }
     const second = line.find(",", from);
     if (second === null) {

@@ -1,4 +1,15 @@
-import { contains, end as textEnd, isEmpty, slice, split, start as textStart, startsWith } from "common:text";
+import {
+    after,
+    previous,
+    code,
+    contains,
+    end as textEnd,
+    isEmpty,
+    slice,
+    split,
+    start as textStart,
+    startsWith,
+} from "common:text";
 import { hostFailure } from "common:host-failure";
 import { NotDirectory, NotFound, PermissionDenied } from "common:failure";
 import { join, matchesGlob } from "../path";
@@ -35,11 +46,11 @@ export class Walk {
     constructor(root: owned<string>, pattern: string, exclude: string[] | null) {
         this.root = root;
         this.recursive = pattern.contains("**");
-        const start = pattern.textStart().after("./") ?? pattern.textStart();
+        const start = pattern.after(pattern.textStart(), "./") ?? pattern.textStart();
         let end = pattern.textEnd();
         while (end.compare(start) !== 0) {
-            const before = end.previous() ?? start;
-            if ((before.code() ?? 0) !== char("/").code) {
+            const before = pattern.previous(end) ?? start;
+            if ((pattern.code(before) ?? 0) !== char("/").code) {
                 break;
             }
             end = before;

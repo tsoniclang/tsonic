@@ -293,7 +293,9 @@ test("presence of a text match preserves a checked starting place", () => {
         assert.equal(api.has("abc", ""), true);
         assert.equal(api.lacks("abc", "ab"), false);
         assert.equal(api.after("x", "x"), false);
-        assert.throws(() => api.after("x", "y"));
+        assert.equal(api.after("x", "y"), false);
+        assert.throws(() => api.after("x", "yy"), /The position is not at the start of a character of this text/);
+        assert.throws(() => api.after("😀", "y"), /The position is not at the start of a character of this text/);
     `,
     );
 });

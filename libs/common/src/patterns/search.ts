@@ -1,6 +1,6 @@
 import { Arc } from "../arc";
 import { replace } from "../ownership";
-import { Position, start } from "../text/positions";
+import { next, Position, checkedUnit, start } from "../text/positions";
 import { Pattern } from "./program";
 import { Work } from "./work";
 import { run } from "./machine";
@@ -18,7 +18,7 @@ class Dynamic {
     }
 
     test(text: string): boolean {
-        return first(this.pattern, start(text)) !== null;
+        return first(this.pattern, text, start(text)) !== null;
     }
 }
 
@@ -29,14 +29,14 @@ export function shared(pattern: owned<Pattern>): Prepared {
 }
 
 // A call owns only its cursor and pending alternatives.
-function first(pattern: Pattern, from: Position): Work | null {
+function first(pattern: Pattern, text: string, from: Position): Work | null {
     let at = from;
     while (true) {
         let work = new Work(at, pattern.captures);
-        if (run(pattern, work)) {
+        if (run(text, pattern, work)) {
             return move(work);
         }
-        const after = at.next();
+        const after = text.next(at);
         if (after === null) {
             return null;
         }
@@ -45,7 +45,7 @@ function first(pattern: Pattern, from: Position): Work | null {
 }
 
 function search(pattern: Pattern, text: string, from: Position): Hit | null {
-    let work = first(pattern, from);
+    let work = first(pattern, text, from);
     if (work === null) {
         return null;
     }
@@ -54,7 +54,7 @@ function search(pattern: Pattern, text: string, from: Position): Hit | null {
 }
 
 export function find(source: Prepared, text: string, from: Position): Hit | null {
-    from.compare(start(text));
+    checkedUnit(text, from);
     if (is<Pattern>(source)) {
         return search(source, text, from);
     }
@@ -63,7 +63,7 @@ export function find(source: Prepared, text: string, from: Position): Hit | null
 
 export function test(source: Prepared, text: string): boolean {
     if (is<Pattern>(source)) {
-        return first(source, start(text)) !== null;
+        return first(source, text, start(text)) !== null;
     }
     return source.value.test(text);
 }

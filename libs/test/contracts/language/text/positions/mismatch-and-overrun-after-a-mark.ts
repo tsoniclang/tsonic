@@ -1,5 +1,5 @@
-import { find } from "common:text";
+import { after, find } from "common:text";
 export function run(t: string, part: string): boolean {
     const pos = t.find("é");
-    return pos !== null && pos.after(part) !== null;
+    return pos !== null && t.after(pos, part) !== null;
 }

@@ -1,10 +1,30 @@
 import { Map } from "common:collections";
-import { Position, end, isEmpty, parseFloat64, slice, start } from "common:text";
+import {
+    code as textCode,
+    next as textNext,
+    after,
+    Position,
+    end,
+    isEmpty,
+    parseFloat64,
+    slice,
+    start,
+} from "common:text";
 // A parser with a tree of a union type: positions in a text, recursion that gives values back, and a `switch` over the members.
 import { console } from "js:console";
 
-class Value { readonly n: float64; constructor(n: float64) { this.n = n; } }
-class Name { readonly text: string; constructor(text: string) { this.text = text; } }
+class Value {
+    readonly n: float64;
+    constructor(n: float64) {
+        this.n = n;
+    }
+}
+class Name {
+    readonly text: string;
+    constructor(text: string) {
+        this.text = text;
+    }
+}
 class Binary {
     readonly sign: string;
     readonly sides: Expression[];
@@ -18,11 +38,14 @@ type Expression = Value | Name | Binary;
 class Parser {
     private readonly text: string;
     private at: Position;
-    constructor(text: string) { this.text = text; this.at = text.start(); }
+    constructor(text: string) {
+        this.text = text;
+        this.at = text.start();
+    }
 
     private skip(this: mut<Parser>): void {
         while (true) {
-            const next = this.at.after(" ");
+            const next = this.text.after(this.at, " ");
             if (next === null) return;
             this.at = next;
         }
@@ -30,7 +53,7 @@ class Parser {
 
     private accept(this: mut<Parser>, sign: string): boolean {
         this.skip();
-        const next = this.at.after(sign);
+        const next = this.text.after(this.at, sign);
         if (next === null) return false;
         this.at = next;
         return true;
@@ -40,9 +63,9 @@ class Parser {
         this.skip();
         const start = this.at;
         while (true) {
-            const code = this.at.code();
+            const code = this.text.textCode(this.at);
             if (code === null || !fits(code)) break;
-            this.at = this.at.next() ?? this.text.end();
+            this.at = this.text.textNext(this.at) ?? this.text.end();
         }
         return this.text.slice(start, this.at);
     }
@@ -53,7 +76,7 @@ class Parser {
             if (!this.accept(")")) throw new Error("Missing )");
             return move(inside);
         }
-        const digits = this.word(c => c >= char("0").code && c <= char("9").code || c === char(".").code);
+        const digits = this.word(c => (c >= char("0").code && c <= char("9").code) || c === char(".").code);
         if (!digits.isEmpty()) return new Value(parseFloat64(digits) ?? 0.0);
         const name = this.word(c => c >= char("a").code && c <= char("z").code);
         if (name.isEmpty()) throw new Error(`Unexpected "${this.text.slice(this.at)}"`);
@@ -81,7 +104,7 @@ class Parser {
     parse(this: mut<Parser>): Expression {
         const result = this.sum();
         this.skip();
-        if (this.at.code() !== null) throw new Error(`Unexpected "${this.text.slice(this.at)}"`);
+        if (this.text.textCode(this.at) !== null) throw new Error(`Unexpected "${this.text.slice(this.at)}"`);
         return move(result);
     }
 }
@@ -103,9 +126,12 @@ function evaluate(expression: Expression, names: Map<string, float64>): float64 
 
 function show(expression: Expression): string {
     switch (expression) {
-        case is<Value>: return `${expression.n}`;
-        case is<Name>: return expression.text;
-        case is<Binary>: return `(${show(expression.sides[0])} ${expression.sign} ${show(expression.sides[1])})`;
+        case is<Value>:
+            return `${expression.n}`;
+        case is<Name>:
+            return expression.text;
+        case is<Binary>:
+            return `(${show(expression.sides[0])} ${expression.sign} ${show(expression.sides[1])})`;
     }
 }
 

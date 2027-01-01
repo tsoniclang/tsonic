@@ -169,7 +169,7 @@ function addCommand(j: Json, dep: uint32, project: string, requested: string): s
         words.push(name);
     } else {
         const requirement = j.field(dep, "req");
-        const caret = requirement.start().after("^");
+        const caret = requirement.after(requirement.start(), "^");
         const version = caret === null ? requirement : requirement.slice(caret);
         words.push(version === "*" ? name : name + "@" + version);
     }

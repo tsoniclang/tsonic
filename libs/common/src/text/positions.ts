@@ -71,7 +71,7 @@ export class Position implements Copy {
 export function checkedUnit(text: string, p: Position): uint32 {
     const index = p.unit();
     if (index !== unitLength(text) && scalarAt(text, index) === null) {
-        throw new Error("Invalid scalar boundary");
+        throw new Error("The position is not at the start of a character of this text");
     }
     return index;
 }
@@ -86,7 +86,7 @@ function offset(text: string, p: Position, utf16: boolean): uint32 {
     while (index < last) {
         const c = scalarAt(text, index);
         if (c === null) {
-            throw new Error("Invalid scalar boundary");
+            throw new Error("The position is not at the start of a character of this text");
         }
         count += width(c, utf16);
         index += unitWidth(c);
@@ -98,7 +98,7 @@ export function code(this: string, p: Position): uint32 | null {
     const index = p.unit();
     const value = scalarAt(this, index);
     if (value === null && index !== unitLength(this)) {
-        throw new Error("Invalid scalar boundary");
+        throw new Error("The position is not at the start of a character of this text");
     }
     return value;
 }

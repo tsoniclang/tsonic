@@ -140,7 +140,7 @@ function before(line: string, mark: string): string {
 // The text behind the first equals sign.
 function after(line: string): string {
     const at = line.find("=");
-    return at === null ? "" : line.slice(at.after("=") ?? line.end());
+    return at === null ? "" : line.slice(line.after(at, "=") ?? line.end());
 }
 
 // The files and variables by which Cargo decides whether it compiles a crate again.

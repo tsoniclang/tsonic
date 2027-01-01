@@ -1,16 +1,16 @@
-import { Position, start, end } from "./positions";
+import { code, next, Position, start, end } from "./positions";
 import { firstMatch } from "./needle";
 
 export function scan(text: string, part: string, from: Position): Position | null {
-    return firstMatch(part, from);
+    return firstMatch(text, part, from);
 }
 
 export function compareScalars(left: string, right: string): int32 {
     let a = start(left);
     let b = start(right);
     while (true) {
-        const x = a.code();
-        const y = b.code();
+        const x = left.code(a);
+        const y = right.code(b);
         if (x === null) {
             return y === null ? 0 : -1;
         }
@@ -23,7 +23,7 @@ export function compareScalars(left: string, right: string): int32 {
         if (x > y) {
             return 1;
         }
-        a = a.next() ?? end(left);
-        b = b.next() ?? end(right);
+        a = left.next(a) ?? end(left);
+        b = right.next(b) ?? end(right);
     }
 }

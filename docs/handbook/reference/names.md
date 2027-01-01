@@ -141,7 +141,7 @@ export function same(): boolean {
 
 | Name | Example | Meaning |
 | --- | --- | --- |
-| `Position` | `text.start()` | A [place in one text](../basics/characters.md) |
+| `Position` | `text.start()` | A [character boundary](../basics/characters.md) |
 | `RegExp` | `/AB[0-9]+/` | A [pattern](../basics/regular-expressions.md) |
 | `Match` | `pattern.find(text)` | A [match](../basics/regular-expressions.md#take-the-first-match) when the search succeeds |
 

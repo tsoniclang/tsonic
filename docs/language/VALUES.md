@@ -23,8 +23,8 @@ offset. It holds no text or loan. Compare positions by offset. Use
 with the text that supplied `p`. A supplied position past the end or
 inside a scalar fails with a report. The receiver cannot detect use with
 another text if that offset is valid there. `text.at8(n)` and `text.at16(n)`
-return `null` for an invalid numeric offset. `text.trim()` lends a range of
-`text`. [Text](../handbook/basics/strings.md) gives the other operations.
+return `null` for an invalid numeric offset. `text.trim()` returns an owned
+string. [Text](../handbook/basics/strings.md) gives the other operations.
 
 ## Named scalar types
 

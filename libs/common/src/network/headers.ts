@@ -1,4 +1,7 @@
 import {
+    code as textCode,
+    next,
+    previous as textPrevious,
     byteCount,
     end as textEnd,
     find,
@@ -20,13 +23,13 @@ export { token } from "./token";
 
 export function trimOWS(value: string): string {
     let start = value.textStart();
-    while ((start.code() ?? 0) === 32 || (start.code() ?? 0) === 9) {
-        start = start.next() ?? value.textEnd();
+    while ((value.textCode(start) ?? 0) === 32 || (value.textCode(start) ?? 0) === 9) {
+        start = value.next(start) ?? value.textEnd();
     }
     let end = value.textEnd();
     while (start.compare(end) !== 0) {
-        const previous = end.previous() ?? start;
-        if ((previous.code() ?? 0) !== 32 && (previous.code() ?? 0) !== 9) {
+        const previous = value.textPrevious(end) ?? start;
+        if ((value.textCode(previous) ?? 0) !== 32 && (value.textCode(previous) ?? 0) !== 9) {
             break;
         }
         end = previous;
@@ -155,13 +158,13 @@ export class Head {
             throw new Error("HPE_INVALID_CONSTANT: Incomplete start line");
         }
         const first = line.slice(line.textStart(), a);
-        const tail = line.slice(a.next() ?? line.textEnd());
+        const tail = line.slice(line.next(a) ?? line.textEnd());
         const b = tail.find(" ");
         if (!response && b === null) {
             throw new Error("HPE_INVALID_CONSTANT: Incomplete start line");
         }
         const second = b === null ? tail : tail.slice(tail.textStart(), b);
-        const last = b === null ? "" : tail.slice(b.next() ?? tail.textEnd());
+        const last = b === null ? "" : tail.slice(tail.next(b) ?? tail.textEnd());
         this.method = response ? "" : first;
         this.target = response ? "" : second;
         this.version = response ? first : last;

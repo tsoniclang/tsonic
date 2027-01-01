@@ -1,4 +1,4 @@
-import { slice, start } from "common:text";
+import { next as textNext, code, slice, start } from "common:text";
 import type { Output } from "./output";
 import type { Sink } from "./sink";
 
@@ -73,8 +73,8 @@ export function appendEscaped(text: mut<Sink>, s: string): void {
     let from = s.start();
     let at = from;
     while (true) {
-        const c = at.code();
-        const next = at.next();
+        const c = s.code(at);
+        const next = s.textNext(at);
         if (c === null || next === null) {
             break;
         }

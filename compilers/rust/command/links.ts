@@ -186,7 +186,7 @@ export class Bindings {
             }
             for (const bound of link.bounds) {
                 for (let j: uint32 = 0; j < link.parameters.len(); j += 1) {
-                    const at = bound.start().after(link.parameters[j] + ":");
+                    const at = bound.after(bound.start(), link.parameters[j] + ":");
                     if (at !== null) {
                         linkBound(options, site.id, j, bound.slice(at));
                     }
@@ -382,7 +382,7 @@ function supply(
     }
     for (const bound of link.bounds) {
         for (let i: uint32 = 0; i < link.arguments.len(); i += 1) {
-            const at = bound.start().after(link.arguments[i] + ":");
+            const at = bound.after(bound.start(), link.arguments[i] + ":");
             if (at !== null) {
                 linkActual(options, key.position, i, bound.slice(at));
                 break;

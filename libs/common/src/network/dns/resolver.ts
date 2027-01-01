@@ -3,6 +3,7 @@ import { Mutex } from "../../mutex";
 import { replace } from "../../ownership";
 import { Rc } from "../../rc";
 import {
+    next,
     contains,
     fromBytes,
     isEmpty,
@@ -75,7 +76,7 @@ function server(text: string): Address {
         if (parts.len() !== 2) {
             throw invalid();
         }
-        const start = parts[0].textStart().next();
+        const start = parts[0].next(parts[0].textStart());
         if (start === null) {
             throw invalid();
         }

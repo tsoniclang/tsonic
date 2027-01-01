@@ -154,7 +154,7 @@ function machSymbols(data: Slice<uint8>, command: uint32, code: Set<uint32>, fou
             invalid();
         }
         const raw = terminated(data, first + offset, first + length);
-        const after = raw.start().after("_");
+        const after = raw.after(raw.start(), "_");
         if (after !== null) {
             found.add(raw.slice(after), code.contains(uint32(data[at + 5])));
         }

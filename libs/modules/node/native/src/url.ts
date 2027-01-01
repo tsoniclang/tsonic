@@ -1,4 +1,4 @@
-import { contains, endsWith, find, findLast, isEmpty, slice, startsWith, toBytes } from "common:text";
+import { next, contains, endsWith, find, findLast, isEmpty, slice, startsWith, toBytes } from "common:text";
 import { URL } from "js:url";
 import { formatLegacy, parseLegacy, resolveLegacy, decodeComponent } from "./url/legacy";
 import { cleaned } from "common:url/authority";
@@ -52,7 +52,7 @@ function stripHostnameBrackets(hostname: string): string {
     if (open === null) {
         return hostname;
     }
-    const from = open.next();
+    const from = hostname.next(open);
     if (from === null) {
         return hostname;
     }

@@ -31,12 +31,8 @@ and index. Read error.message directly. Import exchange separately from common:o
   between the basic and supplementary planes.
   Retain the existing Unicode 17 tables and the context for final sigma.
 * Common trim selects its half-open range with the common whitespace
-  predicate. Lend the unchanged receiver directly. Otherwise use the
-  private provider operation
-  `borrowUnits(text: string, first: uint32, last: uint32): borrow<string, text>`.
-  Check ordered scalar boundaries as for sliceUnits. Rust lends a str,
-  Mojo lends a StringSpan, JavaScript slices and C# takes a substring.
-  Evaluation computes the same value. Public slice still returns an owner.
+  predicate and returns an owned string. Return the receiver when the
+  range is unchanged and slice only a proper subrange.
 * Forward find without a position constructs the start once. The overload
   with a position checks its boundary even for an empty needle or a start at
   the end. Both pass a valid position to the same private search. It returns
