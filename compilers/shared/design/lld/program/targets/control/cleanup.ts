@@ -4,7 +4,7 @@
  */
 
 import { design } from "../../../design.js";
-import type { ImplicitlyCopyable, owned, uint32 } from "../../../platform/core.js";
+import type { ImplicitlyCopyable, mut, owned, uint32 } from "../../../platform/core.js";
 import type { List } from "../../../platform/list.js";
 import type { BindingRef, BodyStamp, Enter, Point, ScopeRef } from "../../../core/bodies/structure.js";
 import type { ConstantId } from "../../../core/storage/constant.js";
@@ -590,12 +590,46 @@ export function sameInstallation(a: InstallValue | null, b: InstallValue | null,
     design();
 }
 
-/** [lld] Match a template departure at a cleanup or ordinary transfer. Preserve pending payload and mode, crossed scopes, entry and destination. Keep unpaired finalizers and suspended transfers concrete. */
-export function sameDeparture(x: Departure, y: Departure): boolean {
-    design();
-}
+/** [lld]
+ * Entry correspondence for two instances of one retained template.
+ * Record unpaired entries only for direct propagation of an owned error
+ * from a retained requirement to the routine exit. Require an empty
+ * continuation and context. Record each crossed scope once, in order.
+ * The cleanup comparison validates the complete chain and pairs every
+ * other entry in order before any reference is compared. With no such
+ * chains use local positions directly. No entry can pair with a skipped one.
+ */
+export class EntryOrder {
+    constructor() {
+        design();
+    }
+    omit(this: mut<EntryOrder>, side: uint32, transfer: Departure): boolean {
+        design();
+    }
+    right(left: uint32): uint32 | null {
+        design();
+    }
+    same(left: EntryKey, right: EntryKey): boolean {
+        design();
+    }
 
-/** [lld] Match the sites, guards, active points, changes, end work and failure of every ordered duty. */
-export function sameOrdered(a: Ordered, b: Ordered): boolean {
-    design();
+    /** [lld] Only the head of a checked propagation chain can account for a missing failed arm. */
+    propagates(side: uint32, entry: EntryKey): boolean {
+        design();
+    }
+
+    /** [lld]
+     * Validate every unpaired entry against its scope. Require NoWork and
+     * PassOn with no samples, changes, installation or failure action.
+     * Success must be the next entry of this same chain or its final arrival.
+     * Pair all remaining entries in order, rejecting a length mismatch.
+     */
+    align(this: mut<EntryOrder>, a: Cleanup, b: Cleanup): boolean {
+        design();
+    }
+
+    /** [lld] Match a template departure at a cleanup or ordinary transfer. Preserve pending payload and mode, crossed scopes, entry and destination. Keep unpaired finalizers and suspended transfers concrete. */
+    sameDeparture(x: Departure, y: Departure): boolean {
+        design();
+    }
 }

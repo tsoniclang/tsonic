@@ -31,7 +31,7 @@ import { is, type borrow, type uint32 } from "../../platform/core.js";
 import { type List, rowAt, rowCount } from "../../platform/list.js";
 import type { TypeId } from "../../types/rows/type-rows.js";
 import type { Statement } from "./control/bodies.js";
-import { binding, points } from "./control/cleanup.js";
+import { type EntryOrder, binding, points } from "./control/cleanup.js";
 import type { Use, Suspension, ItemDelivery } from "./control/events.js";
 import { access, arithmetic, events, operands, uses } from "./equivalence.js";
 
@@ -257,9 +257,9 @@ function split(x: Split<Use>, y: Split<Use>): boolean {
     );
 }
 
-export function statement(a: Statement, b: Statement, first: TypeId, second: TypeId): boolean {
+export function statement(a: Statement, b: Statement, first: TypeId, second: TypeId, order: EntryOrder): boolean {
     // A constructor's implicit return belongs to the enclosing sequence.
-    if (a.reachable !== b.reachable || !events(a.events, b.events, first, second)) {
+    if (a.reachable !== b.reachable || !events(a.events, b.events, first, second, order)) {
         return false;
     }
     const count = a.counted;

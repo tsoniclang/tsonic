@@ -18,7 +18,8 @@
  */
 import { design } from "../../design.js";
 import type { PairIndex } from "../../base/identity/pair-index.js";
-import type { Result, Storage } from "./control/bodies.js";
+import type { RequirementFailures } from "./family-loans.js";
+import type { Result, Storage, SelectedBody } from "./control/bodies.js";
 import type { Uint32Vector } from "../../base/identity/uint32-vector.js";
 import type { IdList } from "../../base/identity/list.js";
 import type { DeclarationId } from "../../names/declarations/declaration.js";
@@ -34,7 +35,12 @@ import { SharedUnion } from "./unions.js";
 export type { Representatives };
 
 class Representatives {
-    constructor(types: owned<Uint32Vector>, bodies: owned<Uint32Vector>, raised: owned<PairIndex>) {
+    constructor(
+        types: owned<Uint32Vector>,
+        bodies: owned<Uint32Vector>,
+        raised: owned<PairIndex>,
+        failures: owned<RequirementFailures>,
+    ) {
         design();
     }
     /** [lld]
@@ -47,6 +53,25 @@ class Representatives {
         design();
     }
     interfaceLoan(place: Storage | Result): boolean {
+        design();
+    }
+    /** [lld]
+     * The open member can fail if any selected direct witness can fail.
+     * Use this only for the written requirement and its implementations.
+     * Keep the selected effect at each closed call.
+     */
+    requirementFails(key: RequirementKey): boolean {
+        design();
+    }
+    /** [lld]
+     * A retained requirement invocation can fail in the written routine
+     * if any member of its family can fail at this occurrence. Preserve
+     * the selected failure path where present. If the selected call is
+     * total but this read is true, entry correspondence proved direct
+     * propagation with no local action or handler. Always recompute
+     * from the members remaining after each refinement.
+     */
+    requirementCallFails(body: SelectedBody, ref: ExpressionRef): boolean {
         design();
     }
     routine(id: InstanceId): InstanceId {

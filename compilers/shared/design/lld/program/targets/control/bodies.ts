@@ -29,7 +29,7 @@ import type { SourceSite } from "../../rows/program.js";
 import type { Event, ItemDelivery, Location, Outcome, Outcomes, Support, Suspension, Use } from "./events.js";
 import type { DeviceSupplier } from "../selection/demand.js";
 import type { LoanNeeds, StorageNeeds } from "../selection/storage.js";
-import type { Cleanup, NativeGroup } from "./cleanup.js";
+import type { EntryOrder, Cleanup, NativeGroup } from "./cleanup.js";
 import type { CleanupPlan } from "./projection.js";
 
 /** [lld] Select ordinary host execution. */
@@ -889,7 +889,7 @@ export class SelectedBody {
     }
 
     /** [lld] Compare all unprojected cleanup entries, including empty exits and direct installations. Reject unaccounted work. */
-    sameCleanup(other: SelectedBody): boolean {
+    sameCleanup(other: SelectedBody, order: mut<EntryOrder>): boolean {
         design();
     }
 

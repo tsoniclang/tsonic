@@ -1,5 +1,10 @@
 /** [lld]
- * In joined mode own the two may requirements of a written definition. Finish the partition
+ * In both modes take the union of failure at reachable direct witnesses
+ * of each retained requirement. Identify one open requirement by its
+ * contract and member. A total witness cannot clear an earlier failure.
+ * Never feed this contract into source checking or a closed call.
+ *
+ * In joined mode own the two loan requirements of a written definition. Finish the partition
  * first. Join corresponding binding positions and results in each routine
  * family. This includes receivers, parameters and captures. For a retained
  * static requirement join the receiver, corresponding formal parameters and
@@ -17,11 +22,40 @@
  * suspension, support, delivery, escape, replacement or cleanup of any value.
  */
 import { design } from "../../design.js";
+import type { RequirementKey } from "../../core/storage/key.js";
+import type { mut, uint32 } from "../../platform/core.js";
 import type { PairIndex } from "../../base/identity/pair-index.js";
 import type { Uint32Vector } from "../../base/identity/uint32-vector.js";
 import type { Program } from "../rows/program.js";
 import type { Selection } from "./control/select.js";
 
-export function familyLoans(program: Program, selected: Selection, routines: Uint32Vector): PairIndex {
+/** [lld]
+ * The open declaration and the call within one solved family have
+ * different scopes. Record both facts together, from each failing witness.
+ * A family containing only total calls does not gain a failure route
+ * because some other family calls the same member.
+ */
+export class RequirementFailures {
+    constructor() {
+        design();
+    }
+    include(this: mut<RequirementFailures>, key: RequirementKey, family: uint32, position: uint32): void {
+        design();
+    }
+    member(key: RequirementKey): boolean {
+        design();
+    }
+    call(family: uint32, position: uint32): boolean {
+        design();
+    }
+}
+
+export function familyLoans(
+    program: Program,
+    selected: Selection,
+    routines: Uint32Vector,
+    joinLoans: boolean,
+    failures: mut<RequirementFailures>,
+): PairIndex {
     design();
 }

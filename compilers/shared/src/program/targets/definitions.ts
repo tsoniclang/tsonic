@@ -12,8 +12,8 @@ import { ClassType, Claim, InterfaceType, SelfType, type TypeId, type TypeRow } 
 import type { Demand } from "../rows/demand.js";
 import type { TemplateTypes } from "../../core/bodies/body.js";
 import type { Program, StaticContract } from "../rows/program.js";
-import { Host, Result, type Storage } from "./control/bodies.js";
-import { familyLoans } from "./family-loans.js";
+import { Host, Result, type SelectedBody, type Storage } from "./control/bodies.js";
+import { familyLoans, RequirementFailures } from "./family-loans.js";
 import type { Selection } from "./control/select.js";
 import { arm, SharedUnion, UnionNames } from "./unions.js";
 import { releasePaths } from "./releasing.js";
@@ -139,9 +139,16 @@ class Representatives {
     private readonly bodies: Uint32Vector;
 
     private readonly raised: PairIndex;
+    private readonly failures: RequirementFailures;
 
-    constructor(types: owned<Uint32Vector>, bodies: owned<Uint32Vector>, raised: owned<PairIndex>) {
+    constructor(
+        types: owned<Uint32Vector>,
+        bodies: owned<Uint32Vector>,
+        raised: owned<PairIndex>,
+        failures: owned<RequirementFailures>,
+    ) {
         this.raised = move(raised);
+        this.failures = move(failures);
         this.types = move(types);
         this.bodies = move(bodies);
     }
@@ -164,6 +171,20 @@ class Representatives {
         return place.interfaceLoan || this.additional(place.loanNode, 1);
     }
 
+    requirementFails(key: RequirementKey): boolean {
+        return this.failures.member(key);
+    }
+
+    requirementCallFails(body: SelectedBody, ref: ExpressionRef): boolean {
+        body.expression(ref);
+        const key = body.id;
+        return (
+            is<Id<InstanceKey>>(key) &&
+            is<Host>(body.domain) &&
+            this.failures.call(this.bodies.at(key.position), ref.position)
+        );
+    }
+
     routine(id: InstanceId): InstanceId {
         return new Id<InstanceKey>(this.bodies.at(id.position));
     }
@@ -180,8 +201,9 @@ function solve(scope: DefinitionScope, types: owned<Partition>, bodies: owned<Pa
         const fields = pass.split(types, compare, true);
         const calls = pass.split(bodies, compare, false);
         if (!pass.changed) {
-            const raised = scope.joinLoans ? familyLoans(scope.program, scope.selected, calls) : new PairIndex();
-            return new Representatives(move(fields), move(calls), move(raised));
+            let failures = new RequirementFailures();
+            const raised = familyLoans(scope.program, scope.selected, calls, scope.joinLoans, failures);
+            return new Representatives(move(fields), move(calls), move(raised), move(failures));
         }
         types.groups = move(fields);
         bodies.groups = move(calls);

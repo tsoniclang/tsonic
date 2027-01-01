@@ -43,7 +43,7 @@ import {
     type Suspension,
     type Use,
 } from "./events.js";
-import { Arrive, type Cleanup, NativeGroup } from "./cleanup.js";
+import { Arrive, type Cleanup, type EntryOrder, NativeGroup } from "./cleanup.js";
 import type { CleanupPlan } from "./projection.js";
 
 export class Host implements ImplicitlyCopyable {}
@@ -687,8 +687,8 @@ export class SelectedBody {
         return rowAt(this.bindings, id.position);
     }
 
-    sameCleanup(other: SelectedBody): boolean {
-        return this.rows.cleanup.equivalent(other.rows.cleanup);
+    sameCleanup(other: SelectedBody, order: mut<EntryOrder>): boolean {
+        return this.rows.cleanup.equivalent(other.rows.cleanup, order);
     }
 
     cleanup(retained: List<BindingRef>, through: Uint32Vector | null): Cleanup {

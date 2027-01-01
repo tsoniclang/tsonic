@@ -259,6 +259,32 @@ export function exactRoutines(assembly: Assembly, selected: Selection): List<uin
     return representatives(program, groups);
 }
 
+export function requirementEffects(
+    assembly: Assembly,
+    selected: Selection,
+    number: uint32,
+    joined: boolean,
+): List<boolean> {
+    const program: borrow<Program> = assembly.program;
+    const definitions = new Definitions(program, selected, joined);
+    let keys = zeros(program.instances());
+    keys.replace(number, 1);
+    const refined = definitions.refine(zeros(program.types.count()), keys);
+    const body = selected.body(number, new Host());
+    const id = new Id<InstanceKey>(number);
+    let result = createList<boolean>();
+    for (let i: uint32 = 0; i < body.expressionCount(); i += 1) {
+        const key = definitions.requirement(id, body.expressionRef(i));
+        if (key !== null) {
+            appendRow<boolean>(result, definitions.groups.requirementFails(key));
+            appendRow<boolean>(result, refined.requirementFails(key));
+            appendRow<boolean>(result, definitions.groups.requirementCallFails(body, body.expressionRef(i)));
+            appendRow<boolean>(result, refined.requirementCallFails(body, body.expressionRef(i)));
+        }
+    }
+    return move(result);
+}
+
 export function familyRequirements(
     assembly: Assembly,
     selected: Selection,
