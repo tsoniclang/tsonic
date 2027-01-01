@@ -405,9 +405,62 @@ function retainedRow(link: Link, body: SelectedBody, input: BindingRef, active: 
     return answer;
 }
 
+// A whole record contributes every carried position, in the order of the record itself.
+function transferredField(link: Link, body: SelectedBody, input: BindingRef): uint32 | null {
+    const form = body.form;
+    if (!is<ConstructorBody>(form) || !body.binding(input).mode.owned()) {
+        return null;
+    }
+    const owner = body.signature.result.type;
+    const rows = link.program.types.binding(body.signature.result.origins);
+    let field: uint32 | null = null;
+    for (let i: uint32 = 0; i < rows.count(); i += 1) {
+        if (!supplied(body, rows, i, input)) {
+            continue;
+        }
+        const next = link.names.families.changes.field(owner, rows.field(i, 0).position);
+        if (next === null || (field !== null && field !== next)) {
+            return null;
+        }
+        field = next;
+    }
+    if (field === null || !fieldAt(link.program, owner, field).type.same(body.binding(input).type)) {
+        return null;
+    }
+    const retained: borrow<List<StatementRef>> = link.names.records.order(body).retained;
+    let seen = false;
+    for (let i: uint32 = 0; i < rowCount(retained); i += 1) {
+        const node: borrow<StatementKind<Use, Suspension, ItemDelivery>> = body.statement(rowAt(retained, i)).kind;
+        if (!is<Store<Use>>(node)) {
+            continue;
+        }
+        const target = fieldOf(body.place(node.place), form.receiver);
+        if (target === null || target !== field) {
+            continue;
+        }
+        const place: borrow<Location | null> = body.place(node.value);
+        if (
+            place === null ||
+            !is<BindingRef>(place.root) ||
+            place.root.position !== input.position ||
+            rowCount(place.path) !== 0
+        ) {
+            return null;
+        }
+        seen = true;
+    }
+    return seen ? field : null;
+}
+
 function destination(link: Link, body: SelectedBody, input: BindingRef, skip: boolean): Projection {
     const owner = body.signature.result.type;
     const rows = link.program.types.binding(body.signature.result.origins);
+    const transferred = transferredField(link, body, input);
+    if (transferred !== null) {
+        let direct = new Projection(owner, transferred, skip);
+        direct.input = input.position;
+        return move(direct);
+    }
     let active = new Uint32Vector(0xffff_ffff);
     const i = retainedRow(link, body, input, active);
     if (i !== null) {

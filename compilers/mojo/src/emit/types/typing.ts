@@ -453,6 +453,14 @@ export function inferredType(link: mut<Link>, source: TypeId | null, type: TypeI
     return link.plain(binding);
 }
 
+// A closed application may be the entire substitution for a bare parameter.
+function writtenArgument(link: Link, source: TypeId | null, position: uint32): TypeId | null {
+    if (source === null || !link.program.types.applied(source)) {
+        return null;
+    }
+    return link.program.types.argument(source, position);
+}
+
 function specialized(link: mut<Link>, source: TypeId | null, type: TypeId): Id<Type> {
     const binding = link.struct(type);
     if (shaped(link.program, type)) {
@@ -465,7 +473,7 @@ function specialized(link: mut<Link>, source: TypeId | null, type: TypeId): Id<T
             continue;
         }
         const actual = link.program.types.argument(type, i);
-        const declared = source === null ? null : link.program.types.argument(source, i);
+        const declared = writtenArgument(link, source, i);
         inputs.append(argumentType(link, declared, actual));
     }
     const extras: uint32 = genericClass(link.program, type)
@@ -720,7 +728,7 @@ function libraryType(link: mut<Link>, source: TypeId | null, type: TypeId, infer
     const layout: borrow<ClassLayout | null> = link.program.classLayout(type);
     if (rawPointer(layout)) {
         const element = link.program.types.argument(type, 0);
-        const open = source === null ? null : link.program.types.argument(source, 0);
+        const open = writtenArgument(link, source, 0);
         const target = declaredType(link, open, element);
         const from = link.plain(intrinsicUntracked);
         return link.typeOf2(intrinsicPointer, target, from);
@@ -732,7 +740,7 @@ function libraryType(link: mut<Link>, source: TypeId | null, type: TypeId, infer
     for (let position: uint32 = 0; position < count; position += 1) {
         const argument = link.program.types.argument(type, position);
         const size = nativeCount(link.program, argument);
-        const open = source === null ? null : link.program.types.argument(source, position);
+        const open = writtenArgument(link, source, position);
         inputs.append(size === null ? declaredType(link, open, argument) : link.plain(new CountName(size)));
     }
     const origins = new NativeOrigins(link.program, type);

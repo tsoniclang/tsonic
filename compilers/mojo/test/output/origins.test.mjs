@@ -515,17 +515,18 @@ test("a nested constructor follows actual inputs and joins both when reachable s
                 else { this.pair = new Pair(a, b); }
             }
         }
+        function digits(pair: Pair): int32 { return pair.left.n * 10 + pair.right.n; }
         function check(flip: boolean): int32 {
             let left = new Cell(3);
             let right = new Cell(4);
             const sum = new Either(left, right, flip);
-            return sum.pair.left.n * 10 + sum.pair.right.n;
+            return digits(sum.pair);
         }
         export function main(): void {
             let a = new Cell(1);
             let b = new Cell(2);
             const reversed = new Reversed(a,b);
-            if (reversed.pair.left.n !== 2 || reversed.pair.right.n !== 1 || check(true) !== 43 || check(false) !== 34)
+            if (digits(reversed.pair) !== 21 || check(true) !== 43 || check(false) !== 34)
                 throw new Error("stored");
         }`;
     const { files, code } = fileOf(source);

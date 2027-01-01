@@ -126,7 +126,7 @@ export function loanRecord(link: Link, type: TypeId): boolean {
     design();
 }
 
-/** [lld] The type at a constructor call or an input. Mojo infers its origins. Loans for change that the type holds twice have the erased origin: Resolver[_, MutUnsafeAnyOrigin]. Mojo would otherwise treat them as one place and refuse two of them in one call. */
+/** [lld] Infer the origins of a constructor or input from its actual operands. Generic names in scope remain variables. A bare parameter that has been specialized to a native or user class contributes no argument list. Use the arguments of the selected class in that case. */
 export function inferredType(link: mut<Link>, source: TypeId | null, type: TypeId): Id<Type> {
     design();
 }
