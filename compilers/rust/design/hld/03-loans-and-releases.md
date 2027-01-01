@@ -305,6 +305,13 @@ field ever has to move out of a Drop type. Put the hook in Drop alone. The selec
 entry consumes the owner by dropping it, including when called from
 a collection or a replacement.
 
+A generic Drop implementation must be able to call the selected hook for
+every application allowed by the struct declaration. A method confined
+to a particular receiver or requiring an extra element bound cannot
+supply such a call. Select explicit release in the physical end plan for
+that case before propagating the ordered end through enclosing storage.
+The same release constraints govern a direct call and a call from cleanup.
+
 Separate the hook that needs an implementation of Drop from the owners
 Rust can already destroy by following their fields. A variant has only
 its active payload. A record with one field requiring an end and no

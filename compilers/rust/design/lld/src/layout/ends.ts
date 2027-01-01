@@ -3,6 +3,9 @@
  * Compute boxing and copy facts from actual storage edges. Add native release work to shared's
  * selected ends. Plan queue identities before checking direct descent. Propagate observable
  * ordering on the owned graph. Both refinement and emission consume the same decisions.
+ * A generic owner can use native Drop only if its hook is callable for all receiver
+ * arguments of the declaration without an added bound. Select explicit release
+ * otherwise, before propagating ordered work to the containing storage.
  * Excludes: Reconstructing program cleanup, comparing release paths or claiming emitted names.
  */
 import { design } from "../../design.js";

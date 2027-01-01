@@ -482,6 +482,10 @@ export function run(a: owned<Task<int32>>, b: owned<Task<int32>>, c: owned<Task<
     assert.equal(diagnostic, null, JSON.stringify(diagnostic));
     const code = project.files.map(file => file.text).join("\n");
     assert.equal(code.match(/pub struct Rows\w*[<{ ]/g)?.length, 1);
+    const rows = project.files.find(file => file.path.endsWith("/collections/rows.rs")).text;
+    for (const method of ["clear", "close", "last", "rest"]) {
+        assert.equal(rows.match(new RegExp("\\bfn " + method + "\\b", "g"))?.length, 1, method);
+    }
     assert.match(code, /struct Row<T, U>/);
     assert.match(code, /\bTryRelease\b/);
     runClient(
@@ -531,6 +535,87 @@ export function run(left: owned<Task<int32>>, right: owned<Task<int32>>): void {
     const code = project.files.map(file => file.text).join("\n");
     assert.match(code, /struct Cell<T>/);
     assert.match(code, /impl<T: (?:tsonic_runtime::)?TryRelease> TryRelease for Cell<T>/);
+    runClient(
+        project,
+        pending +
+            `
+fn main() {
+    library::case_driver::finish(async {
+        let ends = Rc::new(RefCell::new(Vec::new()));
+        let result = library::run(pending(&ends, 0, false), pending(&ends, 1, true));
+        assert_eq!(result.unwrap_err().place(), "other");
+        assert_eq!(*ends.borrow(), [1, 0]);
+        Ok(())
+    }).unwrap();
+}`,
+    );
+});
+
+test("generic exchange clears the rejected input and retires its list on failure", () => {
+    const { project, diagnostic } = emit(`
+import { drop } from "lang:classes";
+class First { @drop end(this: mut<this>): void {} }
+class Second { @drop end(this: mut<this>): void {} }
+class Box<T> { rows: T[]; constructor() { this.rows = []; } }
+function exchange<T>(box: mut<Box<T>>, position: uint32, item: owned<T>): origins<T, box> {
+    const last = box.rows.len();
+    if (position >= last) {
+        let unused: T[] = [move(item)];
+        unused.clear();
+        throw new Error("invalid position");
+    }
+    box.rows.push(move(item));
+    box.rows.swap(position, last);
+    return box.rows.remove(last);
+}
+export function run(): int32 {
+    let first = new Box<First>();
+    let second = new Box<Second>();
+    let caught: int32 = 0;
+    try { exchange(first, 0, new First()); } catch (e) { caught += 1; }
+    try { exchange(second, 0, new Second()); } catch (e) { caught += 1; }
+    return caught;
+}`);
+    assert.equal(diagnostic, null, JSON.stringify(diagnostic));
+    runClient(project, "fn main() { assert_eq!(library::run(), 2); }");
+});
+
+test("a fixed string key closes both ordered value types through Map destruction", () => {
+    const { project, diagnostic } = emit(`
+import { Map } from "common:collections";
+import { drop } from "lang:classes";
+class Leaf { @drop end(this: mut<this>): void {} }
+class First { a: Leaf; b: Leaf; constructor() { this.a = new Leaf(); this.b = new Leaf(); } }
+class Second { a: Leaf; b: Leaf; constructor() { this.a = new Leaf(); this.b = new Leaf(); } }
+export function run(): uint32 {
+    let first = new Map<string, First>();
+    let second = new Map<string, Second>();
+    first.set("first", new First());
+    second.set("second", new Second());
+    return first.len() + second.len();
+}`);
+    assert.equal(diagnostic, null, JSON.stringify(diagnostic));
+    runClient(project, "fn main() { assert_eq!(library::run().unwrap(), 2); }");
+});
+
+test("a fixed integer key closes both task values through Map destruction", () => {
+    const { project, diagnostic } = emit(`
+import { Map } from "common:collections";
+class First {
+    readonly job: Task<int32>;
+    constructor(job: owned<Task<int32>>) { this.job = move(job); }
+}
+class Second {
+    readonly job: Task<int32>;
+    constructor(job: owned<Task<int32>>) { this.job = move(job); }
+}
+export function run(a: owned<Task<int32>>, b: owned<Task<int32>>): void {
+    let first = new Map<uint64, First>();
+    let second = new Map<uint64, Second>();
+    first.set(1, new First(move(a)));
+    second.set(2, new Second(move(b)));
+}`);
+    assert.equal(diagnostic, null, JSON.stringify(diagnostic));
     runClient(
         project,
         pending +

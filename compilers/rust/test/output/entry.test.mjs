@@ -935,6 +935,10 @@ export function run(key: string, number: int32): boolean {
     }
     assert.match(code, /data: Block<(?:\w+::)*Row<T, U>>/);
     assert.equal(code.match(/pub struct Row<T, U>/g)?.length, 1);
+    const rows = project.files.find(file => file.path.endsWith("/collections/rows.rs")).text;
+    for (const method of ["clear", "close", "last", "rest"]) {
+        assert.equal(rows.match(new RegExp("\\bfn " + method + "\\b", "g"))?.length, 1, method);
+    }
     assert.match(code, /pub struct Row<T, U> \{[^}]*key: T,[^}]*value: U,/);
     runClient(
         project,

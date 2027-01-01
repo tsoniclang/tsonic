@@ -113,7 +113,7 @@ test("generic moves preserve binder identity through forwarding and distinct clo
     runClient(project, "fn main(){assert_eq!(library::run(),42);}");
 });
 
-test("generic reads use one reference convention through a forwarding call", () => {
+test("generic reads forward addresses and keep a string slice separate", () => {
     const { project, diagnostic } = emit(`
         function score<T>(x: T, n: int32): int32 { return n; }
         function call<T>(x: T, n: int32): int32 { return score<T>(x,n); }
@@ -128,8 +128,12 @@ test("generic reads use one reference convention through a forwarding call", () 
     assert.match(body, /fn score<T>\(\s*#\[allow\(unused_variables\)\]\s*x: &T,\s*n: i32,\s*\) -> i32/);
     assert.match(body, /fn call<T>\(x: &T,/);
     assert.match(body, /score\(x, n\)/);
-    assert.doesNotMatch(body, /fn score_string/);
-    assert.doesNotMatch(body, /fn call_string/);
+    assert.equal(body.match(/\bfn score\w*[<(]/g)?.length, 2);
+    assert.equal(body.match(/\bfn call\w*[<(]/g)?.length, 2);
+    assert.match(body, /fn call_string\(x: &str, n: i32\) -> i32 \{\s*score_string\(x, n\)\s*\}/);
+    assert.match(body, /fn score_string\(\s*#\[allow\(unused_variables\)\]\s*x: &str,\s*n: i32,\s*\) -> i32/);
+    assert.match(body, /call_string\("text", 3i32\)/);
+    assert.doesNotMatch(body, /String::from|\.to_owned\(\)|\.to_string\(\)/);
     runClient(project, "fn main(){assert_eq!(library::run(),42);}");
 });
 

@@ -14,7 +14,7 @@ import type { PairIndex } from "@base/identity/pair-index";
  * Take enum arguments from the shared binding of the selected enum. Map each variable through its open identity, even when arguments occur in a different order in different arms. Preserve the loan wrapper and optionality of each occurrence. Use the retained arm identity for inference.
  * Filter the routine parameters by variation after refinement. Use the original slot for its name and bounds. In a partially specialized impl retain the entire application with its fixed arguments. Use the same slots for inference and explicit call arguments.
  * Substitute the declared open application through lists and a unique optional payload. Preserve the loan and lifetime of the occurrence. Match binders by declaration and position. Only retained shapes determine implicit call arguments.
- * Owns: Rust parameters in declaration order, substitution at a particular use, and bounds demanded by copies.
+ * Owns: Rust parameters in declaration order, substitution at a particular use, and bounds demanded by copies and ends. Bind the element operation of explicit ordered storage on the routine even when a single element drops natively.
  * A read returned by value requires Copy on its open binder. A result delivered by address keeps its loan without that requirement.
  * Omit the call argument list when each declared routine parameter has a type-determining input. Follow the retained Rust structure of the open input and distinguish enclosing type parameters by declaration.
  * Substitute the owner and the method independently at a qualified call. A nonuniform member has its own closed implementation on the shared type.
@@ -99,7 +99,7 @@ export function wrapped(tree: mut<Tree>, storage: Type, value: Type): Type {
     design();
 }
 
-/** [lld] Bind the end traits on the implementation independently of the arguments on the declaration. An explicit release that calls a generic cleanup hook must satisfy the same bound as that method on each varying receiver parameter, including an element ended by the hook inside raw storage. Native Drop requires no additional bound. */
+/** [lld] Bind the end traits on the implementation independently of the arguments on the declaration. An explicit release that calls a generic cleanup hook must satisfy the same bound as that method on each varying receiver parameter, including an element ended by the hook inside raw storage. Use the receiver application of the hook, retaining fixed arguments, and propagate the required application through owning storage. Native Drop requires no additional bound. */
 export function releaseParameters(tree: mut<Tree>, forms: Forms, owner: TypeId): Run<Type> | null {
     design();
 }

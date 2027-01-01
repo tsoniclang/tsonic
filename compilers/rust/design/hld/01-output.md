@@ -1032,7 +1032,13 @@ the native key. Preserve planned calls, including an observable release
 order, failure, an executor input and a recursive queue. Shared compares the selected fields, calls, endings and continuations.
 Supply physical layout and routine keys to that comparison. Use the
 same Rust type parameter when a bound can express the operation. Keep
-ordinary native drop free of a release bound. Distinguish explicit
+ordinary native drop free of a release bound. A routine which explicitly
+ends ordered storage must carry the selected end requirement of its
+elements, even if a single element drops natively. Obtain that requirement
+from the operation on the storage. A release implementation calling an
+owner hook has the same receiver application as that hook. Retain fixed
+arguments and bind the varying ones with the required traits. Preserve
+that application through the owning fields of enclosing types. Distinguish explicit
 fallible or executor-dependent work when its calling convention differs.
 Keep a concrete queued recursive payload separate. Rank the more general
 representative first within each compatible group. Rank never joins groups.

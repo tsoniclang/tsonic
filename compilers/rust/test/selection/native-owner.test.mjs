@@ -116,7 +116,7 @@ fn main() {
 fn check() {
     for pass in [false, true] {
         let before = heap::REQUESTED.load(Relaxed);
-        assert_eq!(library::networkInterfaces(pass).unwrap(), 4096);
+        assert_eq!(library::network_interfaces(pass).unwrap(), 4096);
         assert_eq!(heap::REQUESTED.load(Relaxed) - before, 4096 * size_of::<std::sync::Once>());
     }
 }`,
@@ -320,7 +320,7 @@ test("only the native invocation receives the UTF-8 premise", () => {
     const text = project.files.find(file => file.path === "main.rs").text;
     assert.match(
         text,
-        /match \([^)]*,\) \{ \(input0,\) => \/\/ SAFETY: source caller acknowledges "The input is valid UTF-8\."/,
+        /match \(\s*argument,\s*\) \{ \(input0,\) => \/\/ SAFETY: source caller acknowledges "The input is valid UTF-8\."/,
     );
     assert.match(text, /extern crate alloc;/);
     assert.match(text, /unsafe \{ alloc::str::from_utf8_unchecked\(input0\) \}/);
@@ -381,6 +381,7 @@ test("public bindings identify foreign owners independently of class names", () 
         `
         import { Token, Counter } from "edge";
         export type Ticket = Token;
+        export type TransferTicket = Ticket;
         export function transfer(x: owned<Ticket>, c: Counter): Token { return move(x); }
     `,
     );
@@ -394,11 +395,17 @@ test("public bindings identify foreign owners independently of class names", () 
     api.linkField(options, "edge#Counter", "n", "n", "direct");
     const { project, diagnostic } = emitUniform(checked.assembly, options);
     assert.equal(diagnostic, null, JSON.stringify(diagnostic));
-    const token = project.manifest.types.find(row => row.name === "Token");
+    const token = project.manifest.types.find(row => row.name === "Ticket");
+    assert.ok(token, JSON.stringify(project.manifest.types));
     assert.equal(token.nativeOwner, true);
-    assert.ok(token.aliases.includes("Ticket"));
+    assert.deepEqual(token.aliases, ["TransferTicket"]);
+    const root = project.files.find(file => file.path === "lib.rs").text;
+    assert.match(root, /pub use crate::entry::Ticket as TransferTicket;/);
     assert.equal(project.manifest.types.find(row => row.name === "Counter").nativeOwner, false);
-    assert.match(project.manifest.exports[0].types[0], /Owned<tsonic_runtime::Native</);
+    assert.deepEqual(project.manifest.exports[0].types, [
+        "tsonic_runtime::Owned<tsonic_runtime::Native<crate::types::Ticket>>",
+        "&crate::types::Counter",
+    ]);
 });
 
 function workerProject(worker = "worker", retirement = false) {

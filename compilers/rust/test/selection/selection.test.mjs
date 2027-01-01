@@ -706,7 +706,7 @@ test("native conversion mismatches report the declaration site", () => {
     const site = api.externals(checked.assembly.program).find(row => row.instance !== "driver");
     for (const [first, last, reason] of [
         ["str", "direct", /Input conversion/],
-        ["direct", "string", /Result conversion/],
+        ["direct", "string", /^native::echo: result conversion string does not match the declared Rust return type$/],
     ]) {
         const options = api.createOptions();
         api.selectEntry(options, 0);
