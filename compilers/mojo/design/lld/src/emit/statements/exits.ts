@@ -1,3 +1,4 @@
+/** [lld] For a result local before a protected expression prefer the proven input origins. When an aggregate still has unresolved slots use the unevaluated type of that exact expression. Only the assignment inside the protected body evaluates it. */
 /** [lld] Keep a result separate from a destination whose storage is lent to that call. A returned loan of a retained parameter is loaded from its pointer before a concrete consumer chooses a view. */
 /** [lld] Keep the declared type of the call in the result local, including a native generic class with its caller’s parameters. Use the callee’s direct result convention both on success and in a protected local. Expose a whole read by loading its pointer once. */
 /** [lld] Build the protected block once. Reuse a multi-statement invocation directly. Introduce an assignment only when a single expression produces a result. */

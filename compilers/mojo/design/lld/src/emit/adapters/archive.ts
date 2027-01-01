@@ -1,3 +1,4 @@
+/** [lld] Give every writable span its own mutable origin on the adapter. Keep those parameters local to the adapter, independently of the routine that requested it. */
 import { design } from "../../../design.js";
 import { IdList } from "@base/identity/list";
 import type { ExternalId } from "@core/storage/key";

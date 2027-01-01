@@ -115,6 +115,10 @@ export class Link {
     argumentOrigin(this: mut<Link>, change: boolean): Id<Type> {
         design();
     }
+    /** [lld] Declare the writable origin at a given position without taking any parameters of the enclosing routine. */
+    writableParameter(this: mut<Link>, index: uint32): Id<TypeParameter> {
+        design();
+    }
     /** [lld] Allocate a fresh MutOrigin across the entire input list, including slots
      * inside record arguments. Reuse the returned type at every occurrence of the slot. */
     writableOrigin(this: mut<Link>): Id<Type> {

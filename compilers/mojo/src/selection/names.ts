@@ -116,7 +116,7 @@ export class OutputNames {
         for (let position: uint32 = 0; position < program.modules(); position += 1) {
             names.take(position, "main");
         }
-        const records = new RecordUses(program, order.selection);
+        const records = new RecordUses(program, layout);
         let constructors = new Constructors(program, order);
         for (let position: uint32 = 0; position < program.instances(); position += 1) {
             appendRow<string | null>(this.instances, null);

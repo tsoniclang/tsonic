@@ -26,6 +26,16 @@ export class Stop implements ImplicitlyCopyable {
     }
 }
 
+/** [lld] Declare the type of the unevaluated call before its protected assignment. */
+export class BeforeCall implements ImplicitlyCopyable {
+    readonly binding: Id<Binding>;
+    readonly call: Id<Expression>;
+
+    constructor(binding: Id<Binding>, call: Id<Expression>) {
+        design();
+    }
+}
+
 export class Variable implements ImplicitlyCopyable {
     readonly binding: Id<Binding>;
     readonly type: Id<Type>;
@@ -180,6 +190,7 @@ export type Statement =
     | Inferred
     | Evaluate
     | Stop
+    | BeforeCall
     | Variable
     | Assign
     | Return

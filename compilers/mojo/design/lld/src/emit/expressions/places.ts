@@ -1,3 +1,4 @@
+/** [lld] Infer the origin of a local mutable span from the slice that initialized it. */
 /** [lld] An initialized borrowed optional retains the inferred payload type. */
 /** [lld] Let the actual loan determine the origin parameters of an initialized read view. */
 /** [lld] Infer the type of initialized owned class locals with loan parameters from their initializer. Preserve explicit types for uninitialized storage. */

@@ -1,3 +1,5 @@
+import { Host } from "@program/targets/control/bodies";
+import { routineSubject } from "@program/targets/parameters/subject";
 import { genericClass } from "../../layout/generic.js";
 import { Id } from "@base/identity/id";
 import type { InstanceKey } from "@core/storage/key";
@@ -95,4 +97,31 @@ export function parameterType(link: Link, source: TypeId | null): boolean {
         (owner === null || !tagged(link.program, owner)) &&
         parameterIndex(link, source) !== null
     );
+}
+
+export function suppliedPosition(link: Link, id: Id<InstanceKey>, position: uint32): boolean {
+    const owner = link.program.instance(id).application.owner;
+    if (
+        owner === null ||
+        !genericClass(link.program, owner) ||
+        position >= link.program.types.argumentCount(owner) ||
+        !link.names.families.member(id) ||
+        link.names.families.variable(owner, null, position) === null ||
+        link.names.families.generics.holds(link.program, owner, position) ||
+        link.names.families.generics.reads(link.program, owner) ||
+        link.names.families.generics.changes(link.program, owner)
+    ) {
+        return false;
+    }
+    const subject = routineSubject(link.program, link.layout.selected, id);
+    const body = link.layout.selected.body(link.layout.bodies.instance(id), new Host());
+    for (let i: uint32 = 0; i < rowCount(body.signature.parameters); i += 1) {
+        const input = body.binding(rowAt(body.signature.parameters, i));
+        const type = input.declared;
+        const actual = type === null ? null : subject.position(link.program, type);
+        if (actual !== null && actual === position) {
+            return true;
+        }
+    }
+    return false;
 }

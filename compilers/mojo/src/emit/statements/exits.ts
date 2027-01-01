@@ -52,17 +52,28 @@ import {
     valueType,
     declaredContent,
     contentType,
-    directBody,
     wholeResult,
     resultPointer,
     readFrom,
+    usesOrigin,
 } from "../types/typing.js";
 import { typedInput } from "../values/union.js";
 import { runtimeCheckindex, runtimeSplitcheck } from "../../runtime/catalog.js";
 import { temporary } from "../../tree/binding.js";
 import { intrinsicInt } from "../../tree/intrinsic.js";
 import { operatorEqual } from "../../tree/operator.js";
-import { If, Inferred, Assign, Evaluate, Handler, Protect, Stop, Variable, While } from "../../tree/statement.js";
+import {
+    BeforeCall,
+    If,
+    Inferred,
+    Assign,
+    Evaluate,
+    Handler,
+    Protect,
+    Stop,
+    Variable,
+    While,
+} from "../../tree/statement.js";
 import type { Statement } from "../../tree/statement.js";
 import type { Type } from "../../tree/type.js";
 
@@ -211,13 +222,22 @@ function provedCall(reading: Reading, frame: Frame, call: Call<Use, Invocation>,
     return !possible && frame.link.layout.selected.facts.failures.value(type);
 }
 
+// A protected expression can have several independent origins, some unnamed until the call is typed.
+function beforeCall(frame: mut<Frame>, form: Id<Type>, call: ExpressionId | null): ExpressionId {
+    const name = frame.link.tree.bindings.add(temporary("result", 1));
+    if (call !== null && usesOrigin(frame.link, form, true)) {
+        frame.statement(new BeforeCall(name, call));
+    } else {
+        frame.statement(new Variable(name, form, null));
+    }
+    return reference(frame.link.tree, name);
+}
+
 // try: t_1 = call() except: unreached()
 export function unraised(frame: mut<Frame>, form: Id<Type> | null, value: ExpressionId): ExpressionId | null {
     let result: ExpressionId | null = null;
     if (form !== null) {
-        const name = frame.link.tree.bindings.add(temporary("result", 1));
-        frame.statement(new Variable(name, form, null));
-        result = reference(frame.link.tree, name);
+        result = beforeCall(frame, form, value);
     }
     frame.begin();
     if (result === null) {
@@ -344,7 +364,7 @@ export function callResult(
     const type = is<CallSignature>(signature) ? signature.result : expression.type;
     const target: borrow<Target> = call.target.target;
     const mode = givenMode(reading, call.target);
-    const body = directBody(frame.link, call.target);
+    const body = frame.link.layout.directBody(call.target);
     const whole = wholeResult(frame.link, body, type, mode);
     const declared = declaredAt(frame, node);
     const held = whole ? heldRead : heldOf(frame.link, declared, type, mode);
@@ -386,9 +406,7 @@ export function callResult(
         if (form === null) {
             result = null;
         } else {
-            const name = frame.link.tree.bindings.add(temporary("result", 1));
-            frame.statement(new Variable(name, form, null));
-            result = reference(frame.link.tree, name);
+            result = beforeCall(frame, form, storage.value);
             named = true;
         }
         const nativeCall = protectedBody(frame, block, storage.value, result, stops);
@@ -545,9 +563,7 @@ export function checkedOperation(
         let result = value;
         if (type !== null) {
             const form = valueType(frame.link, type);
-            const name = frame.link.tree.bindings.add(temporary("result", 1));
-            frame.statement(new Variable(name, form, null));
-            result = reference(frame.link.tree, name);
+            result = beforeCall(frame, form, value);
         }
         frame.begin();
         if (type === null) {

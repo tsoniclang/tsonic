@@ -42,6 +42,7 @@ import {
     Protect,
     Raise,
     Return,
+    BeforeCall,
     Variable,
     While,
     type Statement,
@@ -497,7 +498,9 @@ export class Code {
         const mark = this.text.names.enter();
         for (let position: uint32 = 0; position < block.count; position += 1) {
             const row = this.tree.statement(block, position);
-            if (is<Variable>(row)) {
+            if (is<BeforeCall>(row) && this.tree.used(row.binding)) {
+                this.text.names.plan(row.binding, this.tree.bindings);
+            } else if (is<Variable>(row)) {
                 if (this.tree.used(row.binding)) {
                     this.text.names.plan(row.binding, this.tree.bindings);
                 }
@@ -519,6 +522,9 @@ export class Code {
         for (let position: uint32 = 0; position < block.count; position += 1) {
             const row = this.tree.statement(block, position);
             // A local without a value that nothing names is no line.
+            if (is<BeforeCall>(row) && !this.tree.used(row.binding)) {
+                continue;
+            }
             if (is<Variable>(row) && row.value === null && !this.tree.used(row.binding)) {
                 continue;
             }
@@ -580,6 +586,16 @@ export class Code {
             this.name(row.binding);
             this.text.out.text(" = ");
             return this.expression(row.value, choiceStrength);
+        }
+        if (is<BeforeCall>(row)) {
+            this.text.out.text("var ");
+            this.name(row.binding);
+            this.text.out.text(": ");
+            this.text.intrinsic("type_of");
+            this.text.out.text("(");
+            this.expression(row.call, choiceStrength);
+            this.text.out.text(")");
+            return;
         }
         if (is<Variable>(row)) {
             return this.variable(row);

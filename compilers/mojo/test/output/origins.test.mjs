@@ -880,3 +880,137 @@ test("a borrowed class parameter uses its field origin with and without loans in
     assert.doesNotMatch(code, /MutUnsafeAnyOrigin/);
     assert.equal(runOutput(files, "walk-question"), "");
 });
+
+test("a protected constructor result and a returned record keep the receiver's origins", () => {
+    const source =
+        counters +
+        `
+        class Table {
+            left: Count; right: Count;
+            constructor() { this.left = new Count(4); this.right = new Count(5); }
+            view(this: mut<Table>, fail: boolean): origins<Pair, this> {
+                if (fail) throw new Error("empty");
+                return new Pair(this.left, this.right);
+            }
+        }
+        function change(table: mut<Table>, fail: boolean): int32 {
+            try {
+                let pair = table.view(fail);
+                pair.apply();
+                return pair.left.n + pair.right.n;
+            } catch (error) {
+                if (error.message !== "empty") throw new Error("wrong failure");
+                return -1;
+            }
+        }
+        export function main(): void {
+            let table = new Table();
+            if (change(table, true) !== -1) throw new Error("failure");
+            if (change(table, false) !== 12) throw new Error("success");
+            if (table.left.n !== 5 || table.right.n !== 7) throw new Error("duplicate");
+        }`;
+    const { code, files } = fileOf(source);
+    assert.match(code, /def view\(mut self, [^\n]+ -> Pair\[origin_of\(self\), origin_of\(self\)\]/);
+    assert.doesNotMatch(code, /MutUnsafeAnyOrigin|rebind_var\[Pair/);
+    assert.equal(runOutput(files, "returned-origins", undefined, [], memoryCheck()), "");
+});
+
+test("an empty result joins each carried position of the two supplied records separately", () => {
+    const source =
+        counters +
+        `
+        function change(first: owned<Pair>, second: owned<Pair>, yes: boolean): void {
+            let selected = yes ? move(first) : move(second);
+            let next = move(selected);
+            next.apply();
+        }
+        function inspect(first: owned<Pair>, second: owned<Pair>, yes: boolean): int32 {
+            let selected = yes ? move(first) : move(second);
+            let next = move(selected);
+            return next.left.n + next.right.n;
+        }
+        function run(yes: boolean): void {
+            let a = new Count(0); let b = new Count(1);
+            let c = new Count(2); let d = new Count(3);
+            if (inspect(new Pair(a,b), new Pair(c,d), yes) !== (yes ? 1 : 5)) throw new Error("read");
+            change(new Pair(a,b), new Pair(c,d), yes);
+            if (a.n !== (yes ? 1 : 0) || b.n !== (yes ? 3 : 1) ||
+                c.n !== (yes ? 2 : 3) || d.n !== (yes ? 3 : 5)) throw new Error("choice");
+        }
+        export function main(): void { run(true); run(false); }`;
+    const { code, files } = fileOf(source);
+    assert.match(code, /origin_of\(type_of\(first\)\.left_origin, type_of\(second\)\.left_origin\)/);
+    assert.match(code, /origin_of\(type_of\(first\)\.right_origin, type_of\(second\)\.right_origin\)/);
+    assert.doesNotMatch(code, /MutUnsafeAnyOrigin/);
+    const reader = code.match(/def inspect[^\n]*/);
+    assert.ok(reader);
+    assert.doesNotMatch(reader[0], /MutOrigin/);
+    assert.equal(runOutput(files, "joined-record", undefined, [], memoryCheck()), "");
+});
+
+test("a write after a return and another owned argument reaches the original holder", () => {
+    const source =
+        counters +
+        `
+        function relay(pair: owned<Pair>): Pair { return move(pair); }
+        function applyPair(pair: owned<Pair>): void { pair.apply(); }
+        function send(pair: owned<Pair>): void { applyPair(relay(move(pair))); }
+        export function main(): void {
+            let a = new Count(0); let b = new Count(1);
+            send(new Pair(a,b));
+            if (a.n !== 1 || b.n !== 3) throw new Error("transfer");
+        }`;
+    const { code, files } = fileOf(source);
+    assert.doesNotMatch(code, /MutUnsafeAnyOrigin/);
+    assert.equal(runOutput(files, "returned-holder", undefined, [], memoryCheck()), "");
+});
+
+test("a phantom class argument has no supplying value and stores no live loan", () => {
+    const source =
+        counters +
+        `
+        class Marker<T> {
+            n: int32;
+            constructor(n: int32) { this.n = n; }
+            see(value: T): int32 { return this.n; }
+        }
+        export function main(): void {
+            let a = new Count(1); let b = new Count(2);
+            const marker = new Marker<Pair>(9);
+            {
+                let pair = new Pair(a,b);
+                pair.apply();
+                if (marker.see(pair) !== 9) throw new Error("marker");
+            }
+            a.n += 1;
+            if (a.n !== 3 || b.n !== 4 || marker.n !== 9) throw new Error("loan");
+        }`;
+    const { files, code } = fileOf(source);
+    assert.match(code, /Marker\[Pair\[EmptyChange, EmptyChange\]\]/);
+    assert.doesNotMatch(code, /MutUnsafeAnyOrigin|Pair\[EmptyChange, EmptyChange\]\(a, b\)/);
+    assert.equal(runOutput(files, "phantom-slot", undefined, [], memoryCheck()), "");
+});
+
+test("each writable span binds its own origin and a subslice keeps the caller's storage", () => {
+    const source = `
+        function edit(first: mut<Slice<int32>>, second: mut<Slice<int32>>): void {
+            let tail: mut<Slice<int32>> = first.slice(1);
+            tail[0] += 2;
+            second[0] += 3;
+        }
+        export function main(): void {
+            let a: int32[] = [1, 4];
+            let b: int32[] = [2, 5];
+            edit(a, b);
+            if (a[0] !== 1 || a[1] !== 6 || b[0] !== 5 || b[1] !== 5) throw new Error("spans");
+        }`;
+    const { files, code } = fileOf(source);
+    const parameters =
+        /def edit\[(\w+): MutOrigin, (\w+): MutOrigin\]\(first: Span\[Int32, \1\], second: Span\[Int32, \2\]\)/.exec(
+            code,
+        );
+    assert.ok(parameters, code);
+    assert.notEqual(parameters[1], parameters[2]);
+    assert.doesNotMatch(code, /MutUnsafeAnyOrigin/);
+    assert.equal(runOutput(files, "independent-spans", undefined, [], memoryCheck()), "");
+});

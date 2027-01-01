@@ -75,6 +75,8 @@ export class Order {
     whole: Uint32Vector;
     refilled: Uint32Vector;
     writesThrough: Uint32Vector;
+    handoffs: List<StatementRef>;
+    calls: List<ExpressionRef>;
     // The owner of every field that leaves.
     moves: Uint32Vector;
     movedFields: Uint32Vector;
@@ -121,6 +123,8 @@ export class Order {
         this.whole = zeros(count);
         this.refilled = zeros(count);
         this.writesThrough = zeros(count);
+        this.handoffs = createList<StatementRef>();
+        this.calls = createList<ExpressionRef>();
         this.moves = new Uint32Vector(0xffff_ffff);
         this.movedFields = new Uint32Vector(0xffff_ffff);
         this.paths = createList<ExpressionRef>();
@@ -357,10 +361,16 @@ function visitUses(
     if (is<Evaluate<Use>>(node)) {
         use(body, walk, node.value);
     } else if (is<Declare<Use>>(node)) {
+        if (node.initial !== null && body.binding(node.binding).mode.owned()) {
+            appendRow(walk.handoffs, id);
+        }
         optional(body, walk, node.initial);
         walk.declare(node.binding);
     } else if (is<Destructure<Use>>(node)) {
         use(body, walk, node.source);
+        if (node.source.mode.owned()) {
+            appendRow(walk.handoffs, id);
+        }
         if (node.source.mode.owned() && node.count === null) {
             walk.transfers.append(body.expression(node.source.expression).type.position);
         }
@@ -374,6 +384,9 @@ function visitUses(
     } else if (is<Store<Use>>(node)) {
         if (is<ConstructorBody>(body.form)) {
             appendRow(walk.retained, id);
+        }
+        if (node.value.mode.owned()) {
+            appendRow(walk.handoffs, id);
         }
         written(body, walk, node.place);
         use(body, walk, node.place);
@@ -397,7 +410,9 @@ function visitUses(
         }
         walk.branched(id.position, 0, before);
     } else if (is<ReturnValue<Use>>(node)) {
-        if (!body.signature.result.mode.owned()) {
+        if (body.signature.result.mode.owned()) {
+            appendRow(walk.handoffs, id);
+        } else {
             appendRow(walk.retained, id);
         }
         optional(body, walk, node.value);
@@ -451,7 +466,14 @@ function written(body: SelectedBody, walk: mut<Order>, target: Use): void {
     if (place !== null && is<BindingRef>(place.root)) {
         walk.change(place.root);
         walk.refilled.replace(place.root.position, walk.order);
-        walk.writesThrough.replace(place.root.position, 1);
+        const form = body.form;
+        const depth = rowCount(place.path);
+        if (
+            depth !== 0 &&
+            !(depth === 1 && is<ConstructorBody>(form) && form.receiver.position === place.root.position)
+        ) {
+            walk.writesThrough.replace(place.root.position, 1);
+        }
         let field: uint32 = 0xffff_ffff;
         if (rowCount(place.path) > 0) {
             const step = rowAt(place.path, 0);
@@ -622,6 +644,7 @@ function operands(
             use(body, walk, rowAt(node.captures, i));
         }
     } else if (is<Call<Use, Invocation>>(node)) {
+        appendRow(walk.calls, id);
         optional(body, walk, node.callee);
         const receiver: borrow<Use | null> = node.receiver;
         if (receiver !== null) {

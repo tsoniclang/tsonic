@@ -27,6 +27,16 @@ export class Stop implements ImplicitlyCopyable {
     }
 }
 
+export class BeforeCall implements ImplicitlyCopyable {
+    readonly binding: Id<Binding>;
+    readonly call: Id<Expression>;
+
+    constructor(binding: Id<Binding>, call: Id<Expression>) {
+        this.binding = binding;
+        this.call = call;
+    }
+}
+
 export class Variable implements ImplicitlyCopyable {
     readonly binding: Id<Binding>;
     readonly type: Id<Type>;
@@ -208,6 +218,7 @@ export type Statement =
     | Inferred
     | Evaluate
     | Stop
+    | BeforeCall
     | Variable
     | Assign
     | Return

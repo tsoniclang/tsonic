@@ -3,7 +3,7 @@ import { intrinsicRebindVar } from "../../tree/intrinsic.js";
 import type { Link } from "../frame/link.js";
 import { hasStorage } from "../adapters/apply.js";
 import { fieldChoice } from "../values/fields.js";
-import { loanRecord, wholeResult, directBody, wholeUnion, readsLoans, valueType } from "../types/typing.js";
+import { loanRecord, wholeResult, wholeUnion, readsLoans, valueType } from "../types/typing.js";
 import {
     Read,
     SharedField,
@@ -66,7 +66,7 @@ import { PackedValue, insideArray, insideField, storedField, packedLoan } from "
 import { typedInput } from "../values/union.js";
 import { UnionBase, sharedPlace, armPlace } from "../values/unions.js";
 import { fieldAt } from "../../layout/class.js";
-import { loanForm, loanMaybe, loanValue } from "../../layout/loan.js";
+import { loanForm, loanMaybe, loanView, loanValue } from "../../layout/loan.js";
 import { scalar, dispatched, onlyArm } from "../../layout/union.js";
 import type { IdList } from "@base/identity/list";
 import type { Expression } from "../../tree/expression.js";
@@ -497,7 +497,10 @@ export function settle(reading: Reading, frame: mut<Frame>, id: BindingRef, valu
         const empty = is<AbsentLiteral>(frame.link.tree.expressions.at(given));
         if (!held.same(heldValue)) {
             // A second element of the same list can be lent to the same call. Mojo refuses that for a tracked origin.
-            const plain = binding.mode.mutable() && !frame.link.inDevice();
+            const plain =
+                binding.mode.mutable() &&
+                !frame.link.inDevice() &&
+                !loanForm(reading.program, binding.type, true).same(loanView);
             frame.statement(plain ? new Variable(name, type, given) : new Inferred(name, given, false));
         } else if (
             !empty &&
@@ -578,7 +581,7 @@ function sourceRead(reading: Reading, frame: Frame, use: Use, view: boolean): bo
     if (is<Call<Use, Invocation>>(kind)) {
         const signature = kind.target.signature;
         if (is<CallSignature>(signature)) {
-            const body = directBody(frame.link, kind.target);
+            const body = frame.link.layout.directBody(kind.target);
             return (
                 signature.content.read() &&
                 (!view || !wholeResult(frame.link, body, signature.result, signature.content))

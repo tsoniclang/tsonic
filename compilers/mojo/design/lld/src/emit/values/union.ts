@@ -1,3 +1,4 @@
+/** [lld] A saved loan of a record supplies the change slots of its active arm through its pointer type. Preserve those slots when shortening the read origin. */
 /** [lld] A bare absent argument supplies a typed empty optional with no reference. A present one retains the injected origin. */
 /** [lld] Name the source of an arm conversion once. Project common origins in target declaration order for all branches. A scalar or absent injection carries no loan. */
 /** [lld] Supply text bytes at the selected read origin before a constructor widens the arm. Do not request the address of a String from its span. */

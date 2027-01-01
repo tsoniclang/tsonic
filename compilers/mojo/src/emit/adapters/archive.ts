@@ -1,3 +1,4 @@
+import { loanForm, loanView } from "../../layout/loan.js";
 import { damaged } from "./apply.js";
 import { Id } from "@base/identity/id";
 import { IdList } from "@base/identity/list";
@@ -13,10 +14,10 @@ import { FunctionItem } from "../../tree/item.js";
 import { operatorNotEqual } from "../../tree/operator.js";
 import { Routine } from "../../tree/routine.js";
 import { Evaluate, If, Return, type Statement } from "../../tree/statement.js";
-import { Outcome, Parameter, TextName, type Type } from "../../tree/type.js";
+import { Outcome, Parameter, TextName, type Type, TypeParameter } from "../../tree/type.js";
 import { binary, type ExpressionId, invoke, method0, reference, text } from "../frame/expression.js";
 import type { Link } from "../frame/link.js";
-import { inputForm, valueType } from "../types/typing.js";
+import { inputForm, spanFrom, valueType } from "../types/typing.js";
 import { plainInvoke } from "./view.js";
 
 // Lowering §23.1. One checked declaration, one fixed system call.
@@ -73,13 +74,22 @@ function invocation(
 
 function adapter(link: mut<Link>, id: ExternalId, symbol: string): Id<Binding> {
     const signature = link.program.external(id).signature;
+    let variables = new IdList<TypeParameter>();
     let parameters = new IdList<Parameter>();
     let names = new IdList<Expression>();
     for (let i: uint32 = 0; i < signature.inputs.count; i += 1) {
         const input = link.program.input(link.program.at(signature.inputs, i));
         const form = inputForm(link, input.type, input.content);
         const name = link.tree.bindings.add(new Binding(concat("argument", decimal(i))));
-        parameters.append(link.tree.parameters.add(new Parameter(form.convention, name, form.type)));
+        let type = form.type;
+        if (input.content.mutable() && loanForm(link.program, input.type, true).same(loanView)) {
+            const parameter = link.writableParameter(variables.count());
+            variables.append(parameter);
+            const origin = link.tree.typeParameters.at(parameter).binding;
+            const from = link.plain(origin);
+            type = spanFrom(link, type, from);
+        }
+        parameters.append(link.tree.parameters.add(new Parameter(form.convention, name, type)));
         names.append(reference(link.tree, name));
     }
     const empty = link.program.types.kind(signature.result).same(kindVoid);
@@ -95,7 +105,11 @@ function adapter(link: mut<Link>, id: ExternalId, symbol: string): Id<Binding> {
     const body = link.tree.block(statements);
     const form = link.tree.parameters.run(parameters);
     const name = link.tree.bindings.add(new Binding(concat("archive_call_", decimal(id.position))));
-    link.item(new FunctionItem(name, new Routine(form, new Outcome(result, null), body, false, null)));
+    let item = new FunctionItem(name, new Routine(form, new Outcome(result, null), body, false, null));
+    if (variables.count() !== 0) {
+        item.variables = link.tree.typeParameters.run(variables);
+    }
+    link.item(move(item));
     return name;
 }
 

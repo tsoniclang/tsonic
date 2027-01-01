@@ -1,6 +1,6 @@
 import { argumentOrigins, hasChangeSlots } from "../frame/origins.js";
 import { intrinsicRebind, intrinsicReceiver } from "../../tree/intrinsic.js";
-import { calledRoutine } from "../types/chooser.js";
+import { calledMethod, calledRoutine } from "../types/chooser.js";
 import { calledSource } from "../operations/invoke.js";
 import { type Link } from "../frame/link.js";
 import { runtimeCall } from "../adapters/apply.js";
@@ -34,7 +34,7 @@ import type { PassingMode, TypeId } from "@types/rows/type-rows";
 import { prepareLibrary } from "../adapters/library.js";
 import { complete } from "../cleanup/entries.js";
 import { adoptArrow } from "../frame/bindings.js";
-import { member, reference, typeValue } from "../frame/expression.js";
+import { reference, typeValue } from "../frame/expression.js";
 import type { ExpressionId } from "../frame/expression.js";
 import type { Frame } from "../frame/frame.js";
 import { rebound, exposed, heldAs, heldOf, heldRead, heldValue, holding } from "../frame/held.js";
@@ -48,7 +48,6 @@ import {
     cellInput,
     contentType,
     declaredType,
-    directBody,
     inferredType,
     spanArm,
     wholeInput,
@@ -153,7 +152,7 @@ export function beforeHandoff(
 }
 
 function takesWhole(frame: Frame, call: Call<Use, Invocation>, position: uint32, type: TypeId): boolean {
-    const body = directBody(frame.link, call.target);
+    const body = frame.link.layout.directBody(call.target);
     if (body === null) {
         return false;
     }
@@ -217,7 +216,7 @@ export function deliverRead(
 }
 
 function receivesSpan(frame: Frame, call: Call<Use, Invocation>, position: uint32): boolean {
-    const number = directBody(frame.link, call.target);
+    const number = frame.link.layout.directBody(call.target);
     if (number === null) {
         return false;
     }
@@ -231,7 +230,7 @@ function receivesSpan(frame: Frame, call: Call<Use, Invocation>, position: uint3
 
 // Whether the callee shows a value of a parameter here. A text and a number go in as they are, an object as its loan.
 function receivesLoan(frame: Frame, call: Call<Use, Invocation>, position: uint32): boolean {
-    const number = directBody(frame.link, call.target);
+    const number = frame.link.layout.directBody(call.target);
     if (number === null) {
         return false;
     }
@@ -438,7 +437,7 @@ export function prepareCall(
         }
         const method = frame.link.names.methods.name(target);
         if (method !== null) {
-            return member(frame.link.tree, values.at(0), method);
+            return calledMethod(frame.link, target, method, values);
         }
         const chosen = chooserOf(frame, target, source);
         return chosen !== null

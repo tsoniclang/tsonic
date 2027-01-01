@@ -1,3 +1,5 @@
+/** [lld] Inside a method, a parameter supplied directly by a value uses the method's binding. Other positions use the declaring class. */
+/** [lld] A class parameter absent from stored values on a class with no loans has no supplier. Close its unused read slots with the immutable static origin and its change slots with EmptyChange. Never apply this to a stored argument. */
 /** [lld] A read view parameter of an ordinary input infers the origin arguments from its caller. Retain explicit generic arguments of the source union.
  * A generic application supplied by a library uses its imported type name with the declared arguments. Only a struct emitted by this project has a local specialization.
  */
@@ -11,7 +13,6 @@
 /** [lld] Resolve a method variable against its declaration. A matching class variable selects an owner position. The method positions follow all original owner positions and have a separate declaration. */
 /** [lld] Apply only the arguments varying in the selected layout. Resolve a declared variable by its original position and the current family. A fixed position uses the selected closed type even when another parameter had the same first actual. */
 /** [lld] Follow each retained type through nominal arguments, list elements and optional payloads. Match absence independently in each union. A stored read of an optional contains the read form of its payload. A parameter accepting such a read uses that same optional by read. A direct read of a type variable uses Mojo read unless the selected place has to escape. */
-import type { Invocation } from "@program/targets/control/bodies";
 import type { UnionSupply } from "@program/targets/publication/select";
 /** [lld] Identify the owner declaration from its selected class shape. */
 /** [lld] Qualify owner parameters by Self only when physically inside the generic struct. A free method has a local type scope. */
@@ -165,10 +166,6 @@ export function contentType(link: mut<Link>, type: TypeId, content: PassingMode)
 }
 
 /** [lld] Use a whole typed host union only if every supplier has the exact owner or delivers a moved or copied payload. Retain the view for narrower, lent and unknown deliveries. */
-/** [lld] The selected target for a direct host call. Indirect and foreign calls retain their declared conventions. */
-export function directBody(link: Link, call: Invocation): uint32 | null {
-    design();
-}
 /** [lld] A read result proven to point to a whole union uses a pointer to the owner on both sides of the call. */
 export function wholeResult(link: Link, body: uint32 | null, type: TypeId, mode: PassingMode): boolean {
     design();
@@ -262,5 +259,10 @@ export function readLoan(link: mut<Link>, value: Id<Type>, from: Id<Type> | null
 
 /** [lld] Ticket[_](value): Mojo takes an argument that has origins of its own from the input. */
 export function inferredObject(link: mut<Link>, type: Id<Type>): Id<Type> {
+    design();
+}
+
+/** [lld] Bind only the origin of the span. Leave all loans inside the element type intact. */
+export function spanFrom(link: mut<Link>, span: Id<Type>, origin: Id<Type>): Id<Type> {
     design();
 }

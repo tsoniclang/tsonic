@@ -285,11 +285,18 @@ export class Link {
         return this.plain(binding);
     }
 
-    writableOrigin(this: mut<Link>): Id<Type> {
-        const name = concat("origin_write_", decimal(this.origins.count()));
+    writableParameter(this: mut<Link>, index: uint32): Id<TypeParameter> {
+        const name = concat("origin_write_", decimal(index));
         const binding = this.tree.bindings.add(new Binding(name));
         const bound = this.plain(intrinsicChangeOrigin);
-        this.origins.append(this.tree.typeParameters.add(new TypeParameter(binding, bound, null)));
+        return this.tree.typeParameters.add(new TypeParameter(binding, bound, null));
+    }
+
+    writableOrigin(this: mut<Link>): Id<Type> {
+        const index = this.origins.count();
+        const parameter = this.writableParameter(index);
+        this.origins.append(parameter);
+        const binding = this.tree.typeParameters.at(parameter).binding;
         return this.plain(binding);
     }
 

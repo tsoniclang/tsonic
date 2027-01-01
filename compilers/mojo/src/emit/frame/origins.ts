@@ -156,6 +156,7 @@ class Projection {
     result: boolean;
     writable: boolean;
     record: Id<Type> | null;
+    alternative: Id<Type> | null;
     private names: Run<Type> | null;
 
     constructor(owner: TypeId, field: uint32 | null, skip: boolean) {
@@ -167,6 +168,7 @@ class Projection {
         this.result = false;
         this.writable = false;
         this.record = null;
+        this.alternative = null;
         this.names = null;
     }
 
@@ -205,7 +207,16 @@ class Projection {
         if (!is<OriginName>(origin)) {
             throw new Error("Missing native name of a projected change origin");
         }
-        return link.plain(new Associated(record, origin.name));
+        const first = link.plain(new Associated(record, origin.name));
+        const other = this.alternative;
+        if (other === null) {
+            return first;
+        }
+        let places = new IdList<Type>();
+        places.append(first);
+        places.append(link.plain(new Associated(other, origin.name)));
+        const run = link.tree.types.run(places);
+        return link.plain(new OriginOfPlaces(run, false));
     }
 
     private marker(link: Link, type: Id<Type>): boolean {
@@ -378,6 +389,20 @@ function recordOrigins(
 
 export function argumentOrigins(link: mut<Link>, type: TypeId, value: Id<Type>, source: Id<Type> | null): Id<Type> {
     return recordOrigins(link, type, value, source, false);
+}
+
+export function joinedOrigins(
+    link: mut<Link>,
+    type: TypeId,
+    value: Id<Type>,
+    first: Id<Type>,
+    second: Id<Type>,
+): Id<Type> {
+    let offset = new Projection(type, null, false);
+    offset.whole = true;
+    offset.record = first;
+    offset.alternative = second;
+    return offset.apply(link, value);
 }
 
 export function objectOrigins(link: mut<Link>, type: TypeId, value: Id<Type>, record: Id<Type> | null): Id<Type> {

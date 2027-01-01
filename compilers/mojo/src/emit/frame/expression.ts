@@ -172,12 +172,12 @@ export function placeType(tree: Tree, value: ExpressionId): PlaceType | null {
     const expression = tree.expressions.at(value);
     const row = is<Take>(expression) ? tree.expressions.at(expression.place) : expression;
     if (is<Reference>(row)) {
-        return new PlaceType(row.binding, null);
+        return new PlaceType(row.binding, null, false);
     }
     if (is<Member>(row) && row.inputs === null) {
         const base = tree.expressions.at(row.value);
         if (is<Reference>(base)) {
-            return new PlaceType(base.binding, row.name);
+            return new PlaceType(base.binding, row.name, false);
         }
     }
     return null;

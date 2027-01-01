@@ -129,9 +129,11 @@ export class PlaceType implements ImplicitlyCopyable {
     readonly owner: Id<Binding>;
     readonly field: string | null;
 
-    constructor(owner: Id<Binding>, field: string | null) {
+    readonly indirect: boolean;
+    constructor(owner: Id<Binding>, field: string | null, indirect: boolean) {
         this.owner = owner;
         this.field = field;
+        this.indirect = indirect;
     }
 }
 

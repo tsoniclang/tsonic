@@ -1,3 +1,4 @@
+import { suppliedPosition } from "./parameters.js";
 import { type Layout } from "../../layout/layout.js";
 import type { Id } from "@base/identity/id";
 import { IdList } from "@base/identity/list";
@@ -11,7 +12,7 @@ import { loanForm } from "../../layout/loan.js";
 import { runtimeFailure, runtimeLendany } from "../../runtime/catalog.js";
 import { Binding } from "../../tree/binding.js";
 import type { Block } from "../../tree/block.js";
-import { type Expression, Specialize, Invoke } from "../../tree/expression.js";
+import { type Expression, Member, Specialize, Invoke } from "../../tree/expression.js";
 import { operatorEqual } from "../../tree/operator.js";
 import { intrinsicMovable, intrinsicPointer, intrinsicRebind, intrinsicStringSpan } from "../../tree/intrinsic.js";
 import { FunctionItem } from "../../tree/item.js";
@@ -124,7 +125,7 @@ function callType(
     const body = link.layout.selected.body(link.layout.bodies.instance(target), new Host());
     const subject = routineSubject(link.program, link.layout.selected, target);
     const receiver = body.signature.receiver !== null;
-    if (receiver && position < subject.offset) {
+    if (receiver && position < subject.offset && !suppliedPosition(link, target, position)) {
         return inferred;
     }
     for (let i: uint32 = 0; i < rowCount(body.signature.parameters); i += 1) {
@@ -188,4 +189,23 @@ export function calledRoutine(
         return link.tree.addExpression(new Specialize(binding, run));
     }
     return reference(link.tree, binding);
+}
+
+export function calledMethod(
+    link: mut<Link>,
+    target: InstanceId,
+    name: string,
+    values: IdList<Expression>,
+): ExpressionId {
+    const owner = link.program.instance(target).application.owner;
+    let args = new IdList<Type>();
+    for (let i: uint32 = 0; owner !== null && i < link.program.types.argumentCount(owner); i += 1) {
+        if (suppliedPosition(link, target, i)) {
+            const argument = link.program.types.argument(owner, i);
+            const type = valueType(link, argument);
+            args.append(callType(link, target, i, type, values));
+        }
+    }
+    const parameters = args.count() === 0 ? null : link.tree.types.run(args);
+    return link.tree.addExpression(new Member(values.at(0), name, parameters));
 }

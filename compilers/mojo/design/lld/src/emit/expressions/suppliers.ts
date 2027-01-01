@@ -1,5 +1,7 @@
+/** [lld] When change slots are inferred, repeat the same slots on the storage pointers of an applied record. */
 /** [lld]
  * Owns: The origins of a constructor call whose object takes loans from several owners.
+ * Infer independent change slots from the arguments. A joined read must retain the change slots on each saved record. Without a name for the join, infer the constructor from its actual operands.
  * Excludes: The name of a joined origin, which origins.ts writes, and the input types of the constructor.
  */
 import { design } from "../../../design.js";

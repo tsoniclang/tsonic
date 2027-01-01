@@ -61,7 +61,7 @@ function partType(
     const word = declared === null ? null : parameterWord(frame.link, type, declared);
     if (word === null) {
         const name = frame.link.names.structs.field(type, field.name);
-        return frame.link.plain(new PlaceType(owner, name));
+        return frame.link.plain(new PlaceType(owner, name, false));
     }
     const value = frame.link.plain(owner);
     return frame.link.plain(new Associated(value, word));

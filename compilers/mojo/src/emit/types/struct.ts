@@ -1,3 +1,5 @@
+import { suppliedPosition } from "./parameters.js";
+import { concat, decimal } from "../../platform/format.js";
 import { bindArguments, finishArguments, resultOrigins } from "../frame/origins.js";
 import type { Contracts } from "../../layout/contracts.js";
 import { associations, conformances } from "./contracts.js";
@@ -27,7 +29,7 @@ import {
     Outcome,
     Parameter,
     Type,
-    type TypeParameter,
+    TypeParameter,
     conventionChange,
     conventionEnd,
     conventionMake,
@@ -357,12 +359,15 @@ export function writeStruct(
         }
         const inputs = program.instance(id).signature.inputs;
         const access = program.input(program.at(inputs, 0)).content;
+        const scope = link.variables;
+        const supplied = methodParameters(link, type, id);
         link.memberRoutine = id;
         const body = writeBody(link, program, layout.selected, layout.bodies.instance(id), new Host());
         link.memberRoutine = null;
+        link.variables = scope;
         const convention = access.owned() ? conventionEnd : access.mutable() ? conventionChange : conventionRead;
         let method = new Method(name, convention, null, body);
-        method.variables = link.signature(null);
+        method.variables = link.signature(supplied);
         method.conditions = conditions(link, type, id);
         const memberId = link.tree.methods.add(method);
         attach(link.tree.members, program.comments(siteOf(program, program.instance(id).origin)), memberId, memberId);
@@ -410,4 +415,38 @@ function structLabels(link: mut<Link>, type: TypeId, notes: IdList<Deprecation>)
         plan !== null ? plan.alignment() : aligned === null ? null : link.program.attributes.alignment(aligned);
     const message = old === null ? null : link.program.attributes.text(old);
     return new StructLabels(alignment, message, link.tree.notes.run(notes));
+}
+
+// Shadow only the independent positions for the duration of this method body.
+function methodParameters(link: mut<Link>, type: TypeId, id: InstanceId): Run<TypeParameter> | null {
+    const scope = link.variables;
+    if (scope === null || !genericClass(link.program, type)) {
+        return null;
+    }
+    let local = new IdList<TypeParameter>();
+    let all = new IdList<TypeParameter>();
+    for (let i: uint32 = 0; i < link.program.types.argumentCount(type); i += 1) {
+        if (!suppliedPosition(link, id, i)) {
+            continue;
+        }
+        const index = link.names.families.variable(type, null, i);
+        if (index === null) {
+            throw new Error("Missing class parameter for a method input");
+        }
+        if (local.count() === 0) {
+            for (let j: uint32 = 0; j < scope.count; j += 1) {
+                all.append(link.tree.typeParameters.item(scope, j));
+            }
+        }
+        const constraint = link.tree.typeParameters.at(all.at(index)).constraint;
+        const name = link.tree.bindings.add(new Binding(concat("Input", decimal(i))));
+        const parameter = link.tree.typeParameters.add(new TypeParameter(name, constraint, null));
+        local.append(parameter);
+        all.replace(index, parameter);
+    }
+    if (local.count() === 0) {
+        return null;
+    }
+    link.variables = link.tree.typeParameters.run(all);
+    return link.tree.typeParameters.run(local);
 }

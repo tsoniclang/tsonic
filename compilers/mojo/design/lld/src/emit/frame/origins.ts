@@ -60,6 +60,17 @@ export function argumentOrigins(link: mut<Link>, type: TypeId, value: Id<Type>, 
     design();
 }
 
+/** [lld] For two saved records join corresponding change positions. Never join independent fields with each other. */
+export function joinedOrigins(
+    link: mut<Link>,
+    type: TypeId,
+    value: Id<Type>,
+    first: Id<Type>,
+    second: Id<Type>,
+): Id<Type> {
+    design();
+}
+
 /** [lld] Project each change position of the whole type onto Self, or onto a named input when the caller supplies it. */
 export function objectOrigins(link: mut<Link>, type: TypeId, value: Id<Type>, record: Id<Type> | null): Id<Type> {
     design();

@@ -22,3 +22,13 @@ export function calledRoutine(
 ): ExpressionId {
     design();
 }
+
+/** [lld] Select each independent method parameter from the actual argument, keeping its saved place through a read carrier. Other methods take no such parameters. */
+export function calledMethod(
+    link: mut<Link>,
+    target: InstanceId,
+    name: string,
+    values: IdList<Expression>,
+): ExpressionId {
+    design();
+}

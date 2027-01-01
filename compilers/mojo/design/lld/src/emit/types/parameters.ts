@@ -30,3 +30,8 @@ export function parameterType(link: Link, source: TypeId | null): boolean {
 export function parameterWord(link: Link, type: TypeId, source: TypeId): string | null {
     design();
 }
+
+/** [lld] A method input supplies the class parameter if it directly names that parameter and the receiver has neither a stored value of it nor loans. Decide by source position. */
+export function suppliedPosition(link: Link, id: Id<InstanceKey>, position: uint32): boolean {
+    design();
+}

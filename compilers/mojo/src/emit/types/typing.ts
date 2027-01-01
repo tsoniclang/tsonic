@@ -1,8 +1,7 @@
 import { fieldOrigins, storageOrigins } from "../frame/origins.js";
-import { parameterIndex, parameterType, variablePosition } from "./parameters.js";
+import { parameterIndex, parameterType, variablePosition, suppliedPosition } from "./parameters.js";
 import { genericClass, type Generics, openField } from "../../layout/generic.js";
-import type { InstanceKey, ClosureKey } from "@core/storage/key";
-import { Host, type Target, type Invocation } from "@program/targets/control/bodies";
+import type { InstanceKey } from "@core/storage/key";
 import type { UnionSupply } from "@program/targets/publication/select";
 import { rowCount, rowAt } from "@platform/list";
 import { carrierType } from "./carrier.js";
@@ -32,6 +31,7 @@ import { nativeCount, typeName } from "../../layout/shape.js";
 import { dispatched, onlyArm, shaped, absence } from "../../layout/union.js";
 import {
     runtimeAsyncSequence,
+    runtimeEmptyChange,
     runtimeBox,
     runtimeKeep,
     runtimeKeepMaybe,
@@ -47,6 +47,7 @@ import {
     Intrinsic,
     intrinsicArray,
     intrinsicChange,
+    intrinsicStaticOrigin,
     intrinsicList,
     intrinsicNoneType,
     intrinsicOptional,
@@ -475,7 +476,21 @@ function specialized(link: mut<Link>, source: TypeId | null, type: TypeId): Id<T
         }
         const actual = link.program.types.argument(type, i);
         const declared = writtenArgument(link, source, i);
-        inputs.append(argumentType(link, declared, actual));
+        const argument = argumentType(link, declared, actual);
+        if (
+            wildcard(link, argument) &&
+            genericClass(link.program, type) &&
+            !readsLoans(link, type) &&
+            !changesLoans(link, type) &&
+            !link.names.families.generics.holds(link.program, type, i)
+        ) {
+            // No stored field and no loan can supply this type parameter.
+            const read = link.plain(intrinsicStaticOrigin);
+            const change = link.runtimeType(runtimeEmptyChange);
+            inputs.append(readFrom(link, argument, read, change));
+        } else {
+            inputs.append(argument);
+        }
     }
     const extras: uint32 = genericClass(link.program, type)
         ? link.names.families.generics.extraCount(link.program, type)
@@ -563,7 +578,10 @@ export function declaredType(link: mut<Link>, source: TypeId | null, type: TypeI
     const index = parameterIndex(link, source);
     if (index !== null && scope !== null) {
         const binding = link.tree.typeParameters.at(link.tree.typeParameters.item(scope, index)).binding;
-        const member = link.genericOwner !== null && link.genericRoutine === null;
+        const method = link.memberRoutine;
+        const position = variablePosition(link, source, link.genericOwner);
+        const supplied = method !== null && position !== null && suppliedPosition(link, method, position);
+        const member = link.genericOwner !== null && link.genericRoutine === null && !supplied;
         return link.plain(new VariableName(binding, member));
     }
     const arm = onlyArm(link.program, source);
@@ -890,16 +908,6 @@ export function contentType(link: mut<Link>, type: TypeId, content: PassingMode)
 
 // How an input is passed.
 // The same shared delivery set determines both the signature and its arguments.
-export function directBody(link: Link, call: Invocation): uint32 | null {
-    if (!is<Host>(call.domain)) {
-        return null;
-    }
-    const target: borrow<Target> = call.target;
-    if (is<Id<InstanceKey>>(target)) {
-        return link.layout.bodies.instance(target);
-    }
-    return is<Id<ClosureKey>>(target) ? link.layout.bodies.closure(target) : null;
-}
 export function wholeResult(link: Link, body: uint32 | null, type: TypeId, mode: PassingMode): boolean {
     if (body === null || !mode.read()) {
         return false;
@@ -940,6 +948,16 @@ export function wholeUnion(link: Link, type: TypeId, supply: UnionSupply | null)
 // An interface value comes by its bits, so that a loan of it has the origin that the value carries.
 export function interfaceLoan(link: Link, type: TypeId, mode: PassingMode): boolean {
     return !mode.owned() && dispatched(link.program.types.kind(type)) && readsLoans(link, type);
+}
+
+export function spanFrom(link: mut<Link>, span: Id<Type>, origin: Id<Type>): Id<Type> {
+    const row = link.tree.types.at(span);
+    const name = row.name;
+    if (!is<Intrinsic>(name) || name.name !== intrinsicSpan.name || row.inputs.count !== 2) {
+        throw new Error("A mutable slice input needs a span");
+    }
+    const element = link.tree.types.item(row.inputs, 0);
+    return link.typeOf2(intrinsicSpan, element, origin);
 }
 
 export function inputForm(link: mut<Link>, type: TypeId, content: PassingMode): SignatureInput {

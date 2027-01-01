@@ -118,6 +118,9 @@ export class TypePrinter {
                 this.out.text(".");
                 identifier(this.out, field);
             }
+            if (name.indirect) {
+                this.out.text("[]");
+            }
             this.out.text(")");
         } else if (is<VariableName>(name)) {
             if (name.member) {

@@ -23,6 +23,7 @@ import { type Method, StructField } from "../../tree/item.js";
 import { absent } from "../../tree/literal.js";
 import {
     type ExpressionId,
+    placeType,
     integer,
     invoke,
     invoke0,
@@ -38,7 +39,7 @@ import {
 import { heldRead, holding, rebound } from "../frame/held.js";
 import type { Link } from "../frame/link.js";
 import { Type, SignatureInput, conventionRead } from "../../tree/type.js";
-import { changesLoans, contentType, pointerTo, readFrom, readsLoans, valueType } from "./typing.js";
+import { usesOrigin, changesLoans, contentType, pointerTo, readFrom, readsLoans, valueType } from "./typing.js";
 
 // Lowering §29.1. A closed local read carries its actual receiver, with the origin of the view.
 
@@ -153,18 +154,33 @@ export function readView(
         const tag = whichConstructor(link, number);
         return invoke2(link.tree, make, tag, subject);
     }
+    let carried: Id<Type> | null = null;
     if (nested && (count !== 1 || readsLoans(link, concrete))) {
         // One origin stands for the loan of the object and the loans inside it.
-        const form = valueType(link, type);
+        let form = valueType(link, type);
+        let closed = receiverType(link, concrete, false);
+        const saved = placeType(link.tree, value);
+        const width = link.names.families.changes.count(concrete);
+        if (
+            saved !== null &&
+            width !== 0 &&
+            width === link.names.families.changes.count(type) &&
+            usesOrigin(link, closed, true) &&
+            !link.names.families.applied(concrete)
+        ) {
+            carried = link.plain(saved);
+            form = objectOrigins(link, concrete, form, carried);
+            closed = objectOrigins(link, concrete, closed, carried);
+        }
         constructor = typeValue(link.tree, form);
-        const closed = receiverType(link, concrete, false);
         subject = rebound(link, intrinsicRebind, closed, subject);
     }
     let fields = new IdList<Expression>();
     if (count !== 1) {
         if (nested) {
             const slot = receiverType(link, concrete, true);
-            const optional = typeValue(link.tree, slot);
+            const exact = carried === null ? slot : objectOrigins(link, concrete, slot, carried);
+            const optional = typeValue(link.tree, exact);
             subject = invoke1(link.tree, optional, subject);
         } else {
             // The first field may be absent. Get the origin from the chosen pointer or span.

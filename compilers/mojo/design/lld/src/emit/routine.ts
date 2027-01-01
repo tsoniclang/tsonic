@@ -1,3 +1,5 @@
+/** [lld] A mutable slice input takes its own inferred MutOrigin parameter unless the retained input already supplies its origin. Keep the element type unchanged. */
+/** [lld] An owned record result can retain loans. Resolve a single direct supplier in its shared result binding against the native receiver or input. Preserve independent carried slots. */
 /** [lld] Write the exact bound argument of a closed constructor input. Its inner loans are independent of the outer reference. */
 /** [lld] Use the same order.writesThrough fact for a record in a routine as for an input lent again before its storage in a constructor. */
 /** [lld] A writable record input without a retained origin requires mutable origins for its change positions, including nested ones. Retained inputs keep their exact relationship to the output. */

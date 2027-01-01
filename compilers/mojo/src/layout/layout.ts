@@ -1,3 +1,4 @@
+import { Host, type Target, type Invocation } from "@program/targets/control/bodies";
 import type { NativeCalls } from "./raising.js";
 import { Graph } from "@base/order/graph";
 import { Id } from "@base/identity/id";
@@ -161,6 +162,17 @@ export class Layout {
     // jobs have no caller, but another value of the type can need one.
     launched(type: TypeId): boolean {
         return (this.foreign.at(type.position) & launchedInput) !== 0 && this.valueLooped(type);
+    }
+
+    directBody(call: Invocation): uint32 | null {
+        if (!is<Host>(call.domain)) {
+            return null;
+        }
+        const target: borrow<Target> = call.target;
+        if (is<Id<InstanceKey>>(target)) {
+            return this.bodies.instance(target);
+        }
+        return is<Id<ClosureKey>>(target) ? this.bodies.closure(target) : null;
     }
 
     // Whether a foreign function takes over a value of the function type. Its adapter ends the value.

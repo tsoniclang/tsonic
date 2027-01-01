@@ -1,5 +1,6 @@
+import { objectOrigins } from "../frame/origins.js";
 import { Id } from "@base/identity/id";
-import { conventionOwn, LoanOrigin, Outcome, Parameter, readOrigin, Type } from "../../tree/type.js";
+import { conventionOwn, LoanOrigin, PlaceType, Outcome, Parameter, readOrigin, Type } from "../../tree/type.js";
 import {
     intrinsicOptional,
     intrinsicRebind,
@@ -58,7 +59,17 @@ import {
     makeRead,
     readWith,
 } from "./choice.js";
-import { loanRecord, openInput, readFrom, unionInputs, lent, spanArm, loanType, valueType } from "../types/typing.js";
+import {
+    loanRecord,
+    usesOrigin,
+    openInput,
+    readFrom,
+    unionInputs,
+    lent,
+    spanArm,
+    loanType,
+    valueType,
+} from "../types/typing.js";
 import type { TypeId } from "@types/rows/type-rows";
 
 export function test(
@@ -174,6 +185,20 @@ function testArm(link: mut<Link>, union: TypeId, value: ExpressionId, arm: TypeI
     return binary(link.tree, operatorEqual, value, number);
 }
 
+// The pointer supplies its own origin and the pointee supplies each stored change independently.
+function behindLoan(link: mut<Link>, from: TypeId, type: Id<Type>, binding: Id<Binding>): Id<Type> {
+    if (
+        !usesOrigin(link, type, true) ||
+        !loanRecord(link, from) ||
+        link.names.families.applied(from) ||
+        link.names.families.changes.count(from) === 0
+    ) {
+        return type;
+    }
+    const owner = link.plain(new PlaceType(binding, null, true));
+    return objectOrigins(link, from, type, owner);
+}
+
 // An empty arm has no address. Keep the type of a single evaluated loan for every other arm.
 function injection(link: mut<Link>, from: TypeId, to: TypeId, value: ExpressionId): Id<Type> {
     const row = link.tree.expressions.at(value);
@@ -185,7 +210,14 @@ function injection(link: mut<Link>, from: TypeId, to: TypeId, value: ExpressionI
         throw new Error("The origin of an injected loan needs its evaluated binding");
     }
     const fromLoan = link.plain(new LoanOrigin(row.binding, false, null));
-    return lent(link, to, false, fromLoan);
+    const form = lent(link, to, false, fromLoan);
+    if (
+        onlyArm(link.program, to) === null &&
+        link.names.families.changes.count(to) !== link.names.families.changes.count(from)
+    ) {
+        return form;
+    }
+    return behindLoan(link, from, form, row.binding);
 }
 
 function projection(link: mut<Link>, from: TypeId, arm: TypeId, value: ExpressionId): Id<Type> {
@@ -313,7 +345,8 @@ function carryingLoan(link: mut<Link>, from: TypeId, value: ExpressionId, view: 
     const origin = link.plain(new LoanOrigin(row.binding, false, null));
     const erased = lent(link, from, false, origin);
     const type = view ? readFrom(link, erased, origin, null) : erased;
-    return rebound(link, intrinsicRebind, type, value);
+    const exact = behindLoan(link, from, type, row.binding);
+    return rebound(link, intrinsicRebind, exact, value);
 }
 
 // A conversion carries just the common, active alternative. Both an Optional

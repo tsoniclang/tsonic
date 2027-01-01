@@ -1,3 +1,4 @@
+import type { Invocation } from "@program/targets/control/bodies";
 /** [lld]
  * Owns: Mojo storage and ABI choices using selection.facts.index, contents and outside.
  * Only loans give a struct an origin parameter. The environment of a function value is a block of
@@ -56,6 +57,11 @@ export class Layout {
 
     /** [lld] Whether a thread of its own invokes values of the function type while another value of the type needs the executor of a caller. */
     launched(type: TypeId): boolean {
+        design();
+    }
+
+    /** [lld] Both transfer selection and emission use the same host body for a direct call. Indirect, device and foreign calls have no direct host body. */
+    directBody(call: Invocation): uint32 | null {
         design();
     }
 
