@@ -100,6 +100,16 @@ for (const [name, text, expected] of [
 for (const [name, text, expected] of [
     ["the last read of a number", "function run(n: int32): int32 { return pair(n, next()); }", [false, false]],
     [
+        "a comparison before its text is given away",
+        "function run(): int32 { const s = word(); return chosen(s === 'abc', eat(move(s))); } function word(): string { return 'abc'; } function chosen(a: boolean, b: int32): int32 { return a ? b : 0; } function eat(s: owned<string>): int32 { return 1; }",
+        [false, false],
+    ],
+    [
+        "a comparison before its text is given away in front of a choice",
+        "function run(b: boolean): int32 { const s = word(); return chosen(s === 'abc', eat(move(s)), b ? failing(1) : 2); } function word(): string { return 'abc'; } function chosen(a: boolean, b: int32, c: int32): int32 { return a ? b : c; } function eat(s: owned<string>): int32 { return 1; }",
+        [true, true, true],
+    ],
+    [
         "the last read of an object",
         "function run(): int32 { const a = new Name('x'); return both(a, next()); } class Name { text: string; constructor(t: string) { this.text = t; } } function both(a: Name, b: int32): int32 { return b; }",
         [false, false],
