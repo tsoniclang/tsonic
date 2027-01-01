@@ -156,7 +156,11 @@ function declarations(
         if (!threadPromises(tree, typesOf, type, row.form.lifetimes)) {
             return internal("condition of a promise", site);
         }
-        if (!forms.ends(type) || !forms.families.releaseOwner(type).same(type)) {
+        if (!forms.ends(type)) {
+            continue;
+        }
+        const stepOnly = !forms.families.releaseOwner(type).same(type);
+        if (stepOnly && (forms.stepGroup(type) === null || !program.types.kind(type).same(kindRecord))) {
             continue;
         }
         const method = releaseMethod(tree, program, forms, type);
@@ -165,6 +169,7 @@ function declarations(
         }
         if (method !== null) {
             let end = new StructEnd(row, method);
+            end.stepOnly = stepOnly;
             if (row.parameters !== null) {
                 end.releaseArguments = releaseArguments(tree, typesOf, type);
                 end.releaseParameters = releaseParameters(tree, typesOf, type);

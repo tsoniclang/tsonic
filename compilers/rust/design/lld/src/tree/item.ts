@@ -11,6 +11,7 @@ import { type GateMode } from "./choices.js";
  * An external generic declaration keeps its native parameter list through a re-export. A closed alias names one application.
  * A struct declares the storage once. A StructEnd implements the end for one receiver application. It carries the release parameters, receiver arguments and closed cleanup. There is no end item for storage without a release.
  * A thread implementation names an exact receiver including its native argument run, if any.
+ * A step on an application with an existing ordinary release has no second release entry.
  * Excludes: Source semantics or an executable copy of shared instructions.
  */
 
@@ -194,6 +195,7 @@ export class Struct implements ImplicitlyCopyable {
 
 /** [lld] Implement the selected end on its own receiver. An ordinary native drop binds every parameter of the struct. */
 export class StructEnd implements ImplicitlyCopyable {
+    stepOnly: boolean;
     readonly name: string;
     readonly lifetimes: uint32;
     readonly parameters: Run<Type> | null;

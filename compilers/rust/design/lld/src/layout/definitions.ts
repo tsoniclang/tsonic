@@ -23,6 +23,7 @@ import type { EndPlan } from "./ends.js";
  * Separate the receiver of a release from the representative of its layout. One layout can need
  * different traits, executor arguments or retained hooks. A native destructor covers the full layout.
  * A containing class can carry an opaque native-dependent field. A method independent of that field stays open.
+ * A record with corresponding fields keeps one declaration across end effects and queues. Prefer the ordinary end of the same effect to cover a recursive record. A queue step uses the closed record arguments.
  */
 import { design } from "../../design.js";
 import type { IdList } from "@base/identity/list";

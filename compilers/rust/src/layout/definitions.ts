@@ -599,9 +599,10 @@ function representationGroups(
             ranks.replace(type.position, order);
             continue;
         }
+        const record = kind.same(kindRecord);
         if (
             i < exposed ||
-            ends.stepGroup(type) !== null ||
+            (!record && ends.stepGroup(type) !== null) ||
             ends.boxes.has(type) ||
             (!program.types.kind(type).same(kindRecord) &&
                 (program.implicit(type) !== program.implicit(first) || ends.bitwise(type) !== ends.bitwise(first))) ||
@@ -611,7 +612,7 @@ function representationGroups(
         ) {
             layouts.replace(type.position, type.position + 1);
         } else {
-            const key = program.types.count() + ends.operation(type) + 1;
+            const key: uint32 = record ? 0 : program.types.count() + ends.operation(type) + 1;
             layouts.replace(type.position, key);
             const order = rank(program, ends, type);
             ranks.replace(type.position, order);
@@ -652,9 +653,23 @@ function releaseOwners(program: Program, ends: EndPlan, groups: Representatives,
     let receivers = zeros(program.types.count());
     let seen = new PairIndex();
     let conventions = new PairIndex();
+    let records = new PairIndex();
+    for (let i: uint32 = 0; i < types.count(); i += 1) {
+        const type = types.at(i);
+        if (program.types.kind(type).same(kindRecord) && ends.stepGroup(type) === null && ends.operation(type) !== 0) {
+            records.insert(groups.layout(type).position, ends.operation(type), type.position);
+        }
+    }
     for (let i: uint32 = 0; i < types.count(); i += 1) {
         const type = types.at(i);
         const owner = groups.layout(type);
+        if (program.types.kind(type).same(kindRecord) && ends.operation(type) !== 0) {
+            const ordinary = records.lookup(owner.position, ends.operation(type));
+            // Keep the queue-specific operation even if release can use the ordinary fields.
+            const shared = ends.descendingField(type) === null ? ordinary : null;
+            receivers.replace(type.position, shared ?? type.position);
+            continue;
+        }
         const cleanup = program.cleanup(type);
         const hook = is<Cleanup>(cleanup) ? cleanup.hook : null;
         const native = hook !== null && ends.nativeEnd(type);
@@ -868,6 +883,9 @@ export class Families {
     fixedRelease(program: Program, owner: TypeId, position: uint32): boolean {
         if (this.ends.nativeEnd(owner)) {
             return false;
+        }
+        if (program.types.kind(owner).same(kindRecord) && this.ends.stepGroup(owner) !== null) {
+            return true;
         }
         const cleanup = program.cleanup(owner);
         const hook = is<Cleanup>(cleanup) ? cleanup.hook : null;

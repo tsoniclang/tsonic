@@ -19,6 +19,7 @@
  * Build one struct and one native Drop or one explicit release per retained hook receiver. Keep the release implementation in the declaration module. Do not discard a distinct receiver when reusing a declaration.
  * Check thread promises for each application independently of the shared declaration.
  * Select each end through the layout's release representative, independently of the unique data declaration.
+ * Emit each selected queue step once, including when another receiver supplies its ordinary release.
  */
 
 import type { OutputModules } from "../../selection/modules.js";

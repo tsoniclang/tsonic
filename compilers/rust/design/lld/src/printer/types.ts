@@ -26,7 +26,7 @@ import type { Tree } from "../tree/tree.js";
 
 import type { Writer } from "./writer.js";
 
-/** [lld] Print the same receiver arguments in the release and step implementations, including the fixed arguments of a recursive application. Tie only the step to the queue lifetime. */
+/** [lld] Print the same receiver arguments in the release and step implementations, including the fixed arguments of a recursive application. Omit the release header for a step with an existing release. Tie only the step to the queue lifetime. */
 export function stepHeader(
     out: mut<Writer>,
     tree: Tree,
@@ -116,6 +116,7 @@ export function jobEnd(out: mut<Writer>, row: FunctionValue, capture: Captured |
     design();
 }
 
+/** [lld] Match the entire type name and return its public alias, including for direct re-exports. */
 export function published(tree: Tree, name: string): string {
     design();
 }

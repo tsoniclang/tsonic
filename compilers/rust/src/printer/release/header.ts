@@ -104,17 +104,25 @@ export class StepOwner implements ImplicitlyCopyable {
     }
 }
 
-export function stepTrait(out: mut<Writer>, queue: string, form: ReleaseForm, binders: string): void {
+export function stepTrait(
+    out: mut<Writer>,
+    queue: string,
+    form: ReleaseForm,
+    binders: string,
+    stepOnly: boolean,
+): void {
     const executor = form.executor;
-    out.text(" ");
-    out.path(executor === null ? "tsonic_runtime::release_steps" : "tsonic_runtime::release_steps_with");
-    out.text("(self");
-    endTail(out, executor !== null);
-    if (!form.fails) {
-        out.text('.expect("infallible release")');
+    if (!stepOnly) {
+        out.text(" ");
+        out.path(executor === null ? "tsonic_runtime::release_steps" : "tsonic_runtime::release_steps_with");
+        out.text("(self");
+        endTail(out, executor !== null);
+        if (!form.fails) {
+            out.text('.expect("infallible release")');
+        }
+        out.text(" } }");
+        out.endExecutor();
     }
-    out.text(" } }");
-    out.endExecutor();
     out.line();
     out.text("impl");
     out.text(binders);

@@ -66,15 +66,16 @@ export function stepHeader(
     const row = owner.declaration;
     const queue = owner.tied ? concat(queueName(group), "<'a>") : queueName(group);
     const parameters = row === null ? null : is<StructEnd>(row) ? row.releaseParameters : row.releaseParameters;
+    const stepOnly = is<StructEnd>(row) && row.stepOnly;
     if (row === null) {
         releaseHeader(out, concat(owner.name, lifetimeArguments(owner.lifetimes, "'_")), form);
-    } else {
+    } else if (!stepOnly) {
         let declared = new ReleaseForm(form.fails, form.executor, false, false);
         declared.binders = typeParameters(tree, parameters, "", true);
         releaseApplication(out, tree, row, declared);
     }
     const binders = typeParameters(tree, parameters, owner.tied ? "<'a" : "", true);
-    stepTrait(out, queue, form, binders);
+    stepTrait(out, queue, form, binders, stepOnly);
     const lifetime = owner.tied ? "'a" : "'_";
     if (row === null) {
         out.text(concat(owner.name, lifetimeArguments(owner.lifetimes, lifetime)));
@@ -936,8 +937,6 @@ function adapterArguments(out: mut<Writer>, row: FunctionValue, capture: boolean
     out.text(")");
 }
 
-// The API describes a type by its public alias, even when the internal
-// routine is re-exported directly. Match the whole type atom, never a prefix.
 export function published(tree: Tree, name: string): string {
     for (let i: uint32 = 0; i < tree.publicNames.count(); i += 1) {
         const row = tree.publicNames.row(i);

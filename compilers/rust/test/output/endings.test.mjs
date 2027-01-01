@@ -501,6 +501,37 @@ export function main():void {work();}`;
     assert.deepEqual(result, { code: 0, output: "last\nfirst\n", errors: "" });
 });
 
+test("a map row has one declaration across plain and fallible payloads", () => {
+    const { project, diagnostic } = emit(`
+import { Map } from "common:collections";
+export function run(task: owned<Task<int32>>): int32 {
+    let plain = new Map<int32, int32>();
+    let fallible = new Map<int32, Task<int32>>();
+    plain.set(1, 42);
+    fallible.set(1, move(task));
+    fallible.clear();
+    return plain[1];
+}`);
+    assert.equal(diagnostic, null);
+    const rows = project.files.find(file => file.path.endsWith("/collections/rows.rs")).text;
+    assert.equal(rows.match(/\bstruct Row\d*</g)?.length, 1);
+    assert.match(rows, /struct Row<T, U>/);
+    runClient(
+        project,
+        pending +
+            `
+fn main() {
+    library::case_driver::finish(async {
+        let ends = Rc::new(RefCell::new(Vec::new()));
+        assert_eq!(library::run(pending(&ends, 1, false))?, 42);
+        assert!(library::run(pending(&ends, 2, true)).is_err());
+        assert_eq!(*ends.borrow(), [1, 2]);
+        Ok(())
+    }).unwrap();
+}`,
+    );
+});
+
 test("map storage shares fallible ends and clears every live row once after a failure", () => {
     const { project, diagnostic } = emit(`
 import { Map } from "common:collections";
