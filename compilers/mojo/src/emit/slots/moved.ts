@@ -34,7 +34,7 @@ export function movedOut(link: mut<Link>, type: TypeId, place: ExpressionId): Ex
     if (home !== null) {
         return method0(link.tree, home, "take");
     }
-    if (still(link.program, type)) {
+    if (still(link.program, type) && !link.tree.passes(place)) {
         return place;
     }
     const row = link.tree.expressions.at(place);

@@ -61,6 +61,7 @@ import {
     FieldPath,
     type ItemDelivery,
     type Location,
+    CopyValue,
     MoveValue,
     SelectOnly,
     type Suspension,
@@ -76,6 +77,9 @@ export class Order {
     refilled: Uint32Vector;
     // The owner of every field that leaves.
     moves: Uint32Vector;
+    // The places whose value goes to a new owner, each with 1 for a move, 2 for a copy of a whole
+    // variable and 3 for any other copy.
+    given: Uint32Vector;
     movedFields: Uint32Vector;
     paths: List<ExpressionRef>;
     // Binding, first field (or a whole replacement), order.
@@ -118,6 +122,7 @@ export class Order {
         this.whole = zeros(count);
         this.refilled = zeros(count);
         this.moves = new Uint32Vector(0xffff_ffff);
+        this.given = new Uint32Vector(0xffff_ffff);
         this.movedFields = new Uint32Vector(0xffff_ffff);
         this.paths = createList<ExpressionRef>();
         this.writes = new Uint32Vector(0xffff_ffff);
@@ -435,6 +440,9 @@ function visitChildren(body: SelectedBody, walk: mut<Order>, node: StatementKind
 }
 
 function written(body: SelectedBody, walk: mut<Order>, target: Use): void {
+    // The place of a store is not read.
+    walk.given.append(target.expression.position);
+    walk.given.append(1);
     const place: borrow<Location | null> = body.place(target);
     if (place !== null && is<BindingRef>(place.root)) {
         walk.change(place.root);
@@ -476,6 +484,11 @@ function use(body: SelectedBody, walk: mut<Order>, input: Use): void {
     const backing: borrow<Location | null> = input.wholeBacking;
     if (backing !== null && is<BindingRef>(backing.root)) {
         walk.saved.replace(backing.root.position, 1);
+    }
+    const given: borrow<Location | null> = row.place;
+    if (given !== null && (is<MoveValue>(input.access) || is<CopyValue>(input.access))) {
+        walk.given.append(input.expression.position);
+        walk.given.append(is<MoveValue>(input.access) ? 1 : rowCount(given.path) === 0 ? 2 : 3);
     }
     const node: borrow<ExpressionKind<Use, Invocation, Suspension>> = row.kind;
     if (is<Read>(node)) {

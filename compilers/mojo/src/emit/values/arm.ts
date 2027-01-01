@@ -33,6 +33,7 @@ import {
     method0,
     reference,
     typeValue,
+    take,
 } from "../frame/expression.js";
 import type { Frame } from "../frame/frame.js";
 import type { Link } from "../frame/link.js";
@@ -83,7 +84,7 @@ function textOption(link: mut<Link>, type: TypeId, value: ExpressionId, read: bo
 
 export function copyValue(link: mut<Link>, type: TypeId, value: ExpressionId): ExpressionId {
     if (plainType(link.program, type)) {
-        return value;
+        return link.tree.passes(value) ? take(link.tree, value) : value;
     }
     const native = link.tree.form(value);
     if ((native.staticText || native.textSpan) && link.program.types.storageKind(type).same(kindString)) {

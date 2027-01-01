@@ -4,7 +4,7 @@ import { intrinsicCopyable, intrinsicImplicitlyCopyable, intrinsicMovable } from
 import type { Intrinsic } from "../tree/intrinsic.js";
 import { absence, onlyArm, shaped, tagged } from "./union.js";
 import { plainType } from "./shape.js";
-import { kindRecord, kindStaticValue, kindString } from "@types/domains/domains";
+import { kindRecord, kindStaticValue, kindString, kindUnion } from "@types/domains/domains";
 import { Id } from "@base/identity/id";
 import { PairIndex } from "@base/identity/pair-index";
 import { Uint32Vector, zeros } from "@base/identity/uint32-vector";
@@ -15,7 +15,7 @@ import type { Program } from "@program/rows/program";
 import { ConstructorBody, Host } from "@program/targets/control/bodies";
 import { Definitions, type Representatives } from "@program/targets/definitions";
 import type { SharedShape } from "@program/targets/families";
-import { ClassType, type TypeId, type TypeRow } from "@types/rows/type-rows";
+import { ClassType, type TypeId, type TypeRow, Variable } from "@types/rows/type-rows";
 import { fieldRun } from "./class.js";
 import { Exposures, genericOwner } from "./exposure.js";
 import { genericClass, Generics, openField } from "./generic.js";
@@ -351,7 +351,7 @@ function powers(program: Program, layout: Layout, type: TypeId): uint32 {
     return layout.releasing.requiresPlan(type) ? 0 : plainType(program, type) ? 3 : 1;
 }
 
-// One bit for each argument of a routine that has a copy, and the powers of each argument of its class. The
+// One bit for each argument of a routine that has a copy, and for each argument of its class that has no planned end. The
 // first member of a group has the fewest bits: its bounds hold for all, and its body has every end that one of them has.
 function routineBits(program: Program, layout: Layout, routines: Uint32Vector): Uint32Vector {
     let bodies = zeros(routines.count());
@@ -367,10 +367,7 @@ function routineBits(program: Program, layout: Layout, routines: Uint32Vector): 
         }
         for (let j: uint32 = 0; owner !== null && j < program.types.argumentCount(owner); j += 1) {
             const argument = program.types.argument(owner, j);
-            const held: uint32 = program.types.kind(argument).same(kindStaticValue)
-                ? 3
-                : powers(program, layout, argument);
-            bits = bits * 4 + held;
+            bits = withBit(bits, !layout.releasing.requiresPlan(argument));
         }
         bodies.replace(i, bits);
     }
@@ -522,6 +519,7 @@ export class Families {
         defined: Uint32Vector,
         visible: Uint32Vector,
         witnesses: Uint32Vector,
+        given: PairIndex,
     ) {
         const source = new Definitions(program, layout.selected);
         const types = program.types.count();
@@ -530,7 +528,7 @@ export class Families {
         const calls = routineCounts(source.groups, bodies);
         const payloads = new Payloads(program, source, shapes);
         const generics = new Generics(program, layout, source);
-        const exposures = new Exposures(program, layout, generics, source);
+        const exposures = new Exposures(program, layout, generics, source, given);
         let layouts = zeros(types);
         let routines = zeros(bodies);
         let paths = new Paths();
@@ -620,7 +618,7 @@ export class Families {
             ) {
                 continue;
             }
-            // The body stands for the weakest arguments, so that it has the bounds of the struct.
+            // The body has every planned end that an application of the struct has.
             const first = program.instance(groups.routine(id)).application.owner;
             const start = starts.at(program.types.nominalOwner(owner).position);
             let same = first !== null && start !== 0;
@@ -628,7 +626,7 @@ export class Families {
                 const argument = program.types.argument(first, j);
                 same =
                     program.types.kind(argument).same(kindStaticValue) ||
-                    powers(program, layout, argument) === floors.at(start - 1 + j);
+                    (powers(program, layout, argument) === 0) === (floors.at(start - 1 + j) === 0);
             }
             inside.replace(i, same ? 1 : 0);
         }
@@ -827,11 +825,55 @@ export class Families {
         return this.floor(program, layout, type, program.types.argumentCount(type) + number);
     }
 
-    // The same for a parameter of its class in a function beside the struct.
+    // The same for a parameter of its class in the body of a routine, for all applications that the body stands for.
     power(program: Program, layout: Layout, id: InstanceId, position: uint32): uint32 {
-        const first = this.groups.routine(id);
-        const owner = program.instance(first).application.owner;
-        return owner === null ? 0 : powers(program, layout, program.types.argument(owner, position));
+        const owner = program.instance(id).application.owner;
+        if (owner === null) {
+            return 0;
+        }
+        if (this.member(id)) {
+            return this.floor(program, layout, owner, position);
+        }
+        let held: uint32 = 3;
+        for (let at: uint32 | null = this.first(id.position); at !== null; at = this.next(at)) {
+            const type = program.instance(new Id<InstanceKey>(at)).application.owner;
+            if (type !== null) {
+                held = held & powers(program, layout, program.types.argument(type, position));
+            }
+        }
+        return held;
+    }
+
+    // Whether a value of this declared type only moves in the body of a routine, though its type here is a number.
+    passes(program: Program, layout: Layout, id: InstanceId, declared: TypeId): boolean {
+        if (!program.types.at(declared).open) {
+            return false;
+        }
+        const owner = genericOwner(program, id.position);
+        const shape = program.types.at(declared).shape;
+        if (owner === null) {
+            return false;
+        }
+        if (is<Variable>(shape)) {
+            return (
+                program.types.nominalOwner(owner).same(shape.declaration) &&
+                this.power(program, layout, id, shape.position) < 3
+            );
+        }
+        if (program.types.kind(declared).same(kindUnion)) {
+            for (let i: uint32 = 0; i < program.types.memberCount(declared); i += 1) {
+                if (this.passes(program, layout, id, program.types.member(declared, i))) {
+                    return true;
+                }
+            }
+            return false;
+        }
+        for (let i: uint32 = 0; i < program.types.argumentCount(declared); i += 1) {
+            if (this.passes(program, layout, id, program.types.argument(declared, i))) {
+                return true;
+            }
+        }
+        return false;
     }
 
     // Whether the body depends on the native form of this argument of its class.

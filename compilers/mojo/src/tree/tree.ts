@@ -63,6 +63,7 @@ export class Tree {
     // The Keep behind an expression that shows its content.
     private keeps: PairIndex;
     private typed: PairIndex;
+    private passing: PairIndex;
     // The names that an expression uses.
     private uses: PairIndex;
     parameters: Rows<Parameter>;
@@ -94,6 +95,7 @@ export class Tree {
         this.exact = new PairIndex();
         this.keeps = new PairIndex();
         this.typed = new PairIndex();
+        this.passing = new PairIndex();
         this.uses = new PairIndex();
         this.parameters = new Rows<Parameter>();
         this.fields = new Rows<StructField>();
@@ -143,6 +145,14 @@ export class Tree {
     keptIn(content: Id<Expression>): Id<Expression> | null {
         const home = this.keeps.lookup(content.position, 0);
         return home === null ? null : new Id<Expression>(home);
+    }
+    // A variable whose type is a parameter. It only moves, also where the body was selected for a number.
+    markPassing(this: mut<Tree>, binding: Id<Binding>): void {
+        this.passing.insert(binding.position, 0, 1);
+    }
+    passes(value: Id<Expression>): boolean {
+        const row = this.expressions.at(value);
+        return is<Reference>(row) && this.passing.lookup(row.binding.position, 0) !== null;
     }
     markTyped(this: mut<Tree>, value: Id<Expression>, short: Id<Expression>): void {
         this.typed.insert(value.position, 0, short.position);

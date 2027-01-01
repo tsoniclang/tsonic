@@ -588,7 +588,10 @@ export function patternNames(program: Program, owner: BodyStamp): string {
             if (delivery !== null) {
                 const source = rowAt(tree.bindings, delivery.staged.position);
                 const target = rowAt(tree.bindings, delivery.binding.position);
-                if (localName(view.code.body, delivery.staged.position) !== null || source.scope.position === target.scope.position) {
+                if (
+                    localName(view.code.body, delivery.staged.position) !== null ||
+                    source.scope.position === target.scope.position
+                ) {
                     return "wrong scope";
                 }
                 appendText(trace, "checked ");

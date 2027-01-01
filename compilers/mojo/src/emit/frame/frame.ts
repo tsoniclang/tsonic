@@ -1,3 +1,4 @@
+import type { InstanceKey } from "@core/storage/key";
 import { Run } from "../../tree/run.js";
 import type { Suggestion } from "@program/targets/selection/suggestions";
 import { initialSuffix, valueName } from "../../selection/spelling.js";
@@ -286,9 +287,20 @@ export class Frame {
         if (known !== 0) {
             return new Id<Binding>(known - 1);
         }
+        const declared = row.declared;
+        const key = this.body.id;
+        const passes =
+            this.link.variables !== null &&
+            declared !== null &&
+            row.mode.owned() &&
+            is<Id<InstanceKey>>(key) &&
+            this.link.names.families.passes(this.link.program, this.link.layout, key, declared);
         const choices = row.names;
         const name = row.name === null ? this.proposed(choices) : this.link.localName(row.name);
         this.names.replace(id.position, name.position + 1);
+        if (passes) {
+            this.link.tree.markPassing(name);
+        }
         return name;
     }
     bind(this: mut<Frame>, id: BindingRef, value: ExpressionId): void {
