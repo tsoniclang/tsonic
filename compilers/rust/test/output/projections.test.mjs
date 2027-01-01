@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { checkClient, emit } from "./source.mjs";
+import { checkClient, emit, emitText } from "./source.mjs";
 
 function example(source) {
     const { project, diagnostic } = emit(source);
@@ -939,6 +939,7 @@ test("a machine read of a stored scalar union follows its address once", () => {
 
 test("a retained string can outlive the caller's value and an optional loan owns only the chosen arm", () => {
     const { project, diagnostic } = emit(`
+import { Map } from "common:collections";
 class Saved {
     readonly text: string;
     constructor(text: owned<string>) { this.text = text; }
@@ -962,4 +963,19 @@ export function example(): string {
     const text = project.files.find(row => row.path === "app/main.rs").text;
     assert.doesNotMatch(text, /\.as_str\(\)|\.cloned\(\)/);
     checkClient(project, 'assert_eq!(library::example().unwrap(), "match/kept/kept");');
+});
+
+test("an owned copy saved as an optional input lends its string slice", () => {
+    const { project, diagnostic } = emitText(`
+function measure(text:string|null):uint32 {
+    return text === null ? 0 : text.byteCount();
+}
+export function length():uint32 {
+    const word = "foo";
+    return measure(word.clone());
+}`);
+    assert.equal(diagnostic, null);
+    const text = project.files.find(row => row.path === "app/main.rs").text;
+    assert.match(text, /text: Option<&str>/);
+    checkClient(project, "assert_eq!(library::length(), 3);");
 });

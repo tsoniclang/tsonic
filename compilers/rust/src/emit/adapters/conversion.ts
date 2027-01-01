@@ -433,13 +433,11 @@ export function convert(
     ) {
         const item =
             spelling === "option" ? optionalPayload(forms.program, side.id) : forms.program.types.argument(side.id, 0);
-        if (item === null) {
+        const inner = side.type.inner;
+        if (item === null || inner === null) {
             return null;
         }
-        const type = valueType(tree, forms, item);
-        if (type === null) {
-            return null;
-        }
+        const type = tree.types.at(inner);
         const local = tree.bindings.add(new Binding(null, null, false, null));
         const variable = tree.expressions.add(new Variable(local));
         const body = convert(tree, forms, variable, child, new Side(item, type, side.input, side.temporary, null));

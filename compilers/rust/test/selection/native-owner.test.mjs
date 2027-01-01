@@ -658,3 +658,46 @@ pub mod native {
 }`;
     runClient(project, "fn main() { assert_eq!(library::run(&library::native::r#loop::Token(27)), 27); }");
 });
+
+test("the native optional preserves the selected string loan at the result boundary", () => {
+    const item = {
+        name: "first",
+        id: "edge#first",
+        text: "export declare function first(value: string): borrow<string | null, value>;",
+        facts: { inputs: [{ escapes: "result" }], fails: false, reenters: false, requires: "nothing", thread: "any" },
+    };
+    const entry = input(
+        "entry",
+        `
+        import { first } from "edge";
+        export function run(word: string): string { return first(word) ?? "missing"; }
+    `,
+    );
+    const result = api.checkSource(edgeProject(entry, [item]));
+    assert.ok(result.assembly, JSON.stringify(result.diagnostics));
+    function linked(form) {
+        const options = api.createOptions();
+        api.selectEntry(options, 0);
+        api.linkFunction(options, item.id, "native::first");
+        api.linkValue(options, "str");
+        api.linkValue(options, form);
+        api.linkNeeds(options, "none", null, null, "safe");
+        return emitUniform(result.assembly, options);
+    }
+    assert.equal(linked("option(copy-str)").diagnostic?.code, "RUST_LINK");
+    const { project, diagnostic } = linked("option(borrow)");
+    assert.equal(diagnostic, null, JSON.stringify(diagnostic));
+    project.files.find(file => file.path === "lib.rs").text += `
+mod native {
+    pub fn first(word: &str) -> Option<&str> {
+        word.split_whitespace().next()
+    }
+}`;
+    runClient(
+        project,
+        `fn main() {
+        assert_eq!(library::run("first second"), "first");
+        assert_eq!(library::run(""), "missing");
+    }`,
+    );
+});

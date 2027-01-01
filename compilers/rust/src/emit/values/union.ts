@@ -440,7 +440,10 @@ function packPayload(frame: mut<Frame>, page: Source, source: ArmSource, target:
                 : place;
         return pack(frame.tree, forms, target, source.type, value);
     }
-    const value = sharedPayload(frame, page, source);
+    const payload = sharedPayload(frame, page, source);
+    const value = page.program.types.kind(source.type).same(kindString)
+        ? frame.expression(new Adapt(payload, "text-slice"))
+        : payload;
     if (optionalPayload(page.program, target) !== null) {
         return frame.expression(new Optional(value));
     }

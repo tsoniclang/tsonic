@@ -128,7 +128,8 @@ export function foreign(
     output.requiredAddress = condition !== null;
     const converted = convert(tree, forms, raw, conversion, output);
     if (converted === null) {
-        return new Refusal("RUST_LINK", "Result conversion does not match the declared Rust return type", site);
+        const mismatch = concat(link.path, concat(": result conversion ", conversion));
+        return new Refusal("RUST_LINK", concat(mismatch, " does not match the declared Rust return type"), site);
     }
     let call = converted;
     if (link.waits) {

@@ -1,5 +1,6 @@
 /** [lld]
  * Owns: Native calls and callback selection.
+ * Identify a failing native result conversion with the linked path and requested conversion.
  * Get the primary word of each synthetic role from shared.
  * Excludes: Reading verification instructions or deciding program behavior.
  */

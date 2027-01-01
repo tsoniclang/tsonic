@@ -463,9 +463,16 @@ function checkClass(reader: Reader, item: Item): void {
 function checkNativeCallback(reader: mut<Reader>): void {
     const builders: string[] = ["Builder"];
     const thread = reader.select(".", "std::thread", builders);
+    if (!thread.error.isEmpty()) throw new Error(thread.error);
     let spawn = new Set<string>();
     for (const item of thread.items) {
-        if (item.name !== "spawn" || !item.link.conversions[1].startsWith("once(param(")) continue;
+        if (item.name !== "spawn" || item.link.conversions[1] !== "once(direct)") continue;
+        const types: string[] = ["string"];
+        const closed = closeLink(item.link, types);
+        const link: borrow<Link | null> = closed.link;
+        if (link === null) throw new Error(closed.error);
+        if (!link.inputs[1].contains("() => string") || !link.result.contains("string") ||
+            link.conversions[1] !== "once(direct)") throw new Error(item.text);
         for (const fact of item.facts) if (fact.subject === "input") spawn.insert(fact.name + "=" + fact.value);
     }
     if (!spawn.contains("accepts=native") || !spawn.contains("keeps=yes") || !spawn.contains("calls=foreign") ||

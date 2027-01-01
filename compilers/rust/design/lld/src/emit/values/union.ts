@@ -106,7 +106,7 @@ export function resultUnion(
 }
 
 /** [lld] Convert the stored enum at a cast, save, iteration delivery or handoff. At widening from absence, evaluate nonliteral input once at the source type with a typed wildcard. Supply None at the target type. */
-/** [lld] Use as_deref on an optional String owner. Copy str bytes only on conversion to an owned result, including a selected tagged arm. */
+/** [lld] Use as_deref on an optional String owner. Form a borrowed string arm as a slice before packing it. A saved Option must already have the exact payload type even without an expected type at its initializer. Copy str bytes only on conversion to an owned result, including a selected tagged arm. */
 export function convertUnion(
     frame: mut<Frame>,
     page: Source,
