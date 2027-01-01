@@ -64,6 +64,11 @@ export function guardJumps(link: mut<Link>, body: SelectedBody, storage: mut<Lis
     design();
 }
 
+/** [lld] Give each owner that moves while an object with a loan of it is still in scope a Keep, in a body with an erased origin. See part 3 §3. */
+export function guardLent(link: mut<Link>, body: SelectedBody, storage: mut<List<Home>>): void {
+    design();
+}
+
 /** [lld] Give each owner that some of the ways through a native finalizer end behind it, and others do not, a Keep. Only for a body that cannot wait. */
 export function guardFinalizers(link: mut<Link>, body: SelectedBody, cleanup: Cleanup, storage: mut<List<Home>>): void {
     design();

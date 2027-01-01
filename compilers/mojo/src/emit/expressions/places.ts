@@ -58,7 +58,7 @@ import type { ExpressionId } from "../frame/expression.js";
 import type { Frame } from "../frame/frame.js";
 import { initialized, heldValue, heldSpan, heldAs, holding, exposed, rebound } from "../frame/held.js";
 import type { Reading } from "../frame/source.js";
-import { endHolders, followed, movedOut, onward, still } from "../slots/moved.js";
+import { followed, movedOut, onward, still } from "../slots/moved.js";
 import { copyLoan, copyValue, readLoan } from "../values/arm.js";
 import { constantOperand, declaredPlace } from "../values/constant.js";
 import { relation } from "../values/number.js";
@@ -863,9 +863,6 @@ export function takeOwner(reading: Reading, frame: mut<Frame>, use: Use, value: 
     ) {
         // A later write cannot tell whether the old value is still there.
         frame.link.hole = node.site;
-    }
-    if (root !== null && (armed || place === null || rowCount(place.path) === 0)) {
-        endHolders(frame, root);
     }
     return movedOut(frame.link, node.type, value);
 }

@@ -104,6 +104,11 @@ export function orderOf(body: SelectedBody): Order {
     design();
 }
 
+/** [lld] Whether the binding is stored, changed or moved between two places of the order. */
+export function changedIn(order: Order, binding: uint32, from: uint32, to: uint32): boolean {
+    design();
+}
+
 /** [lld] Mark the owners that are left by a jump across loops and that Mojo cannot follow behind these loops: those with a planned release, and those that the crossed loops move or write. Inputs and owners inside of the crossed loops are not marked. */
 export function markJumps(body: SelectedBody, order: Order, release: Uint32Vector, marks: mut<Uint32Vector>): void {
     design();

@@ -62,7 +62,6 @@ export class Tree {
     private exact: PairIndex;
     // The Keep behind an expression that shows its content.
     private keeps: PairIndex;
-    private takes: PairIndex;
     private typed: PairIndex;
     // The names that an expression uses.
     private uses: PairIndex;
@@ -94,7 +93,6 @@ export class Tree {
         this.views = new PairIndex();
         this.exact = new PairIndex();
         this.keeps = new PairIndex();
-        this.takes = new PairIndex();
         this.typed = new PairIndex();
         this.uses = new PairIndex();
         this.parameters = new Rows<Parameter>();
@@ -141,16 +139,6 @@ export class Tree {
     }
     markKept(this: mut<Tree>, content: Id<Expression>, home: Id<Expression>): void {
         this.keeps.insert(content.position, 0, home.position);
-    }
-    markTaken(this: mut<Tree>, place: Id<Expression>): void {
-        const row = this.expressions.at(place);
-        if (is<Reference>(row)) {
-            this.takes.insert(row.binding.position, 0, 1);
-        }
-    }
-    // Whether the code so far has moved the value out of the variable.
-    taken(binding: Id<Binding>): boolean {
-        return this.takes.lookup(binding.position, 0) !== null;
     }
     keptIn(content: Id<Expression>): Id<Expression> | null {
         const home = this.keeps.lookup(content.position, 0);

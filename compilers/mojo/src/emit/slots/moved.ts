@@ -1,16 +1,13 @@
-import { is, type mut, type uint32 } from "@platform/core";
-import { rowCount } from "@platform/list";
-import { BindingRef } from "@core/bodies/structure";
+import { is, type mut } from "@platform/core";
 import type { Program } from "@program/rows/program";
 import type { TypeId } from "@types/rows/type-rows";
 import { plainType } from "../../layout/shape.js";
-import { runtimeEnded, runtimeForget, runtimeTakefrom } from "../../runtime/catalog.js";
-import { Reference, Take } from "../../tree/expression.js";
+import { runtimeForget, runtimeTakefrom } from "../../runtime/catalog.js";
+import { Take } from "../../tree/expression.js";
 import { Evaluate } from "../../tree/statement.js";
 import type { Tree } from "../../tree/tree.js";
 import { runtimeCall } from "../adapters/apply.js";
 import { type ExpressionId, method0, take, temporaryName } from "../frame/expression.js";
-import type { Frame } from "../frame/frame.js";
 import type { Link } from "../frame/link.js";
 import { AbsentLiteral } from "../../tree/literal.js";
 import { kindVoid } from "@types/domains/domains";
@@ -57,25 +54,4 @@ export function emptiedRecord(link: mut<Link>, type: TypeId, place: ExpressionId
 // An open expression goes on to what takes it over. If it got a name on the way, this is the last use of it.
 export function onward(link: mut<Link>, type: TypeId, value: ExpressionId): ExpressionId {
     return !still(link.program, type) && temporaryName(link.tree, value) ? take(link.tree, value) : value;
-}
-
-// ended(entries^), before its owner moves. Mojo counts a local with a loan as used until the last use of an erased
-// origin, although the program reads it no more.
-export function endHolders(frame: mut<Frame>, owner: BindingRef): void {
-    if (!frame.erases) {
-        return;
-    }
-    for (let i: uint32 = 0; i < rowCount(frame.body.bindings); i += 1) {
-        const id = new BindingRef(owner.owner, i);
-        if (i === owner.position || !frame.holds(id, owner)) {
-            continue;
-        }
-        const name = frame.home(id);
-        const row = frame.link.tree.expressions.at(name);
-        if (is<Reference>(row) && !frame.link.tree.taken(row.binding)) {
-            const last = take(frame.link.tree, name);
-            const end = runtimeCall(frame.link, runtimeEnded, last);
-            frame.statement(new Evaluate(end, true));
-        }
-    }
 }

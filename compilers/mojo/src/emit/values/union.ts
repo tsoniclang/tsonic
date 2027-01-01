@@ -38,7 +38,7 @@ import { fieldChoice } from "./fields.js";
 import { rowAt, rowCount } from "@platform/list";
 import { kindUnion } from "@types/domains/domains";
 import { dispatched, absence, onlyArm } from "../../layout/union.js";
-import { loanForm, loanMaybe, loanValue } from "../../layout/loan.js";
+import { loanForm, loanUnion, loanWide, loanMaybe, loanValue } from "../../layout/loan.js";
 import { Evaluate, Inferred, Return, type Statement } from "../../tree/statement.js";
 import { IdList } from "@base/identity/list";
 import { absent } from "../../tree/literal.js";
@@ -431,17 +431,17 @@ function reader(link: mut<Link>, from: TypeId, through: TypeId, to: TypeId): Id<
     if (known !== null) {
         return new Id<Binding>(known);
     }
-    const arm = onlyArm(link.program, to);
-    const view = link.names.structs.at(to).readName;
-    const word = view ?? (arm === null ? null : link.names.structs.at(arm).name);
-    const binding = link.tree.bindings.add(new Binding(word === null ? "read" : link.names.spelling.value(word)));
+    // An optional and a text have no struct, and so no name of their own.
+    const form = loanForm(link.program, to, false);
+    const view = form.same(loanUnion) || form.same(loanWide) ? link.names.structs.at(to).readName : null;
+    const binding = link.tree.bindings.add(new Binding(view === null ? "read" : link.names.spelling.value(view)));
     link.readers.insert(pair, to.position, binding.position);
     const input = link.tree.bindings.add(new Binding("value"));
     const value = reference(link.tree, input);
     let inputs = new IdList<Parameter>();
     const loan = loanType(link, from, false);
-    const form = openInput(link, loan);
-    inputs.append(link.tree.parameters.add(new Parameter(conventionOwn, input, form)));
+    const open = openInput(link, loan);
+    inputs.append(link.tree.parameters.add(new Parameter(conventionOwn, input, open)));
     const parameters = link.tree.parameters.run(inputs);
     const output = destination(link, from, to, value);
     const result = eachArm(link, from, through, to, value);

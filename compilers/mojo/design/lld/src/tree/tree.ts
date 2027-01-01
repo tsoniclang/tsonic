@@ -98,14 +98,6 @@ export class Tree {
     markKept(this: mut<Tree>, content: Id<Expression>, home: Id<Expression>): void {
         design();
     }
-    /** [lld] Called for each `name^`. */
-    markTaken(this: mut<Tree>, place: Id<Expression>): void {
-        design();
-    }
-    /** [lld] Whether the code so far has moved the value out of the variable. */
-    taken(binding: Id<Binding>): boolean {
-        design();
-    }
     /** [lld] The Keep behind this expression, or null. A move takes the value out of the Keep and never out of the place that it shows. */
     keptIn(content: Id<Expression>): Id<Expression> | null {
         design();

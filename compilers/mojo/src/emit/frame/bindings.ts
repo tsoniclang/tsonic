@@ -16,7 +16,7 @@ import { type Uint32Vector, zeros } from "@base/identity/uint32-vector";
 import { kindUnion, kindCallable } from "@types/domains/domains";
 import type { TypeId } from "@types/rows/type-rows";
 import { captureIndex, frameField, needsFrame, directArrow, placeOnly } from "../../selection/frames.js";
-import { markJumps, type Order } from "../../selection/order.js";
+import { changedIn, markJumps, type Order } from "../../selection/order.js";
 import { scalar } from "../../layout/union.js";
 import type { Storage, Binding, SelectedBody } from "@program/targets/control/bodies";
 import { createList, editRow, appendRow, replaceRow, rowAt, rowCount, type List } from "@platform/list";
@@ -39,6 +39,7 @@ import {
     EntryKey,
     type ItemDelivery,
     Suspension,
+    type Support,
     type Use,
 } from "@program/targets/control/events";
 import { eventAt, outcomesAt } from "./events.js";
@@ -264,6 +265,42 @@ export function guardJumps(link: mut<Link>, body: SelectedBody, storage: mut<Lis
     }
     let marks = zeros(rowCount(storage));
     markJumps(body, order, release, marks);
+    keepMarked(link, body, marks, storage);
+}
+
+// An owner that moves while an object with a loan of it is still in scope. Beside an erased origin Mojo counts that object
+// as used, so that the owner leaves its Keep and the variable stays.
+export function guardLent(link: mut<Link>, body: SelectedBody, storage: mut<List<Home>>): void {
+    let erased = false;
+    for (let i: uint32 = 0; i < rowCount(body.bindings) && !erased; i += 1) {
+        erased = link.layout.erasesChanges(rowAt(body.bindings, i).type);
+    }
+    if (!erased) {
+        return;
+    }
+    const order = link.names.records.order(body);
+    let marks = zeros(rowCount(storage));
+    for (let i: uint32 = 0; i < rowCount(body.bindings); i += 1) {
+        const holder = rowAt(body.bindings, i);
+        if (!holder.mode.owned()) {
+            continue;
+        }
+        const support: borrow<List<Support>> = holder.storage.support;
+        for (let j: uint32 = 0; j < rowCount(support); j += 1) {
+            const owner = rowAt(support, j).backing.root;
+            if (
+                is<BindingRef>(owner) &&
+                body.binding(owner).mode.owned() &&
+                changedIn(order, owner.position, order.declared.at(i), order.order)
+            ) {
+                marks.replace(owner.position, 1);
+            }
+        }
+    }
+    keepMarked(link, body, marks, storage);
+}
+
+function keepMarked(link: mut<Link>, body: SelectedBody, marks: Uint32Vector, storage: mut<List<Home>>): void {
     for (let i: uint32 = 0; i < marks.count(); i += 1) {
         const home = rowAt(storage, i);
         const type = rowAt(body.bindings, i).type;

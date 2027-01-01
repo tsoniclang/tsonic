@@ -87,8 +87,8 @@ For suspension or a loan returned by a producer keep the actual owner and select
 | Case | Form |
 | --- | --- |
 | loan for an optional input | The input is `var member: Optional[Pointer[Name, _]]`, and the call writes `Optional(lend(name))`. |
-| read of one union as another | One function for each pair of unions in a module takes the view: `selection_read(apply.target.lent())`. The caller keeps no view and repeats no origin. |
-| local object that holds a loan, in a body with an erased origin | `ended(entries^)` before `rows^`. Shared names the owners behind each local (`Storage.support`). A body without an erased origin needs no such line. |
+| read of one union as another | One function in a module for each source, each set of arms that are still possible and each target takes the view: `selection_read(apply.target.lent())`. The caller keeps no view and repeats no origin. In a shared definition and in device code the conversion stays in the expression, because a function at module scope has no variables of the class and no device variant. |
+| local object that holds a loan, in a body with an erased origin | The owner stands in a `Keep` if it moves after the object is declared: `total(rows.take())`. The variable `rows` stays, so that each way through the body is right without a mark. Shared names the owners behind each local (`Storage.support`). |
 
 **A joined loan names only filled places.** `origin_of(first, second)` counts as a use of both. An owner that only one branch fills stands in a `Keep` that the surrounding block declares. After `var visit, path = project^.unpack()` the origin names `visit.id` and no longer `project.visit.id`.
 

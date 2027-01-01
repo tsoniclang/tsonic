@@ -15,7 +15,7 @@ import { appendRow, editRow, popRow, createList, rowAt, rowCount } from "@platfo
 import type { List } from "@platform/list";
 import type { Emission, SelectedBody } from "@program/targets/control/bodies";
 import type { Cleanup } from "@program/targets/control/cleanup";
-import type { Event, Guard, Arrival, EntryKey, Pending, Support } from "@program/targets/control/events";
+import type { Event, Guard, Arrival, EntryKey, Pending } from "@program/targets/control/events";
 import { passed } from "./ends.js";
 import { eventAt } from "./events.js";
 import { integer, binary, truth, member, reference, invoke0, temporaryName, shown } from "./expression.js";
@@ -151,8 +151,6 @@ export class Frame {
     captured: Uint32Vector;
     // By binding: one if its name is a native reference and not a pointer.
     references: Uint32Vector;
-    // Whether a local has an erased origin.
-    readonly erases: boolean;
     /** By binding: one for an operand that owns in the program and here is the loan of a constant. */
     private views: Uint32Vector;
     outer: Uint32Vector;
@@ -237,27 +235,6 @@ export class Frame {
         }
         this.outer.replace(position, 1);
         return true;
-    }
-    // Whether this local is a variable of its own with a loan of the owner.
-    holds(id: BindingRef, owner: BindingRef): boolean {
-        const position = id.position;
-        if (
-            this.names.at(position) === 0 ||
-            this.aliases.at(position) !== 0 ||
-            this.references.at(position) !== 0 ||
-            rowAt(this.storage, position).field !== null ||
-            this.kept(id)
-        ) {
-            return false;
-        }
-        const support: borrow<List<Support>> = this.body.binding(id).storage.support;
-        for (let i: uint32 = 0; i < rowCount(support); i += 1) {
-            const root = rowAt(support, i).backing.root;
-            if (is<BindingRef>(root) && root.position === owner.position) {
-                return true;
-            }
-        }
-        return false;
     }
     // Whether the name can be used at this point.
     declared(id: BindingRef): boolean {
@@ -391,17 +368,12 @@ export class Frame {
         return result;
     }
     constructor(link: mut<Link>, body: SelectedBody, storage: owned<List<Home>>, cleanup: Cleanup) {
-        let erases = false;
-        for (let i: uint32 = 0; i < rowCount(body.bindings) && !erases; i += 1) {
-            erases = link.layout.erasesChanges(rowAt(body.bindings, i).type);
-        }
         this.link = link;
         this.position = null;
         this.terminal = null;
         this.body = body;
         this.emission = body.emission(cleanup);
         this.storage = move(storage);
-        this.erases = erases;
 
         this.context = null;
         this.route = null;

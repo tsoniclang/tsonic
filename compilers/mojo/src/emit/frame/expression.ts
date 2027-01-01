@@ -119,7 +119,6 @@ export function load(tree: mut<Tree>, pointer: ExpressionId, change: boolean | n
     return tree.addExpression(new Load(pointer, change));
 }
 export function take(tree: mut<Tree>, place: ExpressionId): ExpressionId {
-    tree.markTaken(place);
     return tree.addExpression(new Take(place));
 }
 export function named(tree: mut<Tree>, name: string, value: ExpressionId): ExpressionId {
