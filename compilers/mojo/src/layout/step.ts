@@ -9,7 +9,7 @@ import type { DemandIndex } from "@program/rows/demand";
 import type { Program } from "@program/rows/program";
 import { kindArray, kindList } from "@types/domains/domains";
 import type { TypeId, TypeRow } from "@types/rows/type-rows";
-import { ownStruct } from "./class.js";
+import { fieldRun, ownStruct, genericClass } from "./class.js";
 import type { Releasing } from "./release.js";
 import { dispatched, onlyArm } from "./union.js";
 
@@ -40,8 +40,13 @@ export class Steps {
                 marks.replace(position, 1);
             }
         }
-        // Each of the two rules can give the other one something to do.
-        while (around(program, releasing, selection, marks) || beside(program, releasing, selection, marks)) {}
+        // A marked application can require a step for its family, its containers and its siblings.
+        let selected = zeros(program.types.count());
+        while (
+            families(program, releasing, selection, marks, selected) ||
+            around(program, releasing, selection, marks) ||
+            beside(program, releasing, selection, marks)
+        ) {}
         for (let position: uint32 = 0; position < marks.count(); position += 1) {
             if (marks.at(position) === 0) {
                 continue;
@@ -60,6 +65,47 @@ export class Steps {
     any(): boolean {
         return this.last !== 0;
     }
+}
+
+// A release on one struct cannot select a concrete executor or the closed step of its first field.
+function families(
+    program: Program,
+    releasing: Releasing,
+    selection: Selection,
+    marks: mut<Uint32Vector>,
+    selected: mut<Uint32Vector>,
+): boolean {
+    let changed = false;
+    for (let i: uint32 = 0; i < marks.count(); i += 1) {
+        const type = new Id<TypeRow>(i);
+        if (!releasing.requiresPlan(type) || program.types.open(type) || !genericClass(program, type)) {
+            continue;
+        }
+        const owner = program.types.nominalOwner(type).position;
+        if (selected.at(owner) === 0) {
+            let stepped = marks.at(i) !== 0 || selection.facts.needsExecutorRelease(type);
+            const fields = fieldRun(program, type);
+            for (let j: uint32 = 0; !stepped && j < fields.count; j += 1) {
+                const field = program.field(program.at(fields, j));
+                const declared = field.declared;
+                stepped =
+                    field.content.owned() &&
+                    declared !== null &&
+                    program.types.open(declared) &&
+                    marks.at(field.type.position) !== 0;
+            }
+            if (!stepped) {
+                continue;
+            }
+            selected.replace(owner, 1);
+            changed = true;
+        }
+        if (marks.at(i) === 0) {
+            marks.replace(i, 1);
+            changed = true;
+        }
+    }
+    return changed;
 }
 
 // Marks the containers of values that the runtime cannot release by a call, and these values. Gives whether there was one.
@@ -127,7 +173,8 @@ export function releaseMethod(program: Program, releasing: Releasing, demand: De
         return false;
     }
     if (ownStruct(program, type)) {
-        return demand.release(type);
+        // The definition of a generic class must satisfy its trait even without a direct call.
+        return demand.release(type) || genericClass(program, type);
     }
     const kind = program.types.kind(type);
     return dispatched(kind);

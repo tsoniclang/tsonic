@@ -741,6 +741,63 @@ test("an inner constructor and an interface view both lend to the outer record",
     assert.doesNotMatch(code, /(?:Table|View|Count)\[ImmUnsafeAnyOrigin\]/);
 });
 
+test("a recursive generic class has one struct and releases each closed tree by steps", () => {
+    const code = checkedOwner(
+        "generic-forest",
+        `
+        class Node<T> {
+            value: origins<T, value>;
+            children: origins<Node<T>[], children>;
+            constructor(value: owned<T>, children: owned<Node<T>[]>) {
+                this.value = move(value);
+                this.children = move(children);
+            }
+        }
+        function count<T>(node: Node<T>): uint32 {
+            let total: uint32 = 1;
+            for (const child of node.children) total += count<T>(child);
+            return total;
+        }
+        export function main(): void {
+            const text = new Node<string>("a", [new Node<string>("b", []), new Node<string>("c", [])]);
+            const numbers = new Node<int32>(1, []);
+            if (count<string>(text) !== 3 || count<int32>(numbers) !== 1) throw new Error("trees");
+        }
+        `,
+    );
+    assert.equal(code.match(/^struct Node\[/gm)?.length, 1);
+    assert.doesNotMatch(code, /^struct Node\[.*\]\(Planned/m);
+});
+
+test("a list releases optional tasks using each closed element's executor step", async () => {
+    const source = `
+        class Queue<T> {
+            waiting: Task<T> | null;
+            constructor() { this.waiting = null; }
+            wait(this: mut<Queue<T>>, value: owned<Task<T>>): void { this.waiting = move(value); }
+        }
+        async function pause(): Task<void> {}
+        async function give<T>(x: owned<T>): Task<T> { await pause(); return move(x); }
+        export async function main(): Task<void> {
+            let text = new Queue<string>();
+            text.wait(give<string>("a"));
+            let numbers = new Queue<int32>();
+            numbers.wait(give<int32>(1));
+            numbers.wait(give<int32>(2));
+            const a: Queue<string>[] = [move(text), new Queue<string>()];
+            const b: Queue<int32>[] = [move(numbers)];
+            if (a.len() !== 2 || b.len() !== 1) throw new Error("lists");
+        }
+    `;
+    const { files, manifest } = projectsOf({ source, library: true, turn: true, accepted: ["main"] }).projects[0];
+    const code = files.map(file => file.text).join("\n");
+    assert.equal(code.match(/^struct Queue\[/gm)?.length, 1);
+    assert.doesNotMatch(code, /^struct Queue\[.*\]\(Planned/m);
+    const output = { files, exports: manifest.exports };
+    const [results] = await runAll([{ name: "stored-tasks", output, calls: [{ call: "main" }] }]);
+    assert.deepEqual(results, [{}]);
+});
+
 test("a choice of tagged reads injects before binding the joined lifetime", () => {
     const code = checkedOwner(
         "tagged-read-suppliers",
@@ -782,6 +839,32 @@ test("an absent argument can be lent to an optional input without reading a payl
         `,
     );
     assert.doesNotMatch(code, /None\.value\(\)|None is not None/);
+});
+
+test("a choice of fields can name the suppliers before it calls either branch", () => {
+    const code = checkedOwner(
+        "projected-rows",
+        `
+        class Row {
+            values: string[];
+            constructor(values: owned<string[]>) { this.values = move(values); }
+        }
+        function at(rows: Row[], i: uint32): borrow<Row> { return rows[i]; }
+        function check(left: Row[], right: Row[], first: boolean, expected: string): void {
+            const items: borrow<string[]> = first ? at(left, 0).values : at(right, 0).values;
+            const row: borrow<Row> = left[0];
+            const text: borrow<string> = first ? row.values[0] : items[0];
+            if (text !== expected) throw new Error("choice");
+        }
+        export function main(): void {
+            const a = [new Row(["a"])];
+            const b = [new Row(["b"])];
+            check(a, b, true, "a");
+            check(a, b, false, "b");
+        }
+        `,
+    );
+    assert.doesNotMatch(code, /(?:Pointer\[List\[String\], |StringSpan\[)ImmUnsafeAnyOrigin/);
 });
 
 test("a nested choice of read loans keeps all three suppliers", () => {

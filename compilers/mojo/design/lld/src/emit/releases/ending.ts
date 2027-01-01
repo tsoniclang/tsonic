@@ -1,6 +1,7 @@
 /** [lld] When one planned parameter supplies the only end of the owner, project the associated Error of that parameter in the conformance and the consuming method. */
 /** [lld]
  * Owns: Native release declarations for selected types.
+ * Write Planned only for the standalone method in the selected family plan. Keep conditional native ends for applications whose fields need no plan.
  * Excludes: Discovering exit paths or constructing cleanup order.
  */
 

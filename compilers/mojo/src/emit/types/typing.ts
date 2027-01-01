@@ -1,6 +1,6 @@
 import { fieldOrigins, storageOrigins } from "../frame/origins.js";
 import { parameterIndex, parameterType, variablePosition, suppliedPosition } from "./parameters.js";
-import { genericClass, type Generics, openField } from "../../layout/generic.js";
+import { type Generics, openField } from "../../layout/generic.js";
 import type { UnionSupply } from "@program/targets/publication/select";
 import { rowCount, rowAt } from "@platform/list";
 import { carrierType } from "./carrier.js";
@@ -23,7 +23,7 @@ import {
     kindVoid,
 } from "@types/domains/domains";
 import { Variable, type PassingMode, type TypeId } from "@types/rows/type-rows";
-import { fieldAt, fieldRun, ownStruct, rawPointer } from "../../layout/class.js";
+import { fieldAt, fieldRun, ownStruct, rawPointer, genericClass } from "../../layout/class.js";
 import { NativeOrigins, loanForm, loanMaybe, loanUnion, loanValue, loanView, loanWide } from "../../layout/loan.js";
 import { foreignClassName } from "../../layout/release.js";
 import { nativeCount, typeName } from "../../layout/shape.js";

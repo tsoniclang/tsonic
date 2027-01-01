@@ -35,9 +35,9 @@ import type { Link } from "../frame/link.js";
 import { movedOut, still } from "../slots/moved.js";
 import { frameArgument } from "../frame/arguments.js";
 import { ownReads } from "../types/typing.js";
-import { genericClass, openField } from "../../layout/generic.js";
+import { openField } from "../../layout/generic.js";
 import { releaseName } from "../../layout/view.js";
-import { fieldRun, ownStruct } from "../../layout/class.js";
+import { fieldRun, ownStruct, genericClass } from "../../layout/class.js";
 import { insideOf } from "../../layout/step.js";
 import { dispatched } from "../../layout/union.js";
 import { concat, decimal } from "../../platform/format.js";
@@ -514,7 +514,8 @@ export function structForm(link: mut<Link>, type: TypeId, copies: CopyForm): Str
     if (shares(link, type)) {
         const held = heldParameters(link, type);
         if (link.names.families.ends(type)) {
-            end = new StructEnd(link.runtime(runtimePlanned), null, endsAlways(link, type) ? null : held);
+            const trait = planned(link, type) ? link.runtime(runtimePlanned) : null;
+            end = new StructEnd(trait, null, endsAlways(link, type) ? null : held);
         }
         const copyable = link.names.families.copyable(link.program, link.layout, type);
         copied = copyable ? held : null;

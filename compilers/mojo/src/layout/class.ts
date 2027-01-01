@@ -62,3 +62,13 @@ export function fieldName(program: Program, type: TypeId, name: string): string 
 export function needsUnits(field: PackedField, outer: uint32): boolean {
     return outer < field.natural || field.offset.word3 % field.natural !== 0;
 }
+
+// Whether one struct stands for all applications of this class.
+export function genericClass(program: Program, type: TypeId): boolean {
+    return (
+        program.types.kind(type).same(kindNominal) &&
+        program.types.argumentCount(type) !== 0 &&
+        ownStruct(program, type) &&
+        program.packed(type) === null
+    );
+}

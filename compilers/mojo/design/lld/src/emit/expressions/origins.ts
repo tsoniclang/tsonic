@@ -28,6 +28,7 @@ import type { Link } from "../frame/link.js";
 import type { Reading } from "../frame/source.js";
 
 /** [lld] Collect the places that one loan can refer to. An input or an owned local, or a field inside it, names itself through Use.place. Take every other place from Use.support. The path of a lent input starts with its loan, which lasts as long as the function. A span names the origin of its bytes: left.origin. Follow the fields of a place up to the first element or payload, so that a loan of self.rows excludes no other field. A loan behind a stored one has the origin parameter of its record. Without a name for every supplier, or for a change, the erased origin stays: Mojo refuses two elements of one list for change in one call. */
+/** [lld] For a stable read reference, a field, saved index or arm of the owner keeps the reference origin. For a read companion, use the projected origin of its active arm, including a read field tied to that arm. Never cross a further loan on an ordinary path. */
 export class Owners {
     constructor(mode: PassingMode) {
         design();
@@ -53,6 +54,7 @@ export class Owners {
         design();
     }
 
+    /** [lld] A projection of a still unnamed call result takes its read suppliers from the temporary's whole storage support. A cell input's pointer supplies its own origin. */
     add(this: mut<Owners>, reading: Reading, frame: mut<Frame>, use: Use): void {
         design();
     }

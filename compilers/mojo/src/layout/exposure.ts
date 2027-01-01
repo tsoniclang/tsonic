@@ -22,8 +22,8 @@ import { routineSubject, type Subject } from "@program/targets/parameters/subjec
 import { copiesWhole, movesValue, typedEquality, typedText, ValueUses } from "@program/targets/parameters/uses";
 import { kindRecord, kindStaticValue, kindString, kindUnion } from "@types/domains/domains";
 import { type TypeId, Variable } from "@types/rows/type-rows";
-import { fieldRun } from "./class.js";
-import { genericClass, type Generics, open } from "./generic.js";
+import { fieldRun, genericClass } from "./class.js";
+import { type Generics, open } from "./generic.js";
 import type { Layout } from "./layout.js";
 import { loanForm, loanPointer } from "./loan.js";
 import { plainType } from "./shape.js";

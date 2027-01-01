@@ -14,8 +14,8 @@ import { Error, is, move, type mut, type uint32 } from "@platform/core";
 import { attrAlign, attrDeprecated } from "@program/rows/attributes";
 import type { Program } from "@program/rows/program";
 import type { TypeId } from "@types/rows/type-rows";
-import { fieldAt, fieldRun, identity } from "../../layout/class.js";
-import { genericClass, openField } from "../../layout/generic.js";
+import { fieldAt, fieldRun, identity, genericClass } from "../../layout/class.js";
+import { openField } from "../../layout/generic.js";
 import type { Layout } from "../../layout/layout.js";
 import { runtimeFailure } from "../../runtime/catalog.js";
 import { Binding } from "../../tree/binding.js";
@@ -38,7 +38,7 @@ import {
     originRead,
 } from "../../tree/type.js";
 import { releaseName } from "../../layout/view.js";
-import { closeEnd, Endings, hooked, openEnd, opens, planned, structForm } from "../releases/ending.js";
+import { closeEnd, Endings, hooked, openEnd, opens, structForm } from "../releases/ending.js";
 import {
     type ExpressionId,
     invoke,
@@ -116,8 +116,8 @@ function fields(link: mut<Link>, type: TypeId, notes: mut<IdList<Deprecation>>):
 }
 
 // def release(deinit self) raises Failure: the hook, then the planned fields, the last one first. Mojo releases the others at the end.
-function releasing(link: mut<Link>, type: TypeId): Method {
-    const named = planned(link, type) ? openEnd(link) : null;
+function releasing(link: mut<Link>, type: TypeId, standalone: boolean): Method {
+    const named = standalone ? openEnd(link) : null;
     let endings = new Endings();
     let inputs = new IdList<Parameter>();
     let loop: ExpressionId | null = null;
@@ -378,15 +378,17 @@ export function writeStruct(
         const method = filling(link, type, whole);
         methods.append(link.tree.methods.add(method));
     }
+    const end = form.end;
     if (link.names.structs.pending.has(type)) {
         const method = pendingFields(link, type);
         methods.append(link.tree.methods.add(method));
     } else if (
-        form.end !== null &&
-        (generic || (layout.demand.release(type) && layout.steps.at(type) === null)) &&
+        end !== null &&
+        layout.steps.at(type) === null &&
+        (generic || layout.demand.release(type)) &&
         layout.releasing.requiresPlan(type)
     ) {
-        const method = releasing(link, type);
+        const method = releasing(link, type, end.trait !== null);
         methods.append(link.tree.methods.add(method));
     }
     const all = link.tree.fields.run(rows);

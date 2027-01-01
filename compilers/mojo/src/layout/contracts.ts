@@ -15,7 +15,7 @@ import type { Definitions, Representatives } from "@program/targets/definitions"
 import { kindVoid } from "@types/domains/domains";
 import { ClassType, Variable, type TypeId, type TypeRow } from "@types/rows/type-rows";
 
-import { genericClass } from "./generic.js";
+import { genericClass } from "./class.js";
 import type { Layout } from "./layout.js";
 import { scalar } from "./union.js";
 

@@ -492,7 +492,6 @@ function reservedOrigin(
     const form = rowAt(frame.storage, id.position);
     if (
         form.field !== null ||
-        binding.mutable ||
         frame.outer.at(id.position) !== 0 ||
         frame.link.names.records.order(frame.body).refilled.at(id.position) !== 0
     ) {
@@ -500,7 +499,7 @@ function reservedOrigin(
     }
     if (frame.body.canSuspend) {
         if (
-            !frame.kept(id) ||
+            (!frame.kept(id) && binding.declaration === null) ||
             (!span &&
                 !(
                     binding.mode.owned() &&
@@ -511,7 +510,7 @@ function reservedOrigin(
         ) {
             return null;
         }
-    } else if (!callback || !form.guarded || !binding.mode.owned()) {
+    } else if (binding.mutable || !callback || !form.guarded || !binding.mode.owned()) {
         return null;
     }
     let owners = new Owners(readPassing);

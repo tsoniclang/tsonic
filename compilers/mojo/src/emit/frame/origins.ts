@@ -11,7 +11,7 @@ import {
 } from "@program/targets/control/events";
 import { instanceTarget } from "@program/targets/parameters/dependence";
 import type { Binding } from "../../tree/binding.js";
-import { fieldAt, ownStruct } from "../../layout/class.js";
+import { fieldAt, ownStruct, genericClass } from "../../layout/class.js";
 import type { ResultBinding } from "@types/rows/origins";
 import type { Id } from "@base/identity/id";
 import { IdList } from "@base/identity/list";
@@ -21,7 +21,7 @@ import { type List, rowAt, rowCount } from "@platform/list";
 import { type SelectedBody, type Invocation, Host, ConstructorBody } from "@program/targets/control/bodies";
 import { type TypeId, Variable } from "@types/rows/type-rows";
 import { variablePosition } from "../types/parameters.js";
-import { genericClass, openField } from "../../layout/generic.js";
+import { openField } from "../../layout/generic.js";
 import { TakenNames } from "../../selection/taken.js";
 import { Intrinsic, intrinsicAny, intrinsicChange, intrinsicPointer, intrinsicRead } from "../../tree/intrinsic.js";
 import type { Run } from "../../tree/run.js";

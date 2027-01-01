@@ -39,3 +39,8 @@ export function fieldName(program: Program, type: TypeId, name: string): string 
 export function needsUnits(field: PackedField, outer: uint32): boolean {
     design();
 }
+
+/** [lld] Whether one struct stands for all applications of this class. */
+export function genericClass(program: Program, type: TypeId): boolean {
+    design();
+}

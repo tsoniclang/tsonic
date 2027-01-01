@@ -1,5 +1,4 @@
-import { fieldAt } from "../../layout/class.js";
-import { genericClass } from "../../layout/generic.js";
+import { fieldAt, genericClass } from "../../layout/class.js";
 import { shaped } from "../../layout/union.js";
 import {
     intrinsicBool,

@@ -111,6 +111,12 @@ function recordChoice(
         : joinedOrigins(frame.link, type, value, first, second);
 }
 
+// The conversion to a tagged read can give each arm a distinct origin.
+function taggedRead(reading: Reading, type: TypeId): boolean {
+    const shape = loanForm(reading.program, type, false);
+    return shape.same(loanUnion) || shape.same(loanWide);
+}
+
 export function joinPlace(
     reading: Reading,
     frame: mut<Frame>,
@@ -133,6 +139,9 @@ export function joinPlace(
     const row = reading.body.expression(id);
     const name = frame.proposed(row.names);
     let form = initial;
+    if (from !== null && access.read() && !pauses(frame, id) && taggedRead(reading, type)) {
+        frame.link.tree.markExact(name, form);
+    }
     const node: borrow<ExpressionKind<Use, Invocation, Suspension>> = row.kind;
     if (from !== null && access.owned() && returning(frame, id) && reading.body.signature.result.mode.owned()) {
         form = readFrom(frame.link, initial, from, null);
@@ -268,8 +277,7 @@ export function joined(reading: Reading, frame: mut<Frame>, join: Join, use: Use
         }
     }
     const owners = join.owners;
-    const shape = loanForm(reading.program, result, false);
-    if (owners !== null && !returning(frame, join.expression) && !shape.same(loanUnion) && !shape.same(loanWide)) {
+    if (owners !== null && !returning(frame, join.expression) && !taggedRead(reading, result)) {
         const value = granted(frame.link, new JoinedLoan(result, join.access, owners), source, operand);
         join.give(frame, value);
         return;

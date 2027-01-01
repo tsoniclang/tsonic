@@ -20,7 +20,7 @@ import {
     kindUnsafeCell,
 } from "@types/domains/domains";
 import { ClassType, Variable, type TypeId, type TypeRow } from "@types/rows/type-rows";
-import { fieldRun, ownStruct } from "./class.js";
+import { fieldRun, genericClass } from "./class.js";
 import type { Layout } from "./layout.js";
 import { onlyArm, tagged } from "./union.js";
 
@@ -44,16 +44,6 @@ export function openField(program: Program, source: Definitions, type: TypeId, p
     }
     const family = source.record(type);
     return family === null ? null : program.types.argument(family.pattern, position);
-}
-
-// Whether one struct stands for all applications of this class.
-export function genericClass(program: Program, type: TypeId): boolean {
-    return (
-        program.types.kind(type).same(kindNominal) &&
-        program.types.argumentCount(type) !== 0 &&
-        ownStruct(program, type) &&
-        program.packed(type) === null
-    );
 }
 
 // Which parameters own storage in the objects of a class. Id<T> has none, so its values have no end whatever T is.

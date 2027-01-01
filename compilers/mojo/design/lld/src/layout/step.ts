@@ -16,6 +16,17 @@ export function insideOf(program: Program, type: TypeId): TypeId | null {
     design();
 }
 
+/** [lld] Close the step set over generic classes at the same fixed point as containers and captures. An executor, an existing step, or a step behind an owned open field selects the family. Only applications with planned ends receive numbers. */
+function families(
+    program: Program,
+    releasing: Releasing,
+    selection: Selection,
+    marks: mut<Uint32Vector>,
+    selected: mut<Uint32Vector>,
+): boolean {
+    design();
+}
+
 export class Steps {
     constructor(program: Program, releasing: Releasing, selection: Selection) {
         design();

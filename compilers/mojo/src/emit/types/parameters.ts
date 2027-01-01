@@ -1,6 +1,6 @@
 import { Host } from "@program/targets/control/bodies";
 import { routineSubject } from "@program/targets/parameters/subject";
-import { genericClass } from "../../layout/generic.js";
+import { genericClass } from "../../layout/class.js";
 import { Id } from "@base/identity/id";
 import type { InstanceKey } from "@core/storage/key";
 import { type borrow, is, type uint32 } from "@platform/core";

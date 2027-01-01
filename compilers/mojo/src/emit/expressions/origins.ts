@@ -1,3 +1,4 @@
+import { viewPosition } from "../values/choice.js";
 import { Declare } from "@core/bodies/statements";
 import { CapturedOrigins } from "../types/receiver.js";
 import { projectField } from "./projection.js";
@@ -13,6 +14,7 @@ import { type borrow, type ImplicitlyCopyable, is, type mut, type uint32 } from 
 import { type List, rowAt, rowCount } from "@platform/list";
 import {
     ArmPath,
+    SavedIndex,
     Deref,
     FieldPath,
     type Location,
@@ -34,7 +36,7 @@ import {
 } from "../../tree/intrinsic.js";
 import { absent } from "../../tree/literal.js";
 import { Member, Receiver, Reference, type Expression } from "../../tree/expression.js";
-import { Associated, LoanOrigin, OriginOfPlaces, originRead, type Type } from "../../tree/type.js";
+import { Associated, LoanOrigin, OriginOfPlaces, originRead, readOrigin, type Type } from "../../tree/type.js";
 import type { Tree } from "../../tree/tree.js";
 import { applied } from "../adapters/apply.js";
 import type { ExpressionId } from "../frame/expression.js";
@@ -43,7 +45,7 @@ import { type Held, heldAs, heldChange, heldRead, heldSpan, heldValue, holding, 
 import type { Link } from "../frame/link.js";
 import type { Reading } from "../frame/source.js";
 import { captureSlot, lends } from "../types/environment.js";
-import { changesLoans, lent, interfaceLoan, loanRecord, readLoan, readsLoans } from "../types/typing.js";
+import { cellInput, changesLoans, lent, interfaceLoan, loanRecord, readLoan, readsLoans } from "../types/typing.js";
 
 // The places that one loan can refer to.
 export class Owners {
@@ -51,7 +53,7 @@ export class Owners {
     private names: IdList<Expression>;
     // The records with the loans that lead to a place: one for the receiver, or the binding.
     private records: Uint32Vector;
-    private optionals: IdList<Binding>;
+    private projected: IdList<Type>;
     private changing: boolean;
     private known: boolean;
 
@@ -59,7 +61,7 @@ export class Owners {
         this.mode = mode;
         this.names = new IdList<Expression>();
         this.records = new Uint32Vector(0xffff_ffff);
-        this.optionals = new IdList<Binding>();
+        this.projected = new IdList<Type>();
         this.changing = false;
         this.known = !mode.owned();
     }
@@ -221,47 +223,112 @@ export class Owners {
         }
     }
 
+    // An arm-local result does not exist when the join is declared. The checked result supplies its owner.
+    private temporary(this: mut<Owners>, reading: Reading, frame: mut<Frame>, root: BindingRef): boolean {
+        const support: borrow<List<Support>> = reading.body.binding(root).storage.support;
+        let found = false;
+        for (let i: uint32 = 0; i < rowCount(support); i += 1) {
+            const row = rowAt(support, i);
+            if (rowCount(row.part) !== 0) {
+                continue;
+            }
+            if (!row.rights.read()) {
+                this.known = false;
+                return true;
+            }
+            this.place(reading, frame, row.backing, false);
+            found = true;
+        }
+        return found;
+    }
+
     // A read alias already names its owner. For a saved optional, query the type of its payload.
     private saved(this: mut<Owners>, reading: Reading, frame: mut<Frame>, place: Location): boolean {
         const root = place.root;
-        if (!this.mode.read() || !is<BindingRef>(root) || !frame.declared(root) || frame.kept(root)) {
+        if (!this.mode.read() || !is<BindingRef>(root) || frame.kept(root)) {
             return false;
         }
         const binding = reading.body.binding(root);
         if (!binding.mode.read() || (frame.alias(root) !== 0 && !isInput(reading.body.signature, root))) {
             return false;
         }
-        const optional = loanForm(reading.program, binding.type, false).same(loanMaybe);
-        let first: uint32 = rowCount(place.path) !== 0 && is<Deref>(rowAt(place.path, 0)) ? 1 : 0;
-        if (optional && first < rowCount(place.path) && is<ArmPath>(rowAt(place.path, first))) {
-            first += 1;
-        }
-        for (let i = first; i < rowCount(place.path); i += 1) {
-            if (!is<FieldPath>(rowAt(place.path, i))) {
+        const first: uint32 = rowCount(place.path) !== 0 && is<Deref>(rowAt(place.path, 0)) ? 1 : 0;
+        if (!frame.declared(root)) {
+            if (binding.declaration !== null || binding.mutable || !insideOwner(place, first)) {
                 return false;
             }
+            return this.temporary(reading, frame, root);
         }
+        if (
+            isInput(reading.body.signature, root) &&
+            cellInput(frame.link, binding.type, binding.mode) &&
+            insideOwner(place, first)
+        ) {
+            const name = frame.name(root);
+            this.projected.append(frame.link.plain(new LoanOrigin(name, false, null)));
+            return true;
+        }
+        const form = loanForm(reading.program, binding.type, false);
+        const home = frame.home(root);
         if (frame.references.at(root.position) !== 0 && !isInput(reading.body.signature, root)) {
-            const name = frame.home(root);
-            if (!this.has(frame.link, name)) {
-                this.names.append(name);
+            if (!insideOwner(place, first)) {
+                return false;
+            }
+            if (!this.has(frame.link, home)) {
+                this.names.append(home);
             }
             return true;
         }
-        if (!optional) {
-            return false;
-        }
-        const home = frame.home(root);
         const value = frame.link.tree.expressions.at(home);
         if (!is<Reference>(value) || frame.link.tree.loanOf(home) !== null) {
             return false;
         }
-        for (let i: uint32 = 0; i < this.optionals.count(); i += 1) {
-            if (this.optionals.at(i).same(value.binding)) {
-                return true;
+        const optional = form.same(loanMaybe);
+        let position: uint32 | null = null;
+        if (optional) {
+            if (!insideOwner(place, first)) {
+                return false;
+            }
+        } else {
+            if (
+                (!form.same(loanUnion) && !form.same(loanWide)) ||
+                first >= rowCount(place.path) ||
+                frame.link.names.structs.at(binding.type).readName === null
+            ) {
+                return false;
+            }
+            const step = rowAt(place.path, first);
+            if (!is<ArmPath>(step)) {
+                return false;
+            }
+            position = viewPosition(frame.link, binding.type, step.type);
+            if (position === null) {
+                return false;
+            }
+            // A read companion gives a borrowed arm and the read loans inside it the same origin.
+            if (!insideOwner(place, first + 1)) {
+                const last = rowCount(place.path) - 1;
+                if (
+                    !carries(frame.link, step.type) ||
+                    last !== first + 2 ||
+                    !is<FieldPath>(rowAt(place.path, first + 1)) ||
+                    !is<Deref>(rowAt(place.path, last))
+                ) {
+                    return false;
+                }
             }
         }
-        this.optionals.append(value.binding);
+        const arm = position === null ? null : readOrigin(position);
+        for (let i: uint32 = 0; i < this.projected.count(); i += 1) {
+            const old = frame.link.tree.types.at(this.projected.at(i)).name;
+            if (is<LoanOrigin>(old) && old.source.same(value.binding)) {
+                const previous = old.arm;
+                if (arm === null ? previous === null : previous !== null && previous.name === arm.name) {
+                    return true;
+                }
+            }
+        }
+        this.projected.append(frame.link.plain(new LoanOrigin(value.binding, optional, arm)));
         return true;
     }
 
@@ -400,15 +467,15 @@ export class Owners {
         if (!this.known) {
             return null;
         }
-        if (this.names.count() === 0 && this.records.count() === 0 && this.optionals.count() === 0) {
+        if (this.names.count() === 0 && this.records.count() === 0 && this.projected.count() === 0) {
             return change ? null : link.plain(intrinsicStaticOrigin);
         }
         let places = new IdList<Type>();
         for (let i: uint32 = 0; i < this.records.count(); i += 1) {
             places.append(carriedRead(link, this.records.at(i)));
         }
-        for (let i: uint32 = 0; i < this.optionals.count(); i += 1) {
-            places.append(link.plain(new LoanOrigin(this.optionals.at(i), true, null)));
+        for (let i: uint32 = 0; i < this.projected.count(); i += 1) {
+            places.append(this.projected.at(i));
         }
         if (this.names.count() === 0 && places.count() === 1) {
             return places.at(0);
@@ -452,6 +519,17 @@ function throughField(reading: Reading, owner: Location, place: Location): boole
         rowCount(place.path) > first &&
         is<FieldPath>(rowAt(place.path, first))
     );
+}
+
+// The choice already evaluated its place. Naming the owner requires no second index or payload access.
+function insideOwner(place: Location, first: uint32): boolean {
+    for (let i = first; i < rowCount(place.path); i += 1) {
+        const step = rowAt(place.path, i);
+        if (!is<FieldPath>(step) && !is<SavedIndex>(step) && !is<ArmPath>(step)) {
+            return false;
+        }
+    }
+    return true;
 }
 
 // Whether the place is an input or an owned local, or a field inside it.
