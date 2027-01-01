@@ -156,13 +156,9 @@ function insertion(target: Target): boolean {
 
 function directOperand(homes: Homes, slot: SlotId, use: Use, code: Verified, maker: OperationId): boolean {
     const state = homes.state(slot);
-    return (
-        state.singleDemand() &&
-        homes.consumers().at(slot.position) === 1 &&
-        !homes.required(slot.position) &&
-        use.until.count === 0 &&
-        directRights(code, maker, use, state.rights)
-    );
+    const only = state.singleDemand() && homes.consumers().at(slot.position) === 1;
+    const direct = only && !homes.required(slot.position) && use.until.count === 0;
+    return direct && directRights(code, maker, use, state.rights);
 }
 
 // Index a pre-handoff read by its producing child. With no take at handoff,
@@ -220,7 +216,6 @@ export class Observations {
     private readonly subjects: Uint32Vector;
     private readonly modes: List<Access>;
     private readonly makers: origins<Fillers, program>;
-
     constructor(program: Program, selected: Facts, selectedNumber: uint32, domain: Domain, owner: BodyStamp) {
         const host = selected.kernels.hostInstance(selectedNumber);
         const number = is<Device>(domain)
@@ -265,6 +260,10 @@ export class Observations {
         this.points = move(points);
         this.makers = move(makers);
         this.readSaves = readObservations(code, this.points, this.makers, this.homes);
+    }
+
+    copied(ref: ExpressionRef): boolean {
+        return is<CopyValue>(rowAt(this.modes, ref.position));
     }
 
     point(at: Point): Point {

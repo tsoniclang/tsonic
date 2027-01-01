@@ -43,7 +43,7 @@ export class Families {
     orderedElement(program: Program, id: InstanceId, position: uint32): boolean {
         design();
     }
-    /** [lld] Check the declared storage of a receiver argument and its independent uses in owned bindings and calls. The marker itself has no end. */
+    /** [lld] Check the declared storage of a receiver argument and its independent uses at selected end and call sites from shared. The marker itself has no end. */
     usesOwnerArgument(program: Program, id: InstanceId, position: uint32): boolean {
         design();
     }

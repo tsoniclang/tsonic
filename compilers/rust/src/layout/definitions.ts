@@ -1,3 +1,4 @@
+import { EndValue, EndRange, EndOffer } from "@program/targets/control/cleanup";
 import { Bounds, slotOf, staticCall } from "./bounds.js";
 import type { EndPlan } from "./ends.js";
 import { type FieldNames, fieldName } from "./class.js";
@@ -9,7 +10,7 @@ import type { IdList } from "@base/identity/list";
 import { PairIndex } from "@base/identity/pair-index";
 import { zeros, type Uint32Vector } from "@base/identity/uint32-vector";
 import { Cleanup } from "@core/storage/layout";
-import type { BindingRef } from "@core/bodies/structure";
+import { BindingRef } from "@core/bodies/structure";
 import type { InstanceId, InstanceKey } from "@core/storage/key";
 import { type borrow, is, move, type mut, type uint32 } from "@platform/core";
 import { rowAt, rowCount } from "@platform/list";
@@ -645,21 +646,25 @@ export class Families {
         if (owner === null || position >= this.arity(program, owner) || this.stored(program, owner, position)) {
             return true;
         }
-        const body = this.ends.selection.body(id.position, new Host());
-        for (let i: uint32 = 0; i < rowCount(body.bindings); i += 1) {
-            const binding = rowAt(body.bindings, i);
-            const open = binding.declared;
-            if (
-                open !== null &&
-                binding.mode.owned() &&
-                this.ends.ends(binding.type) &&
-                mentions(program, open, owner, position)
-            ) {
-                return true;
+        const sites = this.source.operations(id);
+        for (let i: uint32 = 0; i < rowCount(sites.ends); i += 1) {
+            const end = rowAt(sites.ends, i);
+            const root = is<EndValue>(end)
+                ? end.value.root
+                : is<EndRange>(end)
+                  ? end.source
+                  : is<EndOffer>(end)
+                    ? end.value
+                    : end.binding;
+            if (is<BindingRef>(root)) {
+                const open = this.source.binding(id, root);
+                if (open !== null && mentions(program, open, owner, position)) {
+                    return true;
+                }
             }
         }
-        for (let i: uint32 = 0; i < body.expressionCount(); i += 1) {
-            const call = this.source.call(id, body.expressionRef(i));
+        for (let i: uint32 = 0; i < rowCount(sites.calls); i += 1) {
+            const call = this.source.call(id, rowAt(sites.calls, i));
             if (call === null) {
                 continue;
             }

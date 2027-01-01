@@ -12,7 +12,10 @@ import { ClassType, Claim, InterfaceType, SelfType, type TypeId, type TypeRow } 
 import type { Demand } from "../rows/demand.js";
 import type { TemplateTypes } from "../../core/bodies/body.js";
 import type { Program, StaticContract } from "../rows/program.js";
-import { Host, Result, type SelectedBody, type Storage } from "./control/bodies.js";
+import { Call, Compare } from "../../core/bodies/expressions.js";
+import type { End } from "./control/cleanup.js";
+import type { Use } from "./control/events.js";
+import { Host, type Invocation, Result, type SelectedBody, type Storage } from "./control/bodies.js";
 import { familyLoans, RequirementFailures } from "./family-loans.js";
 import type { Selection } from "./control/select.js";
 import { arm, SharedShape } from "./families.js";
@@ -252,6 +255,40 @@ function ownerOf(program: Program, subject: InstanceId | TypeId | DeclarationId)
     return subject;
 }
 
+// Preserve the selected sites. Definitions supplies the open expressions
+// and calls, and the selected body supplies their closed witnesses.
+export class OperationSites {
+    readonly ends: List<End>;
+    readonly copies: List<ExpressionRef>;
+    readonly comparisons: List<ExpressionRef>;
+    readonly calls: List<ExpressionRef>;
+
+    constructor(body: SelectedBody) {
+        let copies = createList<ExpressionRef>();
+        let comparisons = createList<ExpressionRef>();
+        let calls = createList<ExpressionRef>();
+        for (let i: uint32 = 0; i < body.expressionCount(); i += 1) {
+            const ref = body.expressionRef(i);
+            const row = body.expression(ref);
+            if (!row.reachable) {
+                continue;
+            }
+            if (row.copied) {
+                appendRow(copies, ref);
+            }
+            if (is<Compare<Use>>(row.kind)) {
+                appendRow(comparisons, ref);
+            } else if (is<Call<Use, Invocation>>(row.kind)) {
+                appendRow(calls, ref);
+            }
+        }
+        this.ends = body.endingUses();
+        this.copies = move(copies);
+        this.comparisons = move(comparisons);
+        this.calls = move(calls);
+    }
+}
+
 export class Definitions {
     private readonly scope: origins<DefinitionScope, program | selected>;
     readonly groups: Representatives;
@@ -287,6 +324,10 @@ export class Definitions {
     result(id: InstanceId): TypeId | null {
         const open: borrow<TemplateTypes | null> = this.scope.program.instance(id).code.body.rows.template;
         return open === null ? null : open.result;
+    }
+
+    operations(id: InstanceId): OperationSites {
+        return new OperationSites(this.scope.selected.body(id.position, new Host()));
     }
 
     binding(id: InstanceId, ref: BindingRef): TypeId | null {

@@ -102,6 +102,20 @@ export class Formal {
     }
 }
 
+import type { End } from "./control/cleanup.js";
+
+/** [lld] Requirements of a selected application. Match each site to its original position by binding, expression, call or requirement. A comparison names the operation, whose two uses identify its operands. Keep repeated sites. A hash call has the ordinary selected call witness. */
+export class OperationSites {
+    readonly ends: List<End>;
+    readonly copies: List<ExpressionRef>;
+    readonly comparisons: List<ExpressionRef>;
+    readonly calls: List<ExpressionRef>;
+
+    constructor(body: SelectedBody) {
+        design();
+    }
+}
+
 export class Definitions {
     readonly groups: Representatives;
     constructor(program: Program, selected: Selection, joinLoans: boolean) {
@@ -119,6 +133,11 @@ export class Definitions {
 
     /** [lld] Return the open declaration for an interface application or its self type. No runtime delivery is necessary. Other types have no contract here. */
     contract(type: TypeId): borrow<StaticContract | null, this> {
+        design();
+    }
+
+    /** [lld] Read the reachable expression sites and unfiltered end operations of one selected host application. Derive no new access, dispatch or cleanup decision. */
+    operations(id: InstanceId): OperationSites {
         design();
     }
 

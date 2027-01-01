@@ -1,9 +1,18 @@
 import { PairIndex } from "../../../base/identity/pair-index.js";
 import { Uint32Vector, zeros } from "../../../base/identity/uint32-vector.js";
 import { Graph } from "../../../base/order/graph.js";
-import { type Member, SharedField } from "../../../core/bodies/expressions.js";
+import { SharedField } from "../../../core/bodies/expressions.js";
 import { BindingRef, type Enter, Point, type ScopeRef } from "../../../core/bodies/structure.js";
-import { type borrow, Error, is, move, type mut, type owned, type uint32 } from "../../../platform/core.js";
+import {
+    type borrow,
+    Error,
+    type ImplicitlyCopyable,
+    is,
+    move,
+    type mut,
+    type owned,
+    type uint32,
+} from "../../../platform/core.js";
 import { appendRow, createList, editRow, type List, rowAt, rowCount } from "../../../platform/list.js";
 import {
     sameChanges,
@@ -59,24 +68,8 @@ import {
 } from "./events.js";
 import { commonOrder, sameOrdered, type Order } from "./order.js";
 
-function members(rows: List<Member>): List<Member> {
-    let result = createList<Member>();
-    for (let i: uint32 = 0; i < rowCount(rows); i += 1) {
-        appendRow(result, rowAt(rows, i));
-    }
-    return move(result);
-}
-
-function copyPoints(rows: List<Point>): List<Point> {
-    let result = createList<Point>();
-    for (let i: uint32 = 0; i < rowCount(rows); i += 1) {
-        appendRow(result, rowAt(rows, i));
-    }
-    return move(result);
-}
-
-function scopesLeft(rows: List<ScopeRef>): List<ScopeRef> {
-    let result = createList<ScopeRef>();
+function copies<T extends ImplicitlyCopyable>(rows: List<T>): List<T> {
+    let result = createList<T>();
     for (let i: uint32 = 0; i < rowCount(rows); i += 1) {
         appendRow(result, rowAt(rows, i));
     }
@@ -96,7 +89,7 @@ function location(source: Location): Location {
     for (let i: uint32 = 0; i < rowCount(source.path); i += 1) {
         const item = rowAt(source.path, i);
         if (is<SharedField>(item)) {
-            appendRow<Component>(path, new SharedField(item.name, item.type, members(item.members)));
+            appendRow<Component>(path, new SharedField(item.name, item.type, copies(item.members)));
         } else {
             appendRow<Component>(path, item);
         }
@@ -345,15 +338,15 @@ function context(source: Departure): Context {
         const item = rowAt(source.context.waiting, i);
         appendRow(
             waiting,
-            new Waiting(item.protect, item.entry, item.pending, arrivals(item.resume), copyPoints(item.closing)),
+            new Waiting(item.protect, item.entry, item.pending, arrivals(item.resume), copies(item.closing)),
         );
     }
-    return new Context(move(waiting), copyPoints(source.context.closing));
+    return new Context(move(waiting), copies(source.context.closing));
 }
 
 function departure(source: Departure): Departure {
     const transfer = new Transfer(source.entry, source.pending, source.arrival);
-    return new Departure(transfer, context(source), scopesLeft(source.crossed), arrivals(source.continuation));
+    return new Departure(transfer, context(source), copies(source.crossed), arrivals(source.continuation));
 }
 
 function reduced(plan: General, suffix: Suffixes, ref: GeneralRef, guards: Guards): General {
@@ -852,6 +845,33 @@ export class CleanupPlan {
         this.unfiltered = layouts(all, null);
         this.all = move(all);
         this.acquisitions = move(acquisitions);
+    }
+
+    // Include each selected duty before a target filters its native storage.
+    endingUses(): List<End> {
+        let result = createList<End>();
+        for (let i: uint32 = 0; i < rowCount(this.all.regions); i += 1) {
+            const region = rowAt(this.all.regions, i);
+            if (region === null) {
+                continue;
+            }
+            const form: borrow<Ordered | GeneralRef> = region.form;
+            if (is<Ordered>(form)) {
+                for (let j: uint32 = 0; j < rowCount(form.ends); j += 1) {
+                    appendRow(result, end(rowAt(form.ends, j).work));
+                }
+            }
+        }
+        for (let i: uint32 = 0; i < rowCount(this.all.generals); i += 1) {
+            const steps: borrow<List<Step>> = rowAt(this.all.generals, i).steps;
+            for (let j: uint32 = 0; j < rowCount(steps); j += 1) {
+                const step = rowAt(steps, j);
+                if (is<Action>(step) && !is<Install>(step.work)) {
+                    appendRow(result, end(step.work));
+                }
+            }
+        }
+        return move(result);
     }
 
     equivalent(other: CleanupPlan, order: mut<EntryOrder>): boolean {

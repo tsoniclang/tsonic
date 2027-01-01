@@ -29,7 +29,7 @@ import type { SourceSite } from "../../rows/program.js";
 import type { Event, ItemDelivery, Location, Outcome, Outcomes, Support, Suspension, Use } from "./events.js";
 import type { DeviceSupplier } from "../selection/demand.js";
 import type { LoanNeeds, StorageNeeds } from "../selection/storage.js";
-import type { EntryOrder, Cleanup, NativeGroup } from "./cleanup.js";
+import type { EntryOrder, Cleanup, End, NativeGroup } from "./cleanup.js";
 import type { CleanupPlan } from "./projection.js";
 
 /** [lld] Select ordinary host execution. */
@@ -427,6 +427,8 @@ export class Narrowing implements ImplicitlyCopyable {
 export class ExpressionSite {
     /** [lld] Filled before sealing a reachable arm projection. */
     narrowing: Narrowing | null;
+    /** [lld] Record the selected copy access of a reachable expression. */
+    copied: boolean;
     /** [lld] Supply Expression.site including the original module and range. */
     readonly site: SourceSite;
     /** [lld] Supply Expression.type after closing its arguments. */
@@ -453,6 +455,8 @@ export class ExpressionSite {
 export class Expression {
     /** [lld] Only a selected arm projection can reuse the tested payload. This does not change its access. */
     readonly narrowing: Narrowing | null;
+    /** [lld] Whether the selected access copies this result. */
+    readonly copied: boolean;
     /** [lld] A native writer can retain this value under this preferred name if it needs storage. */
     readonly suggestion: string;
     /** [lld] Start numbering only when names actually conflict. */
@@ -885,6 +889,11 @@ export class SelectedBody {
 
     /** [lld] Read the binding through its last support, end or resumption. */
     binding(id: BindingRef): borrow<Binding, this> {
+        design();
+    }
+
+    /** [lld] Return the selected ends for the requirements of this body without imposing a retention policy. */
+    endingUses(): List<End> {
         design();
     }
 

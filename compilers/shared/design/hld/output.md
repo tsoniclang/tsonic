@@ -196,6 +196,12 @@ its effects and its order. A method that differs only in the end, copy, hash or 
 is also written once, with that operation as a static requirement. A second method needs a genuine
 native difference that type parameters cannot express.
 
+For every routine, shared identifies the selected ends and the sites of copies, comparisons
+and calls. Read the open position and the closed witness at the same site. A library hash is
+a call to a selected function, including its selected overload. Its name carries no special
+meaning. These sites determine requirements. They never prescribe an execution order or
+replace the cleanup plan.
+
 For example, a map stores keys and values. Only a lookup needs its key comparison and only an
 end that releases a value needs that release. JavaScript can erase the arguments when the same
 operations apply. C# can call a constrained key operation without boxing. Rust can put a release

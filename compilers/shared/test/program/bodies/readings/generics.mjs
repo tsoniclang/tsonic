@@ -125,6 +125,16 @@ export function writtenDefinitions(api) {
         assert.equal(n, result);
         assert.equal(result, value);
     }
+    for (const caller of callers) {
+        const [, , comparisons, calls] = api.operationCounts(assembly, selected, caller);
+        assert.equal(comparisons, 0);
+        assert.equal(calls, 1);
+    }
+    for (const branch of branches) {
+        const [, , comparisons, calls] = api.operationCounts(assembly, selected, branch);
+        assert.equal(comparisons, 1);
+        assert.equal(calls, 0);
+    }
     const split = api.writtenDefinitions(assembly, selected, null, leaves[1]);
     for (const [a, b] of [leaves, callers, outer]) {
         assert.equal(base[a + 1], base[b + 1]);

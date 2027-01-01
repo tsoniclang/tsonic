@@ -1014,6 +1014,7 @@ export function publishBody(
         const layout = is<Device>(view.domain) ? suppliers.kernels.layout(view.selectedNumber, i) : null;
         if (source.reachable) {
             source.narrowing = narrowings.at(view, key);
+            source.copied = view.copied(key);
         }
         appendRow(expressions, new Expression(move(source), move(choice), layout, move(kind), exits.events(key)));
     }
