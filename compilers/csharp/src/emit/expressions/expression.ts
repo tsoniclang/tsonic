@@ -1,8 +1,6 @@
 import { comparedValue } from "../values/transfer.js";
-import { formalSlot, formalType, operationSlot } from "../types/signature.js";
-import { type Shapes } from "../../layout/size.js";
-import { optionalForm, presentLoan } from "../values/optional.js";
-import { branchRole, errorRole } from "@program/targets/selection/suggestions";
+import { formalSlot, formalType, operationSlot, storedSlot } from "../types/signature.js";
+import { lentChoice, optionalForm, presentLoan } from "../values/optional.js";
 import {
     type Frame,
     ResultHome,
@@ -11,6 +9,7 @@ import {
     callOnly,
     discard,
     finishNever,
+    joinReads,
     loaded,
     mark,
 } from "../frame/frame.js";
@@ -26,10 +25,7 @@ import {
     Child,
     Conditional as NativeConditional,
     Environment,
-    TaskStart,
-    Invoke,
     type Expression,
-    FieldAccess,
 } from "../../tree/expression.js";
 import { kindNever } from "@types/domains/domains";
 import { Type } from "../../tree/type.js";
@@ -66,13 +62,7 @@ import {
     Initializer,
 } from "@core/bodies/expressions";
 import { type Use, type Suspension, Lend, SelectOnly } from "@program/targets/control/events";
-import {
-    type Invocation,
-    Forward,
-    type Submissions,
-    signalCompleted,
-    type Target,
-} from "@program/targets/control/bodies";
+import { type Invocation, Forward, type Submissions, type Target } from "@program/targets/control/bodies";
 import { completeAt } from "../cleanup/entries.js";
 import {
     finishValue,
@@ -83,6 +73,8 @@ import {
     invoke,
     argumentBody,
     dispatchLocation,
+    presentLeft,
+    startBackground,
 } from "./calls.js";
 import { retainedLoan, storedInput, unionInput, optionalLoan, lendsOptional } from "../../layout/loan.js";
 import { constantOperand } from "../values/constant.js";
@@ -90,13 +82,21 @@ import { fieldAt } from "../../layout/class.js";
 import { fieldOf, sharedField, armOf } from "../values/place.js";
 import { tagged, absence, sameStruct, nullablePayload } from "../../layout/union.js";
 import { deliverValue, presence, test, widenValue, unionRead } from "../values/union.js";
-import { eventAt, nativeAt } from "../frame/events.js";
+import { eventAt } from "../frame/events.js";
 import { elementOf, beginAggregate, array, sliceOf } from "../values/array.js";
 import { conversion, binaryNumber, unaryNumber, comparison } from "../values/number.js";
 import { view } from "../values/view.js";
 import { rowCount, rowAt } from "@platform/list";
-import { If, Declare, Assign, Evaluate, Try, Return } from "../../tree/statement.js";
-import { readPlace, addressable, sameLayout, requireLocation, storedLocation, inputPlace } from "./places.js";
+import { If, Declare, Assign, Return } from "../../tree/statement.js";
+import {
+    readPlace,
+    addressable,
+    sameLayout,
+    requireLocation,
+    storedLocation,
+    inputPlace,
+    projected,
+} from "./places.js";
 import {
     writeFill,
     needsReceiver,
@@ -106,6 +106,7 @@ import {
     appendRange,
     stageGroup,
     groupValue,
+    completeParts,
 } from "./construction.js";
 import { joinText } from "../values/text.js";
 import { growsList } from "../values/growth.js";
@@ -247,13 +248,12 @@ export function writeTarget(
     const initializes = initializing !== null && initializing.expression.position === use.expression.position;
     frame.received = null;
     frame.initializing = null;
-    frame.resultHome = !use.mode.owned()
-        ? null
-        : saved !== null
-          ? new ResultHome(frame.homes.local(saved), true)
-          : initializes && initializing !== null
-            ? new ResultHome(initializing.local, false)
-            : null;
+    frame.resultHome =
+        saved !== null
+            ? new ResultHome(frame.homes.local(saved), use.mode.owned())
+            : use.mode.owned() && initializes && initializing !== null
+              ? new ResultHome(initializing.local, false)
+              : null;
     const value = writeExpression(frame, source, use.expression, writable);
     frame.storedResult = prior;
     const result = finishObservation(frame, source, use, value, stored !== null);
@@ -473,25 +473,8 @@ export function writeConditional(
         return frame.add(new DefaultValue());
     }
     if (places && !writable && (frame.type.lentOptional || (node.yes.mode.read() && node.no.mode.read()))) {
-        const type = frame.type;
-        const element = type.indirect ? "global::Tsonic.Runtime.Owner" : type.keyword;
-        frame.type = new Type(`global::Tsonic.Runtime.Ref<${element}>`);
-        frame.type.stackOnly = true;
-        frame.requests.runtime.readJoin = true;
-        const slot = frame.temporary(frame.type, frame.names ?? branchRole.names(null));
-        frame.routine.variables[slot].scoped = true;
-        frame.emit(new Declare(slot, null, false));
-        const local = frame.add(new Reference(slot));
-        frame.routine.enter(yes);
-        const a = frame.add(new Syntax(["new(in ", ")"], [first]));
-        frame.emit(new Assign(local, a, "="));
-        frame.routine.leave();
-        frame.routine.enter(no);
-        const b = frame.add(new Syntax(["new(in ", ")"], [second]));
-        frame.emit(new Assign(local, b, "="));
-        frame.routine.leave();
+        const local = joinReads(frame, yes, first, no, second);
         frame.emit(new If(condition, yes, no));
-        frame.type = type;
         return frame.add(new Syntax(["", ".At"], [local]));
     }
     const result = chosen(frame, yes, first, no, second);
@@ -510,11 +493,40 @@ export function writeShortCircuit(
         const point = node.decisive ? node.installs.yes : node.installs.no;
         return finishValue(frame, source, point, left, "");
     }
-    return lazy(frame, source, left, node);
-}
-
-export function writeCoalesce(frame: mut<Frame>, source: Source, id: ExpressionRef, node: Coalesce<Use>): uint32 {
-    return coalesce(frame, source, node, source.body.expression(id).type);
+    const use: borrow<Use> = node.right;
+    const operator = node.decisive ? "||" : "&&";
+    const block = frame.routine.child();
+    frame.routine.enter(block);
+    const right = writeUse(frame, source, use);
+    const terminal = !eventAt(source.body, use.observe).reachable;
+    let value = right;
+    if (terminal) {
+        finishNever(frame, right);
+    } else {
+        const point = node.decisive ? node.installs.no : node.installs.yes;
+        value = finishValue(frame, source, point, right, "");
+    }
+    frame.routine.leave();
+    const skip = frame.routine.child();
+    frame.routine.enter(skip);
+    const decisive = node.decisive ? node.installs.yes : node.installs.no;
+    if (decisive !== null) {
+        completeAt(frame, source, decisive);
+    }
+    frame.routine.leave();
+    const simple = frame.routine.blocks[skip].nodes.len() === 0;
+    if (simple && frame.routine.blocks[block].nodes.len() === 0) {
+        return frame.add(new Binary(new Child(left), operator, new Child(value), null, false));
+    }
+    const result = frame.keep(left);
+    const condition = node.decisive ? frame.add(new Negated(new Child(result))) : result;
+    if (!terminal) {
+        frame.routine.enter(block);
+        frame.emit(new Assign(result, value, "="));
+        frame.routine.leave();
+    }
+    frame.emit(new If(condition, block, simple ? null : skip));
+    return result;
 }
 
 export function writeConstruct(frame: mut<Frame>, source: Source, id: ExpressionRef, node: Construct<Use>): uint32 {
@@ -575,12 +587,7 @@ export function writeConstruct(frame: mut<Frame>, source: Source, id: Expression
         }
     }
     if (joint && !incremental) {
-        for (let i: uint32 = 0; i < rowCount(node.parts); i += 1) {
-            const part = rowAt(node.parts, i);
-            if (is<Initializer<Use>>(part)) {
-                nativeAt(frame, source, eventAt(source.body, part.install), signalCompleted);
-            }
-        }
+        completeParts(frame, source, node);
     }
     const result = incremental ? receiver : array(frame, source, node, values);
     completeAt(frame, source, node.complete);
@@ -626,24 +633,33 @@ export function writeFunctionValue(
     node: FunctionValue<Use>,
     forward: Forward | null,
 ): uint32 {
-    const value = environment(frame, source, node, forward);
-    return finishValue(frame, source, node.complete, value, "");
-}
-
-// Whether the place comes from a property or a call that returns a reference.
-function projected(frame: Frame, value: uint32): boolean {
-    let at = value;
-    while (true) {
-        const row: borrow<Expression> = frame.routine.expressions[at];
-        if (is<Reference>(row) && !row.constant) {
-            const local = frame.routine.variables[row.slot];
-            return !local.backing.isEmpty() || local.type.address;
-        }
-        if (!is<FieldAccess>(row)) {
-            return is<Syntax>(row) && row.projection;
-        }
-        at = row.receiver;
+    const method = environmentMethod(source, node, forward);
+    let result = new Environment(method);
+    if (rowCount(node.captures) === 0) {
+        const bare = frame.add(move(result));
+        return finishValue(frame, source, node.complete, bare, "");
     }
+    const nested = source.layout.shapes.body(method);
+    for (let i: uint32 = 0; i < rowCount(node.captures); i += 1) {
+        const id = rowAt(nested.signature.captures, i);
+        const binding = nested.binding(id);
+        const formal = bindingSlot(source.layout, nested, id, armType(source.layout.shapes, binding.type));
+        const use = rowAt(node.captures, i);
+        let value: uint32;
+        if (!formal.mode.isEmpty()) {
+            value = writeStoredLoan(frame, source, use);
+        } else {
+            const observed = writeUse(frame, source, use);
+            value =
+                formal.type.keyword === "global::Tsonic.Runtime.UnionLoan"
+                    ? unionRead(frame, source, use, observed)
+                    : observed;
+        }
+        const home = captureHome(frame, value, source.body.expression(use.expression).names);
+        result.captures.push(home);
+    }
+    const value = frame.add(move(result));
+    return finishValue(frame, source, node.complete, value, "");
 }
 
 export function writeCall(frame: mut<Frame>, source: Source, id: ExpressionRef, node: Call<Use, Invocation>): uint32 {
@@ -698,81 +714,13 @@ export function writeStart(frame: mut<Frame>, source: Source, id: ExpressionRef,
     if (!node.background) {
         return task;
     }
-    const report = source.layout.shapes.selected.facts.driver.report;
-    if (report === null) {
-        throw new Error("Missing report for a background statement");
-    }
-    const held = frame.hold(task, "", source.body.expression(node.task.expression).names);
-    const body = frame.routine.child();
-    frame.routine.enter(body);
-    const operation = frame.add(new TaskStart(held));
-    frame.emit(new Evaluate(operation));
-    frame.routine.leave();
-    const handler = frame.routine.child();
-    frame.routine.enter(handler);
-    const fault = frame.temporary(new Type("global::Tsonic.Runtime.Fault"), errorRole.names(null));
-    const method = source.layout.shapes.selected.facts.bodies.instance(report);
-    let call = new Invoke(method, source.layout.shapes.selected.facts.needsExecutor(method));
-    call.arguments.push(new Reference(fault));
-    call.arguments.push(new Child(frame.add(new Syntax(["true"], []))));
-    call.modes.push("");
-    call.modes.push("");
-    const notify = frame.add(move(call));
-    frame.emit(new Evaluate(notify));
-    frame.routine.leave();
-    frame.emit(new Try(body, fault, handler, null));
-    frame.performed = operation;
-    return operation;
+    return startBackground(frame, source, node, task);
 }
 
 export function writeWait(frame: mut<Frame>, source: Source, id: ExpressionRef, node: Wait<Use, Suspension>): uint32 {
     const value = writeUse(frame, source, node.task);
     const task = finishValue(frame, source, node.task.handoff, value, "");
     return suspend(frame, source, node.waiting, task, true);
-}
-
-function lazy(frame: mut<Frame>, source: Source, left: uint32, node: ShortCircuit<Use>): uint32 {
-    const use: borrow<Use> = node.right;
-    const operator = node.decisive ? "||" : "&&";
-    const block = frame.routine.child();
-    frame.routine.enter(block);
-    const right = writeUse(frame, source, use);
-    const terminal = !eventAt(source.body, use.observe).reachable;
-    let value = right;
-    if (terminal) {
-        finishNever(frame, right);
-    } else {
-        const point = node.decisive ? node.installs.no : node.installs.yes;
-        value = finishValue(frame, source, point, right, "");
-    }
-    frame.routine.leave();
-    const skip = frame.routine.child();
-    frame.routine.enter(skip);
-    const decisive = node.decisive ? node.installs.yes : node.installs.no;
-    if (decisive !== null) {
-        completeAt(frame, source, decisive);
-    }
-    frame.routine.leave();
-    const simple = frame.routine.blocks[skip].nodes.len() === 0;
-    if (simple && frame.routine.blocks[block].nodes.len() === 0) {
-        return frame.add(new Binary(new Child(left), operator, new Child(value), null, false));
-    }
-    const result = frame.keep(left);
-    const condition = node.decisive ? frame.add(new Negated(new Child(result))) : result;
-    if (!terminal) {
-        frame.routine.enter(block);
-        frame.emit(new Assign(result, value, "="));
-        frame.routine.leave();
-    }
-    frame.emit(new If(condition, block, simple ? null : skip));
-    return result;
-}
-
-// Each side lends its value or has none, and one of them lends.
-function lentChoice(source: Source, yes: Use, no: Use): boolean {
-    const first = absence(source.program, source.body.expression(yes.expression).type);
-    const second = absence(source.program, source.body.expression(no.expression).type);
-    return (yes.mode.read() || first) && (no.mode.read() || second) && !(first && second);
 }
 
 function armResult(frame: mut<Frame>, source: Source, use: Use, point: Point | null, target: TypeId | null): uint32 {
@@ -801,36 +749,6 @@ export function writeInto(frame: mut<Frame>, source: Source, use: Use, target: T
     return deliverValue(frame, source, from, target, value, wanted);
 }
 
-// What an operation stores into a container has the form of its elements.
-function storedSlot(
-    frame: mut<Frame>,
-    source: Source,
-    id: ExpressionRef,
-    node: Call<Use, Invocation>,
-    use: Use,
-    type: TypeId,
-): Type {
-    const shapes: borrow<Shapes> = source.layout.shapes;
-    const receiver: borrow<Use | null> = node.receiver;
-    if (receiver !== null) {
-        const owner = expressionType(shapes, frame.scopes, source.body, receiver.expression);
-        if (!owner.viewItem.isEmpty() && !owner.optional) {
-            const item = itemSlot(shapes, frame.scopes, owner, type);
-            if (item.keyword === owner.viewItem) {
-                return item;
-            }
-        }
-    }
-    const own = expressionType(shapes, frame.scopes, source.body, use.expression);
-    if (source.body.expression(use.expression).type.same(type)) {
-        return own;
-    }
-    // An exchange hands out the value that was there, so its result has the type of the place.
-    return source.body.expression(id).type.same(type)
-        ? expressionType(shapes, frame.scopes, source.body, id)
-        : armType(shapes, type);
-}
-
 export function writeArgument(
     frame: mut<Frame>,
     source: Source,
@@ -846,7 +764,7 @@ export function writeArgument(
         if (destination === null) {
             return writeUse(frame, source, use);
         }
-        const wanted = storedSlot(frame, source, id, node, use, destination);
+        const wanted = storedSlot(source.layout.shapes, frame.scopes, source.body, id, node, use, destination);
         return writeInto(frame, source, use, destination, wanted);
     }
     // A function with a receiver can take it as its first ordinary input. The body names it apart from its parameters.
@@ -977,7 +895,8 @@ export function initialValue(frame: mut<Frame>, source: Source, item: Initialize
     return writeInto(frame, source, item.value, field.type, storage);
 }
 
-export function coalesce(frame: mut<Frame>, source: Source, node: Coalesce<Use>, result: TypeId): uint32 {
+export function writeCoalesce(frame: mut<Frame>, source: Source, id: ExpressionRef, node: Coalesce<Use>): uint32 {
+    const result = source.body.expression(id).type;
     const left: borrow<Use> = node.left;
     const fallback: borrow<Use> = node.fallback;
     const acquire = node.acquire;
@@ -992,13 +911,7 @@ export function coalesce(frame: mut<Frame>, source: Source, node: Coalesce<Use>,
         return finishValue(frame, source, node.installs.no, right, "");
     }
     if (!tagged(source.program, original)) {
-        if (acquire !== null) {
-            const resultValue =
-                left.save === null ? frame.hold(first, "", source.body.expression(left.expression).names) : first;
-            completeAt(frame, source, acquire);
-            return finishValue(frame, source, node.installs.yes, resultValue, "");
-        }
-        return finishValue(frame, source, node.installs.yes, first, "");
+        return presentLeft(frame, source, node, first, "");
     }
     const outputType = frame.type;
     frame.type = frame.routine.expressionTypes[first];
@@ -1091,13 +1004,7 @@ function coalescePlace(frame: mut<Frame>, source: Source, node: Coalesce<Use>, r
         return finishValue(frame, source, node.installs.no, right, "ref ");
     }
     if (!tagged(source.program, original)) {
-        if (acquire !== null) {
-            const resultPlace =
-                left.save === null ? frame.hold(first, "ref ", source.body.expression(left.expression).names) : first;
-            completeAt(frame, source, acquire);
-            return finishValue(frame, source, node.installs.yes, resultPlace, "ref ");
-        }
-        return finishValue(frame, source, node.installs.yes, first, "ref ");
+        return presentLeft(frame, source, node, first, "ref ");
     }
     const row: borrow<Expression> = frame.routine.expressions[first];
     const held = is<Reference>(row) ? first : frame.hold(first, "ref ", source.body.expression(left.expression).names);
@@ -1139,37 +1046,4 @@ function coalescePlace(frame: mut<Frame>, source: Source, node: Coalesce<Use>, r
 export function writeUnionLoan(frame: mut<Frame>, source: Source, use: Use): uint32 {
     const operand = writeReceiver(frame, source, use, use.mode.mutable(), new StoredResult(true));
     return unionRead(frame, source, use, operand);
-}
-
-export function environment(
-    frame: mut<Frame>,
-    source: Source,
-    node: FunctionValue<Use>,
-    forward: Forward | null,
-): uint32 {
-    const method = environmentMethod(source, node, forward);
-    let result = new Environment(method);
-    if (rowCount(node.captures) === 0) {
-        return frame.add(move(result));
-    }
-    const nested = source.layout.shapes.body(method);
-    for (let i: uint32 = 0; i < rowCount(node.captures); i += 1) {
-        const id = rowAt(nested.signature.captures, i);
-        const binding = nested.binding(id);
-        const formal = bindingSlot(source.layout, nested, id, armType(source.layout.shapes, binding.type));
-        const use = rowAt(node.captures, i);
-        let value: uint32;
-        if (!formal.mode.isEmpty()) {
-            value = writeStoredLoan(frame, source, use);
-        } else {
-            const observed = writeUse(frame, source, use);
-            value =
-                formal.type.keyword === "global::Tsonic.Runtime.UnionLoan"
-                    ? unionRead(frame, source, use, observed)
-                    : observed;
-        }
-        const home = captureHome(frame, value, source.body.expression(use.expression).names);
-        result.captures.push(home);
-    }
-    return frame.add(move(result));
 }

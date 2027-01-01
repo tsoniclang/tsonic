@@ -2,6 +2,7 @@ import { type Applied } from "../tree/applied.js";
 import { receiverLoan } from "../tree/routine.js";
 import { Invoke, Reference, Aggregate, Syntax, type Operand } from "../tree/expression.js";
 import { Imports } from "../tree/names.js";
+import { importFields, importInitializer, importType, runtimeHead, supportDirectives } from "./imports.js";
 import { quoted } from "./machine/words.js";
 import {
     Declare,
@@ -952,29 +953,6 @@ function methodContainers(tree: Tree, modules: SourceFiles, containers: mut<Map<
     return move(repeated);
 }
 
-function supportDirectives(modules: SourceFiles): string {
-    let support = new Imports();
-    let hosts = new Set<string>();
-    for (const host of modules.owners) {
-        hosts.insert(identifierKey(host.value));
-    }
-    for (const family of modules.families) {
-        support.usingNames.insert(family.value);
-    }
-    for (const product of modules.products) {
-        support.usingNames.insert(product.value);
-        const declared = modules.declared.get(product.key);
-        if (declared !== null) {
-            support.declared.set(product.key, declared);
-        }
-        if (declared !== null || (product.value !== "Tsonic.Generated" && hosts.contains(identifierKey(product.key)))) {
-            support.products.set(product.key, product.value);
-            support.aliases.set(product.key, product.key);
-        }
-    }
-    return support.directives();
-}
-
 function memberScopes(modules: SourceFiles): Map<uint32, Set<string>> {
     let scopes = new Map<uint32, Set<string>>();
     for (const owner of modules.owners) {
@@ -1030,79 +1008,6 @@ function payloadFields(types: Struct[]): Map<uint32, string> {
         }
     }
     return move(fields);
-}
-
-function importFields(files: mut<Map<uint32, Imports>>, modules: SourceFiles, item: Struct): void {
-    const home = modules.homes.get(item.id);
-    if (home !== null) {
-        if (modules.declared.containsKey(item.type.keyword)) {
-            files[home].products.set(item.type.keyword, modules.spaces[home]);
-        }
-        for (const field of item.fields) {
-            importType(files[home], modules, field.keyword);
-        }
-    }
-}
-
-function importInitializer(file: mut<Imports>, modules: SourceFiles, value: Operand): void {
-    if (is<Aggregate>(value)) {
-        importType(file, modules, value.type.keyword);
-        for (const item of value.items) {
-            importInitializer(file, modules, item);
-        }
-    }
-}
-
-// Only type spellings enter here, including CLR array and generic arguments.
-function runtimeHead(part: string): string {
-    let name = "";
-    for (const character of part) {
-        const code = character.code;
-        if (code === 60 || code === 62 || code === 44 || code === 91 || code === 63) {
-            break;
-        }
-        name += fromCode(code) ?? "";
-    }
-    return name;
-}
-
-function importType(file: mut<Imports>, modules: SourceFiles, type: string): void {
-    const prefix = "global::Tsonic.Runtime.";
-    if (type.contains(prefix)) {
-        const parts = type.split(prefix);
-        for (let i: uint32 = 1; i < parts.len(); i += 1) {
-            file.referencedSupport.insert(runtimeHead(parts[i]));
-        }
-    }
-    const exact = modules.products.get(type);
-    if (exact !== null) {
-        if (!type.contains("<")) {
-            file.products.set(type, exact);
-        }
-        file.usingNames.insert(exact);
-    }
-    if (!type.contains("<") && !type.contains("[") && !type.contains("?")) {
-        return;
-    }
-    let name = "";
-    for (const character of type) {
-        const c = character.code;
-        if (c === 60 || c === 62 || c === 44 || c === 91 || c === 93 || c === 32 || c === 63) {
-            if (!name.isEmpty()) {
-                const family = c === 60 ? modules.families.get(name) : null;
-                const space = modules.products.get(name);
-                if (family !== null) {
-                    file.usingNames.insert(family);
-                } else if (space !== null) {
-                    file.products.set(name, space);
-                    file.usingNames.insert(space);
-                }
-                name = "";
-            }
-        } else {
-            name += fromCode(c) ?? "";
-        }
-    }
 }
 
 // In this representation the descriptor itself is an immutable value.

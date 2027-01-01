@@ -528,3 +528,26 @@ export function chosen(frame: mut<Frame>, yes: uint32, first: uint32, no: uint32
     frame.routine.leave();
     return result;
 }
+
+// Both sides give their place to one local that holds a reference for reading.
+export function joinReads(frame: mut<Frame>, yes: uint32, first: uint32, no: uint32, second: uint32): uint32 {
+    const type = frame.type;
+    const element = type.indirect ? "global::Tsonic.Runtime.Owner" : type.keyword;
+    frame.type = new Type(`global::Tsonic.Runtime.Ref<${element}>`);
+    frame.type.stackOnly = true;
+    frame.requests.runtime.readJoin = true;
+    const slot = frame.temporary(frame.type, frame.names ?? branchRole.names(null));
+    frame.routine.variables[slot].scoped = true;
+    frame.emit(new Declare(slot, null, false));
+    const local = frame.add(new Reference(slot));
+    frame.routine.enter(yes);
+    const a = frame.add(new Syntax(["new(in ", ")"], [first]));
+    frame.emit(new Assign(local, a, "="));
+    frame.routine.leave();
+    frame.routine.enter(no);
+    const b = frame.add(new Syntax(["new(in ", ")"], [second]));
+    frame.emit(new Assign(local, b, "="));
+    frame.routine.leave();
+    frame.type = type;
+    return local;
+}

@@ -65,7 +65,6 @@ import {
     Raise,
     Goto,
     Label,
-    Break,
     Reader,
 } from "../../tree/statement.js";
 import { Ordered } from "@program/targets/control/cleanup";
@@ -98,9 +97,10 @@ import {
     deliver,
     exhaust,
     request,
-    cursorItem,
-    close,
+    closeAfter,
     headerLocal,
+    nextOfCursor,
+    nextOfProducer,
     scalarStep,
 } from "./iteration.js";
 import { Type } from "../../tree/type.js";
@@ -950,22 +950,7 @@ function writeCursor(
         frame.routine.enter(scope);
     }
     frame.routine.enter(body);
-    const advance = request(frame, source, loop, cursor);
-    const result = frame.keep(advance);
-    const empty = presence(frame, result, false);
-    const stop = frame.routine.child();
-    frame.routine.enter(stop);
-    const protocol: borrow<Protocol<Use>> = loop.protocol;
-    if (is<Cursor<Use>>(protocol) && protocol.advance.decision !== null) {
-        completeAt(frame, source, protocol.advance.decision);
-    }
-    exhaust(frame, source, loop);
-    frame.emit(new Break(""));
-    frame.routine.leave();
-    frame.emit(new If(empty, stop, null));
-    completeAt(frame, source, loop.request);
-    const value = cursorItem(frame, source, loop, result);
-    deliver(frame, source, loop, value);
+    nextOfCursor(frame, source, loop, cursor);
     writeStatement(frame, source, loop.body);
     completeAt(frame, source, loop.onContinue);
     frame.routine.leave();
@@ -975,11 +960,7 @@ function writeCursor(
         completeAt(frame, source, loop.onBreak);
     } else {
         frame.routine.leave();
-        const finalizer = frame.routine.child();
-        frame.routine.enter(finalizer);
-        close(frame, source, loop, cursor);
-        frame.routine.leave();
-        frame.protect(scope, finalizer);
+        closeAfter(frame, source, loop, cursor, scope);
     }
 }
 
@@ -1017,32 +998,14 @@ function writeProducer(
     const scope = frame.routine.blocks[body].parent;
     frame.routine.enter(scope);
     frame.routine.enter(body);
-    const more = request(frame, source, loop, producer);
-    const stop = frame.routine.child();
-    frame.routine.enter(stop);
-    exhaust(frame, source, loop);
-    frame.emit(new Break(""));
-    frame.routine.leave();
-    const missing = frame.add(new Negated(new Child(more)));
-    frame.emit(new If(missing, stop, null));
-    completeAt(frame, source, loop.request);
-    if (is<Producer>(protocol) && loop.waiting === null) {
-        completeAt(frame, source, loop.deliver.point);
-    } else {
-        const value = frame.add(new Syntax(["", ".Current"], [producer]));
-        deliver(frame, source, loop, value);
-    }
+    nextOfProducer(frame, source, loop, producer);
     writeStatement(frame, source, loop.body);
     completeAt(frame, source, loop.onContinue);
     frame.routine.leave();
     const condition = frame.add(new Syntax(["true"], []));
     frame.emit(new While(condition, body, false));
     frame.routine.leave();
-    const finalizer = frame.routine.child();
-    frame.routine.enter(finalizer);
-    close(frame, source, loop, producer);
-    frame.routine.leave();
-    frame.protect(scope, finalizer);
+    closeAfter(frame, source, loop, producer, scope);
 }
 
 export function nativeFinally(frame: mut<Frame>, source: Source, last: StatementRef): uint32 {

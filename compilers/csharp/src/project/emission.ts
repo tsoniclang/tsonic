@@ -1,7 +1,7 @@
 import { itemPolicies } from "../emit/types/policy.js";
 import { type Applied } from "../tree/applied.js";
 import { Id } from "@base/identity/id";
-import type { TypeRow } from "@types/rows/type-rows";
+import { type TypeRow, type TypeId } from "@types/rows/type-rows";
 import type { ModuleKey } from "@source/project";
 import type { TypeNames } from "@program/types/public-names";
 import { reservedProduct } from "../layout/generic/naming.js";
@@ -104,6 +104,29 @@ function refused(diagnostic: Refusal): CSharpEmission {
     return new CSharpEmission(null, diagnostic);
 }
 
+// The CLR class of the executor that the program selected.
+function driverClass(program: Program, layout: mut<Layout>, driver: TypeId): string | Refusal {
+    const type = executorClass(program, layout);
+    if (type !== null) {
+        return type;
+    }
+    const declaration = program.classLayout(driver);
+    const site = declaration === null ? null : siteOf(program, declaration.origin);
+    return new Refusal("CSHARP_LINK", "Supply the selected executor's CLR class.", site);
+}
+
+// The end of a struct asks for the policies of its fields.
+function endPolicies(layout: mut<Layout>, types: Struct[]): void {
+    for (const item of types) {
+        const end: borrow<Routine | null> = item.end;
+        if (end !== null) {
+            for (const policy of end.endPolicies) {
+                layout.policies.insert(policy);
+            }
+        }
+    }
+}
+
 export function emitProject(program: Program, options: CSharpOptions, selection: CSharpSelection): CSharpEmission {
     const selected: borrow<Selection> = selection.selected;
     const table = prepareShapes(
@@ -130,15 +153,9 @@ export function emitProject(program: Program, options: CSharpOptions, selection:
     }
     let layout = new Layout(shapes, options.test);
     const driver = selected.facts.driver.executor;
-    let executor = "";
-    if (driver !== null) {
-        const type = executorClass(program, layout);
-        if (type === null) {
-            const declaration = program.classLayout(driver);
-            const site = declaration === null ? null : siteOf(program, declaration.origin);
-            return refused(new Refusal("CSHARP_LINK", "Supply the selected executor's CLR class.", site));
-        }
-        executor = type;
+    const executor = driver === null ? "" : driverClass(program, layout, driver);
+    if (is<Refusal>(executor)) {
+        return refused(executor);
     }
     layout.executor = executor;
     const adapters = buildAdapters(program, selected, layout, options.names, links);
@@ -161,14 +178,7 @@ export function emitProject(program: Program, options: CSharpOptions, selection:
     const written = layout.structs.len();
     let types = emitTypes(program, layout, support);
     layout.requests.runtime = move(support);
-    for (const item of types) {
-        const end: borrow<Routine | null> = item.end;
-        if (end !== null) {
-            for (const policy of end.endPolicies) {
-                layout.policies.insert(policy);
-            }
-        }
-    }
+    endPolicies(layout, types);
     const missing = emitModule(program, choices, layout, tree);
     if (missing !== null) {
         return refused(missing);

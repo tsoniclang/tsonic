@@ -104,7 +104,7 @@ export function main(): void {
 `,
     );
     invoke(cwd, "build", 0);
-    const guards = () => moduleSource(cwd).split("Messages.Bounds").length - 1;
+    const guards = () => moduleSource(cwd).match(/Messages\.Bounds|\bb\.At\(/g).length;
     assert.equal(guards(), 1);
     const result = spawnSync(process.execPath, [resolve(process.env.TSONIC_CSHARP_COMMAND), "build", "--test"], {
         cwd,

@@ -1,3 +1,5 @@
+import { type Use } from "@program/targets/control/events";
+import { type Source } from "../frame/source.js";
 // The forms of `T | null`: uint? and string? in a slot of a known type, Maybe<T> for every other T and for a type
 // argument, and for a read loan a reference to the T that can be absent.
 import type { Program } from "@program/rows/program";
@@ -158,4 +160,11 @@ function fromLoan(frame: mut<Frame>, program: Program, to: TypeId, value: uint32
     return frame.add(
         new Syntax(["(", `.Tag == 0U ? default(${wanted.keyword}) : ${wrap}`, `.Read<${inside}>()))`], [held, held]),
     );
+}
+
+// Each side lends its value or has none, and one of them lends.
+export function lentChoice(source: Source, yes: Use, no: Use): boolean {
+    const first = absence(source.program, source.body.expression(yes.expression).type);
+    const second = absence(source.program, source.body.expression(no.expression).type);
+    return (yes.mode.read() || first) && (no.mode.read() || second) && !(first && second);
 }

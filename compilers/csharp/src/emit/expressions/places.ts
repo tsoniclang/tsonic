@@ -36,6 +36,7 @@ import {
     type Expression,
     Invoke,
     Reference,
+    FieldAccess,
 } from "../../tree/expression.js";
 import {
     type ExpressionKind,
@@ -583,4 +584,20 @@ export function readPlace(frame: mut<Frame>, source: Source, node: Read): uint32
     let value = new Reference(source.program.constant(root).value.position);
     value.constant = true;
     return frame.add(move(value));
+}
+
+// Whether the place comes from a property or a call that returns a reference.
+export function projected(frame: Frame, value: uint32): boolean {
+    let at = value;
+    while (true) {
+        const row: borrow<Expression> = frame.routine.expressions[at];
+        if (is<Reference>(row) && !row.constant) {
+            const local = frame.routine.variables[row.slot];
+            return !local.backing.isEmpty() || local.type.address;
+        }
+        if (!is<FieldAccess>(row)) {
+            return is<Syntax>(row) && row.projection;
+        }
+        at = row.receiver;
+    }
 }

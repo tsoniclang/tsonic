@@ -1,3 +1,4 @@
+import { presence } from "../values/union.js";
 import { copied, ended, taken } from "../values/transfer.js";
 import { indexRole } from "@program/targets/selection/suggestions";
 import { type Frame, retainLocal } from "../frame/frame.js";
@@ -31,7 +32,7 @@ import { protectedValue, finishValue } from "../expressions/calls.js";
 import { suspend } from "../suspension/resume.js";
 import { Type } from "../../tree/type.js";
 import { Declare, Evaluate, For, Break, If } from "../../tree/statement.js";
-import { type Expression, Child, Negated, Syntax, loanPlace, runtimeCall, Reference } from "../../tree/expression.js";
+import { Child, Negated, Syntax, loanPlace, runtimeCall, Reference } from "../../tree/expression.js";
 import { completeAt } from "../cleanup/entries.js";
 import { type List, rowCount, rowAt } from "@platform/list";
 import { signalExhausted, type Storage, signalLeft } from "@program/targets/control/bodies";
@@ -125,12 +126,7 @@ export function exhaust(frame: mut<Frame>, source: Source, loop: Traversal<Use, 
     implicitLeave(frame, source, eventAt(source.body, loop.exhausted));
 }
 
-export function close(
-    frame: mut<Frame>,
-    source: Source,
-    loop: Traversal<Use, Suspension, ItemDelivery>,
-    value: uint32,
-): void {
+function close(frame: mut<Frame>, source: Source, loop: Traversal<Use, Suspension, ItemDelivery>, value: uint32): void {
     const close: borrow<Use | null> = loop.close;
     if (close !== null) {
         const action = writeUse(frame, source, close);
@@ -493,4 +489,69 @@ export function forEachSource(
         !element.mode.mutable() &&
         ((is<Elements>(protocol) && protocol.index === null) || is<Producer>(protocol));
     return each;
+}
+
+// Asks the cursor for the next item and leaves the loop without one.
+export function nextOfCursor(
+    frame: mut<Frame>,
+    source: Source,
+    loop: Traversal<Use, Suspension, ItemDelivery>,
+    cursor: uint32,
+): void {
+    const advance = request(frame, source, loop, cursor);
+    const result = frame.keep(advance);
+    const empty = presence(frame, result, false);
+    const stop = frame.routine.child();
+    frame.routine.enter(stop);
+    const protocol: borrow<Protocol<Use>> = loop.protocol;
+    if (is<Cursor<Use>>(protocol) && protocol.advance.decision !== null) {
+        completeAt(frame, source, protocol.advance.decision);
+    }
+    exhaust(frame, source, loop);
+    frame.emit(new Break(""));
+    frame.routine.leave();
+    frame.emit(new If(empty, stop, null));
+    completeAt(frame, source, loop.request);
+    const value = cursorItem(frame, source, loop, result);
+    deliver(frame, source, loop, value);
+}
+
+// Asks the generator for the next item and leaves the loop without one.
+export function nextOfProducer(
+    frame: mut<Frame>,
+    source: Source,
+    loop: Traversal<Use, Suspension, ItemDelivery>,
+    producer: uint32,
+): void {
+    const protocol: borrow<Protocol<Use>> = loop.protocol;
+    const more = request(frame, source, loop, producer);
+    const stop = frame.routine.child();
+    frame.routine.enter(stop);
+    exhaust(frame, source, loop);
+    frame.emit(new Break(""));
+    frame.routine.leave();
+    const missing = frame.add(new Negated(new Child(more)));
+    frame.emit(new If(missing, stop, null));
+    completeAt(frame, source, loop.request);
+    if (is<Producer>(protocol) && loop.waiting === null) {
+        completeAt(frame, source, loop.deliver.point);
+    } else {
+        const value = frame.add(new Syntax(["", ".Current"], [producer]));
+        deliver(frame, source, loop, value);
+    }
+}
+
+// The loop ends its cursor or generator on every way out.
+export function closeAfter(
+    frame: mut<Frame>,
+    source: Source,
+    loop: Traversal<Use, Suspension, ItemDelivery>,
+    cursor: uint32,
+    scope: uint32,
+): void {
+    const finalizer = frame.routine.child();
+    frame.routine.enter(finalizer);
+    close(frame, source, loop, cursor);
+    frame.routine.leave();
+    frame.protect(scope, finalizer);
 }

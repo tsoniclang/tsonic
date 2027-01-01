@@ -1,8 +1,8 @@
 import { chosenCall, operationSlot, requiredCall } from "../types/signature.js";
 import type { Representatives } from "@program/targets/definitions";
 import { dispatchKey } from "../../layout/view.js";
-import { resultRole } from "@program/targets/selection/suggestions";
-import type { Type } from "../../tree/type.js";
+import { errorRole, resultRole } from "@program/targets/selection/suggestions";
+import { Type } from "../../tree/type.js";
 import { kindNever } from "@types/domains/domains";
 import { sameStruct, tagged } from "../../layout/union.js";
 import { armType } from "../../layout/typing.js";
@@ -11,7 +11,7 @@ import { optionalForm } from "../values/optional.js";
 import { deliverValue } from "../values/union.js";
 import { type Frame, ArmBinding, directHome, loaded, mark, receive } from "../frame/frame.js";
 import type { Source } from "../frame/source.js";
-import { Call, type ExpressionKind, Read, Construct } from "@core/bodies/expressions";
+import { Call, type ExpressionKind, Read, Construct, type Coalesce, type Start } from "@core/bodies/expressions";
 import {
     type Use,
     BoundCheck,
@@ -53,6 +53,7 @@ import {
     type Expression,
     BoundFailure,
     CheckedElement,
+    TaskStart,
 } from "../../tree/expression.js";
 import { Id } from "@base/identity/id";
 import type { ExternalKey, InstanceKey, ClosureKey } from "@core/storage/key";
@@ -828,4 +829,52 @@ function receiverMode(source: Source, receiver: Use, type: Type, dispatch: boole
         return "";
     }
     return mode(receiver.mode, type.interior);
+}
+
+// The left side always has a value.
+export function presentLeft(
+    frame: mut<Frame>,
+    source: Source,
+    node: Coalesce<Use>,
+    first: uint32,
+    reference: string,
+): uint32 {
+    const acquire = node.acquire;
+    let value = first;
+    if (acquire !== null) {
+        if (node.left.save === null) {
+            value = frame.hold(first, reference, source.body.expression(node.left.expression).names);
+        }
+        completeAt(frame, source, acquire);
+    }
+    return finishValue(frame, source, node.installs.yes, value, reference);
+}
+
+// A task that the program does not wait for reports its failure itself.
+export function startBackground(frame: mut<Frame>, source: Source, node: Start<Use>, task: uint32): uint32 {
+    const report = source.layout.shapes.selected.facts.driver.report;
+    if (report === null) {
+        throw new Error("Missing report for a background statement");
+    }
+    const held = frame.hold(task, "", source.body.expression(node.task.expression).names);
+    const body = frame.routine.child();
+    frame.routine.enter(body);
+    const operation = frame.add(new TaskStart(held));
+    frame.emit(new Evaluate(operation));
+    frame.routine.leave();
+    const handler = frame.routine.child();
+    frame.routine.enter(handler);
+    const fault = frame.temporary(new Type("global::Tsonic.Runtime.Fault"), errorRole.names(null));
+    const method = source.layout.shapes.selected.facts.bodies.instance(report);
+    let call = new Invoke(method, source.layout.shapes.selected.facts.needsExecutor(method));
+    call.arguments.push(new Reference(fault));
+    call.arguments.push(new Child(frame.add(new Syntax(["true"], []))));
+    call.modes.push("");
+    call.modes.push("");
+    const notify = frame.add(move(call));
+    frame.emit(new Evaluate(notify));
+    frame.routine.leave();
+    frame.emit(new Try(body, fault, handler, null));
+    frame.performed = operation;
+    return operation;
 }

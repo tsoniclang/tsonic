@@ -2,7 +2,7 @@ import type { ExpressionRef } from "@core/bodies/structure";
 import type { Fill } from "@core/bodies/expressions";
 import { zeroArray } from "../values/constant.js";
 import { Arrive } from "@program/targets/control/cleanup";
-import { eventAt } from "../frame/events.js";
+import { eventAt, nativeAt } from "../frame/events.js";
 import type { Frame } from "../frame/frame.js";
 import type { Source } from "../frame/source.js";
 import {
@@ -23,7 +23,7 @@ import { fieldOf } from "../values/place.js";
 import { completeAt, completedAt } from "../cleanup/entries.js";
 import { beginAggregate, enumerate } from "../values/array.js";
 import { rowCount, rowAt } from "@platform/list";
-import type { Invocation } from "@program/targets/control/bodies";
+import { type Invocation, signalCompleted } from "@program/targets/control/bodies";
 import { observe } from "./places.js";
 import { fieldAt } from "../../layout/class.js";
 import { deliverValue } from "../values/union.js";
@@ -218,4 +218,14 @@ export function writeFill(frame: mut<Frame>, source: Source, id: ExpressionRef, 
         throw new Error("Zero fill requires a closed array");
     }
     return frame.add(move(result));
+}
+
+// A literal that holds all parts completes each of them.
+export function completeParts(frame: mut<Frame>, source: Source, node: Construct<Use>): void {
+    for (let i: uint32 = 0; i < rowCount(node.parts); i += 1) {
+        const part = rowAt(node.parts, i);
+        if (is<Initializer<Use>>(part)) {
+            nativeAt(frame, source, eventAt(source.body, part.install), signalCompleted);
+        }
+    }
 }

@@ -13,13 +13,13 @@ import { type Subject, routineSubject } from "@program/targets/parameters/subjec
 import { constraints, type GenericForm, typed } from "../../layout/generic/classes.js";
 import { type NativeParameter, type Scopes, Written } from "../../layout/scopes.js";
 import type { Shapes, ShapeTable } from "../../layout/size.js";
-import { argumentTypes, itemPolicy, itemType, slotName, slotType } from "../../layout/typing.js";
+import { argumentTypes, itemPolicy, itemType, slotName, slotType, armType } from "../../layout/typing.js";
 import type { Invoke } from "../../tree/expression.js";
 import type { Routine } from "../../tree/routine.js";
 import type { Type } from "../../tree/type.js";
 import type { TypeId } from "@types/rows/type-rows";
 import { tagged } from "../../layout/union.js";
-import { openBody } from "./declared.js";
+import { openBody, expressionType, itemSlot } from "./declared.js";
 
 // Opens the scope of a body and gives its function the parameters.
 export function openParameters(
@@ -297,4 +297,32 @@ export function application(shapes: Shapes, scopes: Scopes, target: Id<InstanceK
     }
     result.own = move(names);
     return move(result);
+}
+
+// What an operation stores into a container has the form of its elements.
+export function storedSlot(
+    shapes: Shapes,
+    scopes: Scopes,
+    body: SelectedBody,
+    id: ExpressionRef,
+    node: Call<Use, Invocation>,
+    use: Use,
+    type: TypeId,
+): Type {
+    const receiver: borrow<Use | null> = node.receiver;
+    if (receiver !== null) {
+        const owner = expressionType(shapes, scopes, body, receiver.expression);
+        if (!owner.viewItem.isEmpty() && !owner.optional) {
+            const item = itemSlot(shapes, scopes, owner, type);
+            if (item.keyword === owner.viewItem) {
+                return item;
+            }
+        }
+    }
+    const own = expressionType(shapes, scopes, body, use.expression);
+    if (body.expression(use.expression).type.same(type)) {
+        return own;
+    }
+    // An exchange hands out the value that was there, so its result has the type of the place.
+    return body.expression(id).type.same(type) ? expressionType(shapes, scopes, body, id) : armType(shapes, type);
 }
