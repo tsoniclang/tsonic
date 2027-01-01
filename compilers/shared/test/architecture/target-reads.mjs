@@ -285,6 +285,9 @@ allow("program/targets/refusal", "unsupported siteOf Refusal SourceSite");
 allow("program/targets/releasing", "Releasing");
 allow("program/targets/definitions", "Definitions Representatives Formal ExternalForms");
 allow("program/targets/families", "SharedShape ShapeParameter");
+allow("program/targets/parameters/subject", "Subject routineSubject classSubject");
+allow("program/targets/parameters/dependence", "Dependence Needs instanceTarget");
+allow("program/targets/parameters/uses", "ValueUses movesValue copiesWhole copiesPart typedText typedEquality");
 
 // The command has its own roots. The platform declarations come from the host.
 export function targetSources() {
@@ -292,7 +295,7 @@ export function targetSources() {
 }
 
 const constructible = words(
-    "PackedProjection ById ByName Host Device BindingRef Refusal SourceSite NativeSlots Releasing Supply Definitions ExternalForms",
+    "PackedProjection ById ByName Host Device BindingRef Refusal SourceSite NativeSlots Releasing Supply Definitions ExternalForms Dependence Needs ValueUses",
 );
 // Part 24 also grants read-only field types. Use the declaring path here.
 // This gives no additional imports from the modules behind a selection.
@@ -344,6 +347,10 @@ const fields = new Map([
     ],
     ["SharedShape", words("name origin parameters pattern argument")],
     ["ShapeParameter", words("type name")],
+    ["Subject", words("routine owner offset count actual position alias plain names mark")],
+    ["Dependence", words("first at refused none chosen asked")],
+    ["Needs", words("mark close hide marked refuses hides")],
+    ["ValueUses", words("given formed collect")],
     ["FieldExtraction", words("taken ended unknown")],
     ["UnionSuppliers", words("input result binding capture field narrowerSources")],
     ["UnionSupply", words("whole moved copied lent narrower unknown escapes")],
@@ -392,7 +399,7 @@ const fields = new Map([
     [
         "Types",
         words(`binding nativeKey staticValue at count open carrier applied argument arguments typeKind kind storageKind representation element extent parameterCount parameterAccess parameterType resultType
-        resultBinding resultBindingId name fixed length alternative alternativeCount argumentCount hiddenArgument fieldName fieldPosition member memberCount size withoutAbsence`),
+        resultBinding resultBindingId name fixed length alternative alternativeCount argumentCount hiddenArgument fieldName fieldPosition fieldAccess member memberCount size withoutAbsence`),
     ],
 ]);
 
