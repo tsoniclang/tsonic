@@ -447,9 +447,9 @@ export function main(): void {
     assert.ok(attempt);
     assert.match(
         attempt,
-        /if \(first\)\s*\{\s*Arc<[^=]+> (\w+) = Clone\(item\);\s*int (\w+);\s*try \{ \2 = MayFail\(fail\); \}\s*catch \(Fault\) \{ \1\.End\(\); throw; \}\s*SaveFirst\(\1, \2\);/,
+        /if \(first\)\s*\{\s*Arc<[^=]+> (\w+) = item\.Clone\(\);\s*int (\w+);\s*try \{ \2 = MayFail\(fail\); \}\s*catch \(Fault\) \{ \1\.End\(\); throw; \}\s*SaveFirst\(\1, \2\);/,
     );
-    assert.match(attempt, /else\s*\{\s*SaveLast\(MayFail\(fail\), Clone\(item\)\);/);
+    assert.match(attempt, /else\s*\{\s*SaveLast\(MayFail\(fail\), item\.Clone\(\)\);/);
     assert.match(attempt, /finally \{ item\.End\(\); \}/);
 });
 
@@ -811,9 +811,9 @@ export function main(): void {
     if (describe(growing) !== "a:b" || describe(fixed) !== "x:y") throw new Error("range");
 }`);
     assert.match(code, /\.Adopt\(\[\]\)/);
-    assert.match(code, /Describe\(Slice<string> inputs\)/);
-    assert.match(code, /Describe\(growing\.Part\(\)\)/);
-    assert.match(code, /Describe\(new Slice<string>\(@fixed, \(uint\)@fixed\.Length\)\)/);
+    assert.match(code, /Describe\(in ListBlock<string, PlainItems<string>> inputs\)/);
+    assert.match(code, /return Listed\(inputs\.Part\(\)\);/);
+    assert.match(code, /Describe\(growing\) != "a:b" \|\| Describe\(@fixed\) != "x:y"/);
 });
 
 test("anonymous carriers reserve declared siblings and bounded names survive widening", () => {

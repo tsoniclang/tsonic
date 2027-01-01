@@ -1,8 +1,8 @@
 import { PairIndex } from "@base/identity/pair-index";
 import type { SelectedBody } from "@program/targets/control/bodies";
-import { Generics } from "./generic.js";
-import { Operations } from "./operation.js";
-import { Routines } from "./routines.js";
+import { Generics } from "./generic/classes.js";
+import { Operations } from "./generic/operation.js";
+import { Routines } from "./generic/routines.js";
 import { Definitions } from "@program/targets/definitions";
 import type { Facts } from "@program/targets/selection/facts";
 import { Addressed } from "./address.js";

@@ -1,5 +1,3 @@
-import { ConstructorBody, Host } from "@program/targets/control/bodies";
-import type { Storage } from "@program/targets/control/bodies";
 import {
     type Frame,
     callOnly,
@@ -19,7 +17,6 @@ import {
     CopyValue,
     MoveValue,
     FieldPath,
-    ArmPath,
     type Suspension,
 } from "@program/targets/control/events";
 import { BindingRef } from "@core/bodies/structure";
@@ -29,14 +26,9 @@ import { expressionType } from "../types/declared.js";
 import { rowCount, rowAt } from "@platform/list";
 import { projection, armOf, partLoan } from "../values/place.js";
 import type { TypeId } from "@types/rows/type-rows";
-import { tagged, absence } from "../../layout/union.js";
-import { armType } from "../../layout/typing.js";
+import { tagged } from "../../layout/union.js";
 import {
-    type Operand,
-    Child,
     Conditional as NativeConditional,
-    Aggregate,
-    FieldAccess,
     Syntax,
     runtimeCall,
     readUnion,
@@ -66,7 +58,7 @@ import { CallSignature } from "@core/storage/signature";
 import { MachineTarget, projection as lentPart } from "@core/operations/machine";
 import { Variable } from "../../tree/routine.js";
 import { unionRead, deliverValue, tagSource } from "../values/union.js";
-import { Declare, type Statement } from "../../tree/statement.js";
+import { Declare } from "../../tree/statement.js";
 import { carried, retainedLoan } from "../../layout/loan.js";
 
 export function selectPlace(frame: mut<Frame>, source: Source, place: Location, root: uint32): uint32 {
@@ -97,238 +89,6 @@ export function requireLocation(frame: mut<Frame>, source: Source, use: Use): vo
     }
 }
 
-function fieldPlace(frame: Frame, index: uint32): boolean {
-    let cursor = index;
-    while (true) {
-        const part: borrow<Expression> = frame.routine.expressions[cursor];
-        if (is<FieldAccess>(part)) {
-            cursor = part.receiver;
-        } else if (is<Syntax>(part) && part.projection && part.children.len() === 1 && part.typeArgument.isEmpty()) {
-            cursor = part.children[0];
-        } else {
-            return (
-                is<Reference>(part) && !part.lend && !part.descriptor && part.arm === null && part.materialize === null
-            );
-        }
-    }
-}
-
-function confinedInput(source: Source, use: Use, field: boolean, converted: boolean): boolean {
-    const saved = use.save;
-    if (
-        saved === null ||
-        (use.convert !== null) !== converted ||
-        use.separated !== null ||
-        use.activation !== null ||
-        use.wholeBacking !== null ||
-        rowCount(use.support) !== 0 ||
-        rowCount(use.selectors) !== 0 ||
-        (converted ? !is<MoveValue>(use.access) : !is<Lend | CopyValue>(use.access))
-    ) {
-        return false;
-    }
-    const expression = source.body.expression(use.expression);
-    const binding = source.body.binding(saved);
-    const storage: borrow<Storage> = binding.storage;
-    if (
-        !binding.temporary ||
-        (binding.mutable && !field) ||
-        (!converted && binding.type.position !== expression.type.position) ||
-        (storage.addressRequired && !field) ||
-        storage.conditional ||
-        storage.captured ||
-        storage.partial ||
-        storage.suspended ||
-        storage.escapes ||
-        storage.requiresBacking ||
-        storage.sharedCell ||
-        retainedLoan(source.layout.shapes.table.routines.groups, storage) ||
-        rowCount(storage.support) !== 0 ||
-        (!field && source.layout.shapes.selected.facts.hasDuty(binding.type))
-    ) {
-        return false;
-    }
-    return true;
-}
-
-// A later extracted statement would have to run after this constructor.
-// Work backwards only over a suffix that is still adjacent to its call.
-export function presentArguments(
-    frame: mut<Frame>,
-    source: Source,
-    call: Call<Use, Invocation>,
-    values: mut<uint32[]>,
-): void {
-    const count = rowCount(call.inputs);
-    if (values.len() < count || !is<CallSignature>(call.target.signature) || call.bounds !== null) {
-        return;
-    }
-    const block = frame.routine.current;
-    let i = count;
-    while (i !== 0) {
-        i -= 1;
-        const use = rowAt(call.inputs, i);
-        const saved = use.save;
-        if (saved === null) {
-            continue;
-        }
-        const remaining = frame.routine.blocks[block].nodes.len();
-        if (remaining === 0 || !use.mode.owned() || !confinedInput(source, use, false, true)) {
-            break;
-        }
-        const index = values.len() - count + i;
-        const slot = frame.homes.local(saved);
-        const supplied: borrow<Expression> = frame.routine.expressions[values[index]];
-        if (!is<Reference>(supplied) || !supplied.plainLocal() || supplied.slot !== slot) {
-            break;
-        }
-        const last = frame.routine.blocks[block].nodes[remaining - 1];
-        const row: borrow<Statement> = frame.routine.statements[last];
-        if (
-            !is<Declare>(row) ||
-            !row.savedOperand ||
-            row.variable !== slot ||
-            row.initial === null ||
-            row.materialized ||
-            row.usingValue ||
-            row.lendInitial ||
-            frame.routine.statementNotes.containsKey(last)
-        ) {
-            break;
-        }
-        const initial: uint32 = row.initial;
-        const payload: borrow<Expression> = frame.routine.expressions[initial];
-        if (
-            !is<Aggregate>(payload) ||
-            payload.armIndex === null ||
-            payload.armIndex === 0 ||
-            payload.type.keyword !== frame.routine.variables[slot].type.keyword
-        ) {
-            break;
-        }
-        const item: borrow<Operand> = payload.items[0];
-        if (!is<Child>(item)) {
-            break;
-        }
-        const produced: borrow<Expression> = frame.routine.expressions[item.index];
-        if (is<Invoke>(produced)) {
-            if (
-                produced.native ||
-                !produced.direct ||
-                produced.callee !== null ||
-                !is<ConstructorBody>(source.layout.shapes.body(produced.method).form)
-            ) {
-                break;
-            }
-        } else if (!is<Aggregate>(produced)) {
-            break;
-        }
-        frame.routine.blocks[block].nodes.pop();
-        values[index] = initial;
-    }
-}
-
-export function directInput(frame: mut<Frame>, source: Source, use: Use, value: uint32): uint32 | null {
-    const saved = use.save;
-    const expression = source.body.expression(use.expression);
-    const field = is<Projection<Use>>(expression.kind) && is<Field>(expression.kind.part) && is<Lend>(use.access);
-    if (saved === null || !confinedInput(source, use, field, false)) {
-        return null;
-    }
-    if (!field && (!is<Read>(expression.kind) || (!use.mode.read() && is<BindingRef>(expression.kind.root)))) {
-        return null;
-    }
-    const result: borrow<Expression> = frame.routine.expressions[value];
-    if (
-        !is<Reference>(result) ||
-        result.constant ||
-        result.slot !== frame.homes.local(saved) ||
-        result.fields.len() !== 0 ||
-        result.arm !== null ||
-        result.lend ||
-        result.descriptor
-    ) {
-        return null;
-    }
-    const slot = result.slot;
-    const local = frame.routine.variables[slot];
-    if (
-        (local.type.storage() && !field) ||
-        local.type.union ||
-        local.type.view ||
-        local.type.address ||
-        local.type.interior ||
-        local.captured ||
-        local.conditional ||
-        !local.backing.isEmpty() ||
-        (field ? local.mode.isEmpty() : local.mode === "ref ")
-    ) {
-        return null;
-    }
-    const block = frame.routine.current;
-    const count = frame.routine.blocks[block].nodes.len();
-    if (count === 0) {
-        return null;
-    }
-    const last = frame.routine.blocks[block].nodes[count - 1];
-    const declaration: borrow<Statement> = frame.routine.statements[last];
-    if (
-        !is<Declare>(declaration) ||
-        declaration.variable !== slot ||
-        declaration.initial === null ||
-        declaration.usingValue ||
-        frame.routine.statementNotes.containsKey(last)
-    ) {
-        return null;
-    }
-    const initial: uint32 = declaration.initial;
-    if (field) {
-        if (
-            declaration.materialized ||
-            frame.routine.expressionTypes[initial].keyword !== local.type.keyword ||
-            !fieldPlace(frame, initial)
-        ) {
-            return null;
-        }
-        frame.routine.blocks[block].nodes.pop();
-        return initial;
-    }
-    if (!is<Read>(expression.kind)) {
-        return null;
-    }
-    const original: borrow<Expression> = frame.routine.expressions[initial];
-    if (
-        !is<Reference>(original) ||
-        original.fields.len() !== 0 ||
-        original.arm !== null ||
-        original.lend ||
-        original.descriptor ||
-        original.materialize !== null ||
-        frame.routine.expressionTypes[initial].keyword !== local.type.keyword
-    ) {
-        return null;
-    }
-    const root = expression.kind.root;
-    if (is<BindingRef>(root)) {
-        const input = source.body.binding(root);
-        if (
-            original.constant ||
-            original.slot !== frame.homes.local(root) ||
-            input.mutable ||
-            input.storage.captured ||
-            input.storage.replacesInput ||
-            input.storage.sharedCell ||
-            (!local.type.scalar && !is<Lend>(use.access))
-        ) {
-            return null;
-        }
-    } else if (!original.constant) {
-        return null;
-    }
-    frame.routine.blocks[block].nodes.pop();
-    return initial;
-}
-
 export function inputPlace(frame: mut<Frame>, source: Source, use: Use, type: TypeId, value: uint32): uint32 {
     if (use.mode.read() && tagged(source.program, type)) {
         const original =
@@ -336,10 +96,6 @@ export function inputPlace(frame: mut<Frame>, source: Source, use: Use, type: Ty
                 ? tagSource(frame, value)
                 : value;
         return unionRead(frame, source, use, original);
-    }
-    const immediate = directInput(frame, source, use, value);
-    if (immediate !== null) {
-        return immediate;
     }
     const native = frame.routine.expressionTypes[value];
     if (
@@ -426,31 +182,6 @@ function selectedSave(source: Source, frame: Frame, use: Use, value: uint32): Bi
     return saved;
 }
 
-export function absentInput(source: Source, use: Use, saved: BindingRef, declaration: boolean): boolean {
-    const destination = source.body.binding(saved);
-    const expression = source.body.expression(use.expression);
-    return (
-        absence(source.program, expression.type) &&
-        is<Literal>(expression.kind) &&
-        destination.temporary &&
-        (declaration ? absence(source.program, destination.type) : !destination.mutable) &&
-        !destination.storage.captured &&
-        !destination.storage.conditional &&
-        !destination.storage.addressRequired &&
-        !destination.storage.requiresBacking &&
-        !destination.storage.escapes &&
-        !destination.storage.sharedCell &&
-        !destination.storage.suspended &&
-        !retainedLoan(source.layout.shapes.table.routines.groups, destination.storage) &&
-        rowCount(destination.storage.support) === 0 &&
-        rowCount(use.support) === 0 &&
-        use.wholeBacking === null &&
-        use.activation === null &&
-        use.separated === null &&
-        (absence(source.program, destination.type) || (use.mode.read() && tagged(source.program, destination.type)))
-    );
-}
-
 export function save(frame: mut<Frame>, source: Source, use: Use, value: uint32): uint32 {
     const saved = selectedSave(source, frame, use, value);
     if (saved === null) {
@@ -472,9 +203,6 @@ export function save(frame: mut<Frame>, source: Source, use: Use, value: uint32)
         }
     }
     const destination = source.body.binding(saved);
-    if (absentInput(source, use, saved, false)) {
-        return value;
-    }
     const stackOnly = frame.routine.variables[index].type.stackOnly;
     const transientRange = stackOnly && is<Invoke>(actual) && actual.native;
     if (stackOnly) {
@@ -507,25 +235,7 @@ export function save(frame: mut<Frame>, source: Source, use: Use, value: uint32)
         const original = source.body.expression(use.expression).type;
         initial = deliverValue(frame, source, original, destination.type, value, target);
     }
-    const delivered: borrow<Expression> = frame.routine.expressions[initial];
-    if (
-        (target.union || target.nullable()) &&
-        use.mode.read() &&
-        is<Aggregate>(delivered) &&
-        delivered.armIndex !== null &&
-        delivered.armIndex === 0 &&
-        !destination.mutable &&
-        !destination.storage.addressRequired &&
-        !destination.storage.requiresBacking &&
-        !retainedLoan(source.layout.shapes.table.routines.groups, destination.storage) &&
-        !destination.storage.escapes &&
-        !target.storage() &&
-        !source.layout.shapes.selected.facts.hasDuty(destination.type)
-    ) {
-        return initial;
-    }
     let declaration = new Declare(index, initial, false);
-    declaration.savedOperand = use.save !== null;
     const address = addressable(frame, source, use, initial);
     declaration.materialized = !address && frame.routine.variables[index].mode === "in ";
     if (

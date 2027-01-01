@@ -37,9 +37,9 @@ import {
     storedHandle,
     storedSlot,
 } from "./class.js";
-import { type GenericForm, typed } from "./generic.js";
+import { type GenericForm, typed } from "./generic/classes.js";
 import { className, qualified } from "./platform.js";
-import { payloadOf } from "./policies.js";
+import { payloadOf } from "./generic/policies.js";
 import { type Scopes, Written } from "./scopes.js";
 import { fits, type Shapes } from "./size.js";
 import { backedElement, nativeBlock, structOwner, wide } from "./shape.js";

@@ -10,9 +10,9 @@ import type { Program } from "@program/rows/program";
 import type { Definitions } from "@program/targets/definitions";
 import { kindUnion } from "@types/domains/domains";
 import { ClassType, Variable, type TypeId, type TypeRow } from "@types/rows/type-rows";
-import { argumentsOf, formKey, generic, openArm, openField } from "./application.js";
-import { applied, fieldAt, fieldRun, ownStruct } from "./class.js";
-import { Written } from "./scopes.js";
+import { argumentsOf, formKey, generic, openArm, openField } from "../application.js";
+import { applied, fieldAt, fieldRun, ownStruct } from "../class.js";
+import { Written } from "../scopes.js";
 
 export class Limits {
     // The declarations whose cleanup has a body for each application.

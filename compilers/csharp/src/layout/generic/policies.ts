@@ -18,9 +18,9 @@ import { routineSubject, type Subject } from "@program/targets/parameters/subjec
 import type { Selection } from "@program/targets/publication/select";
 import { kindArray, kindList, kindUnion } from "@types/domains/domains";
 import { Variable, type TypeId, type TypeRow } from "@types/rows/type-rows";
-import { argumentsOf, openArm, openField } from "./application.js";
-import { fieldRun, ownStruct, applied } from "./class.js";
-import { Written } from "./scopes.js";
+import { argumentsOf, openArm, openField } from "../application.js";
+import { fieldRun, ownStruct, applied } from "../class.js";
+import { Written } from "../scopes.js";
 
 // Which parameters of a declaration have a policy: Map<K, V, KItems, VItems>. A parameter has one if a field stores its
 // value, if a written body ends, copies or compares it, or if it goes to a declaration that has one at that position.

@@ -1,6 +1,6 @@
 import { type InstanceKey } from "@core/storage/key";
 import { type Facts } from "@program/targets/selection/facts";
-import { typed } from "./generic.js";
+import { typed } from "./generic/classes.js";
 import { argumentsOf } from "./application.js";
 import { routineSubject } from "@program/targets/parameters/subject";
 import { PairIndex } from "@base/identity/pair-index";
@@ -33,7 +33,7 @@ import { distinct, identifierKey } from "../tree/item.js";
 import { Type } from "../tree/type.js";
 import { fieldAt, fieldRun, identity, inlineCount, ownStruct, platformOwner } from "./class.js";
 import { loanCells } from "./loan.js";
-import { productName, qualifiedProduct, reservedProduct } from "./naming.js";
+import { productName, qualifiedProduct, reservedProduct } from "./generic/naming.js";
 import { className, type Declarations, title } from "./platform.js";
 import { shapeOf, Written } from "./scopes.js";
 import { fits, nameStorage, separate, Shapes, ShapeTable } from "./size.js";

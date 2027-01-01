@@ -1,7 +1,7 @@
 import type { TypeNames } from "@program/types/public-names";
 import type { TypeId } from "@types/rows/type-rows";
-import { distinct, identifierKey } from "../tree/item.js";
-import { className, title } from "./platform.js";
+import { distinct, identifierKey } from "../../tree/item.js";
+import { className, title } from "../platform.js";
 
 export function qualifiedProduct(
     naming: TypeNames,

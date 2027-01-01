@@ -6,7 +6,7 @@ import { siteOf } from "@program/targets/refusal";
 import { comments } from "../comments.js";
 import { ClassType, type TypeId } from "@types/rows/type-rows";
 import { classSubject } from "@program/targets/parameters/subject";
-import { type GenericForm } from "../../layout/generic.js";
+import { type GenericForm } from "../../layout/generic/classes.js";
 import { type NativeParameter, Scopes, shapeOf, Written } from "../../layout/scopes.js";
 import { storedField } from "./declared.js";
 import type { Runtime } from "../../tree/catalog.js";

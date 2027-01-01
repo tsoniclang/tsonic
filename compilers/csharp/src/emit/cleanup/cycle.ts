@@ -6,7 +6,7 @@ import { kindArray, kindList, kindUnion } from "@types/domains/domains";
 import { Variable, type TypeId } from "@types/rows/type-rows";
 import { openArm, openField } from "../../layout/application.js";
 import { fieldAt, fieldRun, ownStruct } from "../../layout/class.js";
-import { payloadOf } from "../../layout/policies.js";
+import { payloadOf } from "../../layout/generic/policies.js";
 import { Written } from "../../layout/scopes.js";
 
 export function ownCycle(program: Program, definitions: Definitions, type: TypeId): boolean {

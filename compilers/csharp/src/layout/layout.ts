@@ -14,8 +14,8 @@ import { Type } from "../tree/type.js";
 import { storedHandle, opaqueValue, fieldAt, fieldRun, inlineCount, ownStruct, platformOwner } from "./class.js";
 import { nullablePayload, tagged } from "./union.js";
 import { argumentsOf } from "./application.js";
-import { typed } from "./generic.js";
-import { payloadOf } from "./policies.js";
+import { typed } from "./generic/classes.js";
+import { payloadOf } from "./generic/policies.js";
 import { Written } from "./scopes.js";
 import { blockKind, nativeBlock, wide } from "./shape.js";
 import {

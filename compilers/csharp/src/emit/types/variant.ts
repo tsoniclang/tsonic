@@ -8,7 +8,7 @@ import { aggregateType, slotType } from "../../layout/typing.js";
 import { armTag } from "../../layout/union.js";
 import type { Definitions } from "@program/targets/definitions";
 import { openArm } from "../../layout/application.js";
-import { type GenericForm } from "../../layout/generic.js";
+import { type GenericForm } from "../../layout/generic/classes.js";
 import { Scopes, Written } from "../../layout/scopes.js";
 import { openForm, moveOnly } from "./struct.js";
 import { Struct } from "../../tree/item.js";

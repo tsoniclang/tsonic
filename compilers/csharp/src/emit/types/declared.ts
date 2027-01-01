@@ -9,7 +9,7 @@ import type { TypeId, TypeRow } from "@types/rows/type-rows";
 import { openArm, openField } from "../../layout/application.js";
 import { fieldRun } from "../../layout/class.js";
 import { optionalLoan, unionLoan, wholeUnion, lendsOptional, bindingLoan } from "../../layout/loan.js";
-import { payloadOf } from "../../layout/policies.js";
+import { payloadOf } from "../../layout/generic/policies.js";
 import { Scopes, Written } from "../../layout/scopes.js";
 import type { Shapes } from "../../layout/size.js";
 import { itemType, slotType } from "../../layout/typing.js";

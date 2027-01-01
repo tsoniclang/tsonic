@@ -6,7 +6,7 @@ import { type Uint32Vector, zeros } from "@base/identity/uint32-vector";
 import type { ExternalKey } from "@core/storage/key";
 import type { Program } from "@program/rows/program";
 import { ExternalForms } from "@program/targets/definitions";
-import { storedHandle, storedSlot } from "./class.js";
+import { storedHandle, storedSlot } from "../class.js";
 
 export class Operations {
     // By external operation: one more than the first application, or zero if each application has a call of its own.

@@ -58,13 +58,11 @@ export function printType(item: Struct, members: string[] | null, symbols: Symbo
           : item.unionPattern
             ? " : global::System.Runtime.CompilerServices.IUnion"
             : "";
-    const interfaces: borrow<string[] | null> = symbols.interfaces.get(item.stem);
-    const bases = interfaces === null ? policy : policy + (policy.isEmpty() ? " : " : ", ") + interfaces.join(", ");
     if (item.unionPattern) {
         lines.push("[global::System.Runtime.CompilerServices.Union]");
     }
     lines.push(
-        `${attributes(item.attributes, null)}internal struct ${symbols.spelling(item.definition())}${bases}${symbols.spelling(item.constraints)}${trailing(item.notes, "")}`,
+        `${attributes(item.attributes, null)}internal struct ${symbols.spelling(item.definition())}${policy}${symbols.spelling(item.constraints)}${trailing(item.notes, "")}`,
     );
     lines.push("{");
     if (placement !== null) {

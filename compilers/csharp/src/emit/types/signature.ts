@@ -10,7 +10,7 @@ import { type InstanceKey, type ExternalKey } from "@core/storage/key";
 import type { Program } from "@program/rows/program";
 import { Host, type SelectedBody, type Invocation } from "@program/targets/control/bodies";
 import { type Subject, routineSubject } from "@program/targets/parameters/subject";
-import { constraints, type GenericForm, typed } from "../../layout/generic.js";
+import { constraints, type GenericForm, typed } from "../../layout/generic/classes.js";
 import { type NativeParameter, type Scopes, Written } from "../../layout/scopes.js";
 import type { Shapes, ShapeTable } from "../../layout/size.js";
 import { argumentTypes, itemPolicy, itemType, slotName, slotType } from "../../layout/typing.js";

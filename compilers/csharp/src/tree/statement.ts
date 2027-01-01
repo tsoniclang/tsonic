@@ -20,14 +20,12 @@ export class Declare {
     readonly initial: uint32 | null;
     readonly usingValue: boolean;
     materialized: boolean;
-    savedOperand: boolean;
     lendInitial: boolean;
     constructor(variable: uint32, initial: uint32 | null, usingValue: boolean) {
         this.variable = variable;
         this.initial = initial;
         this.usingValue = usingValue;
         this.materialized = false;
-        this.savedOperand = false;
         this.lendInitial = false;
     }
 }

@@ -1,6 +1,6 @@
-import { type GenericForm } from "../../layout/generic.js";
+import { type GenericForm } from "../../layout/generic/classes.js";
 import { Id } from "@base/identity/id";
-import { payloadOf } from "../../layout/policies.js";
+import { payloadOf } from "../../layout/generic/policies.js";
 import { kindList } from "@types/domains/domains";
 import { ownCycle } from "./cycle.js";
 // The end of a generic struct. One method serves all applications: a field that the parameters write ends through their

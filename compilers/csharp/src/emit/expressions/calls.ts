@@ -1,5 +1,5 @@
 import { chosenCall, operationSlot, requiredCall } from "../types/signature.js";
-import type { Definitions, Representatives } from "@program/targets/definitions";
+import type { Representatives } from "@program/targets/definitions";
 import { dispatchKey } from "../../layout/view.js";
 import { resultRole } from "@program/targets/selection/suggestions";
 import type { Type } from "../../tree/type.js";
@@ -37,7 +37,6 @@ import {
     nativeSignal,
     writtenSignal,
     Callable,
-    Host,
 } from "@program/targets/control/bodies";
 import { eventAt, nativeAt, emitGroup, decisionAt } from "../frame/events.js";
 import type { Fault } from "@types/domains/operators";
@@ -68,7 +67,7 @@ import { Evaluate, Raise, Declare, Assign, Try, If } from "../../tree/statement.
 import { closePaused } from "../suspension/close.js";
 import { BindingRef, Observe, samePoint, type ExpressionRef, type Point } from "@core/bodies/structure";
 import type { Selection } from "@program/targets/publication/select";
-import { observe, presentArguments, save } from "./places.js";
+import { observe, save } from "./places.js";
 
 export function handoff(frame: mut<Frame>, source: Source, call: Call<Use, Invocation>, values: mut<uint32[]>): void {
     const bounds = call.bounds;
@@ -77,9 +76,6 @@ export function handoff(frame: mut<Frame>, source: Source, call: Call<Use, Invoc
         separateBound(frame, source, event, values[0], values[1]);
     }
     completeAt(frame, source, call.handoff);
-    if (is<Id<InstanceKey>>(call.target.target) && eventAt(source.body, call.invoke).reachable) {
-        presentArguments(frame, source, call, values);
-    }
 }
 
 export function invoke(

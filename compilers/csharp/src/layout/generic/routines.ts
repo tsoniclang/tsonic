@@ -1,6 +1,6 @@
 import { Limits } from "./loading.js";
-import { ownStruct } from "./class.js";
-import { formKey, generic } from "./application.js";
+import { ownStruct } from "../class.js";
+import { formKey, generic } from "../application.js";
 import { Cleanup } from "@core/storage/layout";
 import { type Operations } from "./operation.js";
 import { PairIndex } from "@base/identity/pair-index";
@@ -38,9 +38,9 @@ import type { Definitions, Representatives } from "@program/targets/definitions"
 import { Dependence, instanceTarget, Needs } from "@program/targets/parameters/dependence";
 import { routineSubject } from "@program/targets/parameters/subject";
 import type { Selection } from "@program/targets/publication/select";
-import { spellable, typed } from "./generic.js";
+import { spellable, typed } from "./classes.js";
 import { Required } from "./required.js";
-import { Written } from "./scopes.js";
+import { Written } from "../scopes.js";
 import { StoredForms } from "./stored.js";
 
 // What decides whether C# can write a body with its parameters.

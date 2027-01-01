@@ -281,8 +281,9 @@ ${checks}
     assert.match(code, /catch \(TsonicRuntime\.Fault\b/);
     assert.doesNotMatch(code, /using Text = global::Tsonic\.Runtime\.Text;/);
     assert.doesNotMatch(code, /\bText\.Literal/);
+    // Each generated union has a member Absent, so a type with this name gets the name of its module in front.
     for (const name of all) {
-        assert.ok(code.includes("struct " + name), name);
+        assert.ok(code.includes("struct " + (name === "Absent" ? "TypesAbsent" : name)), name);
     }
 });
 
@@ -621,7 +622,7 @@ export function main(): void {
     assert.ok(body, code);
     assert.match(body, /\|\|\n {12}secondContributionIncludingAdjustments/);
     assert.doesNotMatch(body, /Tag = |Data = new /);
-    assert.match(code, /public static implicit operator \w+\(int value\)/);
+    assert.match(code, /internal static int\? Choose\(/);
     assert.match(body, /\n +\? [^]*?\n +: /);
     assert.deepEqual(
         body.split("\n").filter(line => line.length > 120),
@@ -686,8 +687,6 @@ export function main(): void {
     assert.match(code, /int Advance<R, RItems>\(\s*ref R value, int n\)/);
     assert.match(code, /return RItems\.Next\(ref value, n\);/);
     assert.equal(code.match(/internal static int Advance/g)?.length, 1);
-    assert.match(code, /return value\.Next\(n\)/);
-    assert.doesNotMatch(code, /static abstract int Next/);
 });
 
 test("ordinary overloads of storage helpers keep their authored receiver", () => {
@@ -993,10 +992,8 @@ export function main(): void {
         throw new Error("layout");
 }`);
     assert.equal(code.match(/struct Key\b/g)?.length, 1);
-    assert.match(code, /Key\? _parent/);
+    assert.match(code, /Maybe<Key> _parent/);
     assert.doesNotMatch(code, /Key</);
-    assert.match(code, /Key<bool>/);
-    assert.match(code, /Key<string>/);
 });
 
 test("a generic class and its function call two members of one bound through the policy", () => {

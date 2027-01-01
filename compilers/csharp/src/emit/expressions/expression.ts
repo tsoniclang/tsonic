@@ -62,7 +62,6 @@ import {
     type Submissions,
     signalCompleted,
     type Target,
-    Host,
 } from "@program/targets/control/bodies";
 import { completeAt } from "../cleanup/entries.js";
 import {
@@ -87,15 +86,7 @@ import { conversion, binaryNumber, unaryNumber, comparison } from "../values/num
 import { view } from "../values/view.js";
 import { rowCount, rowAt } from "@platform/list";
 import { If, Declare, Assign, Evaluate, Try, Return } from "../../tree/statement.js";
-import {
-    readPlace,
-    addressable,
-    sameLayout,
-    requireLocation,
-    storedLocation,
-    directInput,
-    inputPlace,
-} from "./places.js";
+import { readPlace, addressable, sameLayout, requireLocation, storedLocation, inputPlace } from "./places.js";
 import {
     writeFill,
     needsReceiver,
@@ -865,8 +856,7 @@ export function writeArgument(
             return writeInto(frame, source, use, to, optionalLoan(formal));
         }
         if (use.mode.owned()) {
-            const value = writeInto(frame, source, use, to, formal);
-            return directInput(frame, source, use, value) ?? value;
+            return writeInto(frame, source, use, to, formal);
         }
         if (formal.union && input.mode.read() && unionInput(source.layout.shapes, body, formalInput)) {
             return writeInto(frame, source, use, to, formal);
@@ -885,8 +875,7 @@ export function writeArgument(
         const wanted = is<Id<ExternalKey>>(target)
             ? operationSlot(source.layout.shapes, frame.scopes, source.body, id, node, target, index, type)
             : armType(source.layout.shapes, type);
-        const value = writeInto(frame, source, use, type, wanted);
-        return use.mode.owned() ? (directInput(frame, source, use, value) ?? value) : value;
+        return writeInto(frame, source, use, type, wanted);
     }
     const value = writeUse(frame, source, use);
     const placed = inputPlace(frame, source, use, type, value);

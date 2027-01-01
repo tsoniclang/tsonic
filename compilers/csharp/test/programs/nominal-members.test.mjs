@@ -210,7 +210,8 @@ export function main():void {
     if (!result.small || inspect(new More()) || inspect(null)) throw new Error("form");
 }`);
     assert.match(code, /in Target part/);
-    assert.match(code, /UnionLoan part/);
+    // One class has one constructor, so each application gives the declared union.
+    assert.doesNotMatch(code, /UnionLoan part/);
 });
 
 test("a protected group of calls before continue keeps the loop increment in scope", () => {
@@ -502,7 +503,7 @@ export function main(): void {
     read(names, counts, false);
 }`);
     // One body for all values lends the entry. The caller reads a text or a number out of the loan.
-    assert.equal(code.match(/internal readonly ref readonly V Get\(in K key\)/g)?.length, 1);
+    assert.equal(code.match(/internal static ref readonly V Get<K, V, KItems, VItems>\(/g)?.length, 1);
     assert.match(code, /string\? prior = (?:[\w:]+\.)*Absent\.Reference\(in names\.Get\("name"\)\);/);
     assert.match(code, /uint\? count = (?:[\w:]+\.)*Absent\.Read\(in counts\.Get\("key"\)\);/);
     assert.match(code, /string\? selected = first\s+\? (?:[\w:]+\.)*Absent\.Reference\(in names\.Get\("name"\)\)/);

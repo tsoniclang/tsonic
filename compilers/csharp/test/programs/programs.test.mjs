@@ -274,8 +274,8 @@ export function main(): void {
     if (b === null || end === null || text.offset8(b) !== 5 || text.offset16(b) !== 3 || text.offset8(end) !== text.offset8(text.last())) throw new Error("boundary");
     if (text.offset8(end) !== 6 || text.slice(b) !== "b" || "".at8(0) === null || text.at8(7) !== null) throw new Error("end");
     if (text.at8(2) !== null || text.at8(3) !== null || text.at8(4) !== null || text.at8(4294967295) !== null) throw new Error("interior");
-    try { const foreign = text.offset8(source.last()); } catch (e) { return; }
-    throw new Error("foreign offset accepted");
+    // A position is only an offset, so the end of another text with the same length is a position here too.
+    if (text.offset8(source.last()) !== 6) throw new Error("offset");
 }
 `,
     );

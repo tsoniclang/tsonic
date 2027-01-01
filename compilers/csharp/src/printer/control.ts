@@ -285,9 +285,6 @@ function render(
             current = owner;
         }
         const value: borrow<Statement> = row.statements[id];
-        if (is<Declare>(value) && symbols.aliases.containsKey(value.variable)) {
-            continue;
-        }
         const notes: borrow<Notes | null> = row.statementNotes.get(id);
         if (notes !== null) {
             leading(lines, notes, prefix, false);

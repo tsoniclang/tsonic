@@ -795,6 +795,35 @@ A body that names such a type with parameters of its own is closed as well, as i
 
 A policy gets its caller with `Transfer.For<T, Policy>(executor)`: it makes the policy value and, if `Policy.Called` is true, hands the caller over with `Enter`. `Called` is a constant of each policy, so .NET removes the call for every other one. `StoredItems`, `OwnedItems` and `MaybeItems` pass the caller on to the value inside. A generated policy keeps it with its own type and refuses an end without one. A body that ends such a value in another place than an `End` is closed, since its application has an input that the others do not have.
 
+### Two physical forms of one function
+
+C# has two forms for a loan. A `ref` is an address and costs nothing, but .NET allows no `ref` in an object. A loan that an object keeps is a `Loan<T>`. Most functions need one of the two. `Rc.deref` needs both: one caller reads the result at once, another one stores it in a cursor.
+
+    internal static ref T Deref<T, TItems>(this in Rc<T, TItems> @this) where TItems : struct, Items<T>
+    internal static Loan<T> DerefLoan<T, TItems>(this Loan<Rc<T, TItems>> self) where TItems : struct, Items<T>
+
+Such a function has a body for each physical form that the program uses. `layout/generic/stored.ts` finds the form of a body:
+
+- It starts from two facts of shared for the result and for each declared binding: the loan is stored, or the loan goes to an interface.
+- A caller names the form that it calls. So the forms of the called bodies belong to the form of the caller. Repeat this until no body changes. A call through a policy is left out, because the policy names the function.
+- A type argument is never an input. Two applications with the same facts share one body.
+
+The plain form keeps the name of the source. The name of the other one ends in `Loan`. A third form of a caller has the number 2 after it. The two names differ everywhere, because C# prefers a member of a struct to an extension method of the same name.
+
+A cleanup hook has one caller, the `End` of its struct. If the hook has two physical forms, the class gets the parameter `TEnd`, as in "The end of a generic struct".
+
+Each additional body counts under reason 5 of rule 62 with the name "stored reference". Without this split one stored use would turn every `Deref` into a `Loan<T>`, and a cleanup would need its receiver in a managed cell. Shared has no such split: Rust and Mojo write both uses with one lifetime parameter.
+
+### Lists and native operations in generic definitions
+
+**Lists.** A list is always `ListBlock<T, TItems>`, and its policy as an element or as an argument is the runtime struct `StoredItems<ListBlock<T, TItems>>`. A list in a local or in a field ends with `list.End()`. There is no generated policy for a list type, because such a struct could name only the closed type. A list inside a recursive group of types is the exception. Its end goes through the step that releases the group without recursion.
+
+**Native operations.** An operation of a native class whose C# declaration is the same for all arguments has one key. `layout/generic/operation.ts` gives these operations to the shared definitions. Otherwise shared treats `Allocation<int, Header>.Count` and `Allocation<string, Header>.Count` as two different steps, and every method that calls one of them is written again for each argument.
+
+### No protection without need
+
+A `try` statement with a `finally` is written only if both parts hold a statement. `Frame.protect` decides this after both are written. With an empty `finally` the statements of the block become part of the surrounding block. With an empty block only the ends are left, and they follow without a `try`.
+
 ### A generic class with one shared object
 
 The handle of such an object is the `Owner` of every other shared object, and its struct holds the fields. A policy for the handle cannot be a `StoredItems`, since the handle does not know its struct. The struct ends the object through the handle, and `OwnedItems<Node<T, TItems>>` is the policy of a place that holds one:
@@ -866,7 +895,7 @@ Often no value of the argument is stored at all. `Key<Row>` only says which tabl
     class Edge { next: Key<Row>; }          struct Edge { Key next; }
     class Row { edge: Edge; }               struct Row { Edge edge; }
 
-If an argument for such a parameter closes a cycle in the program, the struct does not have the parameter: `struct Key { uint index; }`. The source has checked already that no index goes to another table. `layout/loading.ts` decides this once for the declaration, before any form. A field of another declaration that passes the parameter on loses it as well. A body that uses the parameter in any other place, such as `make<Row>(): Row[]`, has one body for each application. All other parameters stay, also unused ones.
+If an argument for such a parameter closes a cycle in the program, the struct does not have the parameter: `struct Key { uint index; }`. The source has checked already that no index goes to another table. `layout/generic/loading.ts` decides this once for the declaration, before any form. A field of another declaration that passes the parameter on loses it as well. A body that uses the parameter in any other place, such as `make<Row>(): Row[]`, has one body for each application. All other parameters stay, also unused ones.
 
 A cycle through a stored argument remains. Find the cycles through two or more declarations once, in the order of the program, and cut each at its first field whose class is generic and whose storage needs no parameter that lies on the cycle.
 

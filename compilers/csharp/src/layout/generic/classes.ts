@@ -1,6 +1,6 @@
 import { type Limits } from "./loading.js";
 import { Cleanup } from "@core/storage/layout";
-import { identifierKey } from "../tree/item.js";
+import { identifierKey } from "../../tree/item.js";
 import { Host } from "@program/targets/control/bodies";
 import { type Routines } from "./routines.js";
 import { Id } from "@base/identity/id";
@@ -16,12 +16,12 @@ import { optionalPayload } from "@program/types/type-contents";
 import { kindArray, kindUnion } from "@types/domains/domains";
 import { ClassType, ConstructorType, StaticValue, Variable, type TypeId, type TypeRow } from "@types/rows/type-rows";
 import { carrierBlock, carrierUnsafeCell } from "@types/rows/carrier";
-import { distinct } from "../tree/item.js";
-import { argumentsOf, formKey, generic, openField } from "./application.js";
-import { applied, fieldRun, inlineCount, ownStruct } from "./class.js";
-import { title } from "./platform.js";
+import { distinct } from "../../tree/item.js";
+import { argumentsOf, formKey, generic, openField } from "../application.js";
+import { applied, fieldRun, inlineCount, ownStruct } from "../class.js";
+import { title } from "../platform.js";
 import { payloadOf, Policies } from "./policies.js";
-import { NativeParameter, shapeOf, Written } from "./scopes.js";
+import { NativeParameter, shapeOf, Written } from "../scopes.js";
 
 // A field whose native form the parameters of its class cannot write: an atomic word, a fixed array or F<T>. Its type
 // parameter stands after the policies under the name of the field. F<T> can have something to end, so it has a policy too.

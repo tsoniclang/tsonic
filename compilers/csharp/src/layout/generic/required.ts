@@ -12,7 +12,7 @@ import { instanceTarget } from "@program/targets/parameters/dependence";
 import { routineSubject } from "@program/targets/parameters/subject";
 import type { Selection } from "@program/targets/publication/select";
 import type { TypeId } from "@types/rows/type-rows";
-import { identity } from "./class.js";
+import { identity } from "../class.js";
 
 export class Required {
     // By contract and function: the number of the member.

@@ -1,5 +1,5 @@
 import { type Applied } from "../tree/applied.js";
-import { receiverLoan, stableAliases } from "../tree/routine.js";
+import { receiverLoan } from "../tree/routine.js";
 import { Invoke, Reference, Aggregate, Syntax, type Operand } from "../tree/expression.js";
 import { Imports } from "../tree/names.js";
 import { quoted } from "./machine/words.js";
@@ -46,7 +46,6 @@ export class Symbols {
     spellings: Map<uint32, string>;
     fields: Map<uint32, string[]>;
     bodies: Map<string, string[]>;
-    interfaces: Map<string, string[]>;
     implementations: Set<uint32>;
     readonly constructors: Set<uint32>;
     readonly holders: Map<uint32, string>;
@@ -68,7 +67,6 @@ export class Symbols {
     received: string;
     lists: Map<uint32, string>;
     policies: Map<uint32, string>;
-    aliases: Map<uint32, uint32>;
     slots: string[];
     defaults: string[];
     constants: Map<uint32, string>;
@@ -185,7 +183,6 @@ export class Symbols {
         }
         this.environmentEnds = move(ends);
         this.bodies = new Map<string, string[]>();
-        this.interfaces = new Map<string, string[]>();
         this.implementations = new Set<uint32>();
         this.constructors = move(constructors);
         this.holders = move(holders);
@@ -195,7 +192,6 @@ export class Symbols {
         this.received = "received";
         this.lists = new Map<uint32, string>();
         this.policies = new Map<uint32, string>();
-        this.aliases = new Map<uint32, uint32>();
         this.slots = ["value"];
         this.rows = new Map<uint32, uint32>();
         this.backing = [""];
@@ -674,10 +670,6 @@ export class Symbols {
                 taken.remove(slot.name);
             }
         }
-        this.aliases = stableAliases(row);
-        for (const alias of this.aliases) {
-            visible.remove(alias.key);
-        }
         const chosen = localNames(row, visible, taken);
         for (let i: uint32 = 0; i < row.variables.len(); i += 1) {
             const slot = row.variables[i];
@@ -705,10 +697,6 @@ export class Symbols {
             if (!item.listForm.isEmpty() && item.listForm !== "slice") {
                 this.lists.set(i, item.listForm);
             }
-        }
-        for (const alias of this.aliases) {
-            this.slots[alias.key] = this.slots[alias.value];
-            this.defaults[alias.key] = this.defaults[alias.value];
         }
         this.patternLocal = distinct("arm", taken);
         this.cleanupFailure = distinct("failure", taken);

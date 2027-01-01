@@ -84,7 +84,8 @@ import { deliverValue, presence, unionRead } from "../values/union.js";
 import { sliceOf, extentOf, enumerate } from "../values/array.js";
 import { writeTest, labels, testArm, appendArm } from "./choices.js";
 import { armType, itemType } from "../../layout/typing.js";
-import { addressable, observe, absentInput } from "../expressions/places.js";
+import { absence } from "../../layout/union.js";
+import { addressable, observe } from "../expressions/places.js";
 import type { ConstantId } from "@core/storage/constant";
 import { constantOperand } from "../values/constant.js";
 import {
@@ -310,7 +311,7 @@ export function writeDeclare(frame: mut<Frame>, source: Source, id: StatementRef
                 initial !== null &&
                 value !== null &&
                 is<Literal>(frame.routine.expressions[value]) &&
-                absentInput(source, initial, node.binding, true)
+                absence(source.program, binding.type)
             ) {
                 frame.homes.singletons.set(home, value);
                 completeAt(frame, source, node.complete);

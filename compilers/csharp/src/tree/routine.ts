@@ -1,11 +1,10 @@
 import { Notes } from "./item.js";
-import { type Expression, Reference } from "./expression.js";
+import { type Expression } from "./expression.js";
 import type { ImplicitlyCopyable } from "@platform/core";
 import type { Attribute } from "./attribute.js";
 import {
     type Line,
     type Statement,
-    Assign,
     BlockStatement,
     Declare,
     Break,
@@ -18,68 +17,6 @@ import {
     Yield,
 } from "./statement.js";
 import type { Type } from "./type.js";
-
-export function stableAliases(row: Routine): Map<uint32, uint32> {
-    let rebound = new Set<uint32>();
-    let declared = new Set<uint32>();
-    for (const node of row.statements) {
-        if (is<Assign>(node) && node.operator === "= ref") {
-            const target: borrow<Expression> = row.expressions[node.target];
-            if (is<Reference>(target) && !target.constant) {
-                rebound.insert(target.slot);
-            }
-        }
-        if (is<Declare>(node) && !declared.insert(node.variable)) {
-            rebound.insert(node.variable);
-        }
-    }
-    let aliases = new Map<uint32, uint32>();
-    for (let i: uint32 = 0; i < row.statements.len(); i += 1) {
-        const item: borrow<Statement> = row.statements[i];
-        if (
-            !is<Declare>(item) ||
-            item.initial === null ||
-            item.materialized ||
-            item.usingValue ||
-            item.lendInitial ||
-            row.statementNotes.containsKey(i) ||
-            rebound.contains(item.variable)
-        ) {
-            continue;
-        }
-        const slot = row.variables[item.variable];
-        if (
-            (slot.mode !== "ref " && slot.mode !== "in ") ||
-            slot.scoped ||
-            (slot.fromSource && !item.savedOperand) ||
-            slot.captured ||
-            !slot.backing.isEmpty() ||
-            slot.type.address ||
-            slot.type.cell
-        ) {
-            continue;
-        }
-        const source: borrow<Expression> = row.expressions[item.initial];
-        if (!is<Reference>(source) || !source.plainLocal() || source.scalarArm || rebound.contains(source.slot)) {
-            continue;
-        }
-        const local = row.variables[source.slot];
-        if (
-            (slot.mode === "in " && local.mode !== "in ") ||
-            local.scoped ||
-            local.captured ||
-            local.type.cell ||
-            local.type.address ||
-            !local.backing.isEmpty() ||
-            local.type.keyword !== slot.type.keyword
-        ) {
-            continue;
-        }
-        const home = aliases.get(source.slot) ?? source.slot;
-        aliases.set(item.variable, home);
-    }
-    return move(aliases);
-}
 
 export class Block {
     readonly parent: uint32;
