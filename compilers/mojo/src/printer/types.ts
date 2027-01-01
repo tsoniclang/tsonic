@@ -12,6 +12,7 @@ import {
     ReadReference,
     VariableName,
     InteriorOrigin,
+    FieldType,
     Associated,
     TraitPair,
     ComputedName,
@@ -108,6 +109,13 @@ export class TypePrinter {
             this.type(name.origin);
             this.out.text("] ");
             this.type(name.target);
+        } else if (is<FieldType>(name)) {
+            this.intrinsic("type_of");
+            this.out.text("(");
+            this.name(name.owner);
+            this.out.text(".");
+            identifier(this.out, name.field);
+            this.out.text(")");
         } else if (is<VariableName>(name)) {
             if (name.member) {
                 this.out.text("Self.");

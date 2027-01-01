@@ -35,7 +35,7 @@ import type { ExpressionId } from "../frame/expression.js";
 import type { Link } from "../frame/link.js";
 
 /** [lld] A mutable loan, an owned value carrying mutable loans, or an owned value with a planned end. */
-export function separatePart(link: Link, field: Field): boolean {
+export function separatePart(link: Link, type: TypeId, position: uint32): boolean {
     design();
 }
 
@@ -264,10 +264,6 @@ export function interfaceLoan(link: Link, type: TypeId, mode: PassingMode): bool
 export function openInput(link: mut<Link>, type: Id<Type>): Id<Type> {
     design();
 }
-/** [lld] Whether the source type of an input is a variable of its family, so that it has one calling form for all applications. */
-export function variableLoan(link: Link, id: Id<InstanceKey>, source: TypeId | null): boolean {
-    design();
-}
 /** [lld] How many origins a view of the union carries: one for each alternative with a loan. */
 export function viewOrigins(link: Link, union: TypeId): uint32 {
     design();
@@ -276,3 +272,28 @@ export function viewOrigins(link: Link, union: TypeId): uint32 {
 export function openChange(link: mut<Link>, type: Id<Type>): Id<Type> {
     design();
 }
+
+/** [lld] Whether the struct itself has the parameter. The arguments of a generic class bring their own origins. */
+export function ownReads(link: Link, type: TypeId): boolean {
+    design();
+}
+
+export function ownChanges(link: Link, type: TypeId): boolean {
+    design();
+}
+
+/** [lld] The stored form of a field. In the struct of its class it has the parameters of the class. */
+export function fieldType(link: mut<Link>, type: TypeId, position: uint32): Id<Type> {
+    design();
+}
+
+/** [lld] ReadOf[K, o] */
+export function readLoan(link: mut<Link>, value: Id<Type>, from: Id<Type> | null): Id<Type> {
+    design();
+}
+
+/** [lld] Ticket[_](value): Mojo takes an argument that has origins of its own from the input. */
+export function inferredObject(link: mut<Link>, type: Id<Type>): Id<Type> {
+ design();
+}
+

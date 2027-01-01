@@ -1,3 +1,4 @@
+import { declaredAt } from "../expressions/declared.js";
 import { IdList } from "@base/identity/list";
 import { zeros } from "@base/identity/uint32-vector";
 import { type ExpressionKind, Read } from "@core/bodies/expressions";
@@ -26,7 +27,7 @@ import { binary, integer, list, method0, method1 } from "../frame/expression.js"
 import type { ExpressionId } from "../frame/expression.js";
 import { ActiveRow } from "../frame/frame.js";
 import type { Frame } from "../frame/frame.js";
-import { type Held, heldAs, heldChange, heldValue, holding, rebound } from "../frame/held.js";
+import { type Held, heldChange, heldOf, heldValue, holding, rebound } from "../frame/held.js";
 import { handled } from "../frame/signals.js";
 import type { Reading } from "../frame/source.js";
 import { followed, movable, movedOut } from "../slots/moved.js";
@@ -42,7 +43,7 @@ import { intrinsicRebind, intrinsicRebindVar } from "../../tree/intrinsic.js";
 import { maybeValue } from "../values/arm.js";
 import { typedInput } from "../values/union.js";
 import { fieldAt, ownStruct } from "../../layout/class.js";
-import { openField } from "../../layout/definitions.js";
+import { openField } from "../../layout/generic.js";
 import { onlyArm } from "../../layout/union.js";
 import { plainType } from "../../layout/shape.js";
 import {
@@ -316,7 +317,8 @@ export function storeInput(reading: Reading, frame: mut<Frame>, node: Store<Use>
     if (field !== null) {
         return storedLoan(reading, frame, node.value, field, given);
     }
-    const held = heldAs(frame.link, target, node.value.mode);
+    const declared = declaredAt(frame, node.place.expression);
+    const held = heldOf(frame.link, declared, target, node.value.mode);
     return holding(frame.link, given, held);
 }
 
@@ -363,7 +365,8 @@ function storedLoan(
     }
     const built = reading.body.binding(form.receiver).type;
     const type = fieldAt(reading.program, built, position).type;
-    const held = heldAs(frame.link, type, use.mode);
+    const declared = openField(reading.program, frame.link.names.families.source, built, position);
+    const held = heldOf(frame.link, declared, type, use.mode);
     const nested = readsLoans(frame.link, type) || changesLoans(frame.link, type);
     const value = holding(frame.link, given, held);
     if (
@@ -378,7 +381,6 @@ function storedLoan(
         const origin = frame.link.plain(held.same(heldChange) ? originChange : originRead);
         return grant(frame.link, origin, given, held);
     }
-    const declared = openField(reading.program, frame.link.names.families.source, built, position);
     const stored = storedContent(frame.link, declared, type, use.mode);
     return rebound(frame.link, use.mode.owned() ? intrinsicRebindVar : intrinsicRebind, stored, value);
 }

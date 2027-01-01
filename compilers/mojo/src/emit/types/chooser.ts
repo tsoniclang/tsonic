@@ -1,0 +1,110 @@
+import { type Layout } from "../../layout/layout.js";
+import type { Id } from "@base/identity/id";
+import { IdList } from "@base/identity/list";
+import type { InstanceId } from "@core/storage/key";
+import { Error, type mut, type uint32 } from "@platform/core";
+import { rowAt, rowCount } from "@platform/list";
+import { Host } from "@program/targets/control/bodies";
+import { kindString, kindVoid } from "@types/domains/domains";
+import type { TypeId } from "@types/rows/type-rows";
+import { loanForm } from "../../layout/loan.js";
+import { runtimeFailure } from "../../runtime/catalog.js";
+import { Binding } from "../../tree/binding.js";
+import type { Block } from "../../tree/block.js";
+import type { Expression } from "../../tree/expression.js";
+import { operatorEqual } from "../../tree/operator.js";
+import { intrinsicMovable, intrinsicPointer, intrinsicRebind, intrinsicStringSpan } from "../../tree/intrinsic.js";
+import { FunctionItem } from "../../tree/item.js";
+import { Routine } from "../../tree/routine.js";
+import { If, Return, type Statement } from "../../tree/statement.js";
+import { conventionRead, Outcome, Parameter, type Type, TypeParameter } from "../../tree/type.js";
+import { calledRoutine } from "../expressions/calls.js";
+import { binary, type ExpressionId, invoke, load, reference, typeValue } from "../frame/expression.js";
+import { rebound } from "../frame/held.js";
+import type { Link } from "../frame/link.js";
+import { readLoan, valueType } from "./typing.js";
+
+// The loan of the parameter as the body for one type takes it. Mojo checks that both types are the same.
+function opened(link: mut<Link>, actual: TypeId, origin: Id<Type>, value: ExpressionId): ExpressionId {
+    if (link.program.types.kind(actual).same(kindString)) {
+        const span = link.typeOf1(intrinsicStringSpan, origin);
+        return rebound(link, intrinsicRebind, span, value);
+    }
+    const type = valueType(link, actual);
+    if (loanForm(link.program, actual, false).whole) {
+        return rebound(link, intrinsicRebind, type, value);
+    }
+    const pointer = link.typeOf2(intrinsicPointer, type, origin);
+    const loan = rebound(link, intrinsicRebind, pointer, value);
+    return load(link.tree, loan, false);
+}
+
+// def hash[K: Movable, …](key: ReadOf[K, …]) -> UInt32:
+//     comptime if K == String: return hash_string(rebind[StringSpan[…]](key))
+// A body with parameters calls it where each type has a body of its own.
+export function writeChooser(link: mut<Link>, layout: Layout, first: InstanceId): void {
+    const row = link.program.instance(first);
+    const formals = link.names.families.source.formals(first);
+    const written: string | null = rowCount(formals) === 0 ? null : rowAt(formals, 0).name;
+    const word = written === null ? "Element" : link.names.spelling.type(written);
+    const variable = link.tree.bindings.add(new Binding(word));
+    const bound = link.plain(intrinsicMovable);
+    let variables = new IdList<TypeParameter>();
+    variables.append(link.tree.typeParameters.add(new TypeParameter(variable, bound, null)));
+    const all = link.tree.typeParameters.run(variables);
+    const own = link.plain(variable);
+    const body = layout.selected.body(layout.bodies.instance(first), new Host());
+    let inputs = new IdList<Parameter>();
+    let names = new IdList<Expression>();
+    let origins = new IdList<Type>();
+    for (let i: uint32 = 0; i < rowCount(body.signature.parameters); i += 1) {
+        const input = body.binding(rowAt(body.signature.parameters, i));
+        const given: string = input.name ?? "value";
+        const name = link.localName(given);
+        const origin = link.loanOrigin(given);
+        const form = readLoan(link, own, origin);
+        inputs.append(link.tree.parameters.add(new Parameter(conventionRead, name, form)));
+        names.append(reference(link.tree, name));
+        origins.append(origin);
+    }
+    const members = link.names.families.choices(link.program, layout, first);
+    let fails = false;
+    let rest: Block | null = null;
+    for (let i = members.count(); i > 0; i -= 1) {
+        const id = members.at(i - 1);
+        fails = fails || layout.selected.body(layout.bodies.instance(id), new Host()).signature.fails;
+        const actual = link.program.at(link.program.instance(id).application.actuals, 0);
+        let values = new IdList<Expression>();
+        for (let j: uint32 = 0; j < names.count(); j += 1) {
+            values.append(opened(link, actual, origins.at(j), names.at(j)));
+        }
+        const callee = calledRoutine(link, id, null);
+        const call = invoke(link.tree, callee, values);
+        let answer = new IdList<Statement>();
+        answer.append(link.tree.addStatement(new Return(call)));
+        const yes = link.tree.block(answer);
+        if (rest === null) {
+            rest = yes;
+            continue;
+        }
+        const type = valueType(link, actual);
+        const left = typeValue(link.tree, own);
+        const right = typeValue(link.tree, type);
+        let choice = new If(binary(link.tree, operatorEqual, left, right), yes, rest);
+        choice.compileTime = true;
+        let chain = new IdList<Statement>();
+        chain.append(link.tree.addStatement(choice));
+        rest = link.tree.block(chain);
+    }
+    if (rest === null) {
+        throw new Error("A choice by type needs a body");
+    }
+    const result = body.signature.result.type;
+    const output = link.program.types.kind(result).same(kindVoid) ? null : valueType(link, result);
+    const error = fails ? link.runtimeType(runtimeFailure) : null;
+    const parameters = link.tree.parameters.run(inputs);
+    const name = link.chooser(first);
+    let item = new FunctionItem(name, new Routine(parameters, new Outcome(output, error), rest, false, null));
+    item.variables = link.signature(all);
+    link.item(item);
+}

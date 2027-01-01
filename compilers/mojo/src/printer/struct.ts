@@ -41,21 +41,23 @@ export function associatedTypes(text: mut<TypePrinter>, entries: Run<StructField
     }
 }
 
-// A shared struct has a copy where the arguments in its fields have one.
-function copiedWhen(text: mut<TypePrinter>, copied: Run<TypeParameter> | null): void {
-    if (copied === null) {
-        return;
-    }
+// What a shared struct can do where the arguments in its fields can: Copyable where conforms_to(K, Copyable) and …
+function conditional(text: mut<TypePrinter>, trait: string, held: Run<TypeParameter>): void {
     text.out.text(", ");
-    text.intrinsic("Copyable");
-    for (let i: uint32 = 0; i < copied.count; i += 1) {
-        const parameter = text.tree.typeParameters.at(text.tree.typeParameters.item(copied, i));
+    text.intrinsic(trait);
+    conforming(text, trait, held, false);
+}
+
+// where conforms_to(K, Deinitable) and …
+export function conforming(text: mut<TypePrinter>, trait: string, held: Run<TypeParameter>, member: boolean): void {
+    for (let i: uint32 = 0; i < held.count; i += 1) {
+        const parameter = text.tree.typeParameters.at(text.tree.typeParameters.item(held, i));
         text.out.text(i === 0 ? " where " : " and ");
         text.intrinsic("conforms_to");
-        text.out.text("(");
+        text.out.text(member ? "(Self." : "(");
         text.name(parameter.binding);
         text.out.text(", ");
-        text.intrinsic("Copyable");
+        text.intrinsic(trait);
         text.out.text(")");
     }
 }
@@ -83,13 +85,20 @@ export function structHead(text: mut<TypePrinter>, form: StructForm): void {
             text.type(id);
         }
     }
+    const given = end === null ? null : end.given;
+    if (given !== null) {
+        conditional(text, "Deinitable", given);
+    }
     const copies = form.copies.trait;
     if (copies !== null) {
         text.out.text(", ");
         text.intrinsic(copies);
     }
-    copiedWhen(text, form.copied);
-    if (end !== null && !form.copies.bits) {
+    const copied = form.copied;
+    if (copied !== null) {
+        conditional(text, "Copyable", copied);
+    }
+    if (end !== null && given === null && !form.copies.bits) {
         text.out.text(", not ");
         text.intrinsic("Deinitable");
         text.out.text(' else "a defect of the compiler: a value that is not released"');

@@ -1,3 +1,4 @@
+import { routineSubject } from "@program/targets/parameters/subject";
 import { loanForm, loanValue } from "../layout/loan.js";
 import type { OutputOrder } from "./exports.js";
 import type { Families } from "../layout/definitions.js";
@@ -17,6 +18,7 @@ import type { Program } from "@program/rows/program";
 import { IdList } from "@base/identity/list";
 import type { TypeId, TypeRow } from "@types/rows/type-rows";
 import { fieldAt, fieldRun, ownStruct } from "../layout/class.js";
+import { genericClass } from "../layout/generic.js";
 import type { Layout } from "../layout/layout.js";
 import { plainType } from "../layout/shape.js";
 import type { OutputStructs } from "./structs.js";
@@ -188,6 +190,8 @@ export class Methods {
     private transfers: List<string | null>;
     // The type that represents the shared definition of each type.
     private owners: IdList<TypeRow>;
+    // The instance whose body stands for each one.
+    private firsts: IdList<InstanceKey>;
     private offsets: Uint32Vector;
     private requirements: List<string>;
 
@@ -203,6 +207,7 @@ export class Methods {
         this.names = createList<string | null>();
         this.transfers = createList<string | null>();
         this.owners = new IdList<TypeRow>();
+        this.firsts = new IdList<InstanceKey>();
         this.offsets = zeros(program.types.count());
         this.requirements = createList<string>();
         const layout: borrow<Layout> = candidates.layout;
@@ -210,9 +215,17 @@ export class Methods {
         let stems = new Stems();
         for (let i: uint32 = 0; i < program.instances(); i += 1) {
             const id = new Id<InstanceKey>(i);
-            const type = candidates.owner(id);
-            const independent = program.instance(id).application.actuals.count !== 0 && families.routine(id);
-            if (type === null || independent || !families.member(id, type)) {
+            const owner = candidates.owner(id);
+            const type = owner === null ? null : families.groups.layout(owner);
+            const independent = !routineSubject(program, layout.selected, id).plain(program) && families.routine(id);
+            this.firsts.append(families.groups.routine(id));
+            if (
+                owner === null ||
+                type === null ||
+                independent ||
+                !families.groups.routine(id).same(id) ||
+                (genericClass(program, owner) && !families.member(id))
+            ) {
                 appendRow<string | null>(this.names, null);
                 continue;
             }
@@ -317,7 +330,7 @@ export class Methods {
         return rowAt(this.transfers, this.owners.at(type.position).position);
     }
     name(id: InstanceId): string | null {
-        return rowAt(this.names, id.position);
+        return rowAt(this.names, this.firsts.at(id.position).position);
     }
     first(type: TypeId): uint32 {
         return this.heads.at(type.position);

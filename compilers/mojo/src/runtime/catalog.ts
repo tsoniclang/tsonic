@@ -1,5 +1,6 @@
 import type { ImplicitlyCopyable } from "@platform/core";
 import {
+    endFile,
     faultFile,
     slotsFile,
     armFile,
@@ -120,11 +121,18 @@ export const runtimeForget = new RuntimeName(placeFile, "forget", false);
 export const runtimeValueas = new RuntimeName(placeFile, "valueas", false);
 export const runtimeWhich = new RuntimeName(placeFile, "Which", false);
 export const runtimeSpace = new RuntimeName(placeFile, "Space", false);
-export const runtimePlanned = new RuntimeName(placeFile, "Planned", false);
-export const runtimeFailing = new RuntimeName(placeFile, "Failing", false);
-export const runtimeReleasemaybe = new RuntimeName(placeFile, "releasemaybe", false);
-export const runtimeReleaselist = new RuntimeName(placeFile, "releaselist", false);
-export const runtimeReleasearray = new RuntimeName(placeFile, "releasearray", false);
+export const runtimePlanned = new RuntimeName(endFile, "Planned", false);
+export const runtimeRaised = new RuntimeName(endFile, "Raised", false);
+export const runtimeRaisedas = new RuntimeName(endFile, "raised", false);
+export const runtimeEnd = new RuntimeName(endFile, "end", false);
+export const runtimeEndmaybe = new RuntimeName(endFile, "endmaybe", false);
+export const runtimeEndlist = new RuntimeName(endFile, "endlist", false);
+export const runtimeEndarray = new RuntimeName(endFile, "endarray", false);
+
+export const runtimeReadof = new RuntimeName(endFile, "ReadOf", false);
+export const runtimeLendany = new RuntimeName(endFile, "lendany", false);
+export const runtimeCopyany = new RuntimeName(endFile, "copyany", false);
+export const runtimeSameany = new RuntimeName(endFile, "sameany", false);
 
 export const runtimePoplast = new RuntimeName(listFile, "poplast", false);
 export const runtimeRemoveat = new RuntimeName(listFile, "removeat", true);

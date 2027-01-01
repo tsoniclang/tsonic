@@ -49,7 +49,7 @@ import {
 import type { Tree } from "../tree/tree.js";
 import { floatText, integerText } from "./numbers.js";
 import { leftStrength, rightStrength, strength } from "./strength.js";
-import { originParameters, structHead } from "./struct.js";
+import { conforming, originParameters, structHead } from "./struct.js";
 import { TypePrinter } from "./types.js";
 import { identifier, quote, conventionWord } from "./words.js";
 
@@ -87,6 +87,10 @@ export class Code {
                 this.name(binding);
                 this.text.out.text(": ");
                 this.text.type(constraint);
+                if (parameter.usual !== null) {
+                    this.text.out.text(" = ");
+                    this.text.type(parameter.usual);
+                }
             }
         }
         if (form !== null && parameters) {
@@ -349,6 +353,10 @@ export class Code {
             this.text.out.text(" -> ");
             this.text.type(value);
         }
+        const conditions = method === null ? null : method.conditions;
+        if (conditions !== null) {
+            conforming(this.text, "Deinitable", conditions, true);
+        }
         this.text.out.text(":");
         if (trailing !== null) {
             if (is<Id<Method>>(trailing)) {
@@ -412,7 +420,10 @@ export class Code {
             this.labels(method.routine);
             this.text.out.text("def ");
             identifier(this.text.out, method.name);
+            const mark = this.text.names.enter();
+            this.variables(method.variables, null);
             this.routine(method.routine, method, null, id);
+            this.text.names.leave(mark);
         }
         this.text.out.depth -= 1;
     }

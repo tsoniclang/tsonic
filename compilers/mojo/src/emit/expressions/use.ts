@@ -23,7 +23,6 @@ import {
     savedOperand,
     observe,
     called,
-    lentConstant,
 } from "./places.js";
 import type { ExpressionId } from "../frame/expression.js";
 import type { Frame } from "../frame/frame.js";
@@ -90,26 +89,18 @@ export function received(
     }
     if (saved !== null) {
         const storage = reading.body.binding(saved);
-        const fixed = lentConstant(reading, frame, use, saved);
-        const borrowConstant = fixed && demand !== wholeOperand;
-        const widens = storage.mode.owned() && !borrowConstant;
+        const widens = storage.mode.owned();
         // A wider constructor takes the payload, even when the call only borrows its backing.
         let payload = observed;
         if (widens && selects(use)) {
             const view = reading.program.types.kind(node.type).same(kindUnion) && readCarrier(reading, frame, use);
             payload =
-                fixed || view || borrowedUnionCall(reading, use)
+                view || borrowedUnionCall(reading, use)
                     ? copiedRead(reading, frame, node.type, observed, view)
                     : onward(frame.link, node.type, observed);
         }
-        if (borrowConstant) {
-            result = typedInput(frame, node.type, storage.type, false, observed);
-            frame.bind(saved, result);
-            frame.useView(saved, true);
-        } else {
-            const received = widens ? typedInput(frame, node.type, storage.type, true, payload) : observed;
-            result = savedOperand(reading, frame, use, saved, received);
-        }
+        const received = widens ? typedInput(frame, node.type, storage.type, true, payload) : observed;
+        result = savedOperand(reading, frame, use, saved, received);
         if (is<Call<Use, Invocation>>(kind) && !samePoint(kind.invoke, use.observe)) {
             complete(reading, frame, kind.invoke);
         }

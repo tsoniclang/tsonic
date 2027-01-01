@@ -1,3 +1,4 @@
+import type { InstanceKey } from "@core/storage/key";
 import { Run } from "../../tree/run.js";
 import type { Suggestion } from "@program/targets/selection/suggestions";
 import { initialSuffix, valueName } from "../../selection/spelling.js";
@@ -20,7 +21,7 @@ import { passed } from "./ends.js";
 import { eventAt } from "./events.js";
 import { integer, binary, truth, member, reference, invoke0, temporaryName, shown } from "./expression.js";
 import type { ExpressionId } from "./expression.js";
-import { heldAs, exposed, concreteField, converted } from "./held.js";
+import { concreteField, converted, exposed, heldOf } from "./held.js";
 import type { Link } from "./link.js";
 import { exactOrigins, valueType } from "../types/typing.js";
 import type { PackedValue } from "../values/packed.js";
@@ -286,9 +287,20 @@ export class Frame {
         if (known !== 0) {
             return new Id<Binding>(known - 1);
         }
+        const declared = row.declared;
+        const key = this.body.id;
+        const passes =
+            this.link.variables !== null &&
+            declared !== null &&
+            row.mode.owned() &&
+            is<Id<InstanceKey>>(key) &&
+            this.link.names.families.passes(this.link.program, this.link.layout, key, declared);
         const choices = row.names;
         const name = row.name === null ? this.proposed(choices) : this.link.localName(row.name);
         this.names.replace(id.position, name.position + 1);
+        if (passes) {
+            this.link.tree.markPassing(name);
+        }
         return name;
     }
     bind(this: mut<Frame>, id: BindingRef, value: ExpressionId): void {
@@ -343,6 +355,7 @@ export class Frame {
             return row.place;
         }
         const name = this.link.tree.bindings.add(temporary("value", 1));
+        this.keepLoan(name, value);
         this.statement(new Inferred(name, value, loan));
         return reference(this.link.tree, name);
     }
@@ -480,6 +493,13 @@ export class Frame {
         return this.statements.count();
     }
     // An answer is read before the statements that were written since `start`. They can end what it reads.
+    // A name of a loan of a parameter is such a loan as well.
+    private keepLoan(this: mut<Frame>, name: Id<Binding>, value: ExpressionId): void {
+        const parameter = this.link.tree.loanOf(value);
+        if (parameter !== null) {
+            this.link.tree.markLoan(name, parameter);
+        }
+    }
     answered(this: mut<Frame>, start: uint32, value: ExpressionId): ExpressionId {
         const count = this.statements.count();
         const row = this.link.tree.expressions.at(value);
@@ -487,6 +507,7 @@ export class Frame {
             return value;
         }
         const name = this.link.tree.bindings.add(temporary("result", 1));
+        this.keepLoan(name, value);
         let items = new IdList<Statement>();
         items.append(this.link.tree.addStatement(new Inferred(name, value, false)));
         for (let i = start; i < count; i += 1) {
@@ -509,7 +530,7 @@ export class Frame {
         if (this.aliases.at(id.position) !== 0 || this.references.at(id.position) !== 0) {
             return value;
         }
-        const held = heldAs(this.link, row.type, row.mode);
+        const held = heldOf(this.link, row.declared, row.type, row.mode);
         return exposed(this.link, value, held);
     }
     destination(this: mut<Frame>, point: Point, context: uint32): uint32 {

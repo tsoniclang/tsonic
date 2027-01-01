@@ -94,10 +94,13 @@ export class Outcome implements ImplicitlyCopyable {
 export class TypeParameter implements ImplicitlyCopyable {
     readonly binding: Id<Binding>;
     readonly constraint: Id<Type>;
+    // The argument where a use names none, or null.
+    readonly usual: Id<Type> | null;
 
-    constructor(binding: Id<Binding>, constraint: Id<Type>) {
+    constructor(binding: Id<Binding>, constraint: Id<Type>, usual: Id<Type> | null) {
         this.binding = binding;
         this.constraint = constraint;
+        this.usual = usual;
     }
 }
 
@@ -114,6 +117,17 @@ export class Parameter implements ImplicitlyCopyable {
         this.convention = convention;
         this.binding = binding;
         this.type = type;
+    }
+}
+
+// The type of a field: type_of(row.key)
+export class FieldType implements ImplicitlyCopyable {
+    readonly owner: Id<Binding>;
+    readonly field: string;
+
+    constructor(owner: Id<Binding>, field: string) {
+        this.owner = owner;
+        this.field = field;
     }
 }
 
@@ -231,6 +245,7 @@ export type TypeName =
     | OriginOf
     | OriginOfPlaces
     | InteriorOrigin
+    | FieldType
     | TraitPair
     | Associated
     | MethodType

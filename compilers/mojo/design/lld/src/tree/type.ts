@@ -87,8 +87,10 @@ export class Outcome implements ImplicitlyCopyable {
 export class TypeParameter implements ImplicitlyCopyable {
     readonly binding: Id<Binding>;
     readonly constraint: Id<Type>;
+    /** [lld] The argument where a use names none, such as `Never` in `release[E: Raised = Never]`. */
+    readonly usual: Id<Type> | null;
 
-    constructor(binding: Id<Binding>, constraint: Id<Type>) {
+    constructor(binding: Id<Binding>, constraint: Id<Type>, usual: Id<Type> | null) {
         design();
     }
 }
@@ -200,6 +202,7 @@ export type TypeName =
     | OriginOf
     | OriginOfPlaces
     | InteriorOrigin
+    | FieldType
     | TraitPair
     | Associated
     | MethodType
@@ -241,3 +244,13 @@ export const conventionMake = new Convention("out ");
 export const conventionNamed = new Convention("*, ");
 export const conventionEnd = new Convention("deinit ");
 export const conventionPlace = new Convention("ref ");
+
+export class FieldType implements ImplicitlyCopyable {
+    readonly owner: Id<Binding>;
+    readonly field: string;
+
+    constructor(owner: Id<Binding>, field: string) {
+        this.owner = owner;
+        this.field = field;
+    }
+}

@@ -1,3 +1,5 @@
+import { PairIndex } from "@base/identity/pair-index";
+import { writeChooser } from "./types/chooser.js";
 import { attach } from "./frame/comments.js";
 import { Host } from "@program/targets/control/bodies";
 import type { Facts } from "@program/targets/selection/facts";
@@ -48,7 +50,8 @@ function writeFunction(link: mut<Link>, program: Program, layout: Layout, id: In
     const name = link.instance(id);
     attach(link.tree.declarations, program.comments(siteOf(program, program.instance(id).origin)), name, name);
     let item = new FunctionItem(name, routine);
-    item.variables = link.variables;
+    const variables = link.variables;
+    item.variables = link.signature(variables);
     link.item(item);
     if (generic) {
         link.parameters(null, null);
@@ -190,8 +193,13 @@ export function emitModule(
     for (let position: uint32 = 0; position < module.constants.count(); position += 1) {
         writeConstant(link, program, module.constants.at(position));
     }
+    let choosers = new PairIndex();
     for (let position: uint32 = 0; position < module.functions.count(); position += 1) {
         const id = module.functions.at(position);
+        const first = names.families.template(id);
+        if (names.families.asked(id) && choosers.insert(first.position, 0, 1) === null) {
+            writeChooser(link, layout, first);
+        }
         if (
             names.families.groups.routine(id).same(id) &&
             names.constructors.type(id) === null &&

@@ -435,6 +435,7 @@ function visitChildren(body: SelectedBody, walk: mut<Order>, node: StatementKind
 }
 
 function written(body: SelectedBody, walk: mut<Order>, target: Use): void {
+    // The place of a store is not read.
     const place: borrow<Location | null> = body.place(target);
     if (place !== null && is<BindingRef>(place.root)) {
         walk.change(place.root);
@@ -546,7 +547,9 @@ function operands(
         use(body, walk, node.value);
     } else if (is<Scalar<Use>>(node)) {
         use(body, walk, node.left);
-        optional(body, walk, node.right);
+        if (node.right !== null) {
+            use(body, walk, node.right);
+        }
     } else if (is<Compare<Use>>(node)) {
         use(body, walk, node.left);
         use(body, walk, node.right);
@@ -589,9 +592,13 @@ function operands(
             }
         }
     } else if (is<Interpolate<Use>>(node)) {
-        all(body, walk, node.parts);
+        for (let i: uint32 = 0; i < rowCount(node.parts); i += 1) {
+            use(body, walk, rowAt(node.parts, i));
+        }
     } else if (is<FunctionValue<Use>>(node)) {
-        all(body, walk, node.captures);
+        for (let i: uint32 = 0; i < rowCount(node.captures); i += 1) {
+            use(body, walk, rowAt(node.captures, i));
+        }
     } else if (is<Call<Use, Invocation>>(node)) {
         optional(body, walk, node.callee);
         optional(body, walk, node.receiver);

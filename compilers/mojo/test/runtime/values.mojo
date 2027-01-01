@@ -3,6 +3,7 @@ from std.sys import argv, exit
 from tsonic_runtime.text import characterat, characterwidth
 from tsonic_runtime.arm import armof, partsof, putarm, takearm, unionarm
 from tsonic_runtime.block import Box, Releases, addressof, freeblock, makeblock, placeat
+from tsonic_runtime.end import Planned, Raised, endarray, endlist, endmaybe, raised
 from tsonic_runtime.fault import Failure
 from tsonic_runtime.list import appendone, appendlist, beginsuffix, checkedcount, insertone, detachafter, drainlist, poplast, removeat, resizelist, spentlist, tailof, takeelement
 from tsonic_runtime.place import *
@@ -27,19 +28,19 @@ struct Report:
         self.order = String("")
         self.text(found, expected)
 
-struct Owner(Failing, not Deinitable):
+struct Owner(Planned, not Deinitable):
     var id: Int32
     var report: Pointer[Report, MutUntrackedOrigin]
     def __init__(out self, id: Int32, mut report: Report): self.id = id; self.report = Pointer(to=report).unsafe_origin_cast[MutUntrackedOrigin]()
-    def release(deinit self) raises Failure:
+    def release[E: Raised = Never](deinit self) raises E:
         self.report[].order += String(self.id) + " "
-        if self.id == 3: raise Failure("three", "place")
+        if self.id == 3: raise raised[E](Failure("three", "place"))
 
 struct Quiet(Planned, not Deinitable):
     var id: Int32
     var report: Pointer[Report, MutUntrackedOrigin]
     def __init__(out self, id: Int32, mut report: Report): self.id = id; self.report = Pointer(to=report).unsafe_origin_cast[MutUntrackedOrigin]()
-    def release(deinit self): self.report[].order += String(self.id) + " "
+    def release[E: Raised = Never](deinit self) raises E: self.report[].order += String(self.id) + " "
 
 # A wildcard union loan in places can also refer to local strings.
 # Check the projected origin and its last use without that unrelated loan.
@@ -111,19 +112,19 @@ def lists(mut r: Report) raises Failure:
     r.same(secondpart(Span(numbers), 2)[0], numbers[2])
     var owners = List[Quiet]()
     for i in range(7, 10): owners.append(Quiet(Int32(i), r))
-    releasemaybe(takeelement(viewlist(owners), 0))
-    releaselist(tailof(viewlist(owners), 1))
+    endmaybe(takeelement(viewlist(owners), 0))
+    endlist(tailof(viewlist(owners), 1))
     spentlist(owners^)
     r.ordered("7 9 8 ")
     var more = List[Quiet]()
     for i in range(1, 6): more.append(Quiet(Int32(i), r))
-    releaselist(detachafter(more, 3))
+    endlist(detachafter(more, 3))
     r.ordered("5 4 ")
-    releaselist(drainlist(more))
+    endlist(drainlist(more))
     r.ordered("3 2 1 ")
-    releaselist(more^)
+    endlist(more^)
     var pair: Array[Quiet, 2] = [Quiet(1, r), Quiet(2, r)]
-    releasearray(pair^)
+    endarray(pair^)
     r.ordered("2 1 ")
 
 # The source cases close tasks through the loop. A native owner can fail without a loop too.
@@ -131,20 +132,20 @@ def failedreleases(mut r: Report) raises Failure:
     var items = List[Owner]()
     for i in range(1, 5): items.append(Owner(Int32(i), r))
     try:
-        releaselist(detachafter(items, 1))
+        endlist[Failure](detachafter(items, 1))
         r.same(True, False)
     except failure: r.text(failure.text, "three")
     r.same(len(items), 1)
     r.ordered("4 3 2 ")
     items.append(Owner(3, r))
     try:
-        releaselist(items^)
+        endlist[Failure](items^)
         r.same(True, False)
     except failure: r.text(failure.text, "three")
     r.ordered("3 1 ")
     var fixed: Array[Owner, 3] = [Owner(2, r), Owner(3, r), Owner(4, r)]
     try:
-        releasearray(fixed^)
+        endarray[Failure](fixed^)
         r.same(True, False)
     except failure: r.text(failure.text, "three")
     r.ordered("4 3 2 ")
@@ -164,7 +165,7 @@ def clearitems(mut r: Report) raises Failure:
     try:
         items.append(Owner(3, r))
         try:
-            releaselist(drainlist(items))
+            endlist[Failure](drainlist(items))
             r.same(True, False)
         except failure:
             r.text(failure.text, "three")
@@ -173,11 +174,11 @@ def clearitems(mut r: Report) raises Failure:
         for i in range(32):
             items.append(Owner(1, r))
         r.same(items.capacity(), capacity)
-        releaselist(drainlist(items))
+        endlist[Failure](drainlist(items))
         r.same(items.capacity(), capacity)
         r.order = String("")
     finally:
-        releaselist(items^)
+        endlist[Failure](items^)
 
 
 def blocks(mut r: Report):

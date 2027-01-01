@@ -77,11 +77,12 @@ export const copyBits = new CopyForm("TrivialRegisterPassable", true);
 
 export class StructEnd implements ImplicitlyCopyable {
     readonly trait: Id<Binding> | null;
-    readonly error: Id<Type> | null;
     /** [lld] The trait of a union that knows an end without its planned arms, or null. */
     readonly leaves: Id<Binding> | null;
+    /** [lld] The parameters whose arguments decide whether Mojo can release the values by itself. Null if it never can. */
+    readonly given: Run<TypeParameter> | null;
 
-    constructor(trait: Id<Binding> | null, error: Id<Type> | null, leaves: Id<Binding> | null) {
+    constructor(trait: Id<Binding> | null, leaves: Id<Binding> | null, given: Run<TypeParameter> | null) {
         design();
     }
 }
@@ -119,6 +120,11 @@ export class StructForm implements ImplicitlyCopyable {
 }
 
 export class Method implements ImplicitlyCopyable {
+    /** [lld] Type parameters of its own, beside those of the struct. */
+    variables: Run<TypeParameter> | null;
+    /** [lld] The parameters of the struct that Mojo must be able to end: where conforms_to(Self.V, Deinitable). */
+    conditions: Run<TypeParameter> | null;
+
     readonly name: string;
     readonly self: Convention;
     readonly type: Id<Type> | null;

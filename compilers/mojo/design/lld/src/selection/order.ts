@@ -6,6 +6,7 @@
  * Count a move from a field through its selected arm as a move from the field. Selection consumes the union container on that path.
  */
 
+import type { zeros } from "@base/identity/uint32-vector";
 import { design } from "../../design.js";
 import type { mut, uint32 } from "@platform/core";
 import type { Uint32Vector } from "@base/identity/uint32-vector";
@@ -25,6 +26,14 @@ export class Order {
     refilled: Uint32Vector;
     /** [lld] The owner of every field that leaves. */
     moves: Uint32Vector;
+    /** [lld] The places whose value goes to a new owner, each with 1 for a move, 2 for a copy of a whole variable and 3 for any other copy. */
+    given: Uint32Vector;
+    /** [lld] The operands whose text depends on the native type: of a conversion, of arithmetic, in a text or a capture. */
+    formed: Uint32Vector;
+
+    /** [lld] The operands of an equality: a text and a number have one under every parameter. */
+    compared: Uint32Vector;
+
     /** [lld] First field of each move, at the same position as its root in moves. */
     movedFields: Uint32Vector;
     paths: List<ExpressionRef>;

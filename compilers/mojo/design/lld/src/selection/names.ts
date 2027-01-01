@@ -55,6 +55,10 @@ export class OutputNames {
     instance(id: InstanceId): string {
         design();
     }
+    chooser(first: InstanceId): string {
+        design();
+    }
+
     host(index: uint32): string {
         design();
     }

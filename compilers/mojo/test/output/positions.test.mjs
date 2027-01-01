@@ -34,7 +34,7 @@ export function main(): void {
 `;
         const output = await emitInstalled("arc-callback", { "main.ts": source });
         const code = generated(output) + generated(output, "tsonic_types");
-        assert.match(code, /var job: Arc\w*$/m);
+        assert.match(code, /var job: Arc\[Job\]$/m);
         assert.doesNotMatch(code, /struct (?:Arc|Job|Queue)\w*\[[^\n]*origin_r/);
         const result = limited(await buildInstalled(output, ["-O3"]), []);
         assert.equal(result.code, 0, result.errors);
@@ -261,7 +261,7 @@ export function main(): void {
     assert.equal(runOutput(files, "indirect-strings"), "");
 });
 
-test("UTF-8 positions accept the end and enforce byte boundaries and text ownership", async () => {
+test("UTF-8 positions accept the end, enforce byte boundaries and are offsets in every text", async () => {
     const source = `
 import { at8, offset8, offset16, slice, start, end as finish } from "common:text";
 function check(s: string, equal: string, different: string): void {
@@ -274,9 +274,7 @@ function check(s: string, equal: string, different: string): void {
     if (first === null || first.compare(start(s)) !== 0 || at8(s, 1) === null) throw new Error("start");
     if (at8(s, 2) !== null || at8(s, 3) !== null || at8(s, 4) !== null) throw new Error("continuation");
     if (at8(s, 7) !== null || at8(s, 4294967295) !== null) throw new Error("outside");
-    try { const value = offset8(different, end); }
-    catch (e) { return; }
-    throw new Error("foreign");
+    if (offset8(different, end) !== 6 || slice(different, b) !== "c") throw new Error("offset");
 }
 export function main(): void { check("a😀b", "a😀" + "b", "a😀c"); }
 `;
@@ -350,4 +348,30 @@ test("an index variable that nothing changes stands at the check, the read and t
     assert.match(code, /checkindex\(at, count, [^)]*\)\n        var chain: UInt32 = self\.heads\[at\]/);
     assert.match(code, /checkindex\(at, length, [^)]*\)\n        self\.heads\[at\] = slot/);
     assert.equal(runOutput(files, "stable-index"), "");
+});
+
+test("a change through an element leaves its index variable in place, and an assigned index keeps its value", () => {
+    const source = `
+        export function named(xs: mut<int32[]>, i: uint32): int32 {
+            let p: mut<int32> = xs[i];
+            p += 4;
+            return p;
+        }
+        export function moved(xs: mut<int32[]>, start: uint32): int32 {
+            let i = start;
+            let p: mut<int32> = xs[i];
+            i = 0;
+            p += 4;
+            return p + int32(i);
+        }
+        export function main(): void {
+            let xs: int32[] = [1, 2];
+            if (named(xs, 1) !== 6 || moved(xs, 1) !== 10 || xs[0] !== 1) throw new Error("index");
+        }
+    `;
+    const { files } = projectsOf({ source }).projects[0];
+    const code = files.find(file => file.path.endsWith("entry.mojo")).text;
+    assert.match(code, /checkindex\(i, [^)]*\)\n    ref p = xs\[i\]/);
+    assert.match(code, /checkindex\(x_index, [^)]*\)\n    ref p = xs\[x_index\]/);
+    assert.equal(runOutput(files, "changed-element"), "");
 });

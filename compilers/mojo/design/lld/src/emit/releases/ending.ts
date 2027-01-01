@@ -4,6 +4,9 @@
  * Excludes: Discovering exit paths or constructing cleanup order.
  */
 
+import type { Method } from "../../tree/item.js";
+import type { Routine } from "../../tree/routine.js";
+import type { TypeParameter } from "../../tree/type.js";
 import { design } from "../../../design.js";
 import type { Id } from "@base/identity/id";
 import { IdList } from "@base/identity/list";
@@ -54,6 +57,10 @@ export class Endings {
     add(this: mut<Endings>, link: mut<Link>, statement: Statement, throws: boolean): void {
         design();
     }
+    /** [lld] A step that raises `Failure`, also where the function raises the type that its caller names. */
+    native(this: mut<Endings>, link: mut<Link>, statement: Statement, throws: boolean): void {
+        design();
+    }
 
     include(this: mut<Endings>, statement: Id<Statement>, throws: boolean): void {
         design();
@@ -94,6 +101,7 @@ export function endField(
     link: mut<Link>,
     endings: mut<Endings>,
     name: string,
+    source: TypeId | null,
     type: TypeId,
     loop: ExpressionId | null,
 ): void {
@@ -117,3 +125,37 @@ export function structForm(link: mut<Link>, type: TypeId, copies: CopyForm): Str
 export const closeFrames = "closeframes";
 
 export const closeInline = "closeinline";
+
+/** [lld] def release[E: Raised = Never](deinit self) raises E The body comes between the two calls: its ends name `E`. */
+export function openEnd(link: mut<Link>): TypeParameter {
+    design();
+}
+
+export function closeEnd(link: mut<Link>, error: TypeParameter, routine: Routine): Method {
+    design();
+}
+
+/** [lld] try: step except failure: raise raised[E](failure^) */
+export function passed(link: mut<Link>, statements: IdList<Statement>): Statement {
+    design();
+}
+
+/** [lld] Whether the value has an end that only its type argument knows: end[E](value^) */
+export function opens(link: Link, source: TypeId | null): boolean {
+    design();
+}
+
+export function openRelease(link: mut<Link>, type: TypeId, value: ExpressionId): ExpressionId {
+    design();
+}
+
+/** [lld] The same for a value with the type of its declaration. */
+export function declaredEnding(
+    link: mut<Link>,
+    source: TypeId | null,
+    type: TypeId,
+    value: ExpressionId,
+    loop: ExpressionId | null,
+): Statement {
+    design();
+}

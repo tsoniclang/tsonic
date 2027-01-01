@@ -1,5 +1,12 @@
+import { parameterWord } from "../types/parameters.js";
+import { type Id } from "@base/identity/id";
+import { openField } from "../../layout/generic.js";
+import { opens } from "../releases/ending.js";
+import type { Field } from "@core/storage/layout";
+import { Associated, FieldType, type Type } from "../../tree/type.js";
+import { Reference, Take } from "../../tree/expression.js";
 import { IdList } from "@base/identity/list";
-import { move, type mut, type uint32 } from "@platform/core";
+import { Error, is, move, type mut, type uint32 } from "@platform/core";
 import type { TypeId } from "@types/rows/type-rows";
 import { fieldAt, fieldRun } from "../../layout/class.js";
 import { plainType } from "../../layout/shape.js";
@@ -27,6 +34,39 @@ function consuming(frame: Frame, type: TypeId): string | null {
     return frame.link.inDevice() ? null : frame.link.names.methods.transfer(type);
 }
 
+// In a body with parameters a field of a parameter type only moves, though its type here can be a number.
+function partPasses(frame: Frame, type: TypeId, position: uint32): boolean {
+    const declared = openField(frame.link.program, frame.link.names.families.source, type, position);
+    return opens(frame.link, declared) && fieldAt(frame.link.program, type, position).content.owned();
+}
+
+// The name of the object that gives up its fields.
+function ownerName(frame: Frame, owner: ExpressionId): Id<Binding> {
+    const row = frame.link.tree.expressions.at(owner);
+    const place = is<Take>(row) ? frame.link.tree.expressions.at(row.place) : row;
+    if (!is<Reference>(place)) {
+        throw new Error("An object that gives up its fields has a name");
+    }
+    return place.binding;
+}
+
+// row.K for a field of a parameter type, because a condition of the method changes type_of(row.key). Otherwise type_of(row.key).
+function partType(
+    frame: mut<Frame>,
+    type: TypeId,
+    field: Field,
+    declared: TypeId | null,
+    owner: Id<Binding>,
+): Id<Type> {
+    const word = declared === null ? null : parameterWord(frame.link, type, declared);
+    if (word === null) {
+        const name = frame.link.names.structs.field(type, field.name);
+        return frame.link.plain(new FieldType(owner, name));
+    }
+    const value = frame.link.plain(owner);
+    return frame.link.plain(new Associated(value, word));
+}
+
 // Both checked unpacks and permanent field splits use this one consuming call.
 export function bindParts(
     frame: mut<Frame>,
@@ -41,9 +81,16 @@ export function bindParts(
     let results = new IdList<Binding>();
     for (let i: uint32 = 0; i < bindings.count(); i += 1) {
         const field = fieldAt(frame.link.program, type, i);
-        if (separate && separatePart(frame.link, field)) {
+        if (partPasses(frame, type, i)) {
+            frame.link.tree.markPassing(bindings.at(i));
+        }
+        if (separate && separatePart(frame.link, type, i)) {
             const binding = frame.link.localName(field.name);
-            const form = contentType(frame.link, field.type, field.content);
+            const declared = openField(frame.link.program, frame.link.names.families.source, type, i);
+            const given = ownerName(frame, owner);
+            const form = opens(frame.link, declared)
+                ? partType(frame, type, field, declared, given)
+                : contentType(frame.link, field.type, field.content);
             const optional = frame.link.typeOf1(intrinsicOptional, form);
             const make = typeValue(frame.link.tree, optional);
             const empty = invoke0(frame.link.tree, make);

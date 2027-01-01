@@ -1,3 +1,4 @@
+import { parameterType } from "../types/parameters.js";
 import type { Binding } from "../../tree/binding.js";
 import { Inferred, Variable } from "../../tree/statement.js";
 import { Id } from "@base/identity/id";
@@ -8,10 +9,10 @@ import { runtimeCall } from "../adapters/apply.js";
 import { typeValue, load, invoke1, member } from "./expression.js";
 import type { ExpressionId } from "./expression.js";
 import type { Link } from "./link.js";
-import { spanArm, wildcard } from "../types/typing.js";
+import { declaredType, spanArm, wildcard } from "../types/typing.js";
 import { loanForm } from "../../layout/loan.js";
 import { concat, decimal } from "../../platform/format.js";
-import { runtimeLend, runtimeLendmut } from "../../runtime/catalog.js";
+import { runtimeLend, runtimeLendany, runtimeLendmut } from "../../runtime/catalog.js";
 import { Invoke, Reference } from "../../tree/expression.js";
 import type { Expression } from "../../tree/expression.js";
 import {
@@ -27,9 +28,12 @@ import type { Type } from "../../tree/type.js";
 
 class Held implements ImplicitlyCopyable {
     readonly label: string;
+    // The parameter K of a loan ReadOf[K, o].
+    readonly parameter: Id<Type> | null;
 
-    constructor(label: string) {
+    constructor(label: string, parameter: Id<Type> | null) {
         this.label = label;
+        this.parameter = parameter;
     }
     same(other: Held): boolean {
         return this.label === other.label;
@@ -39,14 +43,14 @@ class Held implements ImplicitlyCopyable {
 export type { Held };
 
 // The value itself, or a loan that says everything.
-export const heldValue = new Held("value");
+export const heldValue = new Held("value", null);
 
 // A pointer for reading, or for change.
-export const heldRead = new Held("read");
+export const heldRead = new Held("read", null);
 
-export const heldSpan = new Held("span");
+export const heldSpan = new Held("span", null);
 
-export const heldChange = new Held("change");
+export const heldChange = new Held("change", null);
 
 // How a slot or a field holds something of this type.
 export function heldAs(link: Link, type: TypeId, content: PassingMode): Held {
@@ -63,6 +67,19 @@ export function heldAs(link: Link, type: TypeId, content: PassingMode): Held {
     return content.mutable() ? heldChange : heldRead;
 }
 
+// The same for a slot whose declared type can be a parameter.
+export function heldOf(link: mut<Link>, source: TypeId | null, type: TypeId, content: PassingMode): Held {
+    return source !== null && content.read() && parameterType(link, source)
+        ? new Held("any", declaredType(link, source, type))
+        : heldAs(link, type, content);
+}
+
+// How a value is held that is written already. A loan of a parameter says so itself.
+export function heldNow(link: Link, value: ExpressionId, type: TypeId, content: PassingMode): Held {
+    const parameter = content.read() ? link.tree.loanOf(value) : null;
+    return parameter !== null ? new Held("any", parameter) : heldAs(link, type, content);
+}
+
 export function holding(link: mut<Link>, value: ExpressionId, held: Held): ExpressionId {
     if (held.same(heldValue)) {
         return value;
@@ -74,6 +91,14 @@ export function holding(link: mut<Link>, value: ExpressionId, held: Held): Expre
         const name = link.tree.addExpression(intrinsicStringSpan);
         const span = invoke1(link.tree, name, value);
         return link.tree.asSpan(span);
+    }
+    const parameter = held.parameter;
+    if (parameter !== null) {
+        if (link.tree.loanOf(value) !== null) {
+            return value;
+        }
+        const loan = runtimeCall(link, runtimeLendany, value);
+        return link.tree.asLoan(loan, parameter);
     }
     const change = held.same(heldChange);
     const row = link.tree.form(value).place.projection;
@@ -106,6 +131,9 @@ export function exposed(link: mut<Link>, value: ExpressionId, held: Held): Expre
     }
     if (held.same(heldSpan)) {
         return link.tree.asSpan(value);
+    }
+    if (held.parameter !== null) {
+        return link.tree.asLoan(value, held.parameter);
     }
     return load(link.tree, value, held.same(heldChange));
 }

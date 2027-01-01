@@ -1,3 +1,5 @@
+import { routineSubject } from "@program/targets/parameters/subject";
+import { variableLoan } from "./parameters.js";
 import { Id } from "@base/identity/id";
 import type { BindingRef } from "@core/bodies/structure";
 import { InstanceKey } from "@core/storage/key";
@@ -24,7 +26,6 @@ import {
     openChange,
     readsLoans,
     spanArm,
-    variableLoan,
 } from "./typing.js";
 
 // The inputs of a routine: the loans and the origins that they bring along.
@@ -135,9 +136,29 @@ function returnsInput(link: Link, body: SelectedBody, id: BindingRef): boolean {
     return false;
 }
 
+// Whether the input shows a value of a parameter of this function: key: ReadOf[K, o]. An input with a requirement that no loan
+// outlives is the object itself: rule: R.
+export function parameterInput(link: Link, body: SelectedBody, id: BindingRef): boolean {
+    const row = body.binding(id);
+    const key = body.id;
+    const declared = row.declared;
+    if (!row.mode.read() || link.inDevice() || !is<Id<InstanceKey>>(key) || declared === null) {
+        return false;
+    }
+    if (!variableLoan(link, key, declared)) {
+        return false;
+    }
+    const position = routineSubject(link.program, link.layout.selected, key).position(link.program, declared);
+    const first = link.names.families.groups.routine(key);
+    return position === null || row.storage.escapes || !link.names.families.contracts.bounded(first, position);
+}
+
 // The writer of an input and each of its callers ask here for the form of a text.
 export function textInput(link: Link, body: SelectedBody, id: BindingRef): boolean {
     const row = body.binding(id);
+    if (parameterInput(link, body, id)) {
+        return false;
+    }
     return (
         (row.mode.read() && spanArm(link, row.type) && storedAccess(link, body, id) !== null) ||
         spanInput(link, body, id)
@@ -149,9 +170,7 @@ function spanInput(link: Link, body: SelectedBody, id: BindingRef): boolean {
     if (body.canSuspend || link.inDevice() || !row.mode.read() || !link.program.types.kind(row.type).same(kindString)) {
         return false;
     }
-    const key = body.id;
     return (
-        (!is<Id<InstanceKey>>(key) || !variableLoan(link, key, row.declared)) &&
         !returnsInput(link, body, id) &&
         !row.storage.suspended &&
         // A stored text is a span with the origin of its bytes. It needs no address of a String.

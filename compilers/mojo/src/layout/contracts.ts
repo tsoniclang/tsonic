@@ -15,6 +15,7 @@ import type { Definitions, Representatives } from "@program/targets/definitions"
 import { kindVoid } from "@types/domains/domains";
 import { ClassType, Variable, type TypeId, type TypeRow } from "@types/rows/type-rows";
 
+import { genericClass } from "./generic.js";
 import type { Layout } from "./layout.js";
 import { scalar } from "./union.js";
 
@@ -335,6 +336,11 @@ export class Contracts {
                 if (method === null) {
                     throw new Error("Missing native constraint witness");
                 }
+                const supplier = program.instance(method).application.owner;
+                if (supplier !== null && genericClass(program, supplier)) {
+                    this.conflicts.append(id);
+                    continue;
+                }
                 const at = demand(demands, key);
                 editRow(demands, at).add(key, method);
             }
@@ -445,6 +451,15 @@ export class Contracts {
     }
     required(routine: InstanceId, position: uint32, trait: uint32): boolean {
         return rowAt(this.traits, trait).bounds.lookup(routine.position, position) !== null;
+    }
+    // Whether the body calls a requirement of this parameter.
+    bounded(routine: InstanceId, position: uint32): boolean {
+        for (let i: uint32 = 0; i < rowCount(this.traits); i += 1) {
+            if (this.required(routine, position, i)) {
+                return true;
+            }
+        }
+        return false;
     }
     implementsTrait(type: TypeId, trait: uint32): boolean {
         return this.conformances.lookup(type.position, trait) !== null;

@@ -1,3 +1,4 @@
+import type { TypeId } from "@types/rows/type-rows";
 import type { Block } from "../../tree/block.js";
 import { viewCall } from "../values/view.js";
 import { Id } from "@base/identity/id";
@@ -34,7 +35,7 @@ import {
 import { type ExternalId, type ExternalKey, type InstanceKey, ClosureKey } from "@core/storage/key";
 import { Error, is } from "@platform/core";
 import type { borrow, mut, uint32, ImplicitlyCopyable } from "@platform/core";
-import { rowCount } from "@platform/list";
+import { rowCount, rowAt } from "@platform/list";
 import type { SourceSite } from "@program/rows/program";
 import { Device, Callable, DispatchSlot } from "@program/targets/control/bodies";
 import type { Target, Invocation } from "@program/targets/control/bodies";
@@ -143,7 +144,7 @@ function native(
         const site = frame.link.variant.allocation();
         callee = shared(frame, target, object, site);
     } else {
-        callee = nativeCallee(frame.link, target, object);
+        callee = nativeCallee(frame.link, target, null, object);
     }
     let inputs = new IdList<Expression>();
     for (let i: uint32 = receiver ? 1 : 0; i < values.count(); i += 1) {
@@ -232,6 +233,15 @@ export class PreparedCall implements ImplicitlyCopyable {
     }
 }
 
+// The callee as the declaration of the caller names it.
+export function calledSource(frame: Frame, call: Call<Use, Invocation>): InstanceKey | null {
+    const caller = frame.body.id;
+    const node = call.invoke.node;
+    return frame.link.variables === null || !is<Id<InstanceKey>>(caller) || !is<ExpressionRef>(node)
+        ? null
+        : frame.link.names.families.source.call(caller, node);
+}
+
 export function writeTarget(
     reading: Reading,
     frame: mut<Frame>,
@@ -247,7 +257,8 @@ export function writeTarget(
     } else if (is<Device>(invocation.domain)) {
         result = deviceCall(frame, invocation, values, prepared);
     } else if (is<Id<ExternalKey>>(chosen)) {
-        result = foreignCall(frame.link, frame.loop, chosen, values, invocation.scopedWorker);
+        const source = calledSource(frame, call);
+        result = foreignCall(frame.link, frame.loop, chosen, source, values, invocation.scopedWorker);
     } else {
         let args = new IdList<Expression>();
         const receiver: borrow<Use | null> = call.receiver;
@@ -410,6 +421,18 @@ function nextElement(frame: mut<Frame>, action: Resize, fill: ExpressionId): Exp
     return invoke(frame.link.tree, callee, inputs);
 }
 
+// The element of the storage that a generic body works on, as its declaration writes it.
+function openElement(frame: Frame, node: Call<Use, Invocation>): TypeId | null {
+    const caller = frame.body.id;
+    if (frame.link.variables === null || !is<Id<InstanceKey>>(caller) || rowCount(node.inputs) === 0) {
+        return null;
+    }
+    const first: borrow<Use> = rowAt(node.inputs, 0);
+    const source = frame.link.names.families.source.expression(caller, first.expression);
+    const carrier = source === null ? null : frame.link.program.types.carrier(source);
+    return carrier === null ? null : carrier.element;
+}
+
 // Finish the expression through the same result slot and failure route used
 // by the enclosing Call. The hidden executor fact belongs to the clone edge.
 export function machineCall(
@@ -429,7 +452,8 @@ export function machineCall(
             return construct(frame, node, values, target);
         }
         if (is<Storage>(row)) {
-            const action = storage(frame, target, values, row, site);
+            const element = openElement(frame, node);
+            const action = storage(frame, target, values, row, site, element);
             if (row.action.same(storageEnd)) {
                 const event = eventAt(frame.body, node.invoke);
                 const replacement = outcomesAt(event, frame.contextAt(event)).replacement;

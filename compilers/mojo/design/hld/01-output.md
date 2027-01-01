@@ -6,18 +6,42 @@
 
 Rule 62 holds without an exception: one struct for each generic class, `struct Map[K: Movable, V: Movable]`. No argument, end, copy, constructor or loan splits a struct. Read the body to write from `groups.written`. Read every field, binding, call and result with its declared type, so a parameter is known by its declaration and never by comparing closed types.
 
-**Header.** Each parameter of the class has the bound `Movable`. Everything else that an argument can do is asked where it is used. The struct is `Copyable where conforms_to(T, Copyable)` if the class has a copy whenever its arguments have one. It is `Deinitable where conforms_to(T, Deinitable)` if only its arguments can require an end. If the class itself has an end, it is `Planned, not Deinitable`. The origins of its own loans follow the type parameters ([part 3 §2](03-loans-and-releases.md#2-the-forms-of-a-loan)). An argument brings its own origins along.
+**Header.** The parameters are those of the declaration, in their order and with their names, also with a single application. A type function has no form in Mojo, so it is no parameter. A static value is a value parameter: `Int`, `Bool` or `StaticString`. A field whose stored type cannot be written with the parameters adds one parameter for its storage, after those of the class and named after the field:
+
+    class Tag<F extends typefn<1>> { readonly item: F<int32>; }
+    struct Tag[ItemStorage: Movable & Deinitable](Movable, …):
+        var item: Self.ItemStorage
+
+Each parameter has one of two bounds: `Movable` if an application has a planned end for it, otherwise `Movable & Deinitable`. A class that stands in a field, an input or a body of another class asks no more of a parameter than that class does: `Entries[K, V]` has `V: Movable` because `Map` has it. No bound offers a copy, because a copy always goes through `copyany`. A bound never splits a struct. The struct is `Copyable where conforms_to(T, Copyable)` if the class has a copy whenever its arguments have one. It is `Deinitable where conforms_to(T, Deinitable)` if only its arguments can require an end. If the class itself has an end, it is `Planned, not Deinitable`. Otherwise it is `Planned` and `Deinitable where …` at the same time. Only a parameter that an object of the class owns appears in these conditions. The origins of its own loans follow the type parameters ([part 3 §2](03-loans-and-releases.md#2-the-forms-of-a-loan)). An argument brings its own origins along.
+
+**Members.** A method stands in the struct if its text is the same for every application. Moving, ending, reading, lending, copying and comparing a value of a parameter type have such a text: `x^`, `end`, `ReadOf`, `lendany`, `copyany` and `sameany`. The parameter is exposed where the text needs the native type: a conversion, arithmetic, an order, a text built from the value, a type test, a branch or a coalescing that joins such values, a capture, and a value kept over a wait. A call exposes what its callee exposes, except where a function chooses by the type. What none of the forms of this section can express is a closed function beside the struct whose first input names the application. Every such function is counted with its reason. Free functions follow the same rules with their own parameters.
+
+A parameter of a method that stands for one of the class is that parameter. `get<U extends NonNull>(this: Map<K, U>, key: K)` is a method of `struct Map[K, V]` without a parameter of its own, and U is written `Self.V`.
+
+**Functions and records.** They keep the parameters of their declaration like a class, also with a single application. A parameter of a function stays closed where its text needs the native type. A record struct stores a lent field as `ReadOf`, so one struct serves texts, numbers and objects:
+
+    struct Entry[K: Movable, V: Movable, origin_r: ImmOrigin](Movable, Copyable):
+        var key: ReadOf[Self.K, Self.origin_r]
+        var value: ReadOf[Self.V, Self.origin_r]
+
+A record has the bounds of a class. A parameter that the record only lends has the bound `Movable` and sets no condition on `Copyable`. A function beside a struct asks at least what the struct asks. Inside a method with a condition the condition refines the parameter, so a local of a field type is written from the value: `Optional[type_of(row).V]`.
+
+**Conditions of a method.** A body without a planned end among its own applications can hold an owned value that Mojo ends by itself. If another application of the struct has a planned end for the same parameter, the method names what its own applications have in common:
+
+    def remove(mut self, link: UInt32) -> Self.V where conforms_to(Self.V, Deinitable):
+
+A free function has the bound `Movable & Deinitable` in the same case. The need is carried from callee to caller. Every application that uses the method allows it, so the condition refuses no program.
+
+The text comes from the application with the most planned ends, because its body holds every end that one of the others needs. If that application has a number as another argument, a variable of this parameter type still moves with `^`: a copy of a number and a move have the same effect, and only the move is right for every type.
 
 **Ends.** The runtime owns one trait and one function.
 
     trait Planned(Movable):
-        @staticmethod
-        def works() -> Bool: ...
-        def release[E: Raised](deinit self) raises E: ...
+        def release[E: Raised = Never](deinit self) raises E: ...
 
     def end[E: Raised = Never, T: Movable](var value: T) raises E
 
-`end` calls `release` of a `Planned` type and the destructor of every other type. `works` says whether an end has anything to do, so a list of numbers frees its block without a loop. Our structs implement the trait themselves. `List`, `Optional` and `Array` get it by an extension in the runtime. The `release` of a type that can own itself starts the work list of [part 3 §9](03-loans-and-releases.md#9-deep-structures) and runs it to the end. A step that is already in such a list adds its parts to it and does not call `release`.
+`end` calls `release` of a `Planned` type and the destructor of every other type. `E` is part of every `release`, also where no end inside can fail, so one trait covers all types. A list whose elements are `Deinitable` frees its block by itself and needs no loop. Our structs implement the trait themselves. `List`, `Optional` and `Array` get it by an extension in the runtime. The `release` of a type that can own itself starts the work list of [part 3 §9](03-loans-and-releases.md#9-deep-structures) and runs it to the end. A step that is already in such a list adds its parts to it and does not call `release`.
 
 **Failures of an end.** `E` is `Never` where the closed call cannot fail and `Failure` where it can. A method that ends a value of a parameter type takes `E` and hands it on:
 
@@ -27,19 +51,21 @@ Rule 62 holds without an exception: one struct for each generic class, `struct M
 
 `counts.replace(key, 2)` is a total call and `files.replace[Failure](key, file^)` can fail. The caller reads which one from its selected effect. A body that fails for another reason too raises `Failure` and has no `E`. `raised[E](error)` converts a concrete error inside such a method. The case `E = Never` removes that branch at compile time.
 
-**Reading a parameter.** A read loan of a parameter type is `ReadOf[T, o]`: `StringSpan[o]` for a String, the value for a trivial register type, otherwise `Pointer[T, o]`. `lendany(place)` forms it, and `copyany` makes the copy that a program asks for. A mutable loan is `Pointer[T, m]` for every T. The form follows the declared type of the input, so closed callers of `get(key: borrow<K>)` use it as well. An optional or a union as argument is lent whole.
+**Reading a parameter.** A read loan of a parameter type is `ReadOf[T, o]`: `StringSpan[o]` for a String, the value for a trivial register type, otherwise `Pointer[T, o]`. `lendany(place)` forms it, `copyany[T](loan)` makes the copy that a program asks for, and `sameany[T](a, b)` compares two texts, numbers or truth values. The result of `get` is `Optional[ReadOf[Self.V, origin_of(self)]]`. Its closed callers read it as `StringSpan`, a number or a pointer. A mutable loan is `Pointer[T, m]` for every T. The form follows the declared type of the input, so closed callers of `get(key: borrow<K>)` use it as well. The function names the origin of such an input as a parameter of its own with a default: `def get[o: ImmOrigin = ImmStaticOrigin](self, key: ReadOf[Self.K, o])`. Mojo infers it from a String or an object, and a number has none, so there the default counts. A caller never writes it. An optional or a union as argument is lent whole.
 
 **Work chosen by a type.** When the calls at one site of the written body go to different method bodies, write one function that chooses at compile time, and call it:
 
-    def hashkey[K: Movable, o: ImmOrigin](key: ReadOf[K, o]) -> UInt32:
+    def hash[K: Movable, origin_key: ImmOrigin = ImmStaticOrigin](key: ReadOf[K, origin_key]) raises Failure -> UInt32:
         comptime if K == String:
-            return hashtext(rebind[StringSpan[o]](key))
+            return hash_string(rebind[StringSpan[origin_key]](key))
         else:
-            return hashnumber[K](rebind[K](key))
+            return hash_uint32(rebind[UInt32](key))
 
-Shared supplies the site and the selected bodies. The function compares exactly the type arguments that distinguish them and refuses any other at compile time. So the method with the call stays one body. An interface requirement with one native signature uses a trait, as before.
+It has the name of the declaration and one branch for each application. Its applications are those of one declaration, whatever functions their bodies call, and all of them stay closed. The last branch needs no test, because `rebind` refuses a different type when the program is built. It serves functions with one parameter whose inputs are reads of that parameter and whose result does not name it. So the method with the call stays one body, and a closed caller calls the body of its type directly. An interface requirement with one native signature uses a trait, as before.
 
-**Second bodies of one method.** They follow the five reasons of rule 62. A body that needs a fixed class argument is a function beside the struct whose first input names that application. A second constructor body is a static method that returns `Self`. Two limits of Mojo have a key of their own:
+**Failures in a group.** The text comes from an application that fails, if there is one, because its body has every exit. An application that cannot fail then calls a method that raises. Where its caller has no exit for the failure, it keeps a body of its own, counted under exits.
+
+**Second bodies of one method.** They follow the five reasons of rule 62. A body that needs a fixed class argument is a function beside the struct whose first input names that application. Constructors are always `__init__`. A closed self type uses the origins of the struct: `out self: Row[String, StringSpan[Self.origin_r], Self.origin_r]`. One that only moves its inputs serves all applications. One with a body for a single application names it in the type of `self`, and a number in its first input separates constructors with equal inputs: `def __init__(out self: Table[String, UInt32], which: Which[1], …)`. Two limits of Mojo have a key of their own:
 
 1. An end that needs the executor. `release` has no input for it. Example: a `clear` of `Map<string, Job>` whose `Job` waits while it closes.
 2. An input whose loan form `ReadOf` cannot express. Example: a caller that holds only the read view of a union with an arm that has no copy.
@@ -86,6 +112,7 @@ The [file disposition](writer.md#file-disposition) lists the transitions. This i
         expressions/
           calls.ts               The operands of a call in their order and form
           coalesce.ts            The left side of `??` where it is present
+          declared.ts            Reads, copies and comparisons of a value whose type is a parameter
           construction.ts        The installation of fields, elements and runs of elements
           expression.ts          Typed expression recursion and the consumption of each operand at its use
           growth.ts              An existing list or text that takes the parts of its own replacement
@@ -149,10 +176,12 @@ The [file disposition](writer.md#file-disposition) lists the transitions. This i
           fields.ts               typed fields of an owned alternative
           fixed.ts               Selected device closure layout
           frames.ts              The step and close entry points of the selected frame family
+          parameters.ts          The parameter that a declared type names in the written body
           receiver.ts             typed receivers and construction of callable and interface values
           sequence.ts            A typed sequence adapter and offer storage
           struct.ts              Type declarations, consuming methods and requested structural initializers
           traversal.ts           The native producer interface and request entry
+          chooser.ts             The function that chooses between the bodies of a routine by the type
           contracts.ts           Static trait signatures and conforming structs
           typing.ts              Native types and constrained origins for selected signatures and inputs
           variant.ts            the struct of a union with a tag
@@ -167,6 +196,7 @@ The [file disposition](writer.md#file-disposition) lists the transitions. This i
           number.ts              Render the selected operation, domain and arithmetic policy
           packed.ts             vector values and operations
           text.ts                String assembly
+        subject.ts             the parameters of a body and the places that a type names
           union.ts               Native tags and selected conversions
           unions.ts              places of arms and fields inside a union
           view.ts                Typed receiver representation and requirement calls
@@ -177,7 +207,10 @@ The [file disposition](writer.md#file-disposition) lists the transitions. This i
         environment.ts         Storage of closed environments from supplied captures
         contracts.ts           Static requirement projections for native methods
         changes.ts             one origin for each loan for change inside a type
+        bounds.ts              what a generic class or function asks of its parameters
         definitions.ts         native parameters of generic definitions and the two limits of Mojo
+        exposure.ts            the parameters whose native form a body depends on
+        generic.ts             the native parameters of a generic class and the storage that they own
         layout.ts              Mojo storage and ABI choices using selection.facts.index, contents and outside
         loan.ts                Native pointer, view and independent scalar representation
         pending.ts              storage groups for recursive release traversal
@@ -506,7 +539,7 @@ The target folders are ordered `tree`, `runtime`, `printer`, `layout`, `selectio
 | `src/emit/operations` | `invoke.ts` |
 | `src/emit/releases` | `ending.ts`, `pending.ts`, `step.ts`, `stepped.ts` |
 | `src/emit/slots` | `moved.ts`, `parts.ts`, `split.ts` |
-| `src/emit/types` | `activation.ts`, `arrow.ts`, `callbacks.ts`, `carried.ts`, `contracts.ts`, `device.ts`, `dispatch.ts`, `environment.ts`, `fixed.ts`, `frames.ts`, `receiver.ts`, `sequence.ts`, `struct.ts`, `typing.ts`, `variant.ts` |
+| `src/emit/types` | `activation.ts`, `arrow.ts`, `callbacks.ts`, `carried.ts`, `chooser.ts`, `contracts.ts`, `device.ts`, `dispatch.ts`, `environment.ts`, `fixed.ts`, `frames.ts`, `parameters.ts`, `receiver.ts`, `sequence.ts`, `struct.ts`, `typing.ts`, `variant.ts` |
 | `src/emit/values` | `arm.ts`, `array.ts`, `captures.ts`, `choice.ts`, `constant.ts`, `fields.ts`, `guard.ts`, `number.ts`, `packed.ts`, `text.ts`, `union.ts`, `unions.ts`, `view.ts` |
 | `src/layout` | `class.ts`, `constant.ts`, `contracts.ts`, `definitions.ts`, `layout.ts`, `loan.ts`, `pending.ts`, `raising.ts`, `release.ts`, `shape.ts`, `step.ts`, `union.ts`, `view.ts` |
 | `src/printer` | `module.ts` |

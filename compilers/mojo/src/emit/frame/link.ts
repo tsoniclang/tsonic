@@ -1,5 +1,16 @@
+import { fieldAt } from "../../layout/class.js";
+import { genericClass } from "../../layout/generic.js";
 import { shaped } from "../../layout/union.js";
-import { intrinsicDeinitable } from "../../tree/intrinsic.js";
+import {
+    intrinsicBool,
+    intrinsicDeinitable,
+    intrinsicImplicitlyCopyable,
+    intrinsicInt,
+    intrinsicMovable,
+    intrinsicReadOrigin,
+    intrinsicStaticOrigin,
+    intrinsicStaticString,
+} from "../../tree/intrinsic.js";
 import { move, type owned } from "@platform/core";
 import type { Origin } from "@core/storage/origin";
 import { sourceOrder } from "../../selection/modules.js";
@@ -20,11 +31,11 @@ import type { Facts } from "@program/targets/selection/facts";
 import { type borrow, Error, is, type mut, type uint32 } from "@platform/core";
 import { appendRow, createList, type List, rowAt, rowCount } from "@platform/list";
 import type { ModuleId, ModuleKey } from "@source/project";
-import { kindCallable } from "@types/domains/domains";
+import { kindCallable, kindStaticValue } from "@types/domains/domains";
 import type { TypeId, TypeRow } from "@types/rows/type-rows";
 import type { Layout } from "../../layout/layout.js";
 import { concat, decimal } from "../../platform/format.js";
-import { runtimeFailing, runtimePlanned, type RuntimeName } from "../../runtime/catalog.js";
+import type { RuntimeName } from "../../runtime/catalog.js";
 import type { OutputNames } from "../../selection/names.js";
 import { typesModule } from "../../selection/structs.js";
 import { Binding, definition } from "../../tree/binding.js";
@@ -78,9 +89,13 @@ export class Link {
     // Whether the types belong to a struct, whose fields cannot name a wildcard.
     variables: Run<TypeParameter> | null;
     genericOwner: TypeId | null;
+    // The method whose body is written inside a struct.
+    memberRoutine: InstanceId | null;
     genericRoutine: InstanceId | null;
     genericContract: uint32 | null;
     inside: boolean;
+    // The error type of the function that is being written, where its caller chooses it. Otherwise null.
+    raises: Id<Type> | null;
     // The first field that leaves a hole in storage that Mojo does not follow.
     hole: SourceSite | null;
     // Null for a module that is none of the program.
@@ -121,6 +136,10 @@ export class Link {
     private libraryBindings: IdList<Binding>;
     private readonly nothing: Run<Type>;
 
+    // The origins of the function that is written.
+    private origins: IdList<TypeParameter>;
+    private choosers: PairIndex;
+
     constructor(program: Program, layout: Layout, names: OutputNames, module: ModuleId | string, test: boolean) {
         this.tree = new Tree();
         this.promotions = new PairIndex();
@@ -133,9 +152,11 @@ export class Link {
         this.hole = null;
         this.variables = null;
         this.genericOwner = null;
+        this.memberRoutine = null;
         this.genericRoutine = null;
         this.genericContract = null;
         this.inside = false;
+        this.raises = null;
         this.names = names;
         this.module = is<string>(module) ? null : module;
         this.shared = is<string>(module) && module === typesModule;
@@ -164,6 +185,8 @@ export class Link {
         this.descriptors = new IdList<TypeRow>();
         this.libraryNames = new TextIndex(0xffff_fff0);
         this.libraryBindings = new IdList<Binding>();
+        this.origins = new IdList<TypeParameter>();
+        this.choosers = new PairIndex();
         this.nothing = this.tree.types.run(new IdList<Type>());
     }
 
@@ -180,9 +203,10 @@ export class Link {
             for (let i: uint32 = 0; i < count; i += 1) {
                 const index = this.names.families.variable(owner, null, i);
                 if (index !== null) {
-                    const type = this.names.families.shapeArgument(owner, owner, i);
                     const name = this.names.families.shapeName(this.program, owner, i);
-                    variables.append(this.variable(type, index, name, null));
+                    const powers = this.names.families.floor(this.program, this.layout, owner, i);
+                    const bound = this.bound(powers);
+                    variables.append(this.variable(bound, index, name, null));
                 }
             }
         } else if (owner !== null) {
@@ -192,8 +216,21 @@ export class Link {
                 const index = this.names.families.variable(owner, routine, i);
                 if (index !== null) {
                     const name = i < rowCount(formals) ? rowAt(formals, i).name : null;
-                    variables.append(this.variable(type, index, name, null));
+                    const bound = this.parameterBound(owner, routine, type, i);
+                    variables.append(this.variable(bound, index, name, null));
                 }
+            }
+            const extras: uint32 =
+                routine === null && genericClass(this.program, owner)
+                    ? this.names.families.generics.extraCount(this.program, owner)
+                    : 0;
+            for (let i: uint32 = 0; i < extras; i += 1) {
+                const position = this.names.families.generics.extraField(this.program, owner, i);
+                const name = concat(fieldAt(this.program, owner, position).name, "Storage");
+                const index = variables.count();
+                const powers = this.names.families.extraFloor(this.program, this.layout, owner, i);
+                const bound = this.bound(powers);
+                variables.append(this.variable(bound, index, name, null));
             }
         }
         if (routine !== null) {
@@ -205,16 +242,43 @@ export class Link {
                 const index = this.names.families.variable(owner, routine, offset + i);
                 if (index !== null) {
                     const name = i < rowCount(formals) ? rowAt(formals, i).name : null;
-                    variables.append(this.variable(type, index, name, i));
+                    const bound = this.parameterBound(owner, routine, type, offset + i);
+                    variables.append(this.variable(bound, index, name, i));
                 }
             }
         }
         this.variables = this.tree.typeParameters.run(variables);
     }
 
+    // The origin of a read loan of a parameter: [origin_key: ImmOrigin = ImmStaticOrigin]. A number has none, so the
+    // default counts there.
+    loanOrigin(this: mut<Link>, name: string): Id<Type> {
+        const binding = this.tree.bindings.add(new Binding(concat("origin_", name)));
+        const bound = this.plain(intrinsicReadOrigin);
+        const usual = this.plain(intrinsicStaticOrigin);
+        this.origins.append(this.tree.typeParameters.add(new TypeParameter(binding, bound, usual)));
+        return this.plain(binding);
+    }
+
+    // The parameters of a function that is finished: its types, then the origins of its loans.
+    signature(this: mut<Link>, variables: Run<TypeParameter> | null): Run<TypeParameter> | null {
+        if (this.origins.count() === 0) {
+            return variables;
+        }
+        let all = new IdList<TypeParameter>();
+        for (let i: uint32 = 0; variables !== null && i < variables.count; i += 1) {
+            all.append(this.tree.typeParameters.item(variables, i));
+        }
+        for (let i: uint32 = 0; i < this.origins.count(); i += 1) {
+            all.append(this.origins.at(i));
+        }
+        this.origins.truncate(0);
+        return this.tree.typeParameters.run(all);
+    }
+
     private variable(
         this: mut<Link>,
-        type: TypeId,
+        bound: Id<Type>,
         index: uint32,
         name: string | null,
         position: uint32 | null,
@@ -227,7 +291,7 @@ export class Link {
                   : concat("Element", decimal(index + 1)),
         );
         const id = this.tree.bindings.add(binding);
-        let constraint = this.constraint(type);
+        let constraint = bound;
         const routine = this.genericRoutine;
         if (routine !== null && position !== null) {
             for (let i: uint32 = 0; i < rowCount(this.names.traitNames); i += 1) {
@@ -240,13 +304,52 @@ export class Link {
                 constraint = this.plain(new TraitPair(constraint, bound));
             }
         }
-        return this.tree.typeParameters.add(new TypeParameter(id, constraint));
+        return this.tree.typeParameters.add(new TypeParameter(id, constraint, null));
     }
 
+    private parameterBound(
+        this: mut<Link>,
+        owner: TypeId | null,
+        routine: InstanceId | null,
+        type: TypeId,
+        position: uint32,
+    ): Id<Type> {
+        if (this.program.types.kind(type).same(kindStaticValue)) {
+            const value = this.program.types.staticValue(type);
+            const truth = !is<string>(value) && value.booleanValue() !== null;
+            return this.plain(is<string>(value) ? intrinsicStaticString : truth ? intrinsicBool : intrinsicInt);
+        }
+        if (routine !== null) {
+            if (this.names.families.exposed(routine, position)) {
+                return this.constraint(type);
+            }
+            // A function beside the struct names the class in its first input and asks what the class asks.
+            const asked =
+                owner !== null &&
+                position < this.program.types.argumentCount(owner) &&
+                this.names.families.floor(this.program, this.layout, owner, position) !== 0;
+            const powers: uint32 = asked || this.names.families.ended(routine, position) ? 1 : 0;
+            return this.bound(powers);
+        }
+        const floor: uint32 =
+            owner === null ? 0 : this.names.families.floor(this.program, this.layout, owner, position);
+        return this.bound(floor);
+    }
+
+    // The bound for what Mojo may do with a value: 0 only move it, 1 also end it, 3 also copy it without a word.
+    private bound(this: mut<Link>, powers: uint32): Id<Type> {
+        if (powers === 0) {
+            return this.plain(intrinsicMovable);
+        }
+        const movement = this.plain(powers === 3 ? intrinsicImplicitlyCopyable : intrinsicMovable);
+        const native = this.plain(intrinsicDeinitable);
+        return this.plain(new TraitPair(movement, native));
+    }
+
+    // A value with a planned end only moves. `end` of the runtime ends it.
     constraint(this: mut<Link>, type: TypeId): Id<Type> {
         if (this.layout.releasing.requiresPlan(type)) {
-            const fails = this.layout.releasing.throws(type);
-            return this.runtimeType(fails ? runtimeFailing : runtimePlanned);
+            return this.bound(0);
         }
         const capability = this.names.families.constraint(this.program, this.layout, type);
         const movement = this.plain(capability);
@@ -382,6 +485,20 @@ export class Link {
         const origin = this.program.instance(id).origin;
         const binding = this.own(module, name, origin);
         this.instances.replace(id.position, binding.position + 1);
+        return binding;
+    }
+
+    // The function that chooses between the bodies of a routine by the type.
+    chooser(this: mut<Link>, first: InstanceId): Id<Binding> {
+        const known = this.choosers.lookup(first.position, 0);
+        if (known !== null) {
+            return new Id<Binding>(known);
+        }
+        const module = this.program.instance(first).module;
+        const name = this.names.chooser(first);
+        const origin = this.program.instance(first).origin;
+        const binding = this.own(module, name, origin);
+        this.choosers.insert(first.position, 0, binding.position);
         return binding;
     }
 

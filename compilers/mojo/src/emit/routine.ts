@@ -5,7 +5,7 @@ import { intrinsicPointer, intrinsicStringSpan, intrinsicStaticOrigin, intrinsic
 import { settle } from "./expressions/places.js";
 import { movedOut } from "./slots/moved.js";
 import { type Frame } from "./frame/frame.js";
-import { heldAs, exposed } from "./frame/held.js";
+import { exposed, heldOf } from "./frame/held.js";
 import type { Reading } from "./frame/source.js";
 import {
     type Signature,
@@ -41,41 +41,45 @@ import { needsFrame } from "../selection/frames.js";
 import {
     carriedInput,
     leadsReads,
+    parameterInput,
     storedAccess,
     storedContent,
-    storedView,
     storedInput,
+    storedView,
     storesErased,
     textInput,
 } from "./types/carried.js";
 import {
-    viewOrigins,
-    loanRecord,
-    inferredType,
-    interfaceLoan,
-    closedInput,
-    openInput,
-    inferredView,
-    readFrom,
-    readsLoans,
-    changesLoans,
-    whichType,
-    cellInput,
     boundContent,
+    cellInput,
+    changesLoans,
+    closedInput,
     declaredInput,
     declaredType,
+    inferredType,
+    inferredView,
+    interfaceLoan,
+    loanRecord,
+    loopParameter,
+    openInput,
+    ownChanges,
+    ownReads,
+    readFrom,
+    readLoan,
+    readsLoans,
+    resultPointer,
+    resultType,
+    viewOrigins,
+    whichType,
     wholeInput,
     wholeResult,
-    resultPointer,
-    loopParameter,
-    resultType,
 } from "./types/typing.js";
 import { Id } from "@base/identity/id";
 import { IdList } from "@base/identity/list";
 import type { BindingRef } from "@core/bodies/structure";
 import { rowAt, rowCount } from "@platform/list";
 import { attrCname, attrDeprecated, attrInline } from "@program/rows/attributes";
-import { runtimeFailure } from "../runtime/catalog.js";
+import { runtimeFailure, runtimeReadof } from "../runtime/catalog.js";
 import { receiver } from "../tree/expression.js";
 import { Deprecation, RoutineLabels, Routine } from "../tree/routine.js";
 import type { Block } from "../tree/block.js";
@@ -156,7 +160,7 @@ export function bindInputs(reading: Reading, frame: mut<Frame>): Run<Parameter> 
             }
             const field = member(frame.link.tree, environment, captureName(i));
             const row = reading.body.binding(capture);
-            const held = heldAs(frame.link, row.type, row.mode);
+            const held = heldOf(frame.link, row.declared, row.type, row.mode);
             const captured = exposed(frame.link, field, held);
             frame.bind(capture, captured);
             if (is<Id<ClosureKey>>(identity) && frame.link.layout.environments.kept(identity, i)) {
@@ -279,6 +283,12 @@ function ownOrigins(link: mut<Link>, type: TypeId, mode: PassingMode, input: Id<
     let result = new IdList<Type>();
     const binding = link.tree.parameters.at(input).binding;
     const owner = link.plain(binding);
+    const form = link.tree.types.at(link.tree.parameters.at(input).type);
+    const word = form.name;
+    if (is<Id<Binding>>(word) && word.same(link.runtime(runtimeReadof))) {
+        result.append(link.tree.types.item(form.inputs, 1));
+        return move(result);
+    }
     if (interfaceLoan(link, type, mode)) {
         result.append(link.plain(new Associated(owner, originRead.name)));
         return move(result);
@@ -353,8 +363,8 @@ function carriedResult(link: mut<Link>, body: SelectedBody, inputs: Run<Paramete
         read = link.plain(new Associated(record, originRead.name));
         change = link.plain(new Associated(record, originChange.name));
     }
-    const reads = readsLoans(link, owner) ? read : null;
-    const changes = changesLoans(link, owner) ? change : null;
+    const reads = ownReads(link, owner) ? read : null;
+    const changes = ownChanges(link, owner) ? change : null;
     return readFrom(link, type, reads, changes);
 }
 
@@ -447,6 +457,24 @@ function recordInput(frame: mut<Frame>, id: BindingRef, change: boolean): Id<Typ
     return readFrom(frame.link, closed, reads, changes);
 }
 
+// key: ReadOf[Self.K, origin_key]. A constructor that stores the loan names the origin of its object.
+function lentParameter(frame: mut<Frame>, id: BindingRef, inputs: mut<IdList<Parameter>>): ExpressionId {
+    const row = frame.body.binding(id);
+    const type = declaredType(frame.link, row.declared, row.type);
+    const word: string = row.name ?? "value";
+    const stored = retained(frame, id);
+    const origin = stored ?? frame.link.loanOrigin(word);
+    const name = frame.name(id);
+    const form = readLoan(frame.link, type, origin);
+    inputs.append(frame.link.tree.parameters.add(new Parameter(conventionRead, name, form)));
+    frame.link.tree.markLoan(name, type);
+    const value = reference(frame.link.tree, name);
+    if (rowAt(frame.storage, id.position).field === null) {
+        frame.bind(id, value);
+    }
+    return value;
+}
+
 function parameter(
     reading: Reading,
     frame: mut<Frame>,
@@ -466,6 +494,9 @@ function parameter(
         const value = reference(frame.link.tree, name);
         frame.bind(id, value);
         return value;
+    }
+    if (parameterInput(frame.link, reading.body, id)) {
+        return lentParameter(frame, id, inputs);
     }
     const whole = row.mode.read() && wholeInput(frame.link, row.type, reading.body.number, position);
     if (whole) {

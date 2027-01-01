@@ -1,3 +1,7 @@
+import type { IdList } from "@base/identity/list";
+import { nativeCount } from "../layout/shape.js";
+import { ExternalForms } from "@program/targets/definitions";
+import { Variable } from "@types/rows/type-rows";
 import {
     type RuntimeRole,
     roleFailureClaim,
@@ -33,7 +37,7 @@ import {
 import { appendRow, createList, type List, replaceRow, rowAt, rowCount } from "@platform/list";
 import type { Program } from "@program/rows/program";
 import { boundFresh, boundReceiver } from "@source/external";
-import { kindCallable } from "@types/domains/domains";
+import { kindCallable, kindSequence } from "@types/domains/domains";
 import type { External } from "@program/rows/boundary";
 import type { TypeId } from "@types/rows/type-rows";
 import { bindingType } from "@program/types/type-contents";
@@ -185,6 +189,23 @@ export function argument(program: Program, site: External, bound: TypeBound): Ty
     const type =
         bound.position === inputs.count ? signature.result : program.input(program.at(inputs, bound.position)).type;
     return bindingType(program, type, bound.path);
+}
+
+// The same place in the signature as its declaration writes it.
+function formalArgument(program: Program, site: External, bound: TypeBound): Variable | null {
+    const pattern = site.pattern;
+    const count = site.signature.inputs.count;
+    const offset: uint32 = site.signature.receiver ? 1 : 0;
+    if (pattern === null || (bound.position < count && bound.position < offset)) {
+        return null;
+    }
+    const open =
+        bound.position === count
+            ? program.types.resultType(pattern)
+            : program.types.parameterType(pattern, bound.position - offset);
+    const type = bindingType(program, open, bound.path);
+    const shape = type === null ? null : program.types.at(type).shape;
+    return is<Variable>(shape) ? shape : null;
 }
 
 // The links that the caller gives, each with the id of its function or class.
@@ -344,10 +365,13 @@ export class Edge implements ImplicitlyCopyable {
 export class NativeParameter implements ImplicitlyCopyable {
     readonly type: TypeId;
     readonly dtype: boolean;
+    // The type parameter of the declaration that gives this argument. Null for a fixed or composed one.
+    readonly formal: Variable | null;
 
-    constructor(type: TypeId, dtype: boolean) {
+    constructor(type: TypeId, dtype: boolean, formal: Variable | null) {
         this.type = type;
         this.dtype = dtype;
+        this.formal = formal;
     }
 }
 
@@ -415,7 +439,7 @@ export class FunctionLinks {
             }
             const type = program.at(program.external(id).application.actuals, 0);
             this.written.insert(id.position, 0, rowCount(this.arguments));
-            appendRow(this.arguments, new NativeParameter(type, false));
+            appendRow(this.arguments, new NativeParameter(type, false, null));
             return true;
         }
         for (let i: uint32 = 0; ; i += 1) {
@@ -429,13 +453,83 @@ export class FunctionLinks {
                 return false;
             }
             this.written.insert(id.position, i, rowCount(this.arguments));
-            appendRow(this.arguments, new NativeParameter(type, bound.trait === "DType"));
+            appendRow(
+                this.arguments,
+                new NativeParameter(
+                    type,
+                    bound.trait === "DType",
+                    formalArgument(program, program.external(id), bound),
+                ),
+            );
         }
     }
 
     parameter(id: ExternalId, position: uint32): NativeParameter | null {
         const type = this.written.lookup(id.position, position);
         return type === null ? null : rowAt(this.arguments, type);
+    }
+
+    // Whether one written call serves both applications of an operation. Each argument that differs has a name there.
+    private alike(program: Program, id: ExternalId, first: ExternalId): boolean {
+        const a = this.binding(id);
+        const b = this.binding(first);
+        if (!is<FunctionLink>(a) || !is<FunctionLink>(b)) {
+            return false;
+        }
+        const owner = a.owner;
+        const other = b.owner;
+        const inside = owner === null ? other === null : other !== null && owner === other;
+        if (!inside || a.module !== b.module || a.name !== b.name || a.conversions !== b.conversions) {
+            return false;
+        }
+        const left = program.external(id).signature;
+        const right = program.external(first).signature;
+        const count = left.inputs.count;
+        if (count !== right.inputs.count) {
+            return false;
+        }
+        for (let i: uint32 = 0; i < count; i += 1) {
+            if (this.bridged(id, i) || this.bridged(first, i)) {
+                return false;
+            }
+        }
+        // The cast of a converted result names its closed type.
+        const closed =
+            this.conversion(a, count) !== convertNothing || program.types.kind(left.result).same(kindSequence);
+        if (closed && !left.result.same(right.result)) {
+            return false;
+        }
+        for (let i: uint32 = 0; ; i += 1) {
+            const x = this.parameter(id, i);
+            const y = this.parameter(first, i);
+            if (x === null || y === null) {
+                return x === null && y === null;
+            }
+            const named = x.formal !== null && !x.dtype && nativeCount(program, x.type) === null;
+            if (!x.type.same(y.type) && (!named || y.dtype || nativeCount(program, y.type) !== null)) {
+                return false;
+            }
+        }
+    }
+
+    private bridged(id: ExternalId, input: uint32): boolean {
+        return this.wrapped.lookup(id.position, input) !== null || this.devices.lookup(id.position, input) !== null;
+    }
+
+    // The operations that one body can call for every application of its class.
+    uniform(program: Program, externals: IdList<ExternalKey>): ExternalForms {
+        let proposed = new PairIndex();
+        let first = new PairIndex();
+        for (let i: uint32 = 0; i < externals.count(); i += 1) {
+            const id = externals.at(i);
+            const member = program.external(id);
+            const prior = first.insert(member.origin.node.position, member.overload, id.position) ?? id.position;
+            const representative = new Id<ExternalKey>(prior);
+            if (this.alike(program, id, representative)) {
+                proposed.insert(id.position, 0, prior);
+            }
+        }
+        return new ExternalForms(program, proposed);
     }
 
     deviceBound(this: mut<FunctionLinks>, id: ExternalId, input: uint32, trait: TypeLink): boolean {

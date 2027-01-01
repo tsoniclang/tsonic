@@ -171,7 +171,7 @@ Use the closed extent in the program as the integer parameter of `Array`. No cal
 Choose `Array[T, N]` in place for every closed fixed extent, including zero. Only when an empty array closes a storage cycle, use `Array[NoneType, 0]` so Mojo need not lay out an element that cannot exist. This keeps native indexing and fixed-array signatures direct. A very large local can exhaust the native stack. That is a cost of this Mojo choice. The same type has the same layout in a literal, a field, an argument, a result and [unfilled storage](06-libraries.md#8-native-files). For `unsafe(()=>unfilledArray<int32,2>())` write `Array[Int32, 2](uninitialized=True)` in the adapter. A flat growable `int32[]` uses `List[Int32]`.
 
 - Emit a selected array Construct with its closed element type. Use `Array[T,N]()` for Fill when it gives the required zero element. An array without elements is written `[]`, because its element type need not have a zero value. For a nested array use the selected closed zero recursively, including for extent zero.
-- An array of planned owners remains an `Array`. `releasearray` takes and ends each element from last to first. A stepped release uses `steparray`.
+- An array of planned owners remains an `Array`. `end` takes and ends each element from last to first. A stepped release uses `steparray`.
 - Emit the supplied Bound even for a statically typed index when its fields require the check.
 - `length` is a constant, and `exchange(i, j)` is that of [section 6](#6-lists-and-slices).
 

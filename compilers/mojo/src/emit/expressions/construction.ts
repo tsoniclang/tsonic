@@ -1,3 +1,4 @@
+import { declaredAt } from "./declared.js";
 import { heldPart } from "./growth.js";
 import { valueType } from "../types/typing.js";
 import { Take } from "../../tree/expression.js";
@@ -18,11 +19,13 @@ import { save, projectField, deliveredType, settle, readInput } from "./places.j
 import { integer, method1, temporaryName, reference } from "../frame/expression.js";
 import type { ExpressionId } from "../frame/expression.js";
 import type { Frame } from "../frame/frame.js";
-import { initialized, heldAs, holding } from "../frame/held.js";
+import { heldOf, holding, initialized } from "../frame/held.js";
 import type { Reading } from "../frame/source.js";
 import { movedOut, onward } from "../slots/moved.js";
 import { leaveParts, ownedParts } from "../slots/parts.js";
 import { fieldInput } from "../values/packed.js";
+import { grant } from "./origins.js";
+import { intrinsicRead } from "../../tree/intrinsic.js";
 import { typedInput } from "../values/union.js";
 import { fieldAt } from "../../layout/class.js";
 import { runtimeAppendarray, runtimeAppendlist, runtimeAppendcopied } from "../../runtime/catalog.js";
@@ -140,9 +143,15 @@ export class RecordInputs {
         fields: mut<IdList<Expression>>,
     ): void {
         const row = fieldAt(frame.link.program, this.type, field.position);
-        const held = heldAs(frame.link, row.type, row.content);
+        const declared = declaredAt(frame, field.value.expression);
+        const held = heldOf(frame.link, declared, row.type, row.content);
         const operand = row.content.read() ? readInput(reading, frame, field.value, value) : value;
-        const given = holding(frame.link, operand, held);
+        // The type of the finished record erases its origins, so each field does the same: key=lendany[ImmUnsafeAnyOrigin](key)
+        const erased = frame.link.plain(intrinsicRead);
+        const given =
+            held.parameter === null || !row.content.read()
+                ? holding(frame.link, operand, held)
+                : grant(frame.link, erased, operand, held);
         if (!this.reordered) {
             fields.append(fieldInput(frame.link, this.type, field.position, given));
             return;

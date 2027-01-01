@@ -27,7 +27,7 @@ import { grant } from "../expressions/origins.js";
 import { boundContent, wholeResult } from "../types/typing.js";
 import type { ExpressionId } from "./expression.js";
 import type { Frame } from "./frame.js";
-import { type Held, heldAs, heldChange, heldSpan, heldValue, holding, rebound } from "./held.js";
+import { type Held, heldChange, heldOf, heldSpan, heldValue, holding, rebound } from "./held.js";
 import type { Reading } from "./source.js";
 
 export function returning(frame: Frame, id: ExpressionRef): boolean {
@@ -148,6 +148,14 @@ function exactLoan(reading: Reading, use: Use, whole: boolean): boolean {
     return count !== 0;
 }
 
+// The result type of the declaration. Null where the body is written for one application.
+export function resultSource(frame: Frame): TypeId | null {
+    const key = frame.body.id;
+    return frame.link.variables !== null && is<Id<InstanceKey>>(key)
+        ? frame.link.names.families.source.result(key)
+        : null;
+}
+
 export function returned(
     reading: Reading,
     frame: mut<Frame>,
@@ -162,6 +170,9 @@ export function returned(
     }
     if (held.same(heldValue)) {
         return returnedWhole(reading, frame, result, origin, given);
+    }
+    if (held.parameter !== null) {
+        return grant(frame.link, origin, given, held);
     }
     // Mojo converts a pointer to the origin of its owner, but not the one inside an optional.
     const whole = loanForm(reading.program, output.type, output.mode.mutable()).same(loanMaybe);
@@ -193,10 +204,8 @@ function returnedWhole(
     if ((!union || is<Call<Use, Invocation>>(kind)) && exactLoan(reading, result, true)) {
         return given;
     }
-    const key = reading.body.id;
-    const source =
-        frame.link.variables !== null && is<Id<InstanceKey>>(key) ? frame.link.names.families.source.result(key) : null;
-    const type = boundContent(frame.link, source, output.type, output.mode, origin);
+    const declared = resultSource(frame);
+    const type = boundContent(frame.link, declared, output.type, output.mode, origin);
     return rebound(frame.link, intrinsicRebind, type, given);
 }
 
@@ -225,6 +234,8 @@ export function returnedArm(
     if (!source.same(arm)) {
         return null;
     }
-    const held = heldAs(frame.link, arm, output.mode);
+    const declared = resultSource(frame);
+    const inside = declared === null ? null : onlyArm(reading.program, declared);
+    const held = heldOf(frame.link, inside, arm, output.mode);
     return returned(reading, frame, result, given, held);
 }

@@ -23,7 +23,7 @@ const support = `${frames}
 from std.ffi import external_call
 from std.memory import bitcast
 from tsonic_runtime.frame import Task, StepFrame, CloseFrame, pollframe, endframe, taketask
-from tsonic_runtime.place import Planned
+from tsonic_runtime.end import Planned
 
 
 def finish[E: AnyType, //, T: Movable](
