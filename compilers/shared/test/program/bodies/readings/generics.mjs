@@ -350,15 +350,16 @@ function cleanupDefinitions(api) {
     const groups = api.writtenDefinitions(assembly, selected, null, null);
     const copies = name => rows.filter(b => b.definition.name === name).map(b => groups[b.number + 1]);
     const paired = copies("check");
-    const different = copies("finish");
+    const finished = copies("finish");
     const endings = rows
         .filter(body => body.definition.name === "finish")
         .map(body => api.operationCounts(assembly, selected, body.number)[0]);
     assert.deepEqual(endings.sort(), [0, 1]);
     assert.equal(paired.length, 2);
-    assert.equal(different.length, 2);
+    assert.equal(finished.length, 2);
     assert.equal(paired[0], paired[1]);
-    assert.notEqual(different[0], different[1]);
+    // Only the types at the same places decide what ends here, and a target writes that as their requirement.
+    assert.equal(finished[0], finished[1]);
 }
 
 // A constraint selects different concrete methods. A split in a direct
