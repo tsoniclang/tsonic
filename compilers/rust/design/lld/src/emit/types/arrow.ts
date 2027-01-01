@@ -1,6 +1,7 @@
 /** [lld]
  * Keep shared and changing demands distinct for an exclusive callable. Propagate each through conversions. A shared dispatch never reaches a changing capture.
  * Collect selected callable uses and the callable public surface before writing modules. A demanded widening calls its supplier. The same demand determines invocation methods and stored capture bodies.
+ * A bridge that receives a job invokes it. Record the written closure of that input, or the call of its stored carrier. A scoped worker calls its own routine and needs neither.
  * Record the public function pointer constructor separately from a captured callable or boxed adapter.
  * Owns: The code of an arrow.
  * Excludes: Reading verification instructions or deciding program behavior.
