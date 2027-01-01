@@ -243,7 +243,7 @@ export function exactOrigins(link: mut<Link>, type: Id<Type>): boolean {
     return !openInput(link, type).same(type);
 }
 
-// A stored native function has one closed signature.
+// The fixed type of a retained argument or the target of a native place.
 export function closedInput(link: mut<Link>, type: Id<Type>): Id<Type> {
     return withInferred(link, type, false);
 }

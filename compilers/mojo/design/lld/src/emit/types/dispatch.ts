@@ -1,3 +1,4 @@
+/** [lld] Pass each non-place input directly to the thin native field, transferring owned values. A borrowed span never acquires a longer lifetime. */
 /** [lld] When the result of a read requirement borrows only the subject, carry the receiver view origin through the return. Do not borrow the descriptor itself. */
 /** [lld]
  * Owns: Function and interface adapters over selected native alternatives.

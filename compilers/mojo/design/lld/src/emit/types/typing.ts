@@ -223,7 +223,7 @@ export function lent(link: mut<Link>, type: TypeId, change: boolean, bound: Id<T
 export function readFrom(link: mut<Link>, type: Id<Type>, read: Id<Type> | null, change: Id<Type> | null): Id<Type> {
     design();
 }
-/** [lld] The type with the erased origins in every place. A stored native function has one closed signature. */
+/** [lld] The closed form for a retained parameter or the pointee of a native place. A read passed directly to a thin function keeps its inferred origin. */
 export function closedInput(link: mut<Link>, type: Id<Type>): Id<Type> {
     design();
 }

@@ -700,3 +700,61 @@ test("a returned structural record borrows the input inside an optional", () => 
     assert.doesNotMatch(code, /(?:Pair|lendany)\[[^\n]*ImmUnsafeAnyOrigin/);
     assert.match(code, /Optional\[Pair\[[^\n]*origin_of\(source\)/);
 });
+
+test("the native notice borrows two text buffers for one call only", () => {
+    const source = `
+        export type Notice = (message: string, name: string, code: string | null, detail: string | null) => void;
+        export function send(notice: Notice, left: string, right: string): void {
+            notice("event", "name", left, right);
+        }
+    `;
+    const { files } = projectsOf({ source, library: true, accepted: ["send"] }).projects[0];
+    const emitted = files.map(file => file.text).join("\n");
+    assert.match(
+        emitted,
+        /var call: def\(Pointer\[NoneType, ImmUntrackedOrigin\], String, String, var Optional\[StringSpan\[_\]\], var Optional\[StringSpan\[_\]\]\) raises Failure thin/,
+    );
+    assert.doesNotMatch(emitted, /ImmUnsafeAnyOrigin|rebind_var\[/);
+    const first = "first buffer ".repeat(12);
+    const second = "second buffer ".repeat(12);
+    const program = `from tsonic_program.app.entry import NativeNotice, Notice, send
+from tsonic_runtime.fault import Failure
+from tsonic_runtime.object import newobject, known, takeobject
+
+comptime Context = Pointer[NoneType, ImmUntrackedOrigin]
+
+@fieldwise_init
+struct Saved(Movable):
+    var text: Optional[StringSpan[ImmStaticOrigin]]
+
+def report(context: Context, message: String, name: String, var code: Optional[StringSpan[_]], var detail: Optional[StringSpan[_]]) raises Failure:
+    print(String(code.value()))
+    print(String(detail.value()))
+
+def finish(context: Context) raises Failure:
+    var saved = takeobject[Saved](context)
+    print(saved.text is None)
+
+def main():
+    var state = newobject(Saved(None))
+    var notice = Notice(UInt32(4294967295), newobject(NativeNotice(state, report, finish)))
+    var left = String("${first}")
+    var right = String("${second}")
+    try:
+        send(notice, StringSpan(left), StringSpan(right))
+    except failure:
+        print("failure")
+    notice.release()
+`;
+    const check = memoryCheck();
+    check.env = {};
+    assert.equal(runOutput(files, "notice-origins", program, [], check), first + "\n" + second + "\nTrue\n");
+
+    const escapes = program.replace("print(String(code.value()))", "known[Saved](context)[].text = code^");
+    assert.throws(
+        () => runOutput(files, "notice-escape", escapes),
+        error =>
+            /known\[Saved\].*text = code/.test(error.message) &&
+            /cannot implicitly convert|origin.*(lifetime|outlive|mismatch)|incompatible.*origin/i.test(error.message),
+    );
+});

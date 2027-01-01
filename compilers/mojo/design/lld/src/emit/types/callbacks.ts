@@ -14,7 +14,7 @@ export function holdsExecutor(link: Link, type: TypeId, owned: boolean): boolean
     design();
 }
 
-/** [lld] Instantiate the native record with closed thin signatures. Replace a dispatch ref input by its immutable pointer type. Preserve all other parameters and the outcome. The context is an object in a block of its own, so the record has no origin. */
+/** [lld] Keep one thin field for each incoming operation. Keep inferred origins independent on its read inputs. Replace a dispatch ref input by its immutable pointer type. Preserve all other parameters and the outcome. The context is an object in a block of its own, so the record has no origin. */
 export function nativeRecord(link: mut<Link>, type: TypeId, methods: IdList<Method>): void {
     design();
 }

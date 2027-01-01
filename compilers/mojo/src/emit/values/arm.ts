@@ -199,7 +199,7 @@ export function widenValue(link: mut<Link>, from: TypeId, to: TypeId, value: Exp
             // The arm keeps its own origins. Only the whole optional gets those of its variable.
             return plainInvoke(link, intrinsicOptional, inside);
         }
-        if (!link.tree.form(inside).contextual && !seen) {
+        if (!link.tree.form(inside).contextual && !seen && !spanArm(link, from)) {
             return inside;
         }
         const union = valueType(link, to);
@@ -214,7 +214,9 @@ export function widenValue(link: mut<Link>, from: TypeId, to: TypeId, value: Exp
 // A value as the union with `null` that has it.
 export function someValue(link: mut<Link>, from: TypeId, to: TypeId, value: ExpressionId): ExpressionId {
     const given = from.same(to) ? value : widenValue(link, from, to, value);
-    return onlyArm(link.program, to) !== null && !from.same(to) ? inUnion(link, to, given) : given;
+    return onlyArm(link.program, to) !== null && !from.same(to) && !spanArm(link, from)
+        ? inUnion(link, to, given)
+        : given;
 }
 
 // `null` as this union.

@@ -1,3 +1,4 @@
+/** [lld] A text widened to an owned optional must have the optional type even in a temporary without contextual typing. A subsequent read tests presence and projects the text exactly once. */
 /** [lld] Construct a present read optional from the span at its byte origin. Keep ownership explicit when constructing an owned optional. */
 /** [lld] Before borrowing the payload of a computed optional, give its owner a home when the expression has no storage. Preserve a projection of an existing place. A text option tests and projects the same evaluated expression. */
 /** [lld] Convert an optional owner to an optional span by testing for presence before lending the bytes. The reverse conversion constructs a String only on the present branch. Keep a nontrivial operand in a single save. */
