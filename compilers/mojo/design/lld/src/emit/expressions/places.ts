@@ -1,3 +1,5 @@
+/** [lld] An initialized borrowed optional retains the inferred payload type. */
+/** [lld] Let the actual loan determine the origin parameters of an initialized read view. */
 /** [lld] Infer the type of initialized owned class locals with loan parameters from their initializer. Preserve explicit types for uninitialized storage. */
 /** [lld] Copy a projected value with the same native operation as other reads, including a span whose bytes must become owned. */
 /** [lld] A local read of concrete text uses the same typed descriptor as a field or return. Reserve references to original places for pointer loans. */

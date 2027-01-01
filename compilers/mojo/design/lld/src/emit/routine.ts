@@ -1,3 +1,5 @@
+/** [lld] For a read optional bind its payload origin as an inferred input parameter. */
+/** [lld] Keep immediate read view origin parameters inferred when receiving a whole view rather than the owner. */
 /** [lld] Read the selected constructor result binding. Bind retained formal places to the class origin and stored text views to StringSpan of that origin. */
 /** [lld] Resolve the shared result binding against the receiver and declared source parameters after generated prefixes. Preserve carried origins independently of the containing input. */
 /** [lld] Use the selected formal's text span form for synchronous inputs. Record its native form before creating the first reference. */

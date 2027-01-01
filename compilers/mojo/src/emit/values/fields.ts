@@ -38,6 +38,10 @@ function armName(link: Link, union: TypeId, arm: TypeId): string {
 export function itemName(link: Link, union: TypeId, arm: TypeId): string {
     return concat("item_", armName(link, union, arm));
 }
+export function viewName(link: Link, union: TypeId, arm: TypeId, test: boolean): string {
+    return concat(test ? "is_" : "read_", armName(link, union, arm));
+}
+
 export function takeName(link: Link, union: TypeId, arm: TypeId): string {
     return concat("take_", armName(link, union, arm));
 }

@@ -210,6 +210,17 @@ export function loanRecord(link: Link, type: TypeId): boolean {
     );
 }
 
+export function inferredView(link: mut<Link>, type: TypeId, source: TypeId | null): Id<Type> {
+    const name = link.names.structs.at(type).readName;
+    if (name === null) {
+        throw new Error("An inferred union loan needs a read companion");
+    }
+    const binding = link.companion(type, name);
+    const inputs = unionInputs(link, type, source);
+    const run = link.tree.types.run(inputs);
+    return link.tree.types.add(new Type(binding, run));
+}
+
 export function inferredType(link: mut<Link>, source: TypeId | null, type: TypeId): Id<Type> {
     if (!loanRecord(link, type)) {
         return declaredType(link, source, type);
@@ -618,7 +629,7 @@ export function loanType(link: mut<Link>, type: TypeId, change: boolean): Id<Typ
     return result;
 }
 
-function lent(link: mut<Link>, type: TypeId, change: boolean, bound: Id<Type> | null): Id<Type> {
+export function lent(link: mut<Link>, type: TypeId, change: boolean, bound: Id<Type> | null): Id<Type> {
     const form = loanForm(link.program, type, change);
     if (form.same(loanValue)) {
         return valueType(link, type);

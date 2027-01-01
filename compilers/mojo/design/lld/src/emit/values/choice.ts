@@ -1,3 +1,4 @@
+/** [lld] Resolve a borrowed arm at the declaration, including during isa and projection on self. Call the named test and read methods from the use. Derive position in the representative and project through shared arm correspondence. */
 /** [lld] Use the declaration order for the alternatives of the native Variant. Project each arm into the use by the common correspondence. Use the payload type of the generic declaration for self access and for the target of a borrowed pointer. */
 /** [lld] The read type of a text arm is StringSpan at its own origin. The selector uses the same type. A projection keeps the span form. */
 /** [lld] Inspect the tag in the source union, then build the chosen arm using the destination union's own representation. */
@@ -7,6 +8,7 @@ import { design } from "../../../design.js";
 import { Id } from "@base/identity/id";
 import { type mut } from "@platform/core";
 import type { TypeId } from "@types/rows/type-rows";
+import type { uint32 } from "@platform/core";
 import { Type } from "../../tree/type.js";
 import { type ExpressionId } from "../frame/expression.js";
 import type { Link } from "../frame/link.js";
@@ -74,5 +76,13 @@ export function makeRead(
     arm: TypeId,
     value: ExpressionId,
 ): ExpressionId {
+    design();
+}
+
+export function viewPosition(link: Link, union: TypeId, arm: TypeId): uint32 | null {
+    design();
+}
+
+export function viewArm(link: mut<Link>, union: TypeId, arm: TypeId): Id<Type> {
     design();
 }

@@ -153,6 +153,17 @@ export class TraitPair implements ImplicitlyCopyable {
     }
 }
 
+export class LoanOrigin implements ImplicitlyCopyable {
+    readonly source: Id<Binding>;
+    readonly optional: boolean;
+    readonly arm: OriginName | null;
+    constructor(source: Id<Binding>, optional: boolean, arm: OriginName | null) {
+        this.source = source;
+        this.optional = optional;
+        this.arm = arm;
+    }
+}
+
 export class OriginOf implements ImplicitlyCopyable {
     readonly receiver: boolean;
     readonly inputs: Run<Binding>;
@@ -205,6 +216,7 @@ export class ReadReference implements ImplicitlyCopyable {
 export type TypeName =
     | ReadReference
     | VariableName
+    | LoanOrigin
     | OriginOf
     | InteriorOrigin
     | TraitPair

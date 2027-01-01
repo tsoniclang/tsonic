@@ -1,3 +1,4 @@
+/** [lld] A read view parameter of an ordinary input infers the origin arguments from its caller. Retain explicit generic arguments of the source union. */
 /** [lld] Let Mojo infer a class reference parameter or constructor origin from its input. Preserve all application type arguments and keep stored fields fully typed. */
 /** [lld] A bound loan uses its supplied origin in pointers, spans, union views and optional contents. Never cache a type containing routine bindings by source type alone. */
 /** [lld] Before selecting a closed type or variable consult the associated position of the enclosing function. Use the declared receiver and member binding. Descend through generic layouts as for ordinary variables. */
@@ -223,5 +224,14 @@ export function frameTypeAt(link: mut<Link>, position: uint32): Id<Type> {
 
 /** [lld] A read of a type containing an inline cell that would otherwise use an ordinary place is passed as its typed pointer. Use the same convention on calls, function entry and suspended entry. Whole read values, mutable references and device register values retain their own conventions. */
 export function cellInput(link: Link, type: TypeId, content: PassingMode): boolean {
+    design();
+}
+
+export function inferredView(link: mut<Link>, type: TypeId, source: TypeId | null): Id<Type> {
+    design();
+}
+
+/** [lld] Use a carried origin through all layers of a projected loan, including its optional. */
+export function lent(link: mut<Link>, type: TypeId, change: boolean, bound: Id<Type> | null): Id<Type> {
     design();
 }

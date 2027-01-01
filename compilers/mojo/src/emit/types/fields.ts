@@ -1,5 +1,5 @@
 import { copyValue } from "../values/arm.js";
-import { intrinsicStringSpan } from "../../tree/intrinsic.js";
+import { intrinsicBool, intrinsicStringSpan } from "../../tree/intrinsic.js";
 
 import type { Id } from "@base/identity/id";
 import { IdList } from "@base/identity/list";
@@ -45,6 +45,7 @@ import { concreteField, heldRead, holding } from "../frame/held.js";
 import type { Link } from "../frame/link.js";
 import {
     choiceArm,
+    viewArm,
     choiceType,
     makeChoice,
     makeRead,
@@ -58,6 +59,7 @@ import {
     ownerPlace,
     fieldValue,
     itemName,
+    viewName,
     makeFields,
     readField,
     scheduledBox,
@@ -261,6 +263,17 @@ function convert(link: mut<Link>, type: TypeId, result: Id<Type>, form: Conversi
     return method(link, read ? "lent" : "copied", false, result, body);
 }
 
+// Keep the test and projection on the view. Only it knows the arm's exact origin.
+function query(link: mut<Link>, type: TypeId, arm: TypeId, test: boolean): Method {
+    const self = link.tree.addExpression(receiver);
+    const name = viewName(link, type, arm, test);
+    const result = test ? link.plain(intrinsicBool) : viewArm(link, type, arm);
+    const value = test ? testChoice(link, type, self, arm, true) : readChoice(link, type, self, arm, true);
+    let body = new IdList<Statement>();
+    body.append(link.tree.addStatement(new Return(value)));
+    return method(link, name, false, result, body);
+}
+
 function writeFields(link: mut<Link>, type: TypeId, binding: Id<Binding>, companion: Id<Binding>, read: boolean): void {
     let fields = new IdList<StructField>();
     const native = read || recordChoice(link, type);
@@ -286,7 +299,12 @@ function writeFields(link: mut<Link>, type: TypeId, binding: Id<Binding>, compan
         }
         const pointer = !loanForm(link.program, arm, false).whole;
         if (pointer) {
-            if (!read) {
+            if (read) {
+                const test = query(link, type, arm, true);
+                const projection = query(link, type, arm, false);
+                methods.append(link.tree.methods.add(test));
+                methods.append(link.tree.methods.add(projection));
+            } else {
                 const span = spanArm(link, arm);
                 if (native) {
                     const child = choiceArm(link, type, arm);

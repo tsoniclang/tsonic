@@ -28,6 +28,11 @@ definitions.
 A native optional has no separate declaration. Keep its open payload
 when the box decision, loan form and native release agree. Closing the
 optional separately for each use would also split all enclosing classes.
+On a read input infer the contained origin at the call, for example
+`Optional[Pointer[Item, _]]`. This is a parameter of the routine.
+An absent argument supplies a typed empty optional with static origin
+because it has no loan. A present argument supplies its actual origin.
+An initialized optional of a loan infers its type from the value.
 
 ### Read-only text arms
 
@@ -99,6 +104,16 @@ It owns nothing. Lend from the active field in place.
 Keep the origin of the backing object on the loan, the element origin
 on a span and the original receiver on a call. A mutable view stays a
 reference to the whole owner. A field read follows the selected tag.
+
+A read parameter accepts the origins of the actual view. Give each
+borrowed arm its slot in declaration order, using the shared arm
+correspondence. Keep typed tests and projection of these arms on the
+view, where Self names the actual origin of each payload. When widening
+a single loan, use its origin. For a conversion, name the evaluated
+source once and project the origin of each common arm from its type.
+The absent and scalar arms and arms without a source carry no reference,
+so use the static origin only for positions with no loan. Both branches
+of a conversion construct the same destination type.
 Never convert a loan by copying its owner.
 
 Construct from one evaluated argument. To widen or narrow, bind the

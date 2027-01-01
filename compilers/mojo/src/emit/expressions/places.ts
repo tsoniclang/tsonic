@@ -1,3 +1,4 @@
+import { fieldChoice } from "../values/fields.js";
 import { loanRecord, wholeResult, directBody, wholeUnion } from "../types/typing.js";
 import {
     Read,
@@ -62,7 +63,7 @@ import { PackedValue, insideArray, insideField, storedField, packedLoan } from "
 import { typedInput } from "../values/union.js";
 import { UnionBase, sharedPlace, armPlace } from "../values/unions.js";
 import { fieldAt } from "../../layout/class.js";
-import { loanForm, loanValue } from "../../layout/loan.js";
+import { loanForm, loanMaybe, loanValue } from "../../layout/loan.js";
 import { scalar, dispatched, onlyArm } from "../../layout/union.js";
 import type { IdList } from "@base/identity/list";
 import type { Expression } from "../../tree/expression.js";
@@ -467,7 +468,12 @@ export function settle(reading: Reading, frame: mut<Frame>, id: BindingRef, valu
             // A second element of the same list can be lent to the same call. Mojo refuses that for a tracked origin.
             const plain = binding.mode.mutable() && !frame.link.inDevice();
             frame.statement(plain ? new Variable(name, type, given) : new Inferred(name, given, false));
-        } else if (binding.mode.owned() && loanRecord(frame.link, binding.type)) {
+        } else if (
+            (binding.mode.owned() && loanRecord(frame.link, binding.type)) ||
+            (binding.mode.read() &&
+                (fieldChoice(frame.link, binding.type) ||
+                    loanForm(reading.program, binding.type, false).same(loanMaybe)))
+        ) {
             frame.statement(new Inferred(name, given, false));
         } else {
             frame.statement(new Variable(name, type, given));

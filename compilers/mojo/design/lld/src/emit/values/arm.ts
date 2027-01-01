@@ -1,3 +1,4 @@
+/** [lld] Construct a present read optional from the span at its byte origin. Keep ownership explicit when constructing an owned optional. */
 /** [lld] Before borrowing the payload of a computed optional, give its owner a home when the expression has no storage. Preserve a projection of an existing place. A text option tests and projects the same evaluated expression. */
 /** [lld] Convert an optional owner to an optional span by testing for presence before lending the bytes. The reverse conversion constructs a String only on the present branch. Keep a nontrivial operand in a single save. */
 /** [lld] Use the source union for inspecting a tag and the destination union for constructing one. A raw carrier can only be reused under identical encodings. */

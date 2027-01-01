@@ -1,6 +1,6 @@
 import { kindString } from "@types/domains/domains";
 import { plainType } from "../../layout/shape.js";
-import { intrinsicString, intrinsicStringSpan } from "../../tree/intrinsic.js";
+import { intrinsicOptional, intrinsicString, intrinsicStringSpan } from "../../tree/intrinsic.js";
 import { operatorIsNot } from "../../tree/operator.js";
 import { plainInvoke } from "../adapters/view.js";
 import { followed } from "../slots/moved.js";
@@ -38,7 +38,7 @@ import type { Frame } from "../frame/frame.js";
 import type { Link } from "../frame/link.js";
 import { fieldChoice, insertField, takeName } from "./fields.js";
 import { makeChoice, nativeChoice, presentChoice, readChoice, recordChoice } from "./choice.js";
-import { loanType, spanArm, armType, valueType } from "../types/typing.js";
+import { spanArm, armType, valueType } from "../types/typing.js";
 
 // Union_a1b2c3d4(parts)
 export function inUnion(link: mut<Link>, union: TypeId, parts: ExpressionId): ExpressionId {
@@ -75,7 +75,7 @@ function textOption(link: mut<Link>, type: TypeId, value: ExpressionId, read: bo
     const there = binary(link.tree, operatorIsNot, value, none);
     const inside = shown(link.tree, value, "value");
     const text = plainInvoke(link, read ? intrinsicStringSpan : intrinsicString, inside);
-    const target = read ? loanType(link, type, false) : valueType(link, type);
+    const target = read ? link.plain(intrinsicOptional) : valueType(link, type);
     const callee = typeValue(link.tree, target);
     const some = invoke1(link.tree, callee, text);
     return link.tree.addExpression(new Choice(there, some, none));

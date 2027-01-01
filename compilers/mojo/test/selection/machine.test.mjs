@@ -833,13 +833,15 @@ test("a mixed union input can borrow an individual arm and a complete union", ()
         }`;
     const { files } = projectsOf({ source }).projects[0];
     const entry = files.find(file => file.path.endsWith("entry.mojo")).text;
-    assert.match(entry, /def matches\(var item: \w+Read\[/);
+    assert.match(entry, /def matches\(var item: \w+Read\)/);
     const sourceFiles = files.map(file => file.text).join("\n");
     assert.match(
         sourceFiles,
         /payload: Variant\[Pointer\[First, Self\.origin_r\], Pointer\[Second, Self\.origin_r1\]\]/,
     );
-    assert.match(entry, /item\.payload\.isa\[Pointer\[First, ImmUnsafeAnyOrigin\]\]\(\)/);
+    assert.match(entry, /item\.is_first\(\) and item\.read_first\(\)\[\]\.text/);
+    assert.match(entry, /def read_first\(self\) -> Pointer\[First, Self\.origin_r\]/);
+    assert.doesNotMatch(sourceFiles, /UnsafeAnyOrigin/);
     assert.doesNotMatch(sourceFiles, /item_(first|second): Optional\[Pointer/);
     assert.equal(runOutput(files, "mixed-union-forward"), "");
 });
@@ -877,8 +879,9 @@ test("constant labels select a whole union, a mixed read and an owned optional b
     const { files } = projectsOf({ source }).projects[0];
     const entry = files.find(file => file.path.endsWith("entry.mojo")).text;
     assert.match(entry, /value\.payload\.isa\[String\]\(\)/);
-    assert.match(entry, /value\.payload\.isa\[Pointer\[String, ImmUnsafeAnyOrigin\]\]\(\)/);
-    assert.match(entry, /elif value(?:_\d+)?\.value\(\)\[\] == "one"/);
+    assert.match(entry, /value\.is_string\(\)/);
+    assert.match(entry, /elif value(?:_\d+)?\.value\(\) == "one"/);
+    assert.doesNotMatch(entry, /UnsafeAnyOrigin/);
     assert.equal(runOutput(files, "carrier-labels"), "");
 });
 
@@ -906,7 +909,7 @@ test("a union read passed through a return or field remains usable at a whole in
         }`;
     const { files } = projectsOf({ source }).projects[0];
     const entry = files.find(file => file.path.endsWith("entry.mojo")).text;
-    assert.match(entry, /def first\(.*\).* -> Pointer\[Item, ImmUnsafeAnyOrigin\]/);
+    assert.match(entry, /def first\(.*\).* -> Pointer\[Item, origin_of\(items\)\]/);
     assert.doesNotMatch(entry, /first_result\.copied\(\)/);
     assert.equal(runOutput(files, "read-through-result"), "");
 });
@@ -938,7 +941,8 @@ test("read narrowing into another union converts only the surviving alternatives
     const entry = files.find(file => file.path.endsWith("entry.mojo")).text;
     const check = entry.slice(entry.indexOf("def check(")).split("\n\ndef ")[0];
     assert.doesNotMatch(check, /AOrBRead\[|Pointer\[C,/);
-    assert.match(check, /DestRead\[/);
+    assert.match(check, /DestRead\[type_of\(loan\)\.origin_r, type_of\(loan\)\.origin_r1, ImmStaticOrigin\]/);
+    assert.doesNotMatch(entry, /UnsafeAnyOrigin/);
     assert.equal(runOutput(files, "narrow-once"), "");
 });
 

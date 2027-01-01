@@ -1,3 +1,4 @@
+/** [lld] LoanOrigin projects the origin of a bound pointer, span, optional payload or a named origin parameter on a view. This projection evaluates no term. */
 /** [lld] A formal that supplies a retained place holds the explicit native reference origin. Other parameters use their existing convention. */
 /** [lld] OriginOf holds the native receiver and the exact allocated bindings whose places back this result. Narrow mutable access only at a read boundary. */
 /** [lld] Use the origin of the bytes for a StringSpan arm of a read view. A pointer arm uses the origin of the stored place. */
@@ -133,6 +134,15 @@ export class TraitPair implements ImplicitlyCopyable {
     }
 }
 
+export class LoanOrigin implements ImplicitlyCopyable {
+    readonly source: Id<Binding>;
+    readonly optional: boolean;
+    readonly arm: OriginName | null;
+    constructor(source: Id<Binding>, optional: boolean, arm: OriginName | null) {
+        design();
+    }
+}
+
 export class OriginOf implements ImplicitlyCopyable {
     readonly receiver: boolean;
     readonly inputs: Run<Binding>;
@@ -176,6 +186,7 @@ export class ReadReference implements ImplicitlyCopyable {
 export type TypeName =
     | ReadReference
     | VariableName
+    | LoanOrigin
     | OriginOf
     | InteriorOrigin
     | TraitPair

@@ -1,7 +1,9 @@
-import { intrinsicStringSpan } from "../../tree/intrinsic.js";
+import { Id } from "@base/identity/id";
+import { Type, LoanOrigin, readOrigin } from "../../tree/type.js";
+import { intrinsicStringSpan, intrinsicStaticOrigin } from "../../tree/intrinsic.js";
 import { plainInvoke } from "../adapters/view.js";
 import { convertView } from "./view.js";
-import { Choice, Member, Receiver } from "../../tree/expression.js";
+import { Choice, Member, Receiver, Reference } from "../../tree/expression.js";
 import { temporary } from "../../tree/binding.js";
 import {
     reference,
@@ -42,15 +44,24 @@ import {
     runtimeWidearm,
     runtimeWidemaybe,
 } from "../../runtime/catalog.js";
-import { Evaluate, Variable } from "../../tree/statement.js";
+import { Evaluate, Inferred } from "../../tree/statement.js";
 import { absent } from "../../tree/literal.js";
 import { operatorEqual, operatorIs, operatorIsNot, operatorNotEqual, operatorOr } from "../../tree/operator.js";
 import { applied, applied2, runtimeCall } from "../adapters/apply.js";
 import { armOut, inUnion, typedNumber, widenValue } from "./arm.js";
 import type { Link } from "../frame/link.js";
 import { armPlace, UnionBase } from "./unions.js";
-import { hasArm, nativeChoice, recordChoice, testChoice, makeChoice, readChoice, makeRead } from "./choice.js";
-import { origin, spanArm, loanType, valueType } from "../types/typing.js";
+import {
+    viewPosition,
+    hasArm,
+    nativeChoice,
+    recordChoice,
+    testChoice,
+    makeChoice,
+    readChoice,
+    makeRead,
+} from "./choice.js";
+import { unionInputs, lent, spanArm, loanType, valueType } from "../types/typing.js";
 import type { TypeId } from "@types/rows/type-rows";
 
 export function test(
@@ -166,9 +177,78 @@ function testArm(link: mut<Link>, union: TypeId, value: ExpressionId, arm: TypeI
     return binary(link.tree, operatorEqual, value, number);
 }
 
+// An empty arm has no address. Keep the type of a single evaluated loan for every other arm.
+function injection(link: mut<Link>, from: TypeId, to: TypeId, value: ExpressionId): Id<Type> {
+    const row = link.tree.expressions.at(value);
+    if (loanForm(link.program, from, false).whole) {
+        const fromEmpty = link.plain(intrinsicStaticOrigin);
+        return lent(link, to, false, fromEmpty);
+    }
+    if (!is<Reference>(row)) {
+        throw new Error("The origin of an injected loan needs its evaluated binding");
+    }
+    const fromLoan = link.plain(new LoanOrigin(row.binding, false, null));
+    return lent(link, to, false, fromLoan);
+}
+
+function projection(link: mut<Link>, from: TypeId, arm: TypeId, value: ExpressionId): Id<Type> {
+    if (!hasArm(link, from, arm) || loanForm(link.program, arm, false).whole) {
+        return link.plain(intrinsicStaticOrigin);
+    }
+    const row = link.tree.expressions.at(value);
+    if (!is<Reference>(row)) {
+        throw new Error("A projected origin needs a bound union");
+    }
+    if (onlyArm(link.program, from) !== null) {
+        return link.plain(new LoanOrigin(row.binding, true, null));
+    }
+    const position = viewPosition(link, from, arm);
+    if (position === null) {
+        throw new Error("A borrowed union arm needs its origin slot");
+    }
+    return link.plain(new LoanOrigin(row.binding, false, readOrigin(position)));
+}
+
+// All branches use the same projected arguments. Reorder them by the target declaration.
+function destination(link: mut<Link>, from: TypeId, to: TypeId, value: ExpressionId): Id<Type> {
+    const only = onlyArm(link.program, to);
+    if (only !== null) {
+        const origin = projection(link, from, only, value);
+        return lent(link, to, false, origin);
+    }
+    if (!fieldChoice(link, to)) {
+        return loanType(link, to, false);
+    }
+    const name = link.names.structs.at(to).readName;
+    if (name === null) {
+        throw new Error("No companion for a union view");
+    }
+    const binding = link.companion(to, name);
+    let inputs = unionInputs(link, to, null);
+    const representative = link.names.families.groups.layout(to);
+    let any = false;
+    for (let i: uint32 = 0; i < link.program.types.memberCount(representative); i += 1) {
+        const payload = link.program.types.member(representative, i);
+        const arm = representative.same(to) ? payload : link.names.families.source.arm(to, payload);
+        if (arm === null) {
+            throw new Error("A union conversion lost its shared arm");
+        }
+        if (viewPosition(link, to, arm) !== null) {
+            const origin = projection(link, from, arm, value);
+            inputs.append(origin);
+            any = true;
+        }
+    }
+    if (!any) {
+        inputs.append(link.plain(intrinsicStaticOrigin));
+    }
+    const run = link.tree.types.run(inputs);
+    return link.tree.types.add(new Type(binding, run));
+}
+
 function widenLoan(link: mut<Link>, from: TypeId, to: TypeId, value: ExpressionId): ExpressionId {
     if (fieldChoice(link, to)) {
-        const form = loanType(link, to, false);
+        const form = injection(link, from, to, value);
         return makeRead(link, to, form, from, value);
     }
     const wanted = loanForm(link.program, to, false);
@@ -186,7 +266,12 @@ function widenLoan(link: mut<Link>, from: TypeId, to: TypeId, value: ExpressionI
         return inUnion(link, to, parts);
     }
     if (absence(link.program, from)) {
-        return wanted.same(loanMaybe) ? value : noLoan(link, to, wanted);
+        if (wanted.same(loanMaybe)) {
+            const empty = injection(link, from, to, value);
+            const make = typeValue(link.tree, empty);
+            return invoke0(link.tree, make);
+        }
+        return noLoan(link, to, wanted);
     }
     if (tagged(link.program, from)) {
         // A union of numbers is stored, and its loan is a copy.
@@ -197,9 +282,12 @@ function widenLoan(link: mut<Link>, from: TypeId, to: TypeId, value: ExpressionI
     const only = onlyArm(link.program, from);
     if (wanted.same(loanMaybe)) {
         // Mojo makes one conversion by itself: from the loan of the arm, or from its origin, and not both.
-        const type = loanType(link, to, false);
+        if (only !== null) {
+            return value;
+        }
+        const type = injection(link, from, to, value);
         const callee = typeValue(link.tree, type);
-        return only !== null ? value : invoke1(link.tree, callee, value);
+        return invoke1(link.tree, callee, value);
     }
     const wide = wanted.same(loanWide);
     const arm = only ?? from;
@@ -243,7 +331,7 @@ function eachArm(link: mut<Link>, from: TypeId, through: TypeId, to: TypeId, val
     const view = fieldChoice(link, from);
     const optional = onlyArm(link.program, from) !== null;
     const narrow = onlyArm(link.program, to) !== null;
-    const target = loanType(link, to, false);
+    const target = destination(link, from, to, value);
     let result: ExpressionId | null = null;
     for (let i = link.program.types.memberCount(from); i > 0; i -= 1) {
         const arm = link.program.types.member(from, i - 1);
@@ -329,20 +417,21 @@ export function typedInput(
     }
     let arm = value;
     if (spanArm(frame.link, source)) {
-        const from = origin(frame.link, false);
-        const form = frame.link.typeOf1(intrinsicStringSpan, from);
         const name = frame.link.tree.bindings.add(temporary("text", 1));
         const span = frame.link.tree.form(value).textSpan ? value : plainInvoke(frame.link, intrinsicStringSpan, value);
-        frame.statement(new Variable(name, form, span));
+        frame.statement(new Inferred(name, span, false));
         frame.link.tree.markText(name, true);
         arm = reference(frame.link.tree, name);
     } else if (!loanForm(frame.link.program, source, false).whole) {
         arm = holding(frame.link, value, heldRead);
         const pointer = frame.link.tree.expressions.at(arm);
-        if (into || (is<Member>(pointer) && is<Receiver>(frame.link.tree.expressions.at(pointer.value)))) {
-            const form = loanType(frame.link, source, false);
+        if (
+            into ||
+            onlyArm(frame.link.program, target) !== null ||
+            (is<Member>(pointer) && is<Receiver>(frame.link.tree.expressions.at(pointer.value)))
+        ) {
             const name = frame.link.tree.bindings.add(temporary("loan", 1));
-            frame.statement(new Variable(name, form, arm));
+            frame.statement(new Inferred(name, arm, false));
             arm = reference(frame.link.tree, name);
         }
     }
@@ -360,11 +449,9 @@ export function convertRead(
         return value;
     }
     let input = value;
-    if (!followed(frame.link.tree, value)) {
-        // Resolve the declared origins once before selecting a payload by type.
-        const form = loanType(frame.link, source, false);
+    if (!is<Reference>(frame.link.tree.expressions.at(value))) {
         const name = frame.link.tree.bindings.add(temporary("loan", 1));
-        frame.statement(new Variable(name, form, value));
+        frame.statement(new Inferred(name, value, false));
         input = reference(frame.link.tree, name);
     }
     return eachArm(frame.link, source, through, target, input);

@@ -6,6 +6,7 @@ import { Intrinsic, NumberName } from "../tree/intrinsic.js";
 import type { Run } from "../tree/run.js";
 import type { Tree } from "../tree/tree.js";
 import {
+    LoanOrigin,
     OriginOf,
     ReadReference,
     VariableName,
@@ -70,6 +71,16 @@ export class TypePrinter {
         const name = row.name;
         if (is<Id<Binding>>(name)) {
             this.name(name);
+        } else if (is<LoanOrigin>(name)) {
+            this.intrinsic("type_of");
+            this.out.text("(");
+            this.name(name.source);
+            if (name.optional) {
+                this.out.text(".value()");
+            }
+            this.out.text(").");
+            const arm = name.arm;
+            this.out.text(arm === null ? "origin" : arm.name);
         } else if (is<OriginOf>(name)) {
             this.origin(name);
         } else if (is<ReadReference>(name)) {

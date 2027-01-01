@@ -1,3 +1,4 @@
+/** [lld] Derive test and read method names from the unique arm name in the representative. */
 /** [lld] The loan of a stored text arm is a span of its bytes. The loan of a nontext place keeps the pointer convention. */
 /** [lld] Place the representative tag before the matching stored member. Use the same arm correspondence for its name and position. */
 /** [lld]
@@ -56,5 +57,9 @@ export function makeFields(
 
 /** [lld] Construct one owned field and leave every other field empty. */
 export function insertField(link: mut<Link>, union: TypeId, arm: TypeId, item: ExpressionId): ExpressionId {
+    design();
+}
+
+export function viewName(link: Link, union: TypeId, arm: TypeId, test: boolean): string {
     design();
 }

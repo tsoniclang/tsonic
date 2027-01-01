@@ -1,4 +1,5 @@
-import { intrinsicPointer, intrinsicStringSpan, intrinsicStaticOrigin } from "../tree/intrinsic.js";
+import { loanForm, loanMaybe } from "../layout/loan.js";
+import { intrinsicAny, intrinsicPointer, intrinsicStringSpan, intrinsicStaticOrigin } from "../tree/intrinsic.js";
 import { settle } from "./expressions/places.js";
 import { movedOut } from "./slots/moved.js";
 import { type Frame } from "./frame/frame.js";
@@ -36,6 +37,7 @@ import {
     spanArm,
     loanRecord,
     inferredType,
+    inferredView,
     whichType,
     cellInput,
     boundContent,
@@ -356,12 +358,20 @@ function parameter(
         frame.link.tree.markText(name, true);
     }
     const record = loanRecord(frame.link, row.type);
+    const view = row.mode.read() && form.convention.same(conventionOwn);
+    const optional =
+        row.mode.read() && !frame.link.inDevice() && loanForm(reading.program, row.type, false).same(loanMaybe);
+    const inferred = optional ? frame.link.plain(intrinsicAny) : null;
     const type =
         span && origin !== null
             ? frame.link.typeOf1(intrinsicStringSpan, origin)
             : record
               ? inferredType(frame.link, row.declared, row.type)
-              : form.type;
+              : view
+                ? inferredView(frame.link, row.type, row.declared)
+                : inferred !== null
+                  ? boundContent(frame.link, row.declared, row.type, row.mode, inferred)
+                  : form.type;
     let formal = new Parameter(form.convention, name, type);
     if (!span && origin !== null) {
         formal.referenceOrigin = origin;
