@@ -1,3 +1,4 @@
+import { optionalPayload } from "@program/types/type-contents";
 import { MachineTarget, Storage, storageEnd } from "@core/operations/machine";
 import { BindingRef } from "@core/bodies/structure";
 import { EndValue, EndRange, EndOffer } from "@program/targets/control/cleanup";
@@ -7,7 +8,9 @@ import { arity, argument } from "./union.js";
 import { Id } from "@base/identity/id";
 import { PairIndex } from "@base/identity/pair-index";
 import { zeros, type Uint32Vector } from "@base/identity/uint32-vector";
-import { Call, type ExpressionKind } from "@core/bodies/expressions";
+import { Needs, Dependence } from "@program/targets/parameters/dependence";
+import { ValueUses } from "@program/targets/parameters/uses";
+import { Call, Literal, Scalar, Cast, Negate, type ExpressionKind } from "@core/bodies/expressions";
 import type { InstanceId, InstanceKey, RequirementKey } from "@core/storage/key";
 import { Error, is, move, type borrow, type ImplicitlyCopyable, type mut, type uint32 } from "@platform/core";
 import { appendRow, createList, rowAt, rowCount, type List } from "@platform/list";
@@ -16,36 +19,72 @@ import { Host, type Invocation, type Target } from "@program/targets/control/bod
 import type { Use, Suspension } from "@program/targets/control/events";
 import type { Selection } from "@program/targets/publication/select";
 import type { Definitions, Representatives } from "@program/targets/definitions";
-import { ClassType, InterfaceType, Variable, type TypeId, type TypeRow } from "@types/rows/type-rows";
+import { routineSubject } from "@program/targets/parameters/subject";
+import { InterfaceType, Variable, type TypeId, type TypeRow } from "@types/rows/type-rows";
 
-export function receiverSlot(program: Program, source: Definitions, id: InstanceId, position: uint32): uint32 | null {
-    const receiver = source.receiver(id);
-    if (receiver === null) {
-        return null;
-    }
-    const shape = program.types.at(receiver).shape;
-    if (!is<ClassType>(shape)) {
-        return null;
-    }
-    const owner = shape.declaration;
-    for (let i: uint32 = 0; i < program.types.argumentCount(receiver); i += 1) {
-        const slot = program.types.at(program.types.argument(receiver, i)).shape;
-        if (is<Variable>(slot) && !slot.asked && !slot.declaration.same(owner) && slot.position === position) {
-            return i;
+export function nativeNeeds(program: Program, selected: Selection, source: Definitions): Dependence {
+    let needs = new Needs(program.instances());
+    let uses = new ValueUses();
+    for (let i: uint32 = 0; i < program.instances(); i += 1) {
+        if (!selected.facts.index.body(i)) {
+            continue;
+        }
+        const id = new Id<InstanceKey>(i);
+        const subject = routineSubject(program, selected, id);
+        if (subject.count === 0) {
+            continue;
+        }
+        const body = selected.body(i, new Host());
+        uses.collect(body);
+        for (let j: uint32 = 0; j < body.expressionCount(); j += 1) {
+            const ref = body.expressionRef(j);
+            const row = body.expression(ref);
+            if (!row.reachable || !program.types.storageKind(row.type).numeric()) {
+                continue;
+            }
+            const kind: borrow<ExpressionKind<Use, Invocation, Suspension>> = row.kind;
+            if (
+                uses.formed.lookup(i, j) === null &&
+                !is<Literal>(kind) &&
+                !is<Scalar<Use>>(kind) &&
+                !is<Negate<Use>>(kind) &&
+                !is<Cast<Use>>(kind)
+            ) {
+                continue;
+            }
+            const open = source.expression(id, ref);
+            const slot = open === null ? null : subject.position(program, open);
+            if (slot !== null) {
+                needs.mark(i, slot);
+                needs.hide(i);
+            }
         }
     }
-    return null;
+    return new Dependence(program, selected, source, move(needs));
 }
 
-export function slotOf(program: Program, source: Definitions, id: InstanceId, shape: Variable): uint32 {
-    const owner = program.instance(id).application.owner;
-    if (owner !== null) {
-        const nominal = program.types.at(owner).shape;
-        if (!is<ClassType>(nominal) || !shape.declaration.same(nominal.declaration)) {
-            return receiverSlot(program, source, id, shape.position) ?? arity(program, source, owner) + shape.position;
-        }
+export function nativeConvention(
+    program: Program,
+    selected: Selection,
+    needs: Dependence,
+    keys: mut<PairIndex>,
+    id: InstanceId,
+): uint32 {
+    if (needs.none(program, id)) {
+        return 0;
     }
-    return shape.position;
+    const subject = routineSubject(program, selected, id);
+    let key: uint32 = 0;
+    for (let i: uint32 = 0; i < subject.count; i += 1) {
+        if (!needs.at(id, i)) {
+            continue;
+        }
+        const label = keys.count() + 1;
+        const row = keys.insert(key, i, label) ?? label;
+        const index = keys.count() + 1;
+        key = keys.insert(row, subject.actual(program, i).position, index) ?? index;
+    }
+    return key;
 }
 
 export function staticCall(program: Program, requirement: RequirementKey): boolean {
@@ -127,7 +166,16 @@ class Choices {
     readonly source: borrow<Definitions, source>;
     readonly positions: borrow<PairIndex, positions>;
 
-    constructor(program: Program, groups: Representatives, source: Definitions, positions: PairIndex) {
+    readonly selected: borrow<Selection, selected>;
+
+    constructor(
+        program: Program,
+        groups: Representatives,
+        source: Definitions,
+        positions: PairIndex,
+        selected: Selection,
+    ) {
+        this.selected = selected;
         this.program = program;
         this.groups = groups;
         this.source = source;
@@ -135,30 +183,20 @@ class Choices {
     }
 
     slot(id: InstanceId, type: TypeId): uint32 | null {
-        const shape = this.program.types.at(type).shape;
-        if (!is<Variable>(shape) || shape.asked) {
-            return null;
-        }
-        const slot = slotOf(this.program, this.source, id, shape);
-        return this.positions.lookup(this.groups.routine(id).position, slot) === null ? null : slot;
+        const slot = routineSubject(this.program, this.selected, id).position(this.program, type);
+        return slot !== null && this.positions.lookup(this.groups.routine(id).position, slot) !== null ? slot : null;
     }
 
     actual(id: InstanceId, arg: TypeId): Term {
-        const variable = this.program.types.at(arg).shape;
-        if (!is<Variable>(variable)) {
+        const position = routineSubject(this.program, this.selected, id).position(this.program, arg);
+        if (position === null) {
             throw new Error("Expected a selected Rust contract parameter");
         }
-        const position = slotOf(this.program, this.source, id, variable);
         return leaf(this.slot(id, arg), this.closed(id, position));
     }
 
     closed(id: InstanceId, position: uint32): TypeId {
-        const app = this.program.instance(id).application;
-        const owner = app.owner;
-        const count: uint32 = owner === null ? 0 : arity(this.program, this.source, owner);
-        return owner !== null && position < count
-            ? argument(this.program, this.source, owner, owner, position)
-            : this.program.at(app.actuals, position - count);
+        return routineSubject(this.program, this.selected, id).actual(this.program, position);
     }
 
     // Both images are supplied by the selected call. The closed image
@@ -539,12 +577,12 @@ function releaseDemand(view: Choices, ends: EndPlan, edges: List<Forwarding>, se
 
 // End traits live on the argument's type, not on the type using it.
 // Supply only the operations that a retained routine actually requires.
-function endSuppliers(view: Choices, ends: EndPlan, required: PairIndex): PairIndex {
+function endSuppliers(view: Choices, ends: EndPlan, required: PairIndex, forwarded: PairIndex): PairIndex {
     let result = new PairIndex();
     for (let i: uint32 = 0; i < view.program.instances(); i += 1) {
         const id = new Id<InstanceKey>(i);
         const first = view.groups.routine(id);
-        if (first.same(id) || !ends.selection.facts.index.body(i)) {
+        if (!ends.selection.facts.index.body(i)) {
             continue;
         }
         const app = view.program.instance(id).application;
@@ -554,14 +592,21 @@ function endSuppliers(view: Choices, ends: EndPlan, required: PairIndex): PairIn
             if (view.positions.lookup(first.position, j) === null || required.lookup(first.position, j) === null) {
                 continue;
             }
-            const wanted = ends.operation(view.closed(first, j));
-            const type = view.closed(id, j);
+            const local = ends.operation(view.closed(first, j));
+            const argumentType = view.closed(id, j);
+            // The runtime implements Option<T> in terms of the same operation on T.
+            const type = optionalPayload(view.program, argumentType) ?? argumentType;
             if (ends.releasing.has(type) && !ends.ends(type)) {
                 continue;
             }
-            const supplied = ends.consumingEnd(type);
-            const actual: uint32 = supplied && ends.nativeEnd(type) ? 1 : ends.operation(type);
-            if ((wanted === 1 || wanted === 2) && actual < wanted) {
+            const actual: uint32 = ends.consumingEnd(type) && ends.nativeEnd(type) ? 1 : ends.operation(type);
+            for (let wanted: uint32 = 1; wanted <= 2; wanted += 1) {
+                if (
+                    actual >= wanted ||
+                    (wanted !== local && forwarded.lookup(first.position, j * 4 + wanted) === null)
+                ) {
+                    continue;
+                }
                 result.insert(type.position, wanted, 1);
                 if (actual === 0) {
                     result.insert(view.groups.layout(type).position, wanted + 2, 1);
@@ -588,15 +633,15 @@ export class Bounds {
     private readonly suppliers: PairIndex;
     private readonly forwarded: PairIndex;
     constructor(program: Program, ends: EndPlan, source: Definitions, groups: Representatives, positions: PairIndex) {
-        const view = new Choices(program, groups, source, positions);
+        const view = new Choices(program, groups, source, positions, ends.selection);
         let witnesses = createList<Witness>();
         let terms = createList<Term>();
         let direct = createList<Bound>();
         const edges = collect(view, ends.selection, witnesses, terms, direct);
         let forwarded = new PairIndex();
         const releases = releaseDemand(view, ends, edges, forwarded);
+        this.suppliers = endSuppliers(view, ends, releases, forwarded);
         this.forwarded = move(forwarded);
-        this.suppliers = endSuppliers(view, ends, releases);
         this.releases = move(releases);
 
         const implementations = applications(program, witnesses, terms);

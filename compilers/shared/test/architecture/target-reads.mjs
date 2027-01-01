@@ -709,6 +709,15 @@ function constructedHere(checker, expr, name, declaration) {
     );
 }
 
+function localBuilder(checker, expr, path, name, key) {
+    const collect = path === "program/targets/parameters/uses" && name === "ValueUses" && key === "collect";
+    const needs =
+        path === "program/targets/parameters/dependence" &&
+        name === "Needs" &&
+        (key === "mark" || key === "close" || key === "hide");
+    return (collect || needs) && freshLocal(checker, expr, name);
+}
+
 function checkMember(checker, node, expr, key, fail) {
     for (const { path, name, type } of owners(checker, expr)) {
         const label = name + "." + key;
@@ -740,6 +749,7 @@ function checkMember(checker, node, expr, key, fail) {
                 name === "Emission" &&
                 (key === "handle" || key === "labels")
             ) &&
+            !localBuilder(checker, expr, path, name, key) &&
             declared.parameters.some(p => p.name.getText() === "this" && p.type?.getText().startsWith("mut<"))
         ) {
             fail(node, "write through " + label);

@@ -23,7 +23,7 @@ import {
     type NativeAlias,
     type StaticValue,
     type Struct,
-    type StructEnd,
+    type TypeEnd,
     type Trait,
     type SliceView,
 } from "../tree/item.js";
@@ -42,7 +42,7 @@ import { RustNames } from "./names.js";
 
 export class OutputModule {
     readonly id: ModuleId;
-    declarations: List<Struct | StructEnd | NativeAlias | Trait | SliceView | StaticValue>;
+    declarations: List<Struct | TypeEnd | NativeAlias | Trait | SliceView | StaticValue>;
     path: string;
     name: string;
     parent: uint32 | null;
@@ -73,7 +73,7 @@ export class OutputModules {
     declare(
         this: mut<OutputModules>,
         id: ModuleId,
-        row: Struct | StructEnd | NativeAlias | Trait | SliceView | StaticValue,
+        row: Struct | TypeEnd | NativeAlias | Trait | SliceView | StaticValue,
     ): void {
         design();
     }

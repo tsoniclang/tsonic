@@ -24,6 +24,8 @@
  * private hole variables do not extend its arity. A change of representative rebinds
  * the reason's occurrence and phase to the chosen body.
  * A writer may prove one external link at multiple applications. Require the same declaration, open signature, overload, origins, receiver and modes. A different failure, suspension or execution contract cannot share that operation. Keep each closed application for verification.
+ * Keep each non-empty supplier set, its input position and all executor needs in the choice.
+ * An empty or unknown set contributes no decision to the group.
  */
 import { design } from "../../design.js";
 import type { Result, Storage, SelectedBody } from "./control/bodies.js";

@@ -2,6 +2,35 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 
 export function supplierReads(check) {
+    test("only target-owned builders may collect uses or mark parameter needs", () => {
+        const imports = `
+            import { Needs } from "@program/targets/parameters/dependence";
+            import { ValueUses } from "@program/targets/parameters/uses";
+        `;
+        check(
+            imports +
+                `
+            function gather(body) {
+                let uses = new ValueUses();
+                uses.collect(body);
+                let needs = new Needs(1);
+                needs.mark(0, 0);
+                needs.close(0);
+                needs.hide(0);
+            }
+        `,
+        );
+        assert.throws(() => check(imports + "function bad(n: Needs) { n.mark(0, 0); }"), /write through Needs.mark/);
+        assert.throws(
+            () => check(imports + "function bad(u: ValueUses, body) { u.collect(body); }"),
+            /write through ValueUses.collect/,
+        );
+        assert.throws(
+            () => check(imports + "function bad(n: Needs) { let x = new Needs(1); x = n; x.hide(0); }"),
+            /write through Needs.hide/,
+        );
+    });
+
     test("a writer reads module constant escape without tracing or indexing loans", () => {
         const reader = `
         import type { ModuleConstantId } from "@core/storage/key";

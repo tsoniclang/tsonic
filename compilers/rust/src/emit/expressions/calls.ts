@@ -586,7 +586,7 @@ function application(
             const key = page.layout.families.source.requirement(own, point);
             if (key !== null) {
                 const receiver = page.program.types.at(key.owner).shape;
-                if (is<TypeVariable>(receiver) && page.layout.families.binder(page.program, own, receiver) !== null) {
+                if (is<TypeVariable>(receiver) && page.layout.families.binder(page.program, own, key.owner) !== null) {
                     const method = requirementName(page.program.name(key.member));
                     const effect = page.layout.families.groups.requirementFails(key)
                         ? page.layout.families.groups.requirementCallFails(page.body, point)

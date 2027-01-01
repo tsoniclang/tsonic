@@ -337,7 +337,8 @@ export class Invocation {
     readonly retainsTask: boolean;
     /** [lld]
      * One set per formal input in Call.inputs order, excluding the separate receiver.
-     * An empty set proves no callback can arrive. Null means unresolved.
+     * At one call an empty set proves no callback can arrive. Null means unresolved.
+     * In a grouped body only a non-empty set is evidence. Never infer absence from the representative.
      * Never expose the private supplier source, operation or slot.
      */
     readonly suppliers: List<List<CallbackSupplier> | null>;

@@ -536,6 +536,7 @@ function suppliers(scope: DefinitionScope, path: mut<Decisions>, call: Invocatio
         const set = rowAt(call.suppliers, i);
         if (
             set === null ||
+            rowCount(set) === 0 ||
             (is<MachineTarget>(target) &&
                 machineProjection(target) === null &&
                 target.storedInput(scope.program.types, i) === null)

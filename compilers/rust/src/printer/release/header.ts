@@ -2,7 +2,7 @@ import { releaseMethod } from "../../tree/routine.js";
 import { type owned, Error, type ImplicitlyCopyable, type mut, type uint32 } from "@platform/core";
 import { groupName } from "../../tree/work.js";
 import { concat } from "../../platform/format.js";
-import type { StructEnd, Enumeration } from "../../tree/item.js";
+import type { TypeEnd, Enumeration } from "../../tree/item.js";
 import type { Tree } from "../../tree/tree.js";
 import type { Type } from "../../tree/type.js";
 import type { Writer } from "../writer.js";
@@ -90,7 +90,7 @@ export function queueName(group: uint32 | null): string {
 
 // What implements the step of a group. The rows of a tied group share one lifetime.
 export class StepOwner implements ImplicitlyCopyable {
-    declaration: StructEnd | Enumeration | null;
+    declaration: TypeEnd | Enumeration | null;
     readonly name: string;
     readonly lifetimes: uint32;
     readonly tied: boolean;

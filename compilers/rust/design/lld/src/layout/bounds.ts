@@ -22,23 +22,35 @@
  * A forwarding call of a parameter carries its callee's actual selected end, even when
  * the caller's own witness needs no end. Keep separate operations at the same position.
  * End demand traverses only owned record fields. Neither a read nor a mutable loan owns the parameter.
+ * Resolve the positions and receiver aliases of the selected routine through shared Subject. Take a closed argument from that same subject.
+ * For each varying slot supply the direct and forwarded operations for all applications, including
+ * the representative. Option delegates to its present argument. Request the implementation there.
  */
 import { design } from "../../design.js";
 import type { InstanceId, RequirementKey } from "@core/storage/key";
-import type { ImplicitlyCopyable, uint32 } from "@platform/core";
+import type { Selection } from "@program/targets/publication/select";
+import type { ImplicitlyCopyable, mut, uint32 } from "@platform/core";
 import type { List } from "@platform/list";
 import type { Program } from "@program/rows/program";
 import type { EndPlan } from "./ends.js";
-import type { TypeId, Variable } from "@types/rows/type-rows";
+import type { Dependence } from "@program/targets/parameters/dependence";
+import type { TypeId } from "@types/rows/type-rows";
 import type { Definitions, Representatives } from "@program/targets/definitions";
 import type { PairIndex } from "@base/identity/pair-index";
 
-/** [lld] Selected receiver family arguments precede routine arguments, whether or not the selected group varies at that position. */
-export function receiverSlot(program: Program, source: Definitions, id: InstanceId, position: uint32): uint32 | null {
+/** [lld] Mark a parameter where a chosen primitive operation or literal needs the exact representation of that argument. Forward marks through the declared substitutions, preserving unaffected parameters. */
+export function nativeNeeds(program: Program, selected: Selection, source: Definitions): Dependence {
     design();
 }
 
-export function slotOf(program: Program, source: Definitions, id: InstanceId, shape: Variable): uint32 {
+/** [lld] Refine one access convention only by the marked positions and selected actuals. */
+export function nativeConvention(
+    program: Program,
+    selected: Selection,
+    needs: Dependence,
+    keys: mut<PairIndex>,
+    id: InstanceId,
+): uint32 {
     design();
 }
 

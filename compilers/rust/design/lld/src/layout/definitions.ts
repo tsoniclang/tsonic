@@ -30,6 +30,9 @@ import type { EndPlan } from "./ends.js";
  * only one selected application demands this operation. Keep recursive steps tied to their queue.
  * Record storage requires a consuming operation only for parameters appearing in owned fields. Direct addresses contribute no obligation.
  * Group every all-read record by its shared declaration even when the selected read operations, address counts or exposure differ.
+ * Ask the shared Subject for parameter positions, receiver aliases and the names occurring inside nominal type arguments.
+ * Index ordinary ends first. A step can reuse an ordinary end on the same layout, hook and effect. It never makes another step generic over a queue with concrete jobs. Use concrete arguments in an implementation tied to a queue.
+ * Combine the selected access convention with the sequence of native arguments required by the body and its callees. A plain use of a number as storage does not select an arithmetic operation.
  */
 import { design } from "../../design.js";
 import type { IdList } from "@base/identity/list";
@@ -37,7 +40,7 @@ import type { InstanceId } from "@core/storage/key";
 import type { borrow, mut, uint32 } from "@platform/core";
 import type { Program } from "@program/rows/program";
 import type { Definitions, Representatives } from "@program/targets/definitions";
-import type { TypeId, TypeRow, Variable } from "@types/rows/type-rows";
+import type { TypeId, TypeRow } from "@types/rows/type-rows";
 import type { FieldNames } from "./class.js";
 
 import type { Bounds } from "./bounds.js";
@@ -128,7 +131,7 @@ export class Families {
         design();
     }
     /** [lld] Identify a retained variable using its declaration and position. A fixed argument has no Rust binder. */
-    binder(program: Program, id: InstanceId, shape: Variable): uint32 | null {
+    binder(program: Program, id: InstanceId, open: TypeId): uint32 | null {
         design();
     }
     generic(id: InstanceId): boolean {

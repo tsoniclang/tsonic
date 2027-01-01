@@ -31,7 +31,7 @@ import {
 import { concat, decimal } from "../platform/format.js";
 import { type Captured, type ClosureCase, type FunctionValue, type JobValue, TaskStart } from "../tree/expression.js";
 import type { ArrowForm, Parameter, Type } from "../tree/type.js";
-import { type Arrow, type Enumeration, StructEnd } from "../tree/item.js";
+import { type Arrow, type Enumeration, TypeEnd } from "../tree/item.js";
 import { Error, is, type mut, type uint32 } from "@platform/core";
 import type { Tree } from "../tree/tree.js";
 import type { Writer } from "./writer.js";
@@ -71,26 +71,21 @@ export function whereBounds(out: mut<Writer>, tree: Tree, predicates: Run<Type> 
     out.line();
 }
 
-export function releaseApplication(
-    out: mut<Writer>,
-    tree: Tree,
-    row: StructEnd | Enumeration,
-    form: ReleaseForm,
-): void {
+export function releaseApplication(out: mut<Writer>, tree: Tree, row: TypeEnd | Enumeration, form: ReleaseForm): void {
     releaseTrait(out, form);
     appliedOwner(out, tree, row, "'_");
-    if (is<StructEnd>(row)) {
+    if (is<TypeEnd>(row)) {
         whereBounds(out, tree, row.predicates, 0);
     }
     releaseSignature(out, form);
 }
 
-function appliedOwner(out: mut<Writer>, tree: Tree, row: StructEnd | Enumeration, lifetime: string): void {
-    out.text(is<StructEnd>(row) ? row.name : row.name);
-    const prefix = lifetimePrefix(is<StructEnd>(row) ? row.lifetimes : row.lifetime ? 1 : 0, lifetime);
-    const actuals = is<StructEnd>(row) ? row.releaseArguments : row.releaseArguments;
+function appliedOwner(out: mut<Writer>, tree: Tree, row: TypeEnd | Enumeration, lifetime: string): void {
+    out.text(is<TypeEnd>(row) ? row.name : row.name);
+    const prefix = lifetimePrefix(is<TypeEnd>(row) ? row.lifetimes : row.lifetime ? 1 : 0, lifetime);
+    const actuals = is<TypeEnd>(row) ? row.releaseArguments : row.releaseArguments;
     if (actuals === null) {
-        const parameters = is<StructEnd>(row) ? row.parameters : row.parameters;
+        const parameters = is<TypeEnd>(row) ? row.parameters : row.parameters;
         out.text(typeParameters(tree, parameters, prefix, false));
     } else {
         argumentsOf(out, tree, actuals, prefix);
@@ -106,8 +101,8 @@ export function stepHeader(
 ): void {
     const row = owner.declaration;
     const queue = owner.tied ? concat(queueName(group), "<'a>") : queueName(group);
-    const parameters = row === null ? null : is<StructEnd>(row) ? row.releaseParameters : row.releaseParameters;
-    const stepOnly = is<StructEnd>(row) && row.stepOnly;
+    const parameters = row === null ? null : is<TypeEnd>(row) ? row.releaseParameters : row.releaseParameters;
+    const stepOnly = is<TypeEnd>(row) && row.stepOnly;
     if (row === null) {
         releaseHeader(out, concat(owner.name, lifetimeArguments(owner.lifetimes, "'_")), form);
     } else if (!stepOnly) {
@@ -122,7 +117,7 @@ export function stepHeader(
         out.text(concat(owner.name, lifetimeArguments(owner.lifetimes, lifetime)));
     } else {
         appliedOwner(out, tree, row, lifetime);
-        if (is<StructEnd>(row)) {
+        if (is<TypeEnd>(row)) {
             whereBounds(out, tree, row.predicates, 0);
         }
     }

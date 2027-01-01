@@ -9,7 +9,7 @@ import { type GateMode } from "./choices.js";
  * A generic struct records the missing storage parameters as one zero-sized marker and its field name.
  * FieldWord records the chosen spelling and whether that authored spelling requires a local case allowance.
  * An external generic declaration keeps its native parameter list through a re-export. A closed alias names one application.
- * A struct declares the storage once. A StructEnd implements the end for one receiver application. It carries the release parameters, receiver arguments and closed cleanup. There is no end item for storage without a release.
+ * A struct or enum declares the storage once. A TypeEnd implements an operation for one receiver application, including delegation to the selected original operation. It carries the release parameters, receiver arguments and closed cleanup. There is no end item for storage without a release.
  * A thread implementation names an exact receiver including its native argument run, if any.
  * A step on an application with an existing ordinary release has no second release entry.
  * Step-only structures carry the concrete argument list used by their queue, independently of any generic end.
@@ -196,7 +196,7 @@ export class Struct implements ImplicitlyCopyable {
 }
 
 /** [lld] Implement the selected end on its own receiver. An ordinary native drop binds every parameter of the struct. */
-export class StructEnd implements ImplicitlyCopyable {
+export class TypeEnd implements ImplicitlyCopyable {
     predicates: Run<Type> | null;
     stepOnly: boolean;
     readonly name: string;
@@ -205,7 +205,12 @@ export class StructEnd implements ImplicitlyCopyable {
     readonly release: Cleanup | NativeDrop | Descent;
     releaseArguments: Run<Type> | null;
     releaseParameters: Run<Type> | null;
-    constructor(row: Struct, release: Cleanup | NativeDrop | Descent) {
+    constructor(
+        name: owned<string>,
+        lifetimes: uint32,
+        parameters: Run<Type> | null,
+        release: Cleanup | NativeDrop | Descent,
+    ) {
         design();
     }
 }
@@ -289,7 +294,7 @@ export type Item =
     | Arrow
     | Enumeration
     | Struct
-    | StructEnd
+    | TypeEnd
     | Module
     | Routine
     | Start

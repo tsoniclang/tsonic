@@ -215,8 +215,9 @@ fn main() {
     );
 });
 
-test("a recursive queue keeps its concrete step when a different application supplies the end", () => {
-    const { project, diagnostic } = emit(`
+for (const queueFirst of [false, true]) {
+    test("a recursive queue keeps its concrete step, queue first = " + queueFirst, () => {
+        const { project, diagnostic } = emit(`
 import { drop } from "lang:classes";
 class Store<T> {
     readonly items: T[];
@@ -232,17 +233,19 @@ class Branch {
     }
 }
 export function go(count: int32): int32 {
+    ${queueFirst ? "let top = new Branch([]);" : ""}
     const single = new Store<Leaf>([new Leaf()]);
-    let top = new Branch([]);
+    ${queueFirst ? "" : "let top = new Branch([]);"}
     for (let i = 1; i < count; i += 1) top = new Branch([move(top)]);
     return 42;
 }`);
-    assert.equal(diagnostic, null, JSON.stringify(diagnostic));
-    const types = project.files.find(file => file.path === "app/main.rs").text;
-    assert.equal(types.match(/\bstruct Store\w*</g)?.length, 1);
-    assert.match(types, /Step<[^\n]+> for Store<Branch>/);
-    runClient(project, "fn main(){assert_eq!(library::go(20000),42);}");
-});
+        assert.equal(diagnostic, null, JSON.stringify(diagnostic));
+        const types = project.files.find(file => file.path === "app/main.rs").text;
+        assert.equal(types.match(/\bstruct Store\w*</g)?.length, 1);
+        assert.match(types, /Step<[^\n]+> for Store<Branch>/);
+        runClient(project, "fn main(){assert_eq!(library::go(20000),42);}");
+    });
+}
 
 test("generic ownership cycles retain direct bounds without asking for their own implementation", () => {
     const { project, diagnostic } = emit(`
@@ -625,6 +628,9 @@ export function run(task: owned<Task<int32>>): int32 {
     let a = new Map<int32, Plain>();
     let b = new Map<int32, Hook>();
     let c = new Map<int32, Task<int32>>();
+    let d = new Map<int32, Hook | string>();
+    d.set(1, new Hook(9));
+    d.clear();
     a.set(1, new Plain(21));
     b.set(1, new Hook(22));
     c.set(1, move(task));

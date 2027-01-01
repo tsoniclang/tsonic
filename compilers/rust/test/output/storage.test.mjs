@@ -800,16 +800,16 @@ export function total(): int32 {
     for (const item of words) if (item.key === "word" && item.value === "yes") n += 1;
     for (const item of counts) if (item.key === "count") n += item.value.n;
     for (const item of choices) {
-        const v = item.value;
+        const v: borrow<Value> = item.value;
         if (item.key === "choice" && is<Count>(v)) n += v.n;
     }
     return n;
 }`);
     assert.equal(diagnostic, null, JSON.stringify(diagnostic));
     const text = project.files.map(file => file.text).join("\n");
-    assert.equal(text.match(/\bstruct RecordKeyValue\w*\b/g)?.length, 1);
-    assert.match(text, /struct RecordKeyValue\w*<K, V>\s*\{[^}]*key: K,[^}]*value: V/);
-    assert.match(text, /RecordKeyValue\w*<&'\w+ [A-Z]\w*, /);
+    assert.equal(text.match(/\bstruct Entry\b/g)?.length, 1);
+    assert.match(text, /struct Entry<K, V>\s*\{[^}]*key: K,[^}]*value: V/);
+    assert.match(text, /Entry<&'\w+ str, &'\w+ U>/);
     runClient(project, "fn main(){assert_eq!(library::total().unwrap(),42);}");
 });
 
@@ -842,4 +842,26 @@ export function total(): int32 {
     assert.match(text, /struct \w+<First, Second>\s*\{[^}]*first: First,[^}]*second: Second/);
     assert.match(text, /struct \w+<Rows>\s*\{[^}]*rows: Rows/);
     runClient(project, "fn main(){assert_eq!(library::total().unwrap(),42);}");
+});
+
+test("a native arithmetic operand selects the width through a forwarding call without fixing another input", () => {
+    const { project, diagnostic } = emit(`
+type Width = uint32 | uint64;
+class First {}
+class Second {}
+function quotient<I extends Width>(n: I): I { return n / 10; }
+function via<I extends Width, V>(n: I, keep: V): I { return quotient<I>(n); }
+export function correct(): boolean {
+    const first = new First();
+    const second = new Second();
+    return via<uint32,First>(420, first) === 42 && via<uint32,Second>(320, second) === 32
+        && via<uint64,First>(50000000000, first) === 5000000000 && via<uint64,Second>(290, second) === 29;
+}`);
+    assert.equal(diagnostic, null, JSON.stringify(diagnostic));
+    const text = project.files.find(file => file.path === "app/main.rs").text;
+    assert.equal(text.match(/\bfn via(?:_\d+)?</g)?.length, 2, text);
+    assert.match(text, /wrapping_div\(10u32\)/);
+    assert.match(text, /wrapping_div\(10u64\)/);
+    const finish = /fn correct\(\) -> Result</.test(text) ? ".unwrap()" : "";
+    runClient(project, `fn main(){assert!(library::correct()${finish});}`);
 });

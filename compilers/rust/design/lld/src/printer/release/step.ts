@@ -8,11 +8,11 @@
 
 import { design } from "../../../design.js";
 import { type mut } from "@platform/core";
-import type { Cleanup, Descent, Enumeration, StructEnd } from "../../tree/item.js";
+import type { Cleanup, Descent, Enumeration, TypeEnd } from "../../tree/item.js";
 import type { Tree } from "../../tree/tree.js";
 import type { Writer } from "../writer.js";
 
-export function structureStep(out: mut<Writer>, tree: Tree, row: StructEnd, cleanup: Cleanup): void {
+export function structureStep(out: mut<Writer>, tree: Tree, row: TypeEnd, cleanup: Cleanup): void {
     design();
 }
 

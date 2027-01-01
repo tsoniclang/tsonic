@@ -365,7 +365,7 @@ function parameterSlot(forms: Forms, scope: InstanceId | TypeId | null, shape: V
         return shape.position;
     }
     if (is<Id<InstanceKey>>(scope)) {
-        return forms.layout.families.binder(forms.program, scope, shape);
+        return forms.layout.families.binder(forms.program, scope, open);
     }
     const record = forms.program.types.kind(scope).same(kindRecord);
     if (record || forms.program.types.kind(scope).same(kindUnion)) {
@@ -592,7 +592,7 @@ export function routineStorage(tree: mut<Tree>, page: Source, open: TypeId | nul
         return storage;
     }
     const shape = page.program.types.at(open).shape;
-    if (is<Variable>(shape) && page.layout.families.binder(page.program, key, shape) === null) {
+    if (is<Variable>(shape) && page.layout.families.binder(page.program, key, open) === null) {
         return storage;
     }
     const value = argument(tree, new Forms(page.program, page.layout), key, open, id);
@@ -644,7 +644,7 @@ function copyParameter(page: Source, key: InstanceId, use: Use): uint32 | null {
     }
     const open = page.written().expression(use.expression).type;
     const shape = page.program.types.at(open).shape;
-    return is<Variable>(shape) ? page.layout.families.binder(page.program, key, shape) : null;
+    return is<Variable>(shape) ? page.layout.families.binder(page.program, key, open) : null;
 }
 
 export function copyUse(page: Source, use: Use, value: Id<Expression>): Cloned | null {
@@ -748,7 +748,7 @@ function determines(tree: Tree, id: Id<Expression>): boolean {
 function constrains(forms: Forms, id: InstanceId, open: TypeId, closed: TypeId, slot: uint32): boolean {
     const shape = forms.program.types.at(open).shape;
     if (is<Variable>(shape)) {
-        const position = forms.layout.families.binder(forms.program, id, shape);
+        const position = forms.layout.families.binder(forms.program, id, open);
         return position !== null && position === slot;
     }
     const kind = forms.program.types.kind(open);
