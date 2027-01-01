@@ -237,7 +237,9 @@ test("only the present optional can widen a read in the native runtime", async (
     const uses = [];
     for (const path of (await filesOf("runtime")).filter(file => file.endsWith(".mojo"))) {
         for (const line of (await readFile(path, "utf8")).split("\n")) {
-            if (/\bwithin\b/.test(line)) uses.push([path, line.trim()]);
+            if (/\bwithin\b/.test(line)) {
+                uses.push([path, line.trim()]);
+            }
         }
     }
     assert.deepEqual(uses, [
