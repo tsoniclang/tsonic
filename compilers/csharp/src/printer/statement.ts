@@ -169,7 +169,7 @@ function release(symbols: Symbols, value: ReleaseValue): string {
     const hook = value.hook;
     let call = "";
     if (hook !== null) {
-        const member = symbols.members.contains(hook);
+        const member = symbols.members.contains(symbols.body(hook));
         const stored = value.storedReceiver;
         const receiver = stored !== null ? "__releaseHome" : "ref " + place;
         const args = withCaller(
@@ -177,7 +177,7 @@ function release(symbols: Symbols, value: ReleaseValue): string {
             symbols.executor.methods.contains(hook),
             member ? "" : receiver,
         );
-        const target = member ? place + "." + symbols.method(hook) : symbols.qualified(hook);
+        const target = member ? place + "." + symbols.method(symbols.body(hook)) : symbols.applied(hook);
         call = `${target}(${args});`;
         if (!member && stored !== null) {
             const type = symbols.spelling(typeName(stored));

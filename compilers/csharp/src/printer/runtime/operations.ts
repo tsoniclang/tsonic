@@ -24,7 +24,7 @@ function suspend(symbols: Symbols, lines: mut<string[]>, row: Adapter): void {
     const cancel = withCaller(symbols.executor.caller, symbols.executor.callable(stop), "stop");
     lines.push("        return global::Tsonic.Runtime.Registration.Start(resume => {");
     lines.push(`            var signal = new ${action}(value => resume(${error}));`);
-    lines.push(`            return ${symbols.qualified(install)}(${args});`);
+    lines.push(`            return ${symbols.applied(install)}(${args});`);
     lines.push(`        }, stop => D${stop}(${cancel}));`);
 }
 

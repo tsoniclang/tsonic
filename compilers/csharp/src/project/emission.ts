@@ -208,9 +208,7 @@ export function emitProject(program: Program, options: CSharpOptions, selection:
         storage(project, rows, tree, symbols.supportImports, used.pointerIdentity);
     }
     if (selection.main !== null) {
-        project.files.push(
-            startModule(symbols.qualified(selection.main), selected.facts.failures.body(selection.main)),
-        );
+        project.files.push(startModule(symbols.applied(selection.main), selected.facts.failures.body(selection.main)));
     }
     const report = reportSource(selected.facts.driver.host !== null, selected.facts.driver.claim !== null);
     if (!report.isEmpty()) {

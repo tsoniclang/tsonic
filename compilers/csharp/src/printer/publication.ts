@@ -200,7 +200,7 @@ function method(symbols: Symbols, output: mut<Output>, row: Publication, index: 
     if (plan.writes.len() !== 0) {
         output.calls.push("            try {");
     }
-    const call = `${symbols.qualified(row.id)}(${plan.args.join(", ")})`;
+    const call = `${symbols.applied(row.id)}(${plan.args.join(", ")})`;
     const transfer = row.result.handleId !== null;
     if (row.result.needsFrame) {
         output.calls.push(

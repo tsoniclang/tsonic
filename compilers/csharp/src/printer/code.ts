@@ -241,7 +241,7 @@ export function invocation(symbols: Symbols, row: Routine, value: Invoke, lead: 
     }
     const worker = value.scopedWorker;
     if (worker !== null) {
-        args.push(`${symbols.qualified(worker)}`);
+        args.push(`${symbols.applied(worker)}`);
     }
     const slot = value.slot;
     const name = value.lexical
@@ -873,18 +873,18 @@ function collection(symbols: Symbols, row: Routine, value: CollectionCall, site:
         if (op.name !== "ReadPart" && op.name !== "Part") {
             const id = op.clone;
             if (id !== null) {
-                const name = symbols.method(id);
+                const name = symbols.method(symbols.body(id));
                 const caller = symbols.executor.methods.contains(id);
-                const member = symbols.members.contains(id);
-                const stored = symbols.storedReceivers.contains(id);
+                const member = symbols.members.contains(symbols.body(id));
+                const stored = symbols.storedReceivers.contains(symbols.body(id));
                 if (member || caller || stored) {
                     const prefix = caller ? "" : "static ";
-                    const target = member ? "seed." + name : symbols.qualified(id);
+                    const target = member ? "seed." + name : symbols.applied(id);
                     const input = stored ? symbols.support("Loan") + ".Snapshot(seed)" : "in seed";
                     const args = withCaller(symbols.executor.caller, caller, member ? "" : input);
                     layout.clone = `${prefix}(in ${value.cloneInput} seed) => ${target}(${args})`;
                 } else {
-                    layout.clone = symbols.qualified(id);
+                    layout.clone = symbols.applied(id);
                 }
             }
             return listAction(symbols, op, layout, args, site);
