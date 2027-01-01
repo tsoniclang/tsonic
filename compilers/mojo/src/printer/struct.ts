@@ -43,6 +43,14 @@ export function structHead(text: mut<TypePrinter>, form: StructForm): void {
         text.out.text(", ");
         text.name(leaves);
     }
+    const contracts = form.contracts;
+    if (contracts !== null) {
+        for (let i: uint32 = 0; i < contracts.count; i += 1) {
+            text.out.text(", ");
+            const id = text.tree.types.item(contracts, i);
+            text.type(id);
+        }
+    }
     const copies = form.copies.trait;
     if (copies !== null) {
         text.out.text(", ");

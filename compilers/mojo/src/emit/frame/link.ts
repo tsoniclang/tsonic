@@ -175,7 +175,7 @@ export class Link {
                 if (index !== null) {
                     const type = this.names.families.unionArgument(owner, owner, i);
                     const name = this.names.families.unionName(this.program, owner, i);
-                    variables.append(this.variable(type, index, name));
+                    variables.append(this.variable(type, index, name, null));
                 }
             }
         } else if (owner !== null) {
@@ -185,7 +185,7 @@ export class Link {
                 const index = this.names.families.variable(owner, routine, i);
                 if (index !== null) {
                     const name = i < rowCount(formals) ? rowAt(formals, i).name : null;
-                    variables.append(this.variable(type, index, name));
+                    variables.append(this.variable(type, index, name, null));
                 }
             }
         }
@@ -198,14 +198,20 @@ export class Link {
                 const index = this.names.families.variable(owner, routine, offset + i);
                 if (index !== null) {
                     const name = i < rowCount(formals) ? rowAt(formals, i).name : null;
-                    variables.append(this.variable(type, index, name));
+                    variables.append(this.variable(type, index, name, i));
                 }
             }
         }
         this.variables = this.tree.typeParameters.run(variables);
     }
 
-    private variable(this: mut<Link>, type: TypeId, index: uint32, name: string | null): Id<TypeParameter> {
+    private variable(
+        this: mut<Link>,
+        type: TypeId,
+        index: uint32,
+        name: string | null,
+        position: uint32 | null,
+    ): Id<TypeParameter> {
         const binding = new Binding(
             name !== null
                 ? this.names.spelling.type(name)
@@ -214,7 +220,19 @@ export class Link {
                   : concat("Element", decimal(index + 1)),
         );
         const id = this.tree.bindings.add(binding);
-        const constraint = this.constraint(type);
+        let constraint = this.constraint(type);
+        const routine = this.genericRoutine;
+        if (routine !== null && position !== null) {
+            for (let i: uint32 = 0; i < rowCount(this.names.traitNames); i += 1) {
+                if (!this.names.families.contracts.required(routine, position, i)) {
+                    continue;
+                }
+                const word: string = rowAt(this.names.traitNames, i);
+                const binding = this.common(word);
+                const bound = this.plain(binding);
+                constraint = this.plain(new TraitPair(constraint, bound));
+            }
+        }
         return this.tree.typeParameters.add(new TypeParameter(id, constraint));
     }
 

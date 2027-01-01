@@ -34,17 +34,23 @@ Read each selected kind at its actual statement or operand position. [The forty 
 - For a generated binding without a source name reserve a local symbol in the surrounding scope.
 - An arrow with fewer inputs than its type has all inputs in core. The ones that are left out are declared without a name of the program.
 
-**Generic code.** Emit only closed instances. What each part of the language for generic code is here:
+**Generic code.** Check and select closed instances. Apply rule 62 to the definitions that Mojo writes. What each part of the language for generic code is here:
 
 | Part | In Mojo |
 | --- | --- |
-| instance of a function, a class, a record | a function or a struct of its own ([part 2](02-values.md#2-the-form-of-each-type)), using the allocated name ([part 1](01-output.md#6-names)) |
+| instance of a function, a class, a record | one function or struct per native family ([part 2](02-values.md#2-the-form-of-each-type)), using the allocated name ([part 1](01-output.md#6-names)) |
 | copy before a call | bind the observed value before later effects, using a scalar only under part 3 §3 |
 | default of a type parameter, types that follow from a claim | nothing. The instance has the types that were found. |
 | `...xs` as a list of types | nothing. The instance has one input for each. |
 | union as a bound, `typefn` with an entry for each arm or each type of numbers | nothing. The instance has the arm or the type that was chosen, and the operation of this type. |
 | higher kinds, `F<_>` | nothing. `F<int32>` is closed in each instance, and uses that type’s representation. |
 | several constructors, methods or static functions with one name | [part 2](02-values.md#3-classes-and-records) |
+
+### Static requirements
+
+A method chosen through a variable's declared interface constraint uses the ordinary method of each selected struct. Use a Mojo trait for the operations actually reached through that constraint. Bind by declaration, receiver and member. Keep the closed method, including its name, passing convention and precise failure behavior, for a direct call. A trait with a throwing method accepts a total implementation. The trait signature uses the final shared failure of the member. At a call use the failure of that occurrence in its family. Only shared can prove direct propagation from a total witness through the caller. Preserve every already selected handler and release.
+
+Give each qualifying struct the conformance and bind the variable to the trait alongside its independent storage capabilities. Share identical demands for the same contract. A static call uses the existing receiver, without a descriptor, lookup or second body. Keep separate definitions whenever a witness lacks a native method, has a different native name or calling convention, or the bound cannot express every selected type and effect.
 
 ## 4. Order of reading
 

@@ -31,6 +31,7 @@ import { Link, placeText } from "./frame/link.js";
 import { writeFrames } from "./types/frames.js";
 import { writeSequence } from "./types/sequence.js";
 import { writeSteps } from "./releases/step.js";
+import { writeContracts } from "./types/contracts.js";
 import { writeStruct } from "./types/struct.js";
 import { valueType } from "./types/typing.js";
 import { writeScalarArm, writeUnion } from "./types/variant.js";
@@ -244,6 +245,7 @@ export function emitTypes(
     if (layout.steps.any()) {
         writeSteps(link);
     }
+    writeContracts(link, layout, names.families.contracts);
     writeStructs(link, program, layout, names, null);
     return finished(move(link));
 }

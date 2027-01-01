@@ -1,3 +1,4 @@
+/** [lld] TraitItem binds a list of required methods. StructForm carries an optional run of static conformances, independent of frame and cleanup traits. */
 /** [lld] Each generic declaration binds one consecutive run of local type parameters. */
 import { design } from "../../design.js";
 import type { Id } from "@base/identity/id";
@@ -96,6 +97,7 @@ export class ElementTrait implements ImplicitlyCopyable {
 }
 
 export class StructForm implements ImplicitlyCopyable {
+    contracts: Run<Type> | null;
     readOrigins: uint32;
     readonly changes: boolean;
     readonly copies: CopyForm;
@@ -153,4 +155,12 @@ export class StructItem implements ImplicitlyCopyable {
     }
 }
 
-export type Item = Import | Deprecation | FunctionItem | ConstantItem | AliasItem | StructItem;
+export class TraitItem implements ImplicitlyCopyable {
+    readonly binding: Id<Binding>;
+    readonly methods: Run<Method>;
+    constructor(binding: Id<Binding>, methods: Run<Method>) {
+        design();
+    }
+}
+
+export type Item = TraitItem | Import | Deprecation | FunctionItem | ConstantItem | AliasItem | StructItem;

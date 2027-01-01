@@ -1,3 +1,5 @@
+import type { Contracts } from "../layout/contracts.js";
+
 import { Families } from "../layout/definitions.js";
 import type { Uint32Vector } from "@base/identity/uint32-vector";
 import type { TypeNames } from "@program/types/public-names";
@@ -21,7 +23,7 @@ import { homeOf } from "./kernels.js";
 import { concat } from "../platform/format.js";
 import { Callables } from "./callables.js";
 import { ClosureNames } from "./closures.js";
-import { Methods } from "./methods.js";
+import { Candidates, Methods } from "./methods.js";
 import { Constructors, RecordUses } from "./constructors.js";
 import { FrameNames } from "./frames.js";
 import type { FunctionLinks } from "./links.js";
@@ -29,9 +31,23 @@ import { OutputModules } from "./modules.js";
 import { OutputStructs, publicTypes } from "./structs.js";
 import { Stems, TakenNames } from "./taken.js";
 
+function traitNames(program: Program, families: Families, names: mut<TakenNames>, spelling: Spelling): List<string> {
+    const contracts: borrow<Contracts> = families.contracts;
+    let traits = createList<string>();
+    for (let i: uint32 = 0; i < rowCount(contracts.traits); i += 1) {
+        const contract = families.source.contract(rowAt(contracts.traits, i).contract);
+        if (contract === null) {
+            throw new Error("Missing selected constraint");
+        }
+        appendRow(traits, names.free(program.modules(), spelling.type(contract.name)));
+    }
+    return move(traits);
+}
+
 // The name of each function and constant in its module. They are fixed before the first module is written, because a module
 // imports the others by them. A library function keeps its name ahead of any private method.
 export class OutputNames {
+    readonly traitNames: List<string>;
     readonly families: origins<Families, program | layout>;
     readonly visible: Uint32Vector;
     readonly spelling: Spelling;
@@ -94,10 +110,12 @@ export class OutputNames {
             }
         }
         const visible = publicTypes(program, layout.contents, order.selection.facts.entries);
-        const families = new Families(program, layout, order.types, visible);
+        const candidates = new Candidates(program, layout, order);
+        const families = new Families(program, layout, order.types, visible, candidates.witnesses);
         const structs = new OutputStructs(program, order, layout, names, families);
         this.visible = move(visible);
-        const methods = new Methods(program, layout, structs, records, families);
+        const methods = new Methods(program, candidates, structs, records, families);
+        this.traitNames = traitNames(program, families, names, spelling);
         this.records = move(records);
         this.modules = new OutputModules(program, order, structs);
         let stems = new Stems();

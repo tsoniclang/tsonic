@@ -1,3 +1,4 @@
+/** [lld] Attach the static conformances for this closed witness to its struct form. Reuse its existing method. */
 /** [lld] Use the release effect of the struct itself for its consuming method. An executor or other concrete release keeps the selected failure type. */
 /** [lld] For a receiver with wildcard origins on an initializer or a conversion of self, keep the current struct variables and substitute only the origins. */
 /** [lld] Print parameterized fields at their declared positions. Enter the owner parameter scope before fields and leave it after the last method. */

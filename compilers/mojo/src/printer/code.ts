@@ -350,7 +350,11 @@ export class Code {
                 this.text.out.after(this.tree.declarations.at(trailing, true));
             }
         }
-        this.block(routine.body);
+        if (method !== null && trailing === null) {
+            this.text.out.text(" ...");
+        } else {
+            this.block(routine.body);
+        }
         this.text.names.leave(mark);
         if (method !== null) {
             this.text.names.receiver(false);

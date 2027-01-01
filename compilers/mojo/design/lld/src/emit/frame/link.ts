@@ -1,3 +1,4 @@
+/** [lld] Combine the static traits demanded by a routine parameter with the independently selected copy, movement and release constraints at that original formal position. */
 /** [lld] For the two declarations of a shared tagged union bind the same varying parameters from the source alias or open definition, falling back to projected arm names. Place native bounds on each varying parameter in front of the existing origin parameters. */
 /** [lld] Read Definitions.formals separately for the owner and routine. Take a name by original position before projecting varying positions. Style the declared name as a type, and bind every use to the same native parameter. */
 /** [lld] Select the existing Planned trait for a varying planned owner. Native values use the required copy or move capability together with Deinitable. */

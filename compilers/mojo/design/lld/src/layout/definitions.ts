@@ -1,3 +1,5 @@
+import type { Contracts } from "./contracts.js";
+/** [lld] Refine static calls by the availability of the selected native method and its passing and failure proof. A failed proof gives a distinct key. Keep receiver identity by declared parameter. */
 /** [lld] A native optional contributes no type declaration and no independently ranked positions. Project its payload in the enclosing use. For a tagged field verify every open argument by shared projection before using the binder through a containing list or class. */
 /** [lld] An optional uses the native payload convention. Compare its release, implicit copy and loan form rather than requiring a class layout for the optional itself. Split boxed payloads and a span versus a pointer. */
 /** [lld] Refine a shared tagged payload by representations and native parameter capabilities in pattern order. Project the arguments of both images through SharedUnion.argument. Use arm positions only for a family without a consistent parameter projection. Keep absent and fixed arms concrete. Do not merge distinct boxes, release paths or native loan conventions. */
@@ -24,9 +26,16 @@ import type { TypeId } from "@types/rows/type-rows";
 import type { Layout } from "./layout.js";
 
 export class Families {
+    readonly contracts: Contracts;
     readonly source: origins<Definitions, program | layout>;
     readonly groups: Representatives;
-    constructor(program: Program, layout: Layout, defined: Uint32Vector, visible: Uint32Vector) {
+    constructor(
+        program: Program,
+        layout: Layout,
+        defined: Uint32Vector,
+        visible: Uint32Vector,
+        witnesses: Uint32Vector,
+    ) {
         design();
     }
     /** [lld] Number of positions before projecting away fixed arguments, in the order of the retained union binder. */

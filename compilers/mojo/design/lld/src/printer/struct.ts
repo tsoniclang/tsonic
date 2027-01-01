@@ -1,3 +1,4 @@
+/** [lld] Append static conformances as ordinary entries in the struct head. */
 import { design } from "../../design.js";
 import { type mut } from "@platform/core";
 import { type StructForm } from "../tree/item.js";

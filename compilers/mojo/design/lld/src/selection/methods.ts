@@ -1,3 +1,6 @@
+import type { OutputOrder } from "./exports.js";
+import type { borrow } from "@platform/core";
+/** [lld] Classify native receiver eligibility once before grouping. Expose collision-free, directly named methods as possible witnesses to layout. Do not qualify an overloaded spelling or a field as a method. */
 /** [lld] A method sharing its own independent arguments outside the owner has a module definition. Use the same selected receiver as the first formal. No receiver is duplicated. */
 /** [lld] A loan carrier inside a field depends on the origin of Self, just like a nested owner with origin parameters. A shared abstract mutable origin also merges independent mutable fields. Retain their closed receiver and signature at module scope. A single direct pointer and independent shared pointers still admit a method. */
 import type { Families } from "../layout/definitions.js";
@@ -20,7 +23,7 @@ import type { OutputStructs } from "./structs.js";
 import type { Uint32Vector } from "@base/identity/uint32-vector";
 
 /** [lld] The struct that takes the function as a method, or null. A direct loan can use the receiver's field origin. A nested field type parameterized by read or change origins has different native types under Self and at a closed boundary. Keep the original function and closed receiver for that owner. A function that takes over its receiver becomes a `deinit` method only if fields move out of the receiver, because Mojo allows that nowhere else. The receiver inherits the origins of its struct. */
-function subject(program: Program, layout: Layout, id: InstanceId, structs: OutputStructs): TypeId | null {
+function subject(program: Program, layout: Layout, id: InstanceId, used: Uint32Vector): TypeId | null {
     design();
 }
 
@@ -31,7 +34,13 @@ function needsTransfer(program: Program, layout: Layout, type: TypeId): boolean 
 
 /** [lld] Use the selected host form for each eligible receiver. Only Ordinary can enter method selection. Link selected methods in stable source order before resolving collisions. Keep an authored end hook as a native method on its owner. Call it through that receiver at the selected end. */
 export class Methods {
-    constructor(program: Program, layout: Layout, structs: OutputStructs, records: RecordUses, families: Families) {
+    constructor(
+        program: Program,
+        candidates: Candidates,
+        structs: OutputStructs,
+        records: RecordUses,
+        families: Families,
+    ) {
         design();
     }
 
@@ -57,4 +66,15 @@ export class Methods {
 /** [lld] Keep standalone symbols when a routine is needed independently of method syntax. */
 export function separate(program: Program): Uint32Vector {
     design();
+}
+
+export class Candidates {
+    readonly layout: borrow<Layout, layout>;
+    readonly witnesses: Uint32Vector;
+    constructor(program: Program, layout: Layout, order: OutputOrder) {
+        design();
+    }
+    owner(id: InstanceId): TypeId | null {
+        design();
+    }
 }

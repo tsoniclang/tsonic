@@ -1,4 +1,5 @@
 import { loanForm, loanValue } from "../layout/loan.js";
+import type { OutputOrder } from "./exports.js";
 import type { Families } from "../layout/definitions.js";
 import { sourceOrder } from "./modules.js";
 import type { RecordUses } from "./constructors.js";
@@ -23,14 +24,14 @@ import { Stems, TakenNames } from "./taken.js";
 // §36. One receiver binding in the declaring struct for an ordinary
 // method. A function requested by another ABI keeps its module binding.
 
-function subject(program: Program, layout: Layout, id: InstanceId, structs: OutputStructs): TypeId | null {
+function subject(program: Program, layout: Layout, id: InstanceId, used: Uint32Vector): TypeId | null {
     const instance = program.instance(id);
     const owner = instance.application.owner;
     const selected = layout.selected.body(layout.selected.facts.bodies.instance(id), new Host());
     if (owner === null || !is<Ordinary>(selected.form)) {
         return null;
     }
-    if (!instance.signature.receiver || instance.signature.inputs.count === 0 || !structs.uses(owner)) {
+    if (!instance.signature.receiver || instance.signature.inputs.count === 0 || used.at(owner.position) === 0) {
         return null;
     }
     const origin = program.classLayout(owner);
@@ -41,7 +42,7 @@ function subject(program: Program, layout: Layout, id: InstanceId, structs: Outp
     ) {
         return null;
     }
-    const module = structs.at(owner).module;
+    const module = layout.selected.facts.names.home(owner);
     if (module === null || !module.same(instance.module)) {
         return null;
     }
@@ -117,24 +118,19 @@ function needsTransfer(program: Program, type: TypeId): boolean {
     return false;
 }
 
-export class Methods {
-    private heads: Uint32Vector;
-    private next: Uint32Vector;
-    private names: List<string | null>;
-    private transfers: List<string | null>;
-    private offsets: Uint32Vector;
-    private requirements: List<string>;
+export class Candidates {
+    readonly layout: borrow<Layout, layout>;
+    private readonly owners: Uint32Vector;
+    readonly witnesses: Uint32Vector;
 
-    constructor(program: Program, layout: Layout, structs: OutputStructs, records: RecordUses, families: Families) {
-        this.heads = zeros(program.types.count());
-        this.next = zeros(program.instances());
-        this.names = createList<string | null>();
-        this.transfers = createList<string | null>();
-        this.offsets = zeros(program.types.count());
-        this.requirements = createList<string>();
+    constructor(program: Program, layout: Layout, order: OutputOrder) {
+        this.layout = layout;
         const blocked = separate(program);
-        let names = new TakenNames();
-        let stems = new Stems();
+        let owners = zeros(program.instances());
+        let witnesses = zeros(program.instances());
+        let reserved = new TakenNames();
+        let duplicates = new TakenNames();
+        let started = zeros(program.types.count());
         for (let i: uint32 = 0; i < program.instances(); i += 1) {
             const id = new Id<InstanceKey>(i);
             const eligible =
@@ -143,7 +139,75 @@ export class Methods {
                 !layout.selected.facts.index.entry(id) &&
                 !program.kernels.deviceOnly(i) &&
                 layout.selected.facts.kernels.hostInstance(i) === null;
-            const type = eligible ? subject(program, layout, id, structs) : null;
+            const type = eligible ? subject(program, layout, id, order.types) : null;
+            if (type === null) {
+                continue;
+            }
+            const group = type.position;
+            owners.replace(i, group + 1);
+            if (started.at(group) === 0) {
+                started.replace(group, 1);
+                reserved.take(group, "copy");
+                reserved.take(group, "release");
+                reserved.take(group, "Error");
+                const count = fieldRun(program, type).count;
+                for (let j: uint32 = 0; j < count; j += 1) {
+                    reserved.take(group, order.spelling.value(fieldAt(program, type, j).name));
+                }
+            }
+            const word = order.spelling.value(program.instance(id).name);
+            if (!reserved.take(group, word)) {
+                duplicates.take(group, word);
+            }
+        }
+        for (let i: uint32 = 0; i < owners.count(); i += 1) {
+            const owner = owners.at(i);
+            if (owner === 0) {
+                continue;
+            }
+            const id = new Id<InstanceKey>(i);
+            const name = order.spelling.value(program.instance(id).name);
+            if (!duplicates.has(owner - 1, name)) {
+                witnesses.replace(i, 1);
+            }
+        }
+        this.owners = move(owners);
+        this.witnesses = move(witnesses);
+    }
+
+    owner(id: InstanceId): TypeId | null {
+        const owner = this.owners.at(id.position);
+        return owner === 0 ? null : new Id<TypeRow>(owner - 1);
+    }
+}
+
+export class Methods {
+    private heads: Uint32Vector;
+    private next: Uint32Vector;
+    private names: List<string | null>;
+    private transfers: List<string | null>;
+    private offsets: Uint32Vector;
+    private requirements: List<string>;
+
+    constructor(
+        program: Program,
+        candidates: Candidates,
+        structs: OutputStructs,
+        records: RecordUses,
+        families: Families,
+    ) {
+        this.heads = zeros(program.types.count());
+        this.next = zeros(program.instances());
+        this.names = createList<string | null>();
+        this.transfers = createList<string | null>();
+        this.offsets = zeros(program.types.count());
+        this.requirements = createList<string>();
+        const layout: borrow<Layout> = candidates.layout;
+        let names = new TakenNames();
+        let stems = new Stems();
+        for (let i: uint32 = 0; i < program.instances(); i += 1) {
+            const id = new Id<InstanceKey>(i);
+            const type = candidates.owner(id);
             const independent = program.instance(id).application.actuals.count !== 0 && families.routine(id);
             if (type === null || independent || !families.member(id, type)) {
                 appendRow<string | null>(this.names, null);

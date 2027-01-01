@@ -116,6 +116,7 @@ export class ElementTrait implements ImplicitlyCopyable {
 
 // What stands in the head of a struct.
 export class StructForm implements ImplicitlyCopyable {
+    contracts: Run<Type> | null;
     // It contains loans for reading, or for change.
     readOrigins: uint32;
     readonly changes: boolean;
@@ -132,6 +133,7 @@ export class StructForm implements ImplicitlyCopyable {
         end: StructEnd | null,
         trait: Id<Binding> | ElementTrait | null,
     ) {
+        this.contracts = null;
         this.readOrigins = reads ? 1 : 0;
         this.changes = changes;
         this.copies = copies;
@@ -193,4 +195,13 @@ export class StructItem implements ImplicitlyCopyable {
     }
 }
 
-export type Item = Import | Deprecation | FunctionItem | ConstantItem | AliasItem | StructItem;
+export class TraitItem implements ImplicitlyCopyable {
+    readonly binding: Id<Binding>;
+    readonly methods: Run<Method>;
+    constructor(binding: Id<Binding>, methods: Run<Method>) {
+        this.binding = binding;
+        this.methods = methods;
+    }
+}
+
+export type Item = TraitItem | Import | Deprecation | FunctionItem | ConstantItem | AliasItem | StructItem;

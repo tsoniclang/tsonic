@@ -1,4 +1,7 @@
+/** [lld] Compute eligible native receivers before the final refinement. Allocate each reached static trait with the other common module names after method selection. */
 /** [lld] Allocate kernel host names after the host functions and types have claimed their names. Keep one name per selected launch. */
+import type { List } from "@platform/list";
+
 import { Families } from "../layout/definitions.js";
 import type { Uint32Vector } from "@base/identity/uint32-vector";
 /** [lld] Allocate the function name only on the final host representative. Resolve every closed reference through that representative. Keep the exposed layout set with its names. */
@@ -27,6 +30,7 @@ import { OutputModules } from "./modules.js";
 import { OutputStructs } from "./structs.js";
 
 export class OutputNames {
+    readonly traitNames: List<string>;
     readonly families: origins<Families, program | layout>;
     readonly visible: Uint32Vector;
     readonly spelling: Spelling;

@@ -1,3 +1,5 @@
+import { Contracts, available } from "./contracts.js";
+
 import { Cleanup } from "@core/storage/layout";
 import { intrinsicCopyable, intrinsicImplicitlyCopyable, intrinsicMovable } from "../tree/intrinsic.js";
 import type { Intrinsic } from "../tree/intrinsic.js";
@@ -334,11 +336,7 @@ function routineKey(program: Program, layout: Layout, paths: mut<Paths>, id: Ins
     for (let i: uint32 = 0; i < body.expressionCount(); i += 1) {
         const ref = body.expressionRef(i);
         const row = body.expression(ref);
-        if (
-            row.reachable &&
-            (source.requirement(id, ref) !== null ||
-                !nativePath(program, layout, source.expression(id, ref), row.type, null))
-        ) {
+        if (row.reachable && !nativePath(program, layout, source.expression(id, ref), row.type, null)) {
             return 0;
         }
     }
@@ -483,6 +481,7 @@ function rank(positions: PairIndex, first: uint32, position: uint32): uint32 | n
 }
 
 export class Families {
+    readonly contracts: Contracts;
     private readonly payloads: origins<Payloads, program>;
     private readonly layoutsOpen: PairIndex;
     private readonly routinesOpen: PairIndex;
@@ -491,7 +490,13 @@ export class Families {
     private readonly shapes: Uint32Vector;
     private readonly calls: Uint32Vector;
 
-    constructor(program: Program, layout: Layout, defined: Uint32Vector, visible: Uint32Vector) {
+    constructor(
+        program: Program,
+        layout: Layout,
+        defined: Uint32Vector,
+        visible: Uint32Vector,
+        witnesses: Uint32Vector,
+    ) {
         const source = new Definitions(program, layout.selected, true);
         const types = program.types.count();
         const bodies = program.instances();
@@ -520,7 +525,7 @@ export class Families {
                 continue;
             }
             let key: uint32 = 0;
-            if (!layout.demand.entry(id)) {
+            if (!layout.demand.entry(id) && available(program, layout, source, id, witnesses)) {
                 key = routineKey(program, layout, paths, id, source);
             }
             routines.replace(i, key === 0 ? i + 1 : bodies + key);
@@ -534,6 +539,7 @@ export class Families {
         this.layoutsOpen = varyingLayouts(program, groups, source, payloads);
         this.payloads = move(payloads);
         this.routinesOpen = varyingRoutines(program, groups);
+        this.contracts = new Contracts(program, layout, source, groups, this.routinesOpen);
         this.groups = move(groups);
         this.source = move(source);
     }

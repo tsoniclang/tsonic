@@ -110,6 +110,7 @@ The [file disposition](writer.md#file-disposition) lists the transitions. This i
           sequence.ts            A typed sequence adapter and offer storage
           struct.ts              Type declarations, consuming methods and requested structural initializers
           traversal.ts           The native producer interface and request entry
+          contracts.ts           Static trait signatures and conforming structs
           typing.ts              Native types and constrained origins for selected signatures and inputs
           variant.ts            the struct of a union with a tag
         values/               operations on values and places
@@ -131,6 +132,7 @@ The [file disposition](writer.md#file-disposition) lists the transitions. This i
         class.ts              the struct of a class or a record: fields, traits
         constant.ts            Keep scalar constants in registers only for address-independent reads
         environment.ts         Storage of closed environments from supplied captures
+        contracts.ts           Static requirement projections for native methods
         definitions.ts         Shared representatives and Mojo representation splits
         layout.ts              Mojo storage and ABI choices using selection.facts.index, contents and outside
         loan.ts                Native pointer, view and independent scalar representation
@@ -397,9 +399,9 @@ The target folders are ordered `tree`, `runtime`, `printer`, `layout`, `selectio
 | `src/emit/operations` | `invoke.ts` |
 | `src/emit/releases` | `ending.ts`, `pending.ts`, `step.ts`, `stepped.ts` |
 | `src/emit/slots` | `moved.ts`, `parts.ts`, `split.ts` |
-| `src/emit/types` | `activation.ts`, `arrow.ts`, `callbacks.ts`, `device.ts`, `dispatch.ts`, `environment.ts`, `fixed.ts`, `frames.ts`, `receiver.ts`, `sequence.ts`, `struct.ts`, `typing.ts`, `variant.ts` |
+| `src/emit/types` | `activation.ts`, `arrow.ts`, `callbacks.ts`, `contracts.ts`, `device.ts`, `dispatch.ts`, `environment.ts`, `fixed.ts`, `frames.ts`, `receiver.ts`, `sequence.ts`, `struct.ts`, `typing.ts`, `variant.ts` |
 | `src/emit/values` | `arm.ts`, `array.ts`, `captures.ts`, `choice.ts`, `constant.ts`, `fields.ts`, `guard.ts`, `number.ts`, `packed.ts`, `text.ts`, `union.ts`, `unions.ts`, `view.ts` |
-| `src/layout` | `class.ts`, `constant.ts`, `definitions.ts`, `layout.ts`, `loan.ts`, `pending.ts`, `raising.ts`, `release.ts`, `shape.ts`, `step.ts`, `union.ts`, `view.ts` |
+| `src/layout` | `class.ts`, `constant.ts`, `contracts.ts`, `definitions.ts`, `layout.ts`, `loan.ts`, `pending.ts`, `raising.ts`, `release.ts`, `shape.ts`, `step.ts`, `union.ts`, `view.ts` |
 | `src/printer` | `module.ts` |
 | `src/project` | `emission.ts`, `manifest.ts`, `options.ts` |
 | `src/runtime` | `catalog.ts`, `files.ts` |
@@ -452,11 +454,11 @@ Each output module has one `Tree`. Rows refer to each other by position. Lists o
 | expression | reference, receiver, intrinsic, literal including `None`, member, load (`p[]`), byte range ([part 2](02-values.md#7-text)), call, named argument, specialization, type as a function, unary, binary, choice (`a if c else b`), move (`x^`), list |
 | statement | evaluate or discard a result, declare a variable with or without a value, assign, return, raise, if, match with ordered cases and a default, while, break, continue, try with an `except`, a `finally` or both |
 | type | name with arguments, a computed count, a number, truth value or text as an argument, origin parameter, wildcard, thin method signature |
-| item | import, struct with parameters, traits, fields and functions, function, `comptime` constant or type alias |
+| item | import, static trait with required methods, struct with parameters, traits, fields and functions, function, `comptime` constant or type alias |
 
 A function value uses its named dispatch struct as described in [part 4](04-functions.md#6-function-values). A computed count such as `unionwords[A, B]()` uses a named binding and a list of type arguments.
 
-**A struct** is `StructItem(binding, form, fields, methods)` with a run of `StructField(name, type)` in `Tree.fields`. The run follows the order of the fields also if other rows come between them in the pool. A field uses the member spelling from part 2 §3 and takes no name of the module. An empty run represents a type without fields. If the body has no other declaration, print the native empty statement ([part 2](02-values.md#3-classes-and-records)). The other parts of a struct are its form (`StructForm`: origin parameters, whether it can be copied, whether its release is planned and the single trait for a frame or a native callback, if any) and a run of `Method` entries. Generated methods include constructors, release, dispatch and callback methods. Ordinary methods of a Tsonic class become module functions.
+**A struct** is `StructItem(binding, form, fields, methods)` with a run of `StructField(name, type)` in `Tree.fields`. The run follows the order of the fields also if other rows come between them in the pool. A field uses the member spelling from part 2 §3 and takes no name of the module. An empty run represents a type without fields. If the body has no other declaration, print the native empty statement ([part 2](02-values.md#3-classes-and-records)). The other parts of a struct are its form (`StructForm`: origin parameters, whether it can be copied, whether its release is planned and the single trait for a frame or a native callback, if any) and a run of `Method` entries. Generated methods include constructors, release, dispatch and callback methods. The struct also names its static conformances. An eligible receiver method stays in its struct under part 4.
 
 Represent the optional caller slot, a callable parameter and a typed nested function with its capture conventions in the tree. Part 5 §§2,7 owns their choice. A nested function has its own binding scope. After any raises clause, print a read capture for an immutable input and change access only where permitted. Never store fragments of native code.
 

@@ -448,3 +448,33 @@ test("one generic direct release carries the payload error while optional cleanu
     assert.equal(entry.match(/releasemaybe\(self\.item\^\)/g)?.length, 2);
     assert.equal(runOutput(files, "shared-release"), "");
 });
+
+test("static requirements share a native trait and preserve each method's effect", () => {
+    const source = `
+        interface Rule { score(n: int32): int32; }
+        class First implements Rule {
+            score(n: int32): int32 { return n; }
+        }
+        class Second implements Rule {
+            score(n: int32): int32 { if (n < 0) throw new Error("negative"); return n + 1; }
+        }
+        function ask<R extends Rule>(rule: R, n: int32): int32 {
+            if (n === 123) throw new Error("stop");
+            return rule.score(n);
+        }
+        function direct(n: int32): int32 { return new First().score(n); }
+        export function main(): void {
+            if (ask(new First(), 2) !== 2 || ask(new Second(), 3) !== 4 || direct(-2) !== -2) throw new Error("selection");
+            try { ask(new Second(), -1); } catch (error) { return; }
+            throw new Error("propagation");
+        }
+    `;
+    const { files } = projectsOf({ source }).projects[0];
+    const code = files.map(file => file.text).join("\n");
+    assert.equal((code.match(/trait Rule\b/g) ?? []).length, 1, code);
+    assert.match(code, /def ask\[R: [^\n]*Rule\]/);
+    assert.equal((code.match(/def ask\b/g) ?? []).length, 1);
+    assert.match(code, /def score\(self, n: Int32\) raises Failure -> Int32: \.\.\./);
+    assert.match(code, /def direct\(n: Int32\) -> Int32:/);
+    assert.equal(runOutput(files, "static-requirement"), "");
+});

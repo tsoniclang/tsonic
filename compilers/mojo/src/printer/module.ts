@@ -5,7 +5,7 @@ import type { Binding } from "../tree/binding.js";
 import { appendText, createText, finishText } from "@platform/unicode";
 import { findUnits, sliceUnits, unitLength } from "@platform/strings";
 import { Error, is, type mut, type uint32 } from "@platform/core";
-import { AliasItem, ConstantItem, FunctionItem, Import, StructItem, type Item } from "../tree/item.js";
+import { AliasItem, ConstantItem, FunctionItem, Import, StructItem, TraitItem, type Item } from "../tree/item.js";
 import { Deprecation } from "../tree/routine.js";
 import { choiceStrength } from "../tree/precedence.js";
 import type { Tree } from "../tree/tree.js";
@@ -114,7 +114,20 @@ function printItem(code: mut<Code>, tree: Tree, item: Item): void {
     if (binding !== null) {
         code.text.out.before(tree.declarations.at(binding, false));
     }
-    if (is<StructItem>(item)) {
+    if (is<TraitItem>(item)) {
+        code.text.out.text("trait ");
+        code.name(item.binding);
+        code.text.out.text(":");
+        code.text.out.depth += 1;
+        for (let i: uint32 = 0; i < item.methods.count; i += 1) {
+            const method = tree.methods.at(tree.methods.item(item.methods, i));
+            code.text.out.line();
+            code.text.out.text("def ");
+            identifier(code.text.out, method.name);
+            code.routine(method.routine, method, null, null);
+        }
+        code.text.out.depth -= 1;
+    } else if (is<StructItem>(item)) {
         const mark = code.text.names.enter();
         code.structure(item);
         code.text.names.leave(mark);
@@ -173,6 +186,9 @@ function declaredBinding(item: Item): Id<Binding> | null {
     if (is<ConstantItem>(item)) {
         return item.binding;
     }
+    if (is<TraitItem>(item)) {
+        return item.binding;
+    }
     return is<StructItem>(item) ? item.binding : null;
 }
 
@@ -214,7 +230,7 @@ export function printModule(tree: Tree): string {
         if (is<Import>(item)) {
             continue;
         }
-        const block = is<StructItem>(item) || is<FunctionItem>(item);
+        const block = is<StructItem>(item) || is<TraitItem>(item) || is<FunctionItem>(item);
         if (written && (block || separate)) {
             code.text.out.text("\n");
         }

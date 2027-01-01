@@ -1,3 +1,4 @@
+import { conformances } from "./contracts.js";
 import { attach } from "../frame/comments.js";
 import { siteOf } from "@program/targets/refusal";
 import { Host } from "@program/targets/control/bodies";
@@ -258,7 +259,8 @@ export function writeStruct(link: mut<Link>, program: Program, layout: Layout, t
     }
     // Mojo copies the constants of a module into static memory.
     const copies = link.layout.copyable(link.program, type) ? copyWritten : copyNever;
-    const form = structForm(link, type, copies);
+    let form = structForm(link, type, copies);
+    form.contracts = conformances(link, type);
     let notes = new IdList<Deprecation>();
     const rows = fields(link, type, notes);
     let methods = new IdList<Method>();
