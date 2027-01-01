@@ -91,6 +91,14 @@ def lendmaybebox[T: Movable, //, O: ImmOrigin](ref[O] place: Optional[Box[T]]) -
 comptime ReleaseAction[E: AnyType] = def(mut Releases[E], E) raises Failure thin -> None
 
 
+struct HookOrigin[O: Origin](ImplicitlyCopyable, Movable):
+    """Name this witness before using value. A type-only use skips the constructor."""
+    def __init__(out self):
+        comptime assert Self.O.mut, "the drop hook receiver requires a writable origin"
+
+    comptime value = Self.O.unsafe_mut_cast[True]()
+
+
 @fieldwise_init
 struct ReleasePayload[T: AnyType](ImplicitlyCopyable, Movable):
     """The exact type of the next place. No value is read or stored."""

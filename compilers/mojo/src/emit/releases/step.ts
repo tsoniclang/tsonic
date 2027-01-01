@@ -1,5 +1,13 @@
+import { Host } from "@program/targets/control/bodies";
+import { concat, decimal } from "../../platform/format.js";
 import { Specialize } from "../../tree/expression.js";
-import { intrinsicAnyType, intrinsicNoneType } from "../../tree/intrinsic.js";
+import {
+    Intrinsic,
+    intrinsicOrigin,
+    intrinsicChangeOrigin,
+    intrinsicAnyType,
+    intrinsicNoneType,
+} from "../../tree/intrinsic.js";
 import type { Run } from "../../tree/run.js";
 import { argumentLoans } from "../frame/origins.js";
 import { Cleanup, type Field } from "@core/storage/layout";
@@ -17,6 +25,7 @@ import { dispatched, onlyArm, tagged } from "../../layout/union.js";
 import {
     runtimeAddressof,
     runtimeReleaseAction,
+    runtimeHookOrigin,
     runtimeReleasePayload,
     runtimePayloadtype,
     runtimeEndvalue,
@@ -38,6 +47,7 @@ import { operatorEqual, operatorIs } from "../../tree/operator.js";
 import { Routine } from "../../tree/routine.js";
 import { Evaluate, Handler, If, Inferred, Protect, Return, type Statement, Variable } from "../../tree/statement.js";
 import {
+    Associated,
     Parameter,
     TypeParameter,
     type Type,
@@ -51,6 +61,7 @@ import {
     binary,
     type ExpressionId,
     integer,
+    invoke0,
     invoke2,
     member,
     method0,
@@ -294,33 +305,63 @@ function routine(
     return new FunctionItem(binding, new Routine(parameters, outcome, body, false, null));
 }
 
-// Infer every origin from the actual payload and return a thin function with those arguments.
-function writeBinder(
-    link: mut<Link>,
-    number: uint32,
-    variables: Run<TypeParameter>,
-    executor: Id<Type>,
-    payload: Id<Type>,
-): void {
-    let args = new IdList<Type>();
-    for (let i: uint32 = 0; i < variables.count; i += 1) {
-        const id = link.tree.typeParameters.item(variables, i);
-        const key = link.tree.typeParameters.at(id).binding;
-        args.append(link.plain(key));
+function writesReceiver(link: Link, type: TypeId): boolean {
+    const cleanup = link.program.cleanup(type);
+    const hook = is<Cleanup>(cleanup) ? cleanup.hook : null;
+    if (hook === null || !link.names.reached(hook)) {
+        return false;
     }
-    const actual = link.tree.types.run(args);
-    const binding = link.common(stepName(number));
-    const callee = link.tree.addExpression(new Specialize(binding, actual));
+    const body = link.layout.selected.body(hook.position, new Host());
+    const receiver = body.signature.receiver;
+    return receiver !== null && link.names.records.order(body).writesThrough.at(receiver.position) !== 0;
+}
+
+// Infer every origin from the actual payload and return a thin function with those arguments.
+function writeBinder(step: mut<Step>, number: uint32, variables: Run<TypeParameter>): Run<TypeParameter> {
+    const writable = writesReceiver(step.link, step.type);
+    const payload = step.payload;
+    const executor = step.executor;
     let statements = new IdList<Statement>();
-    add(link, statements, new Return(callee));
+    let args = new IdList<Type>();
+    let bounds = new IdList<TypeParameter>();
+    for (let i: uint32 = 0; i < variables.count; i += 1) {
+        const id = step.link.tree.typeParameters.item(variables, i);
+        const parameter = step.link.tree.typeParameters.at(id);
+        const key = parameter.binding;
+        const constraint = step.link.tree.types.at(parameter.constraint).name;
+        const argument = step.link.plain(key);
+        if (writable && is<Intrinsic>(constraint) && constraint.name === intrinsicOrigin.name) {
+            // The named construction checks mutability. A type-only expression would skip it.
+            const proof = step.link.tree.bindings.add(new Binding(concat("checked_", decimal(i))));
+            const witness = runtime1(step.link, runtimeHookOrigin, argument);
+            const make = typeValue(step.link.tree, witness);
+            const checked = invoke0(step.link.tree, make);
+            add(step.link, statements, new Inferred(proof, checked, false));
+            step.link.tree.markUsed(proof);
+            const owner = step.link.plain(proof);
+            args.append(step.link.plain(new Associated(owner, "value")));
+            const bound = step.link.plain(intrinsicChangeOrigin);
+            bounds.append(step.link.tree.typeParameters.add(new TypeParameter(key, bound, null)));
+        } else {
+            args.append(argument);
+            if (writable) {
+                bounds.append(id);
+            }
+        }
+    }
+    const actual = step.link.tree.types.run(args);
+    const binding = step.link.common(stepName(number));
+    const callee = step.link.tree.addExpression(new Specialize(binding, actual));
+    add(step.link, statements, new Return(callee));
     let inputs = new IdList<Parameter>();
-    const token = link.tree.bindings.add(new Binding("payload"));
-    const witness = runtime1(link, runtimeReleasePayload, payload);
-    inputs.append(link.tree.parameters.add(new Parameter(conventionRead, token, witness)));
-    const output = runtime1(link, runtimeReleaseAction, executor);
-    let item = routine(link, binderName(number), inputs, new Outcome(output, null), statements);
+    const token = step.link.tree.bindings.add(new Binding("payload"));
+    const witness = runtime1(step.link, runtimeReleasePayload, payload);
+    inputs.append(step.link.tree.parameters.add(new Parameter(conventionRead, token, witness)));
+    const output = runtime1(step.link, runtimeReleaseAction, executor);
+    let item = routine(step.link, binderName(number), inputs, new Outcome(output, null), statements);
     item.variables = variables;
-    link.item(item);
+    step.link.item(item);
+    return writable ? step.link.tree.typeParameters.run(bounds) : variables;
 }
 
 // Steps that need no executor may run on either kind of traversal.
@@ -339,11 +380,11 @@ function writeStep(link: mut<Link>, type: TypeId, number: uint32): void {
     const stored = valueType(link, type);
     const payload = argumentLoans(link, stored);
     const generics = vars.count() === 0 ? null : link.tree.typeParameters.run(vars);
-    const variables = link.signature(generics);
-    if (!payload.same(stored) && variables !== null) {
-        writeBinder(link, number, variables, executor, payload);
-    }
+    let variables = link.signature(generics);
     let step = new Step(link, type, executor, payload);
+    if (!payload.same(stored) && variables !== null) {
+        variables = writeBinder(step, number, variables);
+    }
     let inputs = new IdList<Parameter>();
     const stack = runtime1(step.link, runtimeReleases, executor);
     inputs.append(step.link.tree.parameters.add(new Parameter(conventionChange, step.releases, stack)));

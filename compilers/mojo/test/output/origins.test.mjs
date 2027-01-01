@@ -347,9 +347,23 @@ test("typed steps share a traversal across distinct owners, nested lists and emp
     const code = files.map(file => file.text).join("\n");
     assert.doesNotMatch(code, /MutUnsafeAnyOrigin|\brun(?:steps|looped)\b|\.step ==|\.into\([^\n]+, \d+\)/);
     assert.match(code, /placeat\[Chain\[\w+, \w+\]\]/);
+    assert.match(code, /def step_\d+\[Executor: AnyType, \w+: MutOrigin, \w+: MutOrigin\]/);
+    assert.match(code, /def step_\d+\[Executor: AnyType, \w+: Origin, \w+: Origin\]/);
+    assert.doesNotMatch(code, /unsafe_mut_cast/);
+    const witnesses = code.match(/var \w+ = HookOrigin\[\w+\]\(\)/g) ?? [];
+    assert.equal(witnesses.length, 2);
     assert.match(code, /elementtype\(/);
     assert.match(code, /bind_step_\d+/);
     assert.equal(runOutput(files, "typed-steps", undefined, [], memoryCheck()), "");
+    // A read-only substitution must fail at the proof, even if the payload type would otherwise compile.
+    const invalid = files.map(file => ({
+        ...file,
+        text: file.text.replace(/HookOrigin\[(\w+)\]\(\)/, "HookOrigin[ImmOrigin($1)]()"),
+    }));
+    assert.throws(
+        () => runOutput(invalid, "read-only-hook"),
+        /constraint failed: the drop hook receiver requires a writable origin/,
+    );
 });
 
 test("a borrowed callback in a constructor has a live owner on both exits", () => {

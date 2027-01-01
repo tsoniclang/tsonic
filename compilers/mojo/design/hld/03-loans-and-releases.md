@@ -483,6 +483,12 @@ Release through fields, lists, unions, interface values and captures uses typed 
 
 Before invoking an author’s hook, queue the continuation for every remaining part. A hook cannot add work to the list after it raises.
 
+**A hook that writes through the receiver.** Mojo 1.3 checks a generic body before it knows the actual origin. Only when the selected hook writes through its receiver does its step require mutable change positions. Keep the binder general. Name a zero-size `HookOrigin[o]()` witness for each such position and specialize the step with the witness's `value`. The constructor requires `o.mut` at compile time. The native spelling then preserves the same origin and mutability. A type-only use can skip this check. Mojo 1.3 rejects a static function returning an origin for the alias because MutOrigin is not a concrete result type. Compile an immutable substitution and require the receiver diagnostic. Check again at every Mojo upgrade.
+
+- Requiring a mutable argument on the binder fails in the open entry.
+- Requiring it on the entry fails in the enclosing record's ordinary release.
+- Requiring it on the record header excludes its shared views.
+
 Take each parent once. Save the next part before a hook or a descent, and keep the parent in stable storage while a child borrows it. The continuation runs with the enclosing executor, or with `NoneType` if no executor is needed. The runner keeps the last failure and continues after any failed hook until the stack is empty. Values that end directly keep their direct release paths.
 
 For a Node, push its remaining fields before its hook. Take each child from its typed optional, queue the box release before the child and visit the child first. Empty optionals enqueue nothing. A nested traversal entered by a hook owns a separate work list. Test both a deep chain and a mixed recursive group with failures in the parent and the last child.
