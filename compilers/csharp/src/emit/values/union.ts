@@ -158,10 +158,16 @@ export function unionRead(frame: mut<Frame>, source: Source, use: Use, value: ui
             descriptor.constant = item.constant;
             if (whole) {
                 descriptor.lend = true;
+                const target = frame.type;
+                frame.type = native;
+                frame.type.address = true;
+                const retained = frame.add(move(descriptor));
+                frame.type = target;
+                result = frame.add(runtimeCall("UnionLoan", [".From(", ")"], [retained]));
             } else {
                 descriptor.arm = tag;
+                result = frame.add(move(descriptor));
             }
-            result = frame.add(move(descriptor));
         } else if (whole) {
             result = frame.add(runtimeCall("UnionLoan", [".Snapshot(", ")"], [value]));
         } else {

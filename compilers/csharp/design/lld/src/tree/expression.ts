@@ -21,6 +21,7 @@ export class Member implements ImplicitlyCopyable {
 /** [lld] A native variable or constant and its ordered field or element selectors. */
 export class Reference {
     descriptor: boolean;
+    /** [lld] Read the existing typed loan from its home. Conversion to a union descriptor is an explicit operation. */
     lend: boolean;
     scalarArm: boolean;
     arm: uint32 | null;

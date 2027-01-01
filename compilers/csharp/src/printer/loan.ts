@@ -66,7 +66,7 @@ export function retainedPlace(symbols: Symbols, value: Reference): string {
 
 export function referenceCode(symbols: Symbols, value: Reference): string {
     if (value.lend) {
-        return `${symbols.support("UnionLoan")}.From(${retainedPlace(symbols, value)})`;
+        return retainedPlace(symbols, value);
     }
     if (value.arm !== null && !value.scalarArm) {
         return `${symbols.support("UnionLoan")}.Of(${value.arm}U, ${retainedPlace(symbols, value)})`;

@@ -927,6 +927,22 @@ function compatible(leaders: mut<Map<uint32, Members>>, next: Members, type: uin
 }
 
 function productsOf(shapes: Shapes, products: TypeId[]): Map<uint32, Product> {
+    let blocked = new Set<uint32>();
+    // Reconsider members when a loader constraint removes a use. Only
+    // surviving, varying arguments participate in the next load graph.
+    while (true) {
+        let families = groupProducts(shapes, products, blocked);
+        const cycles = circularApplications(shapes, families);
+        if (cycles.len() === 0) {
+            return move(families);
+        }
+        for (const key of cycles) {
+            blocked.insert(key);
+        }
+    }
+}
+
+function groupProducts(shapes: Shapes, products: TypeId[], blocked: mut<Set<uint32>>): Map<uint32, Product> {
     let shared = new Set<uint32>();
     const groups: borrow<Representatives> = shapes.table.definitions.groups;
     for (const type of products) {
@@ -948,7 +964,6 @@ function productsOf(shapes: Shapes, products: TypeId[]): Map<uint32, Product> {
             }
         }
     }
-    let blocked = circularApplications(shapes, candidates);
     const members = memberGroups(shapes, candidates, blocked);
     let leaders = new Map<uint32, Map<uint32, Members>>();
     let result = new Map<uint32, Product>();

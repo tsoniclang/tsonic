@@ -39,11 +39,11 @@ export function selectedPlain(shapes: Shapes, type: TypeId): Type | null {
 /** [lld] Retain a shared nominal family only for compatible placement, fields and selected member definitions. Resolve each paired element and policy only after allocating aggregate names. Partition the candidates by the selected constructor group. Non-uniform native storage and receiver sets stay concrete without splitting compatible siblings. */
 /** [lld] Join native instance surfaces by selected declaration and shared group. Preserve constructor presence and reject conflicting selected method groups. A phantom actual can be any selectable value layout independent of field spelling. */
 /** [lld] Refine the native product keys through shared field dependencies before naming. Keep a dependent nominal only with a representable family for every nested application. */
-/** [lld] Separate circular CLR type applications before comparing methods. Other applications of the same product may still share. */
 /** [lld] Keep the candidate with all its member type correspondences when selecting a representative. Only field and type argument edges enter the CLR load graph. Propagate nested policy positions before fixing constant arguments. */
 // Assign policy names after product names. Reserve both nested spellings against product keys used as support aliases.
 // Consider only class definitions for product applications, even when other kinds share layouts.
 /** [lld] Reserve family names in their declaration scope before applying the closed names. Put anonymous layouts last so they cannot capture an authored stem. */
+/** [lld] Form member and dependent layout groups before examining CLR load dependencies. Repartition all surviving uses after excluding applications that must remain closed. Retain a representative and its policies only while the family is genuinely shared. */
 export function prepareShapes(
     program: Program,
     selected: Selection,

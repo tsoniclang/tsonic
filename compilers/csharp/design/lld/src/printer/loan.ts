@@ -7,7 +7,7 @@ export function retainedPlace(symbols: Symbols, value: Reference): string {
     design();
 }
 
-/** [lld] A proven reference and a release place share this renderer without conversion to a wider operand. Keep cell, arm, loan, nullable and field selection intact. */
+/** [lld] A proven reference and a release place share this renderer without conversion to a wider operand. A lent reference is the existing typed place. Keep cell, arm, nullable and field selection intact. */
 export function referenceCode(symbols: Symbols, value: Reference): string {
     design();
 }

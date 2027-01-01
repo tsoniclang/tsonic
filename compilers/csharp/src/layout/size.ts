@@ -187,9 +187,6 @@ function joinNullable(
     }
 }
 
-// A selection owns exactly one table for its checked program. The
-// physical payload of an identity object can itself need backing even
-// though an occurrence of the object is always a single pointer.
 // The CLR also loads the actuals of a generic value, including phantom
 // parameters. A cycle here is a constraint on the declaration, not its size.
 export function circularApplications(shapes: Shapes, candidates: Map<uint32, Product>): Set<uint32> {
@@ -213,8 +210,12 @@ export function circularApplications(shapes: Shapes, candidates: Map<uint32, Pro
             }
             value.next += 1;
         }
-        if (candidates.containsKey(type.position)) {
+        const product = candidates.get(type.position);
+        if (product !== null) {
             for (let i: uint32 = 0; i < program.types.argumentCount(type); i += 1) {
+                if (product.fixed.contains(i)) {
+                    continue;
+                }
                 const arg = program.types.argument(type, i);
                 links.connect(type.position, program.types.withoutAbsence(arg).position);
             }
@@ -229,6 +230,9 @@ export function circularApplications(shapes: Shapes, candidates: Map<uint32, Pro
         }
         const type = new Id<TypeRow>(candidate.key);
         for (let i: uint32 = 0; i < program.types.argumentCount(type); i += 1) {
+            if (candidate.value.fixed.contains(i)) {
+                continue;
+            }
             const arg = program.types.argument(type, i);
             const other = cycles.of(program.types.withoutAbsence(arg).position);
             if (other !== null && other === group) {

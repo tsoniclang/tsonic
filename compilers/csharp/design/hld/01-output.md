@@ -752,12 +752,28 @@ the written type arguments. An ID parameterized by its own enclosing
 record introduces no recursive physical storage. Traverse every emitted
 argument transitively, even when its layout has no other use.
 
-A constructed CLR value type must also load successfully. Its type
-arguments participate in type loading even when absent from its fields.
-If an argument closes a cycle through inline fields, keep that application
-concrete. Check this before comparing member families. Do not introduce
-an allocation or change the physical layout to break a loader dependency.
-Applications outside the cycle remain eligible to share.
+A constructed CLR value type must also load successfully. Walk the
+physical edges of every inline field and union arm, including anonymous
+carriers. Add an argument edge only for a parameter actually written on
+a selected generic value. Determine those parameters after comparing
+members and resolving dependencies. A rejected family or a fixed
+parameter cannot introduce a CLR loading edge. Recheck the partition
+when a loading constraint removes applications.
+
+A cycle through a phantom argument can be broken at the stored field.
+Keep the generic type on parameters, results, locals and unrelated
+fields. On the cycle alone, a record of fixed, owned scalar fields with
+no lifetime duties may store those same fields in a non-generic readonly
+struct. Declare it beside the argument's row under the visible source
+alias, otherwise the row and class names together. Convert in either
+direction by copying the fields in declaration order. No user constructor,
+allocation, unsafe access or new ownership action is involved.
+
+Only direct fields and union payloads proven to permit a value transfer
+may change representation. A required address, a dependent layout or
+an intervening generic argument cannot use a conversion. A loading cycle
+left after these cuts keeps its affected application concrete. Siblings
+outside that cycle remain eligible to share.
 
 A shared layout key can also describe a union. Read class arguments only
 after establishing that the declaration is a class. Union members belong

@@ -108,3 +108,23 @@ export function main(): void {
     assert.match(code, /int SampleFunc\(\)/);
     assert.match(code, /int SampleFunc_2\(\)/);
 });
+
+test("a fixed phantom argument omitted from the generic declaration creates no CLR loading edge", () => {
+    const code = run(`class Stamp<Row, T> {
+    value: origins<T, item>;
+    constructor(item: owned<T>) { this.value = move(item); }
+}
+class Row {
+    tag: Stamp<Row, uint32>;
+    constructor() { this.tag = new Stamp<Row, uint32>(23); }
+}
+export function main(): void {
+    const row = new Row();
+    const other = new Stamp<Row, boolean>(true);
+    if (row.tag.value !== 23 || !other.value) throw new Error("phantom");
+}`);
+    assert.match(code, /struct Stamp<T2>/);
+    assert.match(code, /Stamp<uint> _tag;/);
+    assert.match(code, /new Stamp<bool>\(true\)/);
+    assert.doesNotMatch(code, /Stamp<Row,/);
+});
