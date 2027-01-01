@@ -707,7 +707,7 @@ export function main(): void {
     const { files } = projectsOf({ source }).projects[0];
     const code = files.map(f => f.text).join("\n");
     assert.doesNotMatch(code, /UnsafeAnyOrigin|\.words|UnionParts|\b(?:armof|takearm|unionarm|loanarm)\b/);
-    assert.match(code, /def through\(x: Optional\[Pointer\[List\[Int32\], _\]\]\)/);
+    assert.match(code, /def through\(var x: Optional\[Pointer\[List\[Int32\], _\]\]\)/);
     assert.equal(runOutput(files, "alternatives"), "");
 });
 

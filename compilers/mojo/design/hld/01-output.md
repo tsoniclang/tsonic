@@ -18,6 +18,14 @@ Each parameter has one of two bounds: `Movable` if an application has a planned 
 
 A parameter of a method that stands for one of the class is that parameter. `get<U extends NonNull>(this: Map<K, U>, key: K)` is a method of `struct Map[K, V]` without a parameter of its own, and U is written `Self.V`.
 
+**Functions and records.** They keep the parameters of their declaration like a class, also with a single application. A parameter of a function stays closed where its text needs the native type. A record struct stores a lent field as `ReadOf`, so one struct serves texts, numbers and objects:
+
+    struct Entry[K: Movable, V: Movable, origin_r: ImmOrigin](Movable, Copyable):
+        var key: ReadOf[Self.K, Self.origin_r]
+        var value: ReadOf[Self.V, Self.origin_r]
+
+A record has the bounds of a class. A parameter that the record only lends has the bound `Movable` and sets no condition on `Copyable`. A function beside a struct asks at least what the struct asks. Inside a method with a condition the condition refines the parameter, so a local of a field type is written from the value: `Optional[type_of(row).V]`.
+
 **Conditions of a method.** A body without a planned end among its own applications can hold an owned value that Mojo ends by itself. If another application of the struct has a planned end for the same parameter, the method names what its own applications have in common:
 
     def remove(mut self, link: UInt32) -> Self.V where conforms_to(Self.V, Deinitable):
@@ -53,11 +61,11 @@ The text comes from the application with the most planned ends, because its body
         else:
             return hash_uint32(rebind[UInt32](key))
 
-It has the name of the declaration and one branch for each application. The last branch needs no test, because `rebind` refuses a different type when the program is built. It serves functions with one parameter whose inputs are reads of that parameter and whose result does not name it. So the method with the call stays one body, and a closed caller calls the body of its type directly. An interface requirement with one native signature uses a trait, as before.
+It has the name of the declaration and one branch for each application. Its applications are those of one declaration, whatever functions their bodies call, and all of them stay closed. The last branch needs no test, because `rebind` refuses a different type when the program is built. It serves functions with one parameter whose inputs are reads of that parameter and whose result does not name it. So the method with the call stays one body, and a closed caller calls the body of its type directly. An interface requirement with one native signature uses a trait, as before.
 
 **Failures in a group.** The text comes from an application that fails, if there is one, because its body has every exit. An application that cannot fail then calls a method that raises. Where its caller has no exit for the failure, it keeps a body of its own, counted under exits.
 
-**Second bodies of one method.** They follow the five reasons of rule 62. A body that needs a fixed class argument is a function beside the struct whose first input names that application. Constructors are always `__init__`. One that only moves its inputs serves all applications. One with a body for a single application names it in the type of `self`, and a number in its first input separates constructors with equal inputs: `def __init__(out self: Table[String, UInt32], which: Which[1], …)`. Two limits of Mojo have a key of their own:
+**Second bodies of one method.** They follow the five reasons of rule 62. A body that needs a fixed class argument is a function beside the struct whose first input names that application. Constructors are always `__init__`. A closed self type uses the origins of the struct: `out self: Row[String, StringSpan[Self.origin_r], Self.origin_r]`. One that only moves its inputs serves all applications. One with a body for a single application names it in the type of `self`, and a number in its first input separates constructors with equal inputs: `def __init__(out self: Table[String, UInt32], which: Which[1], …)`. Two limits of Mojo have a key of their own:
 
 1. An end that needs the executor. `release` has no input for it. Example: a `clear` of `Map<string, Job>` whose `Job` waits while it closes.
 2. An input whose loan form `ReadOf` cannot express. Example: a caller that holds only the read view of a union with an arm that has no copy.

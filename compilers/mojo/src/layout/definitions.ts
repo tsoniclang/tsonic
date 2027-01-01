@@ -18,7 +18,7 @@ import { Definitions, type Representatives } from "@program/targets/definitions"
 import type { SharedShape } from "@program/targets/families";
 import { ClassType, type TypeId, type TypeRow, Variable } from "@types/rows/type-rows";
 import { fieldRun } from "./class.js";
-import { Bounds, powers } from "./bounds.js";
+import { Bounds, powers, recordOwns } from "./bounds.js";
 import { Exposures, type ValueUses, genericOwner, instanceTarget } from "./exposure.js";
 import { genericClass, Generics, openField } from "./generic.js";
 import type { Layout } from "./layout.js";
@@ -457,18 +457,26 @@ function firstRoutines(groups: Representatives, count: uint32): Uint32Vector {
 }
 
 // A partially shared family can still call a specialization fixed in one position.
-function varyingLayouts(program: Program, groups: Representatives, source: Definitions, payloads: Payloads): PairIndex {
+function openLayouts(
+    program: Program,
+    groups: Representatives,
+    layouts: Uint32Vector,
+    source: Definitions,
+    payloads: Payloads,
+): PairIndex {
     let result = new PairIndex();
     for (let i: uint32 = 0; i < program.types.count(); i += 1) {
         const id = new Id<TypeRow>(i);
         const first = groups.layout(id);
-        if (first.same(id)) {
+        if (program.types.kind(id).same(kindRecord)) {
+            // A record keeps the parameters of its declaration, also with a single application.
+            const family = first.same(id) && layouts.at(i) > program.types.count() ? source.record(id) : null;
+            for (let j: uint32 = 0; family !== null && j < rowCount(family.parameters); j += 1) {
+                result.insert(i, j, 1);
+            }
             continue;
         }
-        if (onlyArm(program, id) !== null) {
-            continue;
-        }
-        if (genericClass(program, id)) {
+        if (first.same(id) || onlyArm(program, id) !== null || genericClass(program, id)) {
             continue;
         }
         if (shaped(program, id)) {
@@ -591,26 +599,32 @@ export class Families {
         const shapes = layoutCounts(source.groups, types);
         const calls = routineCounts(source.groups, bodies);
         const payloads = new Payloads(program, source, shapes);
-        const generics = new Generics(program, layout, source);
-        const exposures = new Exposures(program, layout, generics, source, uses);
+        let generics = new Generics(program, layout, source);
         let layouts = zeros(types);
         let routines = zeros(bodies);
         let paths = new Paths();
-        for (let i: uint32 = 0; i < types; i += 1) {
-            const type = new Id<TypeRow>(i);
-            const kind = program.types.kind(type);
-            const keyed = kind.same(kindRecord) || kind.same(kindUnion);
-            if (shapes.at(source.groups.layout(type).position) < 2 || !keyed) {
-                continue;
+        // A record inside a record follows the struct of the inner one, so repeat until no record loses its parameters.
+        let moved = true;
+        while (moved) {
+            moved = false;
+            for (let i: uint32 = 0; i < types; i += 1) {
+                const type = new Id<TypeRow>(i);
+                const record = program.types.kind(type).same(kindRecord);
+                const union = program.types.kind(type).same(kindUnion);
+                if (!record && (!union || shapes.at(source.groups.layout(type).position) < 2)) {
+                    continue;
+                }
+                let key: uint32 = 0;
+                if (defined.at(i) !== 0 && visible.at(i) === 0) {
+                    key = tagged(program, type)
+                        ? payloads.key(layout, generics, paths, type, source)
+                        : layoutKey(program, layout, generics, paths, type, source);
+                }
+                layouts.replace(i, key === 0 ? i + 1 : types + key);
+                moved = (record && key === 0 && generics.close(type)) || moved;
             }
-            let key: uint32 = 0;
-            if (defined.at(i) !== 0 && visible.at(i) === 0) {
-                key = tagged(program, type)
-                    ? payloads.key(layout, generics, paths, type, source)
-                    : layoutKey(program, layout, generics, paths, type, source);
-            }
-            layouts.replace(i, key === 0 ? i + 1 : types + key);
         }
+        const exposures = new Exposures(program, layout, generics, source, uses);
         for (let i: uint32 = 0; i < bodies; i += 1) {
             const id = new Id<InstanceKey>(i);
             let key: uint32 = 0;
@@ -650,7 +664,8 @@ export class Families {
         }
         this.shapes = layoutCounts(groups, types);
         const sizes = routineCounts(groups, bodies);
-        const bounds = new Bounds(program, layout, defined, generics);
+        const open = openLayouts(program, groups, layouts, source, payloads);
+        const bounds = new Bounds(program, layout, defined, generics, source);
         let inside = zeros(bodies);
         for (let i: uint32 = 0; i < bodies; i += 1) {
             const id = new Id<InstanceKey>(i);
@@ -665,7 +680,7 @@ export class Families {
             ) {
                 continue;
             }
-            inside.replace(i, bounds.has(program, owner) ? 1 : 0);
+            inside.replace(i, bounds.has(program, source, owner) ? 1 : 0);
         }
         let planned = zeros(types);
         for (let i: uint32 = 0; i < types; i += 1) {
@@ -687,7 +702,7 @@ export class Families {
                 }
             }
         }
-        this.layoutsOpen = varyingLayouts(program, groups, source, payloads);
+        this.layoutsOpen = move(open);
         this.payloads = move(payloads);
         this.routinesOpen = move(positions);
         this.contracts = move(contracts);
@@ -698,7 +713,7 @@ export class Families {
 
     // The bounds follow the bodies, which the rows above select.
     limit(this: mut<Families>, program: Program, layout: Layout, defined: Uint32Vector): void {
-        let bounds = new Bounds(program, layout, defined, this.generics);
+        let bounds = new Bounds(program, layout, defined, this.generics, this.source);
         bounds.settle(program, layout, this);
         this.bounds = move(bounds);
     }
@@ -818,7 +833,8 @@ export class Families {
             const count: uint32 = shaped(program, type) ? this.shapeCount(type) : 0;
             for (let i: uint32 = 0; i < count; i += 1) {
                 const position = this.variable(type, null, i);
-                if (position !== null) {
+                const record = program.types.kind(type).same(kindRecord);
+                if (position !== null && (!record || recordOwns(program, this.generics, this.source, type, i))) {
                     result.append(position);
                 }
             }
@@ -866,8 +882,8 @@ export class Families {
 
     // What Mojo may do with a value of this parameter of the struct: 0 only move it, 1 also end it, 3 also copy it.
     floor(program: Program, layout: Layout, type: TypeId, position: uint32): uint32 {
-        if (genericClass(program, type)) {
-            return this.bounds.floor(program, type, position);
+        if (this.bounds.has(program, this.source, type)) {
+            return this.bounds.floor(program, this.source, type, position);
         }
         const first = this.groups.layout(type);
         let held: uint32 = 3;
@@ -910,7 +926,7 @@ export class Families {
 
     // The first application of the declaration, whatever body it has.
     template(id: InstanceId): InstanceId {
-        return this.source.groups.routine(id);
+        return this.exposures.first(id);
     }
 
     // Whether a function can choose between the bodies of this routine by the type, and whether one is needed.
@@ -955,6 +971,9 @@ export class Families {
         if (genericClass(program, type)) {
             return this.generics.count(program, type) + this.generics.extraCount(program, type) !== 0;
         }
-        return this.shapes.at(this.groups.layout(type).position) > 1;
+        const first = this.groups.layout(type);
+        return program.types.kind(type).same(kindRecord)
+            ? this.layoutsOpen.lookup(first.position, 0) !== null
+            : this.shapes.at(first.position) > 1;
     }
 }

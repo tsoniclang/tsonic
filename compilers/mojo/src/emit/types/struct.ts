@@ -23,15 +23,17 @@ import { Deprecation, Routine } from "../../tree/routine.js";
 import type { Run } from "../../tree/run.js";
 import { Assign, Evaluate, Return, type Statement } from "../../tree/statement.js";
 import {
+    Outcome,
     Parameter,
+    Type,
+    type TypeParameter,
     conventionChange,
     conventionEnd,
     conventionMake,
     conventionOwn,
     conventionRead,
-    Outcome,
-    Type,
-    type TypeParameter,
+    originChange,
+    originRead,
 } from "../../tree/type.js";
 import { releaseName } from "../../layout/view.js";
 import { closeEnd, endField, Endings, hooked, openEnd, opens, planned, structForm } from "../releases/ending.js";
@@ -51,7 +53,16 @@ import { packedInput, storage, storedField, PackedValue } from "../values/packed
 import { pendingFields } from "../releases/pending.js";
 import { movedOut } from "../slots/moved.js";
 import { writeBody } from "../body.js";
-import { contentType, fieldType, loopParameter, separatePart, separateParts, valueType, whichType } from "./typing.js";
+import {
+    contentType,
+    fieldType,
+    loopParameter,
+    readFrom,
+    separatePart,
+    separateParts,
+    valueType,
+    whichType,
+} from "./typing.js";
 
 // Pointer comparison needs nonempty, addressable storage for every owner.
 function emptyReference(link: Link, type: TypeId): boolean {
@@ -177,7 +188,13 @@ function closedMaking(link: mut<Link>, program: Program, layout: Layout, id: Ins
     const owner = link.genericOwner;
     link.variables = null;
     link.genericOwner = null;
-    const self = valueType(link, built);
+    // The object keeps its own origins: out self: Row[String, StringSpan[Self.origin_r], Self.origin_r].
+    const reading = link.names.families.generics.reads(program, built);
+    const changing = link.names.families.generics.changes(program, built);
+    const reads = reading ? link.plain(originRead) : null;
+    const changes = changing ? link.plain(originChange) : null;
+    const closed = valueType(link, built);
+    const self = readFrom(link, closed, reads, changes);
     link.memberRoutine = id;
     const routine = writeBody(link, program, layout.selected, layout.bodies.instance(id), new Host());
     link.memberRoutine = null;

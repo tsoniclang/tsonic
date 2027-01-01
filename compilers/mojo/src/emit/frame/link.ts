@@ -323,8 +323,13 @@ export class Link {
             if (this.names.families.exposed(routine, position)) {
                 return this.constraint(type);
             }
-            const ended = this.names.families.ended(routine, position);
-            return this.bound(ended ? 1 : 0);
+            // A function beside the struct names the class in its first input and asks what the class asks.
+            const asked =
+                owner !== null &&
+                position < this.program.types.argumentCount(owner) &&
+                this.names.families.floor(this.program, this.layout, owner, position) !== 0;
+            const powers: uint32 = asked || this.names.families.ended(routine, position) ? 1 : 0;
+            return this.bound(powers);
         }
         const floor: uint32 =
             owner === null ? 0 : this.names.families.floor(this.program, this.layout, owner, position);

@@ -51,9 +51,6 @@ export class Constructors {
 export class RecordUses {
     uses: ValueUses;
 
-    /** [lld] By body and expression: 1 if its value moves to a new owner, 2 if a copy of a whole variable does, 3 for any other copy. */
-    given: PairIndex;
-
     /** [lld] Visit each selected body once, by domain and number. Record aggregate constants, whole constructions, owned spreads and destructures, partial field moves and the fields of a device zero. */
     constructor(program: Program, selection: Selection) {
         design();

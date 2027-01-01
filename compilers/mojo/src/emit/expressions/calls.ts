@@ -39,6 +39,7 @@ import { exposed, heldAs, heldOf, heldRead, heldValue, holding, rebound } from "
 import type { Reading } from "../frame/source.js";
 import { infersOrigins, namesChange, parameterInput, textInput } from "../types/carried.js";
 import {
+    inferredObject,
     cellInput,
     contentType,
     declaredType,
@@ -475,7 +476,8 @@ export function prepareCall(
             const type = infersOrigins(frame.link, target)
                 ? inferredType(frame.link, owner, built)
                 : declaredType(frame.link, owner, built);
-            return typeValue(frame.link.tree, type);
+            const object = inferredObject(frame.link, type);
+            return typeValue(frame.link.tree, object);
         }
         const method = frame.link.names.methods.name(target);
         if (method !== null) {

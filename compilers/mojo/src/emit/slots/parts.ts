@@ -1,3 +1,4 @@
+import { parameterWord } from "../types/parameters.js";
 import { type Id } from "@base/identity/id";
 import { openField } from "../../layout/generic.js";
 import { opens } from "../releases/ending.js";
@@ -68,7 +69,9 @@ export function bindParts(
         if (separate && separatePart(frame.link, type, i)) {
             const binding = frame.link.localName(field.name);
             const declared = openField(frame.link.program, frame.link.names.families.source, type, i);
-            const word = frame.link.names.structs.field(type, field.name);
+            // The name of the parameter, where the field has it: a condition of the method changes type_of(row.value).
+            const parameter = declared === null ? null : parameterWord(frame.link, type, declared);
+            const word = parameter ?? frame.link.names.structs.field(type, field.name);
             const place = opens(frame.link, declared) ? new FieldType(ownerName(frame, owner), word) : null;
             const form = place === null ? contentType(frame.link, field.type, field.content) : frame.link.plain(place);
             const optional = frame.link.typeOf1(intrinsicOptional, form);

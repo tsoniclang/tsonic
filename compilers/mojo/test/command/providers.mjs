@@ -561,5 +561,5 @@ export function main(): void {
     assert.equal(result.code, 0, result.errors);
     const text = readFileSync(join(at, "out/mojo/tsonic_program/project/main.mojo"), "utf8");
     assert.match(text, /from std\.benchmark\.compiler import keep/);
-    assert.match(text, /keep(?:_\d+)?\(value\)/);
+    assert.match(text, /again\(value\)/);
 });

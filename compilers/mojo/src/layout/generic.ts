@@ -128,6 +128,8 @@ export class Generics {
     private extras: PairIndex;
     private fields: PairIndex;
     private extraCounts: Uint32Vector;
+    // By record type: one if it has a struct without parameters.
+    private plain: Uint32Vector;
     // By declaration: one if its objects have an end whatever its arguments are.
     private ends: Uint32Vector;
     private copies: Uint32Vector;
@@ -140,6 +142,7 @@ export class Generics {
         this.extras = new PairIndex();
         this.fields = new PairIndex();
         this.extraCounts = zeros(count);
+        this.plain = zeros(count);
         this.ends = zeros(count);
         this.copies = zeros(count);
         this.reading = zeros(count);
@@ -228,6 +231,13 @@ export class Generics {
         return open(program.types.kind(arm)) && !is<Variable>(program.types.at(arm).shape);
     }
 
+    // The record gets a struct without parameters, which a body with parameters cannot name.
+    close(this: mut<Generics>, type: TypeId): boolean {
+        const old = this.plain.at(type.position);
+        this.plain.replace(type.position, 1);
+        return old === 0;
+    }
+
     // Whether the type with the parameters of the declaration names the same native type for every application.
     written(
         program: Program,
@@ -279,7 +289,7 @@ export class Generics {
             }
         }
         const count = program.types.argumentCount(declared);
-        if (count !== program.types.argumentCount(type)) {
+        if (count !== program.types.argumentCount(type) || this.plain.at(type.position) !== 0) {
             return false;
         }
         for (let i: uint32 = 0; i < count; i += 1) {
@@ -366,16 +376,21 @@ export class Generics {
 
     // Whether a value of the type owns a value whose type is a parameter.
     owns(program: Program, type: TypeId): boolean {
+        return this.ownsVariable(program, type, null);
+    }
+
+    // The same for this one parameter.
+    ownsVariable(program: Program, type: TypeId, variable: TypeId | null): boolean {
         if (!program.types.open(type)) {
             return false;
         }
         if (is<Variable>(program.types.at(type).shape)) {
-            return true;
+            return variable === null || type.same(variable);
         }
         const kind = program.types.kind(type);
         if (kind.same(kindUnion)) {
             for (let i: uint32 = 0; i < program.types.memberCount(type); i += 1) {
-                if (this.owns(program, program.types.member(type, i))) {
+                if (this.ownsVariable(program, program.types.member(type, i), variable)) {
                     return true;
                 }
             }
@@ -385,7 +400,10 @@ export class Generics {
             return false;
         }
         for (let i: uint32 = 0; i < program.types.argumentCount(type); i += 1) {
-            if (this.stores(program, type, i) && this.owns(program, program.types.argument(type, i))) {
+            if (
+                this.stores(program, type, i) &&
+                this.ownsVariable(program, program.types.argument(type, i), variable)
+            ) {
                 return true;
             }
         }

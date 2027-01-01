@@ -211,6 +211,39 @@ export function openInput(link: mut<Link>, type: Id<Type>): Id<Type> {
     return wildcard(link, type) ? withInferred(link, type, true) : type;
 }
 
+// Ticket[_](value): Mojo takes an argument that has origins of its own from the input.
+export function inferredObject(link: mut<Link>, type: Id<Type>): Id<Type> {
+    const name = link.tree.types.at(type).name;
+    const from = link.tree.types.at(type).inputs;
+    let inputs = new IdList<Type>();
+    let changed = false;
+    for (let i: uint32 = 0; i < from.count; i += 1) {
+        const old = link.tree.types.item(from, i);
+        const open = link.tree.types.at(old).inputs.count !== 0 && usesAny(link, old);
+        inputs.append(open ? link.plain(intrinsicAny) : old);
+        changed = changed || open;
+    }
+    if (!changed) {
+        return type;
+    }
+    const run = link.tree.types.run(inputs);
+    return link.tree.types.add(new Type(name, run));
+}
+
+function usesAny(link: Link, type: Id<Type>): boolean {
+    const row = link.tree.types.at(type);
+    const name = row.name;
+    if (is<Intrinsic>(name) && name.name === intrinsicAny.name) {
+        return true;
+    }
+    for (let i: uint32 = 0; i < row.inputs.count; i += 1) {
+        if (usesAny(link, link.tree.types.item(row.inputs, i))) {
+            return true;
+        }
+    }
+    return false;
+}
+
 // Whether a variable of the type needs the exact origins. Mojo converts only the origin of a pointer or a span by itself.
 export function exactOrigins(link: mut<Link>, type: Id<Type>): boolean {
     const row = link.tree.types.at(type);

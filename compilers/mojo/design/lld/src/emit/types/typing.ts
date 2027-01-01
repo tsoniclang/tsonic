@@ -291,3 +291,9 @@ export function fieldType(link: mut<Link>, type: TypeId, position: uint32): Id<T
 export function readLoan(link: mut<Link>, value: Id<Type>, from: Id<Type> | null): Id<Type> {
     design();
 }
+
+/** [lld] Ticket[_](value): Mojo takes an argument that has origins of its own from the input. */
+export function inferredObject(link: mut<Link>, type: Id<Type>): Id<Type> {
+ design();
+}
+

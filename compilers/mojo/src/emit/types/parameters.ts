@@ -1,8 +1,11 @@
+import { genericClass } from "../../layout/generic.js";
 import { Id } from "@base/identity/id";
 import type { InstanceKey } from "@core/storage/key";
-import { is, type uint32 } from "@platform/core";
+import { type borrow, is, type uint32 } from "@platform/core";
+import { rowAt, rowCount } from "@platform/list";
+import type { Definitions } from "@program/targets/definitions";
 import { ClassType, type TypeId, Variable } from "@types/rows/type-rows";
-import { shaped } from "../../layout/union.js";
+import { shaped, tagged } from "../../layout/union.js";
 import type { Link } from "../frame/link.js";
 
 // Follow declaration positions. A fixed type may coincide with the first
@@ -40,6 +43,28 @@ function variableIndex(
         : link.names.families.variable(owner, routine, alias ?? own);
 }
 
+// The name that the struct of this type gives a parameter: V in struct Row[K, V]. Null if the source is no parameter.
+export function parameterWord(link: Link, type: TypeId, source: TypeId): string | null {
+    const definitions: borrow<Definitions> = link.names.families.source;
+    const shape = link.program.types.at(source).shape;
+    const record = definitions.record(type);
+    if (record !== null) {
+        for (let i: uint32 = 0; i < rowCount(record.parameters); i += 1) {
+            const row = rowAt(record.parameters, i);
+            if (row.type.same(source)) {
+                const word = row.name;
+                return word === null ? null : link.names.spelling.type(word);
+            }
+        }
+        return null;
+    }
+    if (!is<Variable>(shape) || !genericClass(link.program, type)) {
+        return null;
+    }
+    const word = rowAt(definitions.formals(type), shape.position).name;
+    return word === null ? null : link.names.spelling.type(word);
+}
+
 // The same for the body that is written.
 export function parameterIndex(link: Link, source: TypeId): uint32 | null {
     const routine = link.genericRoutine;
@@ -67,7 +92,7 @@ export function parameterType(link: Link, source: TypeId | null): boolean {
         !link.inDevice() &&
         source !== null &&
         link.program.types.at(source).open &&
-        (owner === null || !shaped(link.program, owner)) &&
+        (owner === null || !tagged(link.program, owner)) &&
         parameterIndex(link, source) !== null
     );
 }

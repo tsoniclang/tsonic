@@ -18,8 +18,9 @@ import {
 } from "@program/targets/control/bodies";
 import type { Suspension, Use } from "@program/targets/control/events";
 import type { Definitions } from "@program/targets/definitions";
-import { kindStaticValue, kindString, kindUnion } from "@types/domains/domains";
+import { kindRecord, kindStaticValue, kindString, kindUnion } from "@types/domains/domains";
 import { type TypeId, Variable } from "@types/rows/type-rows";
+import { fieldRun } from "./class.js";
 import { genericClass, type Generics, open } from "./generic.js";
 import type { Layout } from "./layout.js";
 import { loanForm, loanPointer } from "./loan.js";
@@ -50,12 +51,21 @@ export class Exposures {
     // By the first application of a routine: one if a function can choose between its bodies by the type, two if a body
     // with parameters asks for that.
     private choosers: Uint32Vector;
+    // By instance: the first application of the same declaration, whatever functions its body calls.
+    private firsts: Uint32Vector;
 
     constructor(program: Program, layout: Layout, generics: Generics, source: Definitions, uses: ValueUses) {
         const bodies = program.instances();
         this.marks = new PairIndex();
         this.closed = zeros(bodies);
         this.choosers = zeros(bodies);
+        this.firsts = zeros(bodies);
+        let heads = new PairIndex();
+        for (let i: uint32 = 0; i < bodies; i += 1) {
+            const declaration = program.rows.generic(new Id<InstanceKey>(i));
+            const head = declaration === null ? null : heads.insert(declaration.position, 0, i);
+            this.firsts.replace(i, head ?? i);
+        }
         for (let i: uint32 = 0; i < bodies; i += 1) {
             const subject = routineSubject(program, layout, new Id<InstanceKey>(i));
             if (subject.count !== 0 && layout.demand.body(i)) {
@@ -101,14 +111,14 @@ export class Exposures {
             body.canSuspend || (receiver !== null && parted(body.binding(receiver)) && !is<ConstructorBody>(body.form));
         const result = source.result(id);
         closed = closed || !generics.written(program, layout, result, body.signature.result.type, null);
-        if (result !== null && !body.signature.result.mode.owned()) {
+        if (result !== null && (!body.signature.result.mode.owned() || recorded(program, result))) {
             shown(program, subject, result, body.signature.result.type, marks);
         }
         for (let i: uint32 = 0; i < rowCount(body.bindings) && !closed; i += 1) {
             const row = rowAt(body.bindings, i);
             const declared = row.declared;
             closed = !generics.written(program, layout, declared, row.type, null);
-            if (declared === null || row.mode.owned()) {
+            if (declared === null || (row.mode.owned() && !recorded(program, declared))) {
                 continue;
             }
             // A capture and a saved frame keep the closed form.
@@ -136,7 +146,7 @@ export class Exposures {
             // A number has no move of its own: its copy is the move of every other type.
             const gives = uses.given.lookup(id.position, ref.position);
             const moves = gives !== null && (gives === 1 || (gives === 2 && plainType(program, row.type)));
-            if (moves || supplied(layout, body, ref)) {
+            if (!recorded(program, declared) && (moves || supplied(layout, body, ref))) {
                 continue;
             }
             const use: uint32 = uses.formed.lookup(id.position, ref.position) ?? 0;
@@ -163,7 +173,7 @@ export class Exposures {
             if (!layout.demand.body(i)) {
                 continue;
             }
-            const first = source.groups.routine(id).position;
+            const first = this.first(id).position;
             if (!this.separable(program, layout, source, id)) {
                 refused.replace(first, 1);
                 this.choosers.replace(first, 0);
@@ -203,6 +213,10 @@ export class Exposures {
         return rowCount(body.signature.parameters) !== 0;
     }
 
+    first(id: InstanceId): InstanceId {
+        return new Id<InstanceKey>(this.firsts.at(id.position));
+    }
+
     chosen(first: InstanceId): boolean {
         return this.choosers.at(first.position) !== 0;
     }
@@ -231,7 +245,7 @@ export class Exposures {
             }
             const callee = routineSubject(program, layout, target);
             const inner = key.owner;
-            const first = source.groups.routine(target);
+            const first = this.first(target);
             if (this.chosen(first) && subject.position(program, program.types.argument(key.actuals, 0)) !== null) {
                 this.choosers.replace(first.position, 2);
                 continue;
@@ -289,13 +303,37 @@ function parted(row: Binding): boolean {
 function shown(program: Program, subject: Subject, declared: TypeId, type: TypeId, marks: mut<Uint32Vector>): void {
     const arm = onlyArm(program, declared);
     const actual = arm === null ? type : onlyArm(program, type);
-    const position = subject.position(program, arm ?? declared);
+    const inner = arm ?? declared;
+    const position = subject.position(program, inner);
     if (position === null) {
-        exposed(program, declared, subject, marks, false);
+        if (actual !== null && program.types.kind(inner).same(kindRecord)) {
+            held(program, subject, inner, actual, marks);
+        } else {
+            exposed(program, declared, subject, marks, false);
+        }
         return;
     }
     if (actual === null || !actual.same(subject.actual(program, position)) || !simple(program, actual)) {
         marks.replace(position, 1);
+    }
+}
+
+// An owned record can hold loans, so its fields count as well.
+function recorded(program: Program, declared: TypeId): boolean {
+    return program.types.kind(onlyArm(program, declared) ?? declared).same(kindRecord);
+}
+
+// A record shows the values behind its loans: struct Entry[K, V, origin_r] has key: ReadOf[Self.K, Self.origin_r].
+function held(program: Program, subject: Subject, declared: TypeId, type: TypeId, marks: mut<Uint32Vector>): void {
+    const fields = fieldRun(program, type);
+    for (let i: uint32 = 0; i < fields.count; i += 1) {
+        const field = program.field(program.at(fields, i));
+        const source = program.types.argument(declared, i);
+        if (field.content.read() && program.types.open(source)) {
+            shown(program, subject, source, field.type, marks);
+        } else {
+            exposed(program, source, subject, marks, false);
+        }
     }
 }
 

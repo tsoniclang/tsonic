@@ -2,11 +2,11 @@ import { Id } from "@base/identity/id";
 import { PairIndex } from "@base/identity/pair-index";
 import { Uint32Vector, zeros } from "@base/identity/uint32-vector";
 import type { InstanceId, InstanceKey } from "@core/storage/key";
-import { is, move, type mut, type uint32 } from "@platform/core";
+import { type borrow, is, move, type mut, type uint32 } from "@platform/core";
 import { rowAt, rowCount } from "@platform/list";
 import type { Program } from "@program/rows/program";
 import { Host } from "@program/targets/control/bodies";
-import { kindNominal, kindStaticValue, kindUnion } from "@types/domains/domains";
+import { kindNominal, kindRecord, kindStaticValue, kindUnion } from "@types/domains/domains";
 import { type TypeId, type TypeRow, Variable } from "@types/rows/type-rows";
 import { fieldRun } from "./class.js";
 import type { Families } from "./definitions.js";
@@ -14,6 +14,9 @@ import { instanceTarget } from "./exposure.js";
 import { genericClass, type Generics, openField } from "./generic.js";
 import type { Layout } from "./layout.js";
 import { plainType } from "./shape.js";
+import { onlyArm } from "./union.js";
+import { IdList } from "@base/identity/list";
+import type { Definitions } from "@program/targets/definitions";
 import { classSubject, routineSubject, type Subject } from "./subject.js";
 
 // What Mojo may do with a value of this type: 0 only move it, 1 also end it, 3 also copy it without a word.
@@ -26,67 +29,169 @@ function composed(program: Program, type: TypeId): boolean {
     return program.types.open(type) && !is<Variable>(program.types.at(type).shape);
 }
 
+// The arguments of a class or a record, or the alternatives of a union, as the declaration writes them and as they are.
+class Parts {
+    private readonly inside: IdList<TypeRow>;
+    private readonly closed: IdList<TypeRow>;
+
+    constructor(program: Program, source: Definitions, declared: TypeId, actual: TypeId) {
+        let inside = new IdList<TypeRow>();
+        let closed = new IdList<TypeRow>();
+        const kind = program.types.kind(declared);
+        const family = kind.same(kindRecord) ? source.record(actual) : null;
+        const arm = onlyArm(program, declared);
+        const given = arm === null ? null : onlyArm(program, actual);
+        if (family !== null) {
+            for (let i: uint32 = 0; i < rowCount(family.parameters); i += 1) {
+                inside.append(family.argument(declared, i) ?? actual);
+                closed.append(family.argument(actual, i) ?? actual);
+            }
+        } else if (arm !== null && given !== null) {
+            inside.append(arm);
+            closed.append(given);
+        } else if (!kind.same(kindUnion) && !kind.same(kindRecord)) {
+            const count = program.types.argumentCount(declared);
+            for (let i: uint32 = 0; i < count && count === program.types.argumentCount(actual); i += 1) {
+                inside.append(program.types.argument(declared, i));
+                closed.append(program.types.argument(actual, i));
+            }
+        }
+        this.inside = move(inside);
+        this.closed = move(closed);
+    }
+
+    count(): uint32 {
+        return this.inside.count();
+    }
+    declared(position: uint32): TypeId {
+        return this.inside.at(position);
+    }
+    actual(position: uint32): TypeId {
+        return this.closed.at(position);
+    }
+}
+
+// Whether the record owns a value of this parameter of its declaration.
+export function recordOwns(
+    program: Program,
+    generics: Generics,
+    source: Definitions,
+    type: TypeId,
+    position: uint32,
+): boolean {
+    const family = source.record(type);
+    if (family === null) {
+        return false;
+    }
+    const variable = rowAt(family.parameters, position).type;
+    const fields = fieldRun(program, type);
+    for (let i: uint32 = 0; i < fields.count; i += 1) {
+        const declared = openField(program, source, type, i);
+        const owned = program.field(program.at(fields, i)).content.owned();
+        if (owned && declared !== null && generics.ownsVariable(program, declared, variable)) {
+            return true;
+        }
+    }
+    return false;
+}
+
 // What a generic class or function asks of its parameters. Each value moves, and a copy goes through copyany, so the only
 // question is whether Mojo may end the value by itself.
 export class Bounds {
     // By declaration: where its rows in `floors` start. One row for each argument, then one for each extra parameter.
-    private readonly starts: Uint32Vector;
+    private starts: Uint32Vector;
     private floors: Uint32Vector;
     // By representative and position: the body needs an end that Mojo plans.
     private ends: PairIndex;
 
-    constructor(program: Program, layout: Layout, defined: Uint32Vector, generics: Generics) {
+    constructor(program: Program, layout: Layout, defined: Uint32Vector, generics: Generics, source: Definitions) {
         const types = program.types.count();
-        let starts = zeros(types);
-        let floors = new Uint32Vector(0xffff_ffff);
+        this.starts = zeros(types);
+        this.floors = new Uint32Vector(0xffff_ffff);
+        this.ends = new PairIndex();
         for (let i: uint32 = 0; i < types; i += 1) {
             const type = new Id<TypeRow>(i);
-            if (defined.at(i) === 0 || !genericClass(program, type)) {
+            if (defined.at(i) === 0) {
                 continue;
             }
-            const count = program.types.argumentCount(type);
-            const extras = generics.extraCount(program, type);
-            const owner = program.types.nominalOwner(type).position;
-            if (starts.at(owner) === 0) {
-                starts.replace(owner, floors.count() + 1);
-                for (let j: uint32 = 0; j < count + extras; j += 1) {
-                    floors.append(j < count ? 1 : 3);
-                }
-            }
-            const start = starts.at(owner) - 1;
-            for (let j: uint32 = 0; j < count; j += 1) {
-                const argument = program.types.argument(type, j);
-                if (!program.types.kind(argument).same(kindStaticValue)) {
-                    const held = floors.at(start + j) & powers(program, layout, argument);
-                    floors.replace(start + j, held);
-                }
-            }
-            for (let j: uint32 = 0; j < extras; j += 1) {
-                const field = program.field(program.at(fieldRun(program, type), generics.extraField(program, type, j)));
-                const at = start + count + j;
-                const held: uint32 = field.content.owned() ? powers(program, layout, field.type) : 3;
-                const both = floors.at(at) & held;
-                floors.replace(at, both);
+            if (genericClass(program, type)) {
+                this.collect(program, layout, generics, type);
+            } else if (program.types.kind(type).same(kindRecord)) {
+                this.record(program, layout, generics, source, type);
             }
         }
-        this.starts = move(starts);
-        this.floors = move(floors);
-        this.ends = new PairIndex();
     }
 
-    has(program: Program, type: TypeId): boolean {
-        return this.starts.at(program.types.nominalOwner(type).position) !== 0;
+    // Where the rows of the declaration start. The first application adds them.
+    private open(this: mut<Bounds>, home: uint32, count: uint32, extras: uint32): uint32 {
+        if (this.starts.at(home) === 0) {
+            this.starts.replace(home, this.floors.count() + 1);
+            for (let j: uint32 = 0; j < count + extras; j += 1) {
+                this.floors.append(j < count ? 1 : 3);
+            }
+        }
+        return this.starts.at(home) - 1;
     }
 
-    // Where the rows of a class start. An application with parameters of a declaration has no struct of its own, and the rows
-    // of its class serve it.
-    private start(program: Program, type: TypeId): uint32 {
-        const nominal = program.types.kind(type).same(kindNominal);
-        return nominal ? this.starts.at(program.types.nominalOwner(type).position) : 0;
+    private lower(this: mut<Bounds>, at: uint32, powers: uint32): void {
+        const held = this.floors.at(at) & powers;
+        this.floors.replace(at, held);
     }
 
-    floor(program: Program, type: TypeId, position: uint32): uint32 {
-        const start = this.start(program, type);
+    private collect(this: mut<Bounds>, program: Program, layout: Layout, generics: Generics, type: TypeId): void {
+        const count = program.types.argumentCount(type);
+        const extras = generics.extraCount(program, type);
+        const start = this.open(program.types.nominalOwner(type).position, count, extras);
+        for (let j: uint32 = 0; j < count; j += 1) {
+            const argument = program.types.argument(type, j);
+            if (!program.types.kind(argument).same(kindStaticValue)) {
+                this.lower(start + j, powers(program, layout, argument));
+            }
+        }
+        for (let j: uint32 = 0; j < extras; j += 1) {
+            const field = program.field(program.at(fieldRun(program, type), generics.extraField(program, type, j)));
+            this.lower(start + count + j, field.content.owned() ? powers(program, layout, field.type) : 3);
+        }
+    }
+
+    // A record that only lends a value of the parameter never ends it.
+    private record(
+        this: mut<Bounds>,
+        program: Program,
+        layout: Layout,
+        generics: Generics,
+        source: Definitions,
+        type: TypeId,
+    ): void {
+        const family = source.record(type);
+        if (family === null) {
+            return;
+        }
+        const start = this.open(family.pattern.position, rowCount(family.parameters), 0);
+        for (let j: uint32 = 0; j < rowCount(family.parameters); j += 1) {
+            const argument = family.argument(type, j);
+            const kept = recordOwns(program, generics, source, type, j);
+            this.lower(start + j, argument === null || !kept ? 0 : powers(program, layout, argument));
+        }
+    }
+
+    // Where the rows of a class or a record start, or zero. An application with parameters has no struct of its own, and the
+    // rows of its class serve it.
+    private start(program: Program, source: Definitions, type: TypeId): uint32 {
+        const kind = program.types.kind(type);
+        if (kind.same(kindNominal)) {
+            return this.starts.at(program.types.nominalOwner(type).position);
+        }
+        const family = kind.same(kindRecord) ? source.record(type) : null;
+        return family === null ? 0 : this.starts.at(family.pattern.position);
+    }
+
+    has(program: Program, source: Definitions, type: TypeId): boolean {
+        return this.start(program, source, type) !== 0;
+    }
+
+    floor(program: Program, source: Definitions, type: TypeId, position: uint32): uint32 {
+        const start = this.start(program, source, type);
         return start === 0 ? 0 : this.floors.at(start - 1 + position);
     }
 
@@ -96,6 +201,7 @@ export class Bounds {
 
     // The bodies follow the classes, and both follow the groups.
     settle(this: mut<Bounds>, program: Program, layout: Layout, families: Families): void {
+        const source: borrow<Definitions> = families.source;
         let moved = true;
         while (moved) {
             moved = false;
@@ -103,15 +209,17 @@ export class Bounds {
                 const type = new Id<TypeRow>(i);
                 if (
                     !genericClass(program, type) ||
-                    !this.has(program, type) ||
+                    !this.has(program, source, type) ||
                     !families.groups.layout(type).same(type)
                 ) {
                     continue;
                 }
                 const subject = classSubject(program, type);
-                for (let j: uint32 = 0; j < fieldRun(program, type).count; j += 1) {
-                    const declared = openField(program, families.source, type, j);
-                    moved = this.lowered(program, families.generics, subject, declared) || moved;
+                const fields = fieldRun(program, type);
+                for (let j: uint32 = 0; j < fields.count; j += 1) {
+                    const declared = openField(program, source, type, j);
+                    const actual = program.field(program.at(fields, j)).type;
+                    moved = this.lowered(program, families, subject, declared, actual) || moved;
                 }
             }
             for (let i: uint32 = 0; i < program.instances(); i += 1) {
@@ -121,15 +229,17 @@ export class Bounds {
                 }
                 const subject = routineSubject(program, layout, id);
                 const body = layout.selected.body(i, new Host());
-                moved = this.lowered(program, families.generics, subject, families.source.result(id)) || moved;
+                const result = source.result(id);
+                moved = this.lowered(program, families, subject, result, body.signature.result.type) || moved;
                 for (let j: uint32 = 0; j < rowCount(body.bindings); j += 1) {
-                    const declared = rowAt(body.bindings, j).declared;
-                    moved = this.lowered(program, families.generics, subject, declared) || moved;
+                    const row = rowAt(body.bindings, j);
+                    moved = this.lowered(program, families, subject, row.declared, row.type) || moved;
                 }
                 for (let j: uint32 = 0; j < body.expressionCount(); j += 1) {
                     const ref = body.expressionRef(j);
-                    const declared = body.expression(ref).reachable ? families.source.expression(id, ref) : null;
-                    moved = this.lowered(program, families.generics, subject, declared) || moved;
+                    const row = body.expression(ref);
+                    const declared = row.reachable ? source.expression(id, ref) : null;
+                    moved = this.lowered(program, families, subject, declared, row.type) || moved;
                 }
             }
         }
@@ -140,28 +250,29 @@ export class Bounds {
     private lowered(
         this: mut<Bounds>,
         program: Program,
-        generics: Generics,
+        families: Families,
         subject: Subject,
         type: TypeId | null,
+        actual: TypeId,
     ): boolean {
         const owner = subject.owner;
         if (type === null || owner === null || !composed(program, type)) {
             return false;
         }
+        const source: borrow<Definitions> = families.source;
+        const parts = new Parts(program, source, type, actual);
+        const start = this.start(program, source, actual);
         let moved = false;
-        const union = program.types.kind(type).same(kindUnion);
-        const count = union ? program.types.memberCount(type) : program.types.argumentCount(type);
-        const start = this.start(program, type);
-        for (let i: uint32 = 0; i < count; i += 1) {
-            const inside = union ? program.types.member(type, i) : program.types.argument(type, i);
+        for (let i: uint32 = 0; i < parts.count(); i += 1) {
+            const inside = parts.declared(i);
             for (let j: uint32 = 0; start !== 0 && j < subject.offset; j += 1) {
-                const low = this.floors.at(start - 1 + i) !== 0 && this.floor(program, owner, j) === 0;
-                if (low && subject.owns(program, generics, inside, j)) {
+                const low = this.floors.at(start - 1 + i) !== 0 && this.floor(program, source, owner, j) === 0;
+                if (low && subject.owns(program, families.generics, inside, j)) {
                     this.floors.replace(start - 1 + i, 0);
                     moved = true;
                 }
             }
-            moved = this.lowered(program, generics, subject, inside) || moved;
+            moved = this.lowered(program, families, subject, inside, parts.actual(i)) || moved;
         }
         return moved;
     }
@@ -186,7 +297,10 @@ export class Bounds {
                         this.ended(id, j) ||
                         program.types.kind(actual).same(kindStaticValue) ||
                         layout.releasing.requiresPlan(actual) ||
-                        (member && owner !== null && j < subject.offset && this.floor(program, owner, j) !== 0);
+                        (member &&
+                            owner !== null &&
+                            j < subject.offset &&
+                            this.floor(program, families.source, owner, j) !== 0);
                     if (!known && this.needs(program, layout, families, subject, id, j)) {
                         this.ends.insert(i, j, 1);
                         moved = true;
@@ -214,7 +328,7 @@ export class Bounds {
             }
             if (
                 (row.mode.owned() && subject.owns(program, families.generics, declared, position)) ||
-                this.asks(program, families.generics, subject, declared, position)
+                this.asks(program, families, subject, declared, row.type, position)
             ) {
                 return true;
             }
@@ -223,7 +337,7 @@ export class Bounds {
             const ref = body.expressionRef(i);
             const row = body.expression(ref);
             const declared = row.reachable ? families.source.expression(id, ref) : null;
-            if (declared !== null && this.asks(program, families.generics, subject, declared, position)) {
+            if (declared !== null && this.asks(program, families, subject, declared, row.type, position)) {
                 return true;
             }
             const target = row.reachable ? instanceTarget(row.kind) : null;
@@ -251,18 +365,24 @@ export class Bounds {
     }
 
     // Whether the type names a class with this parameter that asks for an end.
-    private asks(program: Program, generics: Generics, subject: Subject, type: TypeId, position: uint32): boolean {
+    private asks(
+        program: Program,
+        families: Families,
+        subject: Subject,
+        type: TypeId,
+        actual: TypeId,
+        position: uint32,
+    ): boolean {
         if (!composed(program, type)) {
             return false;
         }
-        const union = program.types.kind(type).same(kindUnion);
-        const count = union ? program.types.memberCount(type) : program.types.argumentCount(type);
-        for (let i: uint32 = 0; i < count; i += 1) {
-            const inside = union ? program.types.member(type, i) : program.types.argument(type, i);
-            const asking = this.start(program, type) !== 0 && this.floor(program, type, i) !== 0;
+        const parts = new Parts(program, families.source, type, actual);
+        for (let i: uint32 = 0; i < parts.count(); i += 1) {
+            const inside = parts.declared(i);
+            const asking = this.floor(program, families.source, actual, i) !== 0;
             if (
-                (asking && subject.owns(program, generics, inside, position)) ||
-                this.asks(program, generics, subject, inside, position)
+                (asking && subject.owns(program, families.generics, inside, position)) ||
+                this.asks(program, families, subject, inside, parts.actual(i), position)
             ) {
                 return true;
             }

@@ -18,6 +18,10 @@ export class Exposures {
     constructor(program: Program, layout: Layout, generics: Generics, source: Definitions, uses: ValueUses) {
         design();
     }
+first(id: InstanceId): InstanceId {
+ design();
+}
+
     chosen(first: InstanceId): boolean {
         design();
     }

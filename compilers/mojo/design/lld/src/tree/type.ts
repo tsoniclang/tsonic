@@ -202,6 +202,7 @@ export type TypeName =
     | OriginOf
     | OriginOfPlaces
     | InteriorOrigin
+    | FieldType
     | TraitPair
     | Associated
     | MethodType
