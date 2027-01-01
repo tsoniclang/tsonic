@@ -236,7 +236,7 @@ export function main(): void {
     assert.ok(!files.includes("FaultSites.cs"));
     const code = files.map(file => readFileSync(join(folder, file), "utf8")).join("\n");
     assert.doesNotMatch(code, /FaultSites|\.ts:\d+:\d+|^\s*#line\b/m);
-    assert.ok((code.match(/Fault\.At\(Messages\.Bounds\)/g) ?? []).length >= checks.length);
+    assert.ok((code.match(/\bxs\.At\(i\)/g) ?? []).length >= checks.length);
     execFileSync("dotnet", ["run", "--project", "Example.csproj", "-c", "Release", ...sdkTargets(cwd)], {
         cwd,
         timeout: 90000,
@@ -328,11 +328,9 @@ export function main(): void {
     catch (e) { if (e.message === "The index is out of range") return; throw move(e); }
     throw new Error("missed error");
 }`);
-    const bodies = [...code.matchAll(/internal static int at\([^)]*\)\s*\{([\s\S]*?)\n    \}/g)];
-    const at = bodies.find(match => match[1].includes("Fault.At("))[1];
-    assert.doesNotMatch(at, /ErrorValue|try \{|finally \{/);
-    assert.match(code, /try \{ return (?:global::Tsonic\.Generated\.)?@?\w+\.at\(xs, i\); \}\s*finally/);
-    assert.match(code, /catch \(Fault (\w+)\)\s*\{\s*var e = (?:global::Tsonic\.Runtime\.)?ErrorValue\.Hold\(\1\);/);
+    assert.match(code, /int At\(Slice<int> xs, uint i\)\s*\{\s*return xs\.At\(i\);\s*\}/);
+    assert.match(code, /try \{ return At\(xs, i\); \}\s*finally/);
+    assert.match(code, /catch \(Fault (\w+)\)\s*\{\s*var e = ErrorValue\.Hold\(\1\);/);
 });
 
 test("600 union arms and two simultaneous wide fields use separate typed storage", () => {

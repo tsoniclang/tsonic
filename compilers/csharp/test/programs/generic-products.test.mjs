@@ -226,7 +226,7 @@ export function main(): void {
     assert.ok(edit, "missing generic edit");
     assert.match(edit, /(?:return ref|ref E \w+ = ref) box\._items\.At\(/);
     assert.doesNotMatch(edit, /ref (?:Letter|Flag) \w+ = ref/);
-    assert.match(code, /int GetEntry\w*\(in ItemsBox<int, PlainItems<int>> box,/);
+    assert.match(code, /GetEntry<int, PlainItems<int>>\(numbers, 0U\)/);
 });
 
 test("imported products shadow the runtime even when only their neighbour is named", () => {

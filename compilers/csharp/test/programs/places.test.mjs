@@ -630,7 +630,9 @@ export async function main(): Task<void> {
     );
     execFileSync(process.execPath, [resolve(process.env.TSONIC_CSHARP_COMMAND), "build"], { cwd, timeout: 90000 });
     const code = moduleSource(cwd);
-    const bodies = ["count", "branch"].map(name => code.split(` ${name}(global::`)[1].split("\n    }")[0]);
+    const bodies = ["Count", "Branch"].map(
+        name => code.split(new RegExp(` ${name}\\(\\s*global::`))[1].split("\n    }")[0],
+    );
     for (const [body, field] of [
         [bodies[0], "box"],
         [bodies[1], "n"],
@@ -638,9 +640,9 @@ export async function main(): Task<void> {
         assert.equal(body.match(/Loan\.Of\(new Cell</g)?.length, 1, body);
         assert.match(body, new RegExp(`var ${field} = Loan\\.Of\\(new Cell<`));
     }
-    assert.match(bodies[0], /int box_2 = /);
+    assert.match(bodies[0], /int box2 = /);
     assert.match(bodies[0], /int next = /);
-    assert.match(bodies[1], /Job<int, PlainItems<int>> pending = (?:global::Tsonic\.Generated\.)?@?\w+\.tick\(\);/);
+    assert.match(bodies[1], /Job<int, (?:PlainItems<int>|CompilerServices\.ItemsInt32)> pending = Tick\(\);/);
     execFileSync("dotnet", ["run", "--project", "Example.csproj", "-c", "Release", ...sdkTargets(cwd)], {
         cwd,
         timeout: 60000,

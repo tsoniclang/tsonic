@@ -515,11 +515,11 @@ export function main(): void {
     );
     execFileSync(process.execPath, [resolve(process.env.TSONIC_CSHARP_COMMAND), "build"], { cwd });
     const source = moduleSource(cwd);
-    const body = source.split(" int next(")[1]?.split("\n    }")[0];
+    const body = source.split(" int Next(")[1]?.split("\n    }")[0];
     assert.ok(body);
-    assert.equal(body.match(/Messages\.Bounds\)/g)?.length, 1);
-    assert.equal(body.match(/\.Element\(/g)?.length, 1);
-    assert.ok(body.indexOf("Messages.Bounds)") < body.indexOf(".Element("));
+    // At tests the index and loads the element.
+    assert.equal(body.match(/\bxs\.At\(i\)/g)?.length, 1);
+    assert.doesNotMatch(body, /\.Element\(/);
     execFileSync("dotnet", ["run", "--project", "Example.csproj", ...sdkTargets(cwd)], { cwd, timeout: 30000 });
 });
 
