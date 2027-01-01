@@ -1,4 +1,5 @@
-import type { Read } from "@core/bodies/expressions";
+import type { Invocation } from "@program/targets/control/bodies";
+import type { Read, Call } from "@core/bodies/expressions";
 import type { BindingRef } from "@core/bodies/structure";
 import type { TypeId } from "@types/rows/type-rows";
 import type { Frame } from "../frame/frame.js";
@@ -18,7 +19,17 @@ function fieldPlace(frame: Frame, index: uint32): boolean {
 }
 
 /** [lld] Verify the operand has only a compiler-created save with no independent identity, release, mediation or retention. */
-function confinedInput(source: Source, use: Use, field: boolean): boolean {
+function confinedInput(source: Source, use: Use, field: boolean, converted: boolean): boolean {
+    design();
+}
+
+/** [lld] Fold only an unbroken suffix of anonymous saves belonging to the actual call. Keep all ownership, guard and failure edges. The converted value must be a fresh construction delivered by value. */
+export function presentArguments(
+    frame: mut<Frame>,
+    source: Source,
+    call: Call<Use, Invocation>,
+    values: mut<uint32[]>,
+): void {
     design();
 }
 

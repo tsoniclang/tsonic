@@ -353,13 +353,17 @@ function storageOwner(table: ShapeTable, type: uint32): uint32 {
     return product === null ? type : product.primary;
 }
 
-function storageSuffix(names: Set<string>, copy: boolean): string {
+function storageSuffix(owner: string, names: Set<string> | null, copy: boolean): string {
     let suffix = "";
     for (let n: uint32 = 1; ; n += 1) {
         if (
-            !names.contains("Take" + suffix) &&
-            !names.contains("End" + suffix) &&
-            (!copy || !names.contains("Copy" + suffix))
+            owner !== "Take" + suffix &&
+            owner !== "End" + suffix &&
+            (!copy || owner !== "Copy" + suffix) &&
+            (names === null ||
+                (!names.contains("Take" + suffix) &&
+                    !names.contains("End" + suffix) &&
+                    (!copy || !names.contains("Copy" + suffix))))
         ) {
             return suffix;
         }
@@ -401,18 +405,23 @@ export function nameStorage(program: Program, selected: Selection, table: mut<Sh
         }
         names[id].insert(name);
     }
-    if (names.len() === 0) {
-        return;
-    }
     for (let p: uint32 = 0; p < program.types.count(); p += 1) {
         const index = table.indices.at(p);
         if (index === 0) {
             continue;
         }
-        const methods = names.get(storageOwner(table, p));
-        if (methods !== null) {
-            const suffix = storageSuffix(methods, table.aggregates[index - 1].copyMethod());
-            table.aggregates[index - 1].storageSuffix = suffix;
+        const value = table.aggregates[index - 1];
+        if (!value.storage()) {
+            continue;
         }
+        const methods = names.get(storageOwner(table, p));
+        const stem = value.keyword.split("<")[0];
+        const type = new Id<TypeRow>(p);
+        const name =
+            selected.facts.names.home(type) === null
+                ? stem
+                : title(selected.facts.names.plainType(type), table.styleNames);
+        const suffix = storageSuffix(name, methods, value.union || value.copyMethod());
+        table.aggregates[index - 1].storageSuffix = suffix;
     }
 }

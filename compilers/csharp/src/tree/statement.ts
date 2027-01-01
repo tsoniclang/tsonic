@@ -139,6 +139,7 @@ export class Reader {
 }
 
 export class Try {
+    residual: uint32 | null;
     closing: uint32 | null;
     delayed: string;
     reader: Reader | null;
@@ -150,6 +151,7 @@ export class Try {
         this.body = body;
         this.fault = fault;
         this.handler = handler;
+        this.residual = null;
         this.closing = null;
         this.delayed = "";
         this.reader = null;

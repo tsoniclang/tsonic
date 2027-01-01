@@ -875,3 +875,163 @@ export function main(): void {
     assert.doesNotMatch(score, new RegExp(`(?:Prize|var) \\w+ = ${result};`));
     assert.match(score, new RegExp(`prize = ${result};`));
 });
+
+test("generic definitions and author names take precedence over generated owner methods", () => {
+    const code = moduleSource(
+        run(`class Copy {
+    x: int32;
+    constructor(x: int32) { this.x = x; }
+}
+class End {
+    data: int32[];
+    constructor(x: int32) { this.data = [x]; }
+}
+class Take {
+    row: End;
+    constructor(x: int32) { this.row = new End(x); }
+}
+class Bin<E> {
+    items: E[];
+    constructor() { this.items = []; }
+}
+function head<E>(bin: Bin<E>): borrow<E, bin> { return bin.items[0]; }
+function make<E>(): Bin<E> { return new Bin<E>(); }
+class Some { n: int32; constructor(n: int32) { this.n = n; } }
+class None { }
+class Left { }
+class Right { }
+class Middle { }
+type Answer = Some | None | Left | Right | Middle;
+function read(result: Some | None | Right | Middle): int32 {
+    return is<Some>(result) ? result.n : 0;
+}
+function count(result: Answer): int32 {
+    return is<Left>(result) ? 0 : read(result);
+}
+export function main(): void {
+    let plain = make<int32>();
+    let copies = make<Copy>();
+    let takes = make<Take>();
+    let ends = make<End>();
+    let more = make<Some>();
+    plain.items.push(1);
+    copies.items.push(new Copy(2));
+    takes.items.push(new Take(3));
+    ends.items.push(new End(4));
+    more.items.push(new Some(5));
+    const total = head(plain) + head(copies).x + head(takes).row.data[0] + head(ends).data[0] + head(more).n;
+    if (total !== 15 || count(new Some(7)) !== 7) throw new Error("result");
+}`),
+    );
+    assert.match(code, /struct Copy\b/);
+    assert.match(code, /struct End\b/);
+    assert.match(code, /struct Take\b/);
+    assert.match(code, /Take TakeStorage\(\)/);
+    assert.match(code, /void EndStorage\(\)/);
+    assert.match(code, /ref readonly T Head<T, TItems>\(/);
+    assert.match(code, /struct AnswerWithoutLeft\b/);
+    assert.doesNotMatch(code, /HeadCopy<|OrMore/);
+});
+
+test("adjacent calls share a handler only while the live owner set stays the same", () => {
+    const code = moduleSource(
+        run(`function check(n: int32, i: int32): void {
+    if (n === i) throw new Error("stop");
+}
+function checked(n: int32, i: int32): int32 {
+    check(n, i);
+    return i;
+}
+class Table {
+    indices: int32[];
+    values: int32[];
+    constructor(n: int32) {
+        this.indices = [1, 2];
+        check(n, 1);
+        const second = checked(n, 2);
+        check(n, second + 1);
+        this.values = [second, 4];
+        check(n, 4);
+        check(n, 5);
+    }
+}
+function build(n: int32): int32 {
+    try {
+        const t = new Table(n);
+        return t.values[0] + t.indices[0];
+    } catch (error) {
+        if (error.message === "stop") return -1;
+        throw move(error);
+    }
+}
+export function main(): void {
+    for (let i: int32 = 1; i <= 5; i += 1) {
+        if (build(i) !== -1) throw new Error("fault");
+    }
+    if (build(0) !== 3) throw new Error("result");
+}`),
+    );
+    const body = code.match(/internal Table\(int n\)[^]*?\n    \}/)?.[0];
+    assert.ok(body);
+    assert.equal(body.match(/catch \(Fault\)/g)?.length, 2);
+    assert.match(body, /Check\(n, 1\);[^}]*Checked\(n, 2\);[^}]*Check\(n,/);
+    assert.match(body, /Check\(n, 4\);[^}]*Check\(n, 5\);/);
+    assert.equal(body.match(/this\._indices\.End\(\)/g)?.length, 2);
+    assert.equal(body.match(/this\._values\.End\(\)/g)?.length, 1);
+});
+
+test("a release policy respects an authored type and the field of an unconstructed list item", () => {
+    const code = moduleSource(
+        run(`import { drop } from "lang:classes";
+class Token {
+    id: int32;
+    constructor(id: int32) { this.id = id; }
+    @drop close(this: mut<Token>): void { this.id = 0; }
+}
+class Ticket {
+    token: Token;
+    constructor(id: int32) { this.token = new Token(id); }
+}
+class ReleaseToken {
+    item: int32;
+    constructor(n: int32) { this.item = n; }
+}
+export function main(): void {
+    const tokens: Token[] = [new Token(1)];
+    const others: ReleaseToken[] = [new ReleaseToken(2)];
+    const tickets: Ticket[] = [];
+    if (tokens[0].id + others[0].item !== 3 || tickets.len() !== 0) throw new Error("items");
+}`),
+    );
+    assert.match(code, /internal struct ReleaseToken\b/);
+    assert.doesNotMatch(code, /readonly struct ReleaseToken : Items<Token>/);
+    assert.match(code, /internal Token _token;/);
+    assert.match(code, /value\._token\.Close\(\)/);
+});
+
+test("a retained arm projection keeps the owner path and ordinary reads share one arm", () => {
+    const code = moduleSource(
+        run(`class Rows { n: int32; constructor(n: int32) { this.n = n; } }
+class Box { rows: Rows; constructor(n: int32) { this.rows = new Rows(n); } }
+class Read { readonly rows: borrow<Rows, row>; constructor(row: Rows) { this.rows = row; } }
+function select(box: Box | Rows): borrow<Rows, box> {
+    if (is<Box>(box)) return box.rows;
+    return box;
+}
+function count(box: Box | Rows): int32 {
+    if (is<Box>(box)) return box.rows.n + box.rows.n;
+    return box.n;
+}
+export function main(): void {
+    const x = new Box(3);
+    const y = new Rows(4);
+    const first = new Read(select(x));
+    if (first.rows.n !== 3 || select(y).n !== 4 || count(x) !== 6) throw new Error("read");
+}`),
+    );
+    const selection = code.match(/Loan<Rows> Select\([^]*?\n    \}/)?.[0];
+    assert.ok(selection);
+    assert.match(selection, /box\.Place<Box>\(\)/);
+    assert.doesNotMatch(selection, /ref readonly Box /);
+    assert.equal(code.match(/ref readonly Box \w+ = ref box\.As<Box>\(\)/g)?.length, 1);
+});

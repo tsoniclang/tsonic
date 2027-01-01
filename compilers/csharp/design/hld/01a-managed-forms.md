@@ -74,3 +74,50 @@ specialization, public wrappers and layout choices.
 The default writer omits positions in runtime calls. A language diagnostic
 from the compiler keeps its own source path, line and column. No generated
 method or batch client depends on an operation number for error handling.
+
+## Source definitions and closed applications
+
+Resolve the authored name in the declaring scope before considering any
+closed instance. A generic family takes the declaration name, even if
+a closed application appears first in selection order. A closed
+specialization takes its distinguishing applied name when the family
+also exists. Two generic method groups of different arity can share
+the declaration name. A method specialized for a particular layout
+cannot supply the name of an open group. Disambiguate two groups at
+the same arity once in their common declaration scope.
+
+When an authored type happens to be called Copy, Take or End, reserve
+that word for the type. Give a generated storage operation a distinct
+name only on a type where it would collide. Use that name for the
+operation in all applications sharing the declaration.
+
+## Argument delivery
+
+After preparing all operands of a direct call, consider adjacent saved
+arguments in reverse order. A selected conversion from a fresh
+construction to a present union arm can occupy its argument if the
+save has no identity and the invocation takes the entire claim. The
+last emitted declaration must belong to that argument. Preserve a
+separate binding when a later operand has emitted a statement, a
+cleanup or context switch still mentions the save, or a retained
+address, independent release or guard depends on it. An argument that
+can stay in the call uses its original conversion and exact payload.
+No constructor, conversion or read is repeated.
+
+When a parent needs a stored projection, let it use the full path
+from the owner. Do not introduce a readonly case local on the way to
+that path. Ordinary reads can still share an arm under the same proof.
+
+## Common cleanup in a protected interval
+
+Keep each selected failure path and record its disposition even when
+several operations share one native catch. Only a single ordinary
+rethrow with an unchanged pending failure can join another such
+rethrow. Ask the shared cleanup plan for the first effective entry
+and compare with sameResidual. Match the enclosing handler and the
+active native cleanup scopes. Do not cross a user handler, a change
+in ownership, a different failure route, a suspension or an
+unrepresented failure edge. Keep neighboring calls in the same native
+block. Keep the initialization, observation and
+transfer of every owner in place. The catch ends owners in the order
+of the representative entry and rethrows the original failure.

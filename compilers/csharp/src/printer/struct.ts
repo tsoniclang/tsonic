@@ -210,9 +210,11 @@ function armConstructors(lines: mut<string[]>, item: Struct, symbols: Symbols): 
 
 function variantStorage(lines: mut<string[]>, item: Struct, symbols: Symbols): void {
     const name = symbols.spelling(item.type.keyword);
-    lines.push(`    internal ${name} Take() { var value = this; this = default; return value; }`);
+    lines.push(
+        `    internal ${name} Take${item.type.storageSuffix}() { var value = this; this = default; return value; }`,
+    );
     materialize(lines, item, false, symbols);
-    lines.push("    internal void End()");
+    lines.push(`    internal void End${item.type.storageSuffix}()`);
     lines.push("    {");
     lines.push("        switch (Tag)");
     lines.push("        {");
@@ -324,7 +326,7 @@ function materialize(lines: mut<string[]>, item: Struct, loan: boolean, symbols:
     if (loan) {
         lines.push(`    internal static ${name} Read(global::Tsonic.Runtime.UnionLoan loan)`);
     } else {
-        lines.push(`    internal readonly ${name} Copy()`);
+        lines.push(`    internal readonly ${name} Copy${item.type.storageSuffix}()`);
     }
     lines.push("    {");
     lines.push(`        ${name} result = default;`);

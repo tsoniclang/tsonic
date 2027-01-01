@@ -8,6 +8,8 @@ import type { Routine } from "../tree/routine.js";
 
 // Rules 4 and 11. Reserve the type name and fields in each instance scope.
 // Allocate methods distinct from their enclosing type before suffixing a conflict.
+// Reserve representative generic methods by module and arity before
+// closed applications. Only closed routines use an instance suggestion.
 export class Symbols {
     executor: ExecutorInputs;
     readonly root: RootCalls | null;
@@ -172,5 +174,15 @@ function memberScopes(modules: SourceFiles): Map<uint32, Set<string>> {
 
 /** [lld] Include the comma only for a nonempty trailing site argument. */
 export function siteArgument(site: string): string {
+    design();
+}
+
+/** [lld] Reserve open routine definitions first by file and number of type parameters. Only then allocate names for closed specializations. */
+function reserveDefinitions(
+    tree: Tree,
+    modules: SourceFiles,
+    scopes: mut<Map<uint32, Set<string>>>,
+    names: mut<Map<uint32, string>>,
+): void {
     design();
 }

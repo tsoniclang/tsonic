@@ -65,15 +65,18 @@ import { Evaluate, Raise, Declare, Assign, Try, If } from "../../tree/statement.
 import { closePaused } from "../suspension/close.js";
 import { BindingRef, Observe, samePoint, type ExpressionRef, type Point } from "@core/bodies/structure";
 import type { Selection } from "@program/targets/control/select";
-import { observe, save } from "./places.js";
+import { observe, presentArguments, save } from "./places.js";
 
-export function handoff(frame: mut<Frame>, source: Source, call: Call<Use, Invocation>, values: uint32[]): void {
+export function handoff(frame: mut<Frame>, source: Source, call: Call<Use, Invocation>, values: mut<uint32[]>): void {
     const bounds = call.bounds;
     if (bounds !== null) {
         const event = eventAt(source.body, bounds);
         separateBound(frame, source, event, values[0], values[1]);
     }
     completeAt(frame, source, call.handoff);
+    if (is<Id<InstanceKey>>(call.target.target) && eventAt(source.body, call.invoke).reachable) {
+        presentArguments(frame, source, call, values);
+    }
 }
 
 export function invoke(
@@ -364,6 +367,26 @@ export function protectedValue(
     frame.type = enclosing;
     let guarded = new Try(body, null, handler, null);
     guarded.closing = closing;
+    if (
+        handler !== null &&
+        closing === null &&
+        !is<Suspension>(operation) &&
+        reference.isEmpty() &&
+        rowCount(groups) === 1 &&
+        is<Invoke>(frame.routine.expressions[call]) &&
+        !type.storage() &&
+        !type.address &&
+        !type.view &&
+        !type.stackOnly
+    ) {
+        const failure: borrow<Outcome | null> = event.at(rowAt(groups, 0).representative).failed;
+        if (is<Path>(failure)) {
+            const first = source.cleanup.first(failure.transfer.entry);
+            if (!is<Arrive>(first)) {
+                guarded.residual = first.position;
+            }
+        }
+    }
     frame.emit(move(guarded));
     if (type.keyword !== "void" && reference.isEmpty() && closing === null && !is<Suspension>(operation)) {
         frame.protectedResult = result;
@@ -433,7 +456,7 @@ function inScope(frame: Frame, local: uint32): boolean {
 function narrowedRead(frame: mut<Frame>, source: Source, use: Use, value: uint32): uint32 {
     const entry = source.body.expression(use.expression);
     const proof = entry.narrowing;
-    if (proof === null || !branchDecision(frame, proof.decision)) {
+    if (proof === null || frame.storedResult !== null || !branchDecision(frame, proof.decision)) {
         return value;
     }
     const path: borrow<Expression> = frame.routine.expressions[value];

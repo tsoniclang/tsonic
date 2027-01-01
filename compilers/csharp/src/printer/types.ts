@@ -100,6 +100,7 @@ export class Symbols {
         let names = new Map<uint32, string>();
         let containers = new Map<uint32, string>();
         const repeated = methodContainers(tree, this.modules, containers);
+        reserveDefinitions(tree, this.modules, scopes, names);
         for (const row of tree.methods) {
             const formal = row.receiver;
             if (row.constructs && !row.explicitReceiver && formal !== null) {
@@ -121,7 +122,7 @@ export class Symbols {
                 names.set(row.method, row.authored);
                 continue;
             }
-            if (row.authored.isEmpty()) {
+            if (row.authored.isEmpty() || names.containsKey(row.method)) {
                 continue;
             }
             if (formal !== null && !row.explicitReceiver) {
@@ -814,6 +815,38 @@ function localNames(row: Routine, visible: Set<uint32>, reserved: Set<string>): 
         }
     }
     return move(chosen);
+}
+
+function reserveDefinitions(
+    tree: Tree,
+    modules: SourceFiles,
+    scopes: mut<Map<uint32, Set<string>>>,
+    names: mut<Map<uint32, string>>,
+): void {
+    let groups = new Map<string, Set<string>>();
+    for (const row of tree.methods) {
+        if (
+            row.lexical ||
+            row.representative !== row.method ||
+            row.parameters.isEmpty() ||
+            row.authored.isEmpty() ||
+            (row.receiver !== null && !row.explicitReceiver)
+        ) {
+            continue;
+        }
+        const module = row.sourceModule;
+        const key = `${module}.${row.parameters.split(",").len()}`;
+        if (!groups.containsKey(key)) {
+            groups.set(key, new Set<string>());
+        }
+        const stem =
+            identifierKey(row.authored) === identifierKey(modules.owners[module])
+                ? identifierKey(row.authored) + "Func"
+                : row.authored;
+        const name = distinct(stem, groups[key]);
+        scopes[module].insert(name);
+        names.set(row.method, name);
+    }
 }
 
 function methodContainers(tree: Tree, modules: SourceFiles, containers: mut<Map<uint32, string>>): Set<string> {

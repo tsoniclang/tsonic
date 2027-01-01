@@ -144,7 +144,7 @@ export function writeFunctionValue(
     design();
 }
 
-/** [lld] Visit callee, receiver and inputs in order. Preserve each child failure, then handoff and invoke with the supplied kernel choice. Protect a narrower owned result in its selected type before widening on success. A stopping input cancels all later arguments and the call itself. Evaluate each reached input exactly once and preserve the prefix before the one that stops. */
+/** [lld] Visit callee, receiver and inputs in order. Fold eligible saved conversions only once all argument and handoff statements are known. Preserve each child failure, then handoff and invoke with the supplied kernel choice. Protect a narrower owned result in its selected type before widening on success. A stopping input cancels all later arguments and the call itself. Evaluate each reached input exactly once and preserve the prefix before the one that stops. */
 export function writeCall(frame: mut<Frame>, source: Source, id: ExpressionRef, node: Call<Use, Invocation>): uint32 {
     design();
 }

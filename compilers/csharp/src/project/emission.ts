@@ -2,7 +2,7 @@ import { Id } from "@base/identity/id";
 import type { TypeRow } from "@types/rows/type-rows";
 import type { ModuleKey } from "@source/project";
 import type { TypeNames } from "@program/types/public-names";
-import { reservedProduct } from "../layout/shape.js";
+import { reservedProduct } from "../layout/products.js";
 import { className, title } from "../layout/platform.js";
 import { selectFrame } from "../selection/runtime/frame.js";
 import { replace } from "lang:storage";

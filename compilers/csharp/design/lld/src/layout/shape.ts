@@ -42,6 +42,7 @@ export function selectedPlain(shapes: Shapes, type: TypeId): Type | null {
 /** [lld] Separate circular CLR type applications before comparing methods. Other applications of the same product may still share. */
 // Assign policy names after product names. Reserve both nested spellings against product keys used as support aliases.
 // Consider only class definitions for product applications, even when other kinds share layouts.
+/** [lld] Reserve family names in their declaration scope before applying the closed names. Put anonymous layouts last so they cannot capture an authored stem. */
 export function prepareShapes(
     program: Program,
     selected: Selection,
@@ -120,10 +121,5 @@ export function errorType(): Type {
 }
 
 export function managedType(): Type {
-    design();
-}
-
-/** [lld] A plain product name must leave generated siblings, nested payloads and storage methods available, also after import qualification. */
-export function reservedProduct(name: string): boolean {
     design();
 }

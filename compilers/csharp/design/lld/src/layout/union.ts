@@ -1,4 +1,5 @@
 import { design } from "../../design.js";
+import type { Definitions } from "@program/targets/definitions";
 import type { TypeNames } from "@program/types/public-names";
 import type { Program } from "@program/rows/program";
 import type { TypeId } from "@types/rows/type-rows";
@@ -24,8 +25,8 @@ export function optionalText(program: Program, type: TypeId): uint32 | null {
     design();
 }
 
-/** [lld] Group by withoutAbsence and preserve the shared alias of either form ahead of composition. For anonymous unions use Optional plus the sole payload or up to three non-null closed names joined by Or, with More for remaining alternatives. Bound the entire generated stem to 96 scalars. */
-export function carrierName(program: Program, names: TypeNames, type: TypeId): string {
+/** [lld] Shared names the payload set. Add Optional to a single named payload with absence. Bound the result once before allocating the C# identifier. */
+export function carrierName(program: Program, definitions: Definitions, type: TypeId): string {
     design();
 }
 

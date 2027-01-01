@@ -10,6 +10,7 @@ import type { Alternatives } from "../layout/view.js";
 import type { Refusal } from "@program/targets/refusal";
 
 /** [lld] Obtain the exact selected body. Resolve its declaration module by source and package instance for rules 5–7. Choose its native homes, project cleanup once, visit the root and finish one routine with its original signature, failure convention and marks. Open body.emission(source.cleanup) with that projection. Only shared classifies the work-free sequential completions. Require check before returning, including a native break with no cleanup. Choose the result transport from the selected signature. If a displaced return uses the impossible destination, place its label and an invariant failure after the root, outside the protected regions. A returned byref that feeds a stored loan or an interface crosses the call boundary as a typed descriptor. Use a local async body for a suspending task only when all native inputs pass by value and there is no receiver or capture environment. */
+// Combine compatible failure regions after finalizing local guards, before planning execution.
 export function writeBody(
     program: Program,
     choices: Alternatives,

@@ -843,8 +843,9 @@ export function main(): void {
     assert.match(code, /struct OptionalPosition\b/);
     assert.match(code, /struct OptionalPosition_[2-9]\d*\b/);
     assert.match(code, /\.Data\.position(?:_\d+)?\b/);
-    assert.match(code, /struct AOrBOrCOrMore\b/);
-    assert.match(code, /struct AOrBOrCOrMore_2\b/);
+    assert.match(code, /struct WidenResult\b/);
+    assert.match(code, /struct OtherResult\b/);
+    assert.doesNotMatch(code, /OrMore/);
     assert.match(code, /struct Optional字{88}(?!字)/u);
 });
 

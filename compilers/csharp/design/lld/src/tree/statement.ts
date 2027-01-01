@@ -117,6 +117,8 @@ export class Reader {
 }
 
 export class Try {
+    /** [lld] First effective cleanup entry for an ordinary call with one failure group, no waiting or closing continuation and no surviving ownership change. */
+    residual: uint32 | null;
     /** [lld] Residual transfer for the private Closed exception from an await. Disjoint from a language Fault. */
     closing: uint32 | null;
     delayed: string;

@@ -1,6 +1,6 @@
 import type { TypeNames } from "@program/types/public-names";
 import { className, title } from "./platform.js";
-import { identifierKey } from "../tree/item.js";
+import { distinct, identifierKey } from "../tree/item.js";
 import { Id } from "@base/identity/id";
 import type { TypeRow } from "@types/rows/type-rows";
 import { kindList } from "@types/domains/domains";
@@ -241,4 +241,28 @@ export function qualifiedProduct(
         }
     }
     return name;
+}
+
+export function reservedProduct(name: string): boolean {
+    return (
+        name === "CompilerServices" ||
+        name === "Start" ||
+        name === "ExportCalls" ||
+        name === "ProcessCells" ||
+        name === "RawLayouts" ||
+        name === "RawStorage" ||
+        name === "RawAddress" ||
+        name === "NativeSymbols" ||
+        name === "Absent" ||
+        name === "Payload" ||
+        name === "Storage" ||
+        name === "Fields"
+    );
+}
+
+export function productName(name: string, taken: mut<Set<string>>): string {
+    if (reservedProduct(name)) {
+        taken.insert(name);
+    }
+    return distinct(className(name), taken);
 }

@@ -1,5 +1,5 @@
 import type { Definitions, Representatives } from "@program/targets/definitions";
-import { Members, Product, fixArguments, qualifiedProduct } from "./products.js";
+import { Members, Product, fixArguments, productName, qualifiedProduct, reservedProduct } from "./products.js";
 import { ClassType } from "@types/rows/type-rows";
 import { BindingRef } from "@core/bodies/structure";
 import type { InstanceKey } from "@core/storage/key";
@@ -217,7 +217,7 @@ export function prepareShapes(
     const shapes = new Shapes(program, table, selected, owners, declarations);
     let used = new Set<string>();
     let products: TypeId[] = [];
-    let carriers: TypeId[] = [];
+    let anonymous: TypeId[] = [];
     const aliases = unionHomes(program, selected);
     let stems = new Set<string>();
     let repeated = new Set<string>();
@@ -232,8 +232,8 @@ export function prepareShapes(
         if (!program.types.withoutAbsence(type).same(type)) {
             continue;
         }
-        if (program.types.kind(type).same(kindUnion) && !aliases.containsKey(type.position)) {
-            carriers.push(type);
+        if (!aliases.containsKey(type.position) && selected.facts.names.home(type) === null) {
+            anonymous.push(type);
             continue;
         }
         const stem = className(title(selected.facts.names.plainType(aliases.get(type.position) ?? type), styleNames));
@@ -255,7 +255,11 @@ export function prepareShapes(
                 const name = program.name(shape.declaration);
                 names.set(primary, productName(title(name, styleNames), used));
             }
-            const stem = names[primary];
+        }
+    }
+    for (const type of products) {
+        if (families.containsKey(type.position)) {
+            const stem = names[families[type.position].primary];
             families[type.position].stem = stem;
             aggregates.push(calculate(shapes, type, stem));
             indices.replace(type.position, aggregates.len());
@@ -271,8 +275,13 @@ export function prepareShapes(
         aggregates.push(calculate(shapes, type, productName(name, used)));
         indices.replace(type.position, aggregates.len());
     }
-    for (const type of carriers) {
-        const name = carrierName(program, selected.facts.names, type);
+    for (const stem of stems) {
+        used.insert(stem);
+    }
+    for (const type of anonymous) {
+        const name = program.types.kind(type).same(kindUnion)
+            ? carrierName(program, table.definitions, type)
+            : selected.facts.names.type(type);
         aggregates.push(calculate(shapes, type, productName(title(name, styleNames), used)));
         indices.replace(type.position, aggregates.len());
         products.push(type);
@@ -283,7 +292,7 @@ export function prepareShapes(
         if (!program.types.open(type)) {
             const name =
                 program.types.kind(type).same(kindUnion) && selected.facts.names.home(type) === null
-                    ? carrierName(program, selected.facts.names, type)
+                    ? carrierName(program, table.definitions, type)
                     : selected.facts.names.type(type);
             const stem = identifierKey(className(title(name, true)));
             let policy = distinct(stem, stemsForEnds);
@@ -744,33 +753,6 @@ export function errorType(): Type {
 
 export function managedType(): Type {
     return new Type("global::Tsonic.Runtime.Managed");
-}
-
-export function reservedProduct(name: string): boolean {
-    return (
-        name === "CompilerServices" ||
-        name === "Start" ||
-        name === "ExportCalls" ||
-        name === "ProcessCells" ||
-        name === "RawLayouts" ||
-        name === "RawStorage" ||
-        name === "RawAddress" ||
-        name === "NativeSymbols" ||
-        name === "Absent" ||
-        name === "Payload" ||
-        name === "Storage" ||
-        name === "Fields" ||
-        name === "Take" ||
-        name === "End" ||
-        name === "Copy"
-    );
-}
-
-function productName(name: string, taken: mut<Set<string>>): string {
-    if (reservedProduct(name)) {
-        taken.insert(name);
-    }
-    return distinct(className(name), taken);
 }
 
 function application(shapes: Shapes, id: TypeId, primary: uint32): Product | null {

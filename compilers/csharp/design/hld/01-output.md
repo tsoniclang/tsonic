@@ -260,12 +260,13 @@ qualify only conflicts. Use the same owner plan for callbacks, exports and
 the entry. Put receiver methods in the single definition of their type. Only target support belongs in
 `CompilerServices`, shapes without a source in `Layouts`.
 
-Preserve names of declared union aliases. For an anonymous union name
-the carrier by its payload types, for example `OptionalPosition` or
-`TextOrCount`. Group nullable and non-null carriers before reserving
-declared aliases. Allocate all declared type names ahead of anonymous
-carriers. Bound generated carrier and field stems to 96 Unicode scalars
-including More, leaving room in the CLR identifier for a suffix. Use the closed
+Preserve declared aliases. Group nullable and non-null carriers before
+reserving the alias. Shared Definitions.unionName supplies the payload
+stem of an anonymous union. Add Optional for a single payload with
+absence, then apply C# spelling. Assign declared names ahead of
+anonymous layouts, including records without a source file. Bound
+generated carrier and field stems to 96 Unicode scalars, leaving room
+in the CLR identifier for a suffix. Use the closed
 type's lower camel case spelling for a payload field. The same arm has
 one spelling across all carriers that share its tag. Allocate suffixes
 only for actual identifier collisions. Tags remain the numeric values
@@ -407,7 +408,7 @@ events, faults and cleanup actions to their native expressions and statements.
 
 Keep authored names on public types, fields, methods and export parameters. In each routine allocate identifiers across nested scopes together. Count catch variables,
 wait results and flags too. A source variable called failure must survive a cleanup catch.
-Reserve generated storage members in the internal type and field name allocators. A stored `Take` must not share its CLR name with its `Take` method. No storage type has a method for replacement: the writer ends the old value in a `try` and installs the new one in its `finally`. Keep public names unchanged.
+Reserve generated storage members in the internal type and field name allocators. Give a generated storage method a suffix if its name would equal the declaring type. No storage type has a method for replacement: the writer ends the old value in a `try` and installs the new one in its `finally`. Keep public names unchanged.
 Compare internal member signatures after specialization, including the
 receiver's CLR type. If another instance already occupies a signature,
 use the ordinary separately named static body for that instance.
@@ -687,6 +688,11 @@ must have every member used by the group. Keep incompatible groups
 concrete. Emit a constraint only for a varying receiver. Forward its
 obligations through open applications. Emit only the interfaces and
 implementations required by surviving generic routines.
+
+The CLR member signature has no failure mode. A selected failure keeps
+its local cleanup and handler. Where shared proves a newly fallible
+open call has only direct propagation, let the exception leave that
+call naturally. A closed total witness needs no synthetic handler.
 
 ### Receiver names and storage members
 

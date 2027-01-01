@@ -20,7 +20,7 @@ function invocationResult(source: Source, target: Target, type: Type, method: ui
 }
 
 /** [lld] Use the prepared callee, receiver and inputs. Apply the shared transfer point once after all children succeed. Select each formal callback from its suppliers and distinct call and end executor needs. For Call.bounds use the already evaluated list and position of the insertion. Read the bound policy and the selected measurement. Check the inclusive end position before transfer and leave all preparations with the caller on failure. Omit the comparison for proven or disabled test-only checks. */
-export function handoff(frame: mut<Frame>, source: Source, call: Call<Use, Invocation>, values: uint32[]): void {
+export function handoff(frame: mut<Frame>, source: Source, call: Call<Use, Invocation>, values: mut<uint32[]>): void {
     design();
 }
 
@@ -37,6 +37,7 @@ export function invoke(
 
 /** [lld] At every invoke event follow replacement, independently of invocation.fails. Supply ContentCall for an effective range end. Respect the direct failed entry separately. Only a nonempty unprotected cleanup needs a local catch and bare rethrow. Evaluate the result inside that protection, after handoff. Emit the supplied range replacement in its active group. Keep the prepared operation single and separate the direct failure path from a removed item’s end failure. Record signalReplacement at its own group, independently of signalFailed, including a range with no residual work. Use the same operation boundary for a failing Observe, a pending wait and a request. Only the selected event may protect that evaluation. Leave earlier operands and successful handoff outside its catch. For a native await attach closePaused at the same operation. Use one protected evaluation even with both handlers. An empty failed block requires no Fault catch. A suspension names its own event and supplies the single outstanding child in each context. Ordinary operations have no such child. Record native propagation and impossible failures at the call or suspension. Explicit local work remains with the fault handler. */
 /** [lld] Offer the exact private result of the protected value assignment to the next native declaration. Ref calls, suspensions and void calls make no offer. */
+// Preserve the effective shared failure entry of an ordinary protected invocation only when a single rethrow handler covers it.
 export function protectedValue(
     frame: mut<Frame>,
     source: Source,
@@ -59,7 +60,7 @@ function bindCallable(
 }
 
 /** [lld] After evaluating the operand, restore the caller's destination. Use the selected observation, address and save, finish a distinct completion exactly once and apply any conversion. Use Use.discarded to suppress a second evaluation of a saved result. Only the observation point decides whether its completion is already handled by invoke. */
-/** [lld] A direct, unsaved read of a narrowed arm can share a typed address at its first read. Require the same selected statement decision, outcome, subject and arm as the dominating local. Keep stored loans, transfers, expression-only branches and effects in their own extents. */
+/** [lld] After restoring the enclosing storage demand, leave a retained projection rooted at the original place. A direct, unsaved read of a narrowed arm can share a typed address at its first read. Require the same selected statement decision, outcome, subject and arm as the dominating local. Keep stored loans, transfers, expression-only branches and effects in their own extents. */
 export function finishObservation(frame: mut<Frame>, source: Source, use: Use, value: uint32, stored: boolean): uint32 {
     design();
 }

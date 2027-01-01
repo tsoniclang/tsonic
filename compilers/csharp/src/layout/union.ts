@@ -1,3 +1,4 @@
+import type { Definitions } from "@program/targets/definitions";
 import type { TypeNames } from "@program/types/public-names";
 import { Id } from "@base/identity/id";
 import type { TypeRow } from "@types/rows/type-rows";
@@ -43,23 +44,9 @@ function bounded(text: string): string {
     return name;
 }
 
-export function carrierName(program: Program, names: TypeNames, type: TypeId): string {
-    let parts: string[] = [];
-    for (let i: uint32 = 0; i < program.types.memberCount(type); i += 1) {
-        const arm = program.types.member(type, i);
-        if (absence(program, arm)) {
-            continue;
-        }
-        if (parts.len() === 3) {
-            parts.push("More");
-            break;
-        }
-        parts.push(initial(names.type(arm), true));
-    }
-    if (parts.len() === 0) {
-        return "Absence";
-    }
-    return bounded(parts.len() === 1 ? "Optional" + parts[0] : parts.join("Or"));
+export function carrierName(program: Program, definitions: Definitions, type: TypeId): string {
+    const stem = definitions.unionName(type);
+    return bounded(optionalPayload(program, type) === null ? stem : "Optional" + stem);
 }
 
 export function payloadNames(program: Program, names: TypeNames, products: TypeId[]): Map<uint32, string> {

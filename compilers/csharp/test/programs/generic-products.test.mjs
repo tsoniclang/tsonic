@@ -212,13 +212,13 @@ export function main(): void {
 }`);
     assert.match(
         code,
-        /ref readonly T GetEntry\w*<T, TItems>\(\n {8}in ItemsBox<T, TItems> box, uint at\) where T : struct where TItems : struct, Items<T>/,
+        /ref readonly T GetEntry<T, TItems>\(\n {8}in ItemsBox<T, TItems> box, uint at\) where T : struct where TItems : struct, Items<T>/,
     );
     assert.match(
         code,
-        /ref T EditEntry\w*<T, TItems>\(\n {8}ref ItemsBox<T, TItems> box, uint at\) where T : struct where TItems : struct, Items<T>/,
+        /ref T EditEntry<T, TItems>\(\n {8}ref ItemsBox<T, TItems> box, uint at\) where T : struct where TItems : struct, Items<T>/,
     );
-    const edit = code.match(/ref T EditEntry\w*<T, TItems>\([^]*?\n    \}/)?.[0];
+    const edit = code.match(/ref T EditEntry<T, TItems>\([^]*?\n    \}/)?.[0];
     assert.ok(edit, "missing generic edit");
     assert.match(edit, /(?:return ref|ref T \w+ = ref) box\._items\.At\(/);
     assert.doesNotMatch(edit, /ref (?:Letter|Flag) \w+ = ref/);
@@ -1016,5 +1016,29 @@ export function main(): void {
         },
     );
     assert.match(code, /namespace Rows;[\s\S]*struct RecordValue\b/);
-    assert.match(code, /using \w+ = Rows\.RecordValue;/);
+    assert.equal(code.match(/struct RecordValue\b/g)?.length, 1);
+    assert.doesNotMatch(code, /using \w+ = Rows\.RecordValue;/);
+});
+
+test("an open requirement propagates a failing witness and preserves a selected local catch", () => {
+    const code = run(`interface Rule { score(n: int32): int32; }
+class First implements Rule { score(n: int32): int32 { return n; } }
+class Second implements Rule {
+    score(n: int32): int32 { if (n < 0) throw new Error("negative"); return n; }
+}
+function ask<R extends Rule>(r: R, n: int32): int32 {
+    if (n === 123) throw new Error("stop");
+    return r.score(n);
+}
+function handle<R extends Rule>(r: R, n: int32): int32 {
+    try { return r.score(n); } catch (error) { return 7; }
+}
+export function main(): void {
+    if (ask(new First(), -1) !== -1 || ask(new Second(), 2) !== 2) throw new Error("ok");
+    if (handle(new First(), -2) !== -2 || handle(new Second(), -2) !== 7) throw new Error("caught");
+    try { ask(new Second(), -3); } catch (error) { if (error.message === "negative") return; }
+    throw new Error("propagation");
+}`);
+    assert.equal(code.match(/int Ask<T>\(/g)?.length, 1);
+    assert.match(code, /return T\.Score\((?:in )?r, n\)/);
 });

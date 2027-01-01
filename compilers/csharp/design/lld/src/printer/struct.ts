@@ -7,6 +7,7 @@ import type { Struct } from "../tree/item.js";
 /** [lld] List admitted nominal interfaces beside any native storage policy before type constraints. */
 /** [lld] Implement StoredValue.Duplicate and StoredValue.Release explicitly on the value. Keep valid overloads of storage helpers on the receiver. */
 /** [lld] Declare the unique conversion or named factory on the union. Reuse the ordinary typed constructor of a pattern union. Indirect storage creates one active payload. Inline storage initializes one selected slot. */
+// Use the allocated suffix of the declaring layout on the generated storage members of both records and unions.
 export function printType(item: Struct, members: string[] | null, symbols: Symbols): string {
     design();
 }

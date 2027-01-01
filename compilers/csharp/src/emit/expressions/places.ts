@@ -1,3 +1,4 @@
+import { ConstructorBody, Host } from "@program/targets/control/bodies";
 import type { Storage } from "@program/targets/control/bodies";
 import {
     type Frame,
@@ -27,6 +28,8 @@ import type { TypeId } from "@types/rows/type-rows";
 import { tagged, absence } from "../../layout/union.js";
 import { armType } from "../../layout/shape.js";
 import {
+    type Operand,
+    Child,
     Conditional as NativeConditional,
     Aggregate,
     FieldAccess,
@@ -106,17 +109,17 @@ function fieldPlace(frame: Frame, index: uint32): boolean {
     }
 }
 
-function confinedInput(source: Source, use: Use, field: boolean): boolean {
+function confinedInput(source: Source, use: Use, field: boolean, converted: boolean): boolean {
     const saved = use.save;
     if (
         saved === null ||
-        use.convert !== null ||
+        (use.convert !== null) !== converted ||
         use.separated !== null ||
         use.activation !== null ||
         use.wholeBacking !== null ||
         rowCount(use.support) !== 0 ||
         rowCount(use.selectors) !== 0 ||
-        !is<Lend | CopyValue>(use.access)
+        (converted ? !is<MoveValue>(use.access) : !is<Lend | CopyValue>(use.access))
     ) {
         return false;
     }
@@ -127,7 +130,7 @@ function confinedInput(source: Source, use: Use, field: boolean): boolean {
         binding.name !== null ||
         binding.declaration !== null ||
         (binding.mutable && !field) ||
-        binding.type.position !== expression.type.position ||
+        (!converted && binding.type.position !== expression.type.position) ||
         (storage.addressRequired && !field) ||
         storage.conditional ||
         storage.captured ||
@@ -145,11 +148,88 @@ function confinedInput(source: Source, use: Use, field: boolean): boolean {
     return true;
 }
 
+// A later extracted statement would have to run after this constructor.
+// Work backwards only over a suffix that is still adjacent to its call.
+export function presentArguments(
+    frame: mut<Frame>,
+    source: Source,
+    call: Call<Use, Invocation>,
+    values: mut<uint32[]>,
+): void {
+    const count = rowCount(call.inputs);
+    if (values.len() < count || !is<CallSignature>(call.target.signature) || call.bounds !== null) {
+        return;
+    }
+    const block = frame.routine.current;
+    let i = count;
+    while (i !== 0) {
+        i -= 1;
+        const use = rowAt(call.inputs, i);
+        const saved = use.save;
+        if (saved === null) {
+            continue;
+        }
+        const remaining = frame.routine.blocks[block].nodes.len();
+        if (remaining === 0 || !use.mode.owned() || !confinedInput(source, use, false, true)) {
+            break;
+        }
+        const index = values.len() - count + i;
+        const slot = frame.homes.local(saved);
+        const supplied: borrow<Expression> = frame.routine.expressions[values[index]];
+        if (!is<Reference>(supplied) || !supplied.plainLocal() || supplied.slot !== slot) {
+            break;
+        }
+        const last = frame.routine.blocks[block].nodes[remaining - 1];
+        const row: borrow<Statement> = frame.routine.statements[last];
+        if (
+            !is<Declare>(row) ||
+            !row.savedOperand ||
+            row.variable !== slot ||
+            row.initial === null ||
+            row.materialized ||
+            row.usingValue ||
+            row.lendInitial ||
+            frame.routine.statementNotes.containsKey(last)
+        ) {
+            break;
+        }
+        const initial: uint32 = row.initial;
+        const payload: borrow<Expression> = frame.routine.expressions[initial];
+        if (
+            !is<Aggregate>(payload) ||
+            payload.armIndex === null ||
+            payload.armIndex === 0 ||
+            payload.type.keyword !== frame.routine.variables[slot].type.keyword
+        ) {
+            break;
+        }
+        const item: borrow<Operand> = payload.items[0];
+        if (!is<Child>(item)) {
+            break;
+        }
+        const produced: borrow<Expression> = frame.routine.expressions[item.index];
+        if (is<Invoke>(produced)) {
+            if (
+                produced.native ||
+                !produced.direct ||
+                produced.callee !== null ||
+                !is<ConstructorBody>(source.layout.shapes.selected.body(produced.method, new Host()).form)
+            ) {
+                break;
+            }
+        } else if (!is<Aggregate>(produced)) {
+            break;
+        }
+        frame.routine.blocks[block].nodes.pop();
+        values[index] = initial;
+    }
+}
+
 export function directInput(frame: mut<Frame>, source: Source, use: Use, value: uint32): uint32 | null {
     const saved = use.save;
     const expression = source.body.expression(use.expression);
     const field = is<Projection<Use>>(expression.kind) && is<Field>(expression.kind.part) && is<Lend>(use.access);
-    if (saved === null || !confinedInput(source, use, field)) {
+    if (saved === null || !confinedInput(source, use, field, false)) {
         return null;
     }
     if (!field && (!is<Read>(expression.kind) || (!use.mode.read() && is<BindingRef>(expression.kind.root)))) {

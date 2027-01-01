@@ -999,3 +999,37 @@ export function main(): void {
 }`);
     assert.match(code, /internal Result\(in FirstOrSecond value,/);
 });
+
+test("adjacent converted constructor arguments retain their place in the call", () => {
+    const code = run(`import { Copy } from "lang:capabilities";
+class Push implements Copy { readonly n: int32; constructor(n: int32) { this.n = n; } }
+class Pop implements Copy { readonly n: int32; constructor(n: int32) { this.n = n; } }
+type Operation = Push | Pop;
+class Start implements Copy { }
+class Stop implements Copy { }
+type Phase = Start | Stop;
+class Collector {
+    sum: int32;
+    constructor() { this.sum = 0; }
+    record(this: mut<Collector>, prefix: int32, operation: owned<Operation>, phase: owned<Phase>): void {
+        const n = is<Push>(operation) ? operation.n : -operation.n;
+        this.sum += prefix + (is<Start>(phase) ? n : -n);
+    }
+}
+function run(c: mut<Collector>, n: int32, add: boolean): void {
+    if (add) {
+        c.record(1, new Push(n), new Start());
+        return;
+    }
+    c.record(1, new Pop(n), new Stop());
+}
+export function main(): void {
+    let c = new Collector();
+    run(c, 3, true);
+    run(c, 5, false);
+    if (c.sum !== 10) throw new Error("count");
+}`);
+    assert.match(code, /\.Record\(1, new Push\(n\), new Start\(\)\)/);
+    assert.match(code, /\.Record\(1, new Pop\(n\), new Stop\(\)\)/);
+    assert.doesNotMatch(code, /Operation \w+ = new (?:Push|Pop)\(/);
+});

@@ -9,6 +9,7 @@ import {
 import { type Homes, retained } from "../frame/bindings.js";
 import {
     type Cleanup,
+    sameResidual,
     NativeGroup,
     Arrive,
     OrderedStart,
@@ -417,5 +418,92 @@ export function writeOrdered(frame: mut<Frame>, source: Source, entry: Entry, re
     frame.routine.leave();
     if (frame.routine.blocks[body].nodes.len() !== 0) {
         frame.emit(new Try(body, null, handler, null));
+    }
+}
+
+// The body and handler have already consumed every selected operation.
+// Only the native interval changes. A result local needs its declaration
+// before the interval so the next statement can still use the result.
+export function combineFailures(frame: mut<Frame>, source: Source): void {
+    for (let i: uint32 = 0; i < frame.routine.blocks.len(); i += 1) {
+        const size = frame.routine.blocks[i].nodes.len();
+        if (size < 2) {
+            continue;
+        }
+        let written: uint32 = 0;
+        let prior: uint32 | null = null;
+        for (let j: uint32 = 0; j < size; j += 1) {
+            const id = frame.routine.blocks[i].nodes[j];
+            const current: borrow<Statement> = frame.routine.statements[id];
+            const start = prior;
+            let target: uint32 | null = null;
+            let child: uint32 | null = null;
+            prior = null;
+            if (!frame.routine.statementNotes.containsKey(id)) {
+                if (
+                    is<Try>(current) &&
+                    current.residual !== null &&
+                    current.closing === null &&
+                    current.reader === null &&
+                    current.delayed.isEmpty() &&
+                    current.finalizer === null &&
+                    frame.routine.blocks[current.body].nodes.len() === 1
+                ) {
+                    prior = written;
+                    if (start !== null) {
+                        const index = frame.routine.blocks[i].nodes[start];
+                        const earlier: borrow<Statement> = frame.routine.statements[index];
+                        if (
+                            is<Try>(earlier) &&
+                            earlier.residual !== null &&
+                            sameResidual(source.cleanup, earlier.residual, current.residual)
+                        ) {
+                            target = earlier.body;
+                            child = frame.routine.blocks[current.body].nodes[0];
+                        }
+                    }
+                } else if (
+                    start !== null &&
+                    written === start + 1 &&
+                    is<Declare>(current) &&
+                    current.initial === null &&
+                    !current.usingValue &&
+                    !current.lendInitial &&
+                    !current.materialized
+                ) {
+                    const local = frame.routine.variables[current.variable];
+                    if (
+                        local.mode.isEmpty() &&
+                        local.backing.isEmpty() &&
+                        !local.captured &&
+                        !local.conditional &&
+                        !local.type.storage() &&
+                        !local.type.address &&
+                        !local.type.view &&
+                        !local.type.stackOnly
+                    ) {
+                        prior = start;
+                    }
+                }
+            }
+            if (target !== null && child !== null && start !== null) {
+                frame.routine.blocks[target].nodes.push(child);
+                if (written === start + 2) {
+                    const region = frame.routine.blocks[i].nodes[start];
+                    const declaration = frame.routine.blocks[i].nodes[start + 1];
+                    frame.routine.blocks[i].nodes[start] = declaration;
+                    frame.routine.blocks[i].nodes[start + 1] = region;
+                }
+                prior = written - 1;
+            } else {
+                if (written !== j) {
+                    frame.routine.blocks[i].nodes[written] = id;
+                }
+                written += 1;
+            }
+        }
+        while (frame.routine.blocks[i].nodes.len() > written) {
+            frame.routine.blocks[i].nodes.pop();
+        }
     }
 }

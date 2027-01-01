@@ -19,7 +19,7 @@ import { Homes, reserveMember } from "./frame/bindings.js";
 import { Frame, loaded } from "./frame/frame.js";
 import { deliverValue } from "./values/union.js";
 import { selectedBody, Source } from "./frame/source.js";
-import { projectCleanup, reserveGuards, freshGuards } from "./cleanup/entries.js";
+import { projectCleanup, reserveGuards, freshGuards, combineFailures } from "./cleanup/entries.js";
 import { writeStatement } from "./statements/statement.js";
 import { execution } from "./suspension/resume.js";
 import { closeUnopened } from "./suspension/close.js";
@@ -134,6 +134,7 @@ export function writeBody(
         frame.emit(new Yield(null));
     }
     freshGuards(frame, source);
+    combineFailures(frame, source);
     const form = execution(source, frame.routine);
     if (is<AsyncTask>(form) && frame.routine.receiver === null && frame.routine.captures.len() === 0) {
         let local = true;
