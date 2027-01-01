@@ -8,10 +8,6 @@ export class Builder {
         this.text = "";
     }
 
-    add(this: mut<Builder>, part: string): void {
-        this.text += part;
-    }
-
     append(this: mut<Builder>, scalar: uint32): void {
         const text = fromCode(scalar);
         if (text === null) {

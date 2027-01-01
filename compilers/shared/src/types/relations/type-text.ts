@@ -77,7 +77,7 @@ export class TypeWriter<S extends TypeSource> {
         appendText(this.output, text);
     }
 
-    result(): string {
+    result(this: mut<TypeWriter<S>>): string {
         return finishText(this.output);
     }
 

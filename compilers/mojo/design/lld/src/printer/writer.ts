@@ -25,7 +25,7 @@ export class Writer {
     after(this: mut<Writer>, lines: List<string>): void {
         design();
     }
-    finish(): string {
+    finish(this: mut<Writer>): string {
         design();
     }
 }

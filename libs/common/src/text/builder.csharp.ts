@@ -9,10 +9,6 @@ export class Builder {
         this.text = new StringBuilder();
     }
 
-    add(this: mut<Builder>, part: string): void {
-        this.text.Append(part);
-    }
-
     append(this: mut<Builder>, scalar: uint32): void {
         const text = fromCode(scalar);
         if (text === null) {

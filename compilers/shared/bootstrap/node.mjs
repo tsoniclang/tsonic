@@ -11,7 +11,7 @@ export { concat, decimal, binaryDigits, integerDigits } from "./platform/format.
 export { createFloatCodec } from "./platform/ieee.js";
 export { createNames, nameCount, findName, nameAt } from "./platform/names.js";
 export { findUnits, lastUnits, scalarAt, sliceUnits, startsAt, unitLength, validLabel } from "./platform/strings.js";
-export { createText, finishText } from "./platform/unicode.js";
+export { createText } from "./platform/unicode.js";
 export * from "./platform/wide.js";
 
 // The pinned seed's codecs exchange pairs. Only this boundary uses their shape.
@@ -40,6 +40,12 @@ export function unpackFloat(base, key, bits, single) {
 export function internName(base, key, name) { return names.internName(base[key], name); }
 export function appendText(base, key, part) { unicode.appendText(base[key], part); }
 export function appendScalar(base, key, scalar) { unicode.appendScalar(base[key], scalar); }
+// The builder is empty after it has handed over its text.
+export function finishText(base, key) {
+    const text = unicode.finishText(base[key]);
+    base[key] = unicode.createText();
+    return text;
+}
 export function appendDigit(base, key, radix, digit) { wide.appendDigit(base[key], radix, digit); }
 
 export function requestWidth(count) { return BigInt(count); }

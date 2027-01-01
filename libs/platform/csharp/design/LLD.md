@@ -14,6 +14,11 @@ Pair byte counting, scalar comparison and single-unit search as well.
 Compare by scalar value. Search for one non-surrogate unit at or after
 the starting offset. Return null for a longer or empty needle or a miss.
 
+`joined` uses string.Join. `decode` checks the bytes with Utf8.IsValid and
+then reads them with Encoding.UTF8. It returns null for bytes that are not
+UTF-8 and keeps a leading BOM. Both have a private function for mandatory
+evaluation. `common:text/whole` is the only caller.
+
 ## 1. Admission
 
 Start with no suppliers, private host bindings or platform cases. Keep the
