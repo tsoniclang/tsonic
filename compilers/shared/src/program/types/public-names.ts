@@ -405,6 +405,29 @@ function precedes(program: Program, left: Origin, right: Origin): boolean {
     return file !== 0 ? file < 0 : a.start < b.start;
 }
 
+function nominalApplication(program: Program, type: TypeId): boolean {
+    return is<ClassType | InterfaceType>(program.types.at(type).shape) && program.types.argumentCount(type) !== 0;
+}
+
+function selectLocalAliases(program: Program, local: mut<Uint32Vector>, ambiguous: uint32): void {
+    for (let i: uint32 = 0; i < program.rows.aliasNames.count(); i += 1) {
+        const alias = program.rows.aliasNames.at(new Id<AliasName>(i));
+        const origin = program.rows.declarationOrigin(alias.declaration);
+        const old = local.at(alias.type.position);
+        if (old !== 0 && nominalApplication(program, alias.type)) {
+            local.replace(alias.type.position, ambiguous);
+            continue;
+        }
+        const before =
+            old === 0
+                ? null
+                : program.rows.declarationOrigin(program.rows.aliasNames.at(new Id<AliasName>(old - 1)).declaration);
+        if (origin !== null && (before === null || precedes(program, origin, before))) {
+            local.replace(alias.type.position, i + 1);
+        }
+    }
+}
+
 export class TypeNames {
     private paths: List<string>;
     private modules: List<ModuleId | null>;
@@ -414,6 +437,8 @@ export class TypeNames {
     private codes: Codes;
     private roots: Uint32Vector;
     private primary: PairIndex;
+    // Only unique applications have an entry. The value records visibility outside the home module.
+    private applications: PairIndex;
     private aliases: List<ExportedAlias>;
 
     constructor(program: Program, entries: List<Entry>) {
@@ -433,6 +458,7 @@ export class TypeNames {
         }
         this.roots = zeros(program.rows.modules.count());
         this.primary = new PairIndex();
+        this.applications = new PairIndex();
         this.aliases = createList<ExportedAlias>();
         for (let i: uint32 = 0; i < rowCount(entries); i += 1) {
             this.roots.replace(rowAt(entries, i).root.position, 1);
@@ -452,21 +478,11 @@ export class TypeNames {
                 }
             }
         }
+        // One-based declaration positions. A second declaration makes a nominal application
+        // ambiguous for every consumer, independently of export and import spellings.
+        const ambiguous = program.rows.aliasNames.count() + 1;
         let local = zeros(program.types.count());
-        for (let i: uint32 = 0; i < program.rows.aliasNames.count(); i += 1) {
-            const alias = program.rows.aliasNames.at(new Id<AliasName>(i));
-            const origin = program.rows.declarationOrigin(alias.declaration);
-            const old = local.at(alias.type.position);
-            const before =
-                old === 0
-                    ? null
-                    : program.rows.declarationOrigin(
-                          program.rows.aliasNames.at(new Id<AliasName>(old - 1)).declaration,
-                      );
-            if (origin !== null && (before === null || precedes(program, origin, before))) {
-                local.replace(alias.type.position, i + 1);
-            }
-        }
+        selectLocalAliases(program, local, ambiguous);
         for (let i: uint32 = 0; i < program.types.count(); i += 1) {
             const type = new Id<TypeRow>(i);
             if (program.types.open(type)) {
@@ -477,16 +493,25 @@ export class TypeNames {
             }
             let origin = declaration(program, type);
             let base = baseName(program, type);
-            const exported = this.alias(type);
             const position = local.at(i);
-            const namedClass = (exported !== null || position !== 0) && is<ClassType>(program.types.at(type).shape);
+            const exported = position === ambiguous ? null : this.alias(type);
+            const localAlias =
+                position === 0 || position === ambiguous
+                    ? null
+                    : program.rows.aliasNames.at(new Id<AliasName>(position - 1));
+            const application = localAlias !== null && nominalApplication(program, type);
+            if (localAlias !== null && application) {
+                this.applications.insert(i, 0, localAlias.exported || exported !== null ? 1 : 0);
+            }
+            const namedClass =
+                application ||
+                ((exported !== null || localAlias !== null) && is<ClassType>(program.types.at(type).shape));
             if ((origin === null || namedClass) && exported !== null) {
                 base = exported.name;
                 origin = exported.origin;
-            } else if ((origin === null || namedClass) && position !== 0) {
-                const alias = program.rows.aliasNames.at(new Id<AliasName>(position - 1));
-                base = program.rows.nameOfDeclaration(alias.declaration);
-                origin = program.rows.declarationOrigin(alias.declaration);
+            } else if ((origin === null || namedClass) && localAlias !== null) {
+                base = program.rows.nameOfDeclaration(localAlias.declaration);
+                origin = program.rows.declarationOrigin(localAlias.declaration);
             }
             appendRow<ModuleId | null>(this.modules, origin === null ? null : program.site(origin).module);
             appendRow(this.short, base);
@@ -550,6 +575,15 @@ export class TypeNames {
     }
     collided(type: TypeId): boolean {
         return this.codes.collided(type);
+    }
+
+    applicationAlias(type: TypeId, from: ModuleId): string | null {
+        const exported = this.applications.lookup(type.position, 0);
+        if (exported === null) {
+            return null;
+        }
+        const home = this.home(type);
+        return exported !== 0 || (home !== null && home.same(from)) ? this.plainType(type) : null;
     }
 
     alias(type: TypeId): ExportedAlias | null {

@@ -128,20 +128,66 @@ export function nameQueries(client, compile) {
         assert.deepEqual(names.direct, names.spelled);
     });
 
-    test("closed class aliases use declaration order within the same module", () => {
+    test("two local declarations of one application leave its nominal name and home", () => {
         const names = closedClassNames({
             "entry.ts":
                 'import {Id} from "./id.ts"; type Zed = Id<int32>; type Alpha = Zed; export function read(): Alpha {return new Id<int32>();}',
         });
-        assert.deepEqual(names.read, ["Zed", "Zed", "app/entry"]);
+        assert.deepEqual(names.read, ["Id", "Id_int32", "app/id"]);
     });
 
-    test("a selected closed class alias takes precedence over an earlier local name", () => {
+    test("a public and a private alias still make two declarations", () => {
         const names = closedClassNames({
             "entry.ts":
                 'import {Id} from "./id.ts"; type Hidden = Id<int32>; export type LocalId = Hidden; export function read(): Hidden {return new Id<int32>();}',
         });
-        assert.deepEqual(names.read, ["LocalId", "LocalId", "app/entry"]);
+        assert.deepEqual(names.read, ["Id", "Id_int32", "app/id"]);
+    });
+
+    test("a sole private application alias stays in its module and an exported one can cross it", () => {
+        const files = {
+            "id.ts": "export class Id<T> { constructor() {} }",
+            "model.ts": [
+                'import {Id} from "./id.ts";',
+                "type Local = Id<int32>;",
+                "export type Public = Id<boolean>;",
+                "export function local(): Local {return new Id<int32>();}",
+            ].join("\n"),
+            "entry.ts": [
+                'import {Id} from "./id.ts";',
+                'import {local, type Public as Flag} from "./model.ts";',
+                "export function outside(): Id<int32> {return local();}",
+                "export function flag(): Flag {return new Id<boolean>();}",
+            ].join("\n"),
+        };
+        const names = roots => [...client().applicationAliases(compile(files, roots).program)];
+        assert.deepEqual(names(["entry.ts"]), ["", "Public"]);
+        assert.deepEqual(names(["model.ts"]), ["Local"]);
+    });
+
+    test("re-exporting one declaration does not create a second application alias", () => {
+        const files = {
+            "id.ts": "export class Id<T> { constructor() {} } export type Token = Id<int32>;",
+            "entry.ts":
+                'import {Id} from "./id.ts"; export type {Token} from "./id.ts"; export function read(): Id<int32> {return new Id<int32>();}',
+        };
+        assert.deepEqual([...client().applicationAliases(compile(files, ["entry.ts"]).program)], ["Token"]);
+    });
+
+    test("a closed interface application can use its one local alias", () => {
+        const files = {
+            "entry.ts":
+                "interface Read<T> {read(): T;} type Flag = Read<boolean>; export function echo(input: owned<Flag>): Flag {return move(input);}",
+        };
+        assert.deepEqual([...client().applicationAliases(compile(files, ["entry.ts"]).program)], ["Flag"]);
+    });
+
+    test("a third declaration cannot make an ambiguous application unique again", () => {
+        const files = {
+            "entry.ts":
+                "class Id<T> {constructor() {}} type A = Id<int32>; type B = A; type C = B; export function read(): C {return new Id<int32>();}",
+        };
+        assert.deepEqual([...client().applicationAliases(compile(files, ["entry.ts"]).program)], [""]);
     });
 
     test("the same alias in two modules names distinct closed classes at their own homes", () => {
@@ -156,7 +202,7 @@ export function nameQueries(client, compile) {
         assert.deepEqual(names.two, ["ScopeId", "ScopeId", "app/b"]);
     });
 
-    test("one closed application has the same alias in either root order", () => {
+    test("ambiguous aliases leave the nominal spelling in either root order", () => {
         const files = {
             "a.ts": 'import {Id} from "./id.ts"; type FirstId = Id<int32>; export function one(): FirstId {return new Id<int32>();}',
             "b.ts": 'import {Id} from "./id.ts"; type OtherId = Id<int32>; export function two(): OtherId {return new Id<int32>();}',
@@ -166,7 +212,7 @@ export function nameQueries(client, compile) {
             ["a.ts", "b.ts"],
         ]) {
             const names = closedClassNames(files, roots);
-            assert.deepEqual(names.one, ["FirstId", "FirstId", "app/a"]);
+            assert.deepEqual(names.one, ["Id", "Id_int32", "app/id"]);
             assert.deepEqual(names.two, names.one);
         }
     });
