@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { before, test } from "node:test";
 import { bodyClient, compileEntries, readBody } from "../bodies.mjs";
+import { frameSource, withCaseDriver } from "../entry/executor.mjs";
 
 // Which operand waits in a home. One small program for each reason, and beside it the same form without that reason.
 
@@ -23,11 +24,21 @@ function at(): uint32 { return 1; }
 function failing(x: int32): int32 { if (x > 2) { throw new Error("too large"); } return x; }
 function odd(x: int32): boolean { return x % 2 !== 0; }
 function pin(x: int32): borrow<int32, x> { return x; }
+async function later(x: int32): Task<int32> { return x; }
 `;
 
+function bodyOf(text) {
+    const driver = (client, project) => withCaseDriver(client, frameSource).installCaseDriver(project);
+    return readBody(
+        api,
+        compileEntries(api, `${shared}\nexport ${text}`, text.startsWith("async") ? driver : null)("run"),
+    );
+}
+
 function inputs(text, count) {
-    const body = readBody(api, compileEntries(api, `${shared}\nexport ${text}`)("run"));
-    const calls = body.named("call").filter(row => row.value.inputs.length === count);
+    const calls = bodyOf(text)
+        .named("call")
+        .filter(row => row.value.inputs.length === count);
     assert.equal(calls.length, 1, text);
     return calls[0].value.inputs.map(use => use.save !== null);
 }
@@ -71,4 +82,16 @@ for (const [name, text, expected] of [
     ],
 ]) {
     test(name, () => assert.deepEqual(inputs(text, expected.length), expected));
+}
+
+// The old value of `n += next()` stands in the computation unless something between the two can change `n`.
+for (const [name, text, expected] of [
+    ["an update by a call", "function run(): int32 { let n = 1; n += next(); return n; }", false],
+    [
+        "an update across a wait",
+        "async function run(): Task<int32> { let n = 1; n += await later(2); return n; }",
+        true,
+    ],
+]) {
+    test(name, () => assert.equal(bodyOf(text).named("update")[0].value.saved !== null, expected));
 }

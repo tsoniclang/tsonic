@@ -1,5 +1,5 @@
 import { absence } from "../../layout/union.js";
-import { rowAt, rowCount } from "@platform/list";
+import { rowAt } from "@platform/list";
 import { BindingRef } from "@core/bodies/structure";
 import { type ExpressionKind, Literal, Read } from "@core/bodies/expressions";
 import { type borrow, is, type mut } from "@platform/core";
@@ -179,24 +179,5 @@ function stableScalar(frame: Frame, page: Source, use: Use, temporary: BindingRe
         !source.storage.captured &&
         !source.storage.replacesInput &&
         source.type.same(saved.type)
-    );
-}
-
-export function stableUpdate(page: Source, use: Use): boolean {
-    const place: borrow<Location | null> = page.body.place(use);
-    if (place === null || rowCount(place.path) !== 0 || !is<BindingRef>(place.root)) {
-        return false;
-    }
-    const row = page.body.binding(place.root);
-    const storage: borrow<Storage> = row.storage;
-    return (
-        page.program.types.kind(row.type).numeric() &&
-        !row.mode.mutable() &&
-        !storage.addressRequired &&
-        !storage.captured &&
-        !storage.sharedCell &&
-        !page.layout.families.groups.storedLoan(storage) &&
-        !storage.escapes &&
-        !storage.requiresBacking
     );
 }

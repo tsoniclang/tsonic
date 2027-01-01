@@ -405,7 +405,7 @@ function statement(exits: Departures, op: SourceStatement): ClosedStatement {
                 view.point(op.compute),
                 view.point(op.replace),
                 view.point(op.install),
-                heldUpdate(view, op.old, op.compute, op.saved),
+                heldUpdate(view, op.saved),
             ),
         );
     }

@@ -136,7 +136,6 @@ import type { ConstantId } from "@core/storage/constant";
 import { constant } from "../values/constant.js";
 import { Forms } from "../types/typing.js";
 import { endsPerWay, finalizerExit, residual, throughFinalizer } from "./finalizers.js";
-import { stableUpdate } from "../values/held.js";
 import { readStored } from "../values/storage.js";
 import { growsNot, growsOld } from "../expressions/growth.js";
 import { wholeValue } from "../../layout/class.js";
@@ -409,7 +408,7 @@ function writeUpdate(frame: mut<Frame>, page: Source, id: StatementRef, node: Up
     point(frame, page, node.old);
     const saved = node.saved;
     const read = readStored(frame.tree, place);
-    const old = saved === null || stableUpdate(page, node.place) ? read : save(frame, page, saved, read);
+    const old = saved === null ? read : save(frame, page, saved, read);
     const right = operand(frame, page, node.right);
     const event = eventAt(page.body, node.compute);
     const op = arithmetic(node.operation);
