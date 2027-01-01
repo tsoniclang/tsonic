@@ -20,7 +20,7 @@ class Plain {
 }
 `;
 
-test("a map has one definition for values without an end and one for values with an end", () => {
+test("a map has one definition for all its applications", () => {
     const code = run(`import { Map, Set } from "common:collections";
 ${planned}
 export function main(): void {
@@ -50,7 +50,7 @@ export function main(): void {
 }`);
     for (const name of ["Rows", "Order", "Map"]) {
         const found = definitions(code, name);
-        assert.ok(found.length <= 2, `${name}: ${found.join(", ")}`);
+        assert.equal(found.length, 1, `${name}: ${found.join(", ")}`);
     }
 });
 

@@ -206,7 +206,8 @@ function writeInvocation(
         const value = values[first];
         const type = frame.routine.expressionTypes[value];
         code.arguments.push(new Child(value));
-        code.modes.push(receiverMode(source, receiver, type, is<DispatchSlot>(target)));
+        const fresh = is<Invoke>(frame.routine.expressions[value]) && ownedCall(source, receiver);
+        code.modes.push(fresh ? "" : receiverMode(source, receiver, type, is<DispatchSlot>(target)));
         first += 1;
     }
     for (let i: uint32 = 0; i < rowCount(call.inputs); i += 1) {
@@ -779,6 +780,13 @@ export function finishValue(
     }
     frame.routine.appendPrefix(block);
     return held;
+}
+
+// A call that returns a value gives no place to refer to.
+function ownedCall(source: Source, use: Use): boolean {
+    const node: borrow<ExpressionKind<Use, Invocation, Suspension>> = source.body.expression(use.expression).kind;
+    const signature = is<Call<Use, Invocation>>(node) ? node.target.signature : null;
+    return signature !== null && is<CallSignature>(signature) && signature.content.owned();
 }
 
 function receiverMode(source: Source, receiver: Use, type: Type, dispatch: boolean): string {

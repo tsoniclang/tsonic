@@ -131,7 +131,7 @@ export class Scopes {
         for (;;) {
             const next = this.actual(program, definitions, value);
             if (next === null) {
-                return value;
+                return this.fixed(program, value) ? value.closed(value.type) : value;
             }
             value = next;
         }

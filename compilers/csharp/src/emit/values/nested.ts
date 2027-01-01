@@ -4,7 +4,7 @@ import { Id } from "@base/identity/id";
 import type { TypeId, TypeRow } from "@types/rows/type-rows";
 import { Written } from "../../layout/scopes.js";
 import { itemType } from "../../layout/typing.js";
-import { Syntax } from "../../tree/expression.js";
+import { Reference, Syntax } from "../../tree/expression.js";
 import type { Frame } from "../frame/frame.js";
 import type { Source } from "../frame/source.js";
 
@@ -22,7 +22,8 @@ export function flatten(frame: mut<Frame>, source: Source, type: TypeId, value: 
         frame.type = inside;
         result = frame.add(new Syntax(["", ".Item"], [value]));
     } else {
-        const held = frame.keep(value);
+        const place = is<Reference>(frame.routine.expressions[value]);
+        const held = place ? value : frame.hold(value, "in ", null);
         frame.type = inside;
         const none = `) ? default(${inside.keyword}) : `;
         result = frame.add(new Syntax(["(global::Tsonic.Runtime.Absent.Is(in ", none, ")"], [held, held]));

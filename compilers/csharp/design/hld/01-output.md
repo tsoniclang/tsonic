@@ -685,6 +685,11 @@ In the other direction, a union with tag zero becomes the absent `Maybe<T>` or t
 
 **Order of the work.** Names and policies of every generic declaration, then the closed layouts, then the bodies. Policies are a fixpoint over the declarations: a parameter has one if a field stores the value in a block, if a written body ends, copies or compares a value of it, or if it is handed to a declaration that has one at that position. Every step reads the selected bodies and never the emitted text.
 
+**An atomic value.** C# copies a struct before it calls a method on a read-only reference to it, unless the method is `readonly`. A copy of an atomic word is another word. So a place that holds an atomic value or an interior cell is passed and returned with `ref`. In a generic declaration one argument decides for the parameter: if any application has such a value for `T`, each input and result of type `T` in that declaration uses `ref`. The change is one of spelling only, since both forms pass an address:
+
+    internal static ref T Deref<T, TItems>(in Arc<T, TItems> @this)       // Arc<Atomic<int32>> is in the program
+    internal static ref readonly T Deref<T, TItems>(in Arc<T, TItems> @this)   // otherwise
+
 ### Records and containers in generic definitions under rule 62
 
 A record type with a generic alias is a generic struct. The alias declares its parameters, and every closed record that applies the alias supplies the arguments:
