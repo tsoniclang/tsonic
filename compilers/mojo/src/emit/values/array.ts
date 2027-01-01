@@ -1,3 +1,5 @@
+import { intrinsicList } from "../../tree/intrinsic.js";
+import { placeType } from "../frame/expression.js";
 import { runtimeEmptyChange } from "../../runtime/catalog.js";
 import { Id } from "@base/identity/id";
 import type { InstanceKey } from "@core/storage/key";
@@ -57,6 +59,29 @@ export function filled(frame: mut<Frame>, type: TypeId, source: TypeId | null): 
         return list(frame.link.tree, nothing);
     }
     const form = declaredType(frame.link, source, type);
+    const callee = typeValue(frame.link.tree, form);
+    return invoke0(frame.link.tree, callee);
+}
+
+// The leading operands have already been saved. Read the type before the move.
+export function listStorage(
+    frame: mut<Frame>,
+    id: ExpressionRef,
+    receiver: BindingRef,
+    items: IdList<Expression>,
+): ExpressionId {
+    const source = constructedType(frame, id, receiver);
+    const type = frame.body.expression(id).type;
+    const form = declaredType(frame.link, source, type);
+    if (items.count() === 1 && usesOrigin(frame.link, form, true)) {
+        const place = placeType(frame.link.tree, items.at(0));
+        if (place !== null) {
+            const item = frame.link.plain(place);
+            const exact = frame.link.typeOf1(intrinsicList, item);
+            const typed = typeValue(frame.link.tree, exact);
+            return invoke0(frame.link.tree, typed);
+        }
+    }
     const callee = typeValue(frame.link.tree, form);
     return invoke0(frame.link.tree, callee);
 }

@@ -13,21 +13,27 @@ import type { Run } from "../../tree/run.js";
 import type { Type } from "../../tree/type.js";
 import type { Link } from "./link.js";
 
+/** [lld] Give the origins in one stored type their own input parameters. A constructor
+ * or a typed release step reuses those parameters throughout its signature and body. */
+export function argumentLoans(link: mut<Link>, value: Id<Type>): Id<Type> {
+    design();
+}
+
 /** [lld] Enter the explicit constructor with the closed class arguments. Bind the
  * origins inside each argument by declaration position, independently of every other
- * argument. Omit the context if none requires a binder. */
+ * argument. Keep the arguments even when no origin parameter is needed. */
 export function bindArguments(link: mut<Link>, owner: TypeId, value: Id<Type>): void {
     design();
 }
 
-/** [lld] Substitute the argument of the declared class parameter only. Types that
+/** [lld] Only an active constructor supplies a class parameter. With no constructor arguments, skip the lookup before inspecting the result type. Types that
  * happen to equal an application do not select that parameter. */
 export function boundArgument(link: Link, owner: TypeId, declared: TypeId | null): Id<Type> | null {
     design();
 }
 
 /** [lld] Put those arguments in the receiver. A storage argument for a borrowed
- * parameter keeps the same inner type and projects just its outer loan from the field.
+ * parameter keeps the same inner type. Project its change origin with storageOrigins.
  * Leave the constructor context when the receiver is complete. */
 export function finishArguments(link: mut<Link>, owner: TypeId, value: Id<Type>): Id<Type> {
     design();
@@ -43,13 +49,26 @@ export function headerChanges(link: mut<Link>, type: TypeId): Run<Type> | null {
     design();
 }
 
-/** [lld] Use the same projection order as for fields. A shared argument uses the immutable form of each actual member of source. A writable formal has a mutable parameter per position. */
+/** [lld] Include change positions owned by a supplied type even when the enclosing
+ * record has no change positions of its own. */
+export function hasChangeSlots(link: Link, type: TypeId): boolean {
+    design();
+}
+
+/** [lld] Use the same projection order as for fields. A shared argument uses the immutable form of each actual member of source. A writable formal has a mutable parameter per position. Descend only into the finite type arguments of a record, using each argument's name on the source for a shared view. Project each supplied slot once and reuse the type in storage. Recursive fields stop at the record header. */
 export function argumentOrigins(link: mut<Link>, type: TypeId, value: Id<Type>, source: Id<Type> | null): Id<Type> {
     design();
 }
 
 /** [lld] Project each change position of the whole type onto Self, or onto a named input when the caller supplies it. */
 export function objectOrigins(link: mut<Link>, type: TypeId, value: Id<Type>, record: Id<Type> | null): Id<Type> {
+    design();
+}
+
+/** [lld] For a mutable loan of a class parameter, use the supplied parameter as the
+ * pointer target and the field's trailing change slot as its origin. Apply this once
+ * the constructor, writable input, shared view or inferred input has its final slots. */
+export function storageOrigins(link: mut<Link>, type: TypeId, value: Id<Type>): Id<Type> {
     design();
 }
 

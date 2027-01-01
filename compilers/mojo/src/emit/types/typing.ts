@@ -1,4 +1,4 @@
-import { fieldOrigins } from "../frame/origins.js";
+import { fieldOrigins, storageOrigins } from "../frame/origins.js";
 import { parameterIndex, parameterType, variablePosition } from "./parameters.js";
 import { genericClass, type Generics, openField } from "../../layout/generic.js";
 import type { InstanceKey, ClosureKey } from "@core/storage/key";
@@ -447,7 +447,8 @@ export function inferredType(link: mut<Link>, source: TypeId | null, type: TypeI
     }
     if (link.names.families.applied(type)) {
         const closed = specialized(link, source, type);
-        return openInput(link, closed);
+        const opened = openInput(link, closed);
+        return storageOrigins(link, type, opened);
     }
     const binding = link.struct(type);
     return link.plain(binding);

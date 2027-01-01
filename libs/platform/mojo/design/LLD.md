@@ -501,6 +501,30 @@ initializer. Publish in completion order even for nested initializers.
 Each cleanup job is an Entry, which takes the executor as its one input.
 Executor.close passes itself. The thread exit hook passes a new unused
 Executor, which a job of a thread never reads.
+
+Keep the process slot registry and its gate alive until process exit.
+A detached worker may first ask for a slot after main returns, when Mojo
+has already destroyed its `_Global` holders. In loop.mojo use one static
+UInt64 address word initialized explicitly to zero. Access it only with
+atomic operations. Load with acquire ordering. On zero, construct a
+private table with an empty registry and its gate. Publish its address
+by strong compare-exchange from zero with acquire-release ordering.
+A loser receives the published address with acquire ordering, destroys
+its own unused table including the gate and frees its allocation.
+Only one table becomes visible. Nobody resets the address or retires
+that table. Serialize registry lookup and insertion under its gate.
+Only the stable slot address goes into a reservation.
+
+On each Mojo upgrade recheck global teardown and the internal
+`pop.global_alloc` operation. Mojo 1.3.0 calls DestroyGlobals in
+`std/builtin/_startup.mojo` at lines 75 and 125. The constant memory
+branch of `std/memory/stack_allocation.mojo` at lines 111–121 uses the
+same named allocation, count, pointer type and alignment. Here use the
+host address space and supply the initializer. Its type determines the
+storage width. Check one aligned `[1 x i64] zeroinitializer` in LLVM IR.
+Check competing reservations, a detached reader, a fresh lookup after
+global teardown and leak detection both during main and after return.
+
 A driver owns one Executor with slot storage alone. Put the registry,
 end list and closed flag together in one shared allocation of `_State`.
 Access it directly through `ArcPointer[_State]` on the driver path. Do

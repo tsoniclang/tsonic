@@ -1,6 +1,7 @@
 import {
     boundArgument,
     argumentOrigins,
+    hasChangeSlots,
     returnedField,
     storedOrigin,
     inputOrigins,
@@ -471,7 +472,7 @@ function recordInput(frame: mut<Frame>, id: BindingRef, change: boolean): Id<Typ
     if (!read && (!stores || !changesLoans(frame.link, row.type))) {
         if (
             !row.mode.read() &&
-            frame.link.names.families.changes.count(row.type) !== 0 &&
+            hasChangeSlots(frame.link, row.type) &&
             frame.link.names.records.order(frame.body).writesThrough.at(id.position) !== 0
         ) {
             const value = declaredType(frame.link, row.declared, row.type);

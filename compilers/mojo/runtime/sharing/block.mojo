@@ -88,101 +88,139 @@ def lendmaybebox[T: Movable, //, O: ImmOrigin](ref[O] place: Optional[Box[T]]) -
     return lend(place.value().at())
 
 
-struct ReleaseEntry(ImplicitlyCopyable, Movable):
+comptime ReleaseAction[E: AnyType] = def(mut Releases[E], E) raises Failure thin -> None
+
+
+@fieldwise_init
+struct ReleasePayload[T: AnyType](ImplicitlyCopyable, Movable):
+    """The exact type of the next place. No value is read or stored."""
+    pass
+
+
+def payloadtype[T: AnyType](ref value: T) -> ReleasePayload[T]:
+    return ReleasePayload[T]()
+
+
+def elementtype[T: Movable](ref values: List[T]) -> ReleasePayload[T]:
+    return ReleasePayload[T]()
+
+
+def elementtype[T: Movable, count: Int](ref values: Array[T, count]) -> ReleasePayload[T]:
+    return ReleasePayload[T]()
+
+
+def elementtype[T: Movable](ref value: Optional[T]) -> ReleasePayload[T]:
+    return ReleasePayload[T]()
+
+
+def elementtype[T: Movable](ref value: Box[T]) -> ReleasePayload[T]:
+    return ReleasePayload[T]()
+
+
+def boxedtype[T: Movable](ref value: Optional[Box[T]]) -> ReleasePayload[T]:
+    return ReleasePayload[T]()
+
+
+struct ReleaseEntry[E: AnyType](ImplicitlyCopyable, Movable):
     var at: Address
-    # Which generated step goes on, or 0 for a block that is freed. The address of a function would be refused by Mojo 1.3.0.
-    var step: UInt32
-    # With which part of the value.
+    # Passing the specialized thin function as a value keeps the payload's loan origins.
+    var step: ReleaseAction[Self.E]
     var part: UInt32
 
-    def __init__(out self, at: Address, step: UInt32, part: UInt32):
+    def __init__(out self, at: Address, step: ReleaseAction[Self.E], part: UInt32):
         self.at = at
         self.step = step
         self.part = part
 
 
-struct Releases(Movable):
-    """What is still to be released of a structure of any depth. The last entry comes first."""
+struct Releases[E: AnyType](Movable):
+    """One active step, its pending continuations and the last observed failure."""
 
-    # Only continuations. The first step runs directly from the current fields.
-    var entries: List[ReleaseEntry]
+    var entries: List[ReleaseEntry[Self.E]]
     var at: Address
-    var step: UInt32
+    # Keep the active entry in the list until the first continuation replaces it.
+    var scheduled: Bool
     var part: UInt32
     var pending: Optional[Failure]
 
-    def __init__(out self, at: Address, step: UInt32):
-        self.entries = List[ReleaseEntry]()
+    def __init__(out self, at: Address, step: ReleaseAction[Self.E]):
+        self.entries = List[ReleaseEntry[Self.E]]()
         self.at = at
-        self.step = step
+        self.scheduled = False
+        self.entries.append(ReleaseEntry[Self.E](at, step, 0))
         self.part = 0
         self.pending = None
 
     @always_inline
-    def into(mut self, at: Address, step: UInt32):
-        """The value at this address is released next."""
-        self.entries.append(ReleaseEntry(at, step, 0))
+    def into(mut self, at: Address, step: ReleaseAction[Self.E]):
+        var entry = ReleaseEntry[Self.E](at, step, 0)
+        if self.scheduled:
+            self.entries.append(entry)
+        else:
+            self.entries[len(self.entries) - 1] = entry
+            self.scheduled = True
 
     @always_inline
     def again(mut self, part: UInt32):
-        """The value that is released now goes on with this part when what is added after this is released."""
-        self.entries.append(ReleaseEntry(self.at, self.step, part))
+        debug_assert(not self.scheduled, "queue the rest of this value before its children")
+        self.entries[len(self.entries) - 1].part = part
+        self.scheduled = True
 
-    def advance(mut self) -> Bool:
-        """After the current step, load the next one if any."""
-        while len(self.entries) > 0:
-            var entry = self.entries.pop()
-            if entry.step == 0:
-                freeblock(entry.at)
-                continue
+    def run(mut self, executor: Self.E) raises Failure:
+        while len(self.entries) != 0:
+            var entry = self.entries[len(self.entries) - 1]
             self.at = entry.at
-            self.step = entry.step
             self.part = entry.part
-            return True
-        return False
-
-    def fail(mut self, var failure: Failure):
-        """The rest is released all the same. The last error goes on."""
-        self.pending = failure^
-
-    def finish(mut self) raises Failure:
+            self.scheduled = False
+            try:
+                entry.step(self, executor)
+            except failure:
+                self.pending = failure^
+            if not self.scheduled:
+                _ = self.entries.pop()
         if self.pending is not None:
             raise self.pending.take()
 
 
+def _free[E: AnyType](mut releases: Releases[E], executor: E) raises Failure:
+    freeblock(releases.at)
+
+
 @always_inline
-def stepbox[T: Movable](ref box: Box[T], mut releases: Releases, step: UInt32):
-    """The value in the block, then the block."""
-    # The payload step precedes the scheduled free on the release stack.
-    releases.into(box.block.unsafe_bitcast[NoneType](), 0)
-    releases.into(addressof(box.block[]), step)
+def stepbox[E: AnyType, T: Movable](ref box: Box[T], mut releases: Releases[E], step: ReleaseAction[E]):
+    """The payload completes before its storage is freed."""
+    var at = addressof(box.block[])
+    releases.into(at, _free[E])
+    releases.into(at, step)
 
 
-def stepblock(object: Pointer[NoneType, _], mut releases: Releases, step: UInt32):
-    """A block without the type of its object: with 0 it is freed, else the object is released next."""
+def _queueblock[E: AnyType](object: Pointer[NoneType, _], mut releases: Releases[E], step: ReleaseAction[E]):
     # The pending step owns this allocation until the final free.
     releases.into(object.unsafe_mut_cast[True]().unsafe_origin_cast[MutUntrackedOrigin](), step)
 
 
-def stepobject(object: Pointer[NoneType, _], mut releases: Releases, step: UInt32):
-    """The object, then its block."""
-    stepblock(object, releases, 0)
-    stepblock(object, releases, step)
+def stepblock[E: AnyType](object: Pointer[NoneType, _], mut releases: Releases[E]):
+    _queueblock(object, releases, _free[E])
+
+
+def stepobject[E: AnyType](object: Pointer[NoneType, _], mut releases: Releases[E], step: ReleaseAction[E]):
+    stepblock(object, releases)
+    _queueblock(object, releases, step)
 
 
 @always_inline
-def stepmaybe[T: Movable](ref place: Optional[T], mut releases: Releases, step: UInt32):
+def stepmaybe[E: AnyType, T: Movable](ref place: Optional[T], mut releases: Releases[E], step: ReleaseAction[E]):
     if place is not None:
         releases.into(addressof(place.value()), step)
 
 
 @always_inline
-def stepmaybebox[T: Movable](ref place: Optional[Box[T]], mut releases: Releases, step: UInt32):
+def stepmaybebox[E: AnyType, T: Movable](ref place: Optional[Box[T]], mut releases: Releases[E], step: ReleaseAction[E]):
     if place is not None:
         stepbox(place.value(), releases, step)
 
 
-def steplist[T: Movable](ref list: List[T], mut releases: Releases, step: UInt32):
+def steplist[E: AnyType, T: Movable](ref list: List[T], mut releases: Releases[E], step: ReleaseAction[E]):
     """The last element first. The part is one more than the number of elements that are left."""
     var left = UInt32(len(list)) if releases.part == 0 else releases.part - 1
     if left == 0:
@@ -193,6 +231,6 @@ def steplist[T: Movable](ref list: List[T], mut releases: Releases, step: UInt32
     releases.into(addressof(list[Int(left - 1)]), step)
 
 
-def steparray[T: Movable, count: Int](ref array: Array[T, count], mut releases: Releases, step: UInt32):
+def steparray[E: AnyType, T: Movable, count: Int](ref array: Array[T, count], mut releases: Releases[E], step: ReleaseAction[E]):
     for i in range(count):
         releases.into(addressof(array[i]), step)

@@ -2,16 +2,16 @@ import { type Layout } from "../../layout/layout.js";
 import type { Id } from "@base/identity/id";
 import { IdList } from "@base/identity/list";
 import type { InstanceId, InstanceKey } from "@core/storage/key";
-import { Error, type mut, type uint32 } from "@platform/core";
+import { Error, is, type mut, type uint32 } from "@platform/core";
 import { rowAt, rowCount } from "@platform/list";
 import { Host } from "@program/targets/control/bodies";
 import { kindString, kindVoid } from "@types/domains/domains";
 import type { TypeId } from "@types/rows/type-rows";
 import { loanForm } from "../../layout/loan.js";
-import { runtimeFailure } from "../../runtime/catalog.js";
+import { runtimeFailure, runtimeLendany } from "../../runtime/catalog.js";
 import { Binding } from "../../tree/binding.js";
 import type { Block } from "../../tree/block.js";
-import { type Expression, Specialize } from "../../tree/expression.js";
+import { type Expression, Specialize, Invoke } from "../../tree/expression.js";
 import { operatorEqual } from "../../tree/operator.js";
 import { intrinsicMovable, intrinsicPointer, intrinsicRebind, intrinsicStringSpan } from "../../tree/intrinsic.js";
 import { FunctionItem } from "../../tree/item.js";
@@ -19,7 +19,7 @@ import { Routine } from "../../tree/routine.js";
 import { If, Return, type Statement } from "../../tree/statement.js";
 import { conventionRead, Outcome, Parameter, type Type, TypeParameter } from "../../tree/type.js";
 import { routineSubject } from "@program/targets/parameters/subject";
-import { binary, type ExpressionId, invoke, load, reference, typeValue } from "../frame/expression.js";
+import { binary, type ExpressionId, placeType, invoke, load, reference, typeValue } from "../frame/expression.js";
 import { rebound } from "../frame/held.js";
 import type { Link } from "../frame/link.js";
 import { readLoan, valueType, declaredType, inferredArgument } from "./typing.js";
@@ -77,7 +77,7 @@ export function writeChooser(link: mut<Link>, layout: Layout, first: InstanceId)
         for (let j: uint32 = 0; j < names.count(); j += 1) {
             values.append(opened(link, actual, origins.at(j), names.at(j)));
         }
-        const callee = calledRoutine(link, id, null);
+        const callee = calledRoutine(link, id, null, null);
         const call = invoke(link.tree, callee, values);
         let answer = new IdList<Statement>();
         answer.append(link.tree.addStatement(new Return(call)));
@@ -108,22 +108,55 @@ export function writeChooser(link: mut<Link>, layout: Layout, first: InstanceId)
     link.item(item);
 }
 
-// Whether an input names the parameter, so that Mojo finds the argument from it.
-function shownBy(link: Link, target: InstanceId, position: uint32): boolean {
+// Only an input that actually exposes its type can supply an anonymous argument.
+// ReadOf is a conditional alias. In that case use the place that was lent.
+function callType(
+    link: mut<Link>,
+    target: InstanceId,
+    position: uint32,
+    type: Id<Type>,
+    values: IdList<Expression> | null,
+): Id<Type> {
+    const inferred = inferredArgument(link, type);
+    if (inferred.same(type)) {
+        return type;
+    }
     const body = link.layout.selected.body(link.layout.bodies.instance(target), new Host());
     const subject = routineSubject(link.program, link.layout.selected, target);
+    const receiver = body.signature.receiver !== null;
+    if (receiver && position < subject.offset) {
+        return inferred;
+    }
     for (let i: uint32 = 0; i < rowCount(body.signature.parameters); i += 1) {
         const declared = body.binding(rowAt(body.signature.parameters, i)).declared;
-        if (declared !== null && subject.names(link.program, declared, position)) {
-            return true;
+        if (declared === null || !subject.names(link.program, declared, position)) {
+            continue;
         }
+        const index: uint32 = receiver ? i + 1 : i;
+        const direct = subject.position(link.program, declared);
+        if (direct !== null && direct === position && values !== null && index < values.count()) {
+            const value = values.at(index);
+            const row = link.tree.expressions.at(value);
+            if (is<Invoke>(row) && link.calls(value, runtimeLendany)) {
+                const source = link.tree.expressions.item(row.inputs, 0);
+                const place = placeType(link.tree, source);
+                if (place !== null) {
+                    return link.plain(place);
+                }
+            }
+        }
+        return inferred;
     }
-    // The receiver names every parameter of its class.
-    return body.signature.receiver !== null && position < subject.offset;
+    return type;
 }
 
 // find[Self.K, Self.V], with the arguments as the caller writes them.
-export function calledRoutine(link: mut<Link>, target: InstanceId, source: InstanceKey | null): ExpressionId {
+export function calledRoutine(
+    link: mut<Link>,
+    target: InstanceId,
+    source: InstanceKey | null,
+    values: IdList<Expression> | null,
+): ExpressionId {
     const binding = link.instance(target);
     if (link.names.families.routine(target)) {
         const key = link.program.instance(target).application;
@@ -138,7 +171,7 @@ export function calledRoutine(link: mut<Link>, target: InstanceId, source: Insta
                 const open = declared === null ? null : link.program.types.argument(declared, i);
                 const actual = link.program.types.argument(owner, i);
                 const type = declaredType(link, open, actual);
-                argumentsList.append(shownBy(link, target, i) ? inferredArgument(link, type) : type);
+                argumentsList.append(callType(link, target, i, type, values));
             }
         }
         const offset: uint32 = owner === null ? 0 : link.program.types.argumentCount(owner);
@@ -149,7 +182,7 @@ export function calledRoutine(link: mut<Link>, target: InstanceId, source: Insta
             const open = source === null ? null : link.program.types.argument(source.actuals, i);
             const actual = link.program.at(key.actuals, i);
             const type = declaredType(link, open, actual);
-            argumentsList.append(shownBy(link, target, offset + i) ? inferredArgument(link, type) : type);
+            argumentsList.append(callType(link, target, offset + i, type, values));
         }
         const run = link.tree.types.run(argumentsList);
         return link.tree.addExpression(new Specialize(binding, run));

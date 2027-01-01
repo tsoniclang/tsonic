@@ -18,32 +18,65 @@ def freeblock[T: AnyType](at: Pointer[T, MutUntrackedOrigin]):
     """Free a uniquely owned allocation once after its payload has been taken or ended and its last loan is over."""
     ...
 
-def stepbox[T: Movable](ref box: Box[T], mut releases: Releases, step: UInt32):
-    """Schedule the free below the payload step. The box has given up both obligations even if the payload end fails."""
+comptime ReleaseAction[E: AnyType] = def(mut Releases[E], E) raises Failure thin -> None
+
+
+@fieldwise_init
+struct ReleasePayload[T: AnyType](ImplicitlyCopyable, Movable):
+    """The exact type of the next place. No value is read or stored."""
+    pass
+
+
+def payloadtype[T: AnyType](ref value: T) -> ReleasePayload[T]:
+    """Bind the exact stored type and its loan origins without reading the place."""
     ...
 
-def stepblock(object: Pointer[NoneType, _], mut releases: Releases, step: UInt32):
-    """Transfer one obligation for the allocation to the stack. Zero frees an empty block, any other step processes a live payload."""
+def elementtype[T: Movable](ref values: List[T]) -> ReleasePayload[T]:
+    """Bind the element type with all its origins. Do not inspect any element or open an absent value."""
     ...
 
-def stepobject(object: Pointer[NoneType, _], mut releases: Releases, step: UInt32):
-    """Push the free first and the payload second. Run both, including after a failure."""
+def elementtype[T: Movable, count: Int](ref values: Array[T, count]) -> ReleasePayload[T]:
+    """Bind the element type with all its origins. Do not inspect any element or open an absent value."""
     ...
 
-def stepmaybe[T: Movable](ref place: Optional[T], mut releases: Releases, step: UInt32):
-    """Enqueue only a present payload, once, while the optional remains in place."""
+def elementtype[T: Movable](ref value: Optional[T]) -> ReleasePayload[T]:
+    """Bind the element type with all its origins. Do not inspect any element or open an absent value."""
     ...
 
-def stepmaybebox[T: Movable](ref place: Optional[Box[T]], mut releases: Releases, step: UInt32):
-    """Only a present box transfers its payload and free obligations to stepbox."""
+def elementtype[T: Movable](ref value: Box[T]) -> ReleasePayload[T]:
+    """Bind the element type with all its origins. Do not inspect any element or open an absent value."""
     ...
 
-def steplist[T: Movable](ref list: List[T], mut releases: Releases, step: UInt32):
-    """Part zero starts at the length. On resumption part minus one is the live prefix length. Save the continuation below the last live element, then free the list only at prefix length zero."""
+def boxedtype[T: Movable](ref value: Optional[Box[T]]) -> ReleasePayload[T]:
+    """Select the payload inside the optional box without inspecting it."""
     ...
 
-def steparray[T: Movable, count: Int](ref array: Array[T, count], mut releases: Releases, step: UInt32):
-    """Queue each element in increasing index order, so consumption runs from last to first. The array remains stable throughout."""
+def stepbox[E: AnyType, T: Movable](ref box: Box[T], mut releases: Releases[E], step: ReleaseAction[E]):
+    """Save the free below the typed payload continuation so failure cannot skip it."""
+    ...
+
+def stepblock[E: AnyType](object: Pointer[NoneType, _], mut releases: Releases[E]):
+    """Queue only the free of a block whose remaining payload is handled separately."""
+    ...
+
+def stepobject[E: AnyType](object: Pointer[NoneType, _], mut releases: Releases[E], step: ReleaseAction[E]):
+    """Save the free and then the typed payload step. Run both on failure."""
+    ...
+
+def stepmaybe[E: AnyType, T: Movable](ref place: Optional[T], mut releases: Releases[E], step: ReleaseAction[E]):
+    """Queue a present value exactly once and retain the optional until the child finishes."""
+    ...
+
+def stepmaybebox[E: AnyType, T: Movable](ref place: Optional[Box[T]], mut releases: Releases[E], step: ReleaseAction[E]):
+    """Transfer both obligations of a present box to stepbox."""
+    ...
+
+def steplist[E: AnyType, T: Movable](ref list: List[T], mut releases: Releases[E], step: ReleaseAction[E]):
+    """Save the live prefix cursor below the last live child. Release storage only at zero."""
+    ...
+
+def steparray[E: AnyType, T: Movable, count: Int](ref array: Array[T, count], mut releases: Releases[E], step: ReleaseAction[E]):
+    """Queue in increasing index order for consumption from last to first."""
     ...
 
 # The last pushed entry runs next. A continuation keeps every pending address live.
@@ -84,44 +117,35 @@ def lendmaybebox[T: Movable, //, O: ImmOrigin](ref[O] place: Optional[Box[T]]) -
     """Preserve absence or return a read loan of the payload with the enclosing optional's lifetime."""
     ...
 
-# The address and step identify the remaining typed operation. Part selects the next live portion.
-struct ReleaseEntry(ImplicitlyCopyable, Movable):
+# The address and its specialized thin function identify the next live part.
+struct ReleaseEntry[E: AnyType](ImplicitlyCopyable, Movable):
     var at: Address
-    var step: UInt32
+    var step: ReleaseAction[Self.E]
     var part: UInt32
 
-    def __init__(out self, at: Address, step: UInt32, part: UInt32):
-        """Save a stable address and cursor together. Step zero denotes a pending free."""
+    def __init__(out self, at: Address, step: ReleaseAction[Self.E], part: UInt32):
+        """Keep the function with the stable address. The cursor names the remaining work."""
         ...
 
-# One current step, its LIFO continuations and the last observed failure.
-struct Releases(Movable):
-    var entries: List[ReleaseEntry]
+struct Releases[E: AnyType](Movable):
+    var entries: List[ReleaseEntry[Self.E]]
     var at: Address
-    var step: UInt32
+    var scheduled: Bool
     var part: UInt32
     var pending: Optional[Failure]
 
-    def __init__(out self, at: Address, step: UInt32):
-        """Start at part zero with empty continuations and no pending error."""
+    def __init__(out self, at: Address, step: ReleaseAction[Self.E]):
+        """Store the initial callback at part zero on the list. No failure is pending."""
         ...
 
-    def into(mut self, at: Address, step: UInt32):
-        """Queue a newly owned step at its first part."""
+    def into(mut self, at: Address, step: ReleaseAction[Self.E]):
+        """Reuse the active slot on the first descent. Append every subsequent payload."""
         ...
 
     def again(mut self, part: UInt32):
-        """Save the current address and step with the next part before scheduling a child."""
+        """Retain the top entry for the next part before enqueueing children."""
         ...
 
-    def advance(mut self) -> Bool:
-        """Consume queued frees, then install the next typed entry if any. Return false only on exhaustion."""
-        ...
-
-    def fail(mut self, var failure: Failure):
-        """Retain the latest error and continue releasing remaining entries."""
-        ...
-
-    def finish(mut self) raises Failure:
-        """Once the queue is exhausted, propagate the saved failure once if present."""
+    def run(mut self, executor: Self.E) raises Failure:
+        """Run the active step, then resume in reverse order until empty. Keep the last failure."""
         ...

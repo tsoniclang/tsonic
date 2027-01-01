@@ -1,4 +1,4 @@
-import { argumentOrigins } from "../frame/origins.js";
+import { argumentOrigins, hasChangeSlots } from "../frame/origins.js";
 import { intrinsicRebind, intrinsicReceiver } from "../../tree/intrinsic.js";
 import { calledRoutine } from "../types/chooser.js";
 import { calledSource } from "../operations/invoke.js";
@@ -441,7 +441,9 @@ export function prepareCall(
             return member(frame.link.tree, values.at(0), method);
         }
         const chosen = chooserOf(frame, target, source);
-        return chosen !== null ? choosing(frame.link, target, chosen) : calledRoutine(frame.link, target, source);
+        return chosen !== null
+            ? choosing(frame.link, target, chosen)
+            : calledRoutine(frame.link, target, source, values);
     }
     if (is<Id<ClosureKey>>(target)) {
         const binding = frame.link.closure(target);
@@ -506,11 +508,7 @@ export function callInput(
     if (cellInput(frame.link, type, input.mode)) {
         return holding(frame.link, value, heldRead);
     }
-    if (
-        input.mode.read() &&
-        reading.program.classLayout(type) !== null &&
-        frame.link.names.families.changes.count(type) !== 0
-    ) {
+    if (input.mode.read() && reading.program.classLayout(type) !== null && hasChangeSlots(frame.link, type)) {
         return sharedRecord(reading, frame, input, type, value);
     }
     return value;

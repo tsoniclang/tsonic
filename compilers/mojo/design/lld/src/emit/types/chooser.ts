@@ -1,3 +1,5 @@
+import type { IdList } from "@base/identity/list";
+import type { Expression } from "../../tree/expression.js";
 import type { ExpressionId } from "../frame/expression.js";
 /** [lld] One function that chooses between the closed bodies of a routine by the type, at compile time. */
 import { design } from "../../../design.js";
@@ -11,7 +13,12 @@ export function writeChooser(link: mut<Link>, layout: Layout, first: InstanceId)
     design();
 }
 
-/** [lld] find[Self.K, Self.V], with the arguments as the caller writes them. */
-export function calledRoutine(link: mut<Link>, target: InstanceId, source: InstanceKey | null): ExpressionId {
+/** [lld] Use the declared arguments of the caller. A direct ReadOf of an origin-bearing argument gets its type from the operand before lending. */
+export function calledRoutine(
+    link: mut<Link>,
+    target: InstanceId,
+    source: InstanceKey | null,
+    values: IdList<Expression> | null,
+): ExpressionId {
     design();
 }

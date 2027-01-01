@@ -169,9 +169,9 @@ const approved = [
     ],
     [
         "platform/mojo/src/native/loop.mojo",
-        275,
-        "a29a0ab815c12b0d49a80fa7a32b314884708886fcd373dfbcb1ce6af0e9d5f3",
-        "Ada and Kira, 31 December 2026, 2fd90da287. Retain one executor state and lend it through reservation.",
+        291,
+        "ee080713a03750991d6a9239c3edad6aaeea200dd0d2d1c5744bedb63f4825de",
+        "Ada and Kira, 2fd90da287, executor reservations. Ada and Claude, 2 January 2027, B-3516, dad27904f2. Publish the process registry once across Mojo global teardown.",
     ],
     [
         "platform/mojo/src/native/pointers.mojo",
@@ -187,9 +187,9 @@ const approved = [
     ],
     [
         "platform/mojo/src/native/threads.mojo",
-        319,
-        "4c3fdcdc8bb9393c5c6fb85b1a44991a0c6350418b589c2779441e5f4c4fd9f8",
-        "Claude and Ada, 31 December 2026, B-2902. Release a lock only at the end of its grant.",
+        312,
+        "2dffeef43d17be2624e4df139c869f9f7abf1bd38ef9f641db6a30789f2687b6",
+        "Claude and Ada, 2 January 2027, B-3517, 70e50b19b0. Access atomic fields directly through _lendstate and release a lock only at the end of its grant (B-2902).",
     ],
     [
         "platform/mojo/src/native/word_ops.mojo",

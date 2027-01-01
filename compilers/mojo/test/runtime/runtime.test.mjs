@@ -149,6 +149,9 @@ for (const file of readdirSync("test/runtime")
                 file === "claim.mojo" ? { timeout: 20_000, killSignal: "SIGKILL" } : {},
                 check,
             );
+            if (file === "steps.mojo") {
+                assert.equal(out, "empty\n13\n12\n11\nlast\n");
+            }
             context.diagnostic(out.trim());
             assert.equal(code, 0, out + errors.slice(0, 4000));
         });

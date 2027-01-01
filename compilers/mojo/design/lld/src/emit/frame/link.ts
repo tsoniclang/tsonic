@@ -95,6 +95,12 @@ export class Link {
         design();
     }
 
+    /** [lld] Use the same name for a class parameter in its declaration and when
+     * selecting that parameter from a value to project a nested origin. */
+    parameterName(index: uint32, name: string | null): string {
+        design();
+    }
+
     /** [lld] Give the following items the source offset of the declaration, or the final position for support without a declaration. */
     parameters(this: mut<Link>, owner: TypeId | null, routine: InstanceId | null): void {
         design();
@@ -104,13 +110,14 @@ export class Link {
         design();
     }
 
-    /** [lld] Name an origin inside an applied class argument for this constructor only.
+    /** [lld] Name an origin in a class argument or the payload of a typed release continuation.
      * Its input and explicit receiver use the same name. Leave the owner's loan slots alone. */
     argumentOrigin(this: mut<Link>, change: boolean): Id<Type> {
         design();
     }
-    /** [lld] Require a separate MutOrigin parameter of the routine without joining the origin to any result. */
-    writableOrigin(this: mut<Link>, position: uint32): Id<Type> {
+    /** [lld] Allocate a fresh MutOrigin across the entire input list, including slots
+     * inside record arguments. Reuse the returned type at every occurrence of the slot. */
+    writableOrigin(this: mut<Link>): Id<Type> {
         design();
     }
 

@@ -34,7 +34,7 @@ import type { ExpressionId } from "../frame/expression.js";
 import type { Link } from "../frame/link.js";
 import { movedOut, still } from "../slots/moved.js";
 import { frameArgument } from "../frame/arguments.js";
-import { changesLoans, ownReads, readsLoans, valueType } from "../types/typing.js";
+import { ownReads } from "../types/typing.js";
 import { genericClass, openField } from "../../layout/generic.js";
 import { releaseName } from "../../layout/view.js";
 import { fieldRun, ownStruct } from "../../layout/class.js";
@@ -52,7 +52,6 @@ import {
     runtimeEndmaybe,
     runtimeRaised,
     runtimeRaisedas,
-    runtimeValueas,
 } from "../../runtime/catalog.js";
 import type { RuntimeName } from "../../runtime/catalog.js";
 import { Binding } from "../../tree/binding.js";
@@ -158,17 +157,6 @@ function container(link: Link, type: TypeId): RuntimeName {
 
 // The call that ends a value with a planned release. `value` is moved into it.
 export function released(link: mut<Link>, type: TypeId, value: ExpressionId, loop: ExpressionId | null): ExpressionId {
-    return releaseCall(link, type, value, loop, false);
-}
-
-// A field retains the origins of its struct through each take from an interior cell.
-function releaseCall(
-    link: mut<Link>,
-    type: TypeId,
-    value: ExpressionId,
-    loop: ExpressionId | null,
-    field: boolean,
-): ExpressionId {
     if (link.layout.releasing.whole(type)) {
         return runtimeCall(link, runtimeEndvalue, value);
     }
@@ -177,12 +165,7 @@ function releaseCall(
     if (step !== null) {
         const name = link.common(stepRelease(step));
         const callee = reference(link.tree, name);
-        let input = value;
-        if (field && (readsLoans(link, type) || changesLoans(link, type))) {
-            const form = valueType(link, type);
-            input = applied(link, runtimeValueas, form, value);
-        }
-        return loop !== null && looped ? invoke2(link.tree, callee, input, loop) : invoke1(link.tree, callee, input);
+        return loop !== null && looped ? invoke2(link.tree, callee, value, loop) : invoke1(link.tree, callee, value);
     }
     const carrier = link.program.types.carrier(type);
     if (carrier !== null) {
@@ -193,7 +176,7 @@ function releaseCall(
         if (!link.layout.releasing.has(carrier.element)) {
             return runtimeCall(link, runtimeEndvalue, item);
         }
-        return releaseCall(link, carrier.element, item, loop, field);
+        return released(link, carrier.element, item, loop);
     }
     const kind = link.program.types.kind(type);
     if (ownStruct(link.program, type) || dispatched(kind)) {
@@ -441,10 +424,10 @@ function kept(link: mut<Link>, step: Id<Statement>, pending: Id<Binding>, native
     return link.tree.addStatement(new Protect(body, handler, null));
 }
 
-// Use the struct's origin for the field and the release routine's origin at its call.
+// Move the field into the entry with the struct's actual origins.
 export function fieldEnding(link: mut<Link>, type: TypeId, place: ExpressionId, loop: ExpressionId | null): Statement {
     const moved = movedOut(link, type, place);
-    const call = releaseCall(link, type, moved, loop, true);
+    const call = released(link, type, moved, loop);
     return new Evaluate(call, true);
 }
 

@@ -89,10 +89,6 @@ def forget[T: Movable](var value: T):
     """Discard only a shell whose contents were already transferred or ended. No obligation may remain."""
     ...
 
-def valueas[S: Movable, //, T: Movable](var value: S) -> T:
-    """Transfer once between representations of identical layout and ownership. Changing loan spelling cannot extend a loan or grant access."""
-    ...
-
 struct Space[T: Movable](Movable):
     """The frame tracks vacancy on each path. No move of this storage is permitted while it has an occupant."""
     var value: MaybeUninit[Self.T]

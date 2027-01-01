@@ -127,7 +127,7 @@ import { followed, movedOut } from "../slots/moved.js";
 import { checkAt, givenMode } from "../statements/exits.js";
 import { activeCase, awaitTask, branch, resumed } from "../suspension/resume.js";
 import { captureCount, captureSlot } from "../types/environment.js";
-import { emptyList, constructed, constructedType } from "../values/array.js";
+import { emptyList, listStorage, constructed, constructedType } from "../values/array.js";
 import { relation, operands } from "../values/number.js";
 import { insideArray } from "../values/packed.js";
 import { readParts, showPart, join } from "../values/text.js";
@@ -999,7 +999,7 @@ function listStart(reading: Reading, frame: mut<Frame>, node: Construct<Use>, id
         items.append(listOperand(reading, frame, part.value, value));
     }
     const fresh =
-        rowCount(node.parts) === 0 ? emptyList(frame, id, node.receiver) : constructed(frame, id, node.receiver);
+        rowCount(node.parts) === 0 ? emptyList(frame, id, node.receiver) : listStorage(frame, id, node.receiver, items);
     settle(reading, frame, node.receiver, fresh);
     installLeading(reading, frame, node, items);
     if (install !== null) {

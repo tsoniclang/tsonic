@@ -2,6 +2,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { projectsOf } from "../support/emission.mjs";
+import { memoryCheck } from "../support/build.mjs";
 import { runOutput } from "../support/output.mjs";
 
 const fileOf = source => {
@@ -221,10 +222,9 @@ test("a read interface shares positions across one and two mutable subjects", ()
     assert.equal(runOutput(files, "read-interface-origins"), "");
 });
 
-test("recursive storage reuses the finite origins of the component", () => {
-    const source =
-        counters +
-        `
+const recursiveChain =
+    counters +
+    `
         class Chain {
             left: mut<Count, left>;
             right: mut<Count, right>;
@@ -234,6 +234,12 @@ test("recursive storage reuses the finite origins of the component", () => {
             }
             apply(this: mut<Chain>): void { advance(this.left, this.right); }
         }
+`;
+
+test("recursive storage reuses the finite origins of the component", () => {
+    const source =
+        recursiveChain +
+        `
         export function main(): void {
             let a = new Count(1); let b = new Count(2);
             { let node = new Chain(a,b,[]); node.apply(); }
@@ -244,7 +250,106 @@ test("recursive storage reuses the finite origins of the component", () => {
     assert.deepEqual(changeParameters(code, "Chain"), ["left_origin", "right_origin"]);
     assert.match(code, /out self: Chain\[origin_of\([^)]+, [^)]+\), origin_of\([^)]+, [^)]+\)\]/);
     assert.doesNotMatch(code, /unsafe_mut_cast/);
-    assert.equal(runOutput(files, "recursive-mutable-origins"), "");
+    assert.equal(runOutput(files, "recursive-mutable-origins", undefined, [], memoryCheck()), "");
+});
+
+test("a recursive class argument projects its header once through a writable and shared input", () => {
+    const source =
+        recursiveChain +
+        `
+        class Handle<T> {
+            current: mut<T, current>;
+            constructor(current: mut<T>) { this.current = current; }
+        }
+        function bump(h: mut<Handle<Chain>>): void {
+            h.current.left.n += 1;
+            h.current.right.n += 2;
+        }
+        function readPair(h: Handle<Chain>): int32 { return h.current.left.n + h.current.right.n; }
+        export function main(): void {
+            let a = new Count(1);
+            let b = new Count(2);
+            let node = new Chain(a, b, []);
+            let handle = new Handle<Chain>(node);
+            bump(handle);
+            if (readPair(handle) !== 6) throw new Error("recursive");
+        }`;
+    const { files, code } = fileOf(source);
+    assert.deepEqual(changeParameters(code, "Chain"), ["left_origin", "right_origin"]);
+    const write = code.match(
+        /def bump\[(\w+): MutOrigin, (\w+): MutOrigin, (\w+): MutOrigin\]\(mut h: Handle\[Chain\[\1, \2\], Pointer\[Chain\[\1, \2\], \3\], \3\]/,
+    );
+    assert.ok(write);
+    assert.equal(new Set(write.slice(1)).size, 3);
+    assert.match(code, /def read_pair\(h: Handle\[Chain\[_, _\], Pointer\[Chain\[_, _\], _\], _\]/);
+    assert.match(code, /origin_of\(handle\.T\.left_origin\)/);
+    assert.match(code, /origin_of\(handle\.T\.right_origin\)/);
+    assert.doesNotMatch(code, /MutUnsafeAnyOrigin|\brun(?:steps|looped)\b|\.step ==/);
+    assert.equal(runOutput(files, "recursive-argument"), "");
+});
+
+test("a generic routine returning a scalar has no constructor parameters to look up", () => {
+    const source =
+        counters +
+        `
+        function answer<T>(value: T): int32 { return 42; }
+        export function main(): void {
+            let a = new Count(1); let b = new Count(2);
+            let pair = new Pair(a,b);
+            if (answer<Pair>(pair) !== 42) throw new Error("argument");
+        }`;
+    const { files, code } = fileOf(source);
+    assert.match(code, /answer\[type_of\(pair\)\]\(lendany\(pair\)\)/);
+    assert.equal(runOutput(files, "ordinary-record-input"), "");
+});
+
+test("typed steps share a traversal across distinct owners, nested lists and empty lists", () => {
+    const source = `
+        import { drop } from "lang:classes";
+        import { record, notes } from "./boundary";
+        class Count {
+            n: int32;
+            constructor(n: int32) { this.n = n; }
+        }
+        class Chain {
+            left: mut<Count, left>;
+            right: mut<Count, right>;
+            next: origins<Chain[], next>;
+            constructor(left: mut<Count>, right: mut<Count>, next: owned<Chain[]>) {
+                this.left = left; this.right = right; this.next = move(next);
+            }
+            @drop end(this: mut<Chain>): void {
+                record(this.left.n * 10 + this.right.n);
+                this.left.n += 1;
+            }
+        }
+        class Parent {
+            first: origins<Chain, first>;
+            second: origins<Chain, second>;
+            constructor(first: owned<Chain>, second: owned<Chain>) {
+                this.first = move(first); this.second = move(second);
+            }
+        }
+        function visit(): void {
+            let a = new Count(1); let b = new Count(2);
+            let c = new Count(3); let d = new Count(4);
+            let x = new Count(5); let y = new Count(6);
+            const parent = new Parent(new Chain(a,b,[]),new Chain(c,d,[new Chain(x,y,[])]));
+            if (parent.first.left.n !== 1) throw new Error("parent");
+        }
+        export function main(): void {
+            visit();
+            const log = notes();
+            if (log.len() !== 3 || log[0] !== 34 || log[1] !== 56 || log[2] !== 12)
+                throw new Error("origins or order");
+        }`;
+    const { files } = projectsOf({ source, boundary: true }).projects[0];
+    const code = files.map(file => file.text).join("\n");
+    assert.doesNotMatch(code, /MutUnsafeAnyOrigin|\brun(?:steps|looped)\b|\.step ==|\.into\([^\n]+, \d+\)/);
+    assert.match(code, /placeat\[Chain\[\w+, \w+\]\]/);
+    assert.match(code, /elementtype\(/);
+    assert.match(code, /bind_step_\d+/);
+    assert.equal(runOutput(files, "typed-steps", undefined, [], memoryCheck()), "");
 });
 
 test("a borrowed callback in a constructor has a live owner on both exits", () => {
@@ -686,11 +791,16 @@ test("a constructor which changes a retained argument refuses a shared loan", ()
     );
 });
 
-test("a constructor keeps the loan of a class argument out of its own two change positions", () => {
+test("a borrowed class parameter uses its field origin with and without loans inside the argument", () => {
     const source =
         counters +
         `
         interface Question { closed(): boolean; }
+        class Unasked implements Question {
+            n: int32;
+            constructor() { this.n = 10; }
+            closed(): boolean { return false; }
+        }
         class Query implements Question {
             hit: mut<Count, hit>;
             constructor(hit: mut<Count>) { this.hit = hit; }
@@ -706,12 +816,29 @@ test("a constructor keeps the loan of a class argument out of its own two change
                 this.reports = reports;
             }
         }
+        function touch(w: mut<Walk<Query>>): void {
+            w.question.hit.n += 1;
+            w.reports.n += 3;
+        }
+        function sum(w: Walk<Query>): int32 { return w.question.hit.n + w.reports.n; }
+        function change(w: mut<Walk<Unasked>>): void {
+            w.question.n += 1;
+            w.reports.n += 2;
+        }
+        function check(w: Walk<Unasked>): int32 { return w.question.n + w.reports.n; }
         export function main(): void {
             let hit = new Count(0);
             let question = new Query(hit);
             let reports = new Count(7);
-            const walk = new Walk<Query>(question, reports);
+            let walk = new Walk<Query>(question, reports);
             if (!walk.closed || walk.question.hit.n !== 0 || walk.reports.n !== 7) throw new Error("walk");
+            touch(walk);
+            if (sum(walk) !== 11) throw new Error("nested");
+            let plain = new Unasked();
+            let other = new Count(8);
+            let second = new Walk<Unasked>(plain, other);
+            change(second);
+            if (second.closed || check(second) !== 21) throw new Error("second");
         }`;
     const { files, code } = fileOf(source);
     assert.match(
@@ -722,5 +849,20 @@ test("a constructor keeps the loan of a class argument out of its own two change
         code,
         /def __init__\[(\w+): Origin\]\(out self: Walk\[Query\[\1\], Pointer\[Query\[\1\], Self.question_origin\], Self.question_origin, Self.reports_origin\], ref\[Self.question_origin\] question: Query\[\1\]/,
     );
+    assert.match(
+        code,
+        /def __init__\(out self: Walk\[Unasked, Pointer\[Unasked, Self\.question_origin\], Self\.question_origin, Self\.reports_origin\]/,
+    );
+    assert.match(
+        code,
+        /def change\[(\w+): MutOrigin, \w+: MutOrigin\]\(mut w: Walk\[Unasked, Pointer\[Unasked, \1\], \1, /,
+    );
+    assert.match(code, /def check\(w: Walk\[Unasked, Pointer\[Unasked, _\], _, _\]/);
+    assert.match(
+        code,
+        /def touch\[(\w+): MutOrigin, (\w+): MutOrigin, (\w+): MutOrigin\]\(mut w: Walk\[Query\[\1\], Pointer\[Query\[\1\], \2\], \2, \3\]/,
+    );
+    assert.match(code, /Query\[ImmOrigin\(origin_of\(walk\.Q\.hit_origin\)\)\]/);
+    assert.doesNotMatch(code, /MutUnsafeAnyOrigin/);
     assert.equal(runOutput(files, "walk-question"), "");
 });

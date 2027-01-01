@@ -1,12 +1,14 @@
 # Shared 26. Slot keys are supplied by the checked caller. They are local
 # to the process, actual thread or particular executor selected at reserve.
-from std.ffi import _Global
+from std.atomic import Atomic, Ordering
+from std.collections.string.string_span import _get_kgen_string
 from std.memory import ArcPointer
 from std.memory.alloc import unsafe_alloc
 from std.os import abort
+from std.sys import align_of
 from tsonic_runtime.block import Block
 from tsonic_runtime.fault import Failure
-from tsonic_runtime.inbox import Lock, Raw
+from tsonic_runtime.inbox import Raw
 from tsonic_runtime.pool import publishthread, threadstate, retirethread
 from .allocation import Allocation
 from .threads import _LockState
@@ -101,22 +103,39 @@ struct _Shared[H: Movable, T: Movable](Movable, Defaultable):
 
 
 struct _SharedSlots(Movable):
-    var lock: Lock
+    var lock: _LockState
     var slots: _Registry
 
     def __init__(out self):
-        self.lock = Lock()
+        self.lock = _LockState()
         self.slots = _Registry()
 
 
+@no_inline
 def _process() -> Pointer[_SharedSlots, MutUntrackedOrigin]:
-    # Permanent process roots outlive the driver and every detached reader.
-    var table = unsafe_alloc[_SharedSlots](1)
-    table.unsafe_write(_SharedSlots())
-    return table.unsafe_origin_cast[MutUntrackedOrigin]()
-
-
-comptime _Process = _Global["tsonic.platform.process.slots", _process]
+    # Mojo destroys _Global before process exit. A detached worker may even
+    # make its first lookup then. Keep one permanent, explicitly zeroed word.
+    comptime Root = Pointer[UInt64, MutUntrackedOrigin]
+    var cell = __mlir_op.`pop.global_alloc`[
+        name=_get_kgen_string["tsonic.platform.process.table"](),
+        count=Int(1).__mlir_index__(),
+        _type=Root._mlir_kgen_pointer_type,
+        alignment=align_of[UInt64]().__mlir_index__(),
+        initializer=__mlir_attr.`0 : i64`,
+    ]()
+    var root = Root(kgen_pointer=cell)
+    var address = Atomic[UInt64].load[ordering=Ordering.acquire](root)
+    if address == 0:
+        var table = unsafe_alloc[_SharedSlots](1)
+        table.unsafe_write(_SharedSlots())
+        if Atomic[UInt64].compare_exchange[
+            success_ordering=Ordering.acquire_release, failure_ordering=Ordering.acquire
+        ](root, address, UInt64(Int(table))):
+            return table.unsafe_origin_cast[MutUntrackedOrigin]()
+        # Only the winner is reachable. The failed exchange supplied its address.
+        table.unsafe_deinit_pointee()
+        table.unsafe_free()
+    return Pointer[_SharedSlots, MutUntrackedOrigin](unsafe_from_address=Int(address))
 
 
 struct ProcessReservation[H: Movable, T: Movable](Movable):
@@ -151,12 +170,9 @@ struct ProcessReservation[H: Movable, T: Movable](Movable):
 def reserve_process[S: AnyType, //, H: Movable, T: Movable](
     scope: S, key: UInt32
 ) raises Failure -> ProcessReservation[H, T]:
-    var table: Pointer[_SharedSlots, MutUntrackedOrigin]
-    try:
-        table = _Process.get_or_create_ptr()[]
-    except error:
-        raise Failure(String(error), "")
-    table[].lock.enter()
+    var table = _process()
+    if not table[].lock.enter():
+        raise Failure("Recursive process registry access", "")
     var slot = table[].slots.reserve[_Shared[H, T]](key)
     table[].lock.leave()
     return ProcessReservation[H, T](slot)
