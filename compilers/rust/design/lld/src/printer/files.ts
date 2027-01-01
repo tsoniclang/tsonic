@@ -12,7 +12,7 @@ export class RustVariant {
     readonly name: string;
     readonly payload: string;
 
-    constructor(owner: string, name: string, payload: string) {
+    constructor(owner: owned<string>, name: owned<string>, payload: owned<string>) {
         design();
     }
 }
@@ -26,7 +26,7 @@ export class Authored {
     readonly declaration: boolean;
     readonly write: boolean;
     readonly item: boolean;
-    constructor(line: uint32, word: string, declaration: boolean, write: boolean, item: boolean) {
+    constructor(line: uint32, word: owned<string>, declaration: boolean, write: boolean, item: boolean) {
         design();
     }
 }
@@ -39,8 +39,8 @@ export class RustFile {
     readonly statics: List<string>;
 
     constructor(
-        path: string,
-        text: string,
+        path: owned<string>,
+        text: owned<string>,
         variants: owned<List<RustVariant>>,
         statics: owned<List<string>>,
         authored: owned<List<Authored>>,

@@ -175,7 +175,7 @@ JavaScript host of the reader. When staging the native package, bind each
 tool declaration by an ordinary named import from `./tool.rs` and a
 `binds` attribute. Keep the same signature, parameter contracts and
 effects in both packages. Expose each list of text at the public Rust
-boundary as `Vec<Text>`. Private implementation aliases stay inside the
+boundary as `Vec<String>`. Private implementation aliases stay inside the
 host. Exercise both command forms with a damaged copy of a registry
 archive and an intact lock. Compare self-hosted outputs with installed
 libraries and a locked project. The native process must find all required

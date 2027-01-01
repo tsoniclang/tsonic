@@ -46,7 +46,7 @@ impl Answer for f64 {
 impl Answer for f32 { fn json(&self) -> String { (*self as f64).json() } }
 impl Answer for tsonic_runtime::F16 { fn json(&self) -> String { self.to_f64().json() } }
 impl Answer for tsonic_runtime::BF16 { fn json(&self) -> String { self.to_f64().json() } }
-impl Answer for tsonic_runtime::Text {
+impl Answer for String {
     fn json(&self) -> String {
         let mut result = String::from("\"");
         for unit in self.as_str().encode_utf16() { result.push_str(&format!("\\u{:04x}", unit)); }

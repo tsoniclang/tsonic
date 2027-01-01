@@ -15,7 +15,7 @@ import type { NodeId } from "../../syntax/nodes/node.js";
 import type { NumericOperator } from "../../syntax/tokens/operators.js";
 import { design } from "../../design.js";
 import { Id } from "../../base/identity/id.js";
-import { type ImplicitlyCopyable, type uint32 } from "../../platform/core.js";
+import { type owned, type ImplicitlyCopyable, type uint32 } from "../../platform/core.js";
 import {
     Primitive,
     NumericDomain,
@@ -114,7 +114,7 @@ export class CoreDeclaration implements ImplicitlyCopyable {
     readonly meaning: Meaning;
     readonly home: string;
 
-    constructor(id: CoreId, name: string, meaning: Meaning, home: string) {
+    constructor(id: CoreId, name: owned<string>, meaning: Meaning, home: owned<string>) {
         design();
     }
 

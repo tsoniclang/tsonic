@@ -56,7 +56,7 @@ export function view(frame: mut<Frame>, page: Source, row: Cast<Use>, value: Exp
     design();
 }
 
-/** [lld] Select the observed left value for coalescence. Preserve a whole optional address on both branches when the consumer reads that representation. Otherwise take a saved owner, copy the payload or make the required view. */
+/** [lld] Select the observed left value for coalescence. Preserve a whole optional address on both branches when the consumer reads that representation. Otherwise take a saved owner, use the ordinary union conversion to own a borrowed payload, or make the required view. */
 export function coalesceTest(
     frame: mut<Frame>,
     page: Source,

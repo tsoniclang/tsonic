@@ -19,6 +19,7 @@ import { type mut } from "@platform/core";
 import type { TypeId } from "@types/rows/type-rows";
 import type { Tree } from "../../tree/tree.js";
 
+/** [lld] Keep a borrowed text constant as a static slice. An actual String field makes its enclosing static require lazy initialization. */
 export function constant(tree: mut<Tree>, forms: Forms, id: ConstantId): Id<Expression> | null {
     design();
 }
@@ -27,7 +28,7 @@ export function zeros(tree: mut<Tree>, forms: Forms, type: TypeId, row: FilledCo
     design();
 }
 
-/** [lld] Publish the lazy flag when storing each named constant. Do not scan finished items. */
+/** [lld] Store top-level literal text as a static str. Propagate lazy initialization from String fields. Publish the lazy flag when storing each named constant. Do not scan finished items. */
 export function globals(
     tree: mut<Tree>,
     program: Program,

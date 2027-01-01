@@ -2,6 +2,7 @@
 using System;
 using System.Buffers;
 using System.Text;
+using System.Text.Unicode;
 
 namespace Tsonic.Platform;
 
@@ -45,4 +46,9 @@ public static class Text
     public static string scalarText(uint code) => Rune.IsValid(code)
         ? new Rune(code).ToString()
         : throw new ArgumentException("The value is not a Unicode scalar");
+
+    public static string joined(ReadOnlySpan<string> parts, string separator) => string.Join(separator, parts);
+
+    public static string? decode(ReadOnlySpan<byte> bytes) =>
+        Utf8.IsValid(bytes) ? Encoding.UTF8.GetString(bytes) : null;
 }

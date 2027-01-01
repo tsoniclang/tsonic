@@ -15,7 +15,15 @@ import type { Program } from "@program/rows/program";
 import { Host, type SelectedBody } from "@program/targets/control/bodies";
 import type { Selection } from "@program/targets/control/select";
 import type { Definitions, Representatives } from "@program/targets/definitions";
-import { kindCallable, kindInterface, kindList, kindNominal, kindSlice, kindUnion } from "@types/domains/domains";
+import {
+    kindCallable,
+    kindInterface,
+    kindList,
+    kindNominal,
+    kindSlice,
+    kindString,
+    kindUnion,
+} from "@types/domains/domains";
 import { ClassType, Variable, type TypeId, type TypeRow } from "@types/rows/type-rows";
 import type { Boxes } from "./box.js";
 import { pointer, viewAddress, wholeRead } from "./loan.js";
@@ -254,6 +262,10 @@ function convention(
             continue;
         }
         if (!row.mode.owned() && distinctAccess(program, selection, row.type, row.mode.read())) {
+            return id.position;
+        }
+        if (input && row.mode.read() && program.types.kind(row.type).same(kindString)) {
+            // A supplied str slice need not have a String owner to lend as &T.
             return id.position;
         }
         const uniform = row.mode.read() && (input || row.declaration === null);

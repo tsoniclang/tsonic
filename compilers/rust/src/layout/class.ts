@@ -61,11 +61,11 @@ export class StructNames {
     }
 
     /** Stem of the selected closed type, before Rust keyword escaping and scope collisions. */
-    source(type: TypeId): string {
+    source(type: TypeId): borrow<string, this> {
         return rowAt(this.sources, this.positions.at(type.position) - 1);
     }
 
-    name(type: TypeId): string {
+    name(type: TypeId): borrow<string, this> {
         return rowAt(this.words, this.positions.at(type.position) - 1);
     }
     sibling(type: TypeId, name: string): string {
@@ -140,7 +140,7 @@ export class FieldName implements ImplicitlyCopyable {
     readonly source: string;
     readonly native: string;
     readonly storage: string;
-    constructor(owner: string, source: string, native: string, storage: string) {
+    constructor(owner: owned<string>, source: owned<string>, native: owned<string>, storage: owned<string>) {
         this.storage = storage;
         this.owner = owner;
         this.source = source;

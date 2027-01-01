@@ -171,7 +171,7 @@ test("the reader sees native signatures and shared type ids in the emitting comp
         emitted,
         /\.map_or\(core::ptr::null_mut\(\), \|p\| p\.as_ptr\(\)\.cast\(\)\)[^}]*libc::time\(input0\)/,
     );
-    assert.match(emitted, /Text::from\([^;]*std::env::consts::ARCH\b/);
+    assert.match(emitted, /std::env::consts::ARCH\b[^;]*\.to_owned\(\)/);
     assert.doesNotMatch(emitted, /std::env::consts::ARCH\(/);
     assert.doesNotMatch(emitted, /mod tsonic_driver|tsonic_runtime::start::require\(/);
     const privateNames = [

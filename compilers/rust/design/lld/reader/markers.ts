@@ -18,7 +18,7 @@ export class Marker {
     readonly unsafe: boolean;
     readonly repeatable: boolean;
 
-    constructor(instance: string, path: string, derive: boolean) {
+    constructor(instance: owned<string>, path: owned<string>, derive: boolean) {
         design();
     }
 

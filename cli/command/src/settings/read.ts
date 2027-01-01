@@ -9,7 +9,7 @@ class Cursor {
     private at: Position;
     private units: uint32;
 
-    constructor(text: string) {
+    constructor(text: owned<string>) {
         this.text = text;
         this.at = text.start();
         this.units = 0;

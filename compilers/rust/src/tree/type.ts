@@ -1,5 +1,5 @@
 import type { Run } from "./run.js";
-import type { ImplicitlyCopyable, uint32 } from "@platform/core";
+import type { owned, ImplicitlyCopyable, uint32 } from "@platform/core";
 import type { Binding } from "./binding.js";
 import type { Id } from "@base/identity/id";
 
@@ -81,7 +81,7 @@ export class Type implements ImplicitlyCopyable {
 
     readonly second: Id<Type> | null;
 
-    constructor(name: string, inner: Id<Type> | null, extent: uint32 | null, second: Id<Type> | null) {
+    constructor(name: owned<string>, inner: Id<Type> | null, extent: uint32 | null, second: Id<Type> | null) {
         this.application = null;
         this.actuals = null;
         this.bounds = null;

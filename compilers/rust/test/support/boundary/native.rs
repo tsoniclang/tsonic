@@ -1,6 +1,6 @@
 use std::cell::RefCell;
 use tsonic_runtime::sequence::{Advance, Sequence};
-use tsonic_runtime::{Failure, Text};
+use tsonic_runtime::Failure;
 
 thread_local! {
     static NOTES: RefCell<Vec<i32>> = const { RefCell::new(Vec::new()) };
@@ -16,7 +16,7 @@ pub fn notes() -> Vec<i32> { NOTES.with_borrow_mut(|items| std::mem::replace(ite
 pub fn drain() -> i32 { notes().into_iter().fold(0, i32::wrapping_add) }
 pub fn fail_close() -> Result<(), Failure> {
     record(1);
-    Err(Failure::new(Text::literal("close"), "boundary.ts"))
+    Err(Failure::new("close", "boundary.ts"))
 }
 
 pub fn magnitude(value: i32) -> i32 { value.abs() }
@@ -44,25 +44,25 @@ pub fn value(handle: &B) -> i32 { *handle.0 }
 
 pub fn same<T>(value: T) -> T { value }
 pub fn first<T: ?Sized>(n: i32, _: &T) -> i32 { n }
-pub fn size(path: &Text) -> i32 { path.as_str().chars().count() as i32 }
-pub fn join(paths: &[Text]) -> Text {
-    Text::from(paths.iter().map(Text::as_str).collect::<Vec<_>>().join("/").as_str())
+pub fn size(path: &str) -> i32 { path.chars().count() as i32 }
+pub fn join(paths: &[String]) -> String {
+    paths.join("/")
 }
-pub fn mode(name: &Text) -> i32 {
-    match name.as_str() { "r" => 1, "w" => 2, _ => panic!("unknown mode") }
+pub fn mode(name: &str) -> i32 {
+    match name { "r" => 1, "w" => 2, _ => panic!("unknown mode") }
 }
 pub fn stop() -> Result<core::convert::Infallible, Failure> {
-    Err(Failure::new(Text::literal("stop"), "boundary.ts"))
+    Err(Failure::new("stop", "boundary.ts"))
 }
 
 #[derive(Clone)]
-pub struct Stats(std::sync::Arc<Text>);
-pub fn stats(path: &Text) -> Stats { Stats(std::sync::Arc::new(path.clone())) }
+pub struct Stats(std::sync::Arc<String>);
+pub fn stats(path: &str) -> Stats { Stats(std::sync::Arc::new(path.to_owned())) }
 pub fn stats_size(file: &Stats) -> f64 { f64::from(size(&file.0)) }
-pub fn stats_time(_: &Stats, zone: &Text) -> f64 { f64::from(size(zone)) }
+pub fn stats_time(_: &Stats, zone: &str) -> f64 { f64::from(size(zone)) }
 
 #[derive(Clone)]
-pub struct Point { pub x: i32, pub y: Option<Text> }
+pub struct Point { pub x: i32, pub y: Option<String> }
 pub fn point(x: i32) -> Point { Point { x, y: None } }
 
 #[derive(Clone, Copy)]
@@ -101,46 +101,46 @@ impl PartialEq for Stats {
     fn eq(&self, other: &Self) -> bool { std::sync::Arc::ptr_eq(&self.0, &other.0) }
 }
 
-pub struct It<T>(Text, std::marker::PhantomData<T>);
-pub fn iterator<T>() -> It<T> { It(Text::literal("empty"), std::marker::PhantomData) }
+pub struct It<T>(String, std::marker::PhantomData<T>);
+pub fn iterator<T>() -> It<T> { It(String::from("empty"), std::marker::PhantomData) }
 pub fn next<T>(_: &mut It<T>) -> Result<Option<T>, Failure> { Ok(None) }
-pub fn name<T>(it: &It<T>) -> &Text { &it.0 }
+pub fn name<T>(it: &It<T>) -> &str { &it.0 }
 
 use tsonic_runtime::Unknown;
 thread_local! {
-    static VALUES: RefCell<Vec<(Text, Unknown)>> = const { RefCell::new(Vec::new()) };
+    static VALUES: RefCell<Vec<(String, Unknown)>> = const { RefCell::new(Vec::new()) };
 }
-pub fn write_unknown(key: &Text, value: &Unknown) {
+pub fn write_unknown(key: &str, value: &Unknown) {
     VALUES.with_borrow_mut(|items| {
         items.retain(|(k, _)| k != key);
-        items.push((key.clone(), value.clone()));
+        items.push((key.to_owned(), value.clone()));
     });
 }
-pub fn read_unknown(key: &Text) -> Unknown {
+pub fn read_unknown(key: &str) -> Unknown {
     VALUES.with_borrow(|items| items.iter().find(|(k, _)| k == key)
         .map_or_else(Unknown::absent, |(_, v)| v.clone()))
 }
 pub fn finish() { drop(VALUES.take()); }
 
 pub fn invoke<T>(f: impl FnOnce() -> Result<i32, Failure>) -> Result<i32, Failure> { f() }
-pub fn map(items: &[Text], f: impl Fn(&Text) -> Result<Text, Failure>) -> Result<Vec<Text>, Failure> {
-    items.iter().map(f).collect()
+pub fn map(items: &[String], f: impl Fn(&str) -> Result<String, Failure>) -> Result<Vec<String>, Failure> {
+    items.iter().map(String::as_str).map(f).collect()
 }
 
 pub fn right_from(value: i32) -> Right { Right(value) }
 pub fn offset(left: &Left, value: i32) -> i32 { left.0.wrapping_add(value) }
 pub fn local() -> i32 { NOTES.with_borrow(|items| items.len() as i32) }
-pub fn under(root: &Text, paths: &[Text]) -> Text {
-    if paths.is_empty() { return root.clone(); }
-    Text::from(format!("{}/{}", root.as_str(), join(paths).as_str()).as_str())
+pub fn under(root: &str, paths: &[String]) -> String {
+    if paths.is_empty() { return root.to_owned(); }
+    format!("{}/{}", root, join(paths))
 }
 
 #[derive(Clone)]
-pub struct Log(std::sync::Arc<std::sync::Mutex<Vec<Text>>>);
-pub fn from_parts(paths: &[Text]) -> Log {
+pub struct Log(std::sync::Arc<std::sync::Mutex<Vec<String>>>);
+pub fn from_parts(paths: &[String]) -> Log {
     Log(std::sync::Arc::new(std::sync::Mutex::new(paths.to_vec())))
 }
-pub fn log(name: &Text, tags: &[Text]) -> Log { from_parts(&[under(name, tags)]) }
-pub fn log_add(handle: &Log, level: i32, parts: &[Text]) {
-    handle.0.lock().unwrap().push(Text::from(format!("{} {}", level, join(parts).as_str()).as_str()));
+pub fn log(name: &str, tags: &[String]) -> Log { from_parts(&[under(name, tags)]) }
+pub fn log_add(handle: &Log, level: i32, parts: &[String]) {
+    handle.0.lock().unwrap().push(format!("{} {}", level, join(parts)));
 }

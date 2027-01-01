@@ -26,12 +26,12 @@ export class Draft {
     variants: List<RustVariant>;
     statics: List<string>;
 
-    constructor(prefix: string, path: string, header: string) {
+    constructor(prefix: owned<string>, path: owned<string>, header: owned<string>) {
         design();
     }
 
     /** [lld] Render once, shifting authored declaration and write lines by the use count. */
-    finish(this: owned<Draft>, tail: Parts | null, scopes: ImportNames): RustFile {
+    finish(this: owned<Draft>, tail: owned<Parts | null>, scopes: ImportNames): RustFile {
         design();
     }
 }

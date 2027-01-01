@@ -1,6 +1,5 @@
 use std::collections::HashMap;
 use std::rc::Rc;
-use tsonic_runtime::Text;
 
 trait Change { fn next(&self, n: i32) -> i32; }
 struct Mix(i32);
@@ -135,7 +134,7 @@ pub fn owners(count: i32, seed: i32) -> Option<i32> {
 }
 
 // The timed corpus uses exactly representable non-midpoints in fixed notation.
-pub fn float_text(x: f64) -> Text { Text::from(x.to_string().as_str()) }
+pub fn float_text(x: f64) -> String { x.to_string() }
 
 pub fn labelled_break(count: i32, seed: i32) -> Option<i32> {
     let items = [Rc::new(seed), Rc::new(seed.wrapping_add(2))];

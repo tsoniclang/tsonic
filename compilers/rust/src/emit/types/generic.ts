@@ -615,18 +615,24 @@ export function callTypes(
 export function cloneValue(page: Source, type: TypeId, value: Id<Expression>): Cloned {
     const key = page.body.id;
     if (is<Id<InstanceKey>>(key) && page.layout.families.generic(key)) {
-        return new Cloned(value, false);
+        return new Cloned(value, "");
     }
     const kind = page.program.types.storageKind(type);
     if (kind.same(kindNominal)) {
         const record = page.program.classLayout(type);
         return new Cloned(
             value,
-            page.program.types.carrier(type) === null && (record === null || record.form.external === null),
+            page.program.types.carrier(type) === null && (record === null || record.form.external === null)
+                ? "clone"
+                : "",
         );
     }
     return new Cloned(
         value,
-        kind.same(kindString) || kind.same(kindUnion) || kind.same(kindList) || kind.same(kindArray),
+        kind.same(kindString)
+            ? "to_owned"
+            : kind.same(kindUnion) || kind.same(kindList) || kind.same(kindArray)
+              ? "clone"
+              : "",
     );
 }

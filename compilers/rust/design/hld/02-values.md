@@ -41,7 +41,7 @@ How each closed type is represented in Rust. `layout` decides it once for the wh
 | `Primitive.Float32` | `n: float32` | Domain, rounding and bit pattern | `f32` |
 | `Primitive.Float64` | `n: float64` | Domain, rounding and bit pattern | `f64` |
 | `Primitive.Boolean` | `ok: boolean` | Kind and truth bits | `bool` |
-| `Primitive.String` | `s: string` | Kind and text value | `&str for a read, String for owned text. A retained range keeps its source.` |
+| `Primitive.String` | `s: string` | Kind and text value | `&str for a read, String for owned text.` |
 | `Primitive.Absence` | `return null` | Absence constant and type | `Option<Infallible>` |
 | `Primitive.Void` | `function log(): void {}` | Signature and absent result slot | `()` |
 | `Primitive.Never` | `function stop(): never { throw new Error("x") }` | Result kind and completes | `Infallible` |
@@ -137,11 +137,11 @@ Use a pattern on the selected payload. Hold the matched borrow, split disjoint f
     type Item = Circle | string | int32;
 
     pub enum Item {
-        Circle(Circle), Int32(i32), String(Text)
+        Circle(Circle), Int32(i32), String(String)
     }
     #[derive(Clone, Copy)]
     pub enum ItemLoan<'a> {
-        Circle(&'a Circle), Int32(i32), String(&'a Text)
+        Circle(&'a Circle), Int32(i32), String(&'a str)
     }
 
 - The loan of a stored enum is a method at its definition. `row.item.view()` gives `ItemLoan<'_>` of the same union. A wider or narrower loan enum without type parameters has a method with its name, such as `as_item_or_number()`. Write a method once, and only for a pair that the program uses. Map it over an optional value: `row.item.as_ref().map(Item::view)`. An arm that the target does not have is unreachable. A generic target and a loss of absence keep their match at the use.
@@ -238,17 +238,31 @@ A slice uses the loan forms of part 3. No element borrow grants ownership of a V
 
 ## 7. Text and joins
 
-Use `&str` for a temporary observation, `String` for owned data and static text for literals. A retained range carries its original text and UTF-8 byte boundaries. Validate bytes once at ingress. Use a shared backing only for outstanding claims that need it. Use std storage and typed slices.
+Borrow a string as `&str` and keep an owner in `String`. Use `&String` when
+an interface expects the address of the exact owner, for example a
+loan of a generic `T` instantiated with `String`. Modification uses
+`&mut String`. A literal can supply a static loan. A read of a failure message, an erased string, or a native fault name borrows the owner's bytes. An escaping or saved value needs its own storage. Keep the input origin of a loan through an optional. A host error that retains a borrowed code, message or place owns that text. An owned occurrence must own its bytes. Validate
+foreign bytes once on entry. Test slice bounds and UTF-8 boundaries
+with `str::get`. Translate absence at the selected failure point.
+Only a loan may retain the slice without owning a result.
 
-Build a join or template in a local `String` and move the buffer once. Keep complete UTF-8 scalars, checked size arithmetic and the exact selected count width.
+A shared generic read takes the address of the actual type parameter.
+A string slice has no address of its String owner. Keep an instantiation
+with such a read separate when the abstract parameter would demand that
+address. A generic result can still lend the exact owner. In a fallible
+call, convert the success payload at the return site when the enclosing
+function promises a slice. A match reads the full slice of its subject
+once. Coalescence uses the same payload conversion as an optional transfer.
 
-A retained native range owns its backing and validated byte endpoints. `Text::range` checks both byte offsets with `str::get` and returns `Option<Text>`. Construct a part only for a valid range. The caller translates absence to the specified catchable fault. An empty range can use the empty literal. Compare the contents of the selected ranges. Equal endpoints on the same storage permit a constant-time equality check.
-
-On extension use `Arc::get_mut` only for the whole dynamic string. A shared value, literal or part copies exactly its selected prefix into a fresh string before extension. Short-lived builders never test uniqueness per character. Use native formatting of prepared arguments and decimal integers.
+A selected move transfers the allocation. Read through a loan without
+allocating. An independent owner made from a surviving borrowed source
+requires a byte copy. Keep that cost visible at the selected operation.
+Do not infer an alternative carrier from a use or turn every read into
+an owning copy. A builder written by the author is a library value.
 
 Use the prepared receiver of a native list or text method unchanged. Preserve the explicit reference to the selected place through the method call, including a method obtained by Rust dereference coercion. Removing the reference would ask Rust to infer a new loan.
 
-For Join use the prepared arguments once. `join` allocates for the measured UTF-8 length. Use the numeric formatter for templates. Add the prepared UTF-8 lengths and scalar output bounds with checked arithmetic, write once into the reserved String and move it into Text. Preserve input rights through the last read. A part whose use has no save binding is lent from its place, also when the use is a copy: the join reads every part once and keeps none.
+For Join use the prepared arguments once. `join` allocates for the measured UTF-8 length. Format non-text growth operands directly into the granted destination with words::append. Use the numeric formatter for templates. Add the prepared UTF-8 lengths and scalar output bounds with checked arithmetic, write once into the reserved String and return it by move. Preserve input rights through the last read. A part whose use has no save binding is lent from its place, also when the use is a copy: the join reads every part once and keeps none.
 
 ### Replacement of a prefix
 
@@ -272,13 +286,15 @@ The form follows the way from the value of the store to the granted list. Shared
 
 A range that is not the last part is copied into a new list together with the parts after it, since these can change the range. That list is appended as a whole. The last range is lent directly: a construction with a part that lends from the place itself has no permission (shared `bodies.md`, `Event.giveTo`). Where the place holds a union, such as `int32[] | null`, the content that grows is the arm which the spread lends. A place that can still be empty, such as a part of an object under construction, is copied: no address of its content can be written.
 
-A text uses the same three forms. `Event.giveTo` stands at the copy of its first part, and at `Store.previous.old` in the compound form, whose saved copy then disappears. Each other part is evaluated into a name, or stays a literal. A text part is lent, and a number, truth value or character prints itself into the buffer:
+At a string store use `push_str` or `push` only when the shared
+installation grant allows extension of the exact destination. Prepare
+all suffixes and finish any fallible evaluation first. A saved old
+value or a loan into the prefix must remain valid. Construct the
+independent result if the grant is absent or such a loan would overlap
+the write. A conditional grants reuse only in the selected arm.
 
-      s = s + f() + "!";        let a = f()?; Text::extend(&mut s, &a); Text::extend(&mut s, "!");
-      s += `${n}/`;             Text::append(&mut s, n); Text::extend(&mut s, "/");
-      s = c ? s + "q" : "";     s = if c { let mut v = std::mem::replace(&mut s, Text::literal("")); Text::extend(&mut v, "q"); v } else { Text::literal("") };
-
-`extend` and `append` write into the buffer if the text is its only owner, and otherwise make a new one. A text that is only the first part of a larger text in another arm is copied, since the parts after it can still fail.
+      s = s + f() + "!";        let a = f()?; s.push_str(&a); s.push('!');
+      s += "x";                 s.push('x');
 
 ### Scalar text
 
@@ -305,7 +321,7 @@ When a checked narrowing leaves only implicitly copyable arms of a noncopyable u
 the original by reference. Copy only the selected payload, keeping its original storage intact.
 No excluded arm requires a copy operation.
 
-An implicit `Copy` duplicates the selected representation without calling a hook. A retained text needs a second claim on its backing, with no user call. Keep a loan component's access and origins, including after reassignment of the source. Never infer copy permission from a Rust trait.
+An implicit `Copy` duplicates the selected representation without calling a hook. An independently retained string needs owned bytes. A read keeps the original bytes in place. Keep a loan component's access and origins, including after reassignment of the source. Never infer copy permission from a Rust trait.
 
 Only `program.implicit(type)` permits deriving Clone or Copy from
 representation and field layout. In particular, a wrapper with a
@@ -323,8 +339,9 @@ For a reachable module place store one typed value. Rust must establish Sync, in
 | Constant | Where it is | Loan of it |
 | --- | --- | --- |
 | number, truth value, `null` | written in place or `pub(crate) static VALUE_0: i32 = 10;` for a module place | the value |
-| text, array, class, record or union of numbers and texts | `pub(crate) static VALUE_1: [Text; 2] = [Text::literal("a"), Text::literal("b")];` | `&VALUE_1` |
-| one with a list inside | `pub(crate) static VALUE_2: LazyLock<Vec<Text>> = LazyLock::new(\|\| …);`, made at its first use, once for the process | `&*VALUE_2` |
+| a string constant used for reading | `static TITLE: &str = "title";` | the static str slice |
+| owned strings in an array, class, record or union | `pub(crate) static VALUE_1: LazyLock<[String; 2]> = LazyLock::new(\|\| ["a".into(), "b".into()]);` | `&*VALUE_1` |
+| one with a list inside | `pub(crate) static VALUE_2: LazyLock<Vec<String>> = LazyLock::new(\|\| …);`, made at its first use, once for the process | `&*VALUE_2` |
 | function | a function value with the code and no environment | the value |
 
 A constant has `#[allow(dead_code)]`, because a test that the compiler decided can have been its only reader.
@@ -340,7 +357,7 @@ changed position in ascending order with `core::mem::replace` and wrap
 the displaced zero in `ManuallyDrop`. Each position occurs once. Zeros
 are numbers, false, absence or arrays of zeros, so none owns storage.
 This keeps a sparse array of nullable text in a static initializer.
-Rust cannot evaluate the destructor of an overwritten Option<Text>
+Rust cannot evaluate the destructor of an overwritten Option<String>
 there even when its value is None.
 
 ## 12. Sizes

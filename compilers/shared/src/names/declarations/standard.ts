@@ -4,7 +4,7 @@ import type {
     ThreadCapability as ThreadName,
     TransferCapability as TransferName,
 } from "../../platform/vocabulary.js";
-import { Error, type ImplicitlyCopyable, type uint32 } from "../../platform/core.js";
+import { type owned, Error, type ImplicitlyCopyable, type uint32 } from "../../platform/core.js";
 
 // Positions in the standard vocabulary are also the bit indices of number sets.
 export class NumericDomain implements ImplicitlyCopyable {
@@ -49,7 +49,7 @@ export function domainAt(position: uint32): NumericDomain {
 class NumericSpelling implements ImplicitlyCopyable {
     readonly name: string;
     readonly label: NumericKind;
-    constructor(name: string, label: NumericKind) {
+    constructor(name: owned<string>, label: NumericKind) {
         this.name = name;
         this.label = label;
     }

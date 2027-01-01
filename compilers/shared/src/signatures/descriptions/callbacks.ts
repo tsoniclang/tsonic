@@ -698,7 +698,7 @@ class Component implements ImplicitlyCopyable {
     readonly name: string;
     readonly uniform: boolean;
 
-    constructor(name: string, uniform: boolean) {
+    constructor(name: owned<string>, uniform: boolean) {
         this.name = name;
         this.uniform = uniform;
     }

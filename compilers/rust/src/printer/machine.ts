@@ -72,7 +72,7 @@ import { atomicName } from "../tree/instruction.js";
 import type { Id } from "@base/identity/id";
 import { atomicEnd } from "./runtime.js";
 import { ioConstructor } from "./foreign.js";
-import { narrow } from "./words.js";
+import { narrow, quote } from "./words.js";
 import { routinePath } from "./names.js";
 import type { Writer } from "./writer.js";
 import { Character } from "../tree/literal.js";
@@ -445,7 +445,9 @@ export class MachinePrinter {
                 const value = tree.expressionAt(tree.expressions.item(row.inputs, 0));
                 if (is<TextValue>(value)) {
                     out.path("tsonic_runtime::literal_failure");
-                    out.text("!");
+                    out.text("!(");
+                    quote(out, value.text);
+                    return out.text(")");
                 } else {
                     out.path("tsonic_runtime::Failure::language");
                 }

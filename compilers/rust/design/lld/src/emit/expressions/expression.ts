@@ -2,6 +2,7 @@
  * A plain scalar field can use the adjacent owned call that produced its base. Preserve storage when the field lends or the base has a separate end.
  * Use the field spelling of the selected capture for each initializer.
  * Project through a small value parameter directly when it already denotes the local value.
+ * Compare string literals without constructing an owner for either read. Keep the original order and saves.
  * Owns: Typed expression recursion and the consumption of each operand at its use.
  * Project a separated field from its slot and take the slot only on a selected move.
  * Record a reference returned by a field projection or call at its production.

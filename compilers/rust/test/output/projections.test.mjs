@@ -104,7 +104,7 @@ test("a final copy of a different root stays in the call after a mutable argumen
             return names[0]===word;
         }
     `);
-    assert.match(body, /push\(&mut names, word\.clone\(\)\)/);
+    assert.match(body, /push\(&mut names, word\.to_owned\(\)\)/);
     checkClient(project, "assert!(library::run()?);");
 });
 
@@ -272,7 +272,7 @@ test("concrete lookups survive a local called at and direct raises return the er
     assert.match(body, /\bat as slice_at\b/);
     assert.match(body, /\bslice_at\(rows, 0\)\?/);
     assert.doesNotMatch(body, /let ts0_error =/);
-    assert.match(body, /return Err\(literal_failure!\(Text::literal\("absent"\)\)\);/);
+    assert.match(body, /return Err\(literal_failure!\("absent"\)\);/);
     checkClient(
         project,
         "assert_eq!(library::first(&vec![4],true)?,4);assert!(library::first(&vec![4],false).is_err());assert!(library::first(&vec![],true).is_err());",
@@ -299,7 +299,7 @@ export function run(take:boolean):int32 {
     assert.match(body, /fn total\(item: &(?:PointOrMissing|MissingOrPoint)\)/);
     assert.match(body, /fn forward\(item: &(?:PointOrMissing|MissingOrPoint)\)/);
     assert.match(body, /total\(item\)/);
-    assert.doesNotMatch(body, /(?:PointOrMissing|MissingOrPoint)Loan|Clone::clone|\.clone\(\)/);
+    assert.doesNotMatch(body, /(?:PointOrMissing|MissingOrPoint)Loan|Clone::clone|\.(?:clone|to_owned)\(\)/);
     checkClient(project, "assert_eq!(library::run(true),14);assert_eq!(library::run(false),-2);");
 });
 
@@ -316,8 +316,8 @@ test("a copied text arm stays lent when forming a complete enum would add a clon
 function check(x:int32|string):boolean {return is<string>(x);}
 export function run(x:string):boolean {return check(x);}`);
     assert.match(body, /fn check\(x: \w+Loan\)/);
-    assert.doesNotMatch(body, /Clone::clone|\.clone\(\)/);
-    checkClient(project, 'assert!(library::run(&Text::from("s")));');
+    assert.doesNotMatch(body, /Clone::clone|\.(?:clone|to_owned)\(\)/);
+    checkClient(project, 'assert!(library::run("s"));');
 });
 
 test("two nested choices build the selected owner before lending the complete optional", () => {
@@ -379,7 +379,7 @@ function go(x:owned<int32|string>):int32 {
 }
 export function run():int32{return go(4)+go("s");}`);
     assert.match(body, /fn retain[^\n]*\(x: &[^\n]*\) -> &/);
-    assert.doesNotMatch(body, /\w+Loan|\.clone\(\)|Clone::clone/);
+    assert.doesNotMatch(body, /\w+Loan|\.(?:clone|to_owned)\(\)|Clone::clone/);
     checkClient(project, "assert_eq!(library::run(),8);");
 });
 
@@ -394,7 +394,7 @@ export function run(y:string):boolean {return go(1,y);
 }`);
     assert.match(body, /fn retain[^\n]*Loan[^\n]*-> [^\n]*Loan/);
     assert.doesNotMatch(body, /\.clone\(\)|Clone::clone/);
-    checkClient(project, 'assert!(library::run(&Text::from("s")));');
+    checkClient(project, 'assert!(library::run("s"));');
 });
 
 test("an implicit local can lend its entire enum field to repeated calls", () => {
@@ -413,7 +413,7 @@ export function run():int32 {
     return twice(box);
 }`);
     assert.match(body, /fn read\(x: &\w+\)/);
-    assert.doesNotMatch(body, /\w+Loan|Clone::clone|\.clone\(\)/);
+    assert.doesNotMatch(body, /\w+Loan|Clone::clone|\.(?:clone|to_owned)\(\)/);
     checkClient(project, "assert_eq!(library::run(),14);");
 });
 
@@ -493,7 +493,7 @@ export function run(a:string):string{
     assert.match(code, /struct Pair<'a, 'b>/);
     assert.match(code, /fn equal\(pair: &Pair\)/);
     assert.match(code, /fn new<'a, 'b>\([^)]*\) -> Pair<'a, 'b>/);
-    checkClient(project, 'assert_eq!(library::run(&Text::from("left")).as_str(),"left");');
+    checkClient(project, 'assert_eq!(library::run("left").as_str(),"left");');
 });
 
 test("an exclusive outer reference preserves the lifetime of the loan behind it", () => {
@@ -516,8 +516,8 @@ export function run(text:string):boolean{
     const code = project.files.find(file => file.path === "app/main.rs").text;
     assert.match(code, /struct Handle<'a, 'b>/);
     assert.match(code, /view: &'a mut View<'b>/);
-    assert.match(code, /fn same\(handle: &mut Handle, word: &Text\)/);
-    checkClient(project, 'assert!(library::run(&Text::from("x")));');
+    assert.match(code, /fn same\(handle: &mut Handle, word: &str\)/);
+    checkClient(project, 'assert!(library::run("x"));');
 });
 
 test("recursive loans keep their declared lifetime through an inferred parameter", () => {
@@ -564,7 +564,7 @@ export function run(text:string):boolean{
     const code = project.files.map(f => f.text).join("\n");
     assert.match(code, /dyn Read/);
     assert.doesNotMatch(code, /words: (?:&)?Vec<Word<'_>>/);
-    checkClient(project, 'assert!(library::run(&Text::from("word"))?);');
+    checkClient(project, 'assert!(library::run("word")?);');
 });
 
 test("a borrowed optional predicate reads its field only on presence and keeps other fallbacks", () => {
@@ -935,4 +935,31 @@ test("a machine read of a stored scalar union follows its address once", () => {
         }`);
     assert.doesNotMatch(body, /\*\*\s*\{[^}]*inspect\(/);
     checkClient(project, "assert_eq!(library::run(true), 42); assert_eq!(library::run(false), -1);");
+});
+
+test("a retained string can outlive the caller's value and an optional loan owns only the chosen arm", () => {
+    const { project, diagnostic } = emit(`
+class Saved {
+    readonly text: string;
+    constructor(text: owned<string>) { this.text = text; }
+    read(): borrow<string, this> { return this.text; }
+}
+function select(value: string): string {
+    switch (value) {
+        case "kept": return "match";
+        default: return "miss";
+    }
+}
+export function example(): string {
+    let words = new Map<string, string>();
+    const input = "kept";
+    const saved = new Saved(input);
+    words.set(input, select(saved.read()));
+    const word = words.get(input) ?? "absent";
+    return word + "/" + input + "/" + saved.read();
+}`);
+    assert.equal(diagnostic, null);
+    const text = project.files.find(row => row.path === "app/main.rs").text;
+    assert.doesNotMatch(text, /\.as_str\(\)|\.cloned\(\)/);
+    checkClient(project, 'assert_eq!(library::example().unwrap(), "match/kept/kept");');
 });

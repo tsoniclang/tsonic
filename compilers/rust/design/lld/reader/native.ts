@@ -9,7 +9,7 @@ import { Link } from "./links";
 export class Match {
     readonly link: Link | null;
     readonly error: string;
-    constructor(link: owned<Link | null>, error: string) {
+    constructor(link: owned<Link | null>, error: owned<string>) {
         design();
     }
 }
@@ -18,6 +18,7 @@ export function closeMember(link: Link, actuals: string[], owner: Link, argument
     design();
 }
 
+/** [lld] Use the same direct representation for a type parameter closed to String as for String itself. Substitution changes the types and bounds without rewriting the native conversion. Reject unbound conversion parameters. Keep checked bounds and loan origins. */
 export function closeLink(link: Link, actuals: string[]): Match {
     design();
 }
@@ -35,17 +36,19 @@ export function renamed(text: string, names: Map<string, string>): string {
 export class Declared {
     inputs: string[];
     result: string;
-    constructor(result: string) {
+    constructor(result: owned<string>) {
         design();
     }
 }
 
 /** [lld]
- * The first difference between a declared function and the Rust function that it names, with both signatures.
- * The text is empty when the types agree. The origins of a returned loan belong to the declaration. The conversion of the
+ * Consume the closed match. Preserve a failed match. A declaration that requires a string value from a
+ * returned string loan selects copy-str on that result alone, including the present arm of an optional.
+ * Return the selected link if the forms agree. Report the first disagreement with both signatures otherwise.
+ * The origins of a returned loan belong to the declaration. The conversion of the
  * call decides `owned` and `once`, the adapter adds the executor to a callback, and Rust resolves an input `impl Trait`.
  */
-export function compareFunction(link: Link, declared: Declared, executor: string): string {
+export function compareFunction(matched: owned<Match>, declared: Declared, executor: string): Match {
     design();
 }
 

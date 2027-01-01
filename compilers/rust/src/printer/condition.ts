@@ -456,8 +456,10 @@ export function remap(out: mut<Writer>, tree: Tree, row: Remap, render: Print): 
             openVariant(out, mapping.target);
             const word = mapping.source.word;
             const action = mapping.action;
-            if (action === "clone" || action === "read") {
+            if (action === "clone") {
                 out.text(concat("(*", concat(word, ").clone()")));
+            } else if (action === "to_owned") {
+                out.text(concat("(*", concat(word, ").to_owned()")));
             } else if (action === "rebox") {
                 out.path("tsonic_runtime::Block::new");
                 out.text(concat("((*", concat(word, ").clone())")));

@@ -31,7 +31,7 @@ export class TemplatePiece {
     readonly span: Span;
     readonly open: boolean;
 
-    constructor(text: string, span: Span, open: boolean) {
+    constructor(text: owned<string>, span: Span, open: boolean) {
         design();
     }
 }
@@ -56,7 +56,7 @@ export class Lexeme implements ImplicitlyCopyable {
     readonly terminal: string;
     readonly span: Span;
     readonly lineBefore: boolean;
-    constructor(terminal: string, span: Span, lineBefore: boolean) {
+    constructor(terminal: owned<string>, span: Span, lineBefore: boolean) {
         design();
     }
 }

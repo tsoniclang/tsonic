@@ -10,7 +10,7 @@ import {
     StepOwner,
 } from "./release/header.js";
 import { TaskStart } from "../tree/expression.js";
-import { is, type mut, type uint32 } from "@platform/core";
+import { type owned, is, type mut, type uint32 } from "@platform/core";
 import { cleanupBody, descent, structureStep } from "./release/step.js";
 import { concat, decimal } from "../platform/format.js";
 import {
@@ -388,7 +388,7 @@ function releaseImpl(out: mut<Writer>, tree: Tree, row: Struct): void {
 }
 
 // The selected end of this value cannot fail, so its one caller that knows this needs no result.
-function certainRelease(out: mut<Writer>, name: string, executor: string | null, binders: string): void {
+function certainRelease(out: mut<Writer>, name: string, executor: string | null, binders: owned<string>): void {
     let form = new ReleaseForm(false, executor, false, true);
     form.binders = binders;
     releaseHeader(out, name, form);

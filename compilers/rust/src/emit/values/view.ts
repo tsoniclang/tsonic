@@ -88,10 +88,7 @@ export function coalesceTest(
         page.layout.pointer(inner, readPassing);
     const acquire = node.acquire;
     const saved = node.left.save;
-    let test =
-        copy && inner !== null
-            ? frame.expression(new Method(left, page.layout.bitwise(inner) ? "copied" : "cloned"))
-            : left;
+    let test = copy ? convertUnion(frame, page, new ArmSource(source, left, true, false), source, false) : left;
     if (keep && leftView !== wanted) {
         const input = new ArmSource(source, left, leftView, false);
         test = convertUnion(frame, page, input, target, wanted);

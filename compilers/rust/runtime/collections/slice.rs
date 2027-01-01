@@ -127,7 +127,7 @@ mod tests {
 
     #[test]
     fn ordering_precedes_bounds() {
-        assert_eq!(part(&[1][..], 3, 2).unwrap_err().message().as_str(), "The end is before the start");
+        assert_eq!(part(&[1][..], 3, 2).unwrap_err().message(), "The end is before the start");
         assert!(part(&[1][..], 1, 1).unwrap().is_empty());
         assert!(check(1, 1).is_err());
         assert!(part(&[1][..], 0, 2).is_err());

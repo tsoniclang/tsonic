@@ -31,6 +31,9 @@ encoded results. Web digest owns its bytes until its task returns.
 
 ## 2. Hash state
 
+The hash state retains the algorithm name. Its constructor takes an owned
+string. A caller that also keeps the name supplies an independent value.
+
 `common:hash/engine` supplies `Engine`. Construct it with a canonical
 name. `update(data: Slice<uint8>)` consumes the bytes in order and
 retains no loan. `copy()` owns independent state. `digest()` returns

@@ -1,4 +1,4 @@
-import { type borrow, type mut, type uint32, Error } from "@platform/core";
+import { type owned, type borrow, type mut, type uint32, Error } from "@platform/core";
 import { appendRow, createList, editRow, type List, rowAt, rowCount } from "@platform/list";
 import { findUnits, sliceUnits, startsAt, unitLength } from "@platform/strings";
 import { TextIndex } from "@base/text/text-index";
@@ -13,7 +13,7 @@ class Branch {
     readonly path: string;
     children: Uint32Vector;
 
-    constructor(name: string, path: string) {
+    constructor(name: owned<string>, path: owned<string>) {
         this.sibling = null;
         this.name = name;
         this.path = path;

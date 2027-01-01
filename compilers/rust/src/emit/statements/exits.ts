@@ -1,4 +1,5 @@
 import { splitSignal } from "../cleanup/entries.js";
+import { kindString } from "@types/domains/domains";
 import { PairIndex } from "@base/identity/pair-index";
 import { Call } from "@core/bodies/expressions";
 import type { ExpressionKind } from "@core/bodies/expressions";
@@ -91,6 +92,11 @@ function returnsCall(frame: Frame, page: Source, id: StatementRef, value: Expres
     const source = page.body.expression(input.expression);
     const call: borrow<ExpressionKind<Use, Invocation, Suspension>> = source.kind;
     if (!is<Call<Use, Invocation>>(call) || !call.target.fails || !source.type.same(page.body.signature.result.type)) {
+        return false;
+    }
+    // The result of a generic operation can hold &String. Its payload
+    // coerces to &str in Ok, but the enclosing Result cannot coerce.
+    if (page.body.signature.result.mode.read() && page.program.types.kind(source.type).same(kindString)) {
         return false;
     }
     const event = eventAt(page.body, call.invoke);

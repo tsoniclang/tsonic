@@ -12,12 +12,12 @@ import { Homes } from "./homes";
 import { Documents, Loaded } from "./loaded";
 import { Crate, Library, Link, Item } from "./links";
 
-export function applicationModules(folder: string, modules: string[], reader: mut<Reader>): Library[] {
+export function applicationModules(folder: owned<string>, modules: string[], reader: mut<Reader>): Library[] {
     design();
 }
 
 /** Inspect the selected library target, including crate for the source library at the project root. */
-export function installedSource(folder: string, alias: string, file: string, reader: mut<Reader>): Library {
+export function installedSource(folder: owned<string>, alias: string, file: string, reader: mut<Reader>): Library {
     design();
 }
 

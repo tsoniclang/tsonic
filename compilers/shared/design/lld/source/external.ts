@@ -139,7 +139,7 @@ export class ForeignLink implements ImplicitlyCopyable {
     readonly symbol: string;
     readonly archive: string;
 
-    constructor(symbol: string, archive: string) {
+    constructor(symbol: owned<string>, archive: owned<string>) {
         design();
     }
 }
@@ -265,7 +265,7 @@ export class ExternalRules {
     readonly inputs: InputRules;
 
     constructor(
-        id: string,
+        id: owned<string>,
         described: boolean,
         effects: OperationRule,
         receiver: owned<ParameterRule | null>,

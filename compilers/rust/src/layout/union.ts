@@ -1,5 +1,5 @@
 import { optionalPayload } from "@program/types/type-contents";
-import { Error, type mut, type uint32 } from "@platform/core";
+import { type borrow, type owned, Error, type mut, type uint32 } from "@platform/core";
 import { PairIndex } from "@base/identity/pair-index";
 import { appendRow, createList, type List, rowAt, rowCount } from "@platform/list";
 import { concat } from "../platform/format.js";
@@ -35,31 +35,53 @@ export class UnionNames {
         this.words = createList<string>();
     }
 
-    private put(this: mut<UnionNames>, root: TypeId, slot: uint32, name: string): void {
-        if (this.positions.insert(root.position, slot, rowCount(this.words)) !== null) {
+    private bind(this: mut<UnionNames>, root: TypeId, slot: uint32, index: uint32): void {
+        if (this.positions.insert(root.position, slot, index) !== null) {
             throw new Error("Duplicate Rust union name");
         }
+    }
+
+    private put(this: mut<UnionNames>, root: TypeId, slot: uint32, name: owned<string>): void {
+        const index = rowCount(this.words);
+        this.bind(root, slot, index);
         appendRow(this.words, name);
     }
 
-    define(this: mut<UnionNames>, root: TypeId, name: string, loan: string): void {
+    define(this: mut<UnionNames>, root: TypeId, name: owned<string>, loan: owned<string>): void {
         this.put(root, 0, name);
         this.put(root, 1, loan);
     }
 
-    add(this: mut<UnionNames>, root: TypeId, arm: TypeId, name: string): void {
+    add(this: mut<UnionNames>, root: TypeId, arm: TypeId, name: owned<string>): void {
         this.put(root, arm.position + 2, name);
     }
 
-    private get(program: Program, union: TypeId, slot: uint32): string {
-        const index = this.positions.lookup(program.types.withoutAbsence(union).position, slot);
+    private index(root: TypeId, slot: uint32): uint32 {
+        const index = this.positions.lookup(root.position, slot);
         if (index === null) {
             throw new Error("Missing Rust union name");
         }
+        return index;
+    }
+
+    alias(this: mut<UnionNames>, root: TypeId, representative: TypeId): void {
+        const name = this.index(representative, 0);
+        const loan = this.index(representative, 1);
+        this.bind(root, 0, name);
+        this.bind(root, 1, loan);
+    }
+
+    aliasArm(this: mut<UnionNames>, root: TypeId, arm: TypeId, representative: TypeId, member: TypeId): void {
+        const index = this.index(representative, member.position + 2);
+        this.bind(root, arm.position + 2, index);
+    }
+
+    private get(program: Program, union: TypeId, slot: uint32): borrow<string, this> {
+        const index = this.index(program.types.withoutAbsence(union), slot);
         return rowAt(this.words, index);
     }
 
-    name(program: Program, union: TypeId, loan: boolean): string {
+    name(program: Program, union: TypeId, loan: boolean): borrow<string, this> {
         return this.get(program, union, loan ? 1 : 0);
     }
 
@@ -67,7 +89,7 @@ export class UnionNames {
         return concat("crate::tsonic_types::", this.name(program, union, loan));
     }
 
-    variant(program: Program, union: TypeId, arm: TypeId): string {
+    variant(program: Program, union: TypeId, arm: TypeId): borrow<string, this> {
         return this.get(program, union, arm.position + 2);
     }
 }

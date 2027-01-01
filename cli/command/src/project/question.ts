@@ -10,7 +10,13 @@ export class Use {
     readonly source: string | null;
     readonly names: string[];
 
-    constructor(instance: string, folder: string, specifier: string, source: string | null, names: owned<string[]>) {
+    constructor(
+        instance: owned<string>,
+        folder: owned<string>,
+        specifier: owned<string>,
+        source: string | null,
+        names: owned<string[]>,
+    ) {
         this.instance = instance;
         this.folder = folder;
         this.specifier = specifier;
@@ -23,7 +29,7 @@ export class Library {
     readonly folder: string;
     readonly instance: string;
 
-    constructor(folder: string, instance: string) {
+    constructor(folder: owned<string>, instance: owned<string>) {
         this.folder = folder;
         this.instance = instance;
     }
@@ -34,7 +40,7 @@ export class SourceType implements Copy {
     readonly module: string;
     readonly exported: string;
 
-    constructor(instance: string, module: string, exported: string) {
+    constructor(instance: owned<string>, module: owned<string>, exported: owned<string>) {
         this.instance = instance;
         this.module = module;
         this.exported = exported;

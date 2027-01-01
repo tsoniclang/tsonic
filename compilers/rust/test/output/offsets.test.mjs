@@ -17,14 +17,13 @@ export function size(s: string, t: string, local: boolean): uint32 {
     assert.equal(diagnostic, null);
     const code = project.files.map(file => file.text).join("\n");
     const signature = code.match(/pub fn size\([^)]+\)/)?.[0];
-    assert.match(code, /use tsonic_runtime::(?:\{[^}]*\bText\b[^}]*\}|Text);/);
-    assert.equal(signature?.match(/&\s*Text/g)?.length, 2, code);
+    assert.doesNotMatch(signature, /String|tsonic_runtime/);
+    assert.equal(signature?.match(/&\s*str/g)?.length, 2, code);
     runClient(
         project,
         `
-use tsonic_runtime::Text;
 fn main() {
-    let size = |a: &str, b: &str, local| library::size(&Text::from(a), &Text::from(b), local);
+    let size = |a: &str, b: &str, local| library::size(a, b, local);
     for local in [false, true] {
         assert_eq!(size("{π}", "{π}", local).unwrap(), 3);
         assert_eq!(size("empty", "}", local).unwrap(), 0);

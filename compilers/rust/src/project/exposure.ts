@@ -1,7 +1,7 @@
 import { PairIndex } from "@base/identity/pair-index";
 import { zeros } from "@base/identity/uint32-vector";
 import { TextIndex } from "@base/text/text-index";
-import { type borrow, move, type mut, type uint32 } from "@platform/core";
+import { type owned, type borrow, move, type mut, type uint32 } from "@platform/core";
 import { appendRow, createList, type List, rowAt, rowCount } from "@platform/list";
 import type { Module } from "@program/rows/boundary";
 import type { Program } from "@program/rows/program";
@@ -34,7 +34,13 @@ class Projection {
     readonly source: string;
     readonly target: string;
     readonly category: string;
-    constructor(type: TypeId, home: Module | null, source: string, target: string, category: string) {
+    constructor(
+        type: TypeId,
+        home: Module | null,
+        source: owned<string>,
+        target: owned<string>,
+        category: owned<string>,
+    ) {
         this.type = type;
         this.home = home;
         this.source = source;

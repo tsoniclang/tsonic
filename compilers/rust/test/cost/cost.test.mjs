@@ -91,7 +91,7 @@ const limits = {
     records: 1.5, // Part 8 §6. Conditional addition versus Rust's vectorized filter and sum.
     countedWords: 1.5, // Map insertion receives an owned key even on a hit.
     words: 1.25, // Part 8 §6. The current row retains its claim. Handwritten Rust uses a borrowed string.
-    joined: 1.5, // Each list element claims and releases a Text. The Rust client borrows.
+    joined: 1.5, // The Rust client borrows its input. The generated list stores owned strings.
     cuts: 3.0, // Part 8. Positions keep their sources and check both against the receiver before the order check.
 };
 
@@ -229,7 +229,6 @@ lto = "off"
 #[cfg(feature = "allocations")]
 #[path = ${JSON.stringify(file("../support/heap.rs"))}] mod heap;
 use std::hint::black_box;
-use tsonic_runtime::Text;
 fn main() {
     compare();
 ${project.manifest.exports
@@ -238,10 +237,10 @@ ${project.manifest.exports
     .join("\n")}
 }
 fn compare() {
-    let name = Text::literal("alpha-λ");
-    let text = Text::from(format!("{}{{abc}}", "prefix".repeat(2048)).as_str());
+    let name = String::from("alpha-λ");
+    let text = format!("{}{{abc}}", "prefix".repeat(2048));
     let bytes = vec![17u8; 65536];
-    let words = vec![Text::from("counted text"); 4096];
+    let words = vec![String::from("counted text"); 4096];
 ${project.manifest.exports
     .filter(e => turns[e.name] === undefined)
     .map(entry => emit(group, entry))

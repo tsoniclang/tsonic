@@ -312,7 +312,7 @@ value conversion. A source literal keeps its existing declaration.
 In selection/links.ts require the same safe zero-input nonwaiting
 constant contract for both forms. In emit/adapters/foreign.ts read the
 path as a value once, then apply the contained conversion by the normal
-result rules. A static str reference therefore produces Text. Never
+result rules. A static str reference therefore produces String at an owned boundary. Never
 call the path or copy the target's value from the reading machine.
 Check a native integer and std::env::consts::ARCH through the reader,
 including Rust compilation of the platform getter.

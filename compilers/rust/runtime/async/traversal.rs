@@ -90,7 +90,7 @@ fn a_started_sequence_keeps_its_position_until_its_close() {
         if let Closed(end) = items.start().await { return Closed(end); }
         for n in [1, 2] {
             if let Closed(_) = items.give(n, |_| panic!("claimed")).await {
-                return Closed(Err(crate::fault::Failure::new(crate::Text::literal("The index is out of range"), "frame")));
+                return Closed(Err(crate::fault::Failure::new("The index is out of range", "frame")));
             }
         }
         Delivered(())

@@ -49,6 +49,7 @@ export function valueType(tree: mut<Tree>, forms: Forms, id: TypeId): Type | nul
     design();
 }
 
+/** [lld] A plain string read borrows str. A mutable address and a loan of an exact stored owner keep the String representation. */
 export function contentType(tree: mut<Tree>, forms: Forms, id: TypeId, mode: PassingMode, bound: boolean): Type | null {
     design();
 }
@@ -74,6 +75,7 @@ export function carriesAddress(forms: Forms, id: TypeId): boolean {
     design();
 }
 
+/** [lld] Read a string payload as str, including optional and tagged loans. */
 export function lentArm(tree: mut<Tree>, forms: Forms, id: TypeId): Type | null {
     design();
 }

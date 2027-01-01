@@ -203,7 +203,7 @@ Each folder holds at most 20 units directly, preferably 15. A source, native imp
         space.rs              lifetime-bound aggregate and zero-extent marker
         unknown.rs            opaque values at a native boundary
       text/                 UTF-8 text
-        text.rs               the form of a text, copies, comparison, extension in place
+        text.rs               joins of native UTF-8 parts
         needle.rs             search by character or retained text
         position.rs           positions in retained text
         split.rs              splitting and replacement
@@ -704,14 +704,14 @@ Call the platform directly first. Write missing pure calculations once in ets. F
 | `storage/machine.rs` | Retain the allocation layout and typed holes. Each read, move or cell projection has the proof of part 10. |
 | `storage/place.rs` | Test saved indices and disjoint typed projections. |
 | `storage/space.rs` | Lifetime-bound aggregate and zero-extent marker. No raw local storage. |
-| `text/text.rs` | Static literals and retained ranges share a backing without copying. `range` gives such a part to other crates. It checks both scalar boundaries like the index of a str, before the part is made. Prefer str for transient reads. |
+| `text/text.rs` | Join prepared UTF-8 parts and separated lists in order. The arguments are loans. The result is a String. |
 | `sharing/atomic.rs` | Provide a sequentially consistent cell for each supported scalar. |
 | `sharing/scope.rs` | Join the borrowed work before the scope ends and deliver failures. |
 | `storage/unknown.rs` | Retain handle identity and the full range of each numeric representation. |
 | `text/needle.rs` | Give character and substring search the same byte boundary operations. |
 | `text/position.rs` | Keep each offset on a UTF-8 boundary of its original backing. |
 | `text/split.rs` | Split and replace with checked size and boundary handling. |
-| `text/words.rs` | Convert scalar and byte values and append a suffix even when it shares the original allocation. Case conversion belongs to common text. |
+| `text/words.rs` | Convert scalar and byte values and append a prepared suffix after any conflicting read has ended. Case conversion belongs to common text. |
 
 - A file knows no type of a program. Functions that depend on a type get it as a parameter.
 - Not in the runtime: files, output, time as a date, starting a thread for a program. A program gets them from a library.
@@ -826,7 +826,7 @@ Use the checked program and the published target queries. Each implementation ro
 3. Use Rust moves and locals for construction. Use `Option::take` for a conditional outstanding duty when Rust's own move tracking cannot express the required end. Keep each installed field separate until completion. On failure consume only installed parts, backwards. Follow each residual failure departure, including subsequent failures that replace the pending error.
 4. Use an item, closure or `impl FnMut` for a statically known function. Choose `Fn` or `FnOnce` when appropriate. Keep a borrowed capture as a reference. Use `Cell` only for shared access to a copyable cell and `RefCell` only for required dynamic interior access with a proved nonconflicting interval. A boxed trait object requires a stored or mixed concrete shape. Fallible ends use explicit typed methods.
 5. Use a value or reference for an ordinary class. Its own methods implement sharing. Only carrier rows select the instructions of [part 10](10-machine.md).
-6. Borrow text as `&str`. Keep an owned `String`, a literal as static text, and a shared source with checked offsets only where a copy, position or retained range must keep the bytes alive. Validate foreign bytes once on entry. No rescanning a valid string. Keep growth amortized and retain a checked prefix through failure.
+6. Borrow a string as `&str`. Use a standard owned string for every owner, including fields and generic arguments. Keep a borrowed literal static. Validate foreign bytes once at entry. A use cannot select a different carrier. Preserve the checked prefix through failure and the shared choice of borrow, transfer or copy.
 7. Await directly when the call starts exactly at the wait and all close and error routes agree. Otherwise start at Call, pin a contained pending future locally, and keep a delivery or explicit close path. Box only stored, recursive or handed-on frames needing stable indirection. No target inference of readiness. A null Suspension.immediate gives no immediate-producer permission.
 8. A user collection exposes ordinary calls and loans. Keep their order, even if a Rust collection offers a superficially similar operation.
 9. Use `for` when the supplied traversal protocol and item delivery preserve the step, exits and cleanup. Use `while` for a pre-test Loop with equivalent continue and step semantics. Otherwise use a labelled loop with the exact test position.

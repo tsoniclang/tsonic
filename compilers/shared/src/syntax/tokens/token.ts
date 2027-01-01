@@ -1,11 +1,11 @@
-import { is, type borrow, type ImplicitlyCopyable } from "../../platform/core.js";
+import { type owned, is, type borrow, type ImplicitlyCopyable } from "../../platform/core.js";
 import { tokenString, tokenWord, type Terminal } from "./terminals.js";
 
 export class DecodedToken implements ImplicitlyCopyable {
     readonly kind: Terminal;
     readonly text: string;
 
-    private constructor(kind: Terminal, text: string) {
+    private constructor(kind: Terminal, text: owned<string>) {
         this.kind = kind;
         this.text = text;
     }

@@ -64,8 +64,14 @@ export function textPart(frame: mut<Frame>, value: ExpressionId, text: boolean, 
     design();
 }
 
-/** [lld] Write or collect the calls that append the held parts of a text, in the forms of growList. Both a native reference and a freshly borrowed text take the text extension path. Formatting is reserved for non-text operands. */
-export function growText(frame: mut<Frame>, way: uint32, parts: IdList<Expression>): ExpressionId {
+/** [lld] Write or collect the calls that append the held parts of a text, in the forms of growList. Both a native reference and a freshly borrowed text take the text extension path. Use the source part kind to choose String::push for char, String::push_str for text and words::append for the remaining formatted operands. The prefix is not in the prepared suffix. */
+export function growText(
+    frame: mut<Frame>,
+    page: Source,
+    node: Interpolate<Use>,
+    way: uint32,
+    parts: IdList<Expression>,
+): ExpressionId {
     design();
 }
 

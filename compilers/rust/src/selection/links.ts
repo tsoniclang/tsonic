@@ -16,7 +16,16 @@ import { IdList } from "@base/identity/list";
 import type { ExternalKey } from "@core/storage/key";
 import type { Origin } from "@core/storage/origin";
 import { Refusal, siteOf } from "@program/targets/refusal";
-import { Error, is, move, type ImplicitlyCopyable, type mut, type uint32 } from "@platform/core";
+import {
+    type borrow,
+    type owned,
+    Error,
+    is,
+    move,
+    type ImplicitlyCopyable,
+    type mut,
+    type uint32,
+} from "@platform/core";
 import { appendRow, createList, type List, rowAt, rowCount } from "@platform/list";
 import { findUnits, scalarAt, sliceUnits, unitLength } from "@platform/strings";
 
@@ -157,7 +166,7 @@ export class Effects implements ImplicitlyCopyable {
     readonly error: string;
     readonly completion: string | null;
     readonly close: string | null;
-    constructor(error: string, completion: string | null, close: string | null) {
+    constructor(error: owned<string>, completion: string | null, close: string | null) {
         this.error = error;
         this.completion = completion;
         this.close = close;
@@ -178,7 +187,7 @@ export class Link implements ImplicitlyCopyable {
         return this.safety === "unsafe";
     }
 
-    constructor(path: string, conversions: Run<string>, effects: Effects, safety: string) {
+    constructor(path: owned<string>, conversions: Run<string>, effects: Effects, safety: owned<string>) {
         this.path = path;
         this.count = conversions.count;
         this.error = effects.error;
@@ -212,7 +221,7 @@ export class Links {
 
     // A uniform API provider has one row. The command supplies one row
     // per closed application, with only the template id visible to Supply.
-    begin(this: mut<Links>, id: string, path: string): void {
+    begin(this: mut<Links>, id: string, path: owned<string>): void {
         if (this.applications.count() !== 0) {
             throw new Error("Uniform binding in a template table");
         }
@@ -224,7 +233,7 @@ export class Links {
         this.count = 0;
     }
 
-    bind(this: mut<Links>, id: string, site: uint32, path: string): void {
+    bind(this: mut<Links>, id: string, site: uint32, path: owned<string>): void {
         if (rowCount(this.rows) !== this.applications.count()) {
             throw new Error("Expected a complete template table");
         }
@@ -271,7 +280,7 @@ export class Links {
         appendRow(this.rows, new Link(this.path, conversions, new Effects(error, completion, close), safety));
     }
 
-    conversion(link: Link, index: uint32): string {
+    conversion(link: Link, index: uint32): borrow<string, this> {
         if (index >= link.count) {
             throw new Error("Missing Rust conversion");
         }

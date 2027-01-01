@@ -2,7 +2,7 @@ import { Temporary } from "../../tree/binding.js";
 import { primaryWord } from "../frame/bindings.js";
 import { callbackRole, groupRole, argumentRole } from "@program/targets/selection/suggestions";
 import { spellings } from "../frame/bindings.js";
-import { kindCallable, kindList, kindUnion } from "@types/domains/domains";
+import { kindCallable, kindList, kindString, kindUnion } from "@types/domains/domains";
 import type { RustOptions } from "../../selection/options.js";
 import { satisfies } from "../../selection/arguments.js";
 import { callerArgument, callerParameter, externalExecutor, valueExecutor } from "../../layout/driver.js";
@@ -44,7 +44,7 @@ import { Convention, Effects, Routine } from "../../tree/routine.js";
 import { Assign, Declare, Return, type Statement } from "../../tree/statement.js";
 import type { Tree } from "../../tree/tree.js";
 import { type ArrowForm, Parameter, Type } from "../../tree/type.js";
-import { Forms, contentType, lentType, nativeArgument, rustPath } from "../types/typing.js";
+import { Forms, contentType, lentType, nativeArgument, rustPath, wholeType } from "../types/typing.js";
 import { Side, children, convert } from "./conversion.js";
 
 // Each bridge is one call, so rustc may inline it into the module of its caller.
@@ -193,7 +193,7 @@ function foreignName(tree: mut<Tree>, forms: Forms, id: ExternalId, links: Links
     ) {
         return null;
     }
-    const read = result === "field-ref" || result === "field-copy(string)";
+    const read = result === "field-ref" || result === "field-copy(copy-string)";
     return new ForeignName(member, run, result === "field-write" ? "write" : read ? "borrow" : "copy");
 }
 
@@ -217,8 +217,7 @@ function resultConversion(result: string): string | null {
     if (rowCount(split) !== 1) {
         return null;
     }
-    const element = rowAt(split, 0);
-    return !constant && element === "string" ? "copy-string" : element;
+    return rowAt(split, 0);
 }
 
 function scopedBridge(program: Program, id: ExternalId): boolean {
@@ -327,7 +326,11 @@ function argumentsOf(
                 ? new Type(concat("&", concat(forms.layout.structs.path(input.type), "<'scope, '_>")), null, null, null)
                 : scoped && i === 1
                   ? new Type("tsonic_runtime::scope::Job<'scope>", null, null, null)
-                  : contentType(tree, forms, input.type, input.content, false);
+                  : link !== null &&
+                      links.conversion(link, i) === "&" &&
+                      program.types.kind(input.type).same(kindString)
+                    ? wholeType(tree, forms, input.type)
+                    : contentType(tree, forms, input.type, input.content, false);
         if (bare === null) {
             return internal("native argument", site);
         }

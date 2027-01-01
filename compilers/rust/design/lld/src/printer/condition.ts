@@ -55,6 +55,7 @@ export function mapped(out: mut<Writer>, tree: Tree, row: Remap | UnionView, ren
 }
 
 /** [lld] Write the selected conversion directly inside its target constructor. Use the expression printer supplied by the caller for the scrutinee. */
+/** [lld] Reconstruct an owned string from a loan with to_owned. */
 export function remap(out: mut<Writer>, tree: Tree, row: Remap, render: Print): void {
     design();
 }

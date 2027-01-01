@@ -94,7 +94,23 @@ export function discard(frame: mut<Frame>, value: ExpressionId): void {
     design();
 }
 
-/** [lld] Form an immediate or granted address. Only a read of an owned unsliced interface goes through the box. */
+/** [lld] If a comparison has a string literal, compare slices. A literal lends its static bytes. Each operand is evaluated once. */
+export function compared(
+    frame: mut<Frame>,
+    page: Source,
+    use: Use,
+    value: ExpressionId,
+    other: ExpressionId,
+): ExpressionId {
+    design();
+}
+
+/** [lld] Use a literal directly for a read of text, retaining a static loan when a value has been placed behind a shared address. */
+export function literalRead(frame: mut<Frame>, value: ExpressionId): ExpressionId | null {
+    design();
+}
+
+/** [lld] Form an immediate or granted address. Only a read of an owned unsliced interface goes through the box. Return a static str for an ordinary literal read and keep an actual reference for an addressable owner. */
 export function borrowPlace(
     frame: mut<Frame>,
     page: Source,

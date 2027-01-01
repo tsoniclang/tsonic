@@ -1,4 +1,4 @@
-import type { ImplicitlyCopyable, uint32 } from "./core.js";
+import type { borrow, owned, ImplicitlyCopyable, uint32 } from "./core.js";
 import { scalarAt, sliceUnits, startsAt, unitLength } from "./strings.js";
 
 // How many units a character has in a text of the platform, in UTF-16 and in UTF-8.
@@ -70,7 +70,7 @@ export class SourceText implements ImplicitlyCopyable {
     readonly byteLength: uint32;
     readonly length: uint32;
 
-    constructor(text: string, byteLength: uint32) {
+    constructor(text: owned<string>, byteLength: uint32) {
         this.text = text;
         this.byteLength = byteLength;
         this.length = unitLength(text);
@@ -88,7 +88,7 @@ export class SourceText implements ImplicitlyCopyable {
         return sliceUnits(this.text, start, end);
     }
 
-    content(): string {
+    content(): borrow<string, this> {
         return this.text;
     }
 

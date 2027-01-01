@@ -31,7 +31,7 @@ export class Reply {
     readonly module: string;
     readonly reason: string | null;
 
-    constructor(row: uint32, instance: string, module: string, reason: string | null) {
+    constructor(row: uint32, instance: owned<string>, module: owned<string>, reason: string | null) {
         this.row = row;
         this.instance = instance;
         this.module = module;

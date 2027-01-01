@@ -21,6 +21,7 @@ export function addresses(role: RuntimeRole | null): boolean {
     design();
 }
 
+/** [lld] When a failure retains the message and place, take independent String owners from their str loans. */
 export function runtimeBody(
     tree: mut<Tree>,
     forms: Forms,

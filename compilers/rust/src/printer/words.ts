@@ -87,7 +87,11 @@ export function quote(out: mut<Writer>, text: string): void {
 
 export function textValue(out: mut<Writer>, row: TextValue): void {
     if (row.ownedText) {
-        out.path("tsonic_runtime::Text::literal");
+        if (row.text === "") {
+            out.path("String::new");
+            return out.text("()");
+        }
+        out.path("String::from");
         out.text("(");
     }
     quote(out, row.text);
@@ -170,7 +174,7 @@ export function template(out: mut<Writer>, tree: Tree, row: Template, render: Pr
         if (part.bound === 0) {
             out.text("parts.");
             out.text(decimal(i));
-            out.text(".as_str().len()");
+            out.text(".len()");
         } else {
             out.text(decimal(part.bound));
         }
@@ -195,8 +199,7 @@ export function template(out: mut<Writer>, tree: Tree, row: Template, render: Pr
     }
     out.text(")).unwrap();");
     out.line();
-    out.path("tsonic_runtime::Text::from");
-    out.text("(output)");
+    out.text("output");
     out.depth -= 1;
     out.line();
     out.text("}");

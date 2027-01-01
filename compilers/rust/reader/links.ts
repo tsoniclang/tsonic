@@ -11,7 +11,13 @@ export class Fact {
     readonly value: string;
     readonly other: string;
 
-    constructor(subject: string, position: uint32, name: string, value: string, other: string) {
+    constructor(
+        subject: owned<string>,
+        position: uint32,
+        name: owned<string>,
+        value: owned<string>,
+        other: owned<string>,
+    ) {
         this.subject = subject;
         this.position = position;
         this.name = name;
@@ -44,7 +50,7 @@ export class Link {
     receiver: boolean;
     unsafe: boolean;
 
-    constructor(path: string) {
+    constructor(path: owned<string>) {
         this.path = path;
         this.home = "";
         this.fields = [];
@@ -136,7 +142,7 @@ export class Binding implements Copy {
     readonly form: string;
     readonly arity: uint32;
 
-    constructor(id: string, owner: string | null, name: string, form: string, arity: uint32) {
+    constructor(id: string, owner: string | null, name: owned<string>, form: owned<string>, arity: uint32) {
         this.id = id + "#binding";
         this.owner = owner;
         this.name = name;
@@ -166,7 +172,7 @@ export class Item {
     reason: string;
     signature: InputShape[] | null;
 
-    constructor(instance: string, name: string, path: string, owner: string) {
+    constructor(instance: string, name: owned<string>, path: owned<string>, owner: owned<string>) {
         this.id = instance + "::" + path;
         this.name = name;
         this.path = path;
@@ -283,7 +289,7 @@ export class Reference {
     readonly name: string;
     readonly id: string;
     readonly exported: boolean;
-    constructor(module: string | null, name: string, id: string, exported: boolean) {
+    constructor(module: string | null, name: owned<string>, id: owned<string>, exported: boolean) {
         this.module = module;
         this.name = name;
         this.id = id;
@@ -299,7 +305,7 @@ export class Forward {
     local: boolean;
 
     readonly exposed: string;
-    constructor(name: string, path: string, exported: boolean, exposed: string) {
+    constructor(name: owned<string>, path: string, exported: boolean, exposed: owned<string>) {
         this.exposed = exposed;
         let parts = path.split("::");
         this.target = parts.pop() ?? "";
@@ -315,7 +321,7 @@ export class Crate implements Copy {
     readonly version: string;
     readonly checksum: string;
 
-    constructor(name: string, version: string, checksum: string) {
+    constructor(name: owned<string>, version: owned<string>, checksum: owned<string>) {
         this.name = name;
         this.version = version;
         this.checksum = checksum;
@@ -337,7 +343,7 @@ export class Library {
     items: Item[];
     omissions: Omission[];
 
-    constructor(module: string) {
+    constructor(module: owned<string>) {
         this.nativeFile = false;
         this.standards = new Map<string, string>();
         this.module = module;

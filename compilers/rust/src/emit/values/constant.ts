@@ -36,7 +36,7 @@ import {
     ScalarConstant,
     TextConstant,
 } from "@core/storage/constant";
-import { Error, is, type borrow, type mut, type uint32 } from "@platform/core";
+import { type owned, Error, is, type borrow, type mut, type uint32 } from "@platform/core";
 import { kindArray, kindChar, kindBoolean, kindList, kindUnion } from "@types/domains/domains";
 import type { TypeId } from "@types/rows/type-rows";
 import { pack } from "./arm.js";
@@ -78,6 +78,7 @@ function valueOf(tree: mut<Tree>, forms: Forms, id: ConstantId, init: mut<Initia
         return aggregate(tree, forms, row, init);
     }
     if (is<TextConstant>(row)) {
+        init.lazy = true;
         return tree.expressions.add(new TextValue(row.value, true));
     }
     if (is<FilledConstant>(row)) {
@@ -267,7 +268,7 @@ class Storage {
     readonly name: string;
     readonly type: Type;
     readonly local: boolean;
-    constructor(name: string, type: Type, local: boolean) {
+    constructor(name: owned<string>, type: Type, local: boolean) {
         this.name = name;
         this.type = type;
         this.local = local;
@@ -276,11 +277,17 @@ class Storage {
 
 function store(tree: mut<Tree>, forms: Forms, id: ConstantId, slot: Storage, inline: boolean): StaticValue | null {
     let init = new Initialization();
-    const value = valueOf(tree, forms, id, init);
+    const row = forms.program.value(id);
+    const value = is<TextConstant>(row)
+        ? tree.expressions.add(new TextValue(row.value, false))
+        : valueOf(tree, forms, id, init);
     if (value === null) {
         return null;
     }
-    let item = new StaticValue(slot.name, slot.type, value, init.lazy, inline && !init.lazy);
+    const type = is<TextConstant>(row)
+        ? new Type("&", tree.types.add(new Type("str", null, null, null)), null, null)
+        : slot.type;
+    let item = new StaticValue(slot.name, type, value, init.lazy, inline && !init.lazy);
     item.local = slot.local;
     if (slot.local) {
         tree.items.add(item);
@@ -319,7 +326,7 @@ export function stable(tree: mut<Tree>, forms: Forms, id: ConstantId): Id<Expres
     if (stored === null && !is<TextConstant>(row)) {
         return null;
     }
-    const type = stored === null ? new Type("tsonic_runtime::Text", null, null, null) : valueType(tree, forms, stored);
+    const type = stored === null ? new Type("String", null, null, null) : valueType(tree, forms, stored);
     if (type === null) {
         return null;
     }
@@ -330,7 +337,11 @@ export function stable(tree: mut<Tree>, forms: Forms, id: ConstantId): Id<Expres
             throw new Error("Missing Rust constant item");
         }
         const prior = new Global(existing.name, existing.lazy);
-        return tree.expressions.add(prior);
+        const result = tree.expressions.add(prior);
+        if (is<TextConstant>(row)) {
+            tree.referenceResult(result);
+        }
+        return result;
     }
     const name = tree.staticName(staticStem(row));
     const item = store(tree, forms, id, new Storage(name, type, true), false);
@@ -338,7 +349,11 @@ export function stable(tree: mut<Tree>, forms: Forms, id: ConstantId): Id<Expres
         return null;
     }
     tree.constants.insert(id.position, 0, tree.items.count() - 1);
-    return tree.expressions.add(new Global(name, item.lazy));
+    const result = tree.expressions.add(new Global(name, item.lazy));
+    if (is<TextConstant>(row)) {
+        tree.referenceResult(result);
+    }
+    return result;
 }
 
 function constantType(row: Constant): TypeId | null {

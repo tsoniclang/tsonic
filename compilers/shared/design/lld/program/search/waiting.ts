@@ -25,7 +25,7 @@ import { Application } from "../../diagnostics/made.js";
 import type { Reports } from "../../diagnostics/reports.js";
 import type { Declaration, DeclarationId } from "../../names/declarations/declaration.js";
 import type { Bindings } from "../../names/resolution/scopes.js";
-import { type borrow, type ImplicitlyCopyable, type mut, type uint32 } from "../../platform/core.js";
+import { type owned, type borrow, type ImplicitlyCopyable, type mut, type uint32 } from "../../platform/core.js";
 import { type List } from "../../platform/list.js";
 import type { Headers } from "../../signatures/contracts/completed.js";
 import type { NodeId } from "../../syntax/nodes/node.js";
@@ -80,7 +80,7 @@ export class Progress {
     claimed: uint32;
     definitions: uint32;
 
-    constructor(reader: string) {
+    constructor(reader: owned<string>) {
         design();
     }
 

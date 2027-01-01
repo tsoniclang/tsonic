@@ -235,8 +235,8 @@ test("two domain slots share one marker while the field named marker keeps its s
     const code = project.files.find(file => file.path === "app/main.rs").text;
     assert.match(code, /struct PairKey<T, U>/);
     assert.match(code, /marker_2: (?:core::marker::)?PhantomData<fn\(\) -> \(T, U\)>/);
-    assert.match(code, /impl PairKey<i32, (?:[\w:]+::)?Text>/);
-    assert.match(code, /impl PairKey<(?:[\w:]+::)?Text, i32>/);
+    assert.match(code, /impl PairKey<i32, (?:[\w:]+::)?String>/);
+    assert.match(code, /impl PairKey<(?:[\w:]+::)?String, i32>/);
     runClient(project, "fn main(){assert_eq!(library::run(),42);}");
 });
 

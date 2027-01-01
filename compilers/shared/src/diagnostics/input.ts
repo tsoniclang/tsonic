@@ -1,4 +1,4 @@
-import { is, type ImplicitlyCopyable } from "../platform/core.js";
+import { type owned, is, type ImplicitlyCopyable } from "../platform/core.js";
 import type { EnvelopeField, InputCode, InvalidField, RowField } from "../platform/vocabulary.js";
 import type { ModuleKey } from "../source/project.js";
 import type { Budget } from "./dimensions.js";
@@ -9,7 +9,7 @@ export class ItemLabel implements ImplicitlyCopyable {
     readonly id: string;
     readonly native: string | null;
 
-    constructor(id: string, native: string | null) {
+    constructor(id: owned<string>, native: string | null) {
         this.id = id;
         this.native = native;
     }
@@ -31,7 +31,7 @@ export class InputCause implements ImplicitlyCopyable {
     readonly site: InputSite;
     readonly related: InputSite | null;
 
-    constructor(code: string, site: InputSite, related: InputSite | null) {
+    constructor(code: owned<string>, site: InputSite, related: InputSite | null) {
         this.code = code;
         this.site = site;
         this.related = related;

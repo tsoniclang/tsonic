@@ -6,14 +6,14 @@
 
 import { design } from "../../design.js";
 import type { Id } from "@base/identity/id";
-import { type ImplicitlyCopyable, type uint32 } from "@platform/core";
+import { type owned, type ImplicitlyCopyable, type uint32 } from "@platform/core";
 
 export class LocalName implements ImplicitlyCopyable {
     readonly word: string;
     readonly input: boolean;
     readonly authored: boolean;
 
-    constructor(word: string, input: boolean, authored: boolean) {
+    constructor(word: owned<string>, input: boolean, authored: boolean) {
         design();
     }
 }
@@ -21,7 +21,7 @@ export class LocalName implements ImplicitlyCopyable {
 export class Temporary implements ImplicitlyCopyable {
     readonly role: string;
     readonly word: string | null;
-    constructor(role: string, word: string | null) {
+    constructor(role: owned<string>, word: string | null) {
         design();
     }
 }

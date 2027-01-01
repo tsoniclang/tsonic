@@ -364,7 +364,7 @@ tsonic_runtime = { path = ${JSON.stringify(runtime)} }
     const run = client(
         `
 fn main() {
-    let s = tsonic_runtime::Text::from("a😀");
+    let s = String::from("a😀");
     exports::case_driver::finish(async {
         use tsonic_runtime::task::Delivery;
         assert!(matches!(exports::bytes(&s)?.wait().await, Delivery::Delivered(5)));
@@ -379,7 +379,7 @@ fn main() {
 fn main() {
     exports::case_driver::finish(async {
         use tsonic_runtime::task::Delivery;
-        let handle = { let s = tsonic_runtime::Text::from("local"); exports::bytes(&s)? };
+        let handle = { let s = String::from("local"); exports::bytes(&s)? };
         assert!(matches!(handle.wait().await, Delivery::Delivered(5)));
         Ok(())
     }).unwrap();
@@ -534,7 +534,7 @@ export function inc(v: mut<View>): int32 { v.n += 1; return v.n; }`);
         project,
         `
 fn main() {
-    let text = tsonic_runtime::Text::literal("example");
+    let text = String::from("example");
     let mut v = library::make(&text);
     assert_eq!(library::inc(&mut v), 1);
     assert_eq!(library::inc(&mut v), 2);
@@ -817,7 +817,7 @@ test("aliases in a consumer leave an open generic in its declaring module", () =
     );
     assert.match(definitions[0].text, /\bstruct Id</);
     const above = project.files.find(file => file.path === "project/above.rs").text;
-    assert.match(above, /pub type TextId = Id<(?:Text|tsonic_runtime::Text)>;/);
+    assert.match(above, /pub type TextId = Id<String>;/);
     assert.match(above, /pub type CountId = Id<i32>;/);
     assert.match(above, /fn add\(a: &?TextId, b: &?CountId\)/);
     const folder = application(project);
@@ -855,12 +855,12 @@ test("one private alias stays in its module and duplicate applications keep the 
     assert.equal(diagnostic, null);
     const local = project.files.find(file => file.path === "project/local.rs").text;
     const main = project.files.find(file => file.path === "project/main.rs").text;
-    assert.match(local, /pub type Label = Key<Text>;/);
+    assert.match(local, /pub type Label = Key<String>;/);
     assert.match(local, /label: &?Label/);
     assert.match(local, /count: &?Key<i32>/);
     assert.match(local, /amount: &?Key<i32>/);
     assert.doesNotMatch(local, /\b(?:Count|Amount)\b/);
-    assert.match(main, /label: &?Key<Text>/);
+    assert.match(main, /label: &?Key<String>/);
     assert.doesNotMatch(main, /\bLabel\b/);
     const folder = application(project);
     const result = execute(folder, build(folder, false), []);

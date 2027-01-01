@@ -52,12 +52,12 @@ field can carry several such independent names into its enclosing struct.
 When no such separation is needed, two fields read only through the same
 holder can use a single name. Shared currently supplies no such proof, so the writer keeps separate names.
 
-    struct Inspection<'a> { left: &'a Text, right: &'a Text }
+    struct Inspection<'a> { left: &'a str, right: &'a str }
 
 For example, when a loan of the left field is returned separately, or the
 stored type fixes its inner lifetime, keep the distinctions below.
 
-    struct Pair<'a, 'b> { left: &'a Text, right: &'b Text }
+    struct Pair<'a, 'b> { left: &'a str, right: &'b str }
     struct W<'a, 'b> { x: &'a mut H<'b> }
     struct Outer<'a, 'b> { w: W<'a, 'b>, n: i32 }
     struct V<'a, 'b, 'c> { w: &'a W<'b, 'c> }
@@ -73,7 +73,7 @@ The names stand in the order of the fields. An optional field has the names of i
 
 A signature names the lifetimes of its result and gives them to the inputs that lend to them. The result binding of shared says which input lends to which field, and which field of the input carries a loan. All that lends to one place has one name, and an input that lends to two places joins the two names. Where a whole value or a whole reference goes over, its names go over one by one:
 
-    fn new<'a, 'b>(a: &'a Text, b: &'b Text) -> Pair<'a, 'b>
+    fn new<'a, 'b>(a: &'a str, b: &'b str) -> Pair<'a, 'b>
     fn new<'a, 'b>(x: &'a mut H<'b>) -> W<'a, 'b>
     fn read<'a, 'b, 'c>(w: &'a W<'b, 'c>) -> V<'a, 'b, 'c>
     fn base<'a, 'b>(row: &'a mut Row<'b>, trace: &Trace) -> &'a mut Row<'b>

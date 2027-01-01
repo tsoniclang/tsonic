@@ -1,12 +1,11 @@
 import { fromCode } from "./scalars";
-import { join } from "./join";
 
-// The caller transfers the builder when it asks for the finished text.
+// A text that grows by many parts. The caller transfers the builder when it asks for the finished text.
 export class Builder {
-    private parts: string[];
+    text: string;
 
     constructor() {
-        this.parts = [];
+        this.text = "";
     }
 
     append(this: mut<Builder>, scalar: uint32): void {
@@ -14,10 +13,11 @@ export class Builder {
         if (text === null) {
             throw new Error("Expected a Unicode scalar");
         }
-        this.parts.push(text);
+        this.text += text;
     }
 
     finish(this: owned<Builder>): string {
-        return this.parts.join("");
+        const { text } = move(this);
+        return text;
     }
 }

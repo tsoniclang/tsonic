@@ -1,10 +1,10 @@
 #![forbid(unsafe_code)]
 
-use crate::{Text, list};
+use crate::list;
 use std::cmp::Ordering;
 
 #[inline]
-pub fn compare(a: &Text, b: &Text) -> i32 {
+pub fn compare(a: &str, b: &str) -> i32 {
     match a.cmp(b) {
         Ordering::Less => -1,
         Ordering::Equal => 0,
@@ -12,15 +12,15 @@ pub fn compare(a: &Text, b: &Text) -> i32 {
     }
 }
 
-pub fn bytes(text: &Text) -> Vec<u8> {
+pub fn bytes(text: &str) -> Vec<u8> {
     list::count(text.len());
     text.as_bytes().to_vec()
 }
-pub fn from_bytes(value: &[u8]) -> Option<Text> { str::from_utf8(value).ok().map(Text::from) }
+pub fn from_bytes(value: &[u8]) -> Option<String> { str::from_utf8(value).ok().map(String::from) }
 #[inline]
-pub fn from_code(code: u32) -> Option<Text> {
+pub fn from_code(code: u32) -> Option<String> {
     let ch = char::from_u32(code)?;
-    Some(Text::from(&*ch.encode_utf8(&mut [0; 4])))
+    Some(ch.to_string())
 }
 
 #[cfg(test)]
@@ -45,29 +45,34 @@ fn blank(c: char) -> bool {
         | 0x2028 | 0x2029 | 0x202f | 0x205f | 0x3000)
 }
 
-pub fn trim(text: &Text) -> Text {
-    let tail = text.trim_start_matches(blank);
-    let first = text.len() - tail.len();
-    text.part(first..first + tail.trim_end_matches(blank).len())
+pub fn trim(text: &str) -> &str {
+    text.trim_matches(blank)
 }
 
 #[test]
 fn trim_keeps_non_space_scalars() {
-    assert_eq!(trim(&Text::literal("\u{85}\u{feff} \u{3000}")).as_str(), "\u{feff}");
+    assert_eq!(trim("\u{85}\u{feff} \u{3000}"), "\u{feff}");
 }
 
 #[inline]
-pub fn extend(suffix: impl std::borrow::Borrow<Text>, target: &mut Text) {
-    target.extend(suffix.borrow().as_str());
+pub fn append(target: &mut String, value: impl std::fmt::Display) {
+    use std::fmt::Write;
+    write!(target, "{value}").unwrap();
 }
 
 #[test]
-fn suffix_can_share_the_old_allocation() {
-    let mut value = Text::from("λ");
-    extend(value.clone(), &mut value);
+fn suffix_keeps_its_independent_value() {
+    let mut value = String::from("λ");
+    let previous = value.clone();
+    value.push_str(&previous);
+    assert_eq!(previous, "λ");
     assert_eq!(value.as_str(), "λλ");
-    let piece = Text::literal("δ");
-    extend(&piece, &mut value);
+    let piece = String::from("δ");
+    value.push_str(&piece);
     assert_eq!(value.as_str(), "λλδ");
     assert_eq!(piece.as_str(), "δ");
+    append(&mut value, -17);
+    append(&mut value, true);
+    append(&mut value, '😀');
+    assert_eq!(value, "λλδ-17true😀");
 }

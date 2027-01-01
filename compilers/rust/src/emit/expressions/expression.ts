@@ -78,6 +78,7 @@ import {
 } from "./growth.js";
 import {
     discard,
+    compared,
     bindValue,
     ownerValue,
     projectionPlace,
@@ -408,7 +409,9 @@ function writeCompare(frame: mut<Frame>, page: Source, id: ExpressionRef, node: 
     const second = comparisonOperand(frame, page, node.right);
     const right = inspected(frame, page, node.right, second);
     const left = inspected(frame, page, node.left, first);
-    return frame.expression(new Binary(left, relation(node.relation), right));
+    const a = compared(frame, page, node.left, left, right);
+    const b = compared(frame, page, node.right, right, left);
+    return frame.expression(new Binary(a, relation(node.relation), b));
 }
 
 function writePrefix(frame: mut<Frame>, page: Source, id: ExpressionRef, node: Prefix<Use>): ExpressionId | null {
@@ -666,7 +669,7 @@ function writeInterpolate(
         parts.append(frame.tree.templateParts.add(new TemplatePart(value, maximum)));
     }
     if (grows !== growsNot) {
-        return growText(frame, grows, added);
+        return growText(frame, page, node, grows, added);
     }
     const template = new Template(frame.tree.templateParts.run(parts));
     return frame.expression(template);

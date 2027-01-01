@@ -4,13 +4,13 @@
  */
 
 import { design } from "../design.js";
-import { type ImplicitlyCopyable } from "../platform/core.js";
+import { type owned, type ImplicitlyCopyable } from "../platform/core.js";
 
 export class AboveMinimum implements ImplicitlyCopyable {}
 
 export class Residual implements ImplicitlyCopyable {
     readonly text: string;
-    constructor(text: string) {
+    constructor(text: owned<string>) {
         design();
     }
 }

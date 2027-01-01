@@ -1,5 +1,4 @@
 use std::collections::HashMap;
-use tsonic_runtime::Text;
 
 pub fn sieve(limit: u32) -> Option<u32> {
     let mut marked = Vec::new();
@@ -94,7 +93,7 @@ pub fn counted(count: i32) -> i32 {
 
 pub fn spread(source: &[u8]) -> Vec<u8> { source.to_vec() }
 pub fn transfer(source: Vec<u8>) -> Vec<u8> { source }
-pub fn copy_words(source: &[Text]) -> Vec<Text> { source.to_vec() }
+pub fn copy_words(source: &[String]) -> Vec<String> { source.to_vec() }
 
 pub fn middle(source: &[u8], first: u32, last: u32) -> Option<Vec<u8>> {
     let slice = source.get(first as usize..last as usize)?;

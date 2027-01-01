@@ -8,7 +8,7 @@ export class FileText {
     readonly path: string;
     readonly text: string;
 
-    constructor(path: string, text: string) {
+    constructor(path: owned<string>, text: owned<string>) {
         this.path = path;
         this.text = text;
     }
@@ -18,7 +18,7 @@ export class Location implements Copy {
     readonly path: string;
     readonly place: Place | null;
 
-    constructor(path: string, place: Place | null) {
+    constructor(path: owned<string>, place: Place | null) {
         this.path = path;
         this.place = place;
     }
@@ -31,7 +31,13 @@ export class Finding {
     readonly sentence: string;
     readonly related: Location | null;
 
-    constructor(path: string, place: Place | null, code: string, sentence: string, related: Location | null) {
+    constructor(
+        path: owned<string>,
+        place: Place | null,
+        code: owned<string>,
+        sentence: owned<string>,
+        related: Location | null,
+    ) {
         this.path = path;
         this.place = place;
         this.code = code;

@@ -31,6 +31,7 @@ import { rowAt, rowCount } from "@platform/list";
 import { optionalPayload } from "@program/types/type-contents";
 import { arrowPath, supplierTag } from "../../selection/names.js";
 import {
+    Adapt,
     Address,
     Builtin,
     Cloned,
@@ -93,7 +94,7 @@ export function nativeCode(tree: mut<Tree>, forms: Forms, code: TypeId, value: I
             armWord(forms, code, arm),
         );
         const source = tag(tree, forms, code, arm, true);
-        arms.append(tree.mappings.add(new Mapping(source, path, text ? "read" : "same")));
+        arms.append(tree.mappings.add(new Mapping(source, path, text ? "to_owned" : "same")));
     }
     return tree.expressions.add(new Remap(value, tree.mappings.run(arms), false, false));
 }
@@ -424,6 +425,33 @@ function sharedPayload(frame: mut<Frame>, page: Source, source: ArmSource): Expr
     return lent || changing ? frame.expression(new Address(payload, false, true)) : payload;
 }
 
+function packPayload(frame: mut<Frame>, page: Source, source: ArmSource, target: TypeId, read: boolean): ExpressionId {
+    const forms = new Forms(page.program, page.layout);
+    if (!read) {
+        const borrowed =
+            frame.tree.isReference(source.value) &&
+            page.layout.pointer(source.type, readPassing) &&
+            page.program.implicit(source.type) &&
+            !is<Cloned>(frame.tree.expressionAt(source.value));
+        const place = borrowed ? frame.tree.dereference(source.value) : source.value;
+        const value =
+            borrowed && !page.layout.bitwise(source.type)
+                ? frame.expression(cloneValue(page, source.type, place))
+                : place;
+        return pack(frame.tree, forms, target, source.type, value);
+    }
+    const value = sharedPayload(frame, page, source);
+    if (optionalPayload(page.program, target) !== null) {
+        return frame.expression(new Optional(value));
+    }
+    let args = new IdList<Expression>();
+    args.append(value);
+    const path = armPath(frame.tree, forms, target, source.type, true);
+    const inputs = frame.tree.expressions.run(args);
+    const loan = frame.expression(new Builtin(path, inputs, false));
+    return nullable(page.program, target) ? frame.expression(new Optional(loan)) : loan;
+}
+
 // The input can be a selected owner even when the cast result is read.
 // Build the source pattern from its storage and the target from this use.
 export function convertUnion(
@@ -445,29 +473,7 @@ export function convertUnion(
         return frame.expression(new Optional(null));
     }
     if (!page.program.types.kind(source.type).same(kindUnion)) {
-        if (!read) {
-            const borrowed =
-                frame.tree.isReference(source.value) &&
-                page.layout.pointer(source.type, readPassing) &&
-                page.program.implicit(source.type) &&
-                !is<Cloned>(frame.tree.expressionAt(source.value));
-            const place = borrowed ? frame.tree.dereference(source.value) : source.value;
-            const value =
-                borrowed && !page.layout.bitwise(source.type)
-                    ? frame.expression(cloneValue(page, source.type, place))
-                    : place;
-            return pack(frame.tree, forms, target, source.type, value);
-        }
-        const value = sharedPayload(frame, page, source);
-        if (optionalPayload(page.program, target) !== null) {
-            return frame.expression(new Optional(value));
-        }
-        let args = new IdList<Expression>();
-        args.append(value);
-        const path = armPath(frame.tree, forms, target, source.type, true);
-        const inputs = frame.tree.expressions.run(args);
-        const loan = frame.expression(new Builtin(path, inputs, false));
-        return nullable(page.program, target) ? frame.expression(new Optional(loan)) : loan;
+        return packPayload(frame, page, source, target, read);
     }
     const copyArm = !read && !source.loan && !page.program.implicit(source.type) && page.program.implicit(target);
     const reference = (read || copyArm) && !source.loan;
@@ -497,11 +503,17 @@ export function convertUnion(
         origin = frame.tree.read(home);
     }
     if (sameOption && single !== null && page.layout.pointer(single, readPassing)) {
+        const text = page.program.types.kind(single).same(kindString);
         if (read && !source.loan) {
             const place = frame.tree.expressionAt(origin);
-            return frame.expression(new Method(is<Load>(place) && place.safe ? place.pointer : origin, "as_ref"));
+            return frame.expression(
+                new Method(is<Load>(place) && place.safe ? place.pointer : origin, text ? "as_deref" : "as_ref"),
+            );
         }
         if (!read && source.loan && page.program.implicit(single)) {
+            if (text) {
+                return frame.expression(new Adapt(origin, "option-string-owner"));
+            }
             return frame.expression(new Method(origin, page.layout.bitwise(single) ? "copied" : "cloned"));
         }
     }
@@ -526,6 +538,9 @@ export function convertUnion(
             } else if (!page.layout.pointer(arm, readPassing)) {
                 action = "scalar";
             }
+        }
+        if (action === "clone" && page.program.types.kind(arm).same(kindString)) {
+            action = "to_owned";
         }
         maps.append(frame.tree.mappings.add(new Mapping(from, to, action)));
     }

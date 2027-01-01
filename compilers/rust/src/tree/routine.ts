@@ -1,4 +1,4 @@
-import { is, type ImplicitlyCopyable, type uint32 } from "@platform/core";
+import { type owned, is, type ImplicitlyCopyable, type uint32 } from "@platform/core";
 import type { Mark } from "./attribute.js";
 import type { Block } from "./block.js";
 import type { Run } from "./run.js";
@@ -49,7 +49,13 @@ export class RoutineName implements ImplicitlyCopyable {
 
     readonly method: boolean;
 
-    constructor(module: string, worker: string, owner: string | null, name: string, method: boolean) {
+    constructor(
+        module: owned<string>,
+        worker: owned<string>,
+        owner: string | null,
+        name: owned<string>,
+        method: boolean,
+    ) {
         this.module = module;
         this.worker = worker;
         this.method = method;

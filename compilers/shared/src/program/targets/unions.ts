@@ -6,7 +6,15 @@ import type { TemplateTypes, Body } from "../../core/bodies/body.js";
 import type { Slot } from "../../core/storage/slot.js";
 import type { Demand } from "../rows/demand.js";
 import type { InstanceKey } from "../../core/storage/key.js";
-import { is, move, type ImplicitlyCopyable, type borrow, type mut, type uint32 } from "../../platform/core.js";
+import {
+    type owned,
+    is,
+    move,
+    type ImplicitlyCopyable,
+    type borrow,
+    type mut,
+    type uint32,
+} from "../../platform/core.js";
 import { appendRow, createList, replaceRow, rowAt, rowCount, type List } from "../../platform/list.js";
 import { kindAbsence, kindUnion, kindList, kindNominal, kindVariable } from "../../types/domains/domains.js";
 import type { Types } from "../../types/formation/formation.js";
@@ -346,7 +354,7 @@ class PlaceName implements ImplicitlyCopyable {
     readonly owner: string;
     readonly noun: string;
 
-    constructor(site: SourceSite, owner: string, noun: string) {
+    constructor(site: SourceSite, owner: owned<string>, noun: owned<string>) {
         this.site = site;
         this.owner = owner;
         this.noun = noun;

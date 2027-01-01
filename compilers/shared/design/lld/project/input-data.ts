@@ -21,7 +21,7 @@ export class ItemInput {
     readonly text: string;
     readonly form: ItemForm;
 
-    constructor(id: string, name: string, native: string, text: string, form: ItemForm) {
+    constructor(id: owned<string>, name: owned<string>, native: owned<string>, text: owned<string>, form: ItemForm) {
         design();
     }
 }
@@ -32,7 +32,7 @@ export class ReferenceInput {
     readonly exported: boolean;
     readonly from: ModuleKey | null;
 
-    private constructor(name: string, id: string, exported: boolean, from: ModuleKey | null) {
+    private constructor(name: owned<string>, id: owned<string>, exported: boolean, from: ModuleKey | null) {
         design();
     }
 
@@ -52,7 +52,13 @@ export class OmissionInput {
     readonly count: uint32 | null;
     readonly reason: string;
 
-    constructor(id: string, owner: string | null, name: string, count: uint32 | null, reason: string) {
+    constructor(
+        id: owned<string>,
+        owner: string | null,
+        name: owned<string>,
+        count: uint32 | null,
+        reason: owned<string>,
+    ) {
         design();
     }
 }
@@ -63,7 +69,7 @@ export class OmittedRow {
     readonly text: string;
     readonly typed: boolean;
 
-    constructor(id: string, position: uint32, text: string, typed: boolean) {
+    constructor(id: owned<string>, position: uint32, text: owned<string>, typed: boolean) {
         design();
     }
 }
@@ -73,7 +79,7 @@ export class StatementInput {
     readonly name: string;
     readonly row: Statement | null;
 
-    constructor(id: string, name: string, row: Statement | null) {
+    constructor(id: owned<string>, name: owned<string>, row: Statement | null) {
         design();
     }
 }
@@ -87,7 +93,7 @@ export class DescribedInput {
     references: List<ReferenceInput>;
     omissions: List<OmissionInput>;
 
-    constructor(key: ModuleKey, native: string, content: string) {
+    constructor(key: ModuleKey, native: owned<string>, content: owned<string>) {
         design();
     }
 }
@@ -122,8 +128,8 @@ export class SlashInput implements ImplicitlyCopyable {
 
     constructor(
         settings: ModuleKey,
-        specifier: string,
-        exported: string,
+        specifier: owned<string>,
+        exported: owned<string>,
         moduleSpan: SettingsSpan,
         nameSpan: SettingsSpan,
     ) {
@@ -157,7 +163,7 @@ export class TargetInput implements ImplicitlyCopyable {
     readonly key: ModuleKey;
     readonly library: boolean | null;
     readonly target: string;
-    constructor(key: ModuleKey, library: boolean | null, target: string) {
+    constructor(key: ModuleKey, library: boolean | null, target: owned<string>) {
         design();
     }
 }
@@ -169,7 +175,7 @@ export class Refusal {
     readonly reason: string | null;
     readonly several: boolean;
 
-    constructor(owner: string, text: string, library: boolean, reason: string | null, several: boolean) {
+    constructor(owner: owned<string>, text: owned<string>, library: boolean, reason: string | null, several: boolean) {
         design();
     }
 }

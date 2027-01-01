@@ -81,7 +81,7 @@ export class Unfit implements ImplicitlyCopyable {
     // The first type that does not have the value, if the place is a type parameter.
     readonly member: NumericDomain | null;
 
-    constructor(code: Code<Difference>, spelling: string, member: NumericDomain | null) {
+    constructor(code: Code<Difference>, spelling: owned<string>, member: NumericDomain | null) {
         this.code = code;
         this.spelling = spelling;
         this.member = member;

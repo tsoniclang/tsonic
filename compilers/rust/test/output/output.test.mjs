@@ -281,7 +281,7 @@ test("a tagged scalar and text union has named Rust payloads", () => {
     assert.match(code, /pub enum (?:Int32OrString|StringOrInt32)/);
     assert.doesNotMatch(code, /Union_\d+|\w+_[a-f\d]{8}\b/);
     assert.match(code, /Int32\(i32\)/);
-    assert.match(code, /String\(Text\)/);
+    assert.match(code, /String\(String\)/);
     assert.match(code, /if let [\w:]+::Int32\((\w+)\) = &x \{\s+return \*\1;/);
     assert.doesNotMatch(code, /unreachable!\(\)|let payload =/);
     assert.match(code, /::Int32\(\*int32\)/);
@@ -345,8 +345,8 @@ test("a found position is kept and slices the text", () => {
     assert.doesNotMatch(code, /match found \{|slice\(value, &\*/);
     checkClient(
         project,
-        `assert_eq!(library::tail(&Text::literal("λ😀ok"))?.as_str(), "😀ok");
-        assert_eq!(library::tail(&Text::literal("none"))?.as_str(), "");`,
+        `assert_eq!(library::tail("λ😀ok")?.as_str(), "😀ok");
+        assert_eq!(library::tail("none")?.as_str(), "");`,
     );
 });
 
@@ -532,10 +532,10 @@ test("text extension keeps the suffix ahead of the exclusive reference", () => {
         }`);
     assert.equal(diagnostic, null);
     const code = project.files.map(file => file.text).join("\n");
-    assert.match(code, /\bText::extend\(&mut \*s, other\);/);
+    assert.match(code, /\bString::push_str\(&mut \*s, other\);/);
     checkClient(
         project,
-        `let mut s = Text::from("aλ");
+        `let mut s = String::from("aλ");
         let old = s.clone();
         library::grow(&mut s, &old);
         assert_eq!(s.as_str(), "aλaλ");
@@ -594,8 +594,8 @@ test("positions of two texts compare through the check of their owner", () => {
     assert.equal(diagnostic, null);
     checkClient(
         project,
-        `assert!(library::at_start(&Text::from("aλ"), &Text::from("aλ"))?);
-        assert!(library::at_start(&Text::from("a"), &Text::from("b")).is_err());`,
+        `assert!(library::at_start("aλ", "aλ")?);
+        assert!(library::at_start("a", "b").is_err());`,
     );
 });
 
@@ -646,8 +646,8 @@ test("local and field appends reuse the prefix across completion edges", () => {
     );
     assert.equal(diagnostic, null);
     const code = project.files.map(file => file.text).join("\n");
-    assert.match(code, /Text::extend\(&mut output, piece\);/);
-    assert.match(code, /Text::extend\(&mut self\.output, piece\);/);
+    assert.match(code, /String::push_str\(&mut output, piece\);/);
+    assert.match(code, /String::push_str\(&mut self\.output, piece\);/);
     assert.doesNotMatch(
         code.slice(code.indexOf("pub fn localText"), code.indexOf("fn put(")),
         /(?:Clone::clone|\.clone\(\))/,

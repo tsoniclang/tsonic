@@ -7,7 +7,7 @@ export class Fields {
     private readonly before: string;
     wrongs: Wrong[];
 
-    constructor(object: owned<ObjectValue>, before: string) {
+    constructor(object: owned<ObjectValue>, before: owned<string>) {
         this.whole = move(object);
         this.before = before;
         this.wrongs = [];

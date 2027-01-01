@@ -4,14 +4,14 @@
  */
 
 import { design } from "../../design.js";
-import type { ImplicitlyCopyable } from "@platform/core";
+import type { owned, ImplicitlyCopyable } from "@platform/core";
 import type { ArrowForm, Type } from "./type.js";
 
 export class DriverAction implements ImplicitlyCopyable {
     readonly path: string;
     readonly form: ArrowForm;
     readonly caller: boolean;
-    constructor(path: string, form: ArrowForm, caller: boolean) {
+    constructor(path: owned<string>, form: ArrowForm, caller: boolean) {
         design();
     }
 }
@@ -20,7 +20,7 @@ export class DriverCall implements ImplicitlyCopyable {
     readonly path: string;
     readonly caller: boolean;
     readonly fails: boolean;
-    constructor(path: string, caller: boolean, fails: boolean) {
+    constructor(path: owned<string>, caller: boolean, fails: boolean) {
         design();
     }
 }
@@ -28,7 +28,7 @@ export class DriverCall implements ImplicitlyCopyable {
 export class DriverRight implements ImplicitlyCopyable {
     readonly field: string;
     readonly action: DriverAction;
-    constructor(field: string, action: DriverAction) {
+    constructor(field: owned<string>, action: DriverAction) {
         design();
     }
 }
@@ -62,7 +62,7 @@ export class DriverCalls implements ImplicitlyCopyable {
     readonly stop: DriverAction;
     readonly report: DriverCall | null;
     constructor(
-        executor: string,
+        executor: owned<string>,
         frame: FrameCall | null,
         install: InstallCall | null,
         stop: DriverAction,

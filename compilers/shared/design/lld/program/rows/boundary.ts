@@ -89,7 +89,7 @@ export class ExportedAlias implements ImplicitlyCopyable {
     readonly type: TypeId;
     readonly origin: Origin;
 
-    constructor(root: ModuleId, name: string, type: TypeId, origin: Origin) {
+    constructor(root: ModuleId, name: owned<string>, type: TypeId, origin: Origin) {
         design();
     }
 }
@@ -100,7 +100,7 @@ export class Entry implements ImplicitlyCopyable {
     readonly instance: InstanceId;
     readonly origin: Origin;
 
-    constructor(root: ModuleId, name: string, instance: InstanceId, origin: Origin) {
+    constructor(root: ModuleId, name: owned<string>, instance: InstanceId, origin: Origin) {
         design();
     }
 }
@@ -110,7 +110,7 @@ export class Module implements ImplicitlyCopyable {
     readonly name: string;
     readonly path: string;
 
-    constructor(packageInstance: string, name: string, path: string) {
+    constructor(packageInstance: owned<string>, name: owned<string>, path: owned<string>) {
         design();
     }
 

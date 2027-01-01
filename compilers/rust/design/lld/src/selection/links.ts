@@ -12,7 +12,7 @@ import { IdList } from "@base/identity/list";
 import type { ExternalKey } from "@core/storage/key";
 import type { Origin } from "@core/storage/origin";
 import { Refusal } from "@program/targets/refusal";
-import { type ImplicitlyCopyable, type mut, type uint32 } from "@platform/core";
+import { type borrow, type owned, type ImplicitlyCopyable, type mut, type uint32 } from "@platform/core";
 import { type List } from "@platform/list";
 
 export function constantAccess(form: string): boolean {
@@ -44,7 +44,7 @@ export class Effects implements ImplicitlyCopyable {
     readonly error: string;
     readonly completion: string | null;
     readonly close: string | null;
-    constructor(error: string, completion: string | null, close: string | null) {
+    constructor(error: owned<string>, completion: string | null, close: string | null) {
         design();
     }
 }
@@ -63,7 +63,7 @@ export class Link implements ImplicitlyCopyable {
         design();
     }
 
-    constructor(path: string, conversions: Run<string>, effects: Effects, safety: string) {
+    constructor(path: owned<string>, conversions: Run<string>, effects: Effects, safety: owned<string>) {
         design();
     }
 }
@@ -75,11 +75,11 @@ export class Links {
         design();
     }
 
-    begin(this: mut<Links>, id: string, path: string): void {
+    begin(this: mut<Links>, id: string, path: owned<string>): void {
         design();
     }
 
-    bind(this: mut<Links>, id: string, site: uint32, path: string): void {
+    bind(this: mut<Links>, id: string, site: uint32, path: owned<string>): void {
         design();
     }
 
@@ -95,7 +95,7 @@ export class Links {
         design();
     }
 
-    conversion(link: Link, index: uint32): string {
+    conversion(link: Link, index: uint32): borrow<string, this> {
         design();
     }
 

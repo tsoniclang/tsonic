@@ -100,7 +100,7 @@ impl<T: TryRelease, const N: usize> TryRelease for [T; N] {
 #[cfg(test)]
 mod failures {
     use super::*;
-    use crate::{Text, list};
+    use crate::list;
     use std::cell::RefCell;
 
     #[derive(Clone)]
@@ -109,7 +109,7 @@ mod failures {
     impl TryRelease for Item<'_> {
         fn try_release(self) -> Result<(), Failure> {
             self.0.borrow_mut().push(self.1);
-            Err(Failure::new(Text::literal("cleanup"), self.1))
+            Err(Failure::new("cleanup", self.1))
         }
     }
 
@@ -151,8 +151,8 @@ mod failures {
 
     #[test]
     fn a_later_failure_replaces_the_previous_error() {
-        let mut pending = Err(crate::fault::Failure::new(crate::Text::literal("The index is out of range"), "first"));
-        remember(&mut pending, Err(Failure::new(Text::literal("failure"), "hook")));
+        let mut pending = Err(crate::fault::Failure::new("The index is out of range", "first"));
+        remember(&mut pending, Err(Failure::new("failure", "hook")));
         remember(&mut pending, Ok(()));
         assert_eq!(pending.unwrap_err().place(), "hook");
     }
@@ -252,7 +252,7 @@ mod public_owners {
     #[test]
     fn explicit_failure_returns_to_the_owner() {
         fn fail(_: ()) -> Result<(), Failure> {
-            Err(Failure::new(crate::Text::literal("release"), "entry"))
+            Err(Failure::new("release", "entry"))
         }
         let failure = Owned::new((), fail).release().unwrap_err();
         assert_eq!(failure.place(), "entry");
@@ -263,7 +263,7 @@ mod public_owners {
     impl TryReleaseWith<usize> for Ending {
         fn try_release_with(self, executor: &usize) -> Result<(), Failure> {
             self.0.set(self.0.get() + executor);
-            if self.1 { Err(Failure::new(crate::Text::literal("release"), "entry")) } else { Ok(()) }
+            if self.1 { Err(Failure::new("release", "entry")) } else { Ok(()) }
         }
     }
 

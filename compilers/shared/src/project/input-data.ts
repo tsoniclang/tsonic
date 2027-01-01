@@ -18,7 +18,7 @@ export class ItemInput {
     readonly text: string;
     readonly form: ItemForm;
 
-    constructor(id: string, name: string, native: string, text: string, form: ItemForm) {
+    constructor(id: owned<string>, name: owned<string>, native: owned<string>, text: owned<string>, form: ItemForm) {
         this.id = id;
         this.name = name;
         this.native = native;
@@ -34,7 +34,7 @@ export class ReferenceInput {
     readonly exported: boolean;
     readonly from: ModuleKey | null;
 
-    private constructor(name: string, id: string, exported: boolean, from: ModuleKey | null) {
+    private constructor(name: owned<string>, id: owned<string>, exported: boolean, from: ModuleKey | null) {
         this.name = name;
         this.id = id;
         this.exported = exported;
@@ -57,7 +57,13 @@ export class OmissionInput {
     readonly count: uint32 | null;
     readonly reason: string;
 
-    constructor(id: string, owner: string | null, name: string, count: uint32 | null, reason: string) {
+    constructor(
+        id: owned<string>,
+        owner: string | null,
+        name: owned<string>,
+        count: uint32 | null,
+        reason: owned<string>,
+    ) {
         this.id = id;
         this.owner = owner;
         this.name = name;
@@ -73,7 +79,7 @@ export class OmittedRow {
     readonly text: string;
     readonly typed: boolean;
 
-    constructor(id: string, position: uint32, text: string, typed: boolean) {
+    constructor(id: owned<string>, position: uint32, text: owned<string>, typed: boolean) {
         this.id = id;
         this.position = position;
         this.text = text;
@@ -87,7 +93,7 @@ export class StatementInput {
     // Null if the caller has named something that is not known.
     readonly row: Statement | null;
 
-    constructor(id: string, name: string, row: Statement | null) {
+    constructor(id: owned<string>, name: owned<string>, row: Statement | null) {
         this.id = id;
         this.name = name;
         this.row = row;
@@ -104,7 +110,7 @@ export class DescribedInput {
     references: List<ReferenceInput>;
     omissions: List<OmissionInput>;
 
-    constructor(key: ModuleKey, native: string, content: string) {
+    constructor(key: ModuleKey, native: owned<string>, content: owned<string>) {
         this.key = key;
         this.native = native;
         this.content = content;
@@ -151,8 +157,8 @@ export class SlashInput implements ImplicitlyCopyable {
 
     constructor(
         settings: ModuleKey,
-        specifier: string,
-        exported: string,
+        specifier: owned<string>,
+        exported: owned<string>,
         moduleSpan: SettingsSpan,
         nameSpan: SettingsSpan,
     ) {
@@ -204,7 +210,7 @@ export class TargetInput implements ImplicitlyCopyable {
     readonly key: ModuleKey;
     readonly library: boolean | null;
     readonly target: string;
-    constructor(key: ModuleKey, library: boolean | null, target: string) {
+    constructor(key: ModuleKey, library: boolean | null, target: owned<string>) {
         this.key = key;
         this.library = library;
         this.target = target;
@@ -219,7 +225,7 @@ export class Refusal {
     // Whether more than one library has the name.
     readonly several: boolean;
 
-    constructor(owner: string, text: string, library: boolean, reason: string | null, several: boolean) {
+    constructor(owner: owned<string>, text: owned<string>, library: boolean, reason: string | null, several: boolean) {
         this.owner = owner;
         this.text = text;
         this.library = library;

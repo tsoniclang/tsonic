@@ -19,7 +19,7 @@ export class WantedModule {
     readonly site: Span;
     readonly extent: Extent;
 
-    constructor(address: Address, specifier: string, names: owned<List<string>>, site: Span, extent: Extent) {
+    constructor(address: Address, specifier: owned<string>, names: owned<List<string>>, site: Span, extent: Extent) {
         design();
     }
 }

@@ -8,7 +8,7 @@ import type { Families } from "../layout/definitions.js";
  * Reserve each static trait in the type namespace alongside tagged and dynamic types, in selected order.
  * Claim the enum names and variant spellings once for the selected tagged family. Transfer those spellings to each closed application by the retained arm mapping, including nullable partners.
  * Owns: Selected class, union and routine names, including loan companions and per-enum case collisions.
- * Reserve and claim names only for final representatives. Reuse their exact positions for later applications.
+ * Reserve and claim names only for final representatives. Reuse their exact positions for later applications. Bind a union alias to the existing word indices of the representative and its selected arms.
  * Use the declaration stem for a generic group when concrete specializations coexist.
  * Use the same prelude reservation for declarations and consumer aliases.
  * Give disjoint concrete applications of a generic receiver distinct name scopes. Preserve the words reserved for its open methods.

@@ -24,7 +24,7 @@ import {
     type Trait,
     type SliceView,
 } from "../tree/item.js";
-import { type mut, type owned, type uint32 } from "@platform/core";
+import { type borrow, type mut, type owned, type uint32 } from "@platform/core";
 import { type List } from "@platform/list";
 import type { Program } from "@program/rows/program";
 import type { Selection } from "@program/targets/control/select";
@@ -48,7 +48,7 @@ export class OutputModule {
     functions: IdList<InstanceKey>;
     arrows: IdList<ClosureKey>;
 
-    constructor(id: ModuleId, name: string, path: string) {
+    constructor(id: ModuleId, name: owned<string>, path: owned<string>) {
         design();
     }
 }
@@ -71,7 +71,7 @@ export class OutputModules {
         design();
     }
 
-    name(id: ModuleId): string {
+    name(id: ModuleId): borrow<string, this> {
         design();
     }
 }

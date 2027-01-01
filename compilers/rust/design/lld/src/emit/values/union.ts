@@ -1,4 +1,5 @@
 /** [lld]
+ * Pack a single payload before remapping union alternatives. An owned destination needs its own value from a borrowed payload. Keep a reference when the destination is a loan.
  * For a native optional read, use as_ref on the reference supplied by a checked load.
  * A reference to a whole formal result supplies a place. Only the caller converts that place to an optional view or reads a scalar from it.
  * A shared arm made from an exclusive address requires a shared reborrow before forming the variant. The saved variant must never own the exclusive address.
@@ -39,6 +40,7 @@ export function tag(tree: mut<Tree>, forms: Forms, union: TypeId, arm: TypeId, l
 }
 
 /** [lld] Use the native code representation of a selected failure. */
+/** [lld] A restored failure owns the bytes of a named code. Keep the selected arm and use to_owned on the str loan. */
 export function nativeCode(tree: mut<Tree>, forms: Forms, code: TypeId, value: Id<Expression>): Id<Expression> {
     design();
 }
@@ -104,6 +106,7 @@ export function resultUnion(
 }
 
 /** [lld] Convert the stored enum at a cast, save, iteration delivery or handoff. At widening from absence, evaluate nonliteral input once at the source type with a typed wildcard. Supply None at the target type. */
+/** [lld] Use as_deref on an optional String owner. Copy str bytes only on conversion to an owned result, including a selected tagged arm. */
 export function convertUnion(
     frame: mut<Frame>,
     page: Source,

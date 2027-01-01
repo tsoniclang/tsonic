@@ -46,7 +46,7 @@ export class Writer {
         }
     }
 
-    finish(): string {
+    finish(this: mut<Writer>): string {
         return finishText(this.pieces);
     }
 }

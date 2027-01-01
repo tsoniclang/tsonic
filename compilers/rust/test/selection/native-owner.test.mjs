@@ -485,13 +485,13 @@ test("a stored Send job is consumed on early completion or rejection and ends ex
     project.files.find(file => file.path === "lib.rs").text += `
 pub mod native {
     use std::sync::atomic::{AtomicI32, Ordering::SeqCst};
-    use tsonic_runtime::{Failure, Text};
+    use tsonic_runtime::Failure;
     pub static SEEN: AtomicI32 = AtomicI32::new(0);
     pub static OUTCOME: std::sync::Mutex<Option<Result<(), Failure>>> = std::sync::Mutex::new(None);
     pub fn note(n: i32) { SEEN.fetch_add(n, SeqCst); }
     pub fn submit(job: impl FnOnce() -> Result<(), Failure> + Send + 'static) -> Result<(), Failure> {
         if SEEN.load(SeqCst) < 0 {
-            return Err(Failure::new(Text::literal("refused"), "submit"));
+            return Err(Failure::new("refused", "submit"));
         }
         let result = std::thread::spawn(job).join().unwrap();
         *OUTCOME.lock().unwrap() = Some(result);
@@ -515,7 +515,7 @@ fn main() {
         if expected.is_empty() {
             result.unwrap();
         } else {
-            assert_eq!(result.unwrap_err().message().as_str(), expected);
+            assert_eq!(result.unwrap_err().message(), expected);
         }
         assert_eq!(SEEN.load(SeqCst), after);
     }
@@ -562,7 +562,7 @@ fn main() {
     library::run(true).unwrap();
     assert_eq!(SEEN.load(SeqCst), -8);
     SEEN.store(0, SeqCst);
-    assert_eq!(library::run(false).unwrap_err().message().as_str(), "call");
+    assert_eq!(library::run(false).unwrap_err().message(), "call");
     assert_eq!(SEEN.load(SeqCst), 3);
 }`,
     );

@@ -7,7 +7,7 @@
 
 import { design } from "../../design.js";
 import type { Expression, Part, VariantPath } from "./expression.js";
-import type { ImplicitlyCopyable, uint32 } from "@platform/core";
+import type { owned, ImplicitlyCopyable, uint32 } from "@platform/core";
 import type { Binding } from "./binding.js";
 import type { Run } from "./run.js";
 import type { Block } from "./block.js";
@@ -237,7 +237,7 @@ export class Jump implements ImplicitlyCopyable {
     readonly label: uint32;
     readonly target: string;
 
-    constructor(label: uint32, target: string) {
+    constructor(label: uint32, target: owned<string>) {
         design();
     }
 }
@@ -475,7 +475,7 @@ export class Attempt implements ImplicitlyCopyable {
 export class Defer implements ImplicitlyCopyable {
     readonly field: string;
     readonly job: uint32;
-    constructor(field: string, job: uint32) {
+    constructor(field: owned<string>, job: uint32) {
         design();
     }
 }
@@ -647,7 +647,7 @@ export class Destination implements ImplicitlyCopyable {
     readonly gap: uint32;
     readonly target: Id<Binding>;
     readonly next: Id<Expression> | null;
-    constructor(gap: uint32, target: Id<Binding>, next: Id<Expression> | null, field: string) {
+    constructor(gap: uint32, target: Id<Binding>, next: Id<Expression> | null, field: owned<string>) {
         design();
     }
 }

@@ -1,4 +1,5 @@
 /** [lld]
+ * A full text slice borrows the entire subject for a match. Parenthesize it before selecting the range.
  * Use the width of the argument list as well as the available columns to decide whether a call fits.
  * Initialize an identity marker only for the storage layout which declares it.
  * Use the same receiver precedence and safe automatic reborrow for a selected trait method as for an inherent method.

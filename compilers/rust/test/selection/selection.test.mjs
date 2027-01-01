@@ -61,10 +61,9 @@ test("the native link uses the declaration identity and guards the synchronous c
     api.linkNeeds(options, "none", null, null, "safe");
     const { project, diagnostic } = emitUniform(assembly, options);
     assert.equal(diagnostic, null);
-    assert.match(
-        project.files.find(row => row.path === "lib.rs").text,
-        /tsonic_runtime::native\(\|\| native::tick\(\)\)/,
-    );
+    const root = project.files.find(row => row.path === "lib.rs").text;
+    assert.match(root, /use tsonic_runtime::native;/);
+    assert.match(root, /native\(\|\| native::tick\(\)\)/);
 });
 
 test("a missing conversion blames the use and a wrong path or effect blames the declaration", () => {
@@ -107,14 +106,15 @@ test("a Rust string conversion keeps ordinary errors at the external boundary", 
     api.selectEntry(options, 0);
     api.linkFunction(options, "edge#read", "std::fs::read_to_string");
     api.linkValue(options, "str");
-    api.linkValue(options, "string");
+    api.linkValue(options, "direct");
     api.linkNeeds(options, "display", null, null, "safe");
     const { project, diagnostic } = emitUniform(checked.assembly, options);
     assert.equal(diagnostic, null);
     const root = project.files.find(file => file.path === "lib.rs").text;
-    assert.match(root, /std::fs::read_to_string\(.*\.as_str\(\)/);
-    assert.match(root, /map_err\(\|error\| tsonic_runtime::fault::from_native/);
-    assert.match(root, /tsonic_runtime::Text::from/);
+    assert.match(root, /std::fs::read_to_string\(\w+\)/);
+    assert.match(root, /use tsonic_runtime::fault::from_native;/);
+    assert.match(root, /map_err\(\|error\| from_native\(error\)\)\?/);
+    assert.doesNotMatch(root, /\.to_owned\(\)|\.as_str\(\)|String::from/);
 });
 
 test("duplicate and unfinished links fail only for selected declarations", () => {
@@ -168,7 +168,7 @@ test("a borrowed native result retains the argument address", () => {
     );
     assert.match(
         root,
-        /pub fn \w+<'a>\((\w+): &'a [\w:]+\) -> &'a [\w:]+ \{\s*return tsonic_runtime::native\(move \|\| native::same\(\1\)\);/,
+        /pub fn \w+<'a>\((\w+): &'a [\w:]+\) -> &'a [\w:]+ \{\s*native\(move \|\| native::same\(\1\)\)\s*\}/,
     );
 });
 
@@ -182,13 +182,12 @@ test("a native future starts under the loop and propagates close", () => {
             { close },
         );
     // Only the returned future may cross the suspension, never the call's input loans.
-    const order =
-        /(_v\d+) = tsonic_runtime::native\(\|\| native::later\(\)\);\s*[^;]*task::started_with\(tsonic_runtime::native_future\(\1, /;
+    const order = /(\w+) = native\(\|\| native::later\(\)\);\s*[^;]*started_with\(native_future\(\1, /;
     for (const close of [null, "native::close"]) {
         const root = emit(close);
         assert.match(root, order);
         assert.ok(root.includes(", " + (close ?? "|_| Ok(())") + "), |"));
-        assert.doesNotMatch(root.replace(/native_future\(_v\d+,/, "native_future(native::later(),"), order);
+        assert.doesNotMatch(root.replace(/native_future\(\w+,/, "native_future(native::later(),"), order);
     }
 });
 
@@ -268,21 +267,23 @@ test("a reached native class has exactly one Rust type path", () => {
     api.linkTrait(options, "edge#Pair", "core::clone::Clone");
     const { project, diagnostic } = emitUniform(checked.assembly, options);
     assert.equal(diagnostic, null);
-    assert.match(project.files.find(row => row.path === "tsonic_types.rs").text, /pub type \w+ = native::Pair;/);
+    const all = project.files.map(row => row.text).join("\n");
+    assert.equal(all.match(/pub type \w+ = native::Pair;/g)?.length, 1, all);
     api.linkClass(options, "edge#Pair", "native::Other");
     missingClass();
 });
 
-test("nested native containers convert each owned element exactly once", () => {
+test("nested native string containers transfer owners without mapping elements", () => {
     const root = nativeExample(
         "export declare function texts(): (string | null)[];",
         "export function run(): (string | null)[] { return texts(); }",
         "texts",
-        ["vec(option(string))"],
+        ["direct"],
         false,
     );
     assert.equal(root.split("native::texts()").length, 2);
-    assert.match(root, /into_iter\(\)\.map\(\|.*\.map\(\|.*Text::from/);
+    assert.match(root, /Vec<Option<String>>/);
+    assert.doesNotMatch(root, /\.into_iter\(\)|\.to_owned\(\)|\.clone\(\)/);
 });
 
 test("a range binds its source before assigning named record fields", () => {
@@ -327,7 +328,7 @@ test("a native callback with a propagation contract returns its failure unchange
     const { project, diagnostic } = emitUniform(checked.assembly, options);
     assert.equal(diagnostic, null);
     const root = project.files.find(row => row.path === "lib.rs").text;
-    assert.match(root, /move \|\| -> Result<_, tsonic_runtime::Failure> \{ Ok\(\w+\.call\(\)\?\) \}/);
+    assert.match(root, /let (\w+) = \w+; move \|\| -> Result<_, Failure> \{ Ok\(\1\.call\(\)\?\) \}/);
     assert.doesNotMatch(root, /unsafe \{/);
     assert.doesNotMatch(root, /map_err/);
 });
@@ -343,7 +344,7 @@ test("a copied double reference is confined to the native call", () => {
     assert.match(root, /native::copied\(&&/);
 });
 
-test("a native callback converts an owned vector on both sides of the call", () => {
+test("a native callback preserves the owned string vector on both sides of the call", () => {
     const facts = {
         fails: true,
         reenters: true,
@@ -366,13 +367,14 @@ test("a native callback converts an owned vector on both sides of the call", () 
     const options = api.createOptions();
     api.selectEntry(options, 0);
     api.linkFunction(options, "edge#apply", "native::apply");
-    api.linkValue(options, "FnOnce(vec(string),vec(string))");
+    api.linkValue(options, "FnOnce(direct,direct)");
     api.linkValue(options, "direct");
     api.linkNeeds(options, "failure", null, null, "safe");
     const { project, diagnostic } = emitUniform(checked.assembly, options);
     assert.equal(diagnostic, null);
     const root = project.files.find(row => row.path === "lib.rs").text;
-    assert.match(root, /into_iter\(\)\.map.*Text::from.*\?\)\.into_iter\(\)\.map.*to_owned/);
+    assert.match(root, /\.call\(\w+\)\?/);
+    assert.doesNotMatch(root, /\.into_iter\(\)|\.to_owned\(\)|\.clone\(\)/);
 });
 
 test("qualified trait paths allow exactly one member and no expression", () => {
@@ -423,7 +425,7 @@ test("one provider keeps conversions per closed application regardless of bindin
     );
     const bind = (options, i) => {
         api.linkApplication(options, assembly.program, all.indexOf(sites[i]), "native::same");
-        const conversion = sites[i].result.type === "i32" ? "direct" : "string";
+        const conversion = "direct";
         api.linkValue(options, conversion);
         api.linkValue(options, conversion);
         api.linkNeeds(options, "none", null, null, "safe");
@@ -627,7 +629,7 @@ test("a plain native call does not acquire an ambient executor", () => {
     assert.doesNotMatch(text, /start::require|ts0_executor/);
 });
 
-test("a callback lends converted String and Option<String> until the call returns", () => {
+test("a callback borrows String and Option<String> contents until the call returns", () => {
     const facts = {
         fails: true,
         reenters: true,
@@ -650,7 +652,7 @@ test("a callback lends converted String and Option<String> until the call return
     const options = api.createOptions();
     api.selectEntry(options, 0);
     api.linkFunction(options, "edge#notify", "native::notify");
-    api.linkValue(options, "FnMut(string,option(string),direct)");
+    api.linkValue(options, "FnMut(direct,direct,direct)");
     api.linkValue(options, "direct");
     api.linkNeeds(options, "failure", null, null, "safe");
     const { project, diagnostic } = emitUniform(checked.assembly, options);
@@ -658,7 +660,7 @@ test("a callback lends converted String and Option<String> until the call return
     const root = project.files.find(row => row.path === "lib.rs").text;
     assert.match(
         root,
-        /\.call\(&tsonic_runtime::Text::from\(\(arg1\)\.as_str\(\)\), \(\(arg2\)\.map\(.*tsonic_runtime::Text::from.*\)\)\.as_ref\(\)\)\?/,
+        /move \|(\w+), (\w+)\| -> Result<_, Failure> \{ Ok\(\w+\.call\(&\1, \(\2\)\.as_deref\(\)\)\?\) \}/,
     );
     assert.doesNotMatch(root, /unsafe \{|NonNull/);
 });

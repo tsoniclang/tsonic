@@ -13,7 +13,7 @@ export class Marker {
     readonly unsafe: boolean;
     readonly repeatable: boolean;
 
-    constructor(instance: string, path: string, derive: boolean) {
+    constructor(instance: owned<string>, path: owned<string>, derive: boolean) {
         this.instance = instance;
         this.crate = derive ? path.split("::")[0] : "core";
         this.path = path;

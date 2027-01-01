@@ -1,4 +1,4 @@
-import { Error, type ImplicitlyCopyable, type mut, type uint32 } from "@platform/core";
+import { type owned, Error, type ImplicitlyCopyable, type mut, type uint32 } from "@platform/core";
 import { groupName } from "../../tree/work.js";
 import { concat } from "../../platform/format.js";
 import { lifetimeArguments } from "../names.js";
@@ -94,7 +94,7 @@ export class StepOwner implements ImplicitlyCopyable {
     readonly lifetimes: uint32;
     readonly tied: boolean;
     readonly changes: boolean;
-    constructor(name: string, lifetimes: uint32, tied: boolean, changes: boolean) {
+    constructor(name: owned<string>, lifetimes: uint32, tied: boolean, changes: boolean) {
         this.name = name;
         this.lifetimes = lifetimes;
         this.tied = tied;

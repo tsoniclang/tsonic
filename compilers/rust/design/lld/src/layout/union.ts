@@ -6,7 +6,7 @@
 import { design } from "../../design.js";
 import type { Definitions } from "@program/targets/definitions";
 import type { Program } from "@program/rows/program";
-import type { mut, uint32 } from "@platform/core";
+import type { borrow, owned, mut, uint32 } from "@platform/core";
 import type { TypeId } from "@types/rows/type-rows";
 
 export function absence(program: Program, type: TypeId): boolean {
@@ -27,15 +27,24 @@ export class UnionNames {
         design();
     }
 
-    define(this: mut<UnionNames>, root: TypeId, name: string, loan: string): void {
+    define(this: mut<UnionNames>, root: TypeId, name: owned<string>, loan: owned<string>): void {
         design();
     }
 
-    add(this: mut<UnionNames>, root: TypeId, arm: TypeId, name: string): void {
+    add(this: mut<UnionNames>, root: TypeId, arm: TypeId, name: owned<string>): void {
         design();
     }
 
-    name(program: Program, union: TypeId, loan: boolean): string {
+    /** [lld] Index both enum names by the same words as the selected representative. Reject duplicate or missing entries. */
+    alias(this: mut<UnionNames>, root: TypeId, representative: TypeId): void {
+        design();
+    }
+    /** [lld] Index an alternative by the position of the corresponding representative payload. */
+    aliasArm(this: mut<UnionNames>, root: TypeId, arm: TypeId, representative: TypeId, member: TypeId): void {
+        design();
+    }
+
+    name(program: Program, union: TypeId, loan: boolean): borrow<string, this> {
         design();
     }
 
@@ -43,7 +52,7 @@ export class UnionNames {
         design();
     }
 
-    variant(program: Program, union: TypeId, arm: TypeId): string {
+    variant(program: Program, union: TypeId, arm: TypeId): borrow<string, this> {
         design();
     }
 }

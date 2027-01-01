@@ -19,7 +19,7 @@ import type { Origin } from "./origin.js";
 import type { StepId } from "../../types/domains/steps.js";
 import type { CallSignature } from "./signature.js";
 import type { Run, ProgramPool } from "./run.js";
-import { type ImplicitlyCopyable, is, type uint32 } from "../../platform/core.js";
+import { type owned, type ImplicitlyCopyable, is, type uint32 } from "../../platform/core.js";
 
 // Only a value of such a type knows what it contains.
 export function hidden(kind: Kind): boolean {
@@ -72,7 +72,13 @@ export class Field implements ImplicitlyCopyable {
     // It is declared `private`.
     readonly restricted: boolean;
 
-    constructor(declaration: FieldDeclaration | null, step: StepId, name: string, type: TypeId, content: PassingMode) {
+    constructor(
+        declaration: FieldDeclaration | null,
+        step: StepId,
+        name: owned<string>,
+        type: TypeId,
+        content: PassingMode,
+    ) {
         this.declared = declaration === null ? null : declaration.declared;
         this.origin = declaration === null ? null : declaration.origin;
         this.step = step;
@@ -133,7 +139,7 @@ export class ClassLayout implements ImplicitlyCopyable {
     readonly form: ClassForm;
     readonly fields: Run<Field, ProgramPool>;
 
-    constructor(origin: Origin, type: TypeId, name: string, form: ClassForm, fields: Run<Field, ProgramPool>) {
+    constructor(origin: Origin, type: TypeId, name: owned<string>, form: ClassForm, fields: Run<Field, ProgramPool>) {
         this.requiresFinish = false;
         this.origin = origin;
         this.type = type;
@@ -166,7 +172,7 @@ export class InterfaceLayout implements ImplicitlyCopyable {
     constructor(
         origin: Origin,
         type: TypeId,
-        name: string,
+        name: owned<string>,
         external: string | null,
         requirements: Run<Requirement, ProgramPool>,
     ) {
@@ -186,7 +192,7 @@ export class Requirement implements ImplicitlyCopyable {
 
     readonly signature: CallSignature;
 
-    constructor(name: string, external: string | null, signature: CallSignature) {
+    constructor(name: owned<string>, external: string | null, signature: CallSignature) {
         this.name = name;
         this.external = external;
         this.signature = signature;

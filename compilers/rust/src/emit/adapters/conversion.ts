@@ -16,7 +16,7 @@ import { findUnits, scalarAt, sliceUnits, unitLength } from "@platform/strings";
 import { type TypeId, readPassing } from "@types/rows/type-rows";
 import { is, move, type ImplicitlyCopyable, type borrow, type mut, type uint32 } from "@platform/core";
 import { Binding } from "../../tree/binding.js";
-import { kindCallable } from "@types/domains/domains";
+import { kindCallable, kindString } from "@types/domains/domains";
 import { errorMode } from "../../selection/links.js";
 import {
     NativeResult,
@@ -92,7 +92,8 @@ function incoming(
         if (!side.temporary || item === null || forms.layout.releasing.has(item) || !forms.program.implicit(item)) {
             return null;
         }
-        const copy = tree.expressions.add(new Adapt(value, "optional-copy"));
+        const owned = forms.program.types.kind(item).same(kindString) ? "option-string-owner" : "optional-copy";
+        const copy = tree.expressions.add(new Adapt(value, owned));
         return tree.expressions.add(new Address(copy, false, true));
     }
     if (form === "&" && ownerList(tree, type)) {
@@ -126,14 +127,8 @@ function incoming(
     if (form === "isize" && type.name === "i64") {
         return tree.expressions.add(new Cast(value, "isize"));
     }
-    const inner = type.inner;
-    if (form === "string" && type.name === "tsonic_runtime::Text") {
-        return tree.expressions.add(new Adapt(value, form));
-    }
-    if (inner !== null && type.name === "&" && tree.types.at(inner).name === "tsonic_runtime::Text") {
-        if (form === "str" || form === "ref-string") {
-            return tree.expressions.add(new Adapt(value, form));
-        }
+    if (form === "str" && target !== null && type.name === "&" && tree.types.at(target).name === "str") {
+        return value;
     }
     return null;
 }
@@ -165,11 +160,8 @@ function outgoing(tree: mut<Tree>, value: Id<Expression>, form: string, type: Ty
         }
         return value;
     }
-    if (type.name !== "tsonic_runtime::Text") {
+    if (type.name !== "String") {
         return null;
-    }
-    if (form === "string") {
-        return tree.expressions.add(new Adapt(value, "from-string"));
     }
     if (form === "copy-str" || form === "copy-string" || form === "cow-str") {
         return tree.expressions.add(new Adapt(value, form));
@@ -563,22 +555,16 @@ function argument(
     if (conversion === "direct" && name === "&") {
         return tree.expressions.add(new Address(value, false, true));
     }
-    if (conversion === "string" && name === "&") {
-        const text = tree.expressions.add(new Adapt(value, "from-string"));
-        return tree.expressions.add(new Address(text, false, true));
-    }
     const inner = side.type.inner;
     if (
-        (conversion === "option(string)" || conversion === "option(direct)") &&
+        (conversion === "direct" || conversion === "option(direct)") &&
         name === "Option" &&
         inner !== null &&
         tree.types.at(inner).name === "&"
     ) {
-        const text = convert(tree, forms, value, conversion, side);
-        if (text === null) {
-            return null;
-        }
-        return tree.expressions.add(new Adapt(text, "option-read"));
+        const item = optionalPayload(forms.program, side.id);
+        const text = item !== null && forms.program.types.kind(item).same(kindString);
+        return tree.expressions.add(new Adapt(value, text ? "option-string-read" : "option-read"));
     }
     if (conversion === "&mut") {
         return name === "&mut" ? value : null;
@@ -590,12 +576,13 @@ function argument(
         const inner = tree.expressions.add(new Adapt(value, "copy"));
         return name === "&" ? inner : tree.expressions.add(new Adapt(inner, "copy"));
     }
-    if (conversion !== "str" && conversion !== "ref-string" && conversion !== "ref-copy(copy-str)") {
-        return convert(tree, forms, value, conversion, side);
+    if (conversion === "str" || conversion === "ref-copy(copy-str)") {
+        if (name !== "&") {
+            return null;
+        }
+        return conversion === "str" ? value : tree.expressions.add(new Adapt(value, "copy"));
     }
-    const source = conversion === "ref-copy(copy-str)" ? tree.expressions.add(new Adapt(value, "copy")) : value;
-    const text = tree.expressions.add(new Adapt(source, conversion === "ref-string" ? "copy-string" : "copy-str"));
-    return tree.expressions.add(new Address(text, false, true));
+    return convert(tree, forms, value, conversion, side);
 }
 
 function callback(tree: mut<Tree>, forms: Forms, type: TypeId, input: CallbackInput): Id<Expression> | null {

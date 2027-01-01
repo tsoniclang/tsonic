@@ -64,7 +64,7 @@ function restored(tree: mut<Tree>, forms: Forms, id: ExternalId, inputs: Run<Par
     argumentsList.append(nativeCode(tree, forms, code, value));
     for (let i: uint32 = 2; i < 4; i += 1) {
         const input = parameter(tree, inputs, i);
-        argumentsList.append(tree.expressions.add(new Method(input, "clone")));
+        argumentsList.append(tree.expressions.add(new Method(input, "to_owned")));
     }
     const run = tree.expressions.run(argumentsList);
     return tree.expressions.add(new Builtin("tsonic_runtime::Failure::from_host", run, false));

@@ -83,7 +83,7 @@ export function callTypes(
     design();
 }
 
-/** [lld] Choose method lookup on concrete value representations with a reserved Clone name. Keep an explicit trait for generic bodies, native wrappers and indirect function storage. */
+/** [lld] Copy the selected str or String into a String with to_owned. Choose clone on other concrete representations with a reserved Clone name. Keep an explicit trait for generic bodies, native wrappers and indirect function storage. */
 export function cloneValue(page: Source, type: TypeId, value: Id<Expression>): Cloned {
     design();
 }

@@ -29,7 +29,7 @@ export class AmbientRequest implements ImplicitlyCopyable {
     readonly specifier: string;
     readonly place: Span;
 
-    constructor(address: AddressId | null, owner: string, specifier: string, place: Span) {
+    constructor(address: AddressId | null, owner: owned<string>, specifier: owned<string>, place: Span) {
         design();
     }
 }

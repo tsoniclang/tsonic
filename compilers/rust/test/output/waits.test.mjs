@@ -27,11 +27,11 @@ fn main() {
     ready.close().unwrap();
     let declined = tsonic_runtime::task::subscription(|_| Ok(Box::new(|live| {
         assert!(live);
-        Err(tsonic_runtime::fault::Failure::new(tsonic_runtime::Text::literal("The index is out of range"), "close after refusal"))
+        Err(tsonic_runtime::fault::Failure::new("The index is out of range", "close after refusal"))
     }))).unwrap();
     let failure = declined.independent(|_, _, independent| {
         assert!(independent);
-        Err(tsonic_runtime::fault::Failure::new(tsonic_runtime::Text::literal("The index is out of range"), "refuse"))
+        Err(tsonic_runtime::fault::Failure::new("The index is out of range", "refuse"))
     });
     assert_eq!(failure.err().unwrap().place(), "close after refusal");
     let polls = std::rc::Rc::new(std::cell::Cell::new(0));
@@ -98,11 +98,11 @@ fn main() {
         let parent = library::run(Owned::new(input, TryRelease::try_release), &library::case_driver::Executor)${arrow ? "" : "?"};
         let error = parent.${arrow ? "release" : "close"}().unwrap_err();
         assert_eq!(calls.get(), 1);
-        assert_eq!(error.message().as_str(), "closed");
+        assert_eq!(error.message(), "closed");
 
         for fail in [false, true] {
             let child = started(async move {
-                if fail { Failed(tsonic_runtime::fault::Failure::new(tsonic_runtime::Text::literal("The index is out of range"), "child")) } else { Delivered(5) }
+                if fail { Failed(tsonic_runtime::fault::Failure::new("The index is out of range", "child")) } else { Delivered(5) }
             }, |_| Ok(()))?;
             let parent = library::run(Owned::new(child, TryRelease::try_release), &library::case_driver::Executor)${arrow ? "" : "?"};
             let task = ${arrow ? "parent.transfer()" : "parent"};
@@ -133,7 +133,7 @@ fn main() {
     library::case_driver::finish(async {
         let task = library::run().transfer();
         let failure = task.wait().await;
-        assert!(matches!(failure, tsonic_runtime::task::Delivery::Failed(e) if e.message().as_str() == "inside"));
+        assert!(matches!(failure, tsonic_runtime::task::Delivery::Failed(e) if e.message() == "inside"));
         Ok(())
     }).unwrap();
 }`,
@@ -159,7 +159,7 @@ fn main() {
     library::case_driver::finish(async {
         for fails in [false, true] {
             let wait = native_future(std::future::pending::<i32>(), move |_| {
-                if fails { Err(fault::Failure::new(tsonic_runtime::Text::literal("The index is out of range"), "close")) } else { Ok(()) }
+                if fails { Err(fault::Failure::new("The index is out of range", "close")) } else { Ok(()) }
             });
             let input = started(wait, |_| Ok(()))?;
             assert_eq!(library::run(Owned::new(input, TryRelease::try_release))?, if fails { 2 } else { 3 });

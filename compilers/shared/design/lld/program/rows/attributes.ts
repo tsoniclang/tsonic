@@ -37,7 +37,7 @@ export class AttributeMember implements ImplicitlyCopyable {
     readonly name: string;
     readonly parameter: uint32 | null;
 
-    constructor(name: string, parameter: uint32 | null) {
+    constructor(name: owned<string>, parameter: uint32 | null) {
         design();
     }
 }
@@ -54,7 +54,7 @@ export class AttributeSubject implements ImplicitlyCopyable {
         declaration: DeclarationId,
         origin: Origin,
         place: AttributePlace,
-        label: string,
+        label: owned<string>,
         member: AttributeMember | null,
     ) {
         design();
@@ -66,7 +66,7 @@ export class AttributeArgument implements ImplicitlyCopyable {
     readonly value: string | Scalar;
     readonly site: Origin;
 
-    constructor(name: string, value: string | Scalar, site: Origin) {
+    constructor(name: owned<string>, value: string | Scalar, site: Origin) {
         design();
     }
 }
@@ -85,7 +85,13 @@ export class Attribute implements ImplicitlyCopyable {
     readonly count: uint32;
     readonly core: CoreMarker | null;
 
-    constructor(target: AttributeSubject, site: Origin, marker: string, core: CoreMarker | null, inputs: Inputs) {
+    constructor(
+        target: AttributeSubject,
+        site: Origin,
+        marker: owned<string>,
+        core: CoreMarker | null,
+        inputs: Inputs,
+    ) {
         design();
     }
 }

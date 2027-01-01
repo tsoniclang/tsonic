@@ -166,15 +166,15 @@ fn main() {
 
 test("explicit release returns a failure and abandoned native Drop reports it once and aborts", () => {
     const text = `
-use tsonic_runtime::{Failure, Owned, Text};
+use tsonic_runtime::{Failure, Owned};
 fn fail(_: ()) -> Result<(), Failure> {
-    Err(Failure::new(Text::literal("release sentinel"), "native.rs"))
+    Err(Failure::new("release sentinel", "native.rs"))
 }
 fn main() {
     let owner = Owned::new((), fail);
     if std::env::args().nth(1).as_deref() == Some("release") {
         let error = owner.release().unwrap_err();
-        assert_eq!(error.message().as_str(), "release sentinel");
+        assert_eq!(error.message(), "release sentinel");
     } else {
         drop(owner);
     }
@@ -206,7 +206,7 @@ fn main() {
     assert!(std::ptr::eq(at(&values, 1).ok().unwrap(), &values[1]));
     assert_eq!(at(&[(), ()], 1).ok().unwrap(), &());
     for index in [2, u32::MAX] {
-        assert_eq!(tsonic_runtime::Failure::from(at(&values, index).unwrap_err()).message().as_str(), "The index is out of range");
+        assert_eq!(tsonic_runtime::Failure::from(at(&values, index).unwrap_err()).message(), "The index is out of range");
     }
     assert!(at::<u32>(&[], 0).is_err());
 }

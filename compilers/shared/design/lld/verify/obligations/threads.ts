@@ -7,7 +7,7 @@ import { design } from "../../design.js";
 import { type BodyId } from "../../core/storage/key.js";
 import { type SlotId } from "../../core/storage/slot.js";
 import type { Reports } from "../../diagnostics/reports.js";
-import { type ImplicitlyCopyable, type mut } from "../../platform/core.js";
+import { type owned, type ImplicitlyCopyable, type mut } from "../../platform/core.js";
 import { type List } from "../../platform/list.js";
 import { type Span } from "../../source/span.js";
 import { Callers } from "../effects/callers.js";
@@ -26,7 +26,7 @@ export class ThreadTie implements ImplicitlyCopyable {
     readonly site: Span;
     readonly operation: string;
 
-    constructor(site: Span, operation: string) {
+    constructor(site: Span, operation: owned<string>) {
         design();
     }
 }

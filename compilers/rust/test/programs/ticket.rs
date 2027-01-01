@@ -1,7 +1,7 @@
 // Native providers for the checked-program example. The client supplies a
 // bounded schedule. Neither the fixture nor its bindings know any route ids.
 use std::{cell::{Cell, RefCell}, pin::Pin, task::{Context, Poll}};
-use tsonic_runtime::{Failure, Text};
+use tsonic_runtime::Failure;
 
 thread_local! {
     static ROUND: Cell<u32> = const { Cell::new(0) };
@@ -37,7 +37,7 @@ pub fn more() -> bool {
 
 pub fn check() -> Result<(), Failure> {
     note("check");
-    if MODE.get() == "check" { Err(Failure::new(Text::literal("check"), "check")) }
+    if MODE.get() == "check" { Err(Failure::new("check", "check")) }
     else { Ok(()) }
 }
 
@@ -69,7 +69,7 @@ impl Future for Tick {
         self.done = true;
         note("deliver");
         if MODE.get() == "delivery" {
-            return Poll::Ready(Err(Failure::new(Text::literal("delivery"), "tick")));
+            return Poll::Ready(Err(Failure::new("delivery", "tick")));
         }
         Poll::Ready(Ok(()))
     }
@@ -91,6 +91,6 @@ pub fn endTicket() -> tsonic_runtime::sequence::Sequence<i32> {
         let Closed(result) = items.start().await else { panic!("unexpected request") };
         note("E");
         if MODE.get() == "empty" { Closed(result) }
-        else { Closed(Err(Failure::new(Text::literal("E_error"), "E"))) }
+        else { Closed(Err(Failure::new("E_error", "E"))) }
     })
 }

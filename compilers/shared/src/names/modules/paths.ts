@@ -5,7 +5,7 @@ import { Table } from "../../base/identity/table.js";
 import { TextIndex } from "../../base/text/text-index.js";
 import { issueLINK01, issueLINK07, issueLINK09 } from "../../diagnostics/codes.js";
 import { Finding } from "../../diagnostics/finding.js";
-import { type borrow, Error, type ImplicitlyCopyable, type mut, type uint32 } from "../../platform/core.js";
+import { type owned, type borrow, Error, type ImplicitlyCopyable, type mut, type uint32 } from "../../platform/core.js";
 import { libraryReservation, type ModuleId } from "../../source/project.js";
 import { appendRow, createList, editRow, type List, rowAt } from "../../platform/list.js";
 import { TargetSet } from "../../source/catalog.js";
@@ -17,7 +17,7 @@ export class Address implements ImplicitlyCopyable {
     readonly text: string;
     readonly library: boolean;
 
-    constructor(owner: string, text: string, library: boolean) {
+    constructor(owner: owned<string>, text: owned<string>, library: boolean) {
         this.owner = owner;
         this.text = text;
         this.library = library;

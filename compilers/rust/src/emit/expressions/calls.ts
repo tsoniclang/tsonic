@@ -18,11 +18,11 @@ import { CopyValue, Deferred, Immediate, Lend, MoveValue } from "@program/target
 import type { Suspension, Use } from "@program/targets/control/events";
 import type { Selection } from "@program/targets/control/select";
 import type { PassingMode } from "@types/rows/type-rows";
-import { kindUnion, kindVoid } from "@types/domains/domains";
+import { kindString, kindUnion, kindVoid } from "@types/domains/domains";
 import type { TypeId, TypeRow } from "@types/rows/type-rows";
 import { proceed } from "../cleanup/entries.js";
 import { adjacentInput, apart, computed, directBase, jointGrant, transferablePrefix } from "./adjacent.js";
-import { borrowPlace, readsUnion, sharedReference } from "./places.js";
+import { borrowPlace, literalRead, readsUnion, sharedReference } from "./places.js";
 import { separate } from "./separate.js";
 import { eventAt } from "../frame/events.js";
 import type { ExpressionId, Frame } from "../frame/frame.js";
@@ -397,8 +397,10 @@ export function handoff(
             values.replace(i, wholeArgument(frame, page, use, supplied, wanted));
         } else if (wanted !== null) {
             const supplied = values.at(i);
-            const home = address && lends ? literalHome(frame, page, use) : null;
             const target: borrow<SharedTarget> = call.target.target;
+            const text =
+                address && !changing && is<Id<InstanceKey>>(target) && page.program.types.kind(wanted).same(kindString);
+            const home = text ? literalRead(frame, supplied) : address && lends ? literalHome(frame, page, use) : null;
             const mode = is<Id<InstanceKey>>(target) ? page.layout.inputMode(target, i) : null;
             const converted = home ?? deliverUnion(frame, page, use, supplied, wanted);
             const direct =

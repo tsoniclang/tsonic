@@ -37,7 +37,7 @@ function display(lib: mut<Library>, doc: Document, owner: Home, type: string): v
     method.link.inputs.push(type);
     method.link.names.push("this");
     method.link.conversions.push("&");
-    method.link.conversions.push("string");
+    method.link.conversions.push("direct");
     method.operation(false);
     method.facts.push(new Fact("receiver", 0, "escapes", "no", ""));
     method.text = "to_string(): string;";

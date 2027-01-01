@@ -356,7 +356,7 @@ export class SelectedCall implements ImplicitlyCopyable {
 // identity includes both arms without demanding an unchosen arm.
 export class ScalarForm implements ImplicitlyCopyable {
     readonly label: string;
-    constructor(label: string) {
+    constructor(label: owned<string>) {
         this.label = label;
     }
 }

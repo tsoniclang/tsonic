@@ -11,7 +11,7 @@ import { Callable, ConstructorBody } from "@program/targets/control/bodies";
 import type { Invocation } from "@program/targets/control/bodies";
 import { ArmPath, Deref, FieldPath, Lend, SavedIndex } from "@program/targets/control/events";
 import type { Location, Suspension, Use } from "@program/targets/control/events";
-import { kindArray, kindCallable, kindInterface, kindList, kindUnion } from "@types/domains/domains";
+import { kindArray, kindCallable, kindInterface, kindList, kindString, kindUnion } from "@types/domains/domains";
 import { readPassing } from "@types/rows/type-rows";
 import type { TypeId, TypeRow } from "@types/rows/type-rows";
 import type { ExpressionId, Frame } from "../frame/frame.js";
@@ -25,6 +25,7 @@ import { fieldPath } from "../../layout/packed.js";
 import { absence } from "../../layout/union.js";
 import type { Binding } from "../../tree/binding.js";
 import {
+    Adapt,
     Address,
     Cloned,
     Element,
@@ -36,6 +37,7 @@ import {
     FunctionValue as NativeFunction,
     Optional,
     Part,
+    TextValue,
     Variable,
     Vector,
 } from "../../tree/expression.js";
@@ -91,7 +93,11 @@ export function ownerValue(
 export function moduleConstant(frame: mut<Frame>, page: Source, key: Id<ModuleConstantKey>): ExpressionId {
     const path = page.layout.constants.path(key.position);
     frame.tree.usage.name(path);
-    return frame.expression(new Global(path, page.layout.lazyConstants.at(key.position) !== 0));
+    const value = frame.expression(new Global(path, page.layout.lazyConstants.at(key.position) !== 0));
+    if (page.program.types.kind(page.program.constant(key).type).same(kindString)) {
+        frame.tree.referenceResult(value);
+    }
+    return value;
 }
 
 // A named constant stays its own pattern. Text has no constant that a pattern could name.
@@ -228,6 +234,40 @@ export function discard(frame: mut<Frame>, value: ExpressionId): void {
     frame.statement(new Evaluate(observed));
 }
 
+export function literalRead(frame: mut<Frame>, value: ExpressionId): ExpressionId | null {
+    const row = frame.tree.expressionAt(value);
+    const text = is<Address>(row) && !row.mutable ? frame.tree.expressionAt(row.place) : row;
+    if (!is<TextValue>(text)) {
+        return null;
+    }
+    if (!text.ownedText && is<TextValue>(row)) {
+        return value;
+    }
+    const literal = frame.expression(new TextValue(text.text, false));
+    frame.tree.referenceResult(literal);
+    return literal;
+}
+
+export function compared(
+    frame: mut<Frame>,
+    page: Source,
+    use: Use,
+    value: ExpressionId,
+    other: ExpressionId,
+): ExpressionId {
+    if (!page.program.types.kind(page.body.expression(use.expression).type).same(kindString)) {
+        return value;
+    }
+    const literal = literalRead(frame, value);
+    if (literal !== null) {
+        return literal;
+    }
+    if (!is<TextValue>(frame.tree.expressionAt(other))) {
+        return value;
+    }
+    return frame.expression(new Adapt(value, "text-slice"));
+}
+
 export function borrowPlace(
     frame: mut<Frame>,
     page: Source,
@@ -238,6 +278,12 @@ export function borrowPlace(
     const type = page.body.expression(use.expression).type;
     const boxed = use.mode.read() && page.program.types.kind(type).same(kindInterface) && !page.layout.sliced(type);
     const native = frame.tree.expressionAt(value);
+    if (use.mode.read()) {
+        const literal = literalRead(frame, value);
+        if (literal !== null) {
+            return literal;
+        }
+    }
     if (boxed && is<Load>(native) && !native.safe) {
         return native.pointer;
     }

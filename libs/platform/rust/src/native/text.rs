@@ -1,4 +1,4 @@
-use tsonic_runtime::{Failure, Text};
+use tsonic_runtime::Failure;
 
 #[inline]
 pub fn unit_length(text: &str) -> u32 { tsonic_runtime::list::count(text.len()) }
@@ -24,14 +24,14 @@ pub fn compare_scalars(left: &str, right: &str) -> i32 {
     left.cmp(right) as i32
 }
 
-pub fn slice_units(text: &Text, first: u32, last: u32) -> Result<Text, Failure> {
-    text.range(first as usize..last as usize)
-        .ok_or_else(|| Failure::new(Text::literal("The index is out of range"), "slice_units"))
+pub fn slice_units(text: &str, first: u32, last: u32) -> Result<String, Failure> {
+    text.get(first as usize..last as usize).map(str::to_owned)
+        .ok_or_else(|| Failure::new("The index is out of range", "slice_units"))
 }
 
-pub fn scalar_text(code: u32) -> Result<Text, Failure> {
+pub fn scalar_text(code: u32) -> Result<String, Failure> {
     let scalar = char::from_u32(code).ok_or_else(|| {
-        Failure::new(Text::literal("The value is not a Unicode scalar"), "scalar_text")
+        Failure::new("The value is not a Unicode scalar", "scalar_text")
     })?;
-    Ok(Text::from(&*scalar.encode_utf8(&mut [0; 4])))
+    Ok(scalar.to_string())
 }

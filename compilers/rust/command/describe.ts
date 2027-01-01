@@ -72,7 +72,7 @@ class Request {
     all: boolean;
     library: Library | null;
 
-    constructor(folder: string, module: string) {
+    constructor(folder: owned<string>, module: owned<string>) {
         this.folder = folder;
         this.module = module;
         this.names = [];
@@ -90,7 +90,7 @@ class Sources {
     private queue: Request[];
     private known: Map<string, uint32>;
 
-    constructor(application: string) {
+    constructor(application: owned<string>) {
         this.application = application;
         this.edges = new CargoEdges(application);
         this.pending = [];
@@ -211,7 +211,9 @@ class Sources {
                     answer.refuse("RUST_LINK", result[0]);
                     return false;
                 }
-                let lib = installedSource(question.folder, result[1], realpathSync(file), reader);
+                const alias: borrow<string> = result[1];
+                const path = realpathSync(file);
+                let lib = installedSource(question.folder, alias, path, reader);
                 selected.set(file, lib.module);
                 if (!this.file(reader, question.folder, move(lib), answer)) {
                     return false;

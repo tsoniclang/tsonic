@@ -1,4 +1,4 @@
-import { type ImplicitlyCopyable, is, type uint32 } from "../platform/core.js";
+import { type owned, type ImplicitlyCopyable, is, type uint32 } from "../platform/core.js";
 import { scalarAt, unitLength } from "../platform/strings.js";
 import { unitWidth } from "../platform/text.js";
 
@@ -8,7 +8,7 @@ export class AboveMinimum implements ImplicitlyCopyable {}
 // A condition that only the author of the program can check.
 export class Residual implements ImplicitlyCopyable {
     readonly text: string;
-    constructor(text: string) {
+    constructor(text: owned<string>) {
         this.text = text;
     }
 }

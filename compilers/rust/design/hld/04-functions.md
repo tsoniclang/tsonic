@@ -354,7 +354,7 @@ A slash expression enters as constant data. Write calls, choices and loops of th
         let mut sum: i32 = 0;
         for &row in rows.iter() {
             if row == limit {
-                return Err(Failure::language(Text::literal("limit")));
+                return Err(literal_failure!("limit"));
             }
             sum += row / 2;
         }
@@ -388,3 +388,11 @@ A retained native job that calls a consuming receiver transfers ownership
 to the call. The adapter has nothing left to release. For a loaned receiver,
 combine the call outcome with release of the job. Only an exclusive loan
 needs a mutable local. A rejected handoff releases the job still in the slot.
+
+### Literal reports
+
+Use one immutable static report per literal failure site. The report
+retains a static message or takes a dynamic String by move through
+`Cow<'static, str>`. The same applies to a static or dynamic place.
+Flags belong to each throw. Formatting reads the report. A selected
+owned message result takes its own bytes.

@@ -36,7 +36,7 @@ export class AddressChoice {
     readonly suffix: string;
     inputs: Map<uint32, string>;
 
-    constructor(suffix: string) {
+    constructor(suffix: owned<string>) {
         design();
     }
 

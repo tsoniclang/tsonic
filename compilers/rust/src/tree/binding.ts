@@ -1,12 +1,12 @@
 import type { Id } from "@base/identity/id";
-import { type ImplicitlyCopyable, is, type uint32 } from "@platform/core";
+import { type owned, type ImplicitlyCopyable, is, type uint32 } from "@platform/core";
 
 export class LocalName implements ImplicitlyCopyable {
     readonly word: string;
     readonly input: boolean;
     readonly authored: boolean;
 
-    constructor(word: string, input: boolean, authored: boolean) {
+    constructor(word: owned<string>, input: boolean, authored: boolean) {
         this.authored = authored;
         this.word = word;
         this.input = input;
@@ -17,7 +17,7 @@ export class LocalName implements ImplicitlyCopyable {
 export class Temporary implements ImplicitlyCopyable {
     readonly role: string;
     readonly word: string | null;
-    constructor(role: string, word: string | null) {
+    constructor(role: owned<string>, word: string | null) {
         this.role = role;
         this.word = word;
     }

@@ -107,17 +107,23 @@ export class Parts {
         design();
     }
 
-    fill(this: mut<Parts>, index: uint32, text: string): void {
+    fill(this: mut<Parts>, index: uint32, text: owned<string>): void {
         design();
     }
 
     /** [lld] A standalone fragment retains the original qualified paths. */
-    full(): string {
+    full(this: mut<Parts>): string {
         design();
     }
 
     /** [lld] Put use lines after the header. Render both streams with the same choices. */
-    render(prefix: string, header: string, definitions: Parts | null, scopes: ImportNames): Rendered {
+    render(
+        this: mut<Parts>,
+        prefix: string,
+        header: string,
+        definitions: owned<Parts | null>,
+        scopes: ImportNames,
+    ): Rendered {
         design();
     }
 }
@@ -126,7 +132,7 @@ export class Rendered {
     readonly text: string;
     authored: List<Authored>;
 
-    constructor(text: string, authored: owned<List<Authored>>) {
+    constructor(text: owned<string>, authored: owned<List<Authored>>) {
         design();
     }
 }

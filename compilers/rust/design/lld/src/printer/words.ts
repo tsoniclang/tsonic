@@ -19,6 +19,7 @@ export function quote(out: mut<Writer>, text: string): void {
     design();
 }
 
+/** [lld] Print a literal directly for a read. Materialize a String only for an owner. */
 export function textValue(out: mut<Writer>, row: TextValue): void {
     design();
 }

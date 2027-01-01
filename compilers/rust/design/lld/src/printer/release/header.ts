@@ -6,7 +6,7 @@
  */
 
 import { design } from "../../../design.js";
-import { type ImplicitlyCopyable, type mut, type uint32 } from "@platform/core";
+import { type owned, type ImplicitlyCopyable, type mut, type uint32 } from "@platform/core";
 import type { Tree } from "../../tree/tree.js";
 import type { Writer } from "../writer.js";
 
@@ -51,7 +51,7 @@ export class StepOwner implements ImplicitlyCopyable {
     readonly lifetimes: uint32;
     readonly tied: boolean;
     readonly changes: boolean;
-    constructor(name: string, lifetimes: uint32, tied: boolean, changes: boolean) {
+    constructor(name: owned<string>, lifetimes: uint32, tied: boolean, changes: boolean) {
         design();
     }
 }

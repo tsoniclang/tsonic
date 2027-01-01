@@ -12,7 +12,7 @@ import { bodyOf } from "../../names/bindings/locals.js";
 import { type DeclarationId, spelling } from "../../names/declarations/declaration.js";
 import { DeclaredType } from "../../names/declarations/symbol.js";
 import type { Bindings } from "../../names/resolution/scopes.js";
-import { is, move, type ImplicitlyCopyable, type mut, type uint32 } from "../../platform/core.js";
+import { type owned, is, move, type ImplicitlyCopyable, type mut, type uint32 } from "../../platform/core.js";
 import { scalarAt, unitLength } from "../../platform/strings.js";
 import { appendText, createText, finishText } from "../../platform/unicode.js";
 import {
@@ -78,7 +78,7 @@ export function subjectOf(bindings: Bindings, id: DeclarationId): AttributeSubje
 class Named implements ImplicitlyCopyable {
     readonly name: string;
     readonly subject: AttributeSubject;
-    constructor(name: string, subject: AttributeSubject) {
+    constructor(name: owned<string>, subject: AttributeSubject) {
         this.name = name;
         this.subject = subject;
     }

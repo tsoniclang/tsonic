@@ -190,9 +190,9 @@ export function printExpression(out: mut<Writer>, tree: Tree, id: Id<Expression>
     } else if (is<Variable>(row)) {
         variable(out, tree, row);
     } else if (is<Cloned>(row)) {
-        if (row.method) {
+        if (row.method !== "") {
             postfix(out, tree, row.value);
-            return out.text(".clone()");
+            return out.text(concat(".", concat(row.method, "()")));
         }
         out.path("core::clone::Clone::clone");
         out.text("(&");
@@ -494,7 +494,7 @@ function filled(out: mut<Writer>, tree: Tree, row: Filled): void {
     for (let i: uint32 = 0; i < row.changes.count; i += 1) {
         const change = tree.initializers.at(tree.initializers.item(row.changes, i));
         // Each change displaces a zero exactly once. Rust cannot
-        // evaluate even the drop of None::<Text> in a static.
+        // evaluate even the drop of None::<String> in a static.
         out.text("; let _ = ");
         out.path("core::mem::ManuallyDrop::new");
         out.text("(");
@@ -809,31 +809,28 @@ function adapt(out: mut<Writer>, tree: Tree, row: Adapt): void {
         out.executorName();
         return out.text(".clone()");
     }
+    if (name === "text-slice") {
+        out.text("&(");
+        expression(out, tree, row.value);
+        return out.text(")[..]");
+    }
     addressStart(out, name);
     if (name === "empty-array") {
         out.path("tsonic_runtime::Empty::from");
     }
-    if (name === "ref-string") {
-        out.text("&");
-    }
-    const copy = name === "copy-str" || name === "copy-string" || name === "from-string" || name === "cow-str";
-    if (copy) {
-        out.path("tsonic_runtime::Text::from");
-        out.text("(");
-    }
     if (name === "copy") {
         out.text("*");
     }
-    if (name !== "copy-str") {
-        out.text("(");
-    }
+    out.text("(");
     expression(out, tree, row.value);
-    if (name !== "copy-str") {
-        out.text(")");
-    }
+    out.text(")");
     addressEnd(out, name);
     if (name === "optional-copy") {
         out.text(".cloned()");
+    } else if (name === "option-string-read") {
+        out.text(".as_deref()");
+    } else if (name === "option-string-owner") {
+        out.text(".map(str::to_owned)");
     } else if (name === "option-read") {
         out.text(".as_ref()");
     } else if (name === "option-block") {
@@ -842,17 +839,10 @@ function adapt(out: mut<Writer>, tree: Tree, row: Adapt): void {
         out.text(")");
     } else if (name === "option(copy)") {
         out.text(".copied()");
-    } else if (name === "str") {
-        out.text(".as_str()");
-    } else if (name === "string" || name === "ref-string") {
-        out.text(".as_str().to_owned()");
-    } else if (copy) {
-        if (name === "cow-str") {
-            out.text(".as_ref()");
-        } else if (name !== "copy-str") {
-            out.text(".as_str()");
-        }
-        out.text(")");
+    } else if (name === "copy-str" || name === "copy-string") {
+        out.text(".to_owned()");
+    } else if (name === "cow-str") {
+        out.text(".into_owned()");
     }
 }
 function launch(out: mut<Writer>, tree: Tree, row: Launch, propagate: boolean): void {

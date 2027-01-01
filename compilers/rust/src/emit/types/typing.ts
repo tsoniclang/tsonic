@@ -77,9 +77,6 @@ export function nativeArgument(tree: mut<Tree>, forms: Forms, id: TypeId): Type 
         }
         return new Type(decimal(value.bits.word3), null, null, null);
     }
-    if (forms.program.types.kind(id).same(kindString)) {
-        return new Type("String", null, null, null);
-    }
     if (nativeOwner(forms.program, id)) {
         return new Type(forms.layout.structs.path(id), null, null, null);
     }
@@ -266,6 +263,9 @@ function representationOf(tree: mut<Tree>, forms: Forms, id: TypeId, mode: Passi
         const inner = tree.types.add(object);
         return new Type("&", inner, null, null);
     }
+    if (mode.read() && forms.program.types.kind(id).same(kindString)) {
+        return new Type("&", tree.types.add(new Type("str", null, null, null)), null, null);
+    }
     const storage = valueRow(tree, forms, id);
     if (storage === null) {
         return null;
@@ -337,6 +337,9 @@ export function carriesAddress(forms: Forms, id: TypeId): boolean {
 }
 
 export function lentArm(tree: mut<Tree>, forms: Forms, id: TypeId): Type | null {
+    if (forms.program.types.kind(id).same(kindString)) {
+        return representationOf(tree, forms, id, readPassing);
+    }
     if (forms.layout.sliced(id)) {
         let view = new Type(readPath(forms.layout.structs, id), null, null, null);
         view.lifetimes = 1;

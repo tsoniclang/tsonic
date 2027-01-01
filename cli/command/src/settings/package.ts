@@ -47,7 +47,7 @@ export class Layout implements Copy {
     readonly output: string;
     readonly files: string;
 
-    constructor(source: string, output: string, files: string) {
+    constructor(source: owned<string>, output: owned<string>, files: owned<string>) {
         this.source = source;
         this.output = output;
         this.files = files;

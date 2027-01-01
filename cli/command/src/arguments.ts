@@ -8,7 +8,7 @@ export class Request {
     readonly findings: uint32;
     readonly test: boolean;
 
-    constructor(command: string, library: string | null, findings: uint32, test: boolean) {
+    constructor(command: owned<string>, library: string | null, findings: uint32, test: boolean) {
         this.test = test;
         this.command = command;
         this.library = library;

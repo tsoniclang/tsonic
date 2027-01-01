@@ -9,7 +9,7 @@ import { PairIndex } from "../../base/identity/pair-index.js";
 import { Uint32Vector, zeros } from "../../base/identity/uint32-vector.js";
 import { OrderedPositions } from "../../base/order/order.js";
 import type { DeclarationId } from "../../names/declarations/declaration.js";
-import { Error, is, type int32, type mut, type uint32 } from "../../platform/core.js";
+import { type borrow, Error, is, type int32, type mut, type uint32 } from "../../platform/core.js";
 import { appendRow, replaceRow, createList, type List, rowAt, rowCount } from "../../platform/list.js";
 import { scalarAt, sliceUnits, startsAt, unitLength } from "../../platform/strings.js";
 import { appendScalar, appendText, createText, finishText, type TextPieces } from "../../platform/unicode.js";
@@ -338,7 +338,7 @@ class Stem {
         this.write("_");
         this.write(value);
     }
-    result(): string {
+    result(this: mut<Stem>): string {
         return finishText(this.text);
     }
 }
@@ -551,19 +551,19 @@ export class TypeNames {
         }
     }
 
-    path(module: ModuleId): string {
+    path(module: ModuleId): borrow<string, this> {
         return rowAt(this.paths, module.position);
     }
     home(type: TypeId): ModuleId | null {
         return rowAt(this.modules, type.position);
     }
-    plainType(type: TypeId): string {
+    plainType(type: TypeId): borrow<string, this> {
         return rowAt(this.short, type.position);
     }
-    type(type: TypeId): string {
+    type(type: TypeId): borrow<string, this> {
         return rowAt(this.stems, type.position);
     }
-    instance(id: InstanceId): string {
+    instance(id: InstanceId): borrow<string, this> {
         return rowAt(this.routines, id.position);
     }
 

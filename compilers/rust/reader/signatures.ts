@@ -150,9 +150,6 @@ export function runtime(name: string): string {
     if (name === "tsonic_runtime::BF16" || name === "tsonic_runtime::small::BF16") {
         return "bfloat16";
     }
-    if (name === "tsonic_runtime::Text" || name === "tsonic_runtime::text::Text") {
-        return "string";
-    }
     if (name === "tsonic_runtime::Position" || name === "tsonic_runtime::position::Position") {
         return "Position";
     }
@@ -297,7 +294,7 @@ export class Form {
     sendBound: boolean;
     pointer: boolean;
 
-    constructor(text: string, conversion: string) {
+    constructor(text: owned<string>, conversion: owned<string>) {
         this.dependencies = [];
         this.text = text;
         this.conversion = conversion;
@@ -319,7 +316,7 @@ export class Form {
     }
 }
 
-export function missing(reason: string): Form {
+export function missing(reason: owned<string>): Form {
     let form = new Form("", "");
     form.error = reason;
     return move(form);

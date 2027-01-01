@@ -18,6 +18,7 @@ import type { Tree } from "../../tree/tree.js";
 import { type Type } from "../../tree/type.js";
 import { Forms } from "../types/typing.js";
 
+/** [lld] A temporary native optional owner needs independently owned string bytes. A callback reading that optional borrows with as_deref. */
 export function optionalLoan(tree: Tree, type: Type): boolean {
     design();
 }
@@ -40,6 +41,7 @@ export function children(text: string, start: uint32): List<string> {
     design();
 }
 
+/** [lld] Move a compatible string owner unchanged. A foreign borrowed result converted to a value owns its bytes. Take Cow into its owner once. */
 export function convert(
     tree: mut<Tree>,
     forms: Forms,

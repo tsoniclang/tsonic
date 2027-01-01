@@ -31,7 +31,7 @@ export class Term implements ImplicitlyCopyable {
     readonly word: string;
     readonly text: string;
 
-    constructor(word: string, text: string) {
+    constructor(word: owned<string>, text: owned<string>) {
         design();
     }
 }
@@ -43,7 +43,7 @@ export class Reference implements ImplicitlyCopyable {
     readonly code: DiagnosticCode;
     readonly spelling: string;
 
-    constructor(code: DiagnosticCode, spelling: string) {
+    constructor(code: DiagnosticCode, spelling: owned<string>) {
         design();
     }
 }
@@ -53,7 +53,7 @@ export class ExpectedName implements ImplicitlyCopyable {
     readonly expected: Expected;
     readonly spelling: string;
 
-    constructor(code: DiagnosticCode, expected: Expected, spelling: string) {
+    constructor(code: DiagnosticCode, expected: Expected, spelling: owned<string>) {
         design();
     }
 }
@@ -91,7 +91,7 @@ export class Decorator implements ImplicitlyCopyable {
     readonly code: DiagnosticCode;
     readonly spelling: string;
 
-    constructor(code: DiagnosticCode, spelling: string) {
+    constructor(code: DiagnosticCode, spelling: owned<string>) {
         design();
     }
 }
@@ -101,7 +101,7 @@ export class Unavailable implements ImplicitlyCopyable {
     readonly spelling: string;
     readonly reason: string | null;
 
-    constructor(code: DiagnosticCode, spelling: string, reason: string | null) {
+    constructor(code: DiagnosticCode, spelling: owned<string>, reason: string | null) {
         design();
     }
 }
@@ -112,7 +112,7 @@ export class Advice implements ImplicitlyCopyable {
     readonly actual: Actual | null;
     readonly reason: string;
 
-    constructor(code: DiagnosticCode, expected: Expected | null, actual: Actual | null, reason: string) {
+    constructor(code: DiagnosticCode, expected: Expected | null, actual: Actual | null, reason: owned<string>) {
         design();
     }
 }
@@ -134,7 +134,7 @@ export class Missing implements ImplicitlyCopyable {
     readonly receiver: Term | null;
     readonly reason: string | null;
 
-    constructor(code: DiagnosticCode, spelling: string, receiver: Term | null, reason: string | null) {
+    constructor(code: DiagnosticCode, spelling: owned<string>, receiver: Term | null, reason: string | null) {
         design();
     }
 }

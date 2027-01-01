@@ -43,7 +43,7 @@ export class Item {
     readonly native: string;
     readonly place: ItemPlace;
 
-    constructor(id: string, module: ModuleKey, name: string, native: string, place: ItemPlace) {
+    constructor(id: owned<string>, module: ModuleKey, name: owned<string>, native: owned<string>, place: ItemPlace) {
         design();
     }
 
@@ -141,7 +141,13 @@ export class Omission {
     readonly count: uint32 | null;
     readonly reason: string;
 
-    constructor(id: string, module: ModuleKey, name: string, count: uint32 | null, reason: string) {
+    constructor(
+        id: owned<string>,
+        module: ModuleKey,
+        name: owned<string>,
+        count: uint32 | null,
+        reason: owned<string>,
+    ) {
         design();
     }
 
@@ -171,7 +177,7 @@ export class Omission {
 
 export class BindingForm implements ImplicitlyCopyable {
     private readonly label: string;
-    constructor(label: string) {
+    constructor(label: owned<string>) {
         this.label = label;
     }
     same(other: BindingForm): boolean {
@@ -191,7 +197,7 @@ export class NativeBinding implements ImplicitlyCopyable {
     readonly name: string;
     readonly kind: BindingForm;
     readonly arity: uint32;
-    constructor(id: string, owner: string | null, name: string, form: string, arity: uint32) {
+    constructor(id: owned<string>, owner: string | null, name: owned<string>, form: string, arity: uint32) {
         design();
     }
 }

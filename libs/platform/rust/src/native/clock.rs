@@ -1,12 +1,12 @@
 use std::sync::LazyLock;
 use std::time::{Instant, SystemTime, UNIX_EPOCH};
-use tsonic_runtime::{Failure, Text};
+use tsonic_runtime::Failure;
 
 static ORIGIN: LazyLock<Instant> = LazyLock::new(Instant::now);
 
 fn checked(nanos: i128) -> Result<i64, Failure> {
     i64::try_from(nanos).map_err(|_| Failure::new(
-        Text::literal("EOVERFLOW: Clock reading exceeds the nanosecond range"), "now",
+        "EOVERFLOW: Clock reading exceeds the nanosecond range", "now",
     ))
 }
 

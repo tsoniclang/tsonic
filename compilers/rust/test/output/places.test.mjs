@@ -52,8 +52,8 @@ test("the two implicit copies reach the synchronous reader as exact sibling refe
     checkClient(
         project,
         `
-        let a = Text::literal("a");
-        let b = Text::literal("b");
+        let a = String::from("a");
+        let b = String::from("b");
         assert!(library::run(&a, &a));
         assert!(!library::run(&a, &b));`,
     );
@@ -67,8 +67,8 @@ test("a text update appends in place", () => {
             return text;
         }`);
     assert.doesNotMatch(body, /&raw|unsafe \{/);
-    assert.match(body, /Text::extend\(&mut text, x\);/);
-    checkClient(project, 'assert_eq!(library::join(&Text::literal("!")), Text::literal("before!"));');
+    assert.match(body, /String::push_str\(&mut text, x\);/);
+    checkClient(project, 'assert_eq!(library::join("!"), String::from("before!"));');
 });
 
 test("a scalar update crossing a wait preserves the old value and the failed route", () => {
@@ -137,10 +137,10 @@ test("text predicates borrow their texts and count both widths", () => {
     checkClient(
         project,
         `
-        let s = Text::literal("λB😀");
-        assert_eq!(library::measure(&s, &Text::literal("B")), 10);
-        assert_eq!(library::measure(&s, &Text::literal("")), 10);
-        assert_eq!(library::measure(&s, &Text::literal("C")), 0);`,
+        let s = String::from("λB😀");
+        assert_eq!(library::measure(&s, "B"), 10);
+        assert_eq!(library::measure(&s, ""), 10);
+        assert_eq!(library::measure(&s, "C"), 0);`,
     );
 });
 
@@ -235,7 +235,7 @@ test("a checked record of two texts is built and lent without raw storage", () =
     assert.doesNotMatch(body, /unsafe \{|&raw/);
     checkClient(
         project,
-        `let a = Text::literal("a"); let b = Text::literal("b");
+        `let a = String::from("a"); let b = String::from("b");
         assert!(library::run(&a, &a)); assert!(!library::run(&a, &b));`,
     );
 });
@@ -544,8 +544,8 @@ test("ordered tests read borrowed text, booleans and closed tags", () => {
     checkClient(
         project,
         `
-        assert_eq!(library::text(&Text::literal("b")), 2);
-        assert_eq!(library::text(&Text::literal("c")), 3);
+        assert_eq!(library::text("b"), 2);
+        assert_eq!(library::text("c"), 3);
         assert_eq!(library::signed(-2), 4);
         assert_eq!(library::truth(true), 4);
         assert_eq!(library::truth(false), 5);
@@ -569,8 +569,8 @@ test("ordered tests keep a thousand integer and text cases flat", () => {
         `
         assert_eq!(library::integer(999), 999);
         assert_eq!(library::integer(-1), 1000);
-        assert_eq!(library::text(&Text::literal("981")), 981);
-        assert_eq!(library::text(&Text::literal("-")), 1000);`,
+        assert_eq!(library::text("981"), 981);
+        assert_eq!(library::text("-"), 1000);`,
     );
 });
 

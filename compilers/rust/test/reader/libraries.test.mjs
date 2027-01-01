@@ -68,6 +68,15 @@ pub fn nested(_x: Option<Option<i32>>) {}
 pub fn read(p: impl AsRef<std::path::Path>) -> std::io::Result<String> { std::fs::read_to_string(p) }
 pub fn bits(a: &mut [u8], b: usize) -> Option<u8> { a.get(b).copied() }
 pub fn direct(v: Vec<String>) -> Vec<String> { v }
+pub fn view_words(words: &[String]) -> usize { words.len() }
+pub fn edit_words(words: &mut [String]) { for word in words { word.push('!'); } }
+pub fn edit_word(word: &mut String) { word.push('!'); }
+pub fn read_word(word: &String) -> &String { word }
+pub fn view_word(word: &str) -> &str { word }
+pub fn maybe_word(word: &str) -> Option<&str> { Some(word) }
+pub fn static_word() -> &'static str { "literal" }
+pub fn echo_words<T>(words: &[T]) -> usize { words.len() }
+pub fn replace_word<T>(word: &mut T, next: T) { *word = next; }
 pub fn numbers(a: [i32; 3]) -> (i32, bool) { (a[0], true) }
 pub fn iter() -> impl Iterator<Item=i32> { 0..2 }
 pub fn values(items: &[i32]) -> impl Iterator<Item=i32> + use<> { 0..items.len() as i32 }
@@ -369,7 +378,7 @@ function checkGeneric(lib: Library, item: Item): void {
     let none: string[] = [];
     if (closeLink(item.link, none).error.isEmpty()) { throw new Error("missing T"); }
     for (const type of ["int32", "string"]) {
-        const conversion = type === "string" ? "string" : "direct";
+        const conversion = "direct";
         const input = type === "string" ? "owned<string>" : "int32";
         const types: string[] = [type];
         const matched = closeLink(item.link, types);
@@ -400,6 +409,15 @@ function checkDeclarations(declarations: Set<string>): void {
         "export declare function interval(): { start: uint64; end: uint64 };",
         "export declare function count(): uint64;",
         "export declare function text(x: string): string;",
+        "export declare function view_words(words: Slice<string>): uint64;",
+        "export declare function edit_words(words: mut<Slice<string>>): void;",
+        "export declare function edit_word(word: mut<string>): void;",
+        "export declare function read_word(word: string): string;",
+        "export declare function view_word(word: string): borrow<string, word>;",
+        "export declare function maybe_word(word: string): borrow<string | null, word>;",
+        "export declare function static_word(): string;",
+        "export declare function echo_words<T>(words: Slice<T>): uint64;",
+        "export declare function replace_word<T>(word: mut<T>, next: owned<T>): void;",
         "export declare function examine(items: Slice<View>): uint64;",
         "export declare function exchange(items: mut<Slice<View>>): void;",
         "export declare function offsets(i: uint64): { first: uint64; second: int64 } | null;",
@@ -475,8 +493,8 @@ function checkOwner(reader: Reader, item: Item): void {
     const a: borrow<Link | null> = one.link;
     const b: borrow<Link | null> = two.link;
     if (a === null || b === null) throw new Error(one.error + two.error);
-    if (a.conversions[1] !== "string" || a.conversions[3] !== "direct") throw new Error(a.conversions.join(" "));
-    if (b.conversions[2] !== "string" || b.conversions[3] !== "option(string)") throw new Error(b.conversions.join(" "));
+    if (a.conversions[1] !== "direct" || a.conversions[3] !== "direct") throw new Error(a.conversions.join(" "));
+    if (b.conversions[2] !== "direct" || b.conversions[3] !== "direct") throw new Error(b.conversions.join(" "));
     if (item.link.parameters.len() !== 0 || closeMember(item.link, none, owner, none).error.isEmpty()) {
         throw new Error("member arity");
     }
@@ -541,7 +559,7 @@ function checkConversions(reader: mut<Reader>): void {
     let wide = false;
     for (const item of net.items) {
         if (item.name === "to_string" && item.owner.endsWith("::Ipv4Addr")) {
-            if (item.link.conversions.join(",") !== "&,string" || !item.link.receiver ||
+            if (item.link.conversions.join(",") !== "&,direct" || !item.link.receiver ||
                 !item.link.path.endsWith(" as std::string::ToString>::to_string")) throw new Error("Display");
             count += 1;
         }
@@ -616,9 +634,24 @@ export function main(): void {
         }
         if (item.name === "Named") checkClass(reader, item);
         if (item.name === "take") { checkGeneric(lib, item); }
-        if (item.name === "length") { checkConversion(item, "ref-string", "usize"); }
-        if (item.name === "wrap") { checkConversion(item, "string", "option(string)"); }
-        if (item.name === "stack") { checkConversion(item, "string", "vec(option(string))"); }
+        if (item.name === "echo_words") { checkConversion(item, "&", "usize"); }
+        if (item.name === "view_words" && item.link.conversions.join(",") !== "&,usize") throw new Error(item.text);
+        if (item.name === "edit_words" || item.name === "edit_word") {
+            if (item.link.conversions[0] !== "&mut") throw new Error(item.text);
+        }
+        if (item.name === "view_word" && item.link.conversions.join(",") !== "str,borrow") throw new Error(item.text);
+        if (item.name === "maybe_word" && item.link.conversions.join(",") !== "str,option(borrow)") throw new Error(item.text);
+        if (item.name === "static_word" && item.link.conversions.join(",") !== "copy-str") throw new Error(item.text);
+        if (item.name === "read_word" && item.link.conversions.join(",") !== "&,copy-string") throw new Error(item.text);
+        if (item.name === "direct" && item.link.conversions.join(",") !== "direct,direct") throw new Error(item.text);
+        if (item.name === "replace_word") {
+            const matchRow = closeLink(item.link, ["string"]);
+            const closed: borrow<Link | null> = matchRow.link;
+            if (closed === null || closed.conversions.join(",") !== "&mut,direct,direct") throw new Error(item.text);
+        }
+        if (item.name === "length") { checkConversion(item, "&", "usize"); }
+        if (item.name === "wrap") { checkConversion(item, "direct", "direct"); }
+        if (item.name === "stack") { checkConversion(item, "direct", "direct"); }
         if (item.name === "Measure_" && item.link.path !== "calc::Measure") throw new Error("value namespace link");
         if (item.name === "twice") {
             const link = reader.find(item.id);

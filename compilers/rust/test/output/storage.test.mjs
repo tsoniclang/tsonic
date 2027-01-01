@@ -72,7 +72,7 @@ export function go(flag: boolean): int32 {
 }`);
     assert.equal(diagnostic, null);
     const text = project.files.map(file => file.text).join("\n");
-    assert.match(text, /::String\(\(\*string\)\.clone\(\)\)/);
+    assert.match(text, /::String\(\(\*string\)\.to_owned\(\)\)/);
     assert.doesNotMatch(text, /let payload =/);
     assert.match(text, /unreachable!\("excluded union arm"\)/);
 });
@@ -117,8 +117,8 @@ function identity(x: string): borrow<string, x> { return x; }
 export function read(): string { return identity("alive"); }`);
     assert.equal(diagnostic, null);
     const text = project.files.map(file => file.text).join("\n");
-    assert.match(text, /static TEXT_ALIVE: Text =/);
-    assert.match(text, /identity\(&TEXT_ALIVE\)/);
+    assert.match(text, /static TEXT_ALIVE: &str =/);
+    assert.match(text, /identity\(TEXT_ALIVE\)/);
 });
 
 test("a library async entry without a suspension needs no ambient loop", () => {
@@ -277,7 +277,7 @@ test("a public nullable loan uses an optional reference", () => {
     const { project, diagnostic } = emit("export function inner(s: string): borrow<string | null, s> { return s; }");
     assert.equal(diagnostic, null);
     const root = project.files.find(file => file.path === "lib.rs").text;
-    assert.match(root, /Option<&'a Text>/);
+    assert.match(root, /Option<&'a str>/);
     assert.match(root, /let result = crate::main::inner\(a0\); result \}/);
 });
 
@@ -291,7 +291,7 @@ test("a public aggregate with a stored loan retains its provider lifetime", () =
     `);
     assert.equal(diagnostic, null);
     const root = project.files.find(file => file.path === "lib.rs").text;
-    assert.match(root, /<'a>\(a0: &'a Text\)/);
+    assert.match(root, /<'a>\(a0: &'a str\)/);
     assert.match(root, /Borrowed<'a, /);
     assert.match(root, /Borrowed::bind\(result\)/);
 });
@@ -320,7 +320,7 @@ class Value implements Clone {
 export function duplicate(value: Value): Value { return value.clone(); }`);
         assert.equal(diagnostic, null);
         const text = project.files.map(file => file.text).join("\n");
-        assert.match(text, scalar ? /= \w+\.field;/ : /= \w+\.field\.clone\(\);/);
+        assert.match(text, scalar ? /= \w+\.field;/ : /= \w+\.field\.to_owned\(\);/);
         // rustc derives nothing here. The clone of the class is the only one, a derived one would be a second.
         assert.doesNotMatch(text, /#\[derive\([^)]*\)\]\s+pub struct Value/);
     });
@@ -457,7 +457,7 @@ export function answer(): int32 {
 }`);
     assert.equal(diagnostic, null);
     const text = project.files.map(file => file.text).join("\n");
-    assert.ok(text.includes('literal_failure!(Text::literal("stop")'));
+    assert.ok(text.includes('literal_failure!("stop")'));
     assert.match(text, /Result<Infallible, Failure>/);
     runClient(project, "fn main() { assert_eq!(library::answer(), 42); }");
 });
@@ -535,8 +535,7 @@ test("the byte count of a temporary slice allocates nothing", () => {
         project,
         `${heap}
 fn main() {
-    use tsonic_runtime::Text;
-    let value = Text::from(format!("{{{}}}", "λ".repeat(4096)).as_str());
+    let value = format!("{{{}}}", "λ".repeat(4096));
     let start = heap::ALLOCATIONS.load(Relaxed);
     assert!(library::look(&value, &value));
     let search = heap::ALLOCATIONS.load(Relaxed) - start;
@@ -545,9 +544,9 @@ fn main() {
     assert_eq!(count, 8193);
     assert_eq!(library::keep(&value, &value).unwrap().as_str().len(), count as usize);
     for (text, other) in [("{}", "{x}"), ("}{", "}{")] {
-        let (a,b) = (Text::from(text), Text::from(other));
+        let (a,b) = (String::from(text), String::from(other));
         let (x,y) = (library::cut(&a,&b).unwrap_err(), library::keep(&a,&b).unwrap_err());
-        assert_eq!(x.message().as_str(), y.message().as_str());
+        assert_eq!(x.message(), y.message());
     }
 }`,
     );
@@ -562,7 +561,7 @@ test("two stored loans tie their providers but leave a third read independent", 
     assert.equal(diagnostic, null);
     assert.match(
         project.files.find(file => file.path === "lib.rs").text,
-        /a0: &'a Text, a1: &'a Text, a2: &\s*Text.*Borrowed<'a,/,
+        /a0: &'a str, a1: &'a str, a2: &\s*str.*Borrowed<'a,/,
     );
 });
 
@@ -629,7 +628,7 @@ export function branch(fail: boolean): boolean {
 fn main() {
     library::case_driver::finish(async {
         assert!(library::branch(false)?);
-        assert_eq!(library::branch(true).unwrap_err().message().as_str(), "after");
+        assert_eq!(library::branch(true).unwrap_err().message(), "after");
         Ok(())
     }).unwrap();
 }`,
@@ -696,7 +695,7 @@ export function run(s: string, t: string): void {
     assert.equal(diagnostic, null);
     const text = project.files.map(file => file.text).join("\n");
     assert.match(text, /let mut a: [^;]*View = a;/);
-    checkClient(project, 'library::run(&Text::literal("first"), &Text::literal("second"));');
+    checkClient(project, 'library::run("first", "second");');
 });
 
 test("borrowed literal names survive unrelated constants and avoid authored static names", () => {
@@ -712,7 +711,7 @@ test("borrowed literal names survive unrelated constants and avoid authored stat
         `);
         assert.equal(diagnostic, null);
         const text = project.files.find(file => file.path === "app/main.rs").text;
-        assert.equal(text.match(/static TEXT_ALIVE_2: Text =/g)?.length, 1);
+        assert.equal(text.match(/static TEXT_ALIVE_2: &str =/g)?.length, 1);
         assert.equal(text.match(/identity\(&TEXT_ALIVE_2\)/g)?.length, 1);
         runClient(project, "fn main(){assert_eq!(library::run(),2);}");
     }
@@ -732,8 +731,8 @@ test("type function parameters preserve different nominal heads and captured arg
         assert.equal(diagnostic, null, name);
         if (name === cases[1]) {
             const text = project.files.map(file => file.text).join("\n");
-            assert.match(text, /Pair::<i32, Text> \{ marker: PhantomData \}/);
-            assert.match(text, /Pair::<Text, i32> \{ marker: PhantomData \}/);
+            assert.match(text, /Pair::<i32, String> \{ marker: PhantomData \}/);
+            assert.match(text, /Pair::<String, i32> \{ marker: PhantomData \}/);
         }
         checkClient(project, name === cases[0] ? "assert_eq!(library::run(), 121);" : "assert_eq!(library::run(), 7);");
     }

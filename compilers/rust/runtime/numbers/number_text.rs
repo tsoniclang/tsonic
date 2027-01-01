@@ -1,6 +1,6 @@
 #![forbid(unsafe_code)]
 
-use crate::{BF16, F16, Text};
+use crate::{BF16, F16};
 use std::cmp::Ordering;
 use std::fmt::{self, Write};
 
@@ -101,7 +101,7 @@ impl fmt::Display for Decimal {
     }
 }
 
-fn shortest(bits: u64, width: u32, bias: i32) -> Text {
+fn shortest(bits: u64, width: u32, bias: i32) -> String {
     let sign_bit = (2 * bias as u64 + 2) << width;
     let sign = if bits & sign_bit == 0 { "" } else { "-" };
     let magnitude = bits & (sign_bit - 1);
@@ -109,10 +109,10 @@ fn shortest(bits: u64, width: u32, bias: i32) -> Text {
     let leading = 1u64 << width;
     let fraction = magnitude & (leading - 1);
     if field == bias * 2 + 1 {
-        if fraction != 0 { return Text::literal("NaN"); }
-        return Text::literal(if sign.is_empty() { "Infinity" } else { "-Infinity" });
+        if fraction != 0 { return String::from("NaN"); }
+        return String::from(if sign.is_empty() { "Infinity" } else { "-Infinity" });
     }
-    if magnitude == 0 { return Text::literal(if sign.is_empty() { "0" } else { "-0" }); }
+    if magnitude == 0 { return String::from(if sign.is_empty() { "0" } else { "-0" }); }
     let full = if field == 0 { fraction } else { fraction + leading };
     let power = field.max(1) - bias - width as i32;
     let value = Decimal::dyadic(full, power);
@@ -128,11 +128,11 @@ pub trait Number: Sized {
 }
 
 pub trait Real {
-    fn shortest(self) -> Text;
+    fn shortest(self) -> String;
 }
 
-pub fn show<T: Real>(value: T) -> Text { value.shortest() }
-pub fn parse<T: Number>(text: &Text) -> Option<T> { T::read(text.as_str()) }
+pub fn show<T: Real>(value: T) -> String { value.shortest() }
+pub fn parse<T: Number>(text: &str) -> Option<T> { T::read(text) }
 
 macro_rules! integer {
     ($($ty:ty),+) => {$(
@@ -172,7 +172,7 @@ fn valid(input: &str) -> bool {
 macro_rules! real {
     ($ty:ty, $width:literal, $bias:literal) => {
         impl Real for $ty {
-            fn shortest(self) -> Text { shortest(self.to_bits() as u64, $width, $bias) }
+            fn shortest(self) -> String { shortest(self.to_bits() as u64, $width, $bias) }
         }
     };
 }
@@ -193,14 +193,14 @@ fn possible_tie(text: &str, binary_power: i32) -> bool {
 macro_rules! native_real {
     ($ty:ty, $width:literal, $bias:literal) => {
         impl Real for $ty {
-            fn shortest(self) -> Text {
+            fn shortest(self) -> String {
                 let bits = self.to_bits() as u64;
                 if (1e-6..1e21).contains(&self.abs()) {
                     // All fixed-notation candidates here are normal.
                     let field = (self.abs().to_bits() >> $width) as i32;
                     let power = field - $bias - $width + bits.trailing_zeros().min($width) as i32;
                     let text = self.to_string();
-                    if !possible_tie(&text, power) { return Text::from(text.as_str()); }
+                    if !possible_tie(&text, power) { return text; }
                 }
                 shortest(bits, $width, $bias)
             }

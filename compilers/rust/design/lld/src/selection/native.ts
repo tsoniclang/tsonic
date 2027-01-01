@@ -6,7 +6,7 @@
 import { design } from "../../design.js";
 import type { StructNames } from "../layout/class.js";
 import type { ClassLayout } from "@core/storage/layout";
-import { type ImplicitlyCopyable, type uint32 } from "@platform/core";
+import { type owned, type ImplicitlyCopyable, type uint32 } from "@platform/core";
 import { type List } from "@platform/list";
 import type { External } from "@program/rows/boundary";
 import type { Program } from "@program/rows/program";
@@ -49,7 +49,7 @@ export class ExternalType implements ImplicitlyCopyable {
     readonly parameters: uint32;
     readonly identity: boolean;
 
-    constructor(program: Program, id: string, layout: ClassLayout) {
+    constructor(program: Program, id: owned<string>, layout: ClassLayout) {
         design();
     }
 }

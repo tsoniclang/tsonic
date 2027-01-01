@@ -45,7 +45,19 @@ import { converts, readStored } from "../values/storage.js";
 import { storedView, convertUnion, wholeArgument } from "../values/union.js";
 import { identity } from "../../layout/class.js";
 import { absence, nullable } from "../../layout/union.js";
-import { Extract, Field, Global, Load, Method, ObjectValue, Optional, Part, Payload } from "../../tree/expression.js";
+import { ErrorAction, errorMessage } from "@core/operations/machine";
+import {
+    Extract,
+    Field,
+    Global,
+    Instruction,
+    Load,
+    Method,
+    ObjectValue,
+    Optional,
+    Part,
+    Payload,
+} from "../../tree/expression.js";
 import { Hold, Evaluate } from "../../tree/statement.js";
 
 // Whether the use reads a field that holds a changing loan. Such a loan does not copy.
@@ -177,11 +189,27 @@ function manualSlot(frame: Frame, page: Source, read: Read): BindingRef | null {
     return built || frame.tree.bindings.at(frame.name(name)).manual ? name : null;
 }
 
+function messageRead(part: Instruction): boolean {
+    const operation = part.operation;
+    return is<ErrorAction>(operation) && errorMessage.same(operation.action);
+}
+
+function readMessage(frame: mut<Frame>, use: Use, value: ExpressionId): ExpressionId {
+    if (use.mode.read() && use.save === null) {
+        frame.tree.referenceResult(value);
+        return value;
+    }
+    return frame.expression(new Method(value, "to_owned"));
+}
+
 export function observe(frame: mut<Frame>, page: Source, use: Use, value: ExpressionId): ExpressionId {
     const observation = eventAt(page.body, use.observe);
     proceed(frame, page, observation.point);
     const used: borrow<Location | null> = use.place;
     const part = frame.tree.expressionAt(value);
+    if (is<Instruction>(part) && messageRead(part)) {
+        return readMessage(frame, use, value);
+    }
     if (is<Part>(part) && (!is<SelectOnly>(use.access) || (used !== null && rowCount(used.path) > 1))) {
         if (!part.whole) {
             frame.observedPart = true;

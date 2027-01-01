@@ -31,7 +31,7 @@ export class OutputModule {
     functions: IdList<InstanceKey>;
     arrows: IdList<ClosureKey>;
 
-    constructor(id: ModuleId, name: string, path: string) {
+    constructor(id: ModuleId, name: owned<string>, path: owned<string>) {
         this.declarations = createList<Struct | NativeAlias | Trait | SliceView | StaticValue>();
         this.parent = null;
         this.relative = null;
@@ -337,7 +337,7 @@ export class OutputModules {
         appendRow(editRow(this.files, position).declarations, row);
     }
 
-    name(id: ModuleId): string {
+    name(id: ModuleId): borrow<string, this> {
         return rowAt(this.files, this.positions.at(id.position) - 1).name;
     }
 }

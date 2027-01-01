@@ -14,6 +14,7 @@ import { parameters } from "../../names/bindings/inputs.js";
 import { restParameter } from "../../syntax/tokens/declaration-roles.js";
 import type { Bindings } from "../../names/resolution/scopes.js";
 import {
+    type owned,
     type borrow,
     Error,
     type ImplicitlyCopyable,
@@ -78,7 +79,7 @@ class Visit implements ImplicitlyCopyable {
     // The place holds a loan of such a value.
     readonly lent: boolean;
 
-    constructor(type: TypeId, from: uint32 | null, step: string, lent: boolean) {
+    constructor(type: TypeId, from: uint32 | null, step: owned<string>, lent: boolean) {
         this.type = type;
         this.from = from;
         this.step = step;

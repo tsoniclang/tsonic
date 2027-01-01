@@ -5,7 +5,7 @@
 
 import { design } from "../../design.js";
 import type { DeclarationId } from "../../names/declarations/declaration.js";
-import type { ImplicitlyCopyable, uint32 } from "../../platform/core.js";
+import type { owned, ImplicitlyCopyable, uint32 } from "../../platform/core.js";
 import type { NodeId } from "../../syntax/nodes/node.js";
 import type { PassingMode, TypeId } from "../../types/rows/type-rows.js";
 
@@ -48,7 +48,7 @@ export class SharedName implements ImplicitlyCopyable {
     readonly first: uint32;
     readonly count: uint32;
 
-    constructor(text: string, first: uint32, count: uint32) {
+    constructor(text: owned<string>, first: uint32, count: uint32) {
         design();
     }
 }

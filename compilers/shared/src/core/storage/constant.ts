@@ -1,6 +1,6 @@
 import type { Id } from "../../base/identity/id.js";
 import type { TypeId } from "../../types/rows/type-rows.js";
-import { is, type ImplicitlyCopyable, type uint32 } from "../../platform/core.js";
+import { type owned, is, type ImplicitlyCopyable, type uint32 } from "../../platform/core.js";
 import type { OpenNumber } from "../../types/builtins/open-numbers.js";
 import type { Scalar } from "../../types/domains/value.js";
 import type { ExternalId, InstanceId } from "./key.js";
@@ -43,7 +43,7 @@ export class TextConstant implements ImplicitlyCopyable {
     readonly type: TypeId;
     readonly value: string;
 
-    constructor(type: TypeId, value: string) {
+    constructor(type: TypeId, value: owned<string>) {
         this.type = type;
         this.value = value;
     }

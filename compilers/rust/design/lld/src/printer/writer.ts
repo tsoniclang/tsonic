@@ -6,7 +6,7 @@
 
 import { Parts } from "./modules/imports.js";
 import { design } from "../../design.js";
-import { type ImplicitlyCopyable, type mut, type origins, type uint32 } from "@platform/core";
+import { type ImplicitlyCopyable, type mut, type origins, type owned, type uint32 } from "@platform/core";
 import type { Block } from "../tree/block.js";
 import type { Tree } from "../tree/tree.js";
 
@@ -118,7 +118,12 @@ export class Writer {
         design();
     }
 
-    finish(): string {
+    /** [lld] Transfer the import parts to the final writer, leaving a fresh empty collection in their place. */
+    release(this: owned<Writer>): Parts {
+        design();
+    }
+
+    finish(this: mut<Writer>): string {
         design();
     }
 }

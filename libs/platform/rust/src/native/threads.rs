@@ -2,7 +2,7 @@ use std::collections::VecDeque;
 use std::sync::atomic::{AtomicU64, AtomicUsize, Ordering::Relaxed};
 use std::sync::{Condvar, Mutex, MutexGuard};
 use std::thread::{self, JoinHandle};
-use tsonic_runtime::{Failure, Text};
+use tsonic_runtime::Failure;
 
 pub struct Handle(JoinHandle<Result<(), Failure>>);
 
@@ -101,7 +101,7 @@ impl Lock {
         if known != 0 { return Ok(known); }
         // Only the holder installs the number. The mutex orders accesses to this lock.
         let previous = last.fetch_update(Relaxed, Relaxed, |n| n.checked_add(1))
-            .map_err(|_| Failure::new(Text::literal("Lock identities exhausted"), "wait"))?;
+            .map_err(|_| Failure::new("Lock identities exhausted", "wait"))?;
         let key = previous + 1;
         self.identity.store(key, Relaxed);
         Ok(key)
@@ -111,7 +111,7 @@ impl Lock {
     pub fn enter(&self) -> Result<Grant<'_>, Failure> {
         let thread = current();
         if self.holder.load(Relaxed) == thread {
-            return Err(Failure::new(Text::literal("The lock is already held"), "enter"));
+            return Err(Failure::new("The lock is already held", "enter"));
         }
         let guard = self.mutex.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
         self.holder.store(thread, Relaxed);

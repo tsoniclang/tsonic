@@ -12,7 +12,7 @@ import type { CleanupInput } from "../cleanup/input.js";
 import type { ExpressionId, Frame } from "../frame/frame.js";
 import type { Source } from "../frame/source.js";
 
-/** [lld] Emit the selected return publication and transfer. Keep native return in tail position when no work intervenes. */
+/** [lld] Emit the selected return publication and transfer. Keep native return in tail position when no work intervenes. For a borrowed string leave the coercion from an exact owner address to a slice inside the success wrapper. */
 export function leave(frame: mut<Frame>, page: Source, id: StatementRef, value: ExpressionId | null): void {
     design();
 }

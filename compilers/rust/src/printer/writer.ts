@@ -1,5 +1,13 @@
 import { Parts } from "./modules/imports.js";
-import { type borrow, type ImplicitlyCopyable, type mut, type origins, type uint32 } from "@platform/core";
+import {
+    move,
+    type borrow,
+    type ImplicitlyCopyable,
+    type mut,
+    type origins,
+    type owned,
+    type uint32,
+} from "@platform/core";
 import type { Block } from "../tree/block.js";
 import type { Tree } from "../tree/tree.js";
 
@@ -155,7 +163,14 @@ export class Writer {
         }
     }
 
-    finish(): string {
+    release(this: owned<Writer>): Parts {
+        const empty = new Parts();
+        const parts = move(this.parts);
+        this.parts = move(empty);
+        return move(parts);
+    }
+
+    finish(this: mut<Writer>): string {
         return this.parts.full();
     }
 }

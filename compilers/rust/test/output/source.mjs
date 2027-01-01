@@ -26,8 +26,6 @@ export function checkClient(project, body) {
         project,
         `
 fn main() {
-    #[allow(unused_imports)]
-    use tsonic_runtime::Text;
     library::case_driver::finish(async {
         ${body}
         Ok(())

@@ -13,7 +13,7 @@ export class DescribedField implements ImplicitlyCopyable {
     readonly name: string;
     readonly type: TypeId;
 
-    constructor(name: string, type: TypeId) {
+    constructor(name: owned<string>, type: TypeId) {
         design();
     }
 }
@@ -24,7 +24,7 @@ export class DescribedInput implements ImplicitlyCopyable {
     readonly owned: boolean;
     readonly rest: boolean;
 
-    constructor(name: string, type: TypeId, owned: boolean, rest: boolean) {
+    constructor(name: owned<string>, type: TypeId, owned: boolean, rest: boolean) {
         design();
     }
 }

@@ -36,7 +36,7 @@ export function run(count: int32, fail: boolean): int32 {
         `
 fn main() {
     assert_eq!(library::run(50000, false).unwrap(), 7);
-    assert_eq!(library::run(50000, true).unwrap_err().message().as_str(), "failed");
+    assert_eq!(library::run(50000, true).unwrap_err().message(), "failed");
 }`,
     );
 });
@@ -49,7 +49,7 @@ fn pending(ends: &Rc<RefCell<Vec<i32>>>, n: i32, fail: bool) -> Owned<Task<i32>>
     let wait = native_future(std::future::pending::<i32>(), move |_| {
         ends.borrow_mut().push(n);
         if !fail { return Ok(()); }
-        if n == 0 { Err(fault::Failure::new(tsonic_runtime::Text::literal("The index is out of range"), "first")) } else { Err(fault::Failure::new(tsonic_runtime::Text::literal("The end is before the start"), "other")) }
+        if n == 0 { Err(fault::Failure::new("The index is out of range", "first")) } else { Err(fault::Failure::new("The end is before the start", "other")) }
     });
     Owned::new(started(wait, |_| Ok(())).unwrap(), TryRelease::try_release)
 }`;
@@ -100,13 +100,13 @@ export function run(a: owned<Task<int32>>, b: owned<Task<int32>>, fail: boolean)
             `
 fn main() {
     library::case_driver::finish(async {
-        let first = fault::Failure::new(tsonic_runtime::Text::literal("The index is out of range"), "first").message();
-        let second = fault::Failure::new(tsonic_runtime::Text::literal("The end is before the start"), "other").message();
+        let first = fault::Failure::new("The index is out of range", "first");
+        let second = fault::Failure::new("The end is before the start", "other");
         for fail in [true, false] {
             for (a, b) in [(true, true), (false, true), (true, false), (false, false)] {
                 let ends = Rc::new(RefCell::new(Vec::new()));
                 let text = library::run(pending(&ends, 0, a), pending(&ends, 1, b), fail);
-                let expected = if a { first.as_str() } else if b { second.as_str() }
+                let expected = if a { first.message() } else if b { second.message() }
                     else if fail { "body" } else { "ok" };
                 assert_eq!(text.as_str(), expected);
                 assert_eq!(*ends.borrow(), [1, 0]);

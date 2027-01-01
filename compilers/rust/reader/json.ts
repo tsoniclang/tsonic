@@ -166,7 +166,7 @@ export function jsonOf(rows: string[], base: uint32, rustdoc: boolean): Json {
             throw new Error("Invalid JSON extent");
         }
         const depth = open.len();
-        const text = rows[i + 1];
+        const text: borrow<string> = rows[i + 1];
         if (depth === 1) {
             part = rows[i];
         } else if (rustdoc && part === "index" && depth === 3) {
@@ -181,7 +181,9 @@ export function jsonOf(rows: string[], base: uint32, rustdoc: boolean): Json {
         }
         open.push(table.count());
         ends.push(end);
-        table.add(rows[i], text, rows[i + 2]);
+        const name: borrow<string> = rows[i];
+        const kind: borrow<string> = rows[i + 2];
+        table.add(name, text, kind);
     }
     while (open.len() !== 0) {
         table.close(open.remove(open.len() - 1));

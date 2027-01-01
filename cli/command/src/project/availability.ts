@@ -69,7 +69,7 @@ type DependencyQuestion = { position: uint32; path: string; form: boolean };
 export class Loss implements Copy {
     readonly missing: string;
     readonly chain: string;
-    constructor(missing: string, chain: string) {
+    constructor(missing: owned<string>, chain: owned<string>) {
         this.missing = missing;
         this.chain = chain;
     }
@@ -78,7 +78,7 @@ export class Loss implements Copy {
 class Importer implements Copy {
     readonly position: uint32;
     readonly target: string;
-    constructor(position: uint32, target: string) {
+    constructor(position: uint32, target: owned<string>) {
         this.position = position;
         this.target = target;
     }
@@ -95,7 +95,7 @@ export class Availability {
     losses: Map<string, Loss>;
     broken: boolean;
 
-    constructor(owner: uint32, module: string, pkg: Package, selected: string) {
+    constructor(owner: uint32, module: owned<string>, pkg: Package, selected: string) {
         this.owner = owner;
         this.module = module;
         this.name = label(pkg, module);

@@ -9,7 +9,7 @@ import type { SlashLiteral } from "./pattern.js";
 import { NameRole, Primitive, StaticAtom, Modifier, Literal, LoopExit, CaseLabel } from "../tokens/leaves.js";
 import type { Destructured } from "./parts.js";
 import type { Siblings } from "./children.js";
-import { type ImplicitlyCopyable } from "../../platform/core.js";
+import { type owned, type ImplicitlyCopyable } from "../../platform/core.js";
 import type { NameId } from "./node.js";
 import { type Expression } from "./expression.js";
 import { type Statement } from "./statement.js";
@@ -29,7 +29,7 @@ export class Identifier implements ImplicitlyCopyable {
 export class TextLiteral implements ImplicitlyCopyable {
     readonly text: string;
 
-    constructor(text: string) {
+    constructor(text: owned<string>) {
         design();
     }
 }
@@ -37,7 +37,7 @@ export class TextLiteral implements ImplicitlyCopyable {
 export class ModulePath implements ImplicitlyCopyable {
     readonly text: string;
 
-    constructor(text: string) {
+    constructor(text: owned<string>) {
         design();
     }
 }

@@ -91,7 +91,7 @@ export class Draft {
     variants: List<RustVariant>;
     statics: List<string>;
 
-    constructor(prefix: string, path: string, header: string) {
+    constructor(prefix: owned<string>, path: owned<string>, header: owned<string>) {
         this.prefix = prefix;
         this.path = path;
         this.header = header;
@@ -100,8 +100,8 @@ export class Draft {
         this.statics = createList<string>();
     }
 
-    finish(this: owned<Draft>, tail: Parts | null, scopes: ImportNames): RustFile {
-        let output = this.body.render(this.prefix, this.header, tail, scopes);
+    finish(this: owned<Draft>, tail: owned<Parts | null>, scopes: ImportNames): RustFile {
+        let output = this.body.render(this.prefix, this.header, move(tail), scopes);
         const emptyVariants = createList<RustVariant>();
         const variants = move(this.variants);
         this.variants = move(emptyVariants);
@@ -166,7 +166,7 @@ export function definitions(
         }
         out.line();
     }
-    return move(draft).finish(out.parts, scopes);
+    return move(draft).finish(move(out).release(), scopes);
 }
 
 function moduleDeclarations(out: mut<Writer>, tree: Tree): void {

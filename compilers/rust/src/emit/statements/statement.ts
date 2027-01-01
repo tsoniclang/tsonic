@@ -25,6 +25,7 @@ import { depart, proceed } from "../cleanup/entries.js";
 import { Call, type ExpressionKind, Literal, Read, Wait } from "@core/bodies/expressions";
 import {
     Absurd,
+    Adapt,
     Address,
     Binary,
     Excluded,
@@ -544,7 +545,7 @@ function writeChoose(frame: mut<Frame>, page: Source, id: StatementRef, node: Ch
     const other = excluded ? excludedBlock(frame) : block(frame, page, miss);
     const type = page.body.expression(node.subject.expression).type;
     const value = page.program.types.kind(type).same(kindString)
-        ? frame.expression(new Method(subject, "as_str"))
+        ? frame.expression(new Adapt(subject, "text-slice"))
         : subject;
     const choice = new Match(value, frame.tree.arms.run(arms), other);
     frame.statement(choice);

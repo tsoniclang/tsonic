@@ -53,7 +53,7 @@ class Part {
     value: string;
     readonly path: boolean;
 
-    constructor(before: string, value: string, path: boolean) {
+    constructor(before: owned<string>, value: owned<string>, path: boolean) {
         this.last = 0;
         this.limit = 0;
         this.multiline = false;
@@ -70,7 +70,7 @@ class Choice {
     readonly requested: string | null;
     name: string | null;
 
-    constructor(path: string, source: string, requested: string | null) {
+    constructor(path: owned<string>, source: owned<string>, requested: string | null) {
         this.path = path;
         this.source = source;
         this.requested = requested;
@@ -192,7 +192,7 @@ class Group {
     names: List<string>;
     width: uint32;
 
-    constructor(parent: string) {
+    constructor(parent: owned<string>) {
         this.parent = parent;
         this.names = createList<string>();
         this.width = length16(parent) + 7;
@@ -255,7 +255,7 @@ class Imports {
     private locals: TextIndex;
     lines: uint32;
 
-    constructor(prefix: string, scopes: ImportNames) {
+    constructor(prefix: owned<string>, scopes: ImportNames) {
         this.scopes = scopes;
         this.prefix = prefix;
         this.names = new TextIndex(0xffff_fff0);
@@ -399,7 +399,9 @@ class Imports {
         }
         for (let i: uint32 = 1; i < rowCount(groups); i += 1) {
             for (let j = i; j > 0; j -= 1) {
-                if (!before(rowAt(groups, j).parent, rowAt(groups, j - 1).parent)) {
+                const current = rowAt(groups, j);
+                const previous = rowAt(groups, j - 1);
+                if (!before(current.parent, previous.parent)) {
                     break;
                 }
                 swapRows(groups, j, j - 1);
@@ -571,7 +573,6 @@ export class Parts {
     private record(this: mut<Parts>, value: string, path: boolean): void {
         const before = finishText(this.textRun);
         appendRow(this.entries, new Part(before, value, path));
-        this.textRun = createText();
     }
 
     private point(this: mut<Parts>, kind: owned<Edge>, depth: uint32, flat: string, broken: string | null): void {
@@ -685,7 +686,7 @@ export class Parts {
         return index;
     }
 
-    fill(this: mut<Parts>, index: uint32, text: string): void {
+    fill(this: mut<Parts>, index: uint32, text: owned<string>): void {
         editRow(this.entries, index).value = text;
     }
 
@@ -704,7 +705,13 @@ export class Parts {
         }
     }
 
-    private append(out: mut<TextPieces>, imports: Imports | null, lines: mut<Lines>, sites: mut<List<Authored>>): void {
+    private append(
+        this: mut<Parts>,
+        out: mut<TextPieces>,
+        imports: Imports | null,
+        lines: mut<Lines>,
+        sites: mut<List<Authored>>,
+    ): void {
         let values = createList<string>();
         for (let i: uint32 = 0; i < rowCount(this.entries); i += 1) {
             const part = rowAt(this.entries, i);
@@ -732,7 +739,7 @@ export class Parts {
         lines.write(out, tail);
     }
 
-    full(): string {
+    full(this: mut<Parts>): string {
         if (rowCount(this.entries) === 0) {
             return finishText(this.textRun);
         }
@@ -743,7 +750,13 @@ export class Parts {
         return finishText(out);
     }
 
-    render(prefix: string, header: string, definitions: Parts | null, scopes: ImportNames): Rendered {
+    render(
+        this: mut<Parts>,
+        prefix: string,
+        header: string,
+        definitions: owned<Parts | null>,
+        scopes: ImportNames,
+    ): Rendered {
         let imports = new Imports(prefix, scopes);
         this.collect(imports);
         if (definitions !== null) {
@@ -767,7 +780,7 @@ export class Rendered {
     readonly text: string;
     authored: List<Authored>;
 
-    constructor(text: string, authored: owned<List<Authored>>) {
+    constructor(text: owned<string>, authored: owned<List<Authored>>) {
         this.text = text;
         this.authored = move(authored);
     }

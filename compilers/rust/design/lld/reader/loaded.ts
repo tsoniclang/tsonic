@@ -23,7 +23,7 @@ export class Origin {
     /** The folder for relative names of source files in the document. */
     readonly base: string;
 
-    constructor(identity: string, crate: Crate | null, base: string) {
+    constructor(identity: owned<string>, crate: Crate | null, base: owned<string>) {
         design();
     }
 }
@@ -37,7 +37,7 @@ export class Inspected {
     readonly content: string;
     json: Json;
 
-    constructor(origin: owned<Origin>, files: owned<string[]>, content: string, json: owned<Json>) {
+    constructor(origin: owned<Origin>, files: owned<string[]>, content: owned<string>, json: owned<Json>) {
         design();
     }
 }

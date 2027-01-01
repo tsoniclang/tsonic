@@ -64,7 +64,7 @@ In the task cases check that the first poll occurs at Call, a retained failure r
 
 Check direct methods for list count, pop and emptying storage against a client, including an empty pop. A releasing clear still visits every element in reverse order. For the direct text predicates cover both char and string arguments, including empty, combining and astral inputs. Retain source identity checks on count of a selected range.
 
-For retained text test nested non-ASCII ranges, empty and full ranges, comparison with a different allocation, sharing across a thread and detaching the selected prefix. Check the wide bound decision without allocating a huge string. Check invalid bytes at entry, repeated growth and the size of an optional text. Compare the bytes of the backing before and after split, trim and match group selection.
+Test nested non-ASCII ranges, empty and full ranges, comparison with a different allocation, thread transfer and extending a prefix while an old result survives. Check out-of-range and non-scalar boundaries before copying. Check invalid bytes at entry, repeated growth and the size of an optional string. Verify split, trim and match groups after the source owner changes. Verify that a read lends the original bytes and a move transfers its buffer.
 
 Exercise the cursor with a match at an empty boundary and a native iterator. Check unopened close, a moved remainder after one item, early exit, exhaustion, exactly one adapter call on close and no call on ordinary completion. Exercise contained and stored suspension with close before the first item, before a claim, after a claim and while a child waits. Preserve the last error in delivery order. Inspect generated local and stored constructors for explicit lifetimes and safe calls.
 
@@ -252,7 +252,7 @@ Compare release output with handwritten Rust using the same algorithm, input, ch
 Apply [the shared timing limits](../../../shared/design/hld/verification.md#cost-on-each-target). Keep its 1.1 default, including for full, early, delegated and recursive iteration. Rust timing exceptions follow.
 
 - `words` at 1.25. The loop compares row and name. Shared permits a direct read of name. The current row still needs its checked text claim and release. Handwritten Rust compares a borrowed string.
-- `joined` at 1.5. Each element claims and releases a Text. The Rust client stores borrowed slices.
+- `joined` at 1.5. Compare the same joined bytes with the handwritten Rust implementation.
 - `countedWords` at 1.5. Each put transfers an owned text key. A hit releases the spare claim. The handwritten map borrows keys from the input list. With 100,003 inputs the median ratio in five CPU measurements was 1.320.
 - `records` at 1.5. Both pushes store the two words directly. Rust output checks that the length still fits uint32. For the sum, keep the source loop and its conditional addition. The handwritten Rust uses `filter`, `map` and `sum`. On Linux x64 rustc 1.98.1 reduced eight records at a time there and one per turn in the checked loop. Do not recognize a sum or change the order of additions in the writer.
 - `cuts` at 3.0. The library cursor keeps its source. Slice must check both sources and their order at the call site. The Rust client gets two local offsets and counts bytes in a borrowed range.

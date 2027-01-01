@@ -51,7 +51,7 @@ export class SharedField {
     readonly type: TypeId;
     readonly members: List<Member>;
 
-    constructor(name: string, type: TypeId, members: owned<List<Member>>) {
+    constructor(name: owned<string>, type: TypeId, members: owned<List<Member>>) {
         this.name = name;
         this.type = type;
         this.members = move(members);
