@@ -60,12 +60,18 @@ export class Owners {
     add(this: mut<Owners>, reading: Reading, frame: mut<Frame>, use: Use): void {
         const own: borrow<Location | null> = use.place;
         if (own !== null && ownedPath(reading, own)) {
-            this.place(reading, frame, own);
+            this.place(reading, frame, own, false);
             return;
         }
         const count = rowCount(use.support);
         for (let i: uint32 = 0; i < count; i += 1) {
-            this.place(reading, frame, rowAt(use.support, i).backing);
+            const backing: borrow<Location> = rowAt(use.support, i).backing;
+            // The object keeps the place through the loan in one field, which the place names.
+            if (own !== null && throughField(reading, backing, own)) {
+                this.place(reading, frame, own, true);
+            } else {
+                this.place(reading, frame, backing, false);
+            }
         }
         const place: borrow<Location | null> = use.place;
         if (count !== 0 || use.literalLoanEscapes) {
@@ -74,7 +80,7 @@ export class Owners {
         if (place === null) {
             this.known = false;
         } else {
-            this.place(reading, frame, place);
+            this.place(reading, frame, place, false);
         }
     }
 
@@ -95,7 +101,7 @@ export class Owners {
         this.bring(record);
     }
 
-    private place(this: mut<Owners>, reading: Reading, frame: mut<Frame>, location: Location): void {
+    private place(this: mut<Owners>, reading: Reading, frame: mut<Frame>, location: Location, held: boolean): void {
         const root = location.root;
         if (!is<BindingRef>(root)) {
             // A constant lives as long as the program.
@@ -108,7 +114,7 @@ export class Owners {
         const home = frame.home(root);
         const row = reading.body.binding(root);
         const first = loanStep(reading, location);
-        for (let i = first; i < rowCount(location.path); i += 1) {
+        for (let i = first; i < rowCount(location.path) && !held; i += 1) {
             if (is<Deref>(rowAt(location.path, i))) {
                 const record = frame.link.tree.expressions.at(home);
                 this.follow(frame.link, record, row.type);
@@ -206,6 +212,21 @@ function loanStep(reading: Reading, place: Location): uint32 {
         is<Deref>(rowAt(place.path, 0))
         ? 1
         : 0;
+}
+
+// Whether the owner is a whole object and the place starts with one of its fields: this behind this.inputs
+function throughField(reading: Reading, owner: Location, place: Location): boolean {
+    const root = owner.root;
+    const other = place.root;
+    const first = loanStep(reading, place);
+    return (
+        is<BindingRef>(root) &&
+        is<BindingRef>(other) &&
+        root.position === other.position &&
+        rowCount(owner.path) <= loanStep(reading, owner) &&
+        rowCount(place.path) > first &&
+        is<FieldPath>(rowAt(place.path, first))
+    );
 }
 
 // Whether the place is an input or an owned local, or a field inside it.

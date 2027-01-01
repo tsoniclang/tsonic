@@ -194,12 +194,12 @@ export function widenValue(link: mut<Link>, from: TypeId, to: TypeId, value: Exp
     if (narrow !== null) {
         // Mojo makes one conversion from a literal and not two.
         const seen = dispatched(link.program.types.kind(from));
-        if (!link.tree.form(inside).contextual && !seen) {
-            if (!exactOrigins(link, type)) {
-                return inside;
-            }
+        if (!link.tree.form(inside).contextual && exactOrigins(link, type)) {
             // The arm keeps its own origins. Only the whole optional gets those of its variable.
             return plainInvoke(link, intrinsicOptional, inside);
+        }
+        if (!link.tree.form(inside).contextual && !seen) {
+            return inside;
         }
         const union = valueType(link, to);
         const callee = typeValue(link.tree, union);

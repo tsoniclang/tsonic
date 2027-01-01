@@ -135,7 +135,8 @@ function supplied(frame: mut<Frame>, supplier: Supplier, origin: Id<Type> | null
     if (!supplier.carried && supplier.mode.read() && spanArm(frame.link, supplier.type)) {
         return origin === null ? holding(frame.link, value, heldSpan) : grant(frame.link, origin, value, heldSpan);
     }
-    if (!supplier.carried && !optionalLoan(frame, supplier)) {
+    const whole = !supplier.mode.owned() && loanForm(frame.link.program, supplier.type, supplier.mode.mutable()).whole;
+    if (!supplier.carried && !whole && !optionalLoan(frame, supplier)) {
         if (origin === null || !supplier.mode.read() || covers(frame.link.tree, origin, value)) {
             return value;
         }
@@ -143,7 +144,6 @@ function supplied(frame: mut<Frame>, supplier: Supplier, origin: Id<Type> | null
         const loan = grant(frame.link, origin, value, heldRead);
         return load(frame.link.tree, loan, false);
     }
-    const whole = !supplier.mode.owned() && loanForm(frame.link.program, supplier.type, supplier.mode.mutable()).whole;
     const closed = whole ? contentType(frame.link, supplier.type, supplier.mode) : valueType(frame.link, supplier.type);
     const form = readFrom(frame.link, closed, origin, null);
     return rebound(frame.link, supplier.mode.owned() ? intrinsicRebindVar : intrinsicRebind, form, value);

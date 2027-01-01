@@ -181,6 +181,11 @@ export function resultPointer(link: mut<Link>, type: TypeId): Id<Type> {
     design();
 }
 
+/** [lld] One definition serves all applications of a routine, so that an input takes a whole union only if each of them gets one. */
+export function wholeInput(link: Link, type: TypeId, body: uint32, position: uint32): boolean {
+    design();
+}
+
 export function wholeUnion(link: Link, type: TypeId, supply: UnionSupply | null): boolean {
     design();
 }

@@ -50,7 +50,7 @@ import {
     keepsAddress,
     capturedArgument,
 } from "./environment.js";
-import { receiverFields, readSubject } from "./receiver.js";
+import { erasedSubject, receiverFields, readSubject } from "./receiver.js";
 import {
     changesLoans,
     inputForm,
@@ -566,7 +566,7 @@ function requiring(link: mut<Link>, type: TypeId, position: uint32, signature: C
         const method = dispatch.link.names.methods.name(id);
         let name: ExpressionId;
         if (method === null) {
-            inputs.append(receiver);
+            inputs.append(count === 0 ? receiver : erasedSubject(dispatch.link, concrete, receiver));
             const callee = dispatch.link.instance(id);
             name = reference(dispatch.link.tree, callee);
         } else {

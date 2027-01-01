@@ -839,6 +839,17 @@ export function resultPointer(link: mut<Link>, type: TypeId): Id<Type> {
     const target = valueType(link, type);
     return pointerTo(link, target, false);
 }
+// One definition serves all applications of a routine, so that an input takes a whole union only if each of them gets one.
+export function wholeInput(link: Link, type: TypeId, body: uint32, position: uint32): boolean {
+    let at: uint32 | null = link.names.families.first(body);
+    while (at !== null) {
+        if (!wholeUnion(link, type, link.layout.selected.unions.input(at, position))) {
+            return false;
+        }
+        at = link.names.families.next(at);
+    }
+    return true;
+}
 export function wholeUnion(link: Link, type: TypeId, supply: UnionSupply | null): boolean {
     if (
         supply === null ||

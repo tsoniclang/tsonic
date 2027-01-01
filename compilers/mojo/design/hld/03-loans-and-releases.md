@@ -74,9 +74,13 @@ For two granted elements of the same collection retain the one backing and the t
 
 For suspension or a loan returned by a producer keep the actual owner and selection of [part 3A](03a-projections.md). Do not repeat a call, visible bound or test to rediscover that selection.
 
-**A struct with two or more loans for change.** Mojo treats two inputs with one mutable origin as one place and refuses them in one call. The parameter for change of such a struct is therefore `MutUnsafeAnyOrigin` from its construction on, and the exclusive access that shared proved stands for it. Every input names the same origin, also one that is only read: `facts: Facts[_, MutUnsafeAnyOrigin]`. With an open origin there, a part of `self` would no longer fit the input of the next method. The parameter for reading keeps the exact owner. Inside a struct a part of `self` of such a type is passed as `rebind[Facts[Self.origin_r, MutUnsafeAnyOrigin]](self.facts)`. This is the one exception to the rule above on erased origins.
+**A struct with two or more loans for change.** Mojo treats two inputs with one mutable origin as one place and refuses them in one call. The parameter for change of such a struct is therefore `MutUnsafeAnyOrigin` from its construction on, and the exclusive access that shared proved stands for it. Every input names the same origin, also one that is only read: `facts: Facts[_, MutUnsafeAnyOrigin]`. With an open origin there, a part of `self` would no longer fit the input of the next method. The parameter for reading keeps the exact owner. Inside a struct a part of `self` of such a type is passed as `rebind[Facts[Self.origin_r, MutUnsafeAnyOrigin]](self.facts)`, also behind a pointer field and for the object behind an interface value. An input that a constructor stores has an origin of the object as well: `judges(rebind[Course[course.origin_r, MutUnsafeAnyOrigin]](course))`. This is the one exception to the rule above on erased origins.
 
 **A constructor names only origins that its struct has.** `Escapes(course)` that keeps one loan for reading of a `Course` takes `course: Course[Self.origin_r, _]`. A view of a union that the object keeps comes as a value, so its input has the type with the origins of the object and no `ref`: `form: FormRead[Self.origin_r, Self.origin_m]`.
+
+**A loan through a field names the field.** The object `Walk(names, self.inputs)` has the origin `origin_of(names, self.inputs)` and not `origin_of(names, self)`. Another field of the same object can change while the loan lives: `walk.follow(self.work)`.
+
+**One definition, one form of a union input.** A generic routine takes a whole union only if each of its applications gets a whole union. Otherwise all of them take the view.
 
 **None has no type.** Mojo infers neither a type nor an origin from `None`. Write the type where a variable or an input starts without a value: `Optional[Facts[ImmStaticOrigin, MutUnsafeAnyOrigin]]()`.
 

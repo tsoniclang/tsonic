@@ -49,6 +49,20 @@ function routineCounts(groups: Representatives, count: uint32): Uint32Vector {
     return move(sizes);
 }
 
+// A chain through the applications of each routine, which starts at its representative.
+function members(groups: Representatives, count: uint32): Uint32Vector {
+    let following = zeros(count);
+    for (let i: uint32 = 0; i < count; i += 1) {
+        const first = groups.routine(new Id<InstanceKey>(i)).position;
+        if (first !== i) {
+            const old = following.at(first);
+            following.replace(i, old);
+            following.replace(first, i + 1);
+        }
+    }
+    return move(following);
+}
+
 // Whether the bound of this argument would have to offer a copy.
 function copying(program: Program, layout: Layout, type: TypeId): boolean {
     return !layout.releasing.requiresPlan(type) && !plainType(program, type) && layout.copyable(program, type);
@@ -646,6 +660,8 @@ export class Families {
     readonly groups: Representatives;
     private readonly shapes: Uint32Vector;
     private readonly calls: Uint32Vector;
+    // The next application of the same routine, plus one. The representative comes first.
+    private readonly following: Uint32Vector;
 
     constructor(
         program: Program,
@@ -709,9 +725,23 @@ export class Families {
         this.payloads = move(payloads);
         this.routinesOpen = move(positions);
         this.contracts = move(contracts);
+        this.following = members(groups, bodies);
         this.groups = move(groups);
         this.source = move(source);
     }
+
+    first(body: uint32): uint32 {
+        return body < this.following.count() ? this.groups.routine(new Id<InstanceKey>(body)).position : body;
+    }
+
+    next(body: uint32): uint32 | null {
+        if (body >= this.following.count()) {
+            return null;
+        }
+        const position = this.following.at(body);
+        return position === 0 ? null : position - 1;
+    }
+
     shapeCount(type: TypeId): uint32 {
         return this.payloads.count(this.source, type);
     }

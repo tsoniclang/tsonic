@@ -41,6 +41,10 @@ export function storedInput(link: mut<Link>, body: SelectedBody, input: Selected
 export function storesErased(link: Link, body: SelectedBody): boolean {
     design();
 }
+/** [lld] Whether the type of a constructor input names the origin for change of its object: facts: Facts[_, Self.origin_m]. */
+export function namesChange(link: Link, body: SelectedBody, id: BindingRef): boolean {
+    design();
+}
 /** [lld] Whether the constructor keeps the view of a union. The input has the origins of the object, because the view carries them and not a place: form: FormRead[Self.origin_r, Self.origin_m]. */
 export function storedView(link: Link, body: SelectedBody, id: BindingRef): boolean {
     design();

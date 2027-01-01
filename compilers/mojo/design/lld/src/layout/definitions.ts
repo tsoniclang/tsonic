@@ -40,6 +40,14 @@ export class Families {
     ) {
         design();
     }
+    /** [lld] The body of the representative of this routine. A closure represents itself. */
+    first(body: uint32): uint32 {
+        design();
+    }
+    /** [lld] The next body with the same definition, or null after the last one. */
+    next(body: uint32): uint32 | null {
+        design();
+    }
     /** [lld] Number of positions before projecting away fixed arguments, in the order of the retained union binder. */
     shapeCount(type: TypeId): uint32 {
         design();

@@ -294,6 +294,7 @@ The [file disposition](writer.md#file-disposition) lists the transitions. This i
         loans/
           objects/            one program for each form of an object that holds loans
             cell-of-shared-owner.ts                      a loan from the cell of a shared owner
+            constructor-hands-on-a-changer.ts            a stored object with two loans for change, read by other functions
             constructor-reads-a-changer.ts               a constructor that only reads an object with a loan for change
             copied-view-in-an-object.ts                  a small view with loans, copied into an object
             fields-beside-a-changed-one.ts               loans of two fields while a third one changes
@@ -302,12 +303,15 @@ The [file disposition](writer.md#file-disposition) lists the transitions. This i
             guard-of-a-shared-value.ts                   a guard that keeps the grant of its object
             holder-of-a-changer.ts                       an object that reads another with two loans for change
             interface-of-an-object-with-loans.ts         an interface value over an object with loans
+            interface-over-changers.ts                   an interface value over such objects, also as an optional input
             interface-over-two-changes.ts                an interface value over two loans for change
+            loan-field-beside-a-change.ts                a loan through one field beside a change of another field
             nested-loans-in-fields.ts                    an object in an object, both with loans
             object-over-fields-of-another.ts             an object made from the loans of another one
             own-methods-in-a-constructor.ts              a constructor that calls its own methods
             several-owners-of-one-object.ts              one object with loans from several owners
             shared-owners-of-the-library.ts              Rc, Weak and Mutex with their guards
+            view-beside-another-owner.ts                 an object that keeps a view and a loan of a second owner
             view-of-records-with-loans.ts                an object that keeps the view of a union of objects with loans
           values/             one program for each form of a lent value or result
             absent-record-with-loans.ts                  an optional object with loans that is missing
@@ -327,6 +331,7 @@ The [file disposition](writer.md#file-disposition) lists the transitions. This i
             table-of-optional-values.ts                  a generic table of optional and mixed values
             union-input-of-a-generic-constructor.ts      a lent union into a generic constructor
             union-input-of-an-interface.ts               a lent union through an interface
+            union-into-two-applications.ts               a generic constructor that gets a whole union or one alternative
         device-methods.test.mjs  device methods and captures
         safety.mjs            inventory of native operations
         safety.test.mjs       classification and rejection

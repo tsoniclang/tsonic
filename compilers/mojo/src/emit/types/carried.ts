@@ -161,6 +161,17 @@ function spanInput(link: Link, body: SelectedBody, id: BindingRef): boolean {
     );
 }
 
+// Whether the type of a constructor input names the origin for change of its object: facts: Facts[_, Self.origin_m].
+export function namesChange(link: Link, body: SelectedBody, id: BindingRef): boolean {
+    const row = body.binding(id);
+    const built = body.signature.result.type;
+    if (!is<ConstructorBody>(body.form) || !changesLoans(link, row.type) || !changesLoans(link, built)) {
+        return false;
+    }
+    const access = storedAccess(link, body, id);
+    return carriedInput(link, body, id) || (access !== null && !access);
+}
+
 // Whether the constructor keeps the view of a union with the origins of its object.
 export function storedView(link: Link, body: SelectedBody, id: BindingRef): boolean {
     const row = body.binding(id);

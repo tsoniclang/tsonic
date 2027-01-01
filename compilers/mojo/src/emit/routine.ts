@@ -64,7 +64,7 @@ import {
     boundContent,
     declaredInput,
     declaredType,
-    wholeUnion,
+    wholeInput,
     wholeResult,
     resultPointer,
     loopParameter,
@@ -467,9 +467,7 @@ function parameter(
         frame.bind(id, value);
         return value;
     }
-    const whole =
-        row.mode.read() &&
-        wholeUnion(frame.link, row.type, frame.link.layout.selected.unions.input(reading.body.number, position));
+    const whole = row.mode.read() && wholeInput(frame.link, row.type, reading.body.number, position);
     if (whole) {
         frame.useView(id, false);
     }
