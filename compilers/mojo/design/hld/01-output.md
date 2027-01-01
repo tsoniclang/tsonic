@@ -296,6 +296,7 @@ The [file disposition](writer.md#file-disposition) lists the transitions. This i
             after-optional-loan.ts                       an owner that moves after an optional loan of it
             field-after-a-view-behind-another-field.ts   a field that leaves after an object over a borrowed field
             field-beside-an-object-with-a-loan.ts        a field that leaves while an object reads another one
+            owner-after-a-part-in-a-call.ts              an owner that moves after one call read a part of it
             owner-beside-a-kept-object.ts                an owner that moves while a conditional object changes another one
             object-before-an-early-return.ts             such an object in a block that returns
             object-in-an-inner-block.ts                  an owner that moves after the block with the object
@@ -333,6 +334,7 @@ The [file disposition](writer.md#file-disposition) lists the transitions. This i
             choice-in-a-union.ts                         a choice between two parts of a union
             copied-record-with-loans.ts                  a copied object with loans as an optional input
             cursor-of-a-generic-list.ts                  a cursor over a generic list
+            function-named-like-an-operator.ts           functions with names that Mojo reserves
             joined-text-inputs.ts                        a choice between texts that come as spans
             local-named-self.ts                          a local with the name of the Mojo receiver
             loan-from-a-planned-owner.ts                 a loan from an owner whose end can fail
