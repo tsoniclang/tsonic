@@ -577,6 +577,7 @@ function storedArrow(out: mut<Writer>, tree: Tree, row: Arrow): void {
     const path = concat("crate::tsonic_types::", row.name);
     const stored = tree.usage.constructs(path);
     const callable = tree.usage.invokes(path);
+    const shared = tree.usage.invokesShared(path);
     if (row.form.bound) {
         bindingTrait(out, tree, row);
     }
@@ -630,7 +631,7 @@ function storedArrow(out: mut<Writer>, tree: Tree, row: Arrow): void {
     out.line();
     out.text("}");
     out.line();
-    if (!stored && !callable && !row.form.bound && !row.form.mixed) {
+    if (!stored && !callable && !shared && !row.form.bound && !row.form.mixed) {
         return endArrow(out, tree, row);
     }
     out.text(row.form.borrowed ? "impl<'env> " : "impl ");
@@ -665,10 +666,12 @@ function storedArrow(out: mut<Writer>, tree: Tree, row: Arrow): void {
     }
     if (callable) {
         storedCall(out, tree, row, stored, false);
-        if (row.form.exclusive && !row.form.consumes) {
+    }
+    if (shared || (callable && row.form.exclusive && !row.form.consumes)) {
+        if (callable) {
             out.line();
-            storedCall(out, tree, row, stored, true);
         }
+        storedCall(out, tree, row, stored, true);
     }
     out.text(" }");
     out.line();
@@ -758,7 +761,12 @@ function storedCall(out: mut<Writer>, tree: Tree, row: Arrow, stored: boolean, r
 
 export function arrowType(out: mut<Writer>, tree: Tree, row: Arrow): void {
     const path = concat("crate::tsonic_types::", row.name);
-    if (!tree.usage.names(path) && !tree.usage.constructs(path) && !tree.usage.invokes(path)) {
+    if (
+        !tree.usage.names(path) &&
+        !tree.usage.constructs(path) &&
+        !tree.usage.invokes(path) &&
+        !tree.usage.invokesShared(path)
+    ) {
         return;
     }
     if (!row.form.pointer) {

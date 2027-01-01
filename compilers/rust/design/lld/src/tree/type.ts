@@ -1,5 +1,6 @@
 import type { Run } from "./run.js";
 /** [lld]
+ * Select the shared method only when the callable has changing captures, the invocation can borrow them and the receiver is shared.
  * A type parameter carries the static traits required by this routine, including transitively required bounds.
  * Owns: Rust value types, interned by closed type per tree.
  * Keep ordered type arguments on an applied type.
@@ -38,6 +39,10 @@ export class ArrowForm implements ImplicitlyCopyable {
     readonly sync: boolean;
     readonly consumes: boolean;
     constructor(plain: boolean, form: string, bound: boolean, sent: boolean, sync: boolean) {
+        design();
+    }
+
+    readMethod(changing: boolean): boolean {
         design();
     }
 }

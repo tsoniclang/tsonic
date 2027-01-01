@@ -469,8 +469,11 @@ Construct the typed capture record once at its supplier. Store real Rust referen
 that cross the worker boundary. The job erases the record type behind a Send interface with
 separate invocation and consuming end operations. Invoke through a shared reference for ordinary
 calls. A record with exclusive loans needs exclusive access during each call. A type with such
-a record gets `call` with an exclusive receiver, and `call_ref` with a shared one for the plain
-functions and the records that change nothing. The checker lends a changing function exclusively,
+a record supplies the demanded methods. A changing call uses an exclusive receiver. A shared
+call uses call_ref for the plain functions and the records that change nothing. The selected
+receiver mode determines the demand, including through supplier views. A shared invocation alone
+needs neither the exclusive dispatcher nor the changing bodies. Construction and release of a
+stored record still take place even if its value is overwritten before the first call. The checker lends a changing function exclusively,
 so a shared loan never reaches the excluded records. Where the arms of a choice lend both, each
 arm makes its own call. A receiver-bound job has one outcome. The bridge takes
 `Job<'scope>` tied to the receiving group. A containing capture record carries that lifetime.

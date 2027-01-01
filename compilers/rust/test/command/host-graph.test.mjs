@@ -27,7 +27,7 @@ function supplier(dir) {
     run(dir, "cargo", "generate-lockfile", "--offline");
 }
 
-function invalidImports(dir, cli) {
+function invalidImports(dir, compiler) {
     const probes = [
         'import { getrusage } from "libc"; class rusage { field: int32; constructor() { this.field = 0; } } ' +
             "export function main(): void { let row = new rusage(); unsafe(() => getrusage(0, row)); }",
@@ -37,7 +37,7 @@ function invalidImports(dir, cli) {
     for (const source of probes) {
         writeFileSync(join(dir, "src/main.ts"), source);
         assert.throws(
-            () => run(dir, process.execPath, join(cli, "out/js/start.mjs"), "build"),
+            () => run(dir, process.execPath, compiler, "build"),
             error => {
                 const message = String(error.stdout) + String(error.stderr);
                 assert.match(message, /src\/main\.ts:1:\d+ [A-Z]+\d+/);
@@ -219,16 +219,16 @@ test("the reader sees native signatures and shared type ids in the emitting comp
             assert.ok(shapes.some(shape => shape.id === part.type));
         }
     }
-    application(dir, cli);
-    suspension(dir, cli);
-    failingThread(dir, cli);
-    missingPlatform(dir, cli);
+    application(dir, compiler);
+    suspension(dir, compiler);
+    failingThread(dir, compiler);
+    missingPlatform(dir, compiler);
     if (process.platform === "linux" && process.arch === "x64") {
-        invalidImports(dir, cli);
+        invalidImports(dir, compiler);
     }
 });
 
-function missingPlatform(dir, cli) {
+function missingPlatform(dir, compiler) {
     const client = join(dir, "node_modules/client");
     mkdirSync(join(client, "src"), { recursive: true });
     writeFileSync(join(client, "package.json"), JSON.stringify({ name: "client", version: "1.0.0" }));
@@ -243,7 +243,7 @@ function missingPlatform(dir, cli) {
         'import { sample } from "client:read"; export function main(): void { sample(); }',
     );
     assert.throws(
-        () => run(dir, process.execPath, join(cli, "out/js/start.mjs"), "build"),
+        () => run(dir, process.execPath, compiler, "build"),
         error => {
             const message = String(error.stdout) + String(error.stderr);
             assert.match(message, /No Rust file for module platform:absent\/sample/);
@@ -253,7 +253,7 @@ function missingPlatform(dir, cli) {
     );
 }
 
-function failingThread(dir, cli) {
+function failingThread(dir, compiler) {
     writeFileSync(
         join(dir, "src/main.ts"),
         `import { Builder } from "std::thread";
@@ -266,7 +266,7 @@ export function main(): void { launch(7); }
 `,
     );
     assert.throws(
-        () => run(dir, process.execPath, join(cli, "out/js/start.mjs"), "build"),
+        () => run(dir, process.execPath, compiler, "build"),
         error => {
             assert.match(String(error.stdout) + String(error.stderr), /RUST_LINK .*nonfailing closure/);
             return true;
@@ -274,7 +274,7 @@ export function main(): void { launch(7); }
     );
 }
 
-function application(dir, cli) {
+function application(dir, compiler) {
     writeFileSync(
         join(dir, "src/main.ts"),
         `import { idle as elapsed } from "platform:loop";
@@ -403,7 +403,7 @@ function workerCall(dir, root) {
     assert.ok(body.includes(`fn ${worker[3]}() -> ${result} {`));
 }
 
-function suspension(dir, cli) {
+function suspension(dir, compiler) {
     suspensionSource(dir);
     run(dir, process.execPath, compiler, "build");
     const root = readFileSync(join(dir, "out/rust/main.rs"), "utf8");

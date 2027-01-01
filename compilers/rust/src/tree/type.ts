@@ -46,6 +46,10 @@ export class ArrowForm implements ImplicitlyCopyable {
         this.plain = plain;
         this.borrowed = false;
     }
+
+    readMethod(changing: boolean): boolean {
+        return this.exclusive && !this.consumes && !changing;
+    }
 }
 
 export class Type implements ImplicitlyCopyable {

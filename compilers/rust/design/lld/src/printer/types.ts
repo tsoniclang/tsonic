@@ -1,5 +1,6 @@
 import type { Run } from "../tree/run.js";
 /** [lld]
+ * Write the shared and changing invocation methods according to the collected calls. A storage-only case still has its release arm.
  * Prefer an available application path when printing a closed routine type. Record the actual use on the draft. A generic substitution removes the closed spelling.
  * An invoked enum with zero constructors matches its value with zero arms. Dereference a borrowed receiver and use wildcard input patterns.
  * An enum with only storage and end uses has no invocation method. An environment alone does not imply a call.

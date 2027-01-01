@@ -1,4 +1,5 @@
 /** [lld]
+ * Keep shared and changing demands distinct for an exclusive callable. Propagate each through conversions. A shared dispatch never reaches a changing capture.
  * Collect selected callable uses and the callable public surface before writing modules. A demanded widening calls its supplier. The same demand determines invocation methods and stored capture bodies.
  * Record the public function pointer constructor separately from a captured callable or boxed adapter.
  * Owns: The code of an arrow.

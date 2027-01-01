@@ -900,7 +900,10 @@ function application(
         }
         const type = page.body.expression(callee.expression).type;
         const form = page.layout.arrow(page.program, type);
-        result = throughValue(frame, page, target, args, new CallForm(form, form.plain ? null : fails));
+        const action = new CallForm(form, form.plain ? null : fails);
+        result = form.readMethod(destination.exclusive)
+            ? indirectCall(frame, target, args, action, true)
+            : throughValue(frame, page, target, args, action);
     } else if (is<DispatchSlot>(destination)) {
         const receiver: borrow<Use | null> = call.receiver;
         if (receiver === null) {

@@ -8,7 +8,7 @@ import { satisfies } from "../../selection/arguments.js";
 import { callerArgument, callerParameter, externalExecutor, valueExecutor } from "../../layout/driver.js";
 import { addresses, runtimeBody } from "./runtime.js";
 import { receiverJob } from "../operations/job.js";
-import { roleTaskSuspend } from "@source/facts";
+import { optionalPayload } from "@program/types/type-contents";
 import { boundFresh } from "@source/external";
 import { concat } from "../../platform/format.js";
 import { once } from "../../selection/once.js";
@@ -332,8 +332,9 @@ function argumentsOf(
             return internal("native argument", site);
         }
         let type = lentType(tree, bare, lending, lending.input(i));
-        if (roleTaskSuspend.same(external.rules.effects.runtime) && external.rules.input(i).retained) {
-            type.permanent = true;
+        if (external.rules.input(i).retained) {
+            const payload = optionalPayload(program, input.type) ?? input.type;
+            type.permanent = program.types.kind(payload).same(kindCallable);
         }
         const name = tree.bindings.add(
             new Binding(null, new Temporary("argument", primaryWord(argumentRole.names(null))), false, null),

@@ -1,4 +1,5 @@
 /** [lld]
+ * A shared selected invocation on an exclusive function type goes through the read method. A choice requiring exclusive access can still have a shared arm.
  * Use the selected reference formal and proof of a local reference for an implicit reborrow. A single adjacent saved optional can lend its payload directly for a call with no result loan or cleanup. Keep branch and activation boundaries.
  * A conditional home with no end or surviving loan may transfer an adjacent call. Retain any home that lends into the enclosing choice.
  * For an owned, non-lending result, inline a single adjacent evaluated call at its first use, including a shared receiver. Visit inputs from the last to the first so a saved earlier argument cannot cross a later effect. Stop at an earlier activation or an observable release.

@@ -38,6 +38,7 @@ export function callDemand(usage: mut<Usage>, program: Program, layout: mut<Layo
         if (
             layout.environments.independent(type, body) ||
             usage.invokes(arrowPath(type)) ||
+            (usage.invokesShared(arrowPath(type)) && !layout.environments.mutates(id)) ||
             usage.invokes(layout.routines.closure(id))
         ) {
             layout.environments.variants.replaceAt(i, 0);
@@ -51,6 +52,10 @@ function collectCalls(usage: mut<Usage>, forms: Forms, structs: OutputStructs): 
         const type = structs.types.at(i);
         if (forms.program.types.kind(type).same(kindCallable)) {
             usage.invoke(arrowPath(type));
+            const form = forms.layout.arrow(forms.program, type);
+            if (form.readMethod(false)) {
+                usage.invokeShared(arrowPath(type));
+            }
         }
     }
     const host = new Host();
@@ -78,7 +83,13 @@ function collectCalls(usage: mut<Usage>, forms: Forms, structs: OutputStructs): 
                 continue;
             }
             const type = body.expression(callee.expression).type;
-            if (!forms.layout.arrow(forms.program, type).pointer) {
+            const form = forms.layout.arrow(forms.program, type);
+            if (form.pointer) {
+                continue;
+            }
+            if (form.readMethod(target.exclusive)) {
+                usage.invokeShared(arrowPath(type));
+            } else {
                 usage.invoke(arrowPath(type));
             }
         }
@@ -89,8 +100,16 @@ function collectCalls(usage: mut<Usage>, forms: Forms, structs: OutputStructs): 
     while (changed) {
         changed = false;
         for (let i: uint32 = 0; i < pairs.callableCount(); i += 1) {
-            const supplier = arrowPath(pairs.supplierType(i));
-            if (usage.invokes(arrowPath(pairs.seenType(i))) && !usage.invokes(supplier)) {
+            const seen = arrowPath(pairs.seenType(i));
+            const id = pairs.supplierType(i);
+            const supplier = arrowPath(id);
+            const shared = usage.invokesShared(seen);
+            const separate = shared && forms.layout.arrow(forms.program, id).readMethod(false);
+            if (separate && !usage.invokesShared(supplier)) {
+                usage.invokeShared(supplier);
+                changed = true;
+            }
+            if ((usage.invokes(seen) || (shared && !separate)) && !usage.invokes(supplier)) {
                 usage.invoke(supplier);
                 changed = true;
             }

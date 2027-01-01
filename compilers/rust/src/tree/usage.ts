@@ -33,6 +33,12 @@ export class Usage {
     invoke(this: mut<Usage>, path: string): void {
         this.calls.intern(path);
     }
+    invokeShared(this: mut<Usage>, path: string): void {
+        this.invoke(concat(path, "::call_ref"));
+    }
+    invokesShared(path: string): boolean {
+        return this.invokes(concat(path, "::call_ref"));
+    }
     constructs(path: string): boolean {
         return this.stored.lookup(path) !== null;
     }
