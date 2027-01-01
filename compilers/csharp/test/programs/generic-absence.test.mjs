@@ -16,11 +16,11 @@ function has<T>(box: Box<T>): boolean { const item = box.read(); return item !==
 export function main(): void {
     let counts = new Map<string, int32>();
     counts.set("zero", 0);
-    if (again(counts, "zero") !== 0) throw new Error("default");
+    if ((again(counts, "zero") ?? 9) !== 0) throw new Error("default");
     if (again(counts, "none") !== null) throw new Error("absent");
     let texts = new Map<int32, string>();
     texts.set(1, "");
-    if (again(texts, 1) !== "" || again(texts, 2) !== null) throw new Error("text");
+    if ((again(texts, 1) ?? "no") !== "" || again(texts, 2) !== null) throw new Error("text");
     let pairs = new Map<int32, Pair>();
     pairs.set(0, new Pair());
     const pair = again(pairs, 0);
@@ -155,5 +155,59 @@ export function main(): void {
         throw move(error);
     }
     throw new Error("missing failure");
+}`);
+});
+
+test("policies of equal and of different type parameters reach the same body", () => {
+    const code = run(`import { Map, type Key } from "common:collections";
+import { Clone } from "lang:capabilities";
+function put<K extends Key, V>(map: mut<Map<K, V>>, key: owned<K>, value: owned<V>): void { map.set(move(key), move(value)); }
+function same<T extends Key & Clone>(map: mut<Map<T, T>>, x: T): void { put(map, x.clone(), x.clone()); }
+function outer<A extends Key & Clone, B extends Clone>(map: mut<Map<A, B>>, a: A, b: B): void { put(map, a.clone(), b.clone()); }
+export function main(): void {
+    let numbers = new Map<int32, int32>();
+    put(numbers, 1, 10);
+    same(numbers, 2);
+    outer(numbers, 3, 30);
+    let names = new Map<int32, string>();
+    put(names, 1, "one");
+    outer(names, 2, "two");
+    let words = new Map<string, string>();
+    same(words, "x");
+    put(words, "y", "z");
+    if ((numbers.get(1) ?? 0) !== 10 || (numbers.get(2) ?? 0) !== 2 || (numbers.get(3) ?? 0) !== 30) throw new Error("numbers");
+    if ((names.get(1) ?? "") !== "one" || (names.get(2) ?? "") !== "two" || names.get(3) !== null) throw new Error("names");
+    if ((words.get("x") ?? "") !== "x" || (words.get("y") ?? "") !== "z") throw new Error("words");
+}`);
+    assert.match(code, /static void Same</);
+});
+
+test("two bounds with the same signature keep their own operations", () => {
+    run(`interface Near { near(): int32; }
+interface Far { far(): int32; }
+class Low implements Near, Far { n: int32; constructor(n: int32) { this.n = n; } near(): int32 { return this.n; } far(): int32 { return this.n * 2; } }
+class High implements Near, Far { near(): int32 { return 7; } far(): int32 { return 9; } }
+function pair<T extends Near & Far>(x: T): int32 { return x.near() * 10 + x.far(); }
+function back<T extends Near & Far>(x: T): int32 { return x.far() * 10 + x.near(); }
+function forward<U extends Far & Near>(x: U): int32 { return pair(x) * 100 + back(x); }
+export function main(): void {
+    if (forward(new Low(2)) !== 2442 || forward(new High()) !== 7997) throw new Error("order");
+}`);
+});
+
+test("one native operation serves several types", () => {
+    run(`import { replace } from "lang:storage";
+import { Clone } from "lang:capabilities";
+class Mark { n: int32; constructor(n: int32) { this.n = n; } }
+function change<T>(place: mut<T>, next: owned<T>): origins<T, place> { return replace(place, move(next)); }
+function total<T extends int32 | float64>(a: T, b: T): T { return a + b; }
+export function main(): void {
+    let n: int32 = 1;
+    let s = "a";
+    let m = new Mark(3);
+    if (change(n, 2) !== 1 || n !== 2) throw new Error("number");
+    if (change(s, "b") !== "a" || s !== "b") throw new Error("text");
+    if (change(m, new Mark(4)).n !== 3 || m.n !== 4) throw new Error("object");
+    if (total<int32>(2147483647, 1) >= 0 || total<float64>(0.5, 0.25) !== 0.75) throw new Error("sum");
 }`);
 });

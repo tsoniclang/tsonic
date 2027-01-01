@@ -227,3 +227,158 @@ export function main(): void {
     assert.equal([...code.matchAll(/static [^(]* Seen(?:Loan)?</g)].length, 1);
     assert.doesNotMatch(code, /new Cell<int>\(LeafLoan/);
 });
+
+test("a generic cleanup that keeps a loan of its receiver changes the fields that end after it", () => {
+    const code = run(`import { Arc } from "common:arc";
+import { Atomic } from "common:atomic";
+import { drop } from "lang:classes";
+
+function fail(message: string): void { throw new Error(message); }
+class Child {
+    log: Arc<Atomic<int32>>;
+    digit: int32;
+    fail: boolean;
+    constructor(log: Arc<Atomic<int32>>, fail: boolean) {
+        this.log = log.clone();
+        this.digit = 2;
+        this.fail = fail;
+    }
+    @drop end(this: mut<Child>): void {
+        this.log.value.store(this.log.value.load() * 10 + this.digit);
+        if (this.fail) { try { fail("child"); } catch { this.log.value.store(this.log.value.load() * 10 + 4); } }
+    }
+}
+class Edit {
+    item: mut<Child, item>;
+    constructor(item: mut<Child>) { this.item = item; }
+}
+class Parent<T> { extra: origins<T, extra>;
+    child: Child;
+    fail: boolean;
+    constructor(log: Arc<Atomic<int32>>, mode: int32, extra: owned<T>) {
+        this.extra = move(extra);
+        this.child = new Child(log, mode === 2);
+        this.fail = mode === 1;
+    }
+    @drop end(this: mut<Parent<T>>): void {
+        let edit = new Edit(this.child);
+        edit.item.log.value.store(edit.item.log.value.load() * 10 + 1);
+        edit.item.digit = 7;
+        if (this.fail) { try { fail("parent"); } catch { edit.item.log.value.store(edit.item.log.value.load() * 10 + 3); } }
+    }
+}
+function check(mode: int32, expected: int32): void {
+    const log = new Arc<Atomic<int32>>(new Atomic<int32>(0));
+    { const parent = new Parent<string>(log, mode, "a"); }
+    if (log.value.load() !== expected) throw new Error("receiver");
+}
+export function main(): void {
+    check(0, 17);
+    const second = new Arc<Atomic<int32>>(new Atomic<int32>(0));
+    { const parent = new Parent<int32>(second, 0, 3); }
+    if (second.value.load() !== 17) throw new Error("int");
+    check(1, 137);
+    check(2, 174);
+}`);
+    assert.equal(structs(code, "Parent"), 1);
+});
+
+test("a list that a generic function takes over or changes has the form of that function", () => {
+    const code = run(`async function pause(): Task<void> { }
+async function later(n: int32): Task<int32> { await pause(); return n; }
+class Job { work: Task<int32>; constructor(work: owned<Task<int32>>) { this.work = move(work); } }
+class Row<T> { items: T[]; constructor(items: owned<T[]>) { this.items = move(items); } }
+function size<T>(items: owned<T[]>): uint32 { return items.len(); }
+function wrapped<T>(items: owned<T[]>): uint32 { const row = new Row<T>(move(items)); return row.items.len(); }
+export async function main(): Task<void> {
+    if (size<int32>([1, 2]) !== 2 || wrapped<string>(["a"]) !== 1) throw new Error("plain");
+    if (size<Job>([new Job(later(1)), new Job(later(2)), new Job(later(3))]) !== 3) throw new Error("jobs");
+    if (wrapped<Job>([new Job(later(4))]) !== 1) throw new Error("row");
+}`);
+    assert.match(code, /static uint Size<T, TItems>/);
+});
+
+test("a list that a generic function only reads keeps the form of its owner", () => {
+    run(`function size<T>(items: T[]): uint32 { return items.len(); }
+
+class Box<T> { count: uint32; held: T[]; constructor(items: T[]) { this.count = items.len(); this.held = []; } }
+function put<T>(items: mut<T[]>, n: owned<T>): void { items.push(move(n)); }
+export function main(): void {
+    const a: int32[] = [1, 2, 3];
+    const words: string[] = ["x", "y"];
+    if (size<int32>(a) !== 3 || a[1] !== 2 || size<string>(words) !== 2) throw new Error("size");
+    const box = new Box<int32>(a);
+    if (box.count !== 3 || box.held.len() !== 0 || a[0] !== 1) throw new Error("box");
+    let more: int32[] = [4];
+    put<int32>(more, 5);
+    if (size<int32>(more) !== 2 || more[1] !== 5) throw new Error("put");
+}`);
+});
+
+test("a local list ends its elements with the executor of the body", () => {
+    run(`import { Rc } from "common:rc";
+import { Cell } from "common:cell";
+import { drop } from "lang:classes";
+async function pause(): Task<void> { }
+async function later(n: int32): Task<int32> { await pause(); return n; }
+class Mark { ends: Rc<Cell<int32>>; constructor(ends: owned<Rc<Cell<int32>>>) { this.ends = move(ends); } @drop end(this: mut<Mark>): void { this.ends.value.set(this.ends.value.get() + 1); } }
+class Job { mark: Mark; work: Task<int32>; constructor(ends: Rc<Cell<int32>>, n: int32) { this.mark = new Mark(ends.clone()); this.work = later(n); } }
+async function use(ends: Rc<Cell<int32>>): Task<void> {
+    const one = new Job(ends, 1);
+    let jobs: Job[] = [new Job(ends, 2), new Job(ends, 3)];
+    jobs.push(new Job(ends, 4));
+    let rows: Job[][] = [[new Job(ends, 5)], [new Job(ends, 6), new Job(ends, 7)]];
+    const some: Job | null = new Job(ends, 8);
+    const maybe: (Job[] | null)[] = [[new Job(ends, 9)], null];
+    if (jobs.len() !== 3 || rows[1].len() !== 2 || some === null || maybe.len() !== 2) throw new Error("values");
+}
+export async function main(): Task<void> {
+    const ends = new Rc<Cell<int32>>(new Cell<int32>(0));
+    await use(ends);
+    if (ends.value.get() !== 9) throw new Error("ends");
+}`);
+});
+
+test("lists of jobs reach generic readers and writers", () => {
+    run(`import { Clone } from "lang:capabilities";
+async function pause(): Task<void> { }
+async function later(n: int32): Task<int32> { await pause(); return n; }
+class Job { n: int32; work: Task<int32>; constructor(n: int32, work: owned<Task<int32>>) { this.n = n; this.work = move(work); } }
+class Name implements Clone { text: string; constructor(text: string) { this.text = text; } clone(): Name { return new Name(this.text); } }
+function size<T>(items: T[]): uint32 { return items.len(); }
+function twice<T>(items: T[]): uint32 { return size(items) + size<T>(items); }
+function copy<T extends Clone>(items: T[]): T[] { let out: T[] = []; for (const item of items) { out.push(item.clone()); } return move(out); }
+function sum(jobs: Job[]): int32 { let total: int32 = 0; for (const job of jobs) { total += job.n; } return total + jobs[0].n; }
+function grow<T>(items: mut<T[]>, more: owned<T>): uint32 { items.push(move(more)); return twice(items); }
+export async function main(): Task<void> {
+    let jobs: Job[] = [new Job(1, later(1)), new Job(2, later(2))];
+    if (size(jobs) !== 2 || twice(jobs) !== 4 || sum(jobs) !== 4) throw new Error("jobs");
+    if (grow(jobs, new Job(3, later(3))) !== 6 || sum(jobs) !== 7) throw new Error("grow");
+    const names: Name[] = [new Name("a"), new Name("b")];
+    const copied = copy(names);
+    const again = copy(copied);
+    if (copied[1].text !== "b" || again[0].text !== "a" || twice(again) !== 4) throw new Error("names");
+    const words: string[] = ["x", "y"];
+    if (copy(words)[1] !== "y") throw new Error("words");
+}`);
+});
+
+test("a generic asynchronous function and a field with a task keep the types of their parameters", () => {
+    const code = run(`async function pause(): Task<void> { }
+async function later(n: int32): Task<int32> { await pause(); return n; }
+class Job { n: int32; work: Task<int32>; constructor(n: int32) { this.n = n; this.work = later(n); } }
+async function make(n: int32): Task<Job> { await pause(); return new Job(n); }
+class Held<T> { work: Task<T>; more: T[]; constructor(work: owned<Task<T>>) { this.work = move(work); this.more = []; } }
+async function put<T>(x: owned<T>): Task<T> { await pause(); return move(x); }
+async function wrap<T>(x: owned<T>, y: owned<T>): Task<uint32> { const held = new Held<T>(put<T>(move(x))); const other = put<T>(move(y)); await pause(); return held.more.len(); }
+export async function main(): Task<void> {
+    const job = make(1);
+    const held = new Held<Job>(make(2));
+    const plain = new Held<int32>(later(3));
+    if (held.more.len() !== 0 || plain.more.len() !== 0) throw new Error("held");
+    if (await wrap<Job>(new Job(4), new Job(5)) !== 0 || await wrap<int32>(6, 7) !== 0) throw new Error("wrap");
+    const done = await make(8);
+    if (done.n !== 8) throw new Error("done");
+}`);
+    assert.match(code, /static Job<T, TItems> Put<T, TItems>/);
+});

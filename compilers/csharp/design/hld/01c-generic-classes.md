@@ -140,6 +140,8 @@ The cleanup of the author can need a closed body, for example since it calls `al
 
 A body that names such a type with parameters of its own is closed as well, as it is for every other extra parameter. A cleanup that has one body for all applications stays a method of the struct.
 
+A cleanup can keep a loan of its receiver in an object, such as `let edit = new Edit(this.child)`. Such a cleanup takes a `Loan` of the struct. `End()` moves the struct into a cell for the call and puts it back before the fields end, also when the cleanup fails. So a field that the cleanup changed ends with its new value. A struct without parameters does the same.
+
 **An end that needs the executor.** A function value, a cleanup of the author or a policy can need the executor of the caller for its end ([part 5a](05a-executor-boundary.md#release)). Shared says so for each application. If one application of a class needs it, the one `End` of the class has it as an input with a default, so the other applications and their callers stay as they are:
 
     internal struct Waiting<T, TItems> : StoredValue<Waiting<T, TItems>> where TItems : struct, Items<T>
@@ -152,7 +154,7 @@ A body that names such a type with parameters of its own is closed as well, as i
         }
     }
 
-A policy gets its caller with `Transfer.For<T, Policy>(executor)`: it makes the policy value and, if `Policy.Called` is true, hands the caller over with `Enter`. `Called` is a constant of each policy, so .NET removes the call for every other one. `StoredItems`, `OwnedItems` and `MaybeItems` pass the caller on to the value inside. A generated policy keeps it with its own type and refuses an end without one.
+A policy gets its caller with `Transfer.For<T, Policy>(executor)`: it makes the policy value and, if `Policy.Called` is true, hands the caller over with `Enter`. `Called` is a constant of each policy, so .NET removes the call for every other one. `StoredItems`, `OwnedItems` and `MaybeItems` pass the caller on to the value inside. A local list of jobs that wait for a task ends the same way: `jobs.End(Transfer.For<Job, CompilerServices.ReleaseJob>(executor))`. A generated policy keeps it with its own type and refuses an end without one.
 
 A function with one body for several applications follows the same rule. Shared says for each application whether it needs the executor. If all of them do, or if the body has one application, the executor is the first input. If only some of them do, it is the last input and has a default:
 
@@ -186,6 +188,10 @@ Each additional body counts under reason 5 of rule 62 with the name "stored refe
 **Lists.** A list is always `ListBlock<T, TItems>`, and its policy as an element or as an argument is the runtime struct `StoredItems<ListBlock<T, TItems>>`. A list in a local or in a field ends with `list.End()`. There is no generated policy for a list type, because such a struct could name only the closed type. A list inside a recursive group of types is the exception. Its end goes through the step that releases the group without recursion.
 
 **Native operations.** An operation of a native class whose C# declaration is the same for all arguments has one key. `layout/generic/operation.ts` gives these operations to the shared definitions. Otherwise shared treats `Allocation<int, Header>.Count` and `Allocation<string, Header>.Count` as two different steps, and every method that calls one of them is written again for each argument.
+
+A list that no operation grows is a C# array where its type is closed: `var xs = new int[2]`. A body for several applications knows the element only as `T` and ends it through the policy, so its list is `ListBlock<T, TItems>`. Every list that such a body takes over or changes in place belongs to the same storage group. So `size<int32>([1, 2])` with `size<T>(items: owned<T[]>)` builds a `ListBlock` at the caller. A list that is only lent for reading stays an array and is passed as a `Slice`.
+
+A function that only reads its list takes a `Slice`, whatever the elements are: `static uint Size<T, TItems>(Slice<T> items)`. A reader ends no element, so it needs no policy for them, and one body serves a caller with an `int[]` and a caller with a `ListBlock<Job, …>`, which passes `jobs.Part()`. An input whose loan is stored keeps the `ListBlock`.
 
 ## No protection without need
 

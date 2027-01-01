@@ -448,6 +448,12 @@ export function elementEnd(shapes: Shapes, item: Type): string {
     return `${slotName(item)}, ${itemPolicy(shapes, item)}`;
 }
 
+// The same if the end of an element needs the caller, and empty if it does not.
+function callerEnd(shapes: Shapes, item: Type, type: TypeId): string {
+    const called = item.called || shapes.selected.facts.needsExecutorRelease(type);
+    return called && item.storage() ? elementEnd(shapes, item) : "";
+}
+
 export function taskType(shapes: Shapes, type: TypeId): Type | null {
     return taskWritten(shapes, null, known(type));
 }
@@ -481,7 +487,7 @@ export function workType(shapes: Shapes, scopes: Scopes | null, inner: Written, 
         result.runner = `Execution<${args}>`;
     }
     result.policy = item.policy;
-    result.elementEnd = item.called && item.storage() ? elementEnd(shapes, item) : "";
+    result.elementEnd = callerEnd(shapes, item, inner.type);
     result.retained = true;
     result.moveOnly = true;
     result.include(item);
@@ -534,7 +540,7 @@ function sequenceStorage(shapes: Shapes, scopes: Scopes | null, written: Written
     result.policy = item.policy;
     result.include(item);
     result.retainedElement = item.storage();
-    result.elementEnd = item.called && item.storage() ? elementEnd(shapes, item) : "";
+    result.elementEnd = callerEnd(shapes, item, inner);
     result.block = !view;
     result.view = view;
     result.viewItem = name;

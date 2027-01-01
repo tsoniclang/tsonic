@@ -78,7 +78,7 @@ export function reserveMember(layout: mut<Layout>, row: mut<Routine>, body: Sele
     design();
 }
 
-/** [lld] Select the concrete binding by its host ordinal. A read approved by the whole input or temporary input rule uses a readonly ref before ordinary retained-loan and input handling. Capture creation uses the same binding as the body. Keep shared storage, authored identity, conditional and release facts. */
+/** [lld] Select the concrete binding by its host ordinal. A read approved by the whole input or temporary input rule uses a readonly ref before ordinary retained-loan and input handling. Capture creation uses the same binding as the body. Keep shared storage, authored identity, conditional and release facts. An input that only reads its list is a Slice for every type of element. An owned list becomes an array or a List only if its elements have no end and no body with an open element type belongs to its storage group (`ShapeTable.openLists`). */
 /** [lld] Retain the selected open origin on each local so its departure and staging copies keep the same type. */
 export function bindingSlot(layout: Layout, body: SelectedBody, id: BindingRef, type: Type): Variable {
     design();

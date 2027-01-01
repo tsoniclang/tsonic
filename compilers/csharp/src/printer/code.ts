@@ -435,7 +435,8 @@ function syntaxCode(symbols: Symbols, row: Routine, value: Syntax): string {
         text = value.typePrefix + name + text;
     }
     for (let i: uint32 = 0; i < value.children.len(); i += 1) {
-        text += childCode(symbols, row, value.children[i]) + value.parts[i + 1];
+        const part = value.parts[i + 1];
+        text += childCode(symbols, row, value.children[i]) + (value.spelled ? symbols.spelling(part) : part);
     }
     if (!value.typeArgument.isEmpty()) {
         text += "<" + symbols.spelling(value.typeArgument) + ">()";

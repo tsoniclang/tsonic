@@ -140,11 +140,14 @@ function hook(steps: EndStack, item: Struct, members: TypeId[], end: mut<Routine
     const form: borrow<GenericForm | null> = shapes.table.generics.form(members[0]);
     const forwarded = form === null ? "" : form.hook;
     const open = shapes.table.routines.open(number) || !forwarded.isEmpty();
-    if (!open || (formal !== null && storedInput(shapes, body, formal, end.result))) {
+    if (!open) {
         throw new Error("The cleanup of a generic type needs one body for all its applications: " + item.stem);
     }
     let invoke = new ReleaseValue(new Reference(0), number, "");
     invoke.forwarded = forwarded;
+    if (forwarded.isEmpty() && formal !== null && storedInput(shapes, body, formal, end.result)) {
+        invoke.storedReceiver = end.result;
+    }
     invoke.collect = end.collecting && fails;
     end.add(move(invoke), new Line("", 1, 1, true));
 }

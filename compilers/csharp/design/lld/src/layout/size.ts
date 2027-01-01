@@ -23,6 +23,8 @@ export class ShapeTable {
     readonly routines: origins<Routines, program | selected>;
     /** [lld] Select the exact partition at construction and keep that choice for every target refinement. */
     readonly definitions: origins<Definitions, program | selected>;
+    /** [lld] The storage groups of lists that a body for several applications keeps under a type with a parameter. That body writes ListBlock<T, TItems>, so every list of the group does, also in a caller with closed types. */
+    readonly openLists: Set<uint32>;
     styleNames: boolean;
     readonly addressed: Addressed;
     readonly placement: Uint32Vector;

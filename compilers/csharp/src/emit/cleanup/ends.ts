@@ -110,7 +110,7 @@ export function writeEnd(frame: mut<Frame>, source: Source, end: End): void {
     const type = source.body.binding(owner).type;
     const carrier = source.program.types.carrier(type);
     const home = frame.routine.variables[index].type;
-    if (home.variable || home.optional || home.called) {
+    if (home.variable || home.optional || home.called || (home.block && !home.elementEnd.isEmpty())) {
         const held = frame.add(new Reference(index));
         const call = ended(frame, home, held);
         frame.emit(new Evaluate(call));

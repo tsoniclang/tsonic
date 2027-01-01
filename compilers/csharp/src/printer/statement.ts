@@ -2,6 +2,7 @@ import { initializer } from "./numbers.js";
 import type { Type } from "../tree/type.js";
 import type { Expression } from "../tree/expression.js";
 import { withCaller } from "./runtime/executor.js";
+import { releaseHome } from "./runtime/items.js";
 import { ReadyTask, AsyncTask } from "../tree/routine.js";
 import { Aggregate, DefaultValue, Syntax, Reference, Literal, FieldAccess, Invoke, Cast } from "../tree/expression.js";
 import { typeName } from "./types.js";
@@ -184,12 +185,15 @@ function release(symbols: Symbols, value: ReleaseValue): string {
         const stored = value.storedReceiver;
         const receiver = stored !== null ? "__releaseHome" : "ref " + place;
         const args = symbols.passed(hook, member ? "" : receiver);
-        const target = member ? place + "." + symbols.method(symbols.body(hook)) : symbols.applied(hook);
+        // The type of the receiver names every type parameter of the class.
+        const target = member
+            ? place + "." + symbols.method(symbols.body(hook))
+            : stored !== null
+              ? symbols.qualified(symbols.body(hook))
+              : symbols.applied(hook);
         call = `${target}(${args});`;
         if (!member && stored !== null) {
-            const type = symbols.spelling(typeName(stored));
-            const home = `${symbols.support("Loan")}.Of(new ${symbols.support("Cell")}<${type}>(__releasePlace))`;
-            call = `{ ref var __releasePlace = ref ${place}; var __releaseHome = ${home}; __releasePlace = default!; try { ${call} } finally { __releasePlace = __releaseHome.Value; } }`;
+            call = releaseHome(symbols, stored, place, call);
         }
     }
     if (group !== null) {

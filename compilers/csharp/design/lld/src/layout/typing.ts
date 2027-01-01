@@ -70,6 +70,11 @@ export function elementEnd(shapes: Shapes, item: Type): string {
     design();
 }
 
+/** [lld] The type and the policy of an element whose end needs the caller, or an empty text. The fact comes from the closed type too, because a class without parameters has no form that states it. */
+function callerEnd(shapes: Shapes, item: Type, type: TypeId): string {
+    design();
+}
+
 export function taskType(shapes: Shapes, type: TypeId): Type | null {
     design();
 }

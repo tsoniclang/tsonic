@@ -57,7 +57,6 @@ export class Symbols {
     taskFailure: string;
     received: string;
     lists: Map<uint32, string>;
-    policies: Map<uint32, string>;
     slots: string[];
     defaults: string[];
     constants: Map<uint32, string>;

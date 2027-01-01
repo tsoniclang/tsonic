@@ -3,6 +3,7 @@ import { type Choice, type ItemPolicy, type HookPolicy } from "../../tree/choice
 import { distinct } from "../../tree/item.js";
 import type { Routine } from "../../tree/routine.js";
 import type { Tree } from "../../tree/tree.js";
+import type { Type } from "../../tree/type.js";
 import { typeName, type Symbols } from "../types.js";
 
 // The function with this number.
@@ -144,22 +145,37 @@ export function itemPolicy(symbols: Symbols, row: ItemPolicy, tree: Tree): strin
 }
 
 // A policy has the caller as an object.
-function hookInputs(symbols: Symbols, row: HookPolicy, method: uint32): string {
+function hookInputs(symbols: Symbols, row: HookPolicy, method: uint32, receiver: string): string {
+    if (!symbols.takesExecutor(method)) {
+        return receiver;
+    }
     const caller = `(${row.executor})caller!`;
-    return symbols.executor.optional.contains(symbols.body(method)) ? "ref value, " + caller : caller + ", ref value";
+    const optional = symbols.executor.optional.contains(symbols.body(method));
+    return optional ? receiver + ", " + caller : caller + ", " + receiver;
+}
+
+// The call keeps a loan of the value. The value waits in a cell during the call and returns to its place for the ends of
+// its fields, also after a failure.
+export function releaseHome(symbols: Symbols, type: Type, place: string, call: string): string {
+    const cell = `new ${symbols.support("Cell")}<${symbols.spelling(typeName(type))}>(__releasePlace)`;
+    const home = `var __releaseHome = ${symbols.support("Loan")}.Of(${cell});`;
+    const back = "finally { __releasePlace = __releaseHome.Value; }";
+    return `{ ref var __releasePlace = ref ${place}; ${home} __releasePlace = default!; try { ${call} } ${back} }`;
 }
 
 export function hookPolicy(symbols: Symbols, row: HookPolicy): string[] {
     const type = symbols.spelling(typeName(row.type));
     const method = row.method;
+    const stored = method !== null && symbols.storedReceivers.contains(symbols.body(method));
     const call =
         method === null
             ? 'throw new global::System.InvalidOperationException("The end of a value that the program never ends")'
-            : `${symbols.applied(method)}(${symbols.takesExecutor(method) ? hookInputs(symbols, row, method) : "ref value"})`;
+            : `${symbols.applied(method)}(${hookInputs(symbols, row, method, stored ? "__releaseHome" : "ref value")})`;
+    const body = stored ? releaseHome(symbols, row.type, "value", call + ";") : `=> ${call};`;
     return [
         `    internal readonly struct ${row.name} : ${symbols.support("EndHook")}<${type}>`,
         "    {",
-        `        public static void End(ref ${type} value, object? caller) => ${call};`,
+        `        public static void End(ref ${type} value, object? caller) ${body}`,
         "    }",
     ];
 }

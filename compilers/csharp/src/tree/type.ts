@@ -29,7 +29,8 @@ export class Type implements ImplicitlyCopyable {
             const input = passed.isEmpty() ? "" : ", " + passed;
             return `global::Tsonic.Runtime.Transfer.End<${type}, ${this.itemRelease}>(ref ${place}${input})`;
         }
-        if (!this.elementEnd.isEmpty() && !caller.isEmpty()) {
+        // A task keeps the policy of its result from its start. A list gets the one of its elements here.
+        if (this.block && !this.elementEnd.isEmpty() && !caller.isEmpty()) {
             return `${place}.End(global::Tsonic.Runtime.Transfer.For<${this.elementEnd}>(${caller}))`;
         }
         return `${place}.End${this.storageSuffix}(${passed})`;

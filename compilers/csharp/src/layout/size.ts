@@ -6,7 +6,7 @@ import { Routines } from "./generic/routines.js";
 import { Definitions } from "@program/targets/definitions";
 import type { Facts } from "@program/targets/selection/facts";
 import { Addressed } from "./address.js";
-import { rowCount } from "@platform/list";
+import { rowAt, rowCount } from "@platform/list";
 import { BindingRef } from "@core/bodies/structure";
 import { Host } from "@program/targets/control/bodies";
 import type { Selection } from "@program/targets/publication/select";
@@ -207,6 +207,24 @@ function joinForms(program: Program, generics: Generics, flags: mut<Uint32Vector
     }
 }
 
+function openLists(program: Program, selected: Selection, routines: Routines): Set<uint32> {
+    let result = new Set<uint32>();
+    for (let i: uint32 = 0; i < program.instances(); i += 1) {
+        if (!selected.facts.index.body(i) || !routines.open(i)) {
+            continue;
+        }
+        const body = selected.body(i, new Host());
+        for (let j: uint32 = 0; j < rowCount(body.bindings); j += 1) {
+            const row = rowAt(body.bindings, j);
+            const needs = row.storage.list;
+            if (needs !== null && row.declared !== null && program.types.open(row.declared)) {
+                result.insert(needs.group);
+            }
+        }
+    }
+    return move(result);
+}
+
 export class ShapeTable {
     loanCells: Set<uint32>;
     endNames: Map<uint32, string>;
@@ -216,6 +234,8 @@ export class ShapeTable {
     interiors: PairIndex;
     readonly routines: origins<Routines, program | selected>;
     readonly definitions: origins<Definitions, program | selected>;
+    // The storage groups of lists that a body for several applications keeps: it knows the type of an element only as T.
+    readonly openLists: Set<uint32>;
     styleNames: boolean;
     readonly addressed: Addressed;
     readonly placement: Uint32Vector;
@@ -237,6 +257,7 @@ export class ShapeTable {
         this.addressed = new Addressed(program, selected);
         this.styleNames = style;
         this.routines = new Routines(program, selected, this.definitions, move(operations));
+        this.openLists = openLists(program, selected, this.routines);
         const generics = new Generics(program, selected, this.definitions, this.routines, style);
         lastingRows(program, selected, flags);
         let pending: Measure[] = [];

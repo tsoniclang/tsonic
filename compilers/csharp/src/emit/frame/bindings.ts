@@ -72,26 +72,39 @@ export function listHome(layout: Layout, binding: Binding, type: Type): Type {
     ) {
         return type;
     }
+    const item = type.viewItem;
+    const grows = needs.lengthChange || needs.capacity || needs.removal;
+    if (grows && (needs.readProjection || needs.changeProjection)) {
+        return type;
+    }
+    // A reader ends no element, so one body can take the lists of all its applications as Slice<T>.
+    if (needs.readInput && binding.mode.read()) {
+        let result = listType(type, `Slice<${item}>`, "slice");
+        result.policy = type.policy;
+        result.retainedElement = type.retainedElement;
+        result.elementEnd = type.elementEnd;
+        return result;
+    }
     const element = shapes.program.types.argument(binding.type, 0);
     if (
         type.ownsElements() ||
+        shapes.table.openLists.contains(needs.group) ||
         shapes.selected.facts.hasDuty(element) ||
         shapes.table.platformEnd.at(element.position) !== 0
     ) {
         return type;
     }
-    const grows = needs.lengthChange || needs.capacity || needs.removal;
-    if (grows && (needs.readProjection || needs.changeProjection)) {
-        return type;
-    }
-    const item = type.viewItem;
-    const read = needs.readInput && binding.mode.read();
-    const name = grows ? `global::System.Collections.Generic.List<${item}>` : `${item}[]`;
-    let result = new Type(read ? `Slice<${item}>` : name);
-    result.listForm = read ? "slice" : grows ? "list" : "array";
-    result.viewItem = item;
-    result.view = read;
-    result.block = !read;
+    return grows
+        ? listType(type, `global::System.Collections.Generic.List<${item}>`, "list")
+        : listType(type, `${item}[]`, "array");
+}
+
+function listType(type: Type, name: string, form: string): Type {
+    let result = new Type(name);
+    result.listForm = form;
+    result.viewItem = type.viewItem;
+    result.view = form === "slice";
+    result.block = !result.view;
     result.include(type);
     return result;
 }

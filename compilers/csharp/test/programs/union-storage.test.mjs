@@ -767,7 +767,7 @@ export function main():void {
     assert.match(code, /internal struct Ticket(?:_\d+)?\s/);
     assert.match(code, /internal Ticket(?:_\d+)?\(int n\)/);
     assert.match(code, /internal readonly int Read\(\)/);
-    assert.match(code, /this\._numberId = this\._numberId \+ extra;|ref this\._numberId/);
+    assert.match(code, /this\._numberId \+= extra;/);
     assert.match(code, /new Ticket(?:_\d+)?\(7\)/);
     assert.match(code, /t\.Increment\(4\)/);
     assert.match(code, /t\.Read\(\)/);

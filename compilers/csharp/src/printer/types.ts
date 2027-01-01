@@ -67,7 +67,6 @@ export class Symbols {
     taskFailure: string;
     received: string;
     lists: Map<uint32, string>;
-    policies: Map<uint32, string>;
     slots: string[];
     defaults: string[];
     constants: Map<uint32, string>;
@@ -177,7 +176,6 @@ export class Symbols {
         this.taskFailure = "error";
         this.received = "received";
         this.lists = new Map<uint32, string>();
-        this.policies = new Map<uint32, string>();
         this.slots = ["value"];
         this.rows = new Map<uint32, uint32>();
         this.backing = [""];
@@ -630,7 +628,6 @@ export class Symbols {
         this.executor.caller = row.caller;
         this.executor.demanded = !row.executor.isEmpty();
         this.lists.clear();
-        this.policies.clear();
         let taken = new Set<string>();
         for (const name of row.taken) {
             taken.insert(name);
@@ -682,12 +679,6 @@ export class Symbols {
             }
             this.defaults[i] = this.slots[i] + " = default!";
             const item = slot.type;
-            if (item.block) {
-                const policy = this.spelling(this.executor.of(item));
-                if (!policy.isEmpty()) {
-                    this.policies.set(i, policy);
-                }
-            }
             if (!item.listForm.isEmpty() && item.listForm !== "slice") {
                 this.lists.set(i, item.listForm);
             }

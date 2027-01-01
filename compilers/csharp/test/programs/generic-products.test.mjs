@@ -990,7 +990,7 @@ export function main(): void {
     const flag = new Key<boolean>(2);
     if (key.n + flag.n !== 8) throw new Error("key");
 }`);
-    assert.match(code, /Point _point \{ get; set; \}/);
+    assert.match(code, /#pragma warning disable CS0649\s+internal Point _point;/);
 });
 
 test("an imported declaration and an anonymous layout can expose the same name", () => {
