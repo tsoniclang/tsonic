@@ -182,11 +182,13 @@ export class Owners {
             return places.at(0);
         }
         for (let i: uint32 = 0; i < this.names.count(); i += 1) {
-            const place = placeName(link, this.names.at(i));
+            const name = this.names.at(i);
+            const place = placeName(link, name);
             if (place === null) {
                 return null;
             }
-            places.append(place);
+            // A span has no place in memory. It names the origin of its bytes: left.origin
+            places.append(link.tree.form(name).textSpan ? link.plain(new Associated(place, "origin")) : place);
         }
         const run = link.tree.types.run(places);
         return link.plain(new OriginOfPlaces(run, this.changing && !change));
