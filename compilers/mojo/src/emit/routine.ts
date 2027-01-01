@@ -1,4 +1,7 @@
 import { loanForm, loanMaybe } from "../layout/loan.js";
+import { kindUnion } from "@types/domains/domains";
+import type { PassingMode, TypeId } from "@types/rows/type-rows";
+import { viewOrigins } from "./values/choice.js";
 import { intrinsicPointer, intrinsicStringSpan, intrinsicStaticOrigin, intrinsicReceiver } from "../tree/intrinsic.js";
 import { settle } from "./expressions/places.js";
 import { movedOut } from "./slots/moved.js";
@@ -14,7 +17,7 @@ import {
     ConstructorBody,
     type SelectedBody,
 } from "@program/targets/control/bodies";
-import { type borrow, Error, is, type uint32, type mut } from "@platform/core";
+import { type borrow, Error, is, move, type uint32, type mut } from "@platform/core";
 import { fixedCapture } from "./types/fixed.js";
 import type { ClosureKey, InstanceKey } from "@core/storage/key";
 import { Binding } from "../tree/binding.js";
@@ -25,7 +28,9 @@ import {
     originChange,
     Associated,
     conventionOwn,
+    conventionPlace,
     conventionRead,
+    readOrigin,
     SignatureInput,
     Outcome,
     Parameter,
@@ -34,10 +39,11 @@ import {
 import { load, member, reference, type ExpressionId } from "./frame/expression.js";
 import { capturedInput, capturedName, captureName } from "./types/environment.js";
 import { needsFrame } from "../selection/frames.js";
-import { carriedInput, interfaceLoan } from "./types/carried.js";
+import { carriedInput } from "./types/carried.js";
 import {
     loanRecord,
     inferredType,
+    interfaceLoan,
     closedInput,
     openInput,
     inferredView,
@@ -49,6 +55,8 @@ import {
     boundContent,
     declaredInput,
     storedAccess,
+    storedInput,
+    storesErased,
     textInput,
     declaredType,
     wholeUnion,
@@ -207,12 +215,13 @@ function resultOrigin(link: mut<Link>, body: SelectedBody, inputs: Run<Parameter
     const first = inputs.count - rowCount(signature.parameters);
     let receiver = false;
     let mutable = false;
+    let pointers = false;
     let names = new IdList<Binding>();
-    // The interface values, whose loans carry their origin.
-    let values = new IdList<Binding>();
-    const origins = link.program.types.binding(result.origins);
-    for (let i: uint32 = 0; i < origins.count(); i += 1) {
-        const row = origins.at(i);
+    // The origins that a pointer, a view or an interface value carries.
+    let values = new IdList<Type>();
+    const count = link.program.types.binding(result.origins).count();
+    for (let i: uint32 = 0; i < count; i += 1) {
+        const row = link.program.types.binding(result.origins).at(i);
         const position = row.parameter;
         const source = position === null ? signature.receiver : rowAt(signature.parameters, position);
         if (source === null) {
@@ -220,7 +229,7 @@ function resultOrigin(link: mut<Link>, body: SelectedBody, inputs: Run<Parameter
         }
         const self = position === null && method;
         mutable = mutable || body.binding(source).mode.mutable();
-        if (row.carried && origins.count() === 1) {
+        if (row.carried && count === 1) {
             if (self) {
                 return link.plain(result.mode.mutable() ? originChange : originRead);
             }
@@ -232,17 +241,26 @@ function resultOrigin(link: mut<Link>, body: SelectedBody, inputs: Run<Parameter
         if (self) {
             receiver = true;
         } else {
-            const name = inputName(link, inputs, position === null ? first - 1 : first + position);
+            const at = position === null ? first - 1 : first + position;
+            const name = inputName(link, inputs, at);
+            const input = link.tree.parameters.item(inputs, at);
+            // A place that Mojo keeps at its address is a reference, whose access Mojo infers.
+            mutable = mutable || link.tree.parameters.at(input).convention.same(conventionPlace);
             const given = body.binding(source);
-            if (interfaceLoan(link, given.type, given.mode)) {
-                values.append(name);
+            const own = ownOrigins(link, given.type, given.mode, input);
+            // Mojo infers whether an input pointer can change its value. The result only reads it.
+            pointers = pointers || cellInput(link, given.type, given.mode);
+            if (own !== null) {
+                for (let j: uint32 = 0; j < own.count(); j += 1) {
+                    values.append(own.at(j));
+                }
             } else if (!listed(names, name)) {
                 names.append(name);
             }
         }
     }
     if (values.count() !== 0) {
-        return joinedValues(link, values, names, receiver);
+        return joinedValues(link, values, names, receiver, pointers);
     }
     if (!receiver && names.count() === 0) {
         return link.plain(intrinsicStaticOrigin);
@@ -251,15 +269,47 @@ function resultOrigin(link: mut<Link>, body: SelectedBody, inputs: Run<Parameter
     return link.plain(new OriginOf(receiver, run, mutable && result.mode.read()));
 }
 
+// The origins of an input that is itself a loan, which has no place of its own in the caller. Null for a place.
+function ownOrigins(link: mut<Link>, type: TypeId, mode: PassingMode, input: Id<Parameter>): IdList<Type> | null {
+    let result = new IdList<Type>();
+    const binding = link.tree.parameters.at(input).binding;
+    const owner = link.plain(binding);
+    if (interfaceLoan(link, type, mode)) {
+        result.append(link.plain(new Associated(owner, originRead.name)));
+        return move(result);
+    }
+    if (cellInput(link, type, mode)) {
+        result.append(link.plain(new Associated(owner, "origin")));
+        return move(result);
+    }
+    if (
+        !mode.read() ||
+        !link.tree.parameters.at(input).convention.same(conventionOwn) ||
+        !link.program.types.kind(type).same(kindUnion)
+    ) {
+        return null;
+    }
+    const count = viewOrigins(link, type);
+    for (let i: uint32 = 0; i < count; i += 1) {
+        result.append(link.plain(new Associated(owner, readOrigin(i).name)));
+    }
+    return move(result);
+}
+
 // source.origin_r, or origin_of(source.origin_r, rows)
-function joinedValues(link: mut<Link>, values: IdList<Binding>, names: IdList<Binding>, receiver: boolean): Id<Type> {
+function joinedValues(
+    link: mut<Link>,
+    values: IdList<Type>,
+    names: IdList<Binding>,
+    receiver: boolean,
+    pointer: boolean,
+): Id<Type> {
+    if (values.count() === 1 && names.count() === 0 && !receiver && !pointer) {
+        return values.at(0);
+    }
     let places = new IdList<Type>();
     for (let i: uint32 = 0; i < values.count(); i += 1) {
-        const owner = link.plain(values.at(i));
-        places.append(link.plain(new Associated(owner, originRead.name)));
-    }
-    if (places.count() === 1 && names.count() === 0 && !receiver) {
-        return places.at(0);
+        places.append(values.at(i));
     }
     if (receiver) {
         places.append(link.plain(intrinsicReceiver));
@@ -364,9 +414,34 @@ export function sourceRoutine(
     return new Routine(inputs, outcome, code, inline, labels);
 }
 
+// Mojo refuses a call with two inputs of one origin for change, so an object with several of them stores them without it.
 function retained(frame: mut<Frame>, id: BindingRef): Id<Type> | null {
     const change = storedAccess(frame.link, frame.body, id);
-    return change === null ? null : frame.link.plain(change ? originChange : originRead);
+    const row = frame.body.binding(id);
+    if (
+        change === null ||
+        cellInput(frame.link, row.type, row.mode) ||
+        (change && storesErased(frame.link, frame.body))
+    ) {
+        return null;
+    }
+    return frame.link.plain(change ? originChange : originRead);
+}
+
+// A stored record shares its one origin for change with the object: headers: Headers[Self.origin_m].
+function recordInput(
+    link: mut<Link>,
+    source: TypeId | null,
+    type: TypeId,
+    mode: PassingMode,
+    stored: boolean,
+): Id<Type> {
+    if (!stored || !changesLoans(link, type)) {
+        return inferredType(link, source, type, mode.read());
+    }
+    const closed = declaredType(link, source, type);
+    const change = link.plain(originChange);
+    return readFrom(link, closed, null, change);
 }
 
 function parameter(
@@ -396,12 +471,17 @@ function parameter(
         frame.useView(id, false);
     }
     const origin = row.mode.owned() ? null : retained(frame, id);
+    const cell = cellInput(frame.link, row.type, row.mode);
+    const carried =
+        carriedInput(frame.link, reading.body, id) || (cell && storedAccess(frame.link, reading.body, id) !== null);
     const span = textInput(frame.link, reading.body, id);
     const form = span
         ? new SignatureInput(conventionRead, frame.link.plain(intrinsicStringSpan))
         : whole
           ? new SignatureInput(conventionRead, declaredType(frame.link, row.declared, row.type))
-          : declaredInput(frame.link, row.declared, row.type, row.mode);
+          : carried
+            ? storedInput(frame.link, row.declared, row.type, row.mode)
+            : declaredInput(frame.link, row.declared, row.type, row.mode);
     const local = rowAt(frame.storage, id.position).field === null;
     const kept = local && row.mode.owned() && frame.kept(id);
     const name = kept ? frame.link.localName(row.name) : frame.name(id);
@@ -410,10 +490,7 @@ function parameter(
     }
     const maybe = origin !== null && loanForm(reading.program, row.type, row.mode.mutable()).same(loanMaybe);
     // A record with an own address comes as a pointer to it.
-    const record =
-        loanRecord(frame.link, row.type) &&
-        !cellInput(frame.link, row.type, row.mode) &&
-        !carriedInput(frame.link, reading.body, id);
+    const record = loanRecord(frame.link, row.type) && !cell && !carried;
     const view = row.mode.read() && form.convention.same(conventionOwn);
     const type =
         span && origin !== null
@@ -421,11 +498,11 @@ function parameter(
             : maybe
               ? boundContent(frame.link, row.declared, row.type, row.mode, origin)
               : record
-                ? inferredType(frame.link, row.declared, row.type)
+                ? recordInput(frame.link, row.declared, row.type, row.mode, origin !== null)
                 : view
                   ? inferredView(frame.link, row.type, row.declared)
                   : form.type;
-    const offered = span ? type : kept ? closedInput(frame.link, type) : openInput(frame.link, type);
+    const offered = span ? type : kept ? closedInput(frame.link, type) : openInput(frame.link, type, row.mode.read());
     let formal = new Parameter(form.convention, name, offered);
     if (!span && !maybe && origin !== null) {
         formal.referenceOrigin = origin;

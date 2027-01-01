@@ -15,12 +15,13 @@ import { heldAs, holding } from "../frame/held.js";
 import { method0, reference, take, type ExpressionId, invoke0, method1, typeValue } from "../frame/expression.js";
 import type { Reading } from "../frame/source.js";
 import { returned, returnedArm, returning } from "../frame/returning.js";
-import { boundContent, contentType, runtime1 } from "../types/typing.js";
+import { boundContent, runtime1 } from "../types/typing.js";
 import { typedInput } from "../values/union.js";
 import { deliveredType, readInput } from "./places.js";
 import { granted, JoinedLoan, Owners } from "./origins.js";
 import type { Type } from "../../tree/type.js";
-import type { Id } from "@base/identity/id";
+import { Id } from "@base/identity/id";
+import type { InstanceKey } from "@core/storage/key";
 import { ArmValue, Cast, Read } from "@core/bodies/expressions";
 import { BindingRef } from "@core/bodies/structure";
 import type { ExpressionKind } from "@core/bodies/expressions";
@@ -47,8 +48,12 @@ export function joinPlace(
         return null;
     }
     const from = returning(frame, id) ? frame.resultOrigin : owners;
-    const form =
-        from === null ? contentType(frame.link, type, access) : boundContent(frame.link, null, type, access, from);
+    const body = frame.body.id;
+    const declared =
+        frame.link.variables !== null && is<Id<InstanceKey>>(body)
+            ? frame.link.names.families.source.expression(body, id)
+            : null;
+    const form = boundContent(frame.link, declared, type, access, from);
     const row = reading.body.expression(id);
     const name = frame.proposed(row.names);
     if (pauses(frame, id)) {

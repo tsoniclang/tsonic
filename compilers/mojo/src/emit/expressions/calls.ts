@@ -376,7 +376,7 @@ export function prepareCall(
         if (built !== null) {
             const owner = source === null ? null : source.owner;
             const type = infersOrigins(frame.link, target)
-                ? inferredType(frame.link, owner, built)
+                ? inferredType(frame.link, owner, built, false)
                 : declaredType(frame.link, owner, built);
             return typeValue(frame.link.tree, type);
         }

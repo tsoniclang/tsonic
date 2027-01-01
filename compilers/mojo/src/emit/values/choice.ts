@@ -98,6 +98,19 @@ export function viewPosition(link: Link, union: TypeId, arm: TypeId): uint32 | n
     throw new Error("A view lost its borrowed arm in the declaration");
 }
 
+// How many origins a view of the union carries.
+export function viewOrigins(link: Link, union: TypeId): uint32 {
+    const type = link.names.families.groups.layout(union);
+    let count: uint32 = 0;
+    for (let i: uint32 = 0; i < link.program.types.memberCount(type); i += 1) {
+        const arm = link.program.types.member(type, i);
+        if (!absence(link.program, arm) && !loanForm(link.program, arm, false).whole) {
+            count += 1;
+        }
+    }
+    return count;
+}
+
 export function viewArm(link: mut<Link>, union: TypeId, arm: TypeId): Id<Type> {
     if (wrappedArm(link.program, union, arm) || absence(link.program, arm)) {
         return choiceArm(link, union, arm);

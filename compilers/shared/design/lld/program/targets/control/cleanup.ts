@@ -622,7 +622,12 @@ export class EntryOrder {
         design();
     }
 
-    /** [lld] Match a template departure at a cleanup or ordinary transfer. Preserve pending payload and mode, crossed scopes, entry and destination. Pair every finalizer that still waits with the one of the same body, resume path and closing points. A definition with a finally block is shared like any other. */
+    /** [lld] Match what waits where two bodies of one template reach the same place. Pair every finalizer that still waits with the one of the same body, pending payload, resume path and closing points. */
+    sameContext(a: Context, b: Context): boolean {
+        design();
+    }
+
+    /** [lld] Match a template departure at a cleanup or ordinary transfer. Preserve pending payload and mode, crossed scopes, entry, destination and context. A definition with a finally block is shared like any other. */
     sameDeparture(x: Departure, y: Departure): boolean {
         design();
     }

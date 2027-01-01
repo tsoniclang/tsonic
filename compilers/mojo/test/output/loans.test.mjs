@@ -1,0 +1,25 @@
+// Each program in loans/ had one cause of a refused loan. It is compiled by Mojo and run.
+import assert from "node:assert/strict";
+import { readFileSync, readdirSync } from "node:fs";
+import { test } from "node:test";
+import { projectsOf } from "../support/emission.mjs";
+import { runOutput } from "../support/output.mjs";
+
+const folder = new URL("loans/", import.meta.url);
+
+// LOANS_PART=1/4 runs the second of four parts, so that the parts run side by side.
+const [part, parts] = (process.env.LOANS_PART ?? "0/1").split("/").map(Number);
+
+for (const name of readdirSync(folder).filter((_, index) => index % parts === part)) {
+    test(name.replace(/\.ts$/, "").replaceAll("-", " "), () => {
+        const source = readFileSync(new URL(name, folder), "utf8");
+        const { files } = projectsOf({ source }).projects[0];
+        // The line `// once: rest, clear` names methods that all applications share.
+        const once = /^\/\/ once: (.*)$/m.exec(source);
+        const code = files.map(file => file.text).join("\n");
+        for (const method of once === null ? [] : once[1].split(", ")) {
+            assert.equal([...code.matchAll(new RegExp(`def ${method}(_\\d+)?[(\\[]`, "g"))].length, 1, method);
+        }
+        assert.equal(runOutput(files, name), "");
+    });
+}

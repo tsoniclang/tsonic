@@ -78,8 +78,6 @@ export class Link {
     genericRoutine: InstanceId | null;
     genericContract: uint32 | null;
     inside: boolean;
-    // The class whose constructor is written. The records it makes have its origins.
-    making: TypeId | null;
     // The first field that leaves a hole in storage that Mojo does not follow.
     hole: SourceSite | null;
     // Null for a module that is none of the program.
@@ -133,7 +131,6 @@ export class Link {
         this.genericRoutine = null;
         this.genericContract = null;
         this.inside = false;
-        this.making = null;
         this.names = names;
         this.module = is<string>(module) ? null : module;
         this.shared = is<string>(module) && module === typesModule;
@@ -566,7 +563,7 @@ export class Link {
 
     private spot(id: TypeId, form: uint32): uint32 {
         const first = id.position * typeForms + form;
-        return this.inside ? first + 3 : this.making !== null ? first + 6 : first;
+        return this.inside ? first + 3 : first;
     }
 
     runtimeType(this: mut<Link>, name: RuntimeName): Id<Type> {
