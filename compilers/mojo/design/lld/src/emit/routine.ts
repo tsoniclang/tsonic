@@ -8,7 +8,7 @@
 /** [lld] Use the declared input and result for a generic host routine. Preserve the calling convention, including an origin for a returned pointer. */
 /** [lld]
  * Owns: Mojo signatures and assembly of native routines from completed blocks.
- * A projected returned loan retains the positions of the supplied result path. A missing path retains the whole source.
+ * A projected returned loan retains the positions of the supplied result path. Read the selected return places through frame/origins. A missing path or disagreement retains the whole source.
  * Excludes: Writing statements, closure bodies and binding layout.
  */
 

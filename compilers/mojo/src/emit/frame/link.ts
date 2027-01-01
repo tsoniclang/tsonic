@@ -48,11 +48,11 @@ import { Tree } from "../../tree/tree.js";
 import { OriginOfPlaces, TraitPair, Type, type TypeName, TypeParameter } from "../../tree/type.js";
 
 class ChangeInput implements ImplicitlyCopyable {
-    readonly field: uint32;
+    readonly input: uint32;
     readonly position: uint32;
     readonly value: Id<Type>;
-    constructor(field: uint32, position: uint32, value: Id<Type>) {
-        this.field = field;
+    constructor(input: uint32, position: uint32, value: Id<Type>) {
+        this.input = input;
         this.position = position;
         this.value = value;
     }
@@ -274,20 +274,30 @@ export class Link {
         return this.plain(binding);
     }
 
-    changeInput(this: mut<Link>, field: uint32, position: uint32): Id<Type> {
+    changeInput(this: mut<Link>, input: uint32, position: uint32): Id<Type> {
         const count = rowCount(this.changeInputs);
         for (let i: uint32 = 0; i < count; i += 1) {
-            const input = rowAt(this.changeInputs, i);
-            if (input.field === field && input.position === position) {
-                return input.value;
+            const row = rowAt(this.changeInputs, i);
+            if (row.input === input && row.position === position) {
+                return row.value;
             }
         }
         const binding = this.tree.bindings.add(new Binding(concat("origin_change_", decimal(count))));
         const bound = this.plain(intrinsicChangeOrigin);
         this.origins.append(this.tree.typeParameters.add(new TypeParameter(binding, bound, null)));
         const value = this.plain(binding);
-        appendRow(this.changeInputs, new ChangeInput(field, position, value));
+        appendRow(this.changeInputs, new ChangeInput(input, position, value));
         return value;
+    }
+
+    retainChange(this: mut<Link>, input: uint32, position: uint32, value: Id<Type>): void {
+        for (let i: uint32 = 0; i < rowCount(this.changeInputs); i += 1) {
+            const row = rowAt(this.changeInputs, i);
+            if (row.position === position && row.value.same(value)) {
+                return;
+            }
+        }
+        appendRow(this.changeInputs, new ChangeInput(input, position, value));
     }
 
     joinsChanges(): boolean {

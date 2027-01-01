@@ -32,7 +32,7 @@ import {
     SliceAction,
     Storage,
 } from "@core/operations/machine";
-import { type ExternalId, type ExternalKey, type InstanceKey, ClosureKey } from "@core/storage/key";
+import { type ExternalId, type ExternalKey, type InstanceKey } from "@core/storage/key";
 import { Error, is } from "@platform/core";
 import type { borrow, mut, uint32, ImplicitlyCopyable } from "@platform/core";
 import { rowCount, rowAt } from "@platform/list";
@@ -270,15 +270,15 @@ export function writeTarget(
                 args.append(whichConstructor(frame.link, number));
             }
         }
-        const captured = prepared.direct ? prepared.callee : null;
-        if (captured !== null && is<Id<ClosureKey>>(chosen)) {
-            args.append(capturedArgument(frame.link, chosen, captured));
+        const arrow = prepared.direct ? directCallee(reading, frame, call) : null;
+        const captured = prepared.callee;
+        if (captured !== null && arrow !== null) {
+            args.append(capturedArgument(frame.link, arrow, captured));
         }
         const slot = is<DispatchSlot>(chosen);
         if (slot && receiver !== null) {
             args.append(values.at(0));
         }
-        const arrow = prepared.direct ? directCallee(reading, frame, call) : null;
         const looped =
             arrow === null
                 ? invocation.requiresExecutor

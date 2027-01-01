@@ -1,4 +1,6 @@
-/** [lld] Map positions in a declaration onto one set of Mojo change origins. Layout owns the numbering and projection. Follow the complete field path of each shared result binding, including the positions within a nested constructor. Origins at value uses belong to expressions/origins. */
+import type { Binding } from "../../tree/binding.js";
+/** [lld] Map positions in a declaration onto one set of Mojo change origins. Layout owns the numbering and projection. Follow the complete field path of each shared result binding, including the positions within a nested constructor. Origins at value uses belong to expressions/origins. * For a nested loan compare the store to the receiver field, the actual input place, and the called constructor's result path. Use the unique matching path only if every reachable store agrees. Follow completed answers with a stack of open constructors. Conflicting paths, missing evidence and cycles retain all candidate positions, each supplied by the input's own origin.
+ */
 import { design } from "../../../design.js";
 import type { Id } from "@base/identity/id";
 import type { mut, uint32 } from "@platform/core";
@@ -41,5 +43,15 @@ export function storedOrigin(link: mut<Link>, body: SelectedBody, input: Binding
 
 /** [lld] Project the change positions inside an input onto those of its destination. Use independent parameters for overlapping recursive positions. Skip the outer position for an input that itself is borrowed for change. Leave origins that the object does not store open. */
 export function inputOrigins(link: mut<Link>, body: SelectedBody, input: BindingRef, type: Id<Type>): Id<Type> {
+    design();
+}
+
+/** [lld] Project an immutable result onto a mutable field carried by the argument only when every reachable return names that argument and the same field. Otherwise retain the argument as a whole. */
+export function returnedField(
+    link: mut<Link>,
+    body: SelectedBody,
+    source: BindingRef,
+    name: Id<Binding>,
+): Id<Type> | null {
     design();
 }

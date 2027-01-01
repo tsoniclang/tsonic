@@ -1,4 +1,4 @@
-import { storedOrigin, inputOrigins, objectOrigins } from "./frame/origins.js";
+import { returnedField, storedOrigin, inputOrigins, objectOrigins } from "./frame/origins.js";
 import { loanForm, loanMaybe } from "../layout/loan.js";
 import { kindUnion } from "@types/domains/domains";
 import type { PassingMode, TypeId } from "@types/rows/type-rows";
@@ -237,7 +237,15 @@ function resultOrigin(link: mut<Link>, body: SelectedBody, inputs: Run<Parameter
         }
         const self = position === null && method;
         mutable = mutable || body.binding(source).mode.mutable();
-        if (row.carried && count === 1) {
+        const carried = row.carried;
+        if (!carried && count === 1 && !self && result.mode.read() && position !== null) {
+            const name = inputName(link, inputs, first + position);
+            const projected = returnedField(link, body, source, name);
+            if (projected !== null) {
+                return projected;
+            }
+        }
+        if (carried && count === 1) {
             if (self) {
                 return link.plain(result.mode.mutable() ? originChange : originRead);
             }

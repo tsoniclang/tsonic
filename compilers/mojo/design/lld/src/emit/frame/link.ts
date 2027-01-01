@@ -104,7 +104,11 @@ export class Link {
     }
 
     /** [lld] Give each constructor input its own mutable origin at a shared position of a recursive object. Reuse it on every spelling of the same input. */
-    changeInput(this: mut<Link>, field: uint32, position: uint32): Id<Type> {
+    changeInput(this: mut<Link>, input: uint32, position: uint32): Id<Type> {
+        design();
+    }
+    /** [lld] Associate an input origin with each position that may retain it. Repeated contributions of the same origin to the same position count once. */
+    retainChange(this: mut<Link>, input: uint32, position: uint32, value: Id<Type>): void {
         design();
     }
     /** [lld] Whether the current constructor needs a result with explicit origin joins. */

@@ -434,17 +434,15 @@ test("clearing a list field requires the element end on the method", () => {
 
 test("a closure with no failure exit calls the nonthrowing application of a generic function", () => {
     const source = `
-        import { drop, finish } from "lang:classes";
-        import { Sequence } from "lang:sequences";
         import { record, notes } from "./boundary";
-        class Loud { @finish close(this: owned<Loud>): void { throw new Error("loud"); } }
-        class Quiet { @drop close(this: mut<Quiet>): void { record(6); } }
-        function* pending(item: owned<Loud>): Sequence<int32> { yield 1; }
-        function retire<T>(item: owned<T>): void {}
+        interface Job { close(): void; }
+        class Loud implements Job { close(): void { throw new Error("loud"); } }
+        class Quiet implements Job { close(): void { record(6); } }
+        function retire<T extends Job>(item: owned<T>): void { item.close(); }
         function invoke(callback: () => void): void { callback(); }
         export function main(): void {
             invoke(() => retire<Quiet>(new Quiet()));
-            try { retire<Sequence<int32>>(pending(new Loud())); }
+            try { retire<Loud>(new Loud()); }
             catch (error) {
                 const log = notes();
                 if (log.len() === 1 && log[0] === 6) return;
@@ -470,4 +468,68 @@ test("a read of a wider arm keeps a fresh field once and an existing field in pl
         }`;
     const { files } = projectsOf({ source, boundary: true }).projects[0];
     assert.equal(runOutput(files, "wider-fresh-member"), "");
+});
+
+test("two return paths keep the entire input, one path keeps just its named mutable field", () => {
+    const source = `
+        class Cell { n: int32; constructor(n: int32) { this.n = n; } }
+        class Pair {
+            left: mut<Cell, left>;
+            right: mut<Cell, right>;
+            constructor(left: mut<Cell>, right: mut<Cell>) { this.left = left; this.right = right; }
+        }
+        function either(pair: Pair, first: boolean): borrow<Cell, pair> {
+            if (first) return pair.left;
+            return pair.right;
+        }
+        function last(pair: Pair): borrow<Cell, pair> { return pair.right; }
+        export function main(): void {
+            let left = new Cell(2);
+            let right = new Cell(3);
+            const pair = new Pair(left, right);
+            if (either(pair, true).n !== 2 || either(pair, false).n !== 3 || last(pair).n !== 3)
+                throw new Error("field");
+        }`;
+    const { files, code } = fileOf(source);
+    assert.match(code, /def either\(.*origin_of\(pair\)/);
+    assert.match(code, /def last\(.*pair\.right_origin/);
+    assert.equal(runOutput(files, "field-or-whole"), "");
+});
+
+test("a nested constructor follows actual inputs and joins both when reachable stores disagree", () => {
+    const source = `
+        class Cell { n: int32; constructor(n: int32) { this.n = n; } }
+        class Pair {
+            left: mut<Cell, left>;
+            right: mut<Cell, right>;
+            constructor(left: mut<Cell>, right: mut<Cell>) { this.left = left; this.right = right; }
+        }
+        class Reversed {
+            readonly pair: origins<Pair, a | b>;
+            constructor(a: mut<Cell>, b: mut<Cell>) { this.pair = new Pair(b, a); }
+        }
+        class Either {
+            readonly pair: origins<Pair, a | b>;
+            constructor(a: mut<Cell>, b: mut<Cell>, flip: boolean) {
+                if (flip) { this.pair = new Pair(b, a); }
+                else { this.pair = new Pair(a, b); }
+            }
+        }
+        function check(flip: boolean): int32 {
+            let left = new Cell(3);
+            let right = new Cell(4);
+            const sum = new Either(left, right, flip);
+            return sum.pair.left.n * 10 + sum.pair.right.n;
+        }
+        export function main(): void {
+            let a = new Cell(1);
+            let b = new Cell(2);
+            const reversed = new Reversed(a,b);
+            if (reversed.pair.left.n !== 2 || reversed.pair.right.n !== 1 || check(true) !== 43 || check(false) !== 34)
+                throw new Error("stored");
+        }`;
+    const { files, code } = fileOf(source);
+    assert.match(code, /ref\[Self\.pair_right_origin\] a: Cell, ref\[Self\.pair_left_origin\] b: Cell/);
+    assert.match(code, /origin_of\(origin_change_0, origin_change_\d+\)/);
+    assert.equal(runOutput(files, "nested-origins"), "");
 });

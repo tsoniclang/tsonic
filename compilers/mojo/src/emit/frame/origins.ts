@@ -1,16 +1,29 @@
+import { Uint32Vector } from "@base/identity/uint32-vector";
+import { Call, type ExpressionKind } from "@core/bodies/expressions";
+import { ReturnValue, Store, type StatementKind } from "@core/bodies/statements";
+import {
+    Deref,
+    FieldPath,
+    type Suspension,
+    type ItemDelivery,
+    type Location,
+    type Use,
+} from "@program/targets/control/events";
+import { instanceTarget } from "@program/targets/parameters/dependence";
+import type { Binding } from "../../tree/binding.js";
 import { fieldAt } from "../../layout/class.js";
 import type { ResultBinding } from "@types/rows/origins";
 import type { Id } from "@base/identity/id";
 import { IdList } from "@base/identity/list";
-import type { BindingRef } from "@core/bodies/structure";
-import { Error, is, move, type mut, type uint32 } from "@platform/core";
-import { rowAt } from "@platform/list";
-import type { SelectedBody } from "@program/targets/control/bodies";
+import { BindingRef, type StatementRef } from "@core/bodies/structure";
+import { type borrow, Error, is, move, type mut, type uint32 } from "@platform/core";
+import { type List, rowAt, rowCount } from "@platform/list";
+import { type SelectedBody, type Invocation, Host, ConstructorBody } from "@program/targets/control/bodies";
 import type { TypeId } from "@types/rows/type-rows";
 import { TakenNames } from "../../selection/taken.js";
 import { Intrinsic, intrinsicAny, intrinsicChange } from "../../tree/intrinsic.js";
 import type { Run } from "../../tree/run.js";
-import { Associated, changeOrigin, type OriginName, originChange, Type } from "../../tree/type.js";
+import { OriginOfPlaces, Associated, changeOrigin, type OriginName, originChange, Type } from "../../tree/type.js";
 import type { Link } from "./link.js";
 
 // Opaque protocols have a single origin. A user record instead names each loan.
@@ -50,7 +63,7 @@ class Projection {
     readonly field: uint32 | null;
     position: uint32;
     whole: boolean;
-    input: boolean;
+    input: uint32 | null;
     result: boolean;
     record: Id<Type> | null;
     private names: Run<Type> | null;
@@ -60,7 +73,7 @@ class Projection {
         this.field = field;
         this.position = skip ? 1 : 0;
         this.whole = false;
-        this.input = false;
+        this.input = null;
         this.result = false;
         this.record = null;
         this.names = null;
@@ -74,8 +87,9 @@ class Projection {
         const index =
             field === null ? this.position : link.names.families.changes.inField(this.owner, field, this.position);
         this.position += 1;
-        if (this.input && field !== null && link.names.families.changes.overlaps(this.owner, field, index)) {
-            return link.changeInput(field, index);
+        const input = this.input;
+        if (input !== null && field !== null && link.names.families.changes.overlaps(this.owner, field, index)) {
+            return link.changeInput(input, index);
         }
         if (this.names === null) {
             this.names = headerChanges(link, this.owner);
@@ -183,25 +197,225 @@ function below(link: Link, rows: ResultBinding, index: uint32, depth: uint32, ow
     return link.names.families.changes.inField(owner, field, offset);
 }
 
-function destination(link: Link, body: SelectedBody, input: BindingRef, skip: boolean): Projection {
-    const rows = link.program.types.binding(body.signature.result.origins);
-    for (let i: uint32 = 0; i < rows.count(); i += 1) {
-        const loan = rows.at(i);
-        const position = loan.parameter;
-        if (
-            position === null ||
-            loan.fieldCount() === 0 ||
-            rowAt(body.signature.parameters, position).position !== input.position
-        ) {
+// A backing summary may stop at the input even though the selected place names its field.
+function fieldOf(place: Location | null, source: BindingRef): uint32 | null {
+    if (place === null || !is<BindingRef>(place.root) || place.root.position !== source.position) {
+        return null;
+    }
+    let field: uint32 | null = null;
+    for (let i: uint32 = 0; i < rowCount(place.path); i += 1) {
+        const part = rowAt(place.path, i);
+        if (is<FieldPath>(part) && field === null) {
+            field = part.index;
+        } else if (!is<Deref>(part)) {
+            return null;
+        }
+    }
+    return field;
+}
+
+function returnedIndex(link: Link, body: SelectedBody, source: BindingRef): uint32 | null {
+    const type = body.binding(source).type;
+    if (link.names.families.changes.count(type) === 0) {
+        return null;
+    }
+    const retained: borrow<List<StatementRef>> = link.names.records.order(body).retained;
+    let index: uint32 | null = null;
+    for (let i: uint32 = 0; i < rowCount(retained); i += 1) {
+        const node: borrow<StatementKind<Use, Suspension, ItemDelivery>> = body.statement(rowAt(retained, i)).kind;
+        if (!is<ReturnValue<Use>>(node)) {
             continue;
         }
-        const step = rows.field(i, 0);
-        const field = link.names.families.changes.field(body.signature.result.type, step.position);
+        const value: borrow<Use | null> = node.value;
+        const field = value === null ? null : fieldOf(body.place(value), source);
+        if (field === null || (index !== null && index !== field)) {
+            return null;
+        }
+        index = field;
+    }
+    if (index === null || !fieldAt(link.program, type, index).content.mutable()) {
+        return null;
+    }
+    return link.names.families.changes.inField(type, index, 0);
+}
+
+export function returnedField(
+    link: mut<Link>,
+    body: SelectedBody,
+    source: BindingRef,
+    name: Id<Binding>,
+): Id<Type> | null {
+    const index = returnedIndex(link, body, source);
+    if (index === null) {
+        return null;
+    }
+    const names = headerChanges(link, body.binding(source).type);
+    if (names === null) {
+        return null;
+    }
+    const origin = link.tree.types.at(link.tree.types.item(names, index)).name;
+    if (!is<OriginName>(origin)) {
+        throw new Error("Missing field origin on a returned loan");
+    }
+    const member = origin.name;
+    const owner = link.plain(name);
+    let places = new IdList<Type>();
+    places.append(link.plain(new Associated(owner, member)));
+    const run = link.tree.types.run(places);
+    return link.plain(new OriginOfPlaces(run, true));
+}
+
+function supplied(body: SelectedBody, rows: ResultBinding, i: uint32, input: BindingRef): boolean {
+    const position = rows.at(i).parameter;
+    return (
+        position !== null &&
+        rows.at(i).fieldCount() !== 0 &&
+        rowAt(body.signature.parameters, position).position === input.position
+    );
+}
+
+function pathInside(rows: ResultBinding, i: uint32, inner: ResultBinding, j: uint32): boolean {
+    if (rows.at(i).fieldCount() !== inner.at(j).fieldCount() + 1) {
+        return false;
+    }
+    for (let k: uint32 = 0; k < inner.at(j).fieldCount(); k += 1) {
+        if (rows.field(i, k + 1).position !== inner.field(j, k).position) {
+            return false;
+        }
+    }
+    return true;
+}
+
+// Resolve through the called constructor only when the actual place is this input itself.
+function retainedByCall(
+    link: Link,
+    body: SelectedBody,
+    input: BindingRef,
+    value: Use,
+    active: mut<Uint32Vector>,
+): uint32 | null {
+    const kind: borrow<ExpressionKind<Use, Invocation, Suspension>> = body.expression(value.expression).kind;
+    const target = instanceTarget(kind);
+    if (target === null || !is<Call<Use, Invocation>>(kind)) {
+        return null;
+    }
+    const callee = link.layout.selected.body(target.position, new Host());
+    if (!is<ConstructorBody>(callee.form)) {
+        return null;
+    }
+    const rows = link.program.types.binding(body.signature.result.origins);
+    const inner = link.program.types.binding(callee.signature.result.origins);
+    let result: uint32 | null = null;
+    for (let i: uint32 = 0; i < rowCount(kind.inputs); i += 1) {
+        const place: borrow<Location | null> = body.place(rowAt(kind.inputs, i));
+        if (place === null || !is<BindingRef>(place.root) || place.root.position !== input.position) {
+            continue;
+        }
+        for (let j: uint32 = 0; j < rowCount(place.path); j += 1) {
+            if (!is<Deref>(rowAt(place.path, j))) {
+                return null;
+            }
+        }
+        if (i >= rowCount(callee.signature.parameters)) {
+            return null;
+        }
+        const found = retainedRow(link, callee, rowAt(callee.signature.parameters, i), active);
+        if (found === null) {
+            return null;
+        }
+        let matched = false;
+        for (let j: uint32 = 0; j < rows.count(); j += 1) {
+            if (supplied(body, rows, j, input) && pathInside(rows, j, inner, found)) {
+                if (result !== null && result !== j) {
+                    return null;
+                }
+                result = j;
+                matched = true;
+            }
+        }
+        if (!matched) {
+            return null;
+        }
+    }
+    return result;
+}
+
+function byStores(
+    link: Link,
+    body: SelectedBody,
+    input: BindingRef,
+    field: uint32,
+    active: mut<Uint32Vector>,
+): uint32 | null {
+    const form = body.form;
+    if (!is<ConstructorBody>(form)) {
+        return null;
+    }
+    const retained: borrow<List<StatementRef>> = link.names.records.order(body).retained;
+    let answer: uint32 | null = null;
+    for (let i: uint32 = 0; i < rowCount(retained); i += 1) {
+        const node: borrow<StatementKind<Use, Suspension, ItemDelivery>> = body.statement(rowAt(retained, i)).kind;
+        if (!is<Store<Use>>(node)) {
+            continue;
+        }
+        const destinationField = fieldOf(body.place(node.place), form.receiver);
+        if (destinationField === null || destinationField !== field) {
+            continue;
+        }
+        const next = retainedByCall(link, body, input, node.value, active);
+        if (next === null || (answer !== null && answer !== next)) {
+            return null;
+        }
+        answer = next;
+    }
+    return answer;
+}
+
+function retainedRow(link: Link, body: SelectedBody, input: BindingRef, active: mut<Uint32Vector>): uint32 | null {
+    const rows = link.program.types.binding(body.signature.result.origins);
+    let first: uint32 | null = null;
+    let several = false;
+    for (let i: uint32 = 0; i < rows.count(); i += 1) {
+        if (!supplied(body, rows, i, input)) {
+            continue;
+        }
+        if (first === null) {
+            first = i;
+        } else if (rows.field(first, 0).position !== rows.field(i, 0).position) {
+            return null;
+        } else {
+            several = true;
+        }
+    }
+    if (first === null || !several) {
+        return first;
+    }
+    for (let i: uint32 = 0; i < active.count(); i += 1) {
+        if (active.at(i) === body.number) {
+            return null;
+        }
+    }
+    const field = link.names.families.changes.field(body.signature.result.type, rows.field(first, 0).position);
+    if (field === null) {
+        return null;
+    }
+    active.append(body.number);
+    const answer = byStores(link, body, input, field, active);
+    active.pop();
+    return answer;
+}
+
+function destination(link: Link, body: SelectedBody, input: BindingRef, skip: boolean): Projection {
+    const owner = body.signature.result.type;
+    const rows = link.program.types.binding(body.signature.result.origins);
+    let active = new Uint32Vector(0xffff_ffff);
+    const i = retainedRow(link, body, input, active);
+    if (i !== null) {
+        const field = link.names.families.changes.field(owner, rows.field(i, 0).position);
         if (field !== null) {
-            const owner = body.signature.result.type;
             let offset = new Projection(owner, field, skip);
-            offset.input = true;
-            if (loan.fieldCount() > 1 && link.names.families.changes.count(owner) !== 0) {
+            offset.input = input.position;
+            if (rows.at(i).fieldCount() > 1 && link.names.families.changes.count(owner) !== 0) {
                 const nested = fieldAt(link.program, owner, field);
                 offset.position += below(link, rows, i, 1, nested.type);
                 if (nested.content.mutable()) {
@@ -211,13 +425,36 @@ function destination(link: Link, body: SelectedBody, input: BindingRef, skip: bo
             return move(offset);
         }
     }
-    return new Projection(body.signature.result.type, null, false);
+    return new Projection(owner, null, false);
+}
+
+// A single source may reach several positions. Keep its origin in every possible destination.
+function allDestinations(link: mut<Link>, body: SelectedBody, input: BindingRef): Id<Type> | null {
+    const owner = body.signature.result.type;
+    if (link.names.families.changes.count(owner) === 0 || !body.binding(input).mode.mutable()) {
+        return null;
+    }
+    const origins = body.signature.result.origins;
+    const count = link.program.types.binding(origins).count();
+    let value: Id<Type> | null = null;
+    for (let i: uint32 = 0; i < count; i += 1) {
+        if (!supplied(body, link.program.types.binding(origins), i, input)) {
+            continue;
+        }
+        const position = below(link, link.program.types.binding(origins), i, 0, owner);
+        if (value === null) {
+            value = link.changeInput(input.position, position);
+        } else {
+            link.retainChange(input.position, position, value);
+        }
+    }
+    return value;
 }
 
 export function storedOrigin(link: mut<Link>, body: SelectedBody, input: BindingRef): Id<Type> | null {
     let offset = destination(link, body, input, false);
     if (offset.field === null) {
-        return null;
+        return allDestinations(link, body, input);
     }
     return offset.next(link);
 }

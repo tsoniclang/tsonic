@@ -98,6 +98,8 @@ export class Order {
     paused: Uint32Vector;
     // By binding: one if an operand is saved in it.
     saved: Uint32Vector;
+    // The reachable constructor stores and borrowed returns.
+    retained: List<StatementRef>;
     // The reachable finalizers.
     finalizers: List<StatementRef>;
     // The object of a constructor, its first whole use, and the outermost statement with that use and its start.
@@ -131,6 +133,7 @@ export class Order {
         this.waits = 0;
         this.paused = new Uint32Vector(0xffff_ffff);
         this.saved = zeros(rowCount(body.bindings));
+        this.retained = createList<StatementRef>();
         this.finalizers = createList<StatementRef>();
     }
     pauses(id: ExpressionRef | StatementRef): boolean {
@@ -367,6 +370,9 @@ function visitUses(
     } else if (is<PatternCheck<Use>>(node)) {
         use(body, walk, node.limit);
     } else if (is<Store<Use>>(node)) {
+        if (is<ConstructorBody>(body.form)) {
+            appendRow(walk.retained, id);
+        }
         written(body, walk, node.place);
         use(body, walk, node.place);
         use(body, walk, node.value);
@@ -389,6 +395,9 @@ function visitUses(
         }
         walk.branched(id.position, 0, before);
     } else if (is<ReturnValue<Use>>(node)) {
+        if (!body.signature.result.mode.owned()) {
+            appendRow(walk.retained, id);
+        }
         optional(body, walk, node.value);
     } else if (is<ThrowValue<Use>>(node)) {
         use(body, walk, node.error);
