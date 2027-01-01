@@ -74,7 +74,13 @@ For two granted elements of the same collection retain the one backing and the t
 
 For suspension or a loan returned by a producer keep the actual owner and selection of [part 3A](03a-projections.md). Do not repeat a call, visible bound or test to rediscover that selection.
 
-**A struct with two or more loans for change.** Mojo treats two inputs with one mutable origin as one place and refuses them in one call. The parameter for change of such a struct is therefore `MutUnsafeAnyOrigin` from its construction on, and the exclusive access that shared proved stands for it. Every input names the same origin, also one that is only read: `facts: Facts[_, MutUnsafeAnyOrigin]`. With an open origin there, a part of `self` would no longer fit the input of the next method. The parameter for reading keeps the exact owner. Inside a struct a part of `self` of such a type is passed as `rebind[Facts[Self.origin_r, MutUnsafeAnyOrigin]](self.facts)`, also behind a pointer field and for the object behind an interface value. An input that a constructor stores has an origin of the object as well: `judges(rebind[Course[course.origin_r, MutUnsafeAnyOrigin]](course))`. This is the one exception to the rule above on erased origins.
+**A struct with two or more loans for change.** Mojo treats two inputs with one mutable origin as one place and refuses them in one call. So each stored loan for change has an origin parameter of its own. They stand in the order of the fields: first the origin of the loan itself, then those of the type behind it. Each takes the name of its field, `table_origin`, with the names of the enclosing fields in front if two would be equal.
+
+    struct Facts[origin_r: ImmOrigin, table_origin: MutOrigin, index_origin: MutOrigin]:
+        var table: Pointer[Table, Self.table_origin]
+        var index: Pointer[Index, Self.index_origin]
+
+`layout/changes.ts` owns their number, their names and the position that each field and union arm has in them. Two origins are joined only where the values meet: the elements of a list, the same position of the arms of a union, and a recursive group, which repeats its finite positions once. A function value has one. Loans for reading stay joined in `origin_r`. An input leaves the parameters open, `facts: Facts[...]`, and Mojo infers them. A part of `self` passes on as it is, without `rebind`. An erased origin stays in three places: the word of an interface value, the captures of a function value, and a frame that outlives its call.
 
 **A constructor names only origins that its struct has.** `Escapes(course)` that keeps one loan for reading of a `Course` takes `course: Course[Self.origin_r, _]`. A view of a union that the object keeps comes as a value, so its input has the type with the origins of the object and no `ref`: `form: FormRead[Self.origin_r, Self.origin_m]`.
 

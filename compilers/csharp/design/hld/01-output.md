@@ -623,108 +623,45 @@ cleanup transfers and task and iterator completions.
 
 Shared selects the comments that belong to each source site. Keep those of emitted declarations, fields, parameters and statements on the corresponding C# tree nodes. A statement lowered to several statements carries its leading comments once at the beginning and its trailing comments once at the end. Keep commented nodes visible when forming an abbreviated statement or a loop header. The printer writes C# line comments with the surrounding indentation. Use documentation comments at declarations where C# accepts them. Omit tool directives in shared. A comment can never supply a C# directive, change a line mapping or affect an evaluation.
 
-### Uniform generic inputs under rule 62
+### One declaration for each generic class under rule 62
 
-For an ordinary open read, use one readonly reference parameter across
-scalar and inline record applications. Use C#'s implicit temporary for
-a value argument. A fixed scalar in the same signature stays a value.
-Preserve owned arguments, explicit input copies, writable locations,
-retained loans and the native return convention. Choose the signature
-before requesting refinement and install it only on a shared definition.
-This holds for the methods of a generic class as well:
-`internal void Append(in T1 key, T2 value, Placement place)`.
+A generic class or generic record has one C# declaration with all its parameters, also if the program applies it once. No argument, end, copy, constructor or loading cycle splits it. Read the body to write from `groups.written` and every field, binding, call and result with its declared type. A parameter is known by its declaration, never by comparing closed types.
 
-### Receiver definitions under rules 19, 21 and 62
+    internal struct Map<K, V, KItems, VItems>
+        where KItems : struct, Items<K>, KeyWork<K>
+        where VItems : struct, Items<V>
 
-A closed argument can distinguish two applications even if no field
-stores it. Keep such arguments in the declaration and name their actual
-CLR types at use sites. Select the layouts used only in those type
-arguments as dependencies of the owner.
+**Parameters.** They stand in the order of the source under the names of the source. A closed application writes the native type that the argument has in an ordinary slot: `int`, `string`, a struct, `Owner` for a shared object. A parameter that no field stores stays in the list.
 
-Keep an ordinary method on its generic value type. Compare selected
-members by declaration and shared routine group. Demand of a method
-by just one application does not require an additional type. A second
-incompatible implementation of the same member requires a split.
-Use the open self type for the receiver and for each matching occurrence
-in the member signature. A matching closed type alone proves nothing.
+**Policies.** A parameter has at most one policy parameter, named after it with `Items`. It is present if a method of the class ends, copies or compares values of that parameter, or hands the parameter to a declaration that needs a policy. Its constraints are the interfaces that these methods use. An argument supplies one struct that implements all of them: `PlainItems<T>`, `StoredItems<T>` or a generated one. A policy is a struct, so the .NET compilers resolve each call and remove an end without work. An end that fails throws, and the signature does not change.
+
+**Work chosen by a type.** When the calls at one site of the written body go to different method bodies, the site calls a static member of the policy. Shared supplies the site and the selected bodies. The generated policy of each argument forwards to its body:
+
+    internal interface KeyWork<T> { static abstract uint Hash(in T key); }
+    internal readonly struct TextKeys : Items<string>, KeyWork<string>
+    {
+        public static uint Hash(in string key) => Hashing.HashText(key);
+    }
+
+**Fields whose native type depends on the argument.** An atomic word is an `int` for a number and an `object` for a reference, and C# has no associated types. Such a field gets a type parameter of its own after the policies, named after the field: `struct Atomic<T, TWord>`. Its operations are members of the policy. This also covers a field `F<T>` of a class with a type function as parameter.
+
+**Inputs.** An ordinary read of a parameter type is an `in` parameter for every argument: `internal void Append(in K key, V value, Placement place)`. A fixed scalar in the same signature stays a value. Keep owned arguments, explicit copies, writable places, retained loans and the native return form. Use the open self type for the receiver and for each matching occurrence in the signature.
+
+**Second bodies of one method.** They follow the five reasons of rule 62. A body that needs a fixed argument is a static method of the function container of the module whose first input names that application. A second constructor body is a static factory. One limit of C# has a key of its own: an end that waits, because `Items.Release` is synchronous.
 
 ### Records and containers in generic definitions under rule 62
 
-A record type with a generic alias is a generic struct. The alias
-declares its parameters, and every closed record that applies the alias
-supplies the arguments:
+A record type with a generic alias is a generic struct. The alias declares its parameters, and every closed record that applies the alias supplies the arguments:
 
-    type Row<K, V> = { key: K; value: V };      internal struct Row<T1, T2>
+    type Row<K, V> = { key: K; value: V };      internal struct Row<K, V>
                                                 {
-                                                    internal T1 _key;
-                                                    internal T2 _value;
+                                                    internal K _key;
+                                                    internal V _value;
                                                 }
 
-Shared gives the alias and the arguments of a closed record. A record
-without an alias, or with only one application, keeps the name of its
-fields. Classes and records use the same application, so that a nested
-occurrence such as `Map<K, Row<K, V>>` needs no further rule.
+Shared gives the alias and the arguments of a closed record. A record without an alias keeps the name of its fields. A `Block<T>` and an `UnsafeCell<T>` are native generic types, so the field `Block<Row<K, V>>` is written `Block<Row<K, V>>`. A nested application takes the parameters and policies of the enclosing declaration. An argument that is closed in the source stays closed.
 
-A `Block<T>` and an `UnsafeCell<T>` are native generic types. A field
-`Block<Row<K, V>>` depends on the family of `Row` and is written
-`Block<Row<T1, T2>>`. An atomic word has another native form for a
-boolean and for a pointer. It stays closed.
-
-A type parameter as the type of a field accepts scalars, strings, their
-optionals and every struct whose end has nothing to do. Assignment
-replaces such a value without a further step. A value with an end needs
-the item policy of its parameter.
-
-### Partial specialization under rule 62
-
-Within each final routine group, compare type identities at the
-original parameter positions. Only the positions that vary become
-method parameters. A constant position retains its selected type
-and storage policy, including when its actual happens to equal an
-argument at another position. Project the same positions at direct
-calls and at forwarded open calls. Derive owner parameters separately
-from the nominal family.
-
-### Dependent nominal layouts under rule 62
-
-Match a nested application to its declared constructor and argument
-positions recursively. Keep the exact closed occurrence for the native
-layout choice. Before allocating names, let shared propagate native
-family splits through the selected fields. Admit the enclosing form only
-when every dependent open layout has a usable declaration. A member or
-routine can then spell a nested type using the selected family's name
-and its own binders. A closed argument in a nested application retains
-the selected CLR spelling even when another argument has the same type.
-
-For a partially specialized owner, keep fixed field types concrete.
-Constructor arguments, nested applications, receiver methods and
-policy constraints project the same varying owner positions. Compare
-closed source type identities before choosing the printed arguments.
-A spelling shared by two source types is insufficient to fix a binder.
-
-A selected witness for an interface requirement is different from
-a call of a fixed routine. Carry the requirement's occurrence through
-the native call tree. A witness whose receiver has no matching native
-constraint must retain its closed dispatch and force a separate body.
-A stored union descriptor cannot stand in for a value parameter.
-
-### Policy dependencies of nominal members
-
-A selected member can mention another nominal application only in its
-result, inputs or locals. Match those occurrences just as for a field.
-Retain the match for the member body. Only an inline field contributes
-a storage edge. A constructor or method signature is not such an edge.
-The same member must agree on every application where it is demanded.
-Absence of demand supplies no competing implementation.
-
-Lift a nested collection policy through each enclosing declaration by
-its source parameter position. Reuse the same policy for repeated uses
-of a binder. A fixed argument keeps its selected policy. The order of
-policies on a declaration is independent of which member first required
-them. Supply the enclosing binders and policies at each open helper call.
-Keep a closed application when a varying argument would require a
-different nested declaration or an unavailable policy. Continue to check
-the selected release and native passing conventions independently.
+Assignment replaces a value whose end has nothing to do. A value of a parameter type goes through the policy.
 
 ### Lifetimes of indexed results
 
@@ -746,25 +683,11 @@ CLR escape checks.
 
 ### Native requirement calls under rule 62
 
-A shared routine calls an interface requirement through the corresponding
-value parameter with a struct constraint. Preserve the selected passing
-form. A writable receiver uses an ordinary instance member. A readonly
-receiver that would incur a defensive copy uses one static abstract
-member with an explicit readonly self parameter. Its implementation
-forwards to the selected readonly method. No interface object, heap
-allocation or dynamic target lookup is required.
+A shared body calls an interface requirement through the value parameter with a struct constraint. Preserve the selected passing form. A writable receiver uses an ordinary instance member. A readonly receiver that would incur a defensive copy uses one static abstract member with an explicit readonly self parameter. Its implementation forwards to the selected readonly method. No interface object, heap allocation or dynamic target lookup is required.
 
-Use the selected contract, member and receiver positions to group calls.
-Compare native signatures before admitting a group. An implementation
-must have every member used by the group. Keep incompatible groups
-concrete. Emit a constraint only for a varying receiver. Forward its
-obligations through open applications. Emit only the interfaces and
-implementations required by surviving generic routines.
+If the witnesses have different native signatures, or one is no struct of the program, use a member of the policy instead. Emit only the interfaces and implementations that the written bodies need.
 
-The CLR member signature has no failure mode. A selected failure keeps
-its local cleanup and handler. Where shared proves a newly fallible
-open call has only direct propagation, let the exception leave that
-call naturally. A closed total witness needs no synthetic handler.
+A C# signature has no failure mode. A selected failure keeps its local cleanup and handler. Where the written body has a continuation for an end that is total in one application, the same handler stands there and never runs.
 
 ### Receiver names and storage members
 
@@ -779,45 +702,27 @@ selected by an interface bound. Implement the static storage policy
 explicitly. Neither the compiler nor a client calls those two methods
 except through the policy constraint.
 
-### Physical dependencies and nominal arguments
+### Physical dependencies and loading cycles
 
-A field and a generic argument impose different dependencies. Complete
-the physical field walk before selecting declarations mentioned only by
-the written type arguments. An ID parameterized by its own enclosing
-record introduces no recursive physical storage. Traverse every emitted
-argument transitively, even when its layout has no other use.
+Complete the walk over the stored fields before selecting declarations that only type arguments mention. Traverse every emitted argument transitively, even when its layout has no other use.
 
-A constructed CLR value type must also load successfully. Walk the
-physical edges of every inline field and union arm, including anonymous
-carriers. Add an argument edge only for a parameter actually written on
-a selected generic value. Determine those parameters after comparing
-members and resolving dependencies. A rejected family or a fixed
-parameter cannot introduce a CLR loading edge. Recheck the partition
-when a loading constraint removes applications.
+.NET refuses two structs that reach each other through the arguments of generic structs, also if nothing is stored inline:
 
-A cycle through a phantom argument can be broken at the stored field.
-Keep the generic type on parameters, results, locals and unrelated
-fields. On the cycle alone, a record of fixed, owned scalar fields with
-no lifetime duties may store those same fields in a non-generic readonly
-struct. Declare it beside the argument's row under the visible source
-alias, otherwise the row and class names together. Convert in either
-direction by copying the fields in declaration order. No user constructor,
-allocation, unsafe access or new ownership action is involved.
+    struct Node { Arena<Edge> edges; }
+    struct Edge { Arena<Node> nodes; }          TypeLoadException
 
-A product needed only as a type argument can have unassigned members.
-Use value properties for plain unaddressed fields, including a word with
-no live atomic operation. Keep actual storage for any member that needs
-an address, layout, attribute or end operation.
+It accepts a struct that only reaches itself this way, such as `struct Node { Arena<Node> children; }`. Find the cycles through two or more declarations once, in the order of the program, and cut each at its first field. The cut field is stored in the field struct of its class. This struct has the same fields in the same order with every reference as `object`, no parameter and no method, and exists once for each class that is cut anywhere:
 
-Only direct fields and union payloads proven to permit a value transfer
-may change representation. A required address, a dependent layout or
-an intervening generic argument cannot use a conversion. A loading cycle
-left after these cuts keeps its affected application concrete. Siblings
-outside that cycle remain eligible to share.
+    internal struct ArenaFields { internal object _block; internal uint _count; }
 
-A shared layout key can also describe a union. Read class arguments only
-after establishing that the declaration is a class. Union members belong
-to the union layout and do not form a class argument list.
+    internal struct Node
+    {
+        private ArenaFields _edges;
+        [UnscopedRef]
+        internal ref Arena<Edge> Edges => ref Unsafe.As<ArenaFields, Arena<Edge>>(ref _edges);
+    }
+
+The class stays one declaration, and everything outside this field uses it as usual. The access is safe because the two structs have the same fields, and only this property writes the bytes. A test for each cut class compares the sizes and reads every field through both forms. A class with a field of a parameter type cannot have a field struct. Then cut the next field of the cycle.
 
 ### Authored methods and storage operations
 
@@ -830,18 +735,6 @@ An overload with arguments can coexist with the ordinary storage names.
 Explicit implementations of StoredValue use the selected operations.
 A reference describes a place. Only the access selected for its use may
 request a copy or move.
-
-### Cleanup at a type parameter
-
-Separate the actual arguments of a nominal layout and of a routine, in
-declaration order, by one question: whether the end of the value has
-something to do, in the program or on the platform. The release itself is
-a call of the selected item policy, so that all types with such an end
-share one definition. Native storage
-operations remain the responsibility of the selected item policy. Only
-join compatible path sequences subject to the existing physical, calling
-and bound checks. Pass each remaining split through shared refinement so
-nested layouts and callers respect it.
 
 ### Nominal owner of a shared application
 
@@ -928,16 +821,6 @@ projection through a loan. Resolve that type in the same file as its
 declaration or use. The local variable and its allocation must use the
 same binding for the element type.
 
-### Member signatures and local transfers under rule 62
+### Local transfers of a parameter type under rule 62
 
-A common selected body can serve two nominal applications only if the native
-passing conventions agree. Include each read union's whole or descriptor
-form in the corresponding constructor or method comparison. Use the same
-selected supplies and field cells as the declaration and the caller.
-Different bodies may still join on disjoint members.
-
-Carry the declared open type of a local into its temporary on a pending
-return. A transfer from a bare parameter in a nominal member takes and
-clears the home just as in an ordinary generic routine. Use one local
-transfer helper for those moves. A constructed type retains its own
-operation.
+Carry the declared open type of a local into its temporary on a pending return. A transfer from a place of a parameter type takes and clears the home with the local transfer helper. A constructed type retains its own operation.

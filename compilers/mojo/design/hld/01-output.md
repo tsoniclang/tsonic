@@ -4,9 +4,49 @@
 
 ## Native generic declarations
 
-Rule 62 uses the [shared writer interface](../../../shared/design/hld/writers.md). Start from the host selection once. Refine its representatives by the native storage and passing requirements, including the distinction between a value, a whole view and a pointer. Split an owner when its selected constructors or operations taking the owner apart cannot share a native declaration. An ordinary method specific to one application can be an ordinary function whose first input names that application. Keep the struct generic. A method emitted outside the struct declares the owner's parameters on the function and receives them at the call. Distinguish the native passing forms: a text, a plain number, a value behind a pointer and a value that is its own loan. Copyable and move-only arguments share a definition. The member with the weakest bounds represents it, so a parameter asks for `Copyable` only when every member offers it. A shared struct whose copy depends on its arguments says so: `struct Row[K: Movable & Deinitable, V: Movable & Deinitable](Movable, Copyable where conforms_to(K, Copyable) and conforms_to(V, Copyable))`. Public concrete names, native entries and device specializations must keep their selected ABI. The representative identifies the declaration. Give a shared generic class its declared name and module. A local alias of one application never supplies the name or home of the whole family. Each reference supplies its own arguments. A Deinitable parameter admits arguments whose destruction Mojo handles natively. A planned release is a bound as well. `Planned` has `release` without an error, `Failing` has `release` that raises Failure, and every struct with a standalone release has exactly one of them. So `Map<string, Table>` and `Map<string, DocModule>` share one definition whose value parameter is Planned. Keep a concrete argument only when its release needs an executor or runs by steps, because no method supplies it. The order of work inside the release of an argument never separates a definition.
+Rule 62 holds without an exception: one struct for each generic class, `struct Map[K: Movable, V: Movable]`. No argument, end, copy, constructor or loan splits a struct. Read the body to write from `groups.written`. Read every field, binding, call and result with its declared type, so a parameter is known by its declaration and never by comparing closed types.
 
-Name each varying parameter from the corresponding shared formal. Apply type styling and local conflict resolution to its binding once. Give unnamed parameters a generated name. Use the original declared type at each field, binding, call and result to distinguish a parameter from a fixed type. An owned list of elements uses the native list of the parameter. A parameter inside the struct belongs to Self. A function parameter belongs to the function. Preserve the selected copy, transfer or read when forming that value. Do not add open types to the cache for closed native types.
+**Header.** Each parameter of the class has the bound `Movable`. Everything else that an argument can do is asked where it is used. The struct is `Copyable where conforms_to(T, Copyable)` if the class has a copy whenever its arguments have one. It is `Deinitable where conforms_to(T, Deinitable)` if only its arguments can require an end. If the class itself has an end, it is `Planned, not Deinitable`. The origins of its own loans follow the type parameters ([part 3 §2](03-loans-and-releases.md#2-the-forms-of-a-loan)). An argument brings its own origins along.
+
+**Ends.** The runtime owns one trait and one function.
+
+    trait Planned(Movable):
+        @staticmethod
+        def works() -> Bool: ...
+        def release[E: Raised](deinit self) raises E: ...
+
+    def end[E: Raised = Never, T: Movable](var value: T) raises E
+
+`end` calls `release` of a `Planned` type and the destructor of every other type. `works` says whether an end has anything to do, so a list of numbers frees its block without a loop. Our structs implement the trait themselves. `List`, `Optional` and `Array` get it by an extension in the runtime. The `release` of a type that can own itself starts the work list of [part 3 §9](03-loans-and-releases.md#9-deep-structures) and runs it to the end. A step that is already in such a list adds its parts to it and does not call `release`.
+
+**Failures of an end.** `E` is `Never` where the closed call cannot fail and `Failure` where it can. A method that ends a value of a parameter type takes `E` and hands it on:
+
+    def replace[E: Raised = Never](mut self, key: ReadOf[K, _], var value: V) raises E:
+        swap(self.values[at], value)
+        end[E](value^)
+
+`counts.replace(key, 2)` is a total call and `files.replace[Failure](key, file^)` can fail. The caller reads which one from its selected effect. A body that fails for another reason too raises `Failure` and has no `E`. `raised[E](error)` converts a concrete error inside such a method. The case `E = Never` removes that branch at compile time.
+
+**Reading a parameter.** A read loan of a parameter type is `ReadOf[T, o]`: `StringSpan[o]` for a String, the value for a trivial register type, otherwise `Pointer[T, o]`. `lend(place)` forms it. A mutable loan is `Pointer[T, m]` for every T. The form follows the declared type of the input, so closed callers of `get(key: borrow<K>)` use it as well. An optional or a union as argument is lent whole.
+
+**Work chosen by a type.** When the calls at one site of the written body go to different method bodies, write one function that chooses at compile time, and call it:
+
+    def hashkey[K: Movable, o: ImmOrigin](key: ReadOf[K, o]) -> UInt32:
+        comptime if K == String:
+            return hashtext(rebind[StringSpan[o]](key))
+        else:
+            return hashnumber[K](rebind[K](key))
+
+Shared supplies the site and the selected bodies. The function compares exactly the type arguments that distinguish them and refuses any other at compile time. So the method with the call stays one body. An interface requirement with one native signature uses a trait, as before.
+
+**Second bodies of one method.** They follow the five reasons of rule 62. A body that needs a fixed class argument is a function beside the struct whose first input names that application. A second constructor body is a static method that returns `Self`. Two limits of Mojo have a key of their own:
+
+1. An end that needs the executor. `release` has no input for it. Example: a `clear` of `Map<string, Job>` whose `Job` waits while it closes.
+2. An input whose loan form `ReadOf` cannot express. Example: a caller that holds only the read view of a union with an arm that has no copy.
+
+**Names.** Each parameter keeps its name from the declaration with the type style applied. Local conflicts are resolved once. Inside the struct a parameter belongs to `Self`, in a function to the function.
+
+**Evidence.** Mojo 1.3.0 accepts all of these forms. `test/runtime/generic` holds the programs: `Pair(Link(6), Optional(Link(7)))` ends both parts in order and raises the first failure, `Pair(UInt32(1), Optional(File(3)))` is called without `try`, and the search of a `UInt32` key in the generic struct compiles to the same compare loop as handwritten code, without a call.
 
 ## 1. Directory structure
 Each folder holds at most 20 direct units. Files sharing a stem, including `.test.mjs` companions, count once. Subfolders have their own counts. The same limit applies to tests, scripts and the native platform. Files have at most 1,050 lines. Prefer 500 and split by subject. Functions have at most five explicit inputs and span at most 120 lines.
