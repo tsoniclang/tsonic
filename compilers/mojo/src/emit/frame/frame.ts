@@ -237,6 +237,16 @@ export class Frame {
         this.outer.replace(position, kept ? 1 : 2);
         return true;
     }
+    // Whether the name can be used at this point.
+    declared(id: BindingRef): boolean {
+        const position = id.position;
+        return (
+            this.names.at(position) !== 0 ||
+            this.aliases.at(position) !== 0 ||
+            rowAt(this.storage, position).field !== null
+        );
+    }
+
     useView(this: mut<Frame>, id: BindingRef, view: boolean): void {
         this.views.replace(id.position, view ? 1 : 2);
     }

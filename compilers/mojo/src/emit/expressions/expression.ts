@@ -81,6 +81,7 @@ import {
     growsList,
 } from "./growth.js";
 import { choice, completePresent, inlineResult, simpleArm } from "./joins.js";
+import { granted, Owners } from "./origins.js";
 import { Join, afterEmpty, endOther, joinAccess, joinPlace, joined, movedArm, pauses } from "./joins.js";
 import {
     earlier,
@@ -412,10 +413,14 @@ function writeConditional(
     reserveBackings(reading, frame, use);
     const access = joinAccess(node.yes, node.no);
     const before = frame.written();
-    const result = joinPlace(reading, frame, id, access);
+    let suppliers = new Owners(reading.body.expression(id).type, access);
+    suppliers.add(reading, frame, node.yes, deliveredType(reading, node.yes));
+    suppliers.add(reading, frame, node.no, deliveredType(reading, node.no));
+    const owners = suppliers.origin(frame.link);
+    const result = joinPlace(reading, frame, id, access, owners);
     const mode = heldAs(frame.link, reading.body.expression(id).type, access);
     const waits = pauses(frame, id);
-    const join = new Join(result, waits, id, access);
+    const join = new Join(result, waits, id, access, owners);
     const start = frame.mark();
     const yes = branchValue(reading, frame, join, node.yes, node.installs.yes);
     const middle = frame.mark();
@@ -466,7 +471,7 @@ function writeShortCircuit(
     }
     const name = pauses(frame, id) ? null : frame.proposed(reading.body.expression(id).names);
     const result = name === null ? frame.choice(left) : reference(frame.link.tree, name);
-    const join = new Join(result, false, id, node.right.mode);
+    const join = new Join(result, false, id, node.right.mode, null);
     const start = frame.mark();
     const other = branchValue(reading, frame, join, node.right, taken);
     frame.begin();
@@ -560,10 +565,15 @@ function writeCoalesce(
     }
     const present = presentTest(frame.link, type, value, readLeft);
     reserveBackings(reading, frame, use);
-    const result = joinPlace(reading, frame, id, node.fallback.mode);
+    const delivered = payload !== null && needsPayload ? payload : target;
+    let suppliers = new Owners(target, node.fallback.mode);
+    suppliers.add(reading, frame, node.left, delivered);
+    suppliers.add(reading, frame, node.fallback, deliveredType(reading, node.fallback));
+    const owners = suppliers.origin(frame.link);
+    const result = joinPlace(reading, frame, id, node.fallback.mode, owners);
     const mode = heldAs(frame.link, target, node.fallback.mode);
     const waits = pauses(frame, id);
-    const join = new Join(result, waits, id, node.fallback.mode);
+    const join = new Join(result, waits, id, node.fallback.mode, owners);
     if (is<AbsentLiteral>(frame.link.tree.expressions.at(first))) {
         // The left side is the constant `null`.
         const only = branchValue(reading, frame, join, node.fallback, node.installs.no);
@@ -581,7 +591,9 @@ function writeCoalesce(
     if (result !== null) {
         const selected = returning(frame, id)
             ? returned(reading, frame, node.left, inner, mode)
-            : holding(frame.link, inner, mode);
+            : owners === null
+              ? holding(frame.link, inner, mode)
+              : granted(frame.link, owners, target, delivered, node.fallback.mode, inner);
         join.give(frame, selected);
     }
     if (node.installs.yes !== null) {

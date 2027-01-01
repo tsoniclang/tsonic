@@ -4,9 +4,9 @@ import { IdList } from "@base/identity/list";
 import { type Binding } from "../../tree/binding.js";
 import { Reference, type Receiver } from "../../tree/expression.js";
 import { absent } from "../../tree/literal.js";
-import { OriginOf } from "../../tree/type.js";
-import { runtimeWithin, runtimeWithinmut, runtimeWithintext } from "../../runtime/catalog.js";
-import { applied, runtimeCall2 } from "../adapters/apply.js";
+import { OriginOf, type Type } from "../../tree/type.js";
+import type { Id } from "@base/identity/id";
+import { grant } from "../expressions/origins.js";
 import { BindingRef, type ExpressionRef, sameNode } from "@core/bodies/structure";
 import { type Signature, Ordinary, Invocation } from "@program/targets/control/bodies";
 import { Deref, type Suspension, type Location, type Use } from "@program/targets/control/events";
@@ -132,18 +132,18 @@ function returnOwner(reading: Reading, frame: Frame, result: Use, bytes: boolean
     return interior(reading, reading.body.expression(result.expression).place, bytes);
 }
 
-function changedProjection(frame: mut<Frame>, home: ExpressionId, given: ExpressionId): ExpressionId {
+// origin_of(rows)
+function ownerOrigin(frame: mut<Frame>, home: ExpressionId): Id<Type> {
     const expression = frame.link.tree.expressions.at(home);
     const self = is<Receiver>(expression);
     let inputs = new IdList<Binding>();
     if (is<Reference>(expression)) {
         inputs.append(expression.binding);
     } else if (!self) {
-        throw new Error("A changed projection requires a bound input or native receiver");
+        throw new Error("A projection requires a bound input or native receiver");
     }
     const run = frame.link.tree.bindings.run(inputs);
-    const origin = frame.link.plain(new OriginOf(self, run, false));
-    return applied(frame.link, runtimeWithinmut, origin, given);
+    return frame.link.plain(new OriginOf(self, run, false));
 }
 
 export function returned(
@@ -166,14 +166,8 @@ export function returned(
         return holding(frame.link, given, held);
     }
     const home = frame.home(owner);
-    if (output.mode.mutable()) {
-        return changedProjection(frame, home, given);
-    }
-    if (span) {
-        const text = runtimeCall2(frame.link, runtimeWithintext, home, given);
-        return frame.link.tree.asSpan(text);
-    }
-    return runtimeCall2(frame.link, runtimeWithin, home, given);
+    const origin = ownerOrigin(frame, home);
+    return grant(frame.link, origin, given, held);
 }
 
 // An optional loan gets the origin of the result from its arm. Mojo converts the arm and `None` to the optional by itself.

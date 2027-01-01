@@ -16,22 +16,20 @@ def lend[T: AnyType, //, O: ImmOrigin](ref[O] place: T) -> Pointer[T, O]:
 
 
 @always_inline
-def within[Owner: AnyType, T: AnyType, O: ImmOrigin, P: ImmOrigin, //](
-    ref[O] owner: Owner, ref[P] place: T
-) -> Pointer[T, O]:
-    """Shared proves that owner keeps this interior place live and stable for O."""
+def within[O: ImmOrigin, T: AnyType, P: ImmOrigin](ref[P] place: T) -> Pointer[T, O]:
+    """Shared proves that the owners of O keep this interior place live and stable."""
     return Pointer(to=place).unsafe_origin_cast[O]()
 
 
 @always_inline
 def withinmut[O: MutOrigin, T: AnyType, P: MutOrigin](ref[P] place: T) -> Pointer[T, O]:
-    """Only at return. Shared grants the stable projection of this exact mutable owner for O."""
+    """Shared grants the stable projection of the exact mutable owners of O."""
     return Pointer(to=place).unsafe_origin_cast[O]()
 
 
 @always_inline
-def withintext[Owner: AnyType, O: ImmOrigin, //](ref[O] owner: Owner, text: StringSpan) -> StringSpan[O]:
-    """Only the same valid UTF-8 bytes kept stable by the proven owner for O may use this read origin."""
+def withintext[O: ImmOrigin](text: StringSpan) -> StringSpan[O]:
+    """Only the same valid UTF-8 bytes kept stable by the proven owners of O may use this read origin."""
     return StringSpan(unsafe_from_utf8=text.as_bytes().unsafe_origin_cast[O]())
 
 

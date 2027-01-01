@@ -28,6 +28,7 @@ export function joinPlace(
     frame: mut<Frame>,
     id: ExpressionRef,
     access: PassingMode,
+    owners: Id<Type> | null,
 ): ExpressionId | null {
     design();
 }

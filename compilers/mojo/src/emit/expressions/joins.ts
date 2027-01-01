@@ -18,6 +18,9 @@ import { returned, returnedArm, returning } from "../frame/returning.js";
 import { boundContent, contentType, runtime1 } from "../types/typing.js";
 import { typedInput } from "../values/union.js";
 import { deliveredType, readInput } from "./places.js";
+import { granted } from "./origins.js";
+import type { Type } from "../../tree/type.js";
+import type { Id } from "@base/identity/id";
 import { ArmValue, Cast, Read } from "@core/bodies/expressions";
 import { BindingRef } from "@core/bodies/structure";
 import type { ExpressionKind } from "@core/bodies/expressions";
@@ -36,13 +39,14 @@ export function joinPlace(
     frame: mut<Frame>,
     id: ExpressionRef,
     access: PassingMode,
+    owners: Id<Type> | null,
 ): ExpressionId | null {
     const type = reading.body.expression(id).type;
     const kind = frame.link.program.types.kind(type);
     if (kind.same(kindVoid) || kind.same(kindNever)) {
         return null;
     }
-    const from = returning(frame, id) ? frame.resultOrigin : null;
+    const from = returning(frame, id) ? frame.resultOrigin : owners;
     const form =
         from === null ? contentType(frame.link, type, access) : boundContent(frame.link, null, type, access, from);
     const row = reading.body.expression(id);
@@ -68,11 +72,19 @@ export class Join {
     readonly kept: boolean;
     readonly expression: ExpressionRef;
     readonly access: PassingMode;
-    constructor(target: ExpressionId | null, kept: boolean, expression: ExpressionRef, access: PassingMode) {
+    readonly owners: Id<Type> | null;
+    constructor(
+        target: ExpressionId | null,
+        kept: boolean,
+        expression: ExpressionRef,
+        access: PassingMode,
+        owners: Id<Type> | null,
+    ) {
         this.target = target;
         this.kept = kept;
         this.expression = expression;
         this.access = access;
+        this.owners = owners;
     }
     result(frame: mut<Frame>): ExpressionId | null {
         const target = this.target;
@@ -119,6 +131,12 @@ export function joined(reading: Reading, frame: mut<Frame>, join: Join, use: Use
             join.give(frame, arm);
             return;
         }
+    }
+    const owners = join.owners;
+    if (owners !== null && !returning(frame, join.expression)) {
+        const value = granted(frame.link, owners, result, source, join.access, operand);
+        join.give(frame, value);
+        return;
     }
     const given = typedInput(frame, source, result, join.access.owned(), operand);
     const selected = returning(frame, join.expression)
