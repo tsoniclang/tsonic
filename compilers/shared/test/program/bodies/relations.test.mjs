@@ -93,6 +93,48 @@ for (const [relation, change] of Object.entries(damage)) {
     });
 }
 
+const rows = (body, kind) => body.rows.statements.filter(row => kind in row.kind.value);
+
+for (const [title, relation, change] of [
+    [
+        "an event of a statement at an expression with the same number",
+        "an event is stored at its point",
+        body => {
+            const { node } = body.rows.statements.find(row => row.events.length > 0).events[0].point;
+            node.tag = body.rows.expressions.find(row => row.events.length > 0).events[0].point.node.tag;
+        },
+    ],
+    [
+        "a statement twice in one sequence",
+        "one parent for each statement",
+        body => {
+            const { children } = rows(body, "children").find(row => row.kind.value.children.length > 1).kind.value;
+            children.push(structuredClone(children.at(-1)));
+        },
+    ],
+    [
+        "an exit that continues at no entry",
+        "the next part of an exit exists",
+        body => {
+            const { entries } = body.rows.cleanup.all;
+            entries[0].success = { tag: "EntryKey", value: { position: entries.length } };
+        },
+    ],
+    [
+        "an exit that comes back to its entry",
+        "the path of an exit ends",
+        body => {
+            body.rows.cleanup.all.entries[0].success = { tag: "EntryKey", value: { position: 0 } };
+        },
+    ],
+]) {
+    test(`report: ${title}`, () => {
+        const body = bodyOf(waiting, "run");
+        change(body);
+        assert.throws(() => checkRelations(api, body, exact), { message: new RegExp("^" + relation) });
+    });
+}
+
 test("report: a call gives every input", () => {
     const body = bodyOf(waiting, "run");
     const target = bodyOf(waiting, "pair");

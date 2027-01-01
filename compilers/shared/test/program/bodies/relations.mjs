@@ -5,7 +5,6 @@ import assert from "node:assert/strict";
 
 const statementFields = new Set(["children", "body", "yes", "no", "miss", "initial", "step", "finalizer"]);
 const declaringFields = ["binding", "item", "left", "right", "error"];
-const pathLimit = 4000;
 
 const isObject = value => value !== null && typeof value === "object";
 const isTagged = value => isObject(value) && "tag" in value && "value" in value && Object.keys(value).length === 2;
@@ -113,11 +112,12 @@ class Relations {
         return row;
     }
 
-    events(row, position) {
+    events(row, position, tag) {
         row.events.forEach((event, phase) => {
             const place = `event ${phase} of row ${position}`;
-            const own = event.point.phase === phase && plain(event.point.node).position === position;
-            this.expect(own, "an event is stored at its point", place);
+            const { node } = event.point;
+            const own = this.api.variantNode(node) === tag && plain(node).position === position;
+            this.expect(own && event.point.phase === phase, "an event is stored at its point", place);
             this.expect(!event.reachable || row.reachable, "a reachable event has a reachable row", place);
             const outcomes = plain(event.outcomes);
             this.expect(!Array.isArray(outcomes) || outcomes.length !== 1, "one context is not a list", place);
@@ -184,7 +184,7 @@ class Relations {
             const fits = same(source.type, row.type) || this.narrowed(source.type.position, row.type.position);
             this.expect(fits, "a read has the type of its binding", `read ${position}`);
         }
-        this.events(row, position);
+        this.events(row, position, "Expression");
         for (const { use, field } of parts(kind).uses) {
             this.use(use, field);
         }
@@ -200,12 +200,13 @@ class Relations {
         if (opens) {
             this.scopes.push(kind.scope.position);
         }
-        this.events(row, position);
+        this.events(row, position, "Statement");
         const found = parts(kind);
         found.declared.forEach(binding => (this.declarations[binding.position] += 1));
         found.uses.forEach(({ use, field }) => this.use(use, field));
-        // Several labels of a switch lead to the same statement.
-        new Map(found.statements.map(child => [child.position, child])).forEach(child => this.statement(child));
+        // Several labels of a switch can lead to the same statement.
+        const shared = new Map(found.statements.map(child => [child.position, child]));
+        (kind.arms ? [...shared.values()] : found.statements).forEach(child => this.statement(child));
         if (opens) {
             this.scopes.pop();
         }
@@ -250,11 +251,16 @@ function exitPath(relations, cleanup, first, number) {
             ended.add(key);
         }
     };
-    let entry = first;
-    let steps = 0;
+    const visited = new Set();
+    const visit = (row, kind, position) => {
+        const key = `${kind} ${position}`;
+        relations.expect(row !== undefined, "the next part of an exit exists", `entry ${number} ${key}`);
+        relations.expect(!visited.has(key), "the path of an exit ends", `entry ${number} ${key}`);
+        visited.add(key);
+        return row;
+    };
+    let entry = visit(first, "entry", number);
     while (entry) {
-        steps += 1;
-        relations.expect(steps < pathLimit, "the path of an exit ends", `entry ${number}`);
         const start = plain(entry.start);
         const region = entry.scope ? cleanup.regions[entry.scope.position] : null;
         const ends = plain(region?.form)?.ends;
@@ -264,9 +270,10 @@ function exitPath(relations, cleanup, first, number) {
                 .forEach(row => end(row.work));
         }
         for (let step = start?.plan ? start : null; step;) {
-            steps += 1;
-            relations.expect(steps < pathLimit, "the path of an exit ends", `entry ${number}`);
-            const row = plain(cleanup.generals[step.plan.position].steps[step.position]);
+            const plan = step.plan.position;
+            const row = plain(
+                visit(cleanup.generals[plan]?.steps[step.position], `step of plan ${plan}`, step.position),
+            );
             if (!row.sample) {
                 end(row.work);
             }
@@ -274,7 +281,8 @@ function exitPath(relations, cleanup, first, number) {
             step = next?.plan ? next : null;
         }
         const next = plain(entry.success);
-        entry = typeof next?.position === "number" ? cleanup.entries[next.position] : null;
+        entry =
+            typeof next?.position === "number" ? visit(cleanup.entries[next.position], "entry", next.position) : null;
     }
 }
 
@@ -317,7 +325,9 @@ export function checkCalls(api, body, bodies, narrowed) {
         inputs.forEach((use, index) => {
             const formal = target.bindings[plain(formals[index]).position];
             const given = body.rows.expressions[use.expression.position];
-            const fits = same(formal.type, given.type) || use.convert !== null;
+            // The same proof chooses the alternatives that the function takes from a union.
+            const part = narrowed(given.type.position, formal.type.position);
+            const fits = same(formal.type, given.type) || use.convert !== null || part;
             relations.expect(fits, "an input has the type of its parameter", `${place} input ${index}`);
         });
     });
