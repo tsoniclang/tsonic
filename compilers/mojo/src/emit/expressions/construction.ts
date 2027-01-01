@@ -1,3 +1,4 @@
+import { projectField } from "./projection.js";
 import { declaredAt } from "./declared.js";
 import { heldPart } from "./growth.js";
 import { valueType } from "../types/typing.js";
@@ -17,7 +18,7 @@ import type { TypeId } from "@types/rows/type-rows";
 import { runtimeCall2, runtimeCall3 } from "../adapters/apply.js";
 import { viewed } from "../adapters/view.js";
 import { complete } from "../cleanup/entries.js";
-import { save, projectField, deliveredType, settle, readInput } from "./places.js";
+import { save, deliveredType, settle, readInput } from "./places.js";
 import { integer, method1, temporaryName, reference } from "../frame/expression.js";
 import type { ExpressionId } from "../frame/expression.js";
 import type { Frame } from "../frame/frame.js";

@@ -119,6 +119,7 @@ The [file disposition](writer.md#file-disposition) lists the transitions. This i
           joins.ts               The variable of a choice, its common mode and the value of each arm
           origins.ts             The origin of a loan with several possible owners
           places.ts              Prepared Mojo lvalues and observations
+          projection.ts          Field and element selection along a native or packed storage path
           suppliers.ts           The origins of a constructor call with several owners
           use.ts                 The observation, save and transfer of a written value
           values.ts              The value of an expression whose operands are written
@@ -535,7 +536,7 @@ The target folders are ordered `tree`, `runtime`, `printer`, `layout`, `selectio
 | `src/emit` | `body.ts`, `module.ts`, `routine.ts` |
 | `src/emit/adapters` | `apply.ts`, `checks.ts`, `combine.ts`, `driver.ts`, `foreign.ts`, `hidden.ts`, `kernel.ts`, `library.ts`, `numeric.ts`, `roots.ts`, `runtime.ts`, `slice.ts`, `view.ts`, `worker.ts` |
 | `src/emit/cleanup` | `ends.ts`, `entries.ts`, `ordered.ts`, `route.ts` |
-| `src/emit/expressions` | `declared.ts`, `expression.ts`, `growth.ts`, `joins.ts`, `origins.ts`, `places.ts` |
+| `src/emit/expressions` | `declared.ts`, `expression.ts`, `growth.ts`, `joins.ts`, `origins.ts`, `places.ts`, `projection.ts` |
 | `src/emit/statements` | `exits.ts`, `statement.ts` |
 | `src/emit/suspension` | `resume.ts` |
 | `src/emit/frame` | `arguments.ts`, `bindings.ts`, `comments.ts`, `ends.ts`, `events.ts`, `expression.ts`, `frame.ts`, `held.ts`, `kernel.ts`, `link.ts`, `origins.ts`, `returning.ts`, `signals.ts`, `source.ts` |

@@ -31,7 +31,7 @@ import { PackedValue, storedField } from "../values/packed.js";
 import { bindParts } from "./parts.js";
 import { movable, movedOut } from "./moved.js";
 import { newObject } from "../adapters/apply.js";
-import { projectField } from "../expressions/places.js";
+import { projectField } from "../expressions/projection.js";
 import { contentType, keepType } from "../types/typing.js";
 import { ConstructorBody, type Form } from "@program/targets/control/bodies";
 import { FieldPath, type Location } from "@program/targets/control/events";

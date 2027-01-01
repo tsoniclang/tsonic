@@ -14,7 +14,7 @@ import { type Binding, temporary } from "../../tree/binding.js";
 import type { Expression } from "../../tree/expression.js";
 import { intrinsicOptional } from "../../tree/intrinsic.js";
 import { Destructure, Evaluate, Inferred } from "../../tree/statement.js";
-import { projectField } from "../expressions/places.js";
+import { projectField } from "../expressions/projection.js";
 import {
     type ExpressionId,
     invoke,

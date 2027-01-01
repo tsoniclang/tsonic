@@ -40,10 +40,10 @@ import {
     deliveredRead,
     borrowedValue,
     readInput,
-    projectField,
     backingOwner,
     readCarrier,
 } from "./places.js";
+import { projectField } from "./projection.js";
 import { selects } from "./use.js";
 import { eventAt } from "../frame/events.js";
 import { invoke, reference, shown, truth, typeValue } from "../frame/expression.js";

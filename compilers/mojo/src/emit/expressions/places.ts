@@ -1,3 +1,4 @@
+import { projectField } from "./projection.js";
 import { Owners } from "./origins.js";
 import type { Id } from "@base/identity/id";
 import type { Type } from "../../tree/type.js";
@@ -49,9 +50,7 @@ import { keptType } from "../frame/bindings.js";
 import {
     temporaryName,
     binary,
-    integer,
     load,
-    member,
     method0,
     method1,
     typeValue,
@@ -69,7 +68,7 @@ import { followed, movedOut, onward, still } from "../slots/moved.js";
 import { copyLoan, copyValue, readLoan } from "../values/arm.js";
 import { constantOperand, declaredPlace } from "../values/constant.js";
 import { relation } from "../values/number.js";
-import { PackedValue, insideArray, insideField, storedField, packedLoan } from "../values/packed.js";
+import { insideArray, packedLoan } from "../values/packed.js";
 import { typedInput } from "../values/union.js";
 import { UnionBase, sharedPlace, armPlace } from "../values/unions.js";
 import { fieldAt } from "../../layout/class.js";
@@ -585,29 +584,6 @@ export function location(reading: Reading, frame: mut<Frame>, place: Location): 
     }
     const value = declaredPlace(frame, root, true);
     return selectPlace(reading, frame, place, value);
-}
-
-export function projectField(frame: mut<Frame>, type: TypeId, position: uint32, value: ExpressionId): ExpressionId {
-    const kind = frame.link.program.types.kind(type);
-    const path = frame.packed(value);
-    if (kind.same(kindArray) || kind.same(kindList)) {
-        const index = integer(frame.link.tree, position);
-        if (path !== null) {
-            const element = frame.link.program.types.argument(type, 0);
-            const next = insideArray(frame.link, path, index, element);
-            return frame.packedValue(next);
-        }
-        return frame.link.tree.addExpression(new Subscript(value, index));
-    }
-    const field = fieldAt(frame.link.program, type, position);
-    if (path !== null) {
-        const next = insideField(frame.link, type, path, position, field.type);
-        return frame.packedValue(next);
-    }
-    const name = frame.link.names.structs.field(type, field.name);
-    const part = member(frame.link.tree, value, name);
-    const stored = storedField(frame.link, type, position, part, field.type);
-    return is<PackedValue>(stored) ? frame.packedValue(stored) : stored;
 }
 
 export function borrowedUnionCall(reading: Reading, use: Use): boolean {

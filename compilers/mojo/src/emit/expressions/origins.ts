@@ -1,6 +1,6 @@
 import { Declare } from "@core/bodies/statements";
 import { CapturedOrigins } from "../types/receiver.js";
-import { projectField } from "./places.js";
+import { projectField } from "./projection.js";
 import { IdList } from "@base/identity/list";
 import { Uint32Vector } from "@base/identity/uint32-vector";
 import { Id } from "@base/identity/id";

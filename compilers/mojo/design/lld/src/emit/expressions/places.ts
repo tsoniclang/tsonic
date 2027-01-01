@@ -96,11 +96,6 @@ export function location(reading: Reading, frame: mut<Frame>, place: Location): 
     design();
 }
 
-/** [lld] Use native field selection or indexed storage according to representation. Use storedField at a physical storage boundary. Continue a selected packed path with insideField or insideArray without loading intermediate aggregates. */
-export function projectField(frame: mut<Frame>, type: TypeId, position: uint32, value: ExpressionId): ExpressionId {
-    design();
-}
-
 /** [lld] Native representation before observing a use. Bindings, fields and call results follow their declared content. Casts and joins follow the selected input mode. Reading an owned place does not change its representation. */
 /** [lld] Recognize direct union read results independently of whether their representation is a pointer or a view. */
 export function borrowedUnionCall(reading: Reading, use: Use): boolean {

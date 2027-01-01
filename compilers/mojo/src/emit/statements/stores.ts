@@ -1,3 +1,4 @@
+import { projectField } from "../expressions/projection.js";
 import { fieldOrigins } from "../frame/origins.js";
 import { declaredAt } from "../expressions/declared.js";
 import { IdList } from "@base/identity/list";
@@ -22,7 +23,7 @@ import { viewed } from "../adapters/view.js";
 import { entryBlock, complete, assignPlace, immediateInstall } from "../cleanup/entries.js";
 import { inGroup, Installation } from "../cleanup/route.js";
 import { required } from "../expressions/expression.js";
-import { readInput, deliveredType, projectField, settle } from "../expressions/places.js";
+import { readInput, deliveredType, settle } from "../expressions/places.js";
 import { eventAt, outcomesAt } from "../frame/events.js";
 import { binary, integer, invoke1, named as namedInput, list, method0, method1 } from "../frame/expression.js";
 import type { ExpressionId } from "../frame/expression.js";
