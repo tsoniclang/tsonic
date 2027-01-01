@@ -769,3 +769,43 @@ export function run(): uint32 {
         runClient(project, "fn main() { assert_eq!(library::run(), 3); }");
     });
 }
+
+for (const movedFirst of [true, false]) {
+    test(`a refilled field selects one consuming hook for the generic owner, moved first = ${movedFirst}`, () => {
+        const whole = "let whole = new Cell<int32[]>([1], 1);";
+        const split = "let split = new Cell<uint32[]>([2], 2);";
+        const code = `import {drop} from "lang:classes";
+import {print} from "./console.js";
+class Cell<T> {
+    data: T;
+    id: int32;
+    constructor(value: owned<T>, id: int32) { this.data = move(value); this.id = id; }
+    @drop close(this: mut<this>): void { print(\`\${this.id}\`); }
+}
+function consume(value: owned<uint32[]>): void {}
+function check(fail: boolean): void { if (fail) throw new Error("stop"); }
+function work(fail: boolean): void {
+    ${movedFirst ? split : whole}
+    ${movedFirst ? whole : split}
+    consume(move(split.data));
+    split.data = [3];
+    check(fail);
+}
+export function main(): void {
+    work(false);
+    try { work(true); } catch (e) { print("caught"); }
+}`;
+        const { project, diagnostic } = emit(
+            code.replace('import {print} from "./console.js";', "function print(text:string):void {}"),
+        );
+        assert.equal(diagnostic, null, JSON.stringify(diagnostic));
+        const body = project.files.find(file => file.path === "app/main.rs").text;
+        assert.equal(body.match(/\bstruct Cell\w*\b/g)?.length, 1, body);
+        assert.match(body, /impl<T> Release for Cell<T>/, body);
+        assert.doesNotMatch(body, /Drop for Cell/);
+        assert.equal(body.match(/\bfn close\w*\(/g)?.length, 1, body);
+        const sources = { "main.ts": code, "console.ts": "export declare function print(text:string):void;" };
+        const order = movedFirst ? "1\n2\n" : "2\n1\n";
+        assert.deepEqual(runProgram(sources, []), { code: 0, output: order + order + "caught\n", errors: "" });
+    });
+}

@@ -51,7 +51,7 @@ export function fieldStorage(tree: mut<Tree>, forms: Forms, owner: TypeId, index
 export function routineStorage(tree: mut<Tree>, page: Source, open: TypeId | null, id: TypeId, storage: Type): Type {
     design();
 }
-/** [lld] Ask for a bound at an actual copy, before the Rust function is sealed. */
+/** [lld] Ask for a bound at an actual copy, including a lent projection delivered as a scalar value. A whole loan delivered by address needs none. */
 export function requireCopy(requirements: mut<PairIndex>, page: Source, use: Use): void {
     design();
 }

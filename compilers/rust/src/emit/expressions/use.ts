@@ -331,12 +331,19 @@ function lendAtActivation(frame: mut<Frame>, page: Source, use: Use, place: Expr
     if (!is<Immediate>(use.activation)) {
         return selectedPlace;
     }
+    const scalar =
+        use.mode.read() && !page.layout.pointer(expression.type, use.mode) && page.layout.bitwise(expression.type);
+    // A lent field or element may be delivered by value, for example as
+    // Some(row.key). A whole generic read returns its address instead.
+    if (
+        scalar &&
+        is<Projection<Use>>(expression.kind) &&
+        frame.wholeInputs.lookup(use.expression.position, 0) === null
+    ) {
+        requireCopy(frame.requirements, page, use);
+    }
     if (readAddress(frame, page, use, selectedPlace)) {
-        if (
-            use.mode.read() &&
-            !page.layout.pointer(expression.type, use.mode) &&
-            page.layout.bitwise(expression.type)
-        ) {
+        if (scalar) {
             // A loan of a scalar is the value itself.
             return frame.tree.dereference(selectedPlace);
         }
