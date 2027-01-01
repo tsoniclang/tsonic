@@ -116,6 +116,16 @@ class Alternatives {
     }
 }
 
+// A definition with formals is written with them, also for a single application.
+function formals(program: Program, position: uint32): boolean {
+    const row = program.instance(new Id<InstanceKey>(position));
+    const owner = row.application.owner;
+    return (
+        row.code.body.rows.template !== null &&
+        (row.application.actuals.count !== 0 || (owner !== null && program.types.argumentCount(owner) !== 0))
+    );
+}
+
 export class Written {
     private readonly positions: PairIndex;
     private readonly rows: List<SelectedBody>;
@@ -134,8 +144,10 @@ export class Written {
             }
             const count = counts.at(group);
             counts.replace(group, count + 1);
-            if (count === 1) {
-                shared.append(group);
+        }
+        for (let i: uint32 = 0; i < groups.count(); i += 1) {
+            if (counts.at(i) > 1 || (i === groups.at(i) && selected.facts.index.body(i) && formals(program, i))) {
+                shared.append(i);
             }
         }
         let positions = new PairIndex();
