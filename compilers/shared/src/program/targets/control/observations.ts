@@ -56,7 +56,7 @@ import { InputSlot, isTemporary, Slot, type SlotId, SlotUse, constantSlot } from
 import { type borrow, Error, is, move, type mut, type origins, type uint32 } from "../../../platform/core.js";
 import { appendRow, createList, type List, rowAt, rowCount } from "../../../platform/list.js";
 import { DeclarationSite, Homes } from "./homes.js";
-import { readPassing } from "../../../types/rows/type-rows.js";
+import { type PassingMode, readPassing } from "../../../types/rows/type-rows.js";
 import { type Program, siteOf } from "../../rows/program.js";
 import type { Facts } from "../selection/facts.js";
 import type { KernelLinks } from "../selection/kernel-links.js";
@@ -845,19 +845,20 @@ export class Observations {
     }
 
     use(child: Child): ChildUse {
-        return this.operand(child, null, false);
+        return this.operand(child, null, false, null);
     }
 
-    ordered(child: Child, savedLater: boolean): ChildUse | null {
+    // The called function says how it takes the value. That also holds for a constant, which no verified use describes.
+    ordered(child: Child, savedLater: boolean, formal: PassingMode | null): ChildUse | null {
         const ref = child.expression;
         if (
             !savedLater ||
             !is<CopyValue | MoveValue>(rowAt(this.modes, ref.position)) ||
             !observationEffect(this.code, this.points, ref)
         ) {
-            return this.operand(child, null, savedLater);
+            return this.operand(child, null, savedLater, formal);
         }
-        const operand = this.operand(child, beforeSavedOperand(this.code, this.points, ref), true);
+        const operand = this.operand(child, beforeSavedOperand(this.code, this.points, ref), true, formal);
         if (operand.save === null) {
             return null;
         }
@@ -885,7 +886,7 @@ export class Observations {
         return this.producedHome(child.expression, slot);
     }
 
-    private operand(child: Child, earlier: SlotId | null, savedLater: boolean): ChildUse {
+    private operand(child: Child, earlier: SlotId | null, savedLater: boolean, formal: PassingMode | null): ChildUse {
         const ref = child.expression;
         const cut = separated(this.code, this.points, ref);
         const keys = this.points.takes(ref);
@@ -989,11 +990,11 @@ export class Observations {
         if (is<Lend>(action) && mode.owned()) {
             mode = readPassing;
         }
+        mode = formal ?? mode;
         if (is<MoveValue>(action) && place !== null && mode.owned() && rowCount(support) === 0) {
             last = true;
         }
         const locations = new Backing(
-            this.place(ref),
             this.selectors(place),
             move(support),
             cut === null ? null : new Separation(this.point(cut.point), cut.index),

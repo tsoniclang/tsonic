@@ -144,7 +144,7 @@ import { Departures } from "./departures.js";
 import type { ItemDelivery, Suspension, Use } from "./events.js";
 import { Counting, type CountedLoop } from "../selection/counting.js";
 import type { Observations } from "./observations.js";
-import { deviceText, invocation, savesWithin, strictOperands } from "./invocations.js";
+import { deviceText, formalMode, invocation, savesWithin, strictOperands } from "./invocations.js";
 
 type SourceExpression = ExpressionKind<Child, ProofTarget, Pause> | OpenScalar | OpenQuotation;
 type ClosedExpression = ExpressionKind<Use, Invocation, Suspension>;
@@ -503,7 +503,7 @@ function construct(
         const item = rowAt(value.parts, i - 1);
         if (is<Initializer<Child>>(item)) {
             const later = saved !== null && samePoint(saved, item.install);
-            const input = view.ordered(item.value, later);
+            const input = view.ordered(item.value, later, null);
             if (input === null) {
                 return missingObservation(view, id);
             }
@@ -612,7 +612,7 @@ function callExpression(
     op: InvocationNode<Child, ProofTarget>,
     call: owned<Invocation>,
 ): ClosedExpression | SelectionIssue {
-    const inputs = strictOperands(view, known, op.inputs);
+    const inputs = strictOperands(view, known, op.inputs, call, op.receiver === null ? 0 : 1);
     if (inputs === null) {
         return missingObservation(view, id);
     }
@@ -620,12 +620,12 @@ function callExpression(
     for (let i: uint32 = 0; (op.receiver !== null || op.callee !== null) && !saved && i < rowCount(inputs); i += 1) {
         saved = savesWithin(view, known, rowAt(inputs, i));
     }
-    const receiver = op.receiver === null ? null : view.ordered(op.receiver, saved);
+    const receiver = op.receiver === null ? null : view.ordered(op.receiver, saved, formalMode(view.program, call, 0));
     if (op.receiver !== null && receiver === null) {
         return missingObservation(view, id);
     }
     saved = saved || (op.callee !== null && receiver !== null && savesWithin(view, known, receiver));
-    const callee = op.callee === null ? null : view.ordered(op.callee, saved);
+    const callee = op.callee === null ? null : view.ordered(op.callee, saved, null);
     if (op.callee !== null && callee === null) {
         return missingObservation(view, id);
     }
@@ -683,7 +683,7 @@ function expression(
     }
     if (is<Scalar<Child>>(op)) {
         const right = optional(view, op.right);
-        const left = view.ordered(op.left, right !== null && savesWithin(view, known, right));
+        const left = view.ordered(op.left, right !== null && savesWithin(view, known, right), null);
         if (left === null) {
             return missingObservation(view, id);
         }
@@ -694,7 +694,7 @@ function expression(
     }
     if (is<Compare<Child>>(op)) {
         const right = view.use(op.right);
-        const left = view.ordered(op.left, savesWithin(view, known, right));
+        const left = view.ordered(op.left, savesWithin(view, known, right), null);
         if (left === null) {
             return missingObservation(view, id);
         }
@@ -734,7 +734,7 @@ function expression(
         return new Fill();
     }
     if (is<Interpolate<Child>>(op)) {
-        const parts = strictOperands(view, known, op.parts);
+        const parts = strictOperands(view, known, op.parts, null, 0);
         return parts === null ? missingObservation(view, id) : new Interpolate<Use>(move(parts));
     }
     if (is<FunctionValue<Child>>(op)) {
@@ -906,10 +906,13 @@ function publishStatements(exits: Departures, locals: List<Binding>): List<State
         const row = rowAt(tree.statements, i);
         const site = siteOf(view.program, row.site.origin);
         const kind = statement(exits, row.kind);
-        if (
-            (is<Store<Use>>(kind) && kind.place.place === null) ||
-            (is<Update<Use>>(kind) && kind.place.place === null)
-        ) {
+        const written: borrow<SourceStatement> = row.kind;
+        const destination = is<Store<Child>>(written)
+            ? written.place.expression
+            : is<Update<Child>>(written)
+              ? written.place.expression
+              : null;
+        if (destination !== null && view.place(destination) === null) {
             return new SelectionIssue(null, "Missing selected destination", site, null);
         }
         if (

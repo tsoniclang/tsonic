@@ -98,7 +98,7 @@ function ownerEnds(page: Source, place: Location): boolean {
 // A moved arm leaves its owner. An owner with an end of its own stays usable for that end,
 // so an optional place gives up its contents and an occupied home gives up itself.
 function takeArm(frame: mut<Frame>, page: Source, use: Use, value: ExpressionId): ExpressionId {
-    const place: borrow<Location | null> = use.place;
+    const place: borrow<Location | null> = page.body.place(use);
     let owner = value;
     let takes = false;
     if (place !== null && is<BindingRef>(place.root) && page.body.binding(place.root).mode.owned()) {
@@ -205,7 +205,7 @@ function readMessage(frame: mut<Frame>, use: Use, value: ExpressionId): Expressi
 export function observe(frame: mut<Frame>, page: Source, use: Use, value: ExpressionId): ExpressionId {
     const observation = eventAt(page.body, use.observe);
     proceed(frame, page, observation.point);
-    const used: borrow<Location | null> = use.place;
+    const used: borrow<Location | null> = page.body.place(use);
     const part = frame.tree.expressionAt(value);
     if (is<Instruction>(part) && messageRead(part)) {
         return readMessage(frame, use, value);
@@ -314,7 +314,7 @@ export function observe(frame: mut<Frame>, page: Source, use: Use, value: Expres
         is<CopyValue>(use.access) &&
         (borrowed || !use.last || is<Global>(frame.tree.expressionAt(observed))) &&
         !page.layout.bitwise(expression.type) &&
-        (use.place !== null || borrowed)
+        (page.body.place(use) !== null || borrowed)
     ) {
         return frame.expression(cloneValue(page, expression.type, observed));
     }

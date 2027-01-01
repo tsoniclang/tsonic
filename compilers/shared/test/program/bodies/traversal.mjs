@@ -296,7 +296,7 @@ export function cursorDecisions(api) {
     for (const { kind } of producers) {
         const loop = kind.value;
         assert.equal(api.variantProtocol(loop.protocol), "Producer");
-        assert.equal(api.textBinding(body, loop.source.save.position).suggestion, "sequence");
+        assert.equal(api.textBinding(body, loop.source.save.position).names.stem, "sequence");
     }
     const row = producers.find(row => row.kind.value.waiting !== null);
     const loop = row.kind.value;

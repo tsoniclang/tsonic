@@ -290,6 +290,7 @@ The [file disposition](writer.md#file-disposition) lists the transitions. This i
         names.test.mjs        grouped imports, authored aliases and native clients in both naming modes
         origins.test.mjs      the origins of results, locals and inputs
         positions.test.mjs    positions across calls, suspension and restoration
+        counted.test.mjs      counted loops as ranges for every integer type
         loans.test.mjs        each program in loans/ is emitted, compiled by Mojo and run
         loans/
           moves/              one program for each form of an owner that moves after a loan

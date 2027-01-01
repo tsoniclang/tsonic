@@ -345,7 +345,9 @@ export function callResult(
     // A device operation is no function of the links, and it raises nothing on the host.
     const device = is<Device>(call.target.domain);
     const native =
-        failure !== null && !device && raisesNative(frame.link, target) ? frame.link.place(event.site) : null;
+        failure !== null && !device && raisesNative(frame.link, target)
+            ? frame.link.place(reading.body.site(event.point))
+            : null;
     const block = is<Block>(operation) ? operation : null;
     const value = is<Block>(operation) ? null : operation;
     let result = value;
@@ -447,7 +449,7 @@ export function checkAt(reading: Reading, frame: mut<Frame>, point: Point, base:
             length = checkedValue(reading, frame, check.length);
         }
         if (frame.link.inDevice()) {
-            const test = deviceBound(reading, frame, check, event.site, length);
+            const test = deviceBound(reading, frame, check, reading.body.site(event.point), length);
             if (failed !== null) {
                 failing(reading, frame, event, disposition(failed));
             }
@@ -455,7 +457,7 @@ export function checkAt(reading: Reading, frame: mut<Frame>, point: Point, base:
             return test;
         }
         const index = checkedValue(reading, frame, check.index);
-        const place = frame.link.place(event.site);
+        const place = frame.link.place(reading.body.site(event.point));
         const checkValue = runtimeCall3(
             frame.link,
             check.inclusive ? runtimeSplitcheck : runtimeCheckindex,
@@ -581,7 +583,7 @@ export function checkSplit(
             failing(reading, frame, event, impossibleSignal);
         } else {
             const size = counted(frame.link, base);
-            const site = frame.link.place(event.site);
+            const site = frame.link.place(reading.body.site(event.point));
             const check = runtimeCall3(frame.link, runtimeSplitcheck, at, size, site);
             checkedOperation(reading, frame, event, check, null);
         }

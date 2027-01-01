@@ -354,7 +354,7 @@ export function inputPlace(frame: mut<Frame>, source: Source, use: Use, type: Ty
         !use.sourceUnchanged &&
         use.mode.read() &&
         is<CopyValue>(use.access) &&
-        use.place !== null &&
+        source.body.place(use) !== null &&
         !native.scalar &&
         !native.view &&
         !native.borrowed &&
@@ -386,7 +386,7 @@ export function observe(frame: mut<Frame>, source: Source, use: Use, value: uint
     if (type.storage() && is<CopyValue>(use.access) && type.copyMethod()) {
         return frame.add(new Syntax(["", type.operation("Copy")], [item]));
     }
-    if (type.storage() && is<MoveValue>(use.access) && use.place !== null) {
+    if (type.storage() && is<MoveValue>(use.access) && source.body.place(use) !== null) {
         let transfer = new Syntax(["", type.operation("Take")], [item]);
         transfer.transfer = true;
         return frame.add(move(transfer));
@@ -397,7 +397,7 @@ export function observe(frame: mut<Frame>, source: Source, use: Use, value: uint
 function selectedSave(source: Source, frame: Frame, use: Use, value: uint32): BindingRef | null {
     let saved = use.save;
     if (saved === null && is<Lend>(use.access)) {
-        const place: borrow<Location | null> = use.place;
+        const place: borrow<Location | null> = source.body.place(use);
         const expression = source.body.expression(use.expression);
         const node: borrow<ExpressionKind<Use, Invocation, Suspension>> = expression.kind;
         if (
@@ -535,7 +535,7 @@ export function save(frame: mut<Frame>, source: Source, use: Use, value: uint32)
         frame.type.address = true;
         let home = "";
         const whole: borrow<Location | null> = use.wholeBacking;
-        const place: borrow<Location | null> = whole !== null ? whole : use.place;
+        const place: borrow<Location | null> = whole !== null ? whole : source.body.place(use);
         if (
             whole !== null &&
             is<Call<Use, Invocation>>(source.body.expression(use.expression).kind) &&
@@ -671,7 +671,7 @@ export function convertedPlace(source: Source, use: Use): boolean {
             return true;
         }
     }
-    const place: borrow<Location | null> = use.place;
+    const place: borrow<Location | null> = source.body.place(use);
     if (place === null || rowCount(place.path) === 0) {
         return false;
     }
@@ -723,13 +723,14 @@ function snapshotChoice(
         (!(is<NativeConditional>(row) && row.byRef) ||
             (use.mode.read() &&
                 kind.left.wholeBacking === null &&
-                (kind.left.place === null || is<Conditional<Use>>(source.body.expression(kind.left.expression).kind))))
+                (source.body.place(kind.left) === null ||
+                    is<Conditional<Use>>(source.body.expression(kind.left.expression).kind))))
     );
 }
 
-function stabilizeRoot(frame: mut<Frame>, use: Use): void {
+function stabilizeRoot(frame: mut<Frame>, source: Source, use: Use): void {
     const whole: borrow<Location | null> = use.wholeBacking;
-    const place: borrow<Location | null> = use.place;
+    const place: borrow<Location | null> = source.body.place(use);
     if (whole !== null && is<BindingRef>(whole.root)) {
         const home = frame.homes.local(whole.root);
         stableHome(frame, home);
@@ -785,7 +786,7 @@ export function storedLocation(frame: mut<Frame>, source: Source, use: Use, valu
         const target: borrow<Target> = kind.target.target;
         referred = is<MachineTarget>(target) && lentPart(target) !== null;
         const signature = kind.target.signature;
-        temporary = use.place === null && is<CallSignature>(signature) && signature.content.owned();
+        temporary = source.body.place(use) === null && is<CallSignature>(signature) && signature.content.owned();
     }
     // A local that holds its value through a location already has the answer.
     const saved = use.save;
@@ -829,12 +830,12 @@ export function storedLocation(frame: mut<Frame>, source: Source, use: Use, valu
         selected = location(frame, source, whole);
     } else if (rowCount(use.support) === 1 && rowAt(use.support, 0).reborrow) {
         selected = location(frame, source, rowAt(use.support, 0).backing);
-    } else if (use.place === null && !named && !referred) {
+    } else if (source.body.place(use) === null && !named && !referred) {
         frame.type = native;
         selected = frame.hold(value, "", source.body.expression(use.expression).names);
     }
-    const place: borrow<Location | null> = use.place;
-    stabilizeRoot(frame, use);
+    const place: borrow<Location | null> = source.body.place(use);
+    stabilizeRoot(frame, source, use);
     frame.type = native;
     frame.type.address = true;
     if (frame.routine.expressionTypes[selected].address) {

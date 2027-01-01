@@ -457,11 +457,7 @@ export class Expression {
     readonly narrowing: Narrowing | null;
     /** [lld] Whether the selected access copies this result. */
     readonly copied: boolean;
-    /** [lld] A native writer can retain this value under this preferred name if it needs storage. */
-    readonly suggestion: string;
-    /** [lld] Start numbering only when names actually conflict. */
-    readonly firstSuffix: uint32;
-    /** [lld] Authored spellings and generated words in preference order. */
+    /** [lld] Authored spellings and generated words in preference order, for a value that needs storage. */
     readonly names: Suggestion;
     /** [lld] Original location even after substitution. */
     readonly site: SourceSite;
@@ -501,14 +497,12 @@ export class Expression {
 export class Sharing implements ImplicitlyCopyable {
     /** [lld] Supply `Storage.addressRequired` at construction. */
     readonly addressRequired: boolean;
-    /** [lld] Derive sharedCell once from captured && changedAfterCapture.
+    /** [lld] Aliases must observe the same cell: a closure holds a loan of this binding and a write can follow.
      * Address requirements, input replacement and stored loans are independent.
      */
     readonly sharedCell: boolean;
     /** [lld] Supply `Storage.captured` at construction. */
     readonly captured: boolean;
-    /** [lld] Supply `Storage.changedAfterCapture` at construction. */
-    readonly changedAfterCapture: boolean;
     /** [lld] Supply the selected mutable input's Storage.replacesInput. */
     readonly replacesInput: boolean;
     /** [lld] Supply the selected binding's Storage.storedLoan. */
@@ -631,8 +625,6 @@ export class Storage {
     readonly sharedCell: boolean;
     /** [lld] A selected closure holds a loan of this binding. Taking an owned value into a capture gives it independent storage. */
     readonly captured: boolean;
-    /** [lld] A write to the same occupant can follow capture, including on another loop visit. */
-    readonly changedAfterCapture: boolean;
     /** [lld]
      * Occupancy differs between incoming paths and cannot be assumed unconditional.
      * This includes different whole-owner presence across contexts entering one written finalizer.
@@ -712,11 +704,7 @@ export class Binding {
     /** [lld] Permit a read loan at this declaration in place of the implicit initializer copy. */
     readonly declared: TypeId | null;
     readonly lendInitial: boolean;
-    /** [lld] A native writer can retain this value under this preferred name if it needs storage. */
-    readonly suggestion: string;
-    /** [lld] Start numbering only when names actually conflict. */
-    readonly firstSuffix: uint32;
-    /** [lld] Authored spellings and generated words in preference order. */
+    /** [lld] Authored spellings and generated words in preference order, for a value that needs storage. */
     readonly names: Suggestion;
     /** [lld] Declaration or requesting site. */
     readonly site: SourceSite;
@@ -884,6 +872,16 @@ export class SelectedBody {
 
     /** [lld] Read a single expression occurrence with its operand uses. */
     expression(id: ExpressionRef): borrow<Expression, this> {
+        design();
+    }
+
+    /** [lld] Where an event happens in the source. It is the site of the statement or expression that owns it. */
+    site(point: Point): SourceSite {
+        design();
+    }
+
+    /** [lld] Where the value of a use lies, if it lies anywhere. It is the place of its expression. */
+    place(use: Use): borrow<Location | null, this> {
         design();
     }
 

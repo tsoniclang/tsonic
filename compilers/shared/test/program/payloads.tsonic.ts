@@ -613,7 +613,7 @@ export function cursorStorage(program: Program, owner: BodyStamp): boolean {
             return false;
         }
         const request = view.use(receiver);
-        const place: borrow<Location | null> = request.place;
+        const place: borrow<Location | null> = view.place(receiver.expression);
         if (!request.mode.mutable() || place === null || !is<BindingRef>(place.root) || rowCount(place.path) !== 0) {
             return false;
         }

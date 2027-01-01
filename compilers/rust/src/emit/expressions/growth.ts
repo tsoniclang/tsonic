@@ -72,7 +72,7 @@ function formOf(frame: Frame, page: Source, store: StatementRef | null, id: Expr
         throw new Error("The grown place needs its store");
     }
     const target: borrow<Use> = row.kind.place;
-    const place: borrow<Location | null> = target.place;
+    const place: borrow<Location | null> = page.body.place(target);
     const root = place === null ? null : place.root;
     if (is<BindingRef>(root) && frame.tree.bindings.at(frame.name(root)).manual) {
         return growsNot;

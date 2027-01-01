@@ -250,7 +250,7 @@ function declaredLater(frame: Frame, source: Source, id: StatementRef, next: Sta
         if (!is<Store<Use>>(kind) || kind.condition !== null || kind.previous !== null) {
             return null;
         }
-        const place: borrow<Location | null> = kind.place.place;
+        const place: borrow<Location | null> = source.body.place(kind.place);
         if (place === null || rowCount(place.path) !== 0) {
             return null;
         }
@@ -473,7 +473,8 @@ export function writeUpdate(frame: mut<Frame>, source: Source, id: StatementRef,
         frame.include(right.at(i));
     }
     const operand = protects ? frame.keep(input.value, "right") : input.value;
-    const site = point.check === null ? null : new FaultSite(node.operation.operator.label, point.site);
+    const site =
+        point.check === null ? null : new FaultSite(node.operation.operator.label, source.body.site(point.point));
     frame.enter();
     const operation = arithmetic(frame, node.operation, old, operand, site);
     const value = protectedOperation(frame, source, point, new Stored(operation, null), false).value;
@@ -493,7 +494,7 @@ export function writeSplit(frame: mut<Frame>, source: Source, id: StatementRef, 
     if (begin.reachable && canFail(begin)) {
         frame.enter();
         const zero = integer(frame.link.tree, 0);
-        whole.check(frame, zero, at, new FaultSite("Split", begin.site));
+        whole.check(frame, zero, at, new FaultSite("Split", source.body.site(node.begin)));
         const check = frame.leave();
         const body = frame.link.tree.block(check);
         protectedWork(frame, source, body, begin, null);

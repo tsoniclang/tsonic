@@ -147,7 +147,7 @@ export async function compareWaitingReturns(api) {
         assert.deepEqual(answer.yes.value.transfer.arrival.value, statement(branch.yes).events[0].point);
         assert.deepEqual(answer.no.value.transfer.arrival.value, statement(branch.no).events[0].point);
         const completed = api.eventAt(finish, api.eventIndex(finish, active)).completed;
-        const trace = [name(source.place.root.value)];
+        const trace = [name(api.textExpression(body, source.expression).place.root.value)];
         const end = work => {
             trace.push(name(work.value.root.value));
             return null;

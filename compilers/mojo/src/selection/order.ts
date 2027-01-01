@@ -435,7 +435,7 @@ function visitChildren(body: SelectedBody, walk: mut<Order>, node: StatementKind
 }
 
 function written(body: SelectedBody, walk: mut<Order>, target: Use): void {
-    const place: borrow<Location | null> = target.place;
+    const place: borrow<Location | null> = body.place(target);
     if (place !== null && is<BindingRef>(place.root)) {
         walk.change(place.root);
         walk.refilled.replace(place.root.position, walk.order);

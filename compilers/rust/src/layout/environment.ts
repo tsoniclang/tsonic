@@ -160,7 +160,7 @@ export class Environments {
                     this.demanding.replace(number, 1);
                 }
                 const binding = body.binding(rowAt(body.signature.captures, j));
-                if (binding.mutable || capture.content.mutable() || binding.storage.changedAfterCapture) {
+                if (binding.mutable || capture.content.mutable() || binding.storage.sharedCell) {
                     this.changers.insert(key.position, 0, 1);
                     if (stored) {
                         this.mutable.replace(type.position, 1);

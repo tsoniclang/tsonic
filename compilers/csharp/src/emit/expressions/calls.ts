@@ -219,7 +219,7 @@ function writeInvocation(
         const value = values[first];
         const type = frame.routine.expressionTypes[value];
         code.arguments.push(new Child(value));
-        code.modes.push(receiverMode(receiver, type, is<DispatchSlot>(target)));
+        code.modes.push(receiverMode(source, receiver, type, is<DispatchSlot>(target)));
         first += 1;
     }
     for (let i: uint32 = 0; i < rowCount(call.inputs); i += 1) {
@@ -508,7 +508,7 @@ export function finishObservation(frame: mut<Frame>, source: Source, use: Use, v
     }
     const outer = frame.type;
     frame.type = frame.routine.expressionTypes[value];
-    const place: borrow<Location | null> = use.place;
+    const place: borrow<Location | null> = source.body.place(use);
     const through =
         place !== null && rowCount(place.path) !== 0 && is<Deref>(rowAt(place.path, rowCount(place.path) - 1));
     const held =
@@ -679,7 +679,7 @@ export function checkedElement(
         guardBound(frame, index, length, false, fault);
         return null;
     }
-    return frame.value(new CheckedElement(receiver, index), mark(source, event.site));
+    return frame.value(new CheckedElement(receiver, index), mark(source, source.body.site(event.point)));
 }
 
 export function checkBound(frame: mut<Frame>, source: Source, event: Event, index: uint32, length: uint32): void {
@@ -719,7 +719,7 @@ function boundFailure(frame: mut<Frame>, source: Source, event: Event, element: 
         frame.routine.leave();
         return null;
     }
-    const error = frame.value(new BoundFailure(), mark(source, event.site));
+    const error = frame.value(new BoundFailure(), mark(source, source.body.site(event.point)));
     frame.emit(new Raise(error));
     frame.routine.leave();
     return fault;
@@ -782,14 +782,14 @@ export function finishValue(
     return held;
 }
 
-function receiverMode(receiver: Use, type: Type, dispatch: boolean): string {
+function receiverMode(source: Source, receiver: Use, type: Type, dispatch: boolean): string {
     if (type.address || type.view || dispatch) {
         return "";
     }
     if (
         receiver.mode.read() &&
         !type.interior &&
-        (receiver.place === null ||
+        (source.body.place(receiver) === null ||
             type.scalar ||
             type.borrowed ||
             type.union ||

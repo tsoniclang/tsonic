@@ -74,7 +74,7 @@ export function writePatternCheck(
     if (failed !== null && is<Impossible>(failed)) {
         failing(reading, frame, event, impossibleSignal);
     } else if (failed !== null) {
-        const site = frame.link.place(event.site);
+        const site = frame.link.place(reading.body.site(event.point));
         const check = runtimeCall3(frame.link, runtimeCheckindex, index, count, site);
         checkedOperation(reading, frame, event, check, null);
     }
@@ -112,7 +112,7 @@ function storeValue(
     if (!replace(reading, frame, node, place, value)) {
         complete(reading, frame, node.install);
     }
-    refreshParts(reading, frame, node.place.place);
+    refreshParts(reading, frame, reading.body.place(node.place));
 }
 
 export function writeStore(reading: Reading, frame: mut<Frame>, id: StatementRef, node: Store<Use>): void {
@@ -249,7 +249,7 @@ export function writeUpdate(reading: Reading, frame: mut<Frame>, id: StatementRe
     complete(reading, frame, node.old);
     const right = required(reading, frame, node.right);
     const event = eventAt(reading.body, node.compute);
-    const site = event.check === null ? null : frame.link.place(event.site);
+    const site = event.check === null ? null : frame.link.place(reading.body.site(event.point));
     const computed = arithmetic(frame.link, node.operation, left, right, site);
     const type = reading.body.expression(node.place.expression).type;
     const value = checkedOperation(reading, frame, event, computed, type);

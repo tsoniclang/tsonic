@@ -192,11 +192,11 @@ function sameStorage(target: Location | null, source: Location | null): boolean 
     return true;
 }
 
-function overlapping(target: Use, source: Use): boolean {
+function overlapping(reading: Reading, target: Use, source: Use): boolean {
     return (
-        sameStorage(target.place, source.place) ||
-        sameStorage(target.wholeBacking, source.place) ||
-        sameStorage(target.place, source.wholeBacking) ||
+        sameStorage(reading.body.place(target), reading.body.place(source)) ||
+        sameStorage(target.wholeBacking, reading.body.place(source)) ||
+        sameStorage(reading.body.place(target), source.wholeBacking) ||
         sameStorage(target.wholeBacking, source.wholeBacking)
     );
 }
@@ -217,11 +217,11 @@ export function readsDestination(
         return false;
     }
     const target: borrow<Use> = row.place;
-    if (receiver !== null && overlapping(target, receiver)) {
+    if (receiver !== null && overlapping(reading, target, receiver)) {
         return true;
     }
     for (let i: uint32 = 0; i < rowCount(parts); i += 1) {
-        if (overlapping(target, rowAt(parts, i))) {
+        if (overlapping(reading, target, rowAt(parts, i))) {
             return true;
         }
     }

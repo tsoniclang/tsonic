@@ -350,7 +350,7 @@ export function request(frame: mut<Frame>, source: Source, loop: Walk, collectio
     const supply = foreign ? opened(frame, source, loop, collection.value) : collection.value;
     // A native loop reads its iterable once.
     const once = direct || is<Cursor<Use> | Scalars>(protocol) || (is<Producer>(protocol) && !controlled);
-    const root = wholeBinding(loop.source);
+    const root = wholeBinding(source, loop.source);
     const lent =
         is<Elements>(protocol) &&
         is<Lend>(loop.source.access) &&

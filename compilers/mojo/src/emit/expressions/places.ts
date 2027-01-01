@@ -249,7 +249,7 @@ export function earlier(
     if (
         frame.written() === start ||
         use.save !== null ||
-        (use.place !== null && !copied) ||
+        (reading.body.place(use) !== null && !copied) ||
         frame.link.tree.keptIn(value) !== null
     ) {
         return value;

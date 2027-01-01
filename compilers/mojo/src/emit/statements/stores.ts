@@ -129,7 +129,9 @@ function freshPlace(reading: Reading, place: Location | null, written: boolean):
 function unseenVacancy(reading: Reading, frame: Frame, node: Store<Use> | Update<Use>, place: ExpressionId): boolean {
     const written = is<Store<Use>>(node) ? node.place.expression : node.place.expression;
     const type = reading.body.expression(written).type;
-    const root: borrow<Location | null> = is<Store<Use>>(node) ? node.place.place : node.place.place;
+    const root: borrow<Location | null> = is<Store<Use>>(node)
+        ? reading.body.place(node.place)
+        : reading.body.place(node.place);
     const installed = eventAt(reading.body, is<Store<Use>>(node) ? node.install : node.install);
     return (
         !movable(frame.link.tree, place) &&
@@ -211,7 +213,7 @@ function replaceAt(
     }
     if (is<Store<Use>>(node) && node.previous === null && node.condition === null) {
         const target = reading.body.expression(node.place.expression);
-        const direct: borrow<Location | null> = node.place.place;
+        const direct: borrow<Location | null> = reading.body.place(node.place);
         if (is<Read>(target.kind) && (direct === null || rowCount(direct.path) === 0)) {
             const root = target.kind.root;
             if (is<BindingRef>(root) && frame.kept(root)) {
@@ -225,7 +227,10 @@ function replaceAt(
             }
         }
     }
-    const part = partHome(frame, is<Store<Use>>(node) ? node.place.place : node.place.place);
+    const part = partHome(
+        frame,
+        is<Store<Use>>(node) ? reading.body.place(node.place) : reading.body.place(node.place),
+    );
     if (part !== null) {
         const fill = method1(frame.link.tree, part, "fill", value);
         frame.statement(new Evaluate(fill, true));
@@ -307,7 +312,7 @@ export function storeInput(reading: Reading, frame: mut<Frame>, node: Store<Use>
     const loan = !node.value.mode.owned() && !node.value.mode.mutable();
     const operand = loan ? readInput(reading, frame, node.value, value) : value;
     const given = typedInput(frame, source, target, node.value.mode.owned(), operand);
-    const field = builtField(reading, node.place.place);
+    const field = builtField(reading, reading.body.place(node.place));
     if (field !== null) {
         return storedLoan(reading, frame, node.value, field, given);
     }

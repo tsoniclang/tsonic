@@ -208,7 +208,11 @@ export function optionalTransfers(api) {
             }
         }
         const arms = uses
-            .filter(use => use.place?.path.some(step => api.variantComponent(step) === "ArmPath"))
+            .filter(use =>
+                api
+                    .textExpression(body, use.expression)
+                    .place?.path.some(step => api.variantComponent(step) === "ArmPath"),
+            )
             .sort(
                 (a, b) =>
                     api.textExpression(body, a.expression).site.start -
@@ -222,7 +226,12 @@ export function optionalTransfers(api) {
         for (const use of arms) {
             if (api.variantAccess(use.access) === moved) {
                 assert.equal(use.last, true, name);
-                assert.equal(api.textBinding(body, use.place.root.value.position).storage.partial, true, name);
+                assert.equal(
+                    api.textBinding(body, api.textExpression(body, use.expression).place.root.value.position).storage
+                        .partial,
+                    true,
+                    name,
+                );
             }
         }
     }
@@ -325,7 +334,9 @@ export function choiceReads(api) {
     assert.equal(chosen(api, source, "mix").access[0], copy);
     const converted = chosen(api, source, "converted");
     const cast = converted.body.rows.expressions.find(
-        row => api.variantExpression(row.kind) === "Cast" && row.kind.value.value.place,
+        row =>
+            api.variantExpression(row.kind) === "Cast" &&
+            api.textExpression(converted.body, row.kind.value.value.expression).place,
     );
     assert.equal(api.variantAccess(cast.kind.value.value.access), copy);
 }

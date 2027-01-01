@@ -233,8 +233,6 @@ export class Separation implements ImplicitlyCopyable {
 /** [lld] Locations and evaluated selectors which must survive the use. */
 
 export class Backing {
-    /** [lld] Supply `Use.place` at construction. */
-    place: Location | null;
     /** [lld] Supply `Use.selectors` at construction. */
     selectors: List<BindingRef>;
     /** [lld] Supply `Use.support` at construction. */
@@ -244,7 +242,6 @@ export class Backing {
     /** [lld] Supply `Use.wholeBacking` at construction. */
     wholeBacking: Location | null;
     constructor(
-        place: owned<Location | null>,
         selectors: owned<List<BindingRef>>,
         support: owned<List<Support>>,
         separated: Separation | null,
@@ -260,10 +257,11 @@ export class Use {
     readonly expression: ExpressionRef;
     /** [lld] Checked action on the input. */
     readonly access: Access;
-    /** [lld] Read, write or value convention. */
+    /** [lld]
+     * Read, write or value convention. For an input of a call this is the convention of the called signature,
+     * also for a constant, which no verified use describes.
+     */
     readonly mode: PassingMode;
-    /** [lld] Original selected place if this use has one. */
-    readonly place: Location | null;
     /** [lld]
      * Event where the child selects its place or observes its value, including a required save.
      * A discarded result held for cleanup is observed on successful production,
@@ -800,13 +798,11 @@ export class EventSite implements ImplicitlyCopyable {
     readonly point: Point;
     /** [lld] Supply `Event.phase` at construction. */
     readonly phase: Phase;
-    /** [lld] Supply `Event.site` at construction. */
-    readonly site: SourceSite;
     /** [lld] Facts of this exact phase supplied by shared. */
     readonly proof: EventProof;
     /** [lld] Number of source separations before any entries for physical release alone. */
     readonly releaseFrom: uint32;
-    constructor(point: Point, phase: Phase, site: SourceSite, proof: EventProof, releaseFrom: uint32) {
+    constructor(point: Point, phase: Phase, proof: EventProof, releaseFrom: uint32) {
         design();
     }
 }
@@ -817,8 +813,6 @@ export class Event {
     readonly point: Point;
     /** [lld] Kind of work performed here. */
     readonly phase: Phase;
-    /** [lld] Location preserved for diagnostics and emitted failures. */
-    readonly site: SourceSite;
     /** [lld] Whether control can reach this phase. */
     readonly reachable: boolean;
     /** [lld]

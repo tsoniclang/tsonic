@@ -383,7 +383,7 @@ function writePatternCheck(frame: mut<Frame>, page: Source, id: StatementRef, no
 }
 
 function writeStore(frame: mut<Frame>, page: Source, id: StatementRef, node: Store<Use>): void {
-    const start = frame.unreadStart(node.place);
+    const start = frame.unreadStart(page.body.place(node.place));
     const place = operand(frame, page, node.place);
     const condition = node.condition;
     if (condition === null) {

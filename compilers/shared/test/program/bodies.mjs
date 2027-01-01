@@ -86,5 +86,12 @@ export function readBody(api, sample) {
             assert.deepEqual(api.observed(sample, use).site, row.row.site);
             return row;
         },
+        place(use) {
+            return this.expression(use).row.place;
+        },
+        site(event) {
+            const nodes = api.isExpression(event.point) ? expressions : statements;
+            return nodes[event.point.node.value.position].row.site;
+        },
     };
 }

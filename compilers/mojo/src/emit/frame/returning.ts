@@ -116,7 +116,7 @@ function exactOwners(reading: Reading, call: Call<Use, Invocation>, whole: boole
         if (owner === null || origins.at(i).carried) {
             return false;
         }
-        const place: borrow<Location | null> = owner.place;
+        const place: borrow<Location | null> = reading.body.place(owner);
         if (place === null || !suppliesResult(reading, place, whole)) {
             return false;
         }
@@ -141,7 +141,7 @@ function exactLoan(reading: Reading, use: Use, whole: boolean): boolean {
             return false;
         }
     }
-    const place: borrow<Location | null> = use.place;
+    const place: borrow<Location | null> = reading.body.place(use);
     if (place !== null) {
         return suppliesResult(reading, place, whole);
     }

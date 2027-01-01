@@ -615,14 +615,15 @@ export function switchSubjects(api) {
         const block = api.textStatement(body, body.root).kind.value;
         const choice = api.textStatement(body, block.children[0]).kind.value;
         assert.equal(choice.subject.save === null, direct, input);
-        const expected = direct ? choice.subject.place.root.value : choice.subject.save;
+        const placed = use => api.textExpression(body, use.expression).place;
+        const expected = direct ? placed(choice.subject).root.value : choice.subject.save;
         for (const arm of choice.arms.slice(0, 2)) {
             const compare = api.textExpression(body, arm.keys[0].expression).kind.value;
             const read = api.textExpression(body, compare.left.expression).kind.value;
             assert.equal(read.root.value.position, expected.position, input);
-            assert.equal(compare.left.place.root.value.position, expected.position, input);
+            assert.equal(placed(compare.left).root.value.position, expected.position, input);
             if (direct) {
-                assert.deepEqual(compare.left.place.path, choice.subject.place.path, input);
+                assert.deepEqual(placed(compare.left).path, placed(choice.subject).path, input);
             }
         }
     }

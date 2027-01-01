@@ -49,7 +49,9 @@ export function replace(
     // The write itself can belong to the installation, and the fields leave their holder before it.
     const ready = separate(frame, page, eventAt(page.body, installation), early) ?? early;
     const value = writeStored(frame.tree, place, ready);
-    const selected: borrow<Location | null> = is<WrittenStore<Use>>(node) ? node.place.place : node.place.place;
+    const selected: borrow<Location | null> = is<WrittenStore<Use>>(node)
+        ? page.body.place(node.place)
+        : page.body.place(node.place);
     const root = selected === null ? null : selected.root;
     const written = is<BindingRef>(root) ? root : null;
     const unchanged = sameHome(frame, place, value);
@@ -128,7 +130,7 @@ export function extendPlace(
     place: ExpressionId,
     value: Grown,
 ): void {
-    const selected: borrow<Location | null> = node.place.place;
+    const selected: borrow<Location | null> = page.body.place(node.place);
     if (selected !== null) {
         markPlace(frame, page, selected, true);
     }

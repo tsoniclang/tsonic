@@ -183,7 +183,7 @@ function stableScalar(frame: Frame, page: Source, use: Use, temporary: BindingRe
 }
 
 export function stableUpdate(page: Source, use: Use): boolean {
-    const place: borrow<Location | null> = use.place;
+    const place: borrow<Location | null> = page.body.place(use);
     if (place === null || rowCount(place.path) !== 0 || !is<BindingRef>(place.root)) {
         return false;
     }

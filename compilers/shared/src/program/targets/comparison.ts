@@ -150,7 +150,6 @@ function bindings(a: Binding, b: Binding, joinLoans: boolean): boolean {
     return (
         sameTypeId(a.declared, b.declared) &&
         (joinLoans || sameLoans(x, y)) &&
-        x.changedAfterCapture === y.changedAfterCapture &&
         x.movesOutOfCapture === y.movesOutOfCapture &&
         a.mode.same(b.mode) &&
         a.mutable === b.mutable &&

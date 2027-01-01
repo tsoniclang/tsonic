@@ -190,7 +190,7 @@ export function castValue(
     let result = value;
     if (conversion !== null) {
         const event = eventAt(reading.body, point);
-        const where = event.check === null ? null : frame.link.place(event.site);
+        const where = event.check === null ? null : frame.link.place(reading.body.site(event.point));
         const converted = convert(frame.link, conversion, value, where);
         result = checkedOperation(reading, frame, event, converted, expression.type);
     } else {
@@ -244,7 +244,7 @@ export function scalarValue(
         ) {
             value = deviceNumber(frame, node.operation, left, right, site);
         } else {
-            const place = checked ? frame.link.place(event.site) : null;
+            const place = checked ? frame.link.place(reading.body.site(event.point)) : null;
             value = arithmetic(frame.link, node.operation, left, right, place);
         }
     }

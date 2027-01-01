@@ -56,7 +56,7 @@ export function receiverStores(sample: Sample): List<uint32> {
             if (!is<Store<Use>>(row.kind)) {
                 continue;
             }
-            const place: borrow<Location | null> = row.kind.place.place;
+            const place: borrow<Location | null> = body.place(row.kind.place);
             if (place === null || !is<BindingRef>(place.root) || place.root.position !== body.form.receiver.position) {
                 continue;
             }

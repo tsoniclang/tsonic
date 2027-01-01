@@ -582,6 +582,8 @@ A private scalar local can supply its own old value for a compound update when i
 
 A counter proved private by the shared counted-loop rule has a fixed value until the step. Within each iteration, a scalar read of that counter can supply a saved scalar just like a read of a constant local. Preserve the evaluation point of any failing operation, the bounds decision and the original home of every saved value with independent storage obligations. This does not authorize rewriting a loop whose counter can be changed by the body.
 
+Shared proves the counted loop once, for every integer type: the counter, its first and last value, a step of one and a body that leaves both alone. The writer takes that proof and writes `range`. It does not recognize the loop again. The end is exclusive, so the last advance is representable even where the end is the largest value of the type. Start and end must be plain operands without statements of their own, and the counter a local, not a field of a frame. A start of zero is left out, except before a literal end, where nothing else gives the type.
+
 ## Naming a local and its suspended home
 
     var result = first()

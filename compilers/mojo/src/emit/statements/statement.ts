@@ -475,7 +475,7 @@ function writeLoop(reading: Reading, frame: mut<Frame>, id: StatementRef, node: 
         const single = frame.written() === advance + 1;
         const body = frame.end();
         const range =
-            declaration === null || condition === null || !single ? null : counted(frame, declaration, condition, body);
+            declaration === null || condition === null || !single ? null : counted(frame, declaration, condition);
         const suite = range === null ? body : new Block(body.first, body.count - 1);
         writeCounter(frame, declaration, condition, range, suite);
     } else {
@@ -498,8 +498,7 @@ function writeLoop(reading: Reading, frame: mut<Frame>, id: StatementRef, node: 
         if (simple !== null) {
             frame.begin();
             const condition = test === null ? null : testLoop(reading, frame, test, node.exhausted, true);
-            const range =
-                declaration === null || condition === null ? null : counted(frame, declaration, condition, next);
+            const range = declaration === null || condition === null ? null : counted(frame, declaration, condition);
             if (range === null) {
                 const owner = rowCount(frame.loops) - 1;
                 editRow(frame.loops, owner).advance = simple;

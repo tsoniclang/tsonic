@@ -67,7 +67,7 @@ export function directBase(frame: Frame, value: ExpressionId, changing: boolean)
 // A changing loan of an element at a constant position. Selecting it has no effect, so the call itself can form it
 // together with the loan of another element.
 export function constantElement(page: Source, use: Use): boolean {
-    const place: borrow<Location | null> = use.place;
+    const place: borrow<Location | null> = page.body.place(use);
     if (place === null || !is<Lend>(use.access) || !use.mode.mutable()) {
         return false;
     }
@@ -110,7 +110,7 @@ export function transferablePrefix(
         const prior: borrow<Use> = receiver !== null && i === 0 ? receiver : rowAt(call.inputs, i - offset);
         const changing = prior.mode.mutable();
         if (
-            (changing && (!is<Lend>(prior.access) || prior.place === null)) ||
+            (changing && (!is<Lend>(prior.access) || page.body.place(prior) === null)) ||
             is<MoveValue>(prior.access) ||
             (prior.mode.owned() && !page.layout.bitwise(page.body.expression(prior.expression).type)) ||
             jointGrant(page, prior) !== null
@@ -177,17 +177,17 @@ function independentWork(page: Source, loan: Use, id: ExpressionRef): boolean {
 }
 
 function independentUse(page: Source, loan: Use, use: Use): boolean {
-    const place: borrow<Location | null> = use.place;
+    const place: borrow<Location | null> = page.body.place(use);
     const own = place !== null && !computed(page, use);
     // Two loans for reading can stand beside each other.
     if (loan.mode.mutable() || use.mode.mutable()) {
-        if (place !== null && own && (reaches(loan, place) || lentLocal(page, place))) {
+        if (place !== null && own && (reaches(page, loan, place) || lentLocal(page, place))) {
             return false;
         }
         for (let i: uint32 = 0; i < rowCount(use.support); i += 1) {
             const backing: borrow<Location> = rowAt(use.support, i).backing;
             // The place itself is the exact part of its own root.
-            if (!(place !== null && own && sameRoot(place, backing)) && reaches(loan, backing)) {
+            if (!(place !== null && own && sameRoot(place, backing)) && reaches(page, loan, backing)) {
                 return false;
             }
         }
@@ -197,7 +197,7 @@ function independentUse(page: Source, loan: Use, use: Use): boolean {
 
 // Whether the value comes out of work of this operand: it has no place, or its place lies in a result saved on the way.
 export function computed(page: Source, use: Use): boolean {
-    const place: borrow<Location | null> = use.place;
+    const place: borrow<Location | null> = page.body.place(use);
     if (place === null) {
         return true;
     }
@@ -216,8 +216,8 @@ function lentLocal(page: Source, place: Location): boolean {
     return !row.mode.owned() || page.layout.carriesLoan(row.type);
 }
 
-function reaches(loan: Use, place: Location): boolean {
-    const own: borrow<Location | null> = loan.place;
+function reaches(page: Source, loan: Use, place: Location): boolean {
+    const own: borrow<Location | null> = page.body.place(loan);
     if (own !== null && overlaps(own, place)) {
         return true;
     }

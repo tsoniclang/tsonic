@@ -110,7 +110,7 @@ function lastRead(api) {
         for (const input of args) {
             if (input.sourceUnchanged) {
                 assert.equal(input.save, null, text);
-                assert.ok(input.place && input.support.length > 0, text);
+                assert.ok(body.rows.expressions[input.expression.position].place && input.support.length > 0, text);
                 assert.deepEqual(input.observe.node.value, input.expression, text);
             }
         }
@@ -174,7 +174,7 @@ function argumentNames(api) {
     `;
     const result = selection(api, { library: true, source }, "run");
     const body = api.textBody(result, "run", null);
-    const names = body.bindings.map(binding => binding.suggestion);
+    const names = body.bindings.map(binding => binding.names.stem);
     assert.equal(names.filter(name => name === "callableResult").length, 1);
     for (const field of ["name", "code"]) {
         assert.equal(names.filter(name => name === field).length, 2, JSON.stringify(names));

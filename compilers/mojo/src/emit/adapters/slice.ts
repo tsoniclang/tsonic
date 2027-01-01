@@ -56,7 +56,7 @@ export function deviceSplit(
     const view = keepView(frame, both);
     const count = counted(frame.link, view);
     const check = runtimeCall3(frame.link, runtimePartbounds, at, count, count);
-    const site = eventAt(reading.body, node.begin).site;
+    const site = reading.body.site(node.begin);
     const range = deviceResult(frame, site, check, 1);
     const start = member(frame.link.tree, range, "start");
     const low = runtimeCall2(frame.link, runtimeFirstpart, view, start);

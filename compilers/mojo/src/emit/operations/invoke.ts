@@ -318,7 +318,7 @@ export function machineList(
         return pop(frame, call, values);
     }
     if (action.same(listRemove)) {
-        const origin = eventAt(frame.body, call.invoke).site;
+        const origin = frame.body.site(call.invoke);
         return plainCall(frame, values, runtimeRemoveat, origin);
     }
     if (action.same(listAppend) || action.same(listAppendOwned)) {
@@ -335,11 +335,11 @@ export function machineList(
         return removeContents(frame, call, old);
     }
     if (action.same(listReserve)) {
-        const origin = eventAt(frame.body, call.invoke).site;
+        const origin = frame.body.site(call.invoke);
         return plainCall(frame, values, runtimeReserveadditional, origin);
     }
     if (action.same(listPush)) {
-        const origin = eventAt(frame.body, call.invoke).site;
+        const origin = frame.body.site(call.invoke);
         return plainCall(frame, values, runtimeAppendone, origin);
     }
     if (action.same(listInsert)) {

@@ -20,19 +20,41 @@ export class LentPlace implements ImplicitlyCopyable {
      */
     readonly whole: boolean;
 
+    /** [lld] The way goes into another object: the field of a reference object, or an element of a list. */
+    readonly crosses: boolean;
+
     constructor(body: uint32, place: PlaceId, start: PlaceStart) {
         design();
     }
 }
 
+/** [lld] Both nodes are the same loan. */
+export class SameLoan implements ImplicitlyCopyable {}
+
+/** [lld] A release or an operation lends a part of a value. No place of a body names it. */
+export class LentPart implements ImplicitlyCopyable {
+    /** [lld] The part is in another object. */
+    readonly crosses: boolean;
+
+    constructor(crosses: boolean) {
+        design();
+    }
+}
+
+/** [lld] How the later loan comes from the earlier one. Exactly one of the three holds for each edge. */
+export type LoanRelation = SameLoan | LentPlace | LentPart;
+
 export class LoanEdge implements ImplicitlyCopyable {
     readonly from: uint32;
     readonly to: uint32;
-    readonly same: boolean;
-    readonly crosses: boolean;
-    readonly place: LentPlace | null;
+    readonly relation: LoanRelation;
 
-    constructor(from: uint32, to: uint32, same: boolean, crosses: boolean, place: LentPlace | null) {
+    constructor(from: uint32, to: uint32, relation: LoanRelation) {
+        design();
+    }
+
+    /** [lld] Whether the later loan is reached through another object than the earlier one. */
+    crosses(): boolean {
         design();
     }
 }

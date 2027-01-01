@@ -23,7 +23,7 @@ export function compoundStores(compile, client) {
         assert.equal(first.name, "read");
         assert.deepEqual(first.value.root.value, saved);
         assert.equal(api.bindingAt(body.sample, saved).mode.access.label, "Read");
-        assert.notDeepEqual(saved, store.place.place.root.value);
+        assert.notDeepEqual(saved, body.place(store.place).root.value);
     });
 
     test("a text extension keeps its old read distinct from an ordinary store", () => {
@@ -52,11 +52,11 @@ export function compoundStores(compile, client) {
             const store = body.named("store")[0].value;
             const joined = body.expression(store.value);
             const first = joined.value.parts[0];
-            assert.ok(store.place.place);
+            assert.ok(body.place(store.place));
             assert.deepEqual(body.expression(first).value.root.value, store.previous.saved);
             assert.equal(first.save, null);
             assert.equal(joined.row.place, null);
-            assert.equal(store.value.place, null);
+            assert.equal(body.place(store.value), null);
             assert.equal(api.variantAccess(store.value.access), "MoveValue");
         }
     });
@@ -69,7 +69,7 @@ export function compoundStores(compile, client) {
         const writes = entries.map(row => row.install).filter(Boolean);
         assert.equal(writes.length, 1);
         assert.deepEqual(writes[0].at, update.install);
-        assert.deepEqual(writes[0].destination, update.place.place);
+        assert.deepEqual(writes[0].destination, body.place(update.place));
         assert.equal(writes[0].source, null);
     });
 
@@ -84,8 +84,7 @@ export function compoundStores(compile, client) {
             const body = select(name);
             const store = body.named("store")[0].value;
             assert.ok(store.condition);
-            assert.equal(api.bindingAt(body.sample, store.place.place.root.value).name, "r");
-            assert.deepEqual(store.place.place, body.expression(store.place).row.place);
+            assert.equal(api.bindingAt(body.sample, body.place(store.place).root.value).name, "r");
         }
     });
 }
@@ -173,7 +172,7 @@ export function installedResults(compile, client) {
         const operand = cast.value.value;
         assert.equal(body.expression(operand).name, "call");
         assert.equal(api.variantAccess(operand.access), "Lend");
-        assert.deepEqual(operand.save, operand.place.root.value);
+        assert.deepEqual(operand.save, body.place(operand).root.value);
     });
 
     test("a discarded owning result is saved for its end and an installed result for its replacement", () => {
@@ -217,7 +216,7 @@ export function installedResults(compile, client) {
         const install = api.cleanupOf(body.sample, true).entries.find(entry => entry.install).install;
         assert.equal(body.expression(store.value).name, "call");
         assert.deepEqual(store.value.save, install.source.value);
-        assert.deepEqual(store.place.place, install.destination);
+        assert.deepEqual(body.place(store.place), install.destination);
     });
 }
 
@@ -239,7 +238,7 @@ export function stagedBindings(compile, client) {
                 unsafe(() => edit(data, at))${nested ? ".row" : ""}.value = move(value);
             }`)();
             const store = body.named("store")[0].value;
-            const place = store.place.place;
+            const place = body.place(store.place);
             let base = body.expression(store.place).value.base;
             if (nested) {
                 base = body.expression(base).value.base;
@@ -308,11 +307,11 @@ export function stagedBindings(compile, client) {
         const input = closure.named("call")[0].value.inputs[0];
         assert.equal(api.variantExpression(closure.expression(input).row.kind), "FunctionValue");
         assert.equal(api.variantAccess(input.access), "Lend");
-        assert.deepEqual(input.save, input.place.root.value);
+        assert.deepEqual(input.save, closure.place(input).root.value);
         assert.deepEqual(input.save, input.wholeBacking.root.value);
         const capture = closure.expression(input).value.captures[0];
         assert.equal(capture.save, null);
-        assert.equal(api.bindingAt(closure.sample, capture.place.root.value).name, "n");
+        assert.equal(api.bindingAt(closure.sample, closure.place(capture).root.value).name, "n");
 
         const values = compile(`
         class Point { x: int32; constructor() { this.x = 1; } }
@@ -325,7 +324,7 @@ export function stagedBindings(compile, client) {
         for (const use of inputs.slice(1)) {
             assert.equal(api.variantAccess(use.access), "Lend");
             assert.deepEqual(use.save, use.wholeBacking.root.value);
-            assert.deepEqual(use.save, use.place.root.value);
+            assert.deepEqual(use.save, values.place(use).root.value);
         }
     });
 }
@@ -340,7 +339,7 @@ function checkMeasurement(api, body, event, base, selector) {
     assert.ok(measured.at.phase < event.point.phase);
     assert.equal(api.phaseName(body.event(measured.at).phase), "Invoke");
     assert.deepEqual(measured.binding.owner, base.expression.owner);
-    assert.equal(api.bindingAt(body.sample, measured.binding).suggestion, "count");
+    assert.equal(api.bindingAt(body.sample, measured.binding).names.stem, "count");
     assert.equal(api.variantLimit(bound.index), "Location");
     assert.deepEqual(bound.index.value.path, []);
     assert.deepEqual(bound.index.value.root.value, selector.save);
@@ -389,7 +388,7 @@ export function run(xs: int32[], i: uint32): int32 { return get(xs[i]); }`)();
         checkMeasurement(api, body, check, projection.value.base, element.selector);
         assert.ok(api.hasFailure(check));
         assert.equal(projection.events.filter(event => event.check !== null).length, 1);
-        assert.ok(input.selectors.length > 0 || input.place?.path.length > 0);
+        assert.ok(input.selectors.length > 0 || body.place(input)?.path.length > 0);
         assert.notDeepEqual(input.observe, input.handoff);
     });
 }
@@ -712,7 +711,7 @@ export function declarationReads(compile, client) {
             assert.equal(local.storage.readOnlyInput, false, name);
             if (loan) {
                 assert.equal(api.variantAccess(declaration.initial.access), "CopyValue", name);
-                assert.ok(declaration.initial.place);
+                assert.ok(body.place(declaration.initial));
             }
         }
     });
