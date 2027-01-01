@@ -705,6 +705,11 @@ export function loanBacking(reading: Reading, frame: mut<Frame>, use: Use, value
     const type = reading.body.expression(use.expression).type;
     const target = reading.body.binding(owner).type;
     const place = typedInput(frame, type, target, true, value);
+    // Without a saved use the reader takes the value where it stands.
+    if (use.save === null && !frame.link.layout.releasing.requiresPlan(target)) {
+        frame.bind(owner, place);
+        return place;
+    }
     return save(reading, frame, owner, place);
 }
 
