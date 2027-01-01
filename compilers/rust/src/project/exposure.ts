@@ -169,9 +169,6 @@ export class Spellings {
         }
         return qualified(home.packageInstance, path, this.styleNames);
     }
-    shared(this: mut<Spellings>, name: string): void {
-        this.repeated.intern(this.word(name));
-    }
     get(name: string, home: Module | null): string {
         return this.spelling(name, home, this.names.authored("", this.word(name)));
     }
@@ -215,7 +212,8 @@ export function exposeTypes(
         const owner = publicOwner(program, layout, type).position;
         const prior = declared.at(owner);
         if (prior !== 0) {
-            spellings.shared(rowAt(rows, prior - 1).source);
+            const first = rowAt(rows, prior - 1);
+            spellings.add(first.source, first.home);
             continue;
         }
         const row = projection(program, names, type, layout);

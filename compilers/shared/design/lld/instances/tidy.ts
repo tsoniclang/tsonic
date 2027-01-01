@@ -62,7 +62,9 @@ export function withoutIdleNames(body: owned<Body>, stamps: mut<BodyStamps>): Bo
     design();
 }
 
-/** [lld] Move an unchanged body or reissue all references together under the next project stamp. */
+/** [lld] Move an unchanged body or reissue all references together under the next project stamp.
+ * Keep the open types across compaction when operations, syntax, slots and steps keep their positions.
+ * An explicit copy can leave an unused call input without changing those positions. */
 export function withoutIdleRows(body: owned<Body>, kept: Kept, stamps: mut<BodyStamps>): Body {
     design();
 }

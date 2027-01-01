@@ -213,23 +213,27 @@ function readsOriginal(view: Observations, source: OperationId, use: Use): boole
 }
 
 // Neither the value nor its loan waits past the call.
-function standsInCall(view: Observations, child: Child, use: Use): boolean {
+function standsInCall(view: Observations, child: Child, use: Use, base: SlotId | null): boolean {
     if (child.decision !== null) {
         return false;
     }
     const conversion = child.convert;
     if (conversion !== null) {
         const read = view.readSaves.at(child.expression.position);
-        if (read === 0 || view.points.count(conversion) !== 1) {
+        const slot = read === 0 ? base : new Id<Slot>(read - 1);
+        if (slot === null || view.points.count(conversion) !== 1) {
             return false;
         }
         const step = view.points.operation(conversion, 0);
-        const slot = new Id<Slot>(read - 1);
+        const op = view.code.body.row(step).operation;
+        const loan = use.subject;
         const maker = view.makers.source(slot);
         return (
             maker !== null &&
             view.code.body.slot(slot).content.owned() &&
-            is<Widen>(view.code.body.row(step).operation) &&
+            is<Widen>(op) &&
+            is<Id<Slot>>(loan) &&
+            op.result.same(loan) &&
             !view.code.fails(step) &&
             readsTemporary(view, use, maker)
         );
@@ -362,7 +366,7 @@ export function savedIn(view: Observations, child: Child, direct: boolean): Slot
     const kept = acquiredHome(view, child) ?? index ?? (is<SelectOnly | Lend>(action) ? baseHome(view, ref) : null);
     if (
         direct &&
-        ((use !== null && lends && standsInCall(view, child, use)) ||
+        ((use !== null && lends && index === null && standsInCall(view, child, use, kept)) ||
             (kept !== null && index === null && finishesHere(view, ref, kept)))
     ) {
         return endedHome(view, ref);

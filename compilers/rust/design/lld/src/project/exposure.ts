@@ -21,12 +21,8 @@ export class Spellings {
     constructor(styleNames: boolean, types: boolean) {
         design();
     }
-    /** [lld] Reserve exposed source words before selecting keyword spellings, then qualify repeated exports by their original module identities. The package and each path component use moduleWord. */
+    /** [lld] Reserve each exposed application even when it shares a declaration. Reserve exposed source words before selecting keyword spellings, then qualify repeated exports by their original module identities. The package and each path component use moduleWord. */
     add(this: mut<Spellings>, name: string, home: Module | null): void {
-        design();
-    }
-    /** [lld] Qualify a class shared by several public applications, preserving its unique module path. */
-    shared(this: mut<Spellings>, name: string): void {
         design();
     }
     get(name: string, home: Module | null): string {
