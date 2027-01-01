@@ -751,6 +751,19 @@ The cleanup of the author can need a closed body, for example since it calls `al
 
 A body that names such a type with parameters of its own is closed as well, as it is for every other extra parameter. A cleanup that has one body for all applications stays a method of the struct.
 
+### A generic class with one shared object
+
+The handle of such an object is the `Owner` of every other shared object, and its struct holds the fields. A policy for the handle cannot be a `StoredItems`, since the handle does not know its struct. The struct ends the object through the handle, and `OwnedItems<Node<T, TItems>>` is the policy of a place that holds one:
+
+    internal struct Node<T, TItems> : OwnedValue, PendingAction where TItems : struct, Items<T>
+    {
+        internal Maybe<Owner> _next;
+        internal T _value;
+        static void OwnedValue.Release(ref Owner value) => Work<Node<T, TItems>>.Run(ref value);
+    }
+
+A chain of such objects ends in steps, as a list of a recursive struct does. A field with the class itself goes to the stack of the pending ends with the struct as its action.
+
 ### One call for a native class with parameters
 
 A native class that keeps the values of its parameters, such as `Allocation<H, T>`, has one bridge for each operation. The bridge has the parameters of the class:

@@ -261,7 +261,7 @@ function interiorParameters(shapes: Shapes): PairIndex {
         }
     }
     const facts: borrow<Facts> = shapes.selected.facts;
-    for (let i: uint32 = 0; i < facts.bodies.count; i += 1) {
+    for (let i: uint32 = 0; i < program.instances(); i += 1) {
         const id = new Id<InstanceKey>(i);
         const declaration = facts.index.body(i) ? program.rows.generic(id) : null;
         if (declaration === null) {

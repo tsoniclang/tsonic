@@ -46,6 +46,8 @@ export class Struct {
     stem: string;
     parameters: string[];
     constraints: string;
+    // The handle of the shared object whose fields a generic struct holds.
+    handle: Type | null;
     // What the struct of a generic declaration does at its end.
     end: Routine | null;
     notes: Notes;
@@ -73,6 +75,7 @@ export class Struct {
         this.parameters = [];
         this.constraints = "";
         this.end = null;
+        this.handle = null;
         this.type = type;
         this.placement = null;
         this.notes = new Notes();

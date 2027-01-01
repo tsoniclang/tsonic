@@ -17,7 +17,7 @@ import { ClassType, ConstructorType, StaticValue, Variable, type TypeId, type Ty
 import { carrierBlock, carrierUnsafeCell } from "@types/rows/carrier";
 import { distinct } from "../tree/item.js";
 import { argumentsOf, formKey, generic, openField } from "./application.js";
-import { applied, fieldRun, inlineCount, ownStruct } from "./class.js";
+import { applied, fieldRun, inlineCount, ownStruct, identity } from "./class.js";
 import { title } from "./platform.js";
 import { payloadOf, Policies } from "./policies.js";
 import { NativeParameter, shapeOf, Written } from "./scopes.js";
@@ -43,6 +43,8 @@ export class GenericForm {
     readonly extras: ExtraParameter[];
     // The type parameter for the cleanup of the author if that has a body for each application.
     readonly hook: string;
+    // What that receives if it is not the struct itself.
+    handle: string;
 
     constructor(type: TypeId, names: owned<NativeParameter[]>, extras: owned<ExtraParameter[]>, hook: string) {
         this.type = type;
@@ -50,6 +52,7 @@ export class GenericForm {
         this.names = move(names);
         this.extras = move(extras);
         this.hook = hook;
+        this.handle = "";
     }
 
     // Map<K, V, KItems, VItems>
@@ -68,7 +71,9 @@ export class GenericForm {
     }
 
     constraints(): string {
-        const end = this.hook.isEmpty() ? "" : ` where ${this.hook} : struct, EndHook<${this.definition()}>`;
+        const end = this.hook.isEmpty()
+            ? ""
+            : ` where ${this.hook} : struct, EndHook<${this.handle.isEmpty() ? this.definition() : this.handle}>`;
         return constraints(this.names) + end;
     }
 
@@ -294,7 +299,9 @@ export class Generics {
             const name = selected.body(selected.facts.bodies.instance(cleanup.hook), new Host()).definition.name;
             hook = distinct("T" + title(name ?? "end", true), taken);
         }
-        this.forms.push(new GenericForm(type, move(names), move(extras), hook));
+        let form = new GenericForm(type, move(names), move(extras), hook);
+        form.handle = identity(program, type) ? "Owner" : "";
+        this.forms.push(move(form));
     }
 }
 

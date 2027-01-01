@@ -92,6 +92,9 @@ export function emitTypes(program: Program, layout: Layout, used: mut<Runtime>):
             declaration.fields.push(value);
         }
         if (number !== null) {
+            if (identity(program, id)) {
+                declaration.handle = native.named(definition);
+            }
             const end = formEnd(layout, scopes, declaration, members[number]);
             used.pending = used.pending || (end !== null && end.stepped);
             declaration.end = move(end);

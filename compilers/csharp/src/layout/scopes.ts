@@ -125,6 +125,18 @@ export class Scopes {
         return this.rows.len();
     }
 
+    // The same value as the declaration of its own type writes it, if a parameter stands for that type.
+    resolved(program: Program, definitions: Definitions, written: Written): Written {
+        let value = written;
+        for (;;) {
+            const next = this.actual(program, definitions, value);
+            if (next === null) {
+                return value;
+            }
+            value = next;
+        }
+    }
+
     // The scope of the signature of a function that is called.
     enterCall(this: mut<Scopes>, subject: Subject, actuals: owned<Written[]>): uint32 {
         this.rows.push(new Applied(null, subject, move(actuals)));

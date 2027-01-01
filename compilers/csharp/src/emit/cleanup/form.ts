@@ -28,19 +28,17 @@ import { itemSlot } from "../types/declared.js";
 import { EndStack, stepRelease, location } from "./step.js";
 
 export function formEnd(layout: Layout, scopes: Scopes, item: Struct, members: TypeId[]): Routine | null {
-    if (!item.type.storage()) {
+    const own = item.handle ?? item.type;
+    if (!own.storage()) {
         return null;
     }
     const shapes: borrow<Shapes> = layout.shapes;
     const program: borrow<Program> = shapes.program;
     const releasing: borrow<Releasing> = layout.releasing;
     const steps = new EndStack(shapes, releasing);
-    let end = new Routine(item.id, item.type);
-    end.variables.push(new Variable(item.type, "ref ", 0));
+    let end = new Routine(item.id, own);
+    end.variables.push(new Variable(own, "ref ", 0));
     for (const type of members) {
-        if (identity(program, type)) {
-            throw new Error("A generic type with one shared object has no end of its own yet: " + item.stem);
-        }
         if (shapes.selected.facts.needsExecutorRelease(type)) {
             throw new Error("The end of a generic type cannot wait yet: " + item.stem);
         }
@@ -53,7 +51,7 @@ export function formEnd(layout: Layout, scopes: Scopes, item: Struct, members: T
             end.stepped = true;
         }
     }
-    if (end.stepped) {
+    if (end.stepped || item.handle !== null) {
         end.variables[0].name = "value";
     } else {
         end.receiver = 0;
@@ -72,6 +70,11 @@ export function formEnd(layout: Layout, scopes: Scopes, item: Struct, members: T
                 types.push(fieldAt(program, type, i).type);
             }
             let place = new Reference(0);
+            if (item.handle !== null) {
+                let object = new Member("object", first.position);
+                object.armType = item.type;
+                place.fields.push(object);
+            }
             place.fields.push(fieldMember(first.position, i));
             part(steps, scopes, item.fields[i], types, move(place), end);
         }
@@ -122,7 +125,7 @@ function hook(steps: EndStack, item: Struct, members: TypeId[], end: mut<Routine
     const form: borrow<GenericForm | null> = shapes.table.generics.form(members[0]);
     const forwarded = form === null ? "" : form.hook;
     const open = shapes.table.routines.open(number) || !forwarded.isEmpty();
-    if (!open || (formal !== null && storedInput(shapes, body, formal, item.type))) {
+    if (!open || (formal !== null && storedInput(shapes, body, formal, end.result))) {
         throw new Error("The cleanup of a generic type needs one body for all its applications: " + item.stem);
     }
     let invoke = new ReleaseValue(new Reference(0), number, "");
@@ -152,8 +155,8 @@ function arm(steps: EndStack, scopes: Scopes, item: Struct, index: uint32, types
     end.add(new If(at, yes, null), new Line("", 1, 1, true));
 }
 
-// A list of a type that contains itself goes to the stack of the pending ends, so that a long chain needs no long call
-// stack. The type system has no other field that closes such a cycle.
+// A list or a shared object of a type that contains itself goes to the stack of the pending ends, so that a long chain
+// needs no long call stack. The type system has no other field that closes such a cycle.
 function pushed(steps: EndStack, scopes: Scopes, slot: Type, type: TypeId): string {
     const shapes: borrow<Shapes> = steps.shapes;
     const program: borrow<Program> = steps.program;
@@ -163,7 +166,14 @@ function pushed(steps: EndStack, scopes: Scopes, slot: Type, type: TypeId): stri
     }
     const written = new Written(new Id<TypeRow>(declared), type, slot.scope);
     const list = payloadOf(program, written) ?? written;
-    if (slot.variable || !program.types.kind(list.type).same(kindList)) {
+    if (slot.variable) {
+        return "";
+    }
+    if (identity(program, list.type) && shapes.table.generics.number(list.type) !== null) {
+        const shared = ownCycle(program, shapes.table.definitions, list.type);
+        return shared ? slotType(shapes, scopes, list).keyword : "";
+    }
+    if (!program.types.kind(list.type).same(kindList)) {
         return "";
     }
     const element = program.types.argument(list.type, 0);

@@ -29,7 +29,7 @@ function body(symbols: mut<Symbols>, lines: mut<string[]>, row: Routine): void {
         lines.push(`        else { value.End(${symbols.executor.policy(row.result.policy)}); pending.Pop(); }`);
         return;
     }
-    if (row.stepped && row.result.separate) {
+    if (row.stepped && row.result.separate && !row.result.indirect) {
         lines.push("        if (value.data == null) { pending.Pop(); return; }");
     }
     if (row.collecting) {
@@ -87,10 +87,14 @@ export function ending(symbols: mut<Symbols>, row: Routine, home: uint32 | null)
     symbols.enter(row);
     symbols.active = home;
     symbols.host = "";
-    const end = `    internal void End${row.result.storageSuffix}()`;
+    const shared = row.result.indirect;
+    const place = shared ? "value" : "this";
+    const end = shared
+        ? `    static void ${symbols.support("OwnedValue")}.Release(ref ${symbols.support("Owner")} value)`
+        : `    internal void End${row.result.storageSuffix}()`;
     if (row.stepped) {
-        const own = symbols.spelling(typeName(row.result));
-        lines.push(end + ` => Work<${own}>.Run(ref this);`);
+        const own = symbols.spelling(row.result.keyword);
+        lines.push(end + ` => Work<${own}>.Run(ref ${place});`);
         lines.push(
             `    static void ${symbols.support("PendingAction")}.Step(ref ${symbols.support("Pending")} pending)`,
         );
@@ -101,10 +105,10 @@ export function ending(symbols: mut<Symbols>, row: Routine, home: uint32 | null)
     }
     lines.push(end);
     lines.push("    {");
-    if (row.result.separate) {
+    if (row.result.separate && !shared) {
         lines.push("        if (data == null) return;");
     }
-    steps(symbols, lines, row, "        ", "this");
+    steps(symbols, lines, row, "        ", place);
     lines.push("    }");
     return move(lines);
 }

@@ -6,7 +6,9 @@ import type { Type } from "../../tree/type.js";
 // The operation around the place that it works on.
 function around(frame: mut<Frame>, code: string, value: uint32): uint32 {
     const parts = code.split("@");
-    return frame.add(new Syntax([parts[0], parts[1]], [value]));
+    let syntax = new Syntax([parts[0], parts[1]], [value]);
+    syntax.spelled = true;
+    return frame.add(move(syntax));
 }
 
 export function copied(frame: mut<Frame>, type: Type, value: uint32): uint32 {

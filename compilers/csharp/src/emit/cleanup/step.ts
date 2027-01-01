@@ -146,7 +146,8 @@ export function stepRelease(
     if (steps.shapes.table.generics.number(type) !== null) {
         const form = armType(steps.shapes, type);
         if (form.storage()) {
-            let release = new ReleaseValue(location(place), null, "End" + form.storageSuffix);
+            let release = new ReleaseValue(location(place), null, form.indirect ? "" : "End" + form.storageSuffix);
+            release.slot = form.indirect ? form : null;
             release.collect = routine.collecting && releasing.throws(type);
             routine.add(move(release), line);
         }

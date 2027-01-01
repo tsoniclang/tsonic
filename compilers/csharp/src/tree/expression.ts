@@ -228,6 +228,8 @@ export class MachineUnit {
 }
 
 export class Syntax {
+    // The parts name types, which the file can shorten.
+    spelled: boolean;
     typeArgument: string;
     typePrefix: string;
     qualifier: string;
@@ -236,6 +238,7 @@ export class Syntax {
     readonly children: uint32[];
     projection: boolean;
     constructor(parts: owned<string[]>, children: owned<uint32[]>) {
+        this.spelled = false;
         this.typeArgument = "";
         this.typePrefix = "";
         this.qualifier = "";

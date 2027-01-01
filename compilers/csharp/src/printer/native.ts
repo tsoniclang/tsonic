@@ -1,3 +1,4 @@
+import { type Type } from "../tree/type.js";
 import { printRawCall } from "./machine/pointer.js";
 import type { Symbols } from "./types.js";
 import { type Adapter, Transport } from "../tree/binding.js";
@@ -104,7 +105,7 @@ export function returned(symbols: Symbols, output: Transport, call: string): str
         if (output.armIndex === 0) {
             return `${symbols.support("ErrorValue")}.Import(${call} ?? throw new global::System.ArgumentNullException())`;
         }
-        return `${symbols.spelling(output.type.keyword)}.From(${symbols.support("ErrorValue")}.Optional(${call}))`;
+        return `${presentFrom(symbols, output.type)}(${symbols.support("ErrorValue")}.Optional(${call}))`;
     }
     if (output.conversion === "TextLoan") {
         return `a0.Borrow(${call})`;
@@ -127,7 +128,7 @@ export function returned(symbols: Symbols, output: Transport, call: string): str
         return `${typeName(output.type)}.${output.conversion}(${call}${extent})`;
     }
     if (output.conversion === "Inline") {
-        return `${symbols.spelling(output.type.keyword)}.From(${call})`;
+        return `${presentFrom(symbols, output.type)}(${call})`;
     }
     if (output.type.emptyArray && output.conversion === "TextArrays") {
         return `${symbols.support("TextArrays")}.Empty(${call})`;
@@ -147,12 +148,12 @@ export function returned(symbols: Symbols, output: Transport, call: string): str
         return `${symbols.support(output.conversion)}.Import(${call}${count})`;
     }
     if (output.armIndex !== 0 && !output.scalar.inlineStorage.isEmpty()) {
-        return `${symbols.spelling(output.type.keyword)}.From(${symbols.spelling(output.scalar.keyword)}.ImportOptional(${call}))`;
+        return `${presentFrom(symbols, output.type)}(${symbols.spelling(output.scalar.keyword)}.ImportOptional(${call}))`;
     }
     if (output.armIndex !== 0 && output.scalar.block) {
         const count = output.extent;
         const extent = count === null ? "" : `, ${count}U`;
-        return `${symbols.spelling(output.type.keyword)}.From(${symbols.support(output.conversion)}.ImportOptional(${call}${extent}))`;
+        return `${presentFrom(symbols, output.type)}(${symbols.support(output.conversion)}.ImportOptional(${call}${extent}))`;
     }
     if (output.scalar.keyword === "object") {
         if (output.armIndex === 0) {
@@ -165,7 +166,7 @@ export function returned(symbols: Symbols, output: Transport, call: string): str
         if (output.armIndex === 0) {
             return `${symbols.spelling(output.scalar.keyword)}.Create(${call})`;
         }
-        return `${symbols.spelling(output.type.keyword)}.From(${symbols.spelling(output.scalar.keyword)}.Optional(${call}))`;
+        return `${presentFrom(symbols, output.type)}(${symbols.spelling(output.scalar.keyword)}.Optional(${call}))`;
     }
     if (output.type.nullable()) {
         return output.type.keyword === "string?"
@@ -176,7 +177,7 @@ export function returned(symbols: Symbols, output: Transport, call: string): str
     if (output.armIndex === 0) {
         return text ? `${symbols.support("StringBoundary")}.Import(${call})` : call;
     }
-    return `${symbols.spelling(output.type.keyword)}.From(${call})`;
+    return `${presentFrom(symbols, output.type)}(${call})`;
 }
 
 // Do all potentially failing argument conversions before releasing a
@@ -580,4 +581,9 @@ function additional(row: Adapter, inputs: mut<string[]>): void {
         inputs.push(`StoredItems<${row.elementPolicy}>.Copy`);
         inputs.push(`new StoredItems<${row.elementPolicy}>().Release`);
     }
+}
+
+// The native null becomes the absent value.
+function presentFrom(symbols: Symbols, type: Type): string {
+    return (type.optional ? symbols.support("Maybe") : symbols.spelling(type.keyword)) + ".From";
 }

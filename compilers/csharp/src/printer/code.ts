@@ -418,7 +418,7 @@ function syntaxCode(symbols: Symbols, row: Routine, value: Syntax): string {
             return `${symbols.support("Transfer")}.Take(ref ${childCode(symbols, row, source)})`;
         }
     }
-    let text = value.parts[0];
+    let text = value.spelled ? symbols.spelling(value.parts[0]) : value.parts[0];
     if (!value.qualifier.isEmpty()) {
         const name = value.typePrefix.isEmpty()
             ? symbols.qualifier(value.qualifier)

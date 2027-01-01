@@ -1,0 +1,148 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import { run } from "../support/generated-program.mjs";
+
+// How often a struct of that name is declared.
+function structs(code, name) {
+    return [...code.matchAll(new RegExp(`\\bstruct ${name}(?:_\\d+)?(?=[<\\s:])`, "g"))].length;
+}
+
+test("a recursive generic struct ends a long chain in steps", () => {
+    const code = run(`import { Map } from "common:collections";
+class Counted {
+    readonly id: uint32;
+    constructor(id: uint32) { this.id = id; }
+}
+class Node<T> {
+    value: T;
+    next: Node<T>[] | null;
+    constructor(value: owned<T>) { this.value = move(value); this.next = null; }
+}
+class Tree<T> {
+    value: T;
+    kids: Tree<T>[];
+    constructor(value: owned<T>) { this.value = move(value); this.kids = []; }
+}
+class Scope {
+    name: string;
+    children: Map<string, Scope>;
+    constructor(name: string) { this.name = name; this.children = new Map<string, Scope>(); }
+}
+function chain(n: uint32): Node<uint32> {
+    let top = new Node<uint32>(0);
+    for (let i: uint32 = 1; i < n; i += 1) { let above = new Node<uint32>(i); above.next = [move(top)]; top = move(above); }
+    return move(top);
+}
+export function main(): void {
+    const long = chain(200000);
+    if (long.value !== 199999) throw new Error("chain");
+    let words = new Node<string>("a"); words.next = [new Node<string>("b")];
+    const rest: borrow<Node<string>[] | null> = words.next; if (rest === null || rest[0].value !== "b") throw new Error("words");
+    let root = new Tree<Counted>(new Counted(1));
+    root.kids.push(new Tree<Counted>(new Counted(2)));
+    root.kids[0].kids.push(new Tree<Counted>(new Counted(3)));
+    if (root.kids[0].kids[0].value.id !== 3) throw new Error("tree");
+    let scope = new Scope("outer");
+    scope.children.set("inner", new Scope("inner"));
+    if (scope.children["inner"].name !== "inner") throw new Error("scope");
+}`);
+    assert.equal(structs(code, "Node"), 1);
+    assert.equal(structs(code, "Tree"), 1);
+    assert.match(code, /ListStep</);
+});
+
+test("a generic class with one shared object has one struct and ends through its handle", () => {
+    const code = run(`import { reference } from "lang:classes";
+import { move } from "lang:ownership";
+@reference class Node<T> {
+    next: Node<T> | null;
+    value: T;
+    constructor(next: owned<Node<T> | null>, value: owned<T>) { this.next = move(next); this.value = move(value); }
+    last(): borrow<T, this> { return this.value; }
+}
+class Holder<T> { node: Node<T>; constructor(node: owned<Node<T>>) { this.node = move(node); } }
+export function main(): void {
+    let head: Node<string> | null = null;
+    for (let i: int32 = 0; i < 1000; i += 1) head = new Node<string>(move(head), \`n\${i}\`);
+    const other = new Holder<int32>(new Node<int32>(null, 7));
+    if (head === null || head.last() !== "n999" || other.node.last() !== 7) throw new Error("chain");
+}`);
+    assert.equal(structs(code, "Node"), 1);
+    assert.match(code, /OwnedItems<Node</);
+});
+
+test("a long chain of shared objects calls the cleanup of each", () => {
+    const code = run(`import { drop, reference } from "lang:classes";
+import { move } from "lang:ownership";
+@reference class Node<T> {
+    value: T; next: Node<T> | null;
+    constructor(value: owned<T>, next: owned<Node<T> | null>) { this.value = move(value); this.next = move(next); }
+    @drop close(this: mut<Node<T>>): void { ended += 1; }
+}
+let ended: int32 = 0;
+export function main(): void {
+    {
+        let head: Node<string[]> | null = null;
+        for (let i: int32 = 0; i < 200000; i += 1) head = new Node<string[]>(["a"], move(head));
+        let other = new Node<int32>(1, null);
+        if (head === null || head.value.len() !== 1 || other.value !== 1) throw new Error("value");
+    }
+    if (ended !== 200001) throw new Error(\`ended \${ended}\`);
+}`);
+    assert.equal(structs(code, "Node"), 1);
+});
+
+test("a cleanup with a body for each application leaves one struct", () => {
+    const code = run(`import { drop } from "lang:classes";
+import { move } from "lang:ownership";
+async function later(n: owned<int32>): Task<int32> { return n; }
+class Waiting<T> {
+    value: T; work: Task<int32>;
+    constructor(value: owned<T>, work: owned<Task<int32>>) { this.value = move(value); this.work = move(work); }
+}
+class Guard<T extends int32 | int64> {
+    value: T;
+    constructor(value: T) { this.value = value; }
+    @drop close(this: mut<Guard<T>>): void { if (this.value > 1) { this.value -= 1; } }
+}
+class Pair<T> { a: Guard<int32>; b: T; constructor(a: owned<Guard<int32>>, b: owned<T>) { this.a = move(a); this.b = move(b); } }
+export async function main(): Task<void> {
+    const a = new Waiting<string>("x", later(4));
+    const b = new Waiting<int32>(3, later(5));
+    const c = new Guard<int32>(3);
+    const d = new Guard<int64>(4);
+    const e = new Pair<string>(new Guard<int32>(9), "p");
+    if (a.value !== "x" || b.value !== 3 || c.value !== 3 || d.value !== 4 || e.b !== "p" || e.a.value !== 9) throw new Error("values");
+}`);
+    assert.equal(structs(code, "Guard"), 1);
+    assert.match(code, /EndHook<Guard</);
+});
+
+test("the value of a map can have a null or alternatives of its own", () => {
+    const code = run(`import { Map } from "common:collections";
+class Counter { n: int32; constructor(n: int32) { this.n = n; } }
+export function main(): void {
+    let b = new Map<string, string | Counter>();
+    b.set("t", "text"); b.set("c", new Counter(3));
+    const t = b.get("t"); const c = b.get("c"); const n = b.get("n");
+    if (t === null || !is<string>(t) || t !== "text") throw new Error("text");
+    if (c === null || !is<Counter>(c) || c.n !== 3 || n !== null) throw new Error("union");
+}`);
+    assert.equal(structs(code, "Map"), 1);
+});
+
+test("a struct whose name the runtime has too keeps its members", () => {
+    const code = run(`import { Map } from "common:collections";
+class Maybe { n: int32; constructor(n: int32) { this.n = n; } }
+class Owner<T> { value: T; constructor(value: owned<T>) { this.value = move(value); } read(): borrow<T, this> { return this.value; } }
+class Entry { readonly list: string[]; constructor(text: string) { this.list = [text]; } size(): uint32 { return this.list.len(); } }
+export function main(): void {
+    let rows = new Map<string, Entry>();
+    rows.set("a", new Entry("x"));
+    const first = new Owner<Maybe>(new Maybe(4));
+    const second = new Owner<Entry>(new Entry("y"));
+    const maybe: Entry | null = rows.remove("a");
+    if (first.read().n !== 4 || second.read().size() !== 1 || maybe === null || maybe.size() !== 1) throw new Error("names");
+}`);
+    assert.equal(structs(code, "Map"), 1);
+});

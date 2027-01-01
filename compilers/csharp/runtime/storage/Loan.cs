@@ -95,3 +95,15 @@ internal struct Owner
     }
     internal void End() => this = default;
 }
+
+// The struct with the fields of a shared object ends it through its handle.
+internal interface OwnedValue
+{
+    static abstract void Release(ref Owner value);
+}
+
+internal readonly struct OwnedItems<T> : Items<Owner> where T : struct, OwnedValue
+{
+    public static bool Releases => true;
+    public void Release(ref Owner value) => T.Release(ref value);
+}

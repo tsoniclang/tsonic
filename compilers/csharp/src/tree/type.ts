@@ -23,7 +23,9 @@ export class Type implements ImplicitlyCopyable {
     endOf(place: string): string {
         return this.throughPolicy()
             ? `global::Tsonic.Runtime.Transfer.End<${this.keyword}, ${this.itemRelease}>(ref ${place})`
-            : place + this.operation("End");
+            : this.indirect && !this.itemRelease.isEmpty()
+              ? `global::Tsonic.Runtime.Transfer.End<global::Tsonic.Runtime.Owner, ${this.itemRelease}>(ref ${place})`
+              : place + this.operation("End");
     }
     operation(name: string): string {
         return "." + name + this.storageSuffix + "()";

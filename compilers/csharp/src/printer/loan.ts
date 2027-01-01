@@ -93,7 +93,8 @@ function projection(symbols: Symbols, base: string, value: Reference): string {
         }
         const object = member.position;
         if (member.name === "object" && object !== null) {
-            name += `.Data<${symbols.spelling(symbols.closed(object))}>()`;
+            const holder = member.armType;
+            name += `.Data<${symbols.spelling(holder === null ? symbols.closed(object) : holder.keyword)}>()`;
             continue;
         }
         const type = member.armType;

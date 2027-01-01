@@ -40,11 +40,14 @@ export function printType(item: Struct, members: string[] | null, symbols: Symbo
     const copied = item.type.copyMethod();
     const stored = item.type.retained && (copied || item.parameters.len() !== 0);
     const end: borrow<Routine | null> = item.end;
+    const pending = end !== null && end.stepped ? ", " + symbols.support("PendingAction") : "";
     const policy = stored
-        ? ` : StoredValue<${symbols.spelling(item.definition())}>${end !== null && end.stepped ? ", " + symbols.support("PendingAction") : ""}`
-        : item.unionPattern
-          ? " : global::System.Runtime.CompilerServices.IUnion"
-          : "";
+        ? ` : StoredValue<${symbols.spelling(item.definition())}>${pending}`
+        : item.handle !== null && end !== null
+          ? ` : ${symbols.support("OwnedValue")}${pending}`
+          : item.unionPattern
+            ? " : global::System.Runtime.CompilerServices.IUnion"
+            : "";
     const interfaces: borrow<string[] | null> = symbols.interfaces.get(item.stem);
     const bases = interfaces === null ? policy : policy + (policy.isEmpty() ? " : " : ", ") + interfaces.join(", ");
     if (item.unionPattern) {
@@ -94,6 +97,9 @@ export function printType(item: Struct, members: string[] | null, symbols: Symbo
     }
     if (item.type.retained && item.tags.len() === 0) {
         recordStorage(lines, item, symbols);
+    }
+    if (item.handle !== null) {
+        formEnd(lines, item, symbols);
     }
     if (members !== null) {
         for (const body of members) {

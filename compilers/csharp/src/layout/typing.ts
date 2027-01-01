@@ -550,7 +550,7 @@ function aggregateWritten(shapes: Shapes, scopes: Scopes | null, written: Writte
     let result = row.named(form.stem + args);
     result.product = shapes.table.generics.product(shapes.program, written.type);
     if (result.storage()) {
-        result.itemRelease = `StoredItems<${form.stem}${args}>`;
+        result.itemRelease = `${result.indirect ? "OwnedItems" : "StoredItems"}<${form.stem}${args}>`;
     }
     return result;
 }

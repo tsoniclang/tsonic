@@ -45,8 +45,9 @@ export function writtenOf(type: Type, closed: TypeId): Written {
 }
 
 // An alternative of a union, as the alias of the union writes it.
-export function armSlot(shapes: Shapes, scopes: mut<Scopes>, union: Written, arm: TypeId): Type {
+export function armSlot(shapes: Shapes, scopes: mut<Scopes>, receiver: Written, arm: TypeId): Type {
     const program: borrow<Program> = shapes.program;
+    const union = scopes.resolved(program, shapes.table.definitions, receiver);
     if (shapes.table.generics.form(union.type) === null) {
         return slotType(shapes, scopes, union.closed(arm));
     }
@@ -61,8 +62,9 @@ export function armSlot(shapes: Shapes, scopes: mut<Scopes>, union: Written, arm
 }
 
 // A field of an application has the type that its declaration gives it, in the scope of that application.
-export function fieldSlot(shapes: Shapes, scopes: mut<Scopes>, owner: Written, position: uint32): Type {
+export function fieldSlot(shapes: Shapes, scopes: mut<Scopes>, receiver: Written, position: uint32): Type {
     const program: borrow<Program> = shapes.program;
+    const owner = scopes.resolved(program, shapes.table.definitions, receiver);
     const field = program.field(program.at(fieldRun(program, owner.type), position));
     if (shapes.table.generics.form(owner.type) === null) {
         return storedField(shapes, slotType(shapes, scopes, owner.closed(field.type)), owner.type, position);
