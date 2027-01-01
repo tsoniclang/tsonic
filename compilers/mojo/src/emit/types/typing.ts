@@ -1,3 +1,4 @@
+import { parameterIndex, parameterType, variablePosition } from "./parameters.js";
 import { genericClass, type Generics, openField } from "../../layout/generic.js";
 import type { InstanceKey, ClosureKey } from "@core/storage/key";
 import { Host, type Target, type Invocation } from "@program/targets/control/bodies";
@@ -34,6 +35,7 @@ import {
     runtimeBox,
     runtimeKeep,
     runtimeKeepMaybe,
+    runtimeReadof,
     RuntimeName,
     runtimeReturned,
     runtimeSpace,
@@ -412,7 +414,7 @@ export function inferredType(link: mut<Link>, source: TypeId | null, type: TypeI
         return openInput(link, closed);
     }
     if (source !== null && link.program.types.at(source).open) {
-        if (variableIndex(link, source, link.genericOwner, link.genericRoutine) !== null) {
+        if (parameterIndex(link, source) !== null) {
             return declaredType(link, source, type);
         }
     }
@@ -467,56 +469,11 @@ export function receiverType(link: mut<Link>, type: TypeId): Id<Type> {
     return withOrigins(link, binding, type, inputs);
 }
 
-// Follow declaration positions. A fixed type may coincide with the first
-// substitution of a type variable, as may two unrelated substitutions.
-function variablePosition(
-    link: Link,
-    source: TypeId,
-    owner: TypeId | null,
-    routine: Id<InstanceKey> | null,
-): uint32 | null {
-    const shape = link.program.types.at(source).shape;
-    if (!is<Variable>(shape) || shape.asked) {
-        return null;
-    }
-    let position = shape.position;
-    if (owner !== null) {
-        const subject = link.program.types.at(owner).shape;
-        if (!is<ClassType>(subject) || !subject.declaration.same(shape.declaration)) {
-            if (routine === null) {
-                return null;
-            }
-            position += link.program.types.argumentCount(owner);
-        }
-    }
-    return position;
-}
-
-function variableIndex(
-    link: Link,
-    source: TypeId,
-    owner: TypeId | null,
-    routine: Id<InstanceKey> | null,
-): uint32 | null {
-    if (owner !== null && shaped(link.program, owner)) {
-        return link.names.families.shapeVariable(owner, source);
-    }
-    const position = variablePosition(link, source, owner, routine);
-    return position === null ? null : link.names.families.variable(owner, routine, position);
-}
-
-// The scope here belongs to the callee, even when a concrete caller supplies the text.
-export function variableLoan(link: Link, id: Id<InstanceKey>, source: TypeId | null): boolean {
-    if (source === null || !link.program.types.at(source).open) {
-        return false;
-    }
-    const owner = link.program.instance(id).application.owner;
-    if (link.names.methods.name(id) !== null) {
-        return (
-            owner !== null && link.names.families.applied(owner) && variableIndex(link, source, owner, null) !== null
-        );
-    }
-    return link.names.families.routine(id) && variableIndex(link, source, owner, id) !== null;
+// ReadOf[K, o]
+export function readLoan(link: mut<Link>, value: Id<Type>, from: Id<Type> | null): Id<Type> {
+    const name = link.runtime(runtimeReadof);
+    const shown = from === null ? origin(link, false) : from;
+    return link.typeOf2(name, value, shown);
 }
 
 function projected(link: mut<Link>, source: TypeId): Id<Type> | null {
@@ -542,7 +499,7 @@ function projected(link: mut<Link>, source: TypeId): Id<Type> | null {
     if (!is<Variable>(shape) || shape.asked) {
         return null;
     }
-    const position = variablePosition(link, source, link.genericOwner, id);
+    const position = variablePosition(link, source, link.genericOwner);
     if (position === null) {
         return null;
     }
@@ -570,7 +527,7 @@ export function declaredType(link: mut<Link>, source: TypeId | null, type: TypeI
     if (projection !== null) {
         return projection;
     }
-    const index = variableIndex(link, source, link.genericOwner, link.genericRoutine);
+    const index = parameterIndex(link, source);
     if (index !== null && scope !== null) {
         const binding = link.tree.typeParameters.at(link.tree.typeParameters.item(scope, index)).binding;
         const member = link.genericOwner !== null && link.genericRoutine === null;
@@ -624,11 +581,14 @@ export function boundContent(
             ? contentType(link, type, content)
             : lent(link, type, content.mutable(), from);
     }
-    if (
-        content.read() &&
-        spanArm(link, type) &&
-        variableIndex(link, source, link.genericOwner, link.genericRoutine) === null
-    ) {
+    const shown = onlyArm(link.program, source) ?? source;
+    if (content.read() && parameterType(link, shown)) {
+        const inside = onlyArm(link.program, type) ?? type;
+        const value = declaredType(link, shown, inside);
+        const loan = readLoan(link, value, from);
+        return shown.same(source) ? loan : link.typeOf1(intrinsicOptional, loan);
+    }
+    if (content.read() && spanArm(link, type) && parameterIndex(link, source) === null) {
         return from === null || content.owned()
             ? contentType(link, type, content)
             : lent(link, type, content.mutable(), from);
@@ -900,10 +860,6 @@ export function directBody(link: Link, call: Invocation): uint32 | null {
 export function wholeResult(link: Link, body: uint32 | null, type: TypeId, mode: PassingMode): boolean {
     if (body === null || !mode.read()) {
         return false;
-    }
-    if (spanArm(link, type)) {
-        const id = link.layout.selected.body(body, new Host()).id;
-        return is<Id<InstanceKey>>(id) && variableLoan(link, id, link.names.families.source.result(id));
     }
     return wholeUnion(link, type, link.layout.selected.unions.result(body));
 }

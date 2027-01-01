@@ -1,6 +1,6 @@
 import type { ClosureKey } from "@core/storage/key";
 import type { Frame, Home } from "../frame/frame.js";
-import { concreteField, heldAs, heldChange, holding, flagField } from "../frame/held.js";
+import { concreteField, flagField, heldChange, heldOf, holding } from "../frame/held.js";
 import { captureIndex, inputFor } from "../../selection/frames.js";
 import { fieldForm } from "../frame/bindings.js";
 import { capturedName, captureName, environmentPointer } from "./environment.js";
@@ -364,7 +364,7 @@ function wrapperInput(reading: Reading, frame: mut<Frame>, source: BindingRef, i
         return value;
     }
     if (!row.mode.owned()) {
-        const held = heldAs(frame.link, row.type, row.mode);
+        const held = heldOf(frame.link, row.declared, row.type, row.mode);
         return holding(frame.link, value, held);
     }
     return plainType(reading.program, row.type) ? value : take(frame.link.tree, value);

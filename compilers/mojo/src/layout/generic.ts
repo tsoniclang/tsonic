@@ -24,7 +24,7 @@ import type { Layout } from "./layout.js";
 import { onlyArm, tagged } from "./union.js";
 
 // The forms that take the types inside them as parameters in Mojo as well.
-function open(kind: Kind): boolean {
+export function open(kind: Kind): boolean {
     return (
         kind.same(kindList) ||
         kind.same(kindNominal) ||
@@ -359,6 +359,11 @@ export class Generics {
         );
     }
 
+    // Whether a value of the type owns what its argument at this place names.
+    stores(program: Program, type: TypeId, position: uint32): boolean {
+        return !program.types.kind(type).same(kindNominal) || this.stored.has(program, type, position);
+    }
+
     // Whether a value of the type owns a value whose type is a parameter.
     owns(program: Program, type: TypeId): boolean {
         if (!program.types.open(type)) {
@@ -380,8 +385,7 @@ export class Generics {
             return false;
         }
         for (let i: uint32 = 0; i < program.types.argumentCount(type); i += 1) {
-            const held = !kind.same(kindNominal) || this.stored.has(program, type, i);
-            if (held && this.owns(program, program.types.argument(type, i))) {
+            if (this.stores(program, type, i) && this.owns(program, program.types.argument(type, i))) {
                 return true;
             }
         }
@@ -395,38 +399,4 @@ function mark(rows: mut<Uint32Vector>, position: uint32, set: boolean): boolean 
     }
     rows.replace(position, 1);
     return true;
-}
-
-// The parameters of a class whose native form a body depends on: it reads, lends, copies or compares such a value. An owned
-// value that only moves, or ends, has the same text for every type.
-export function exposed(
-    program: Program,
-    type: TypeId,
-    owner: TypeId,
-    marks: mut<Uint32Vector>,
-    inside: boolean,
-): void {
-    if (!program.types.open(type)) {
-        return;
-    }
-    const shape = program.types.at(type).shape;
-    if (is<Variable>(shape)) {
-        if (program.types.nominalOwner(owner).same(shape.declaration)) {
-            marks.replace(shape.position, 1);
-        }
-        return;
-    }
-    const kind = program.types.kind(type);
-    if (open(kind) && !inside) {
-        return;
-    }
-    if (kind.same(kindUnion)) {
-        for (let i: uint32 = 0; i < program.types.memberCount(type); i += 1) {
-            exposed(program, program.types.member(type, i), owner, marks, inside);
-        }
-        return;
-    }
-    for (let i: uint32 = 0; i < program.types.argumentCount(type); i += 1) {
-        exposed(program, program.types.argument(type, i), owner, marks, true);
-    }
 }

@@ -63,6 +63,9 @@ export class OutputNames {
     // By instance and by module constant. Null if the output does not have it.
     private instances: List<string | null>;
     private hosts: List<string>;
+    // By the first application of a routine: the function that chooses between its bodies.
+    private choosers: PairIndex;
+    private chooserNames: List<string>;
     private constants: List<string | null>;
 
     constructor(program: Program, order: OutputOrder, layout: Layout, functions: owned<FunctionLinks>) {
@@ -111,7 +114,8 @@ export class OutputNames {
         }
         const visible = publicTypes(program, layout.contents, order.selection.facts.entries);
         const candidates = new Candidates(program, layout, order);
-        const families = new Families(program, layout, order.types, visible, candidates.witnesses, records.given);
+        let families = new Families(program, layout, order.types, visible, candidates.witnesses, records.uses);
+        families.limit(program, layout, order.types);
         constructors.share(families, records);
         const structs = new OutputStructs(program, order, layout, names, families);
         this.visible = move(visible);
@@ -119,6 +123,18 @@ export class OutputNames {
         this.traitNames = traitNames(program, families, names, spelling);
         this.records = move(records);
         this.modules = new OutputModules(program, order, structs);
+        this.choosers = new PairIndex();
+        this.chooserNames = createList<string>();
+        for (let position: uint32 = 0; position < program.instances(); position += 1) {
+            const id = new Id<InstanceKey>(position);
+            const first = families.template(id);
+            if (!families.asked(id) || this.choosers.lookup(first.position, 0) !== null) {
+                continue;
+            }
+            const row = program.instance(first);
+            this.choosers.insert(first.position, 0, rowCount(this.chooserNames));
+            appendRow(this.chooserNames, names.free(row.module.position, spelling.routine(row.name)));
+        }
         let stems = new Stems();
         let pending = new IdList<InstanceKey>();
         for (let position: uint32 = 0; position < program.instances(); position += 1) {
@@ -189,6 +205,10 @@ export class OutputNames {
     }
     instance(id: InstanceId): string {
         return known(rowAt(this.instances, id.position));
+    }
+    chooser(first: InstanceId): string {
+        const position = this.choosers.lookup(first.position, 0);
+        return known(position === null ? null : rowAt(this.chooserNames, position));
     }
     host(index: uint32): string {
         return rowAt(this.hosts, index);

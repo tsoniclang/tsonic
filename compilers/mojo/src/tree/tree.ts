@@ -64,6 +64,9 @@ export class Tree {
     private keeps: PairIndex;
     private typed: PairIndex;
     private passing: PairIndex;
+    // By binding and by expression: the parameter K of a read loan ReadOf[K, o].
+    private lentNames: PairIndex;
+    private loans: PairIndex;
     // The names that an expression uses.
     private uses: PairIndex;
     parameters: Rows<Parameter>;
@@ -96,6 +99,8 @@ export class Tree {
         this.keeps = new PairIndex();
         this.typed = new PairIndex();
         this.passing = new PairIndex();
+        this.lentNames = new PairIndex();
+        this.loans = new PairIndex();
         this.uses = new PairIndex();
         this.parameters = new Rows<Parameter>();
         this.fields = new Rows<StructField>();
@@ -153,6 +158,21 @@ export class Tree {
     passes(value: Id<Expression>): boolean {
         const row = this.expressions.at(value);
         return is<Reference>(row) && this.passing.lookup(row.binding.position, 0) !== null;
+    }
+    // The read loan of a value whose type is a parameter: a StringSpan, a number or a pointer.
+    markLoan(this: mut<Tree>, binding: Id<Binding>, type: Id<Type>): void {
+        this.lentNames.insert(binding.position, 0, type.position);
+    }
+    asLoan(this: mut<Tree>, value: Id<Expression>, type: Id<Type>): Id<Expression> {
+        this.loans.insert(value.position, 0, type.position);
+        return value;
+    }
+    // The parameter whose value the loan shows. Null for any other value.
+    loanOf(value: Id<Expression>): Id<Type> | null {
+        const row = this.expressions.at(value);
+        const named = is<Reference>(row) ? this.lentNames.lookup(row.binding.position, 0) : null;
+        const type = named ?? this.loans.lookup(value.position, 0);
+        return type === null ? null : new Id<Type>(type);
     }
     markTyped(this: mut<Tree>, value: Id<Expression>, short: Id<Expression>): void {
         this.typed.insert(value.position, 0, short.position);

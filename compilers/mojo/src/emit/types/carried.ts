@@ -1,3 +1,4 @@
+import { variableLoan } from "./parameters.js";
 import { Id } from "@base/identity/id";
 import type { BindingRef } from "@core/bodies/structure";
 import { InstanceKey } from "@core/storage/key";
@@ -24,7 +25,6 @@ import {
     openChange,
     readsLoans,
     spanArm,
-    variableLoan,
 } from "./typing.js";
 
 // The inputs of a routine: the loans and the origins that they bring along.
@@ -135,9 +135,19 @@ function returnsInput(link: Link, body: SelectedBody, id: BindingRef): boolean {
     return false;
 }
 
+// Whether the input shows a value of a parameter of this function: key: ReadOf[K, o].
+export function parameterInput(link: Link, body: SelectedBody, id: BindingRef): boolean {
+    const row = body.binding(id);
+    const key = body.id;
+    return row.mode.read() && !link.inDevice() && is<Id<InstanceKey>>(key) && variableLoan(link, key, row.declared);
+}
+
 // The writer of an input and each of its callers ask here for the form of a text.
 export function textInput(link: Link, body: SelectedBody, id: BindingRef): boolean {
     const row = body.binding(id);
+    if (parameterInput(link, body, id)) {
+        return false;
+    }
     return (
         (row.mode.read() && spanArm(link, row.type) && storedAccess(link, body, id) !== null) ||
         spanInput(link, body, id)
@@ -149,9 +159,7 @@ function spanInput(link: Link, body: SelectedBody, id: BindingRef): boolean {
     if (body.canSuspend || link.inDevice() || !row.mode.read() || !link.program.types.kind(row.type).same(kindString)) {
         return false;
     }
-    const key = body.id;
     return (
-        (!is<Id<InstanceKey>>(key) || !variableLoan(link, key, row.declared)) &&
         !returnsInput(link, body, id) &&
         !row.storage.suspended &&
         // A stored text is a span with the origin of its bytes. It needs no address of a String.

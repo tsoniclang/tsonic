@@ -129,6 +129,11 @@ export const runtimeEndmaybe = new RuntimeName(endFile, "endmaybe", false);
 export const runtimeEndlist = new RuntimeName(endFile, "endlist", false);
 export const runtimeEndarray = new RuntimeName(endFile, "endarray", false);
 
+export const runtimeReadof = new RuntimeName(endFile, "ReadOf", false);
+export const runtimeLendany = new RuntimeName(endFile, "lendany", false);
+export const runtimeCopyany = new RuntimeName(endFile, "copyany", false);
+export const runtimeSameany = new RuntimeName(endFile, "sameany", false);
+
 export const runtimePoplast = new RuntimeName(listFile, "poplast", false);
 export const runtimeRemoveat = new RuntimeName(listFile, "removeat", true);
 export const runtimeDrainlist = new RuntimeName(listFile, "drainlist", false);

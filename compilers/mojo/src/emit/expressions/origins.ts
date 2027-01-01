@@ -16,7 +16,7 @@ import { loanMaybe, loanUnion, loanView, loanWide, loanForm } from "../../layout
 import { absence, dispatched, onlyArm, scalar } from "../../layout/union.js";
 import { runtimeWithin, runtimeWithinmut, runtimeWithintext } from "../../runtime/catalog.js";
 import type { Binding } from "../../tree/binding.js";
-import { intrinsicReceiver, intrinsicStaticOrigin } from "../../tree/intrinsic.js";
+import { intrinsicRebindVar, intrinsicReceiver, intrinsicStaticOrigin } from "../../tree/intrinsic.js";
 import { absent } from "../../tree/literal.js";
 import { Member, Receiver, Reference, type Expression } from "../../tree/expression.js";
 import { Associated, OriginOfPlaces, originRead, type Type } from "../../tree/type.js";
@@ -24,11 +24,11 @@ import type { Tree } from "../../tree/tree.js";
 import { applied } from "../adapters/apply.js";
 import type { ExpressionId } from "../frame/expression.js";
 import type { Frame } from "../frame/frame.js";
-import { type Held, heldAs, heldChange, heldRead, heldSpan, heldValue, holding } from "../frame/held.js";
+import { type Held, heldAs, heldChange, heldRead, heldSpan, heldValue, holding, rebound } from "../frame/held.js";
 import type { Link } from "../frame/link.js";
 import type { Reading } from "../frame/source.js";
 import { captureSlot, lends } from "../types/environment.js";
-import { changesLoans, interfaceLoan, loanRecord, readsLoans } from "../types/typing.js";
+import { changesLoans, interfaceLoan, loanRecord, readLoan, readsLoans } from "../types/typing.js";
 
 // The places that one loan can refer to.
 export class Owners {
@@ -406,6 +406,13 @@ export function grant(link: mut<Link>, origin: Id<Type>, value: ExpressionId, he
         const span = holding(link, value, heldSpan);
         const text = applied(link, runtimeWithintext, origin, span);
         return link.tree.asSpan(text);
+    }
+    const parameter = held.parameter;
+    if (parameter !== null) {
+        const loan = holding(link, value, held);
+        const type = readLoan(link, parameter, origin);
+        const given = rebound(link, intrinsicRebindVar, type, loan);
+        return link.tree.asLoan(given, parameter);
     }
     if ((!held.same(heldRead) && !held.same(heldChange)) || exact(link.tree, origin, value)) {
         return holding(link, value, held);

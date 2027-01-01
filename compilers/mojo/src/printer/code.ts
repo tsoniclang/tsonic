@@ -49,7 +49,7 @@ import {
 import type { Tree } from "../tree/tree.js";
 import { floatText, integerText } from "./numbers.js";
 import { leftStrength, rightStrength, strength } from "./strength.js";
-import { originParameters, structHead } from "./struct.js";
+import { conforming, originParameters, structHead } from "./struct.js";
 import { TypePrinter } from "./types.js";
 import { identifier, quote, conventionWord } from "./words.js";
 
@@ -352,6 +352,10 @@ export class Code {
         if (value !== null) {
             this.text.out.text(" -> ");
             this.text.type(value);
+        }
+        const conditions = method === null ? null : method.conditions;
+        if (conditions !== null) {
+            conforming(this.text, "Deinitable", conditions, true);
         }
         this.text.out.text(":");
         if (trailing !== null) {

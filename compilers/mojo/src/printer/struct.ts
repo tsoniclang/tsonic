@@ -45,11 +45,16 @@ export function associatedTypes(text: mut<TypePrinter>, entries: Run<StructField
 function conditional(text: mut<TypePrinter>, trait: string, held: Run<TypeParameter>): void {
     text.out.text(", ");
     text.intrinsic(trait);
+    conforming(text, trait, held, false);
+}
+
+// where conforms_to(K, Deinitable) and …
+export function conforming(text: mut<TypePrinter>, trait: string, held: Run<TypeParameter>, member: boolean): void {
     for (let i: uint32 = 0; i < held.count; i += 1) {
         const parameter = text.tree.typeParameters.at(text.tree.typeParameters.item(held, i));
         text.out.text(i === 0 ? " where " : " and ");
         text.intrinsic("conforms_to");
-        text.out.text("(");
+        text.out.text(member ? "(Self." : "(");
         text.name(parameter.binding);
         text.out.text(", ");
         text.intrinsic(trait);

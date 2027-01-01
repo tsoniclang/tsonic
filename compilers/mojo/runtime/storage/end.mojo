@@ -126,3 +126,14 @@ def copyany[T: Movable, o: ImmOrigin](loan: ReadOf[T, o]) -> T:
         return rebind_var[T](loan)
     else:
         return rebind_var[T](rebind[Pointer[downcast[T, Copyable], o]](loan)[].copy())
+
+
+# Whether two read loans of one parameter show the same value. Only texts and values of plain bits have an equality here.
+@always_inline
+def sameany[T: Movable, a: ImmOrigin, b: ImmOrigin](left: ReadOf[T, a], right: ReadOf[T, b]) -> Bool:
+    comptime if T == String:
+        return rebind[StringSpan[a]](left) == rebind[StringSpan[b]](right)
+    elif conforms_to(T, TrivialRegisterPassable):
+        return rebind[downcast[T, Equatable]](left) == rebind[downcast[T, Equatable]](right)
+    else:
+        comptime assert False, "a defect of the compiler: no equality for this type"

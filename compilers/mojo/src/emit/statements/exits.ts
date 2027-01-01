@@ -1,3 +1,4 @@
+import { declaredAt } from "../expressions/declared.js";
 import { calledOrigin } from "../expressions/origins.js";
 import { grant } from "../expressions/origins.js";
 import { readsDestination } from "../expressions/growth.js";
@@ -43,7 +44,7 @@ import { integer, binary, reference } from "../frame/expression.js";
 import type { ExpressionId } from "../frame/expression.js";
 import { DeferredExit } from "../frame/frame.js";
 import type { Frame, CatchBoundary } from "../frame/frame.js";
-import { type Held, initialized, heldAs, exposed, holding, heldRead } from "../frame/held.js";
+import { type Held, exposed, heldOf, heldRead, holding, initialized } from "../frame/held.js";
 import type { Link } from "../frame/link.js";
 import { failing, handled, disposition } from "../frame/signals.js";
 import type { Reading } from "../frame/source.js";
@@ -229,7 +230,7 @@ function callStatement(call: ExpressionId, stops: boolean): Statement {
 }
 
 // How the result of a call arrives: as a value, a loan or a change.
-function givenMode(reading: Reading, call: Invocation): PassingMode {
+export function givenMode(reading: Reading, call: Invocation): PassingMode {
     const signature = call.signature;
     const target: borrow<Target> = call.target;
     if (is<MachineTarget>(target)) {
@@ -333,7 +334,8 @@ export function callResult(
     const mode = givenMode(reading, call.target);
     const body = directBody(frame.link, call.target);
     const whole = wholeResult(frame.link, body, type, mode);
-    const held = whole ? heldRead : heldAs(frame.link, type, mode);
+    const declared = declaredAt(frame, node);
+    const held = whole ? heldRead : heldOf(frame.link, declared, type, mode);
     const kind = frame.link.program.types.kind(type);
     const returns = !kind.same(kindVoid) && !kind.same(kindNever);
     const arrives = returns ? new GivenResult(type, mode, held, whole) : null;

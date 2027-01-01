@@ -1,3 +1,4 @@
+import { declaredAt, readHeld, sameParameter } from "./declared.js";
 import { presentLeft } from "./coalesce.js";
 import { LeftValue } from "./coalesce.js";
 import { suppliedObject } from "./suppliers.js";
@@ -118,12 +119,12 @@ import type { ExpressionId } from "../frame/expression.js";
 import { Growing } from "../frame/frame.js";
 import type { Frame } from "../frame/frame.js";
 import { returned, returning } from "../frame/returning.js";
-import { exposed, heldAs, holding } from "../frame/held.js";
+import { type Held, exposed, heldOf, heldValue, holding } from "../frame/held.js";
 import { decide } from "../frame/signals.js";
 import type { Reading } from "../frame/source.js";
 import { PreparedCall, writeTarget } from "../operations/invoke.js";
 import { followed, movedOut } from "../slots/moved.js";
-import { checkAt } from "../statements/exits.js";
+import { checkAt, givenMode } from "../statements/exits.js";
 import { activeCase, awaitTask, branch, resumed } from "../suspension/resume.js";
 import { captureCount, captureSlot } from "../types/environment.js";
 import { constructed, constructedType } from "../values/array.js";
@@ -356,6 +357,11 @@ function writeCompare(reading: Reading, frame: mut<Frame>, id: ExpressionRef, no
         const same = node.relation.same(relationEqual);
         return binary(frame.link.tree, same ? operatorIs : operatorIsNot, left, right);
     }
+    const held = readHeld(reading, frame, node.left.expression);
+    if (held.parameter !== null) {
+        const same = sameParameter(frame, held, left, right);
+        return node.relation.same(relationEqual) ? same : negated(frame.link.tree, same);
+    }
     const present = presentCompare(reading, frame, node, left, right);
     if (present !== null) {
         return present;
@@ -419,7 +425,8 @@ function writeConditional(
     suppliers.branch(reading, frame, node.no, type, deliveredType(reading, node.no));
     const owners = suppliers.origin(frame.link);
     const result = joinPlace(reading, frame, id, access, owners);
-    const mode = heldAs(frame.link, reading.body.expression(id).type, access);
+    const declared = declaredAt(frame, id);
+    const mode = heldOf(frame.link, declared, reading.body.expression(id).type, access);
     const waits = pauses(frame, id);
     const join = new Join(result, waits, id, access, owners);
     const start = frame.mark();
@@ -545,7 +552,8 @@ function writeCoalesce(
     const delivered = payload !== null && needsPayload ? payload : target;
     const owners = coalescedOwners(reading, frame, node, target, delivered);
     const result = joinPlace(reading, frame, id, node.fallback.mode, owners);
-    const mode = heldAs(frame.link, target, node.fallback.mode);
+    const declared = declaredAt(frame, id);
+    const mode = heldOf(frame.link, declared, target, node.fallback.mode);
     const waits = pauses(frame, id);
     const join = new Join(result, waits, id, node.fallback.mode, owners);
     if (is<AbsentLiteral>(frame.link.tree.expressions.at(first))) {
@@ -736,7 +744,9 @@ function writeCall(
     separateElements(reading, frame, node, args);
     handoff(reading, frame, node, args);
     const value = writeTarget(reading, frame, node, prepared, args);
-    const result = value !== null && node.target.retainsTask ? retained(frame, node.target, expr.type, value) : value;
+    const held: Held = givenMode(reading, node.target).read() ? readHeld(reading, frame, id) : heldValue;
+    const loan = value !== null && held.parameter !== null ? exposed(frame.link, value, held) : value;
+    const result = loan !== null && node.target.retainsTask ? retained(frame, node.target, expr.type, loan) : loan;
     if (result === null || use === null || use.save === null) {
         const start = frame.written();
         complete(reading, frame, node.invoke);

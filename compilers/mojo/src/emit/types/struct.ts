@@ -141,9 +141,30 @@ function making(link: mut<Link>, program: Program, layout: Layout, id: InstanceI
     if (genericClass(program, type) && !link.names.families.member(id)) {
         return closedMaking(link, program, layout, id);
     }
+    link.memberRoutine = id;
     const routine = writeBody(link, program, layout.selected, layout.bodies.instance(id), new Host());
+    link.memberRoutine = null;
     const initialized = emptyReference(link, type) ? withIdentity(link, routine) : routine;
-    return new Method("__init__", conventionMake, null, initialized);
+    let method = new Method("__init__", conventionMake, null, initialized);
+    method.variables = link.signature(null);
+    method.conditions = conditions(link, type, id);
+    return method;
+}
+
+// The parameters that Mojo must be able to end for this method of the one struct.
+function conditions(link: mut<Link>, type: TypeId, id: InstanceId): Run<TypeParameter> | null {
+    const variables = link.variables;
+    if (variables === null || !genericClass(link.program, type)) {
+        return null;
+    }
+    let held = new IdList<TypeParameter>();
+    for (let i: uint32 = 0; i < link.program.types.argumentCount(type); i += 1) {
+        const index = link.names.families.variable(type, null, i);
+        if (index !== null && link.names.families.ended(id, i)) {
+            held.append(link.tree.typeParameters.item(variables, index));
+        }
+    }
+    return held.count() === 0 ? null : link.tree.typeParameters.run(held);
 }
 
 // def __init__(out self: Map[String, UInt32], …): a body that depends on the native form of an argument
@@ -157,7 +178,9 @@ function closedMaking(link: mut<Link>, program: Program, layout: Layout, id: Ins
     link.variables = null;
     link.genericOwner = null;
     const self = valueType(link, built);
+    link.memberRoutine = id;
     const routine = writeBody(link, program, layout.selected, layout.bodies.instance(id), new Host());
+    link.memberRoutine = null;
     const initialized = emptyReference(link, built) ? withIdentity(link, routine) : routine;
     link.variables = variables;
     link.genericOwner = owner;
@@ -305,9 +328,13 @@ export function writeStruct(
         }
         const inputs = program.instance(id).signature.inputs;
         const access = program.input(program.at(inputs, 0)).content;
+        link.memberRoutine = id;
         const body = writeBody(link, program, layout.selected, layout.bodies.instance(id), new Host());
+        link.memberRoutine = null;
         const convention = access.owned() ? conventionEnd : access.mutable() ? conventionChange : conventionRead;
-        const method = new Method(name, convention, null, body);
+        let method = new Method(name, convention, null, body);
+        method.variables = link.signature(null);
+        method.conditions = conditions(link, type, id);
         const memberId = link.tree.methods.add(method);
         attach(link.tree.members, program.comments(siteOf(program, program.instance(id).origin)), memberId, memberId);
         methods.append(memberId);

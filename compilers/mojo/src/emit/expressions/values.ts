@@ -1,3 +1,4 @@
+import { declaredAt, readHeld } from "./declared.js";
 import { leaveEmpty, splitPath } from "../slots/split.js";
 import { Id } from "@base/identity/id";
 import { IdList } from "@base/identity/list";
@@ -45,10 +46,10 @@ import {
 } from "./places.js";
 import { selects } from "./use.js";
 import { eventAt } from "../frame/events.js";
-import { invoke, reference, truth, typeValue } from "../frame/expression.js";
+import { invoke, reference, shown, truth, typeValue } from "../frame/expression.js";
 import type { ExpressionId } from "../frame/expression.js";
 import type { Frame } from "../frame/frame.js";
-import { exposed, heldAs } from "../frame/held.js";
+import { type Held, exposed, heldOf, heldValue } from "../frame/held.js";
 import type { Reading } from "../frame/source.js";
 import { checkedOperation } from "../statements/exits.js";
 import { fixedLayout } from "../types/fixed.js";
@@ -139,7 +140,8 @@ export function projected(
             return value;
         }
         const field = fieldAt(reading.program, type, part.position);
-        const held = heldAs(frame.link, field.type, field.content);
+        const source = use === null ? null : declaredAt(frame, use.expression);
+        const held = heldOf(frame.link, source, field.type, field.content);
         return exposed(frame.link, value, held);
     }
     if (is<SharedField>(part)) {
@@ -154,6 +156,11 @@ export function projected(
         }
         if (use !== null && !is<MoveValue>(use.access)) {
             const carrier = new UnionBase(type, base, deliveredRead(reading, frame, node.base));
+            const held: Held = carrier.read && use !== null ? readHeld(reading, frame, use.expression) : heldValue;
+            if (held.parameter !== null) {
+                const inside = shown(frame.link.tree, base, "value");
+                return exposed(frame.link, inside, held);
+            }
             return armPlace(frame.link, carrier, part.type);
         }
         const selected = is<SelectOnly>(node.base.access) || is<Lend>(node.base.access);

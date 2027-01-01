@@ -1,3 +1,4 @@
+import { copiedParameter, readHeld } from "./declared.js";
 import { intrinsicRebindVar } from "../../tree/intrinsic.js";
 import type { Link } from "../frame/link.js";
 import { hasStorage } from "../adapters/apply.js";
@@ -56,7 +57,7 @@ import {
 } from "../frame/expression.js";
 import type { ExpressionId } from "../frame/expression.js";
 import type { Frame } from "../frame/frame.js";
-import { initialized, heldValue, heldSpan, heldAs, holding, exposed, rebound } from "../frame/held.js";
+import { exposed, heldNow, heldOf, heldSpan, heldValue, holding, initialized, rebound } from "../frame/held.js";
 import type { Reading } from "../frame/source.js";
 import { followed, movedOut, onward, still } from "../slots/moved.js";
 import { copyLoan, copyValue, readLoan } from "../values/arm.js";
@@ -188,6 +189,10 @@ export function observe(reading: Reading, frame: mut<Frame>, use: Use, value: Ex
     }
     if (is<SelectOnly>(access) || is<Lend>(access)) {
         return value;
+    }
+    const parameter = is<CopyValue>(access) ? readHeld(reading, frame, use.expression) : heldValue;
+    if (parameter.parameter !== null) {
+        return copiedParameter(frame, type, parameter, value);
     }
     if (frame.link.tree.form(value).textSpan) {
         return copiedRead(reading, frame, type, value, false);
@@ -334,7 +339,7 @@ export function called(
     if (frame.written() === start) {
         return value;
     }
-    const held = heldAs(frame.link, type, mode);
+    const held = heldNow(frame.link, value, type, mode);
     if (mode.read() && !held.same(heldValue) && owned(frame.link, value)) {
         // The result of a call owns its value. Name the value before a loan of it.
         return frame.answered(start, value);
@@ -445,7 +450,7 @@ export function settle(reading: Reading, frame: mut<Frame>, id: BindingRef, valu
         frame.bind(id, value);
         return;
     }
-    const held = heldAs(frame.link, binding.type, binding.mode);
+    const held = heldOf(frame.link, binding.declared, binding.type, binding.mode);
     const field = form.field;
     if (
         field === null &&
@@ -453,6 +458,7 @@ export function settle(reading: Reading, frame: mut<Frame>, id: BindingRef, valu
         !(frame.body.canSuspend && binding.declaration !== null) &&
         !held.same(heldValue) &&
         !(held.same(heldSpan) && frame.link.tree.form(value).textSpan) &&
+        frame.link.tree.loanOf(value) === null &&
         staysPlace(reading, frame, id, value)
     ) {
         // A reference leaves no extra pointer to keep the owner alive, and no span of bytes that a use of the list ends.
@@ -485,6 +491,9 @@ export function settle(reading: Reading, frame: mut<Frame>, id: BindingRef, valu
         frame.statement(new Assign(place, given));
     } else {
         const name = frame.name(id);
+        if (held.parameter !== null) {
+            frame.link.tree.markLoan(name, held.parameter);
+        }
         // Mojo infers no type from None alone.
         const empty = is<AbsentLiteral>(frame.link.tree.expressions.at(given));
         if (!held.same(heldValue)) {
@@ -725,7 +734,7 @@ export function savedOperand(
         return value;
     }
     const binding = reading.body.binding(id);
-    const held = heldAs(frame.link, binding.type, binding.mode);
+    const held = heldOf(frame.link, binding.declared, binding.type, binding.mode);
     let place = value;
     const row = frame.link.tree.expressions.at(value);
     const local = is<Take>(row) ? row.place : value;

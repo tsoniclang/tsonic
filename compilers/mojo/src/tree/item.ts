@@ -151,6 +151,8 @@ export class StructForm implements ImplicitlyCopyable {
 export class Method implements ImplicitlyCopyable {
     // Type parameters of its own, beside those of the struct.
     variables: Run<TypeParameter> | null;
+    // The parameters of the struct that Mojo must be able to end: where conforms_to(Self.V, Deinitable).
+    conditions: Run<TypeParameter> | null;
     readonly name: string;
     readonly self: Convention;
     // The type of the object if it is not the one of the struct with its parameters.
@@ -159,6 +161,7 @@ export class Method implements ImplicitlyCopyable {
 
     constructor(name: string, self: Convention, type: Id<Type> | null, routine: Routine) {
         this.variables = null;
+        this.conditions = null;
         this.name = name;
         this.self = self;
         this.type = type;

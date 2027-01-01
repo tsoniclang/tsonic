@@ -120,6 +120,17 @@ export class Parameter implements ImplicitlyCopyable {
     }
 }
 
+// The type of a field: type_of(row.key)
+export class FieldType implements ImplicitlyCopyable {
+    readonly owner: Id<Binding>;
+    readonly field: string;
+
+    constructor(owner: Id<Binding>, field: string) {
+        this.owner = owner;
+        this.field = field;
+    }
+}
+
 // A callable bound or a thin method address, with the leading argument separate.
 export class MethodType implements ImplicitlyCopyable {
     readonly thin: boolean;
@@ -234,6 +245,7 @@ export type TypeName =
     | OriginOf
     | OriginOfPlaces
     | InteriorOrigin
+    | FieldType
     | TraitPair
     | Associated
     | MethodType

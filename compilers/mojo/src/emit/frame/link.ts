@@ -7,6 +7,8 @@ import {
     intrinsicImplicitlyCopyable,
     intrinsicInt,
     intrinsicMovable,
+    intrinsicReadOrigin,
+    intrinsicStaticOrigin,
     intrinsicStaticString,
 } from "../../tree/intrinsic.js";
 import { move, type owned } from "@platform/core";
@@ -87,6 +89,8 @@ export class Link {
     // Whether the types belong to a struct, whose fields cannot name a wildcard.
     variables: Run<TypeParameter> | null;
     genericOwner: TypeId | null;
+    // The method whose body is written inside a struct.
+    memberRoutine: InstanceId | null;
     genericRoutine: InstanceId | null;
     genericContract: uint32 | null;
     inside: boolean;
@@ -132,6 +136,10 @@ export class Link {
     private libraryBindings: IdList<Binding>;
     private readonly nothing: Run<Type>;
 
+    // The origins of the function that is written.
+    private origins: IdList<TypeParameter>;
+    private choosers: PairIndex;
+
     constructor(program: Program, layout: Layout, names: OutputNames, module: ModuleId | string, test: boolean) {
         this.tree = new Tree();
         this.promotions = new PairIndex();
@@ -144,6 +152,7 @@ export class Link {
         this.hole = null;
         this.variables = null;
         this.genericOwner = null;
+        this.memberRoutine = null;
         this.genericRoutine = null;
         this.genericContract = null;
         this.inside = false;
@@ -176,6 +185,8 @@ export class Link {
         this.descriptors = new IdList<TypeRow>();
         this.libraryNames = new TextIndex(0xffff_fff0);
         this.libraryBindings = new IdList<Binding>();
+        this.origins = new IdList<TypeParameter>();
+        this.choosers = new PairIndex();
         this.nothing = this.tree.types.run(new IdList<Type>());
     }
 
@@ -205,7 +216,7 @@ export class Link {
                 const index = this.names.families.variable(owner, routine, i);
                 if (index !== null) {
                     const name = i < rowCount(formals) ? rowAt(formals, i).name : null;
-                    const bound = this.ownerBound(owner, routine, type, i);
+                    const bound = this.parameterBound(owner, routine, type, i);
                     variables.append(this.variable(bound, index, name, null));
                 }
             }
@@ -231,12 +242,38 @@ export class Link {
                 const index = this.names.families.variable(owner, routine, offset + i);
                 if (index !== null) {
                     const name = i < rowCount(formals) ? rowAt(formals, i).name : null;
-                    const bound = this.constraint(type);
+                    const bound = this.parameterBound(owner, routine, type, offset + i);
                     variables.append(this.variable(bound, index, name, i));
                 }
             }
         }
         this.variables = this.tree.typeParameters.run(variables);
+    }
+
+    // The origin of a read loan of a parameter: [origin_key: ImmOrigin = ImmStaticOrigin]. A number has none, so the
+    // default counts there.
+    loanOrigin(this: mut<Link>, name: string): Id<Type> {
+        const binding = this.tree.bindings.add(new Binding(concat("origin_", name)));
+        const bound = this.plain(intrinsicReadOrigin);
+        const usual = this.plain(intrinsicStaticOrigin);
+        this.origins.append(this.tree.typeParameters.add(new TypeParameter(binding, bound, usual)));
+        return this.plain(binding);
+    }
+
+    // The parameters of a function that is finished: its types, then the origins of its loans.
+    signature(this: mut<Link>, variables: Run<TypeParameter> | null): Run<TypeParameter> | null {
+        if (this.origins.count() === 0) {
+            return variables;
+        }
+        let all = new IdList<TypeParameter>();
+        for (let i: uint32 = 0; variables !== null && i < variables.count; i += 1) {
+            all.append(this.tree.typeParameters.item(variables, i));
+        }
+        for (let i: uint32 = 0; i < this.origins.count(); i += 1) {
+            all.append(this.origins.at(i));
+        }
+        this.origins.truncate(0);
+        return this.tree.typeParameters.run(all);
     }
 
     private variable(
@@ -270,9 +307,9 @@ export class Link {
         return this.tree.typeParameters.add(new TypeParameter(id, constraint, null));
     }
 
-    private ownerBound(
+    private parameterBound(
         this: mut<Link>,
-        owner: TypeId,
+        owner: TypeId | null,
         routine: InstanceId | null,
         type: TypeId,
         position: uint32,
@@ -282,14 +319,16 @@ export class Link {
             const truth = !is<string>(value) && value.booleanValue() !== null;
             return this.plain(is<string>(value) ? intrinsicStaticString : truth ? intrinsicBool : intrinsicInt);
         }
-        if (routine !== null && this.names.families.exposed(this.program, routine, position)) {
-            return this.constraint(type);
+        if (routine !== null) {
+            if (this.names.families.exposed(routine, position)) {
+                return this.constraint(type);
+            }
+            const ended = this.names.families.ended(routine, position);
+            return this.bound(ended ? 1 : 0);
         }
-        const powers =
-            routine === null
-                ? this.names.families.floor(this.program, this.layout, owner, position)
-                : this.names.families.power(this.program, this.layout, routine, position);
-        return this.bound(powers);
+        const floor: uint32 =
+            owner === null ? 0 : this.names.families.floor(this.program, this.layout, owner, position);
+        return this.bound(floor);
     }
 
     // The bound for what Mojo may do with a value: 0 only move it, 1 also end it, 3 also copy it without a word.
@@ -441,6 +480,20 @@ export class Link {
         const origin = this.program.instance(id).origin;
         const binding = this.own(module, name, origin);
         this.instances.replace(id.position, binding.position + 1);
+        return binding;
+    }
+
+    // The function that chooses between the bodies of a routine by the type.
+    chooser(this: mut<Link>, first: InstanceId): Id<Binding> {
+        const known = this.choosers.lookup(first.position, 0);
+        if (known !== null) {
+            return new Id<Binding>(known);
+        }
+        const module = this.program.instance(first).module;
+        const name = this.names.chooser(first);
+        const origin = this.program.instance(first).origin;
+        const binding = this.own(module, name, origin);
+        this.choosers.insert(first.position, 0, binding.position);
         return binding;
     }
 
