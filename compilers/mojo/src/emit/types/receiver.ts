@@ -8,7 +8,7 @@ import { IdList } from "@base/identity/list";
 import type { DeliveryKey } from "@core/storage/key";
 import { Error, is, type mut, type uint32, ImplicitlyCopyable } from "@platform/core";
 import { rowAt, rowCount } from "@platform/list";
-import { kindCallable, kindSlice } from "@types/domains/domains";
+import { kindCallable, kindInterface, kindSlice } from "@types/domains/domains";
 import { readPassing, type TypeId } from "@types/rows/type-rows";
 import { concat, decimal } from "../../platform/format.js";
 import { type Expression, receiver, Subscript } from "../../tree/expression.js";
@@ -257,7 +257,16 @@ export function descriptor(
     count: ExpressionId | null,
 ): ExpressionId {
     const form = valueType(link, type);
-    const callee = typeValue(link.tree, form);
+    const inputs = link.tree.types.at(form).inputs;
+    const infer =
+        object !== null &&
+        link.program.types.kind(type).same(kindInterface) &&
+        inputs.count === 1 &&
+        usesOrigin(link, link.tree.types.item(inputs, 0), false) &&
+        !changesLoans(link, type);
+    const name = link.tree.types.at(form).name;
+    const constructor = infer ? link.plain(name) : form;
+    const callee = typeValue(link.tree, constructor);
     if (link.program.types.kind(type).same(kindCallable) && !link.layout.functionObject(type)) {
         return invoke1(link.tree, callee, code);
     }

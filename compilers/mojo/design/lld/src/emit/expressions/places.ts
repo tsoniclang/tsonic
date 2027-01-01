@@ -86,7 +86,7 @@ export function lendInitial(
     design();
 }
 
-/** [lld] Declare a local with its value. A loan whose place stays is a native reference, also a text. A span stays a span. See part 3. */
+/** [lld] Declare a local with its value. A step-local Keep with a single fill can name the backing fields of its suspension frame in its declaration. Use the same origin at the fill. A loan whose place stays is a native reference, also a text. An empty optional record filled later uses the input suppliers in its selected storage, when all are known before the declaration. A span stays a span. See part 3. */
 export function settle(reading: Reading, frame: mut<Frame>, id: BindingRef, value: ExpressionId): void {
     design();
 }

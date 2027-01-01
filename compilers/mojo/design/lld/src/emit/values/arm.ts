@@ -65,6 +65,7 @@ export function maybeValue(
 export function readLoan(frame: mut<Frame>, type: TypeId, form: LoanForm, value: ExpressionId): ExpressionId {
     design();
 }
+/** [lld] A literal absence delivered straight to a call needs the native empty optional of the read arm. No payload is accessed and there is no loan. Give the empty value its type even when the receiving input has an inferred origin. */
 export function lentValue(link: mut<Link>, type: TypeId, form: LoanForm, value: ExpressionId): ExpressionId {
     design();
 }

@@ -1,5 +1,5 @@
 import { projectField } from "./projection.js";
-import { Owners } from "./origins.js";
+import { grant, Owners } from "./origins.js";
 import type { Id } from "@base/identity/id";
 import type { Type } from "../../tree/type.js";
 import { Declare } from "@core/bodies/statements";
@@ -9,7 +9,17 @@ import { intrinsicStaticOrigin, intrinsicRebindVar } from "../../tree/intrinsic.
 import type { Link } from "../frame/link.js";
 import { hasStorage } from "../adapters/apply.js";
 import { fieldChoice } from "../values/fields.js";
-import { readFrom, wildcard, loanRecord, wholeResult, wholeUnion, readsLoans, valueType } from "../types/typing.js";
+import {
+    changesLoans,
+    readFrom,
+    usesOrigin,
+    wildcard,
+    loanRecord,
+    wholeResult,
+    wholeUnion,
+    readsLoans,
+    valueType,
+} from "../types/typing.js";
 import {
     Read,
     SharedField,
@@ -470,6 +480,44 @@ function startsFilled(frame: Frame, id: BindingRef): boolean {
     );
 }
 
+// Only a fixed local with a single fill can use its known backing at the reservation.
+function reservedOrigin(
+    reading: Reading,
+    frame: mut<Frame>,
+    id: BindingRef,
+    span: boolean,
+    callback: boolean,
+): Id<Type> | null {
+    const binding = reading.body.binding(id);
+    const form = rowAt(frame.storage, id.position);
+    if (
+        form.field !== null ||
+        binding.mutable ||
+        frame.outer.at(id.position) !== 0 ||
+        frame.link.names.records.order(frame.body).refilled.at(id.position) !== 0
+    ) {
+        return null;
+    }
+    if (frame.body.canSuspend) {
+        if (
+            !frame.kept(id) ||
+            (!span &&
+                !(
+                    binding.mode.owned() &&
+                    loanRecord(frame.link, binding.type) &&
+                    readsLoans(frame.link, binding.type) &&
+                    !changesLoans(frame.link, binding.type)
+                ))
+        ) {
+            return null;
+        }
+    } else if (!callback || !form.guarded || !binding.mode.owned()) {
+        return null;
+    }
+    let owners = new Owners(readPassing);
+    return owners.entry(reading, frame, id);
+}
+
 // Without the name that `save` gives, so that a local that nothing reads has no name in the output.
 export function settle(reading: Reading, frame: mut<Frame>, id: BindingRef, value: ExpressionId): void {
     const binding = reading.body.binding(id);
@@ -497,22 +545,12 @@ export function settle(reading: Reading, frame: mut<Frame>, id: BindingRef, valu
     }
     const callable = reading.program.types.kind(binding.type).same(kindCallable);
     const typed = field !== null || frame.kept(id) || frame.outer.at(id.position) !== 0;
+    const callback = typed && callable && readsLoans(frame.link, binding.type);
+    const entry = reservedOrigin(reading, frame, id, held.same(heldSpan), callback);
     let given: ExpressionId;
-    let entry: Id<Type> | null = null;
-    if (typed && callable && readsLoans(frame.link, binding.type)) {
-        // A reserved variable must name the same suppliers at entry and at its only fill.
-        if (
-            field === null &&
-            guarded &&
-            !frame.body.canSuspend &&
-            frame.outer.at(id.position) === 0 &&
-            !binding.mutable &&
-            binding.mode.owned() &&
-            frame.link.names.records.order(frame.body).refilled.at(id.position) === 0
-        ) {
-            let owners = new Owners(readPassing);
-            entry = owners.entry(reading, frame, id);
-        }
+    if (entry !== null && held.same(heldSpan)) {
+        given = grant(frame.link, entry, value, heldSpan);
+    } else if (callback || entry !== null) {
         const stored = valueType(frame.link, binding.type);
         const supplied = entry === null ? stored : readFrom(frame.link, stored, entry, null);
         given = rebound(frame.link, intrinsicRebindVar, supplied, value);
@@ -565,6 +603,21 @@ export function settle(reading: Reading, frame: mut<Frame>, id: BindingRef, valu
             let exact = type;
             const replaced =
                 binding.mutable && frame.link.names.records.order(frame.body).refilled.at(id.position) !== 0;
+            if (
+                empty &&
+                replaced &&
+                binding.mode.owned() &&
+                !frame.body.canSuspend &&
+                usesOrigin(frame.link, type, false) &&
+                !usesOrigin(frame.link, type, true)
+            ) {
+                let owners = new Owners(readPassing);
+                const read = owners.entry(reading, frame, id);
+                if (read !== null) {
+                    exact = readFrom(frame.link, type, read, null);
+                    frame.link.tree.markExact(name, exact);
+                }
+            }
             if (empty && !replaced && wildcard(frame.link, type)) {
                 const none = frame.link.runtimeType(runtimeEmptyChange);
                 const read = frame.link.plain(intrinsicStaticOrigin);

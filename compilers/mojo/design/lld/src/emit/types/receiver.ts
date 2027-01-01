@@ -59,7 +59,7 @@ export function readSubject(link: mut<Link>, count: uint32, number: uint32, conc
     design();
 }
 
-/** [lld] Construct the selected layout with the supplied code. A tag-only function needs no payload. A capture-free value entering a layout with an environment uses the empty object. Carry an existing slice count when present. */
+/** [lld] Construct the selected layout with the supplied code. When the only type parameter of an interface descriptor is the read origin, the pointer argument determines it. The owned allocation and the borrowed place each retain their actual origin. A tag-only function needs no payload. A capture-free value entering a layout with an environment uses the empty object. Carry an existing slice count when present. */
 export function descriptor(
     link: mut<Link>,
     type: TypeId,

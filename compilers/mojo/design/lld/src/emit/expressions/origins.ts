@@ -6,6 +6,8 @@ import type { CallSignature } from "@core/storage/signature";
  * A branch already in optional form can supply a read loan just like its present arm. Use the selected origins of a call or the support of the place. The absent branch supplies no owner.
  * A saved read through a local reference names the reference. A local optional pointer supplies type_of(local.value()).origin, including on paths where it is empty. This is a type query and never reads an absent payload. Stop at a second indirection and use the declared support instead.
  * The present arm of a saved optional pointer has the origin of its payload. Its arm projection does not cross another loan.
+ * Follow the reachable arms of a nested choice before either runs. A tagged read uses the suppliers of the selected places before injection, leaving the conversion to the union writer.
+ * For an owned record whose only origin is its read parameter, follow each carried result through the selected call inputs. Ignore absence, including under an optional injection or a coalescing expression.
  * Excludes: The owner of a returned loan, which returning.ts selects, and the variable of the choice.
  */
 
@@ -46,7 +48,7 @@ export class Owners {
         design();
     }
 
-    /** [lld] For a read callback stored at function entry, every supporting place must already be an input or a plain field of it. A fixed reference can name its initial input place. Ignore the home itself, which stores the callback. A local owner, a changed reference or an unknown supplier prevents the use of an entry origin. */
+    /** [lld] For a read stored in a step local all backing fields must belong to the suspension frame. Use the fields through self, never the caller or the task handle. For a read callback stored at function entry, every supporting place must already be an input or a plain field of it. A fixed reference can name its initial input place. Ignore the home itself, which stores the callback. A local owner, a changed reference or an unknown supplier prevents the use of an entry origin. */
     entry(this: mut<Owners>, reading: Reading, frame: mut<Frame>, id: BindingRef): Id<Type> | null {
         design();
     }
@@ -71,7 +73,7 @@ export function capturedOrigins(reading: Reading, frame: mut<Frame>, node: Funct
     design();
 }
 
-/** [lld] Map the origins of the call signature to the receiver and inputs of this call. */
+/** [lld] Map the origins of the call signature to the receiver and inputs of this call. An owned record with only a read origin retains the same suppliers across the protected call. */
 export function calledOrigin(
     reading: Reading,
     frame: mut<Frame>,

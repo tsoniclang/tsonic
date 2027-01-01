@@ -1,10 +1,15 @@
 import { kindString } from "@types/domains/domains";
 import { plainType } from "../../layout/shape.js";
-import { intrinsicOptional, intrinsicString, intrinsicStringSpan } from "../../tree/intrinsic.js";
+import {
+    intrinsicOptional,
+    intrinsicStaticOrigin,
+    intrinsicString,
+    intrinsicStringSpan,
+} from "../../tree/intrinsic.js";
 import { operatorIsNot } from "../../tree/operator.js";
 import { plainInvoke } from "../adapters/view.js";
 import { followed } from "../slots/moved.js";
-import { Error, type mut, type uint32 } from "@platform/core";
+import { Error, is, type mut, type uint32 } from "@platform/core";
 import type { TypeId } from "@types/rows/type-rows";
 import { type LoanForm, loanForm, loanPointer, loanMaybe, loanUnion, loanWide } from "../../layout/loan.js";
 import { absence, dispatched, onlyArm, tagged } from "../../layout/union.js";
@@ -21,7 +26,7 @@ import {
 } from "../../runtime/catalog.js";
 import { Evaluate } from "../../tree/statement.js";
 import { Choice } from "../../tree/expression.js";
-import { absent } from "../../tree/literal.js";
+import { absent, AbsentLiteral } from "../../tree/literal.js";
 import { applied, applied2, runtimeCall, hasStorage } from "../adapters/apply.js";
 import {
     binary,
@@ -39,7 +44,7 @@ import type { Frame } from "../frame/frame.js";
 import type { Link } from "../frame/link.js";
 import { fieldChoice, insertField, takeName } from "./fields.js";
 import { makeChoice, nativeChoice, presentChoice, readChoice, recordChoice } from "./choice.js";
-import { exactOrigins, spanArm, armType, valueType } from "../types/typing.js";
+import { exactOrigins, lent, spanArm, armType, valueType } from "../types/typing.js";
 
 // Union_a1b2c3d4(parts)
 export function inUnion(link: mut<Link>, union: TypeId, parts: ExpressionId): ExpressionId {
@@ -59,7 +64,11 @@ function stableOption(
     value: ExpressionId,
     read: boolean,
 ): ExpressionId {
-    if (form.same(loanMaybe) && !followed(frame.link.tree, value)) {
+    if (
+        form.same(loanMaybe) &&
+        !followed(frame.link.tree, value) &&
+        !is<AbsentLiteral>(frame.link.tree.expressions.at(value))
+    ) {
         if (read && !hasStorage(frame.link, value)) {
             return frame.temporary(value, false);
         }
@@ -100,6 +109,11 @@ export function copyLoan(frame: mut<Frame>, type: TypeId, form: LoanForm, value:
 }
 export function copiedArm(link: mut<Link>, type: TypeId, form: LoanForm, value: ExpressionId): ExpressionId {
     if (form.same(loanMaybe)) {
+        if (is<AbsentLiteral>(link.tree.expressions.at(value))) {
+            const empty = valueType(link, type);
+            const constructor = typeValue(link.tree, empty);
+            return invoke0(link.tree, constructor);
+        }
         const arm = onlyArm(link.program, type);
         if (arm !== null && spanArm(link, arm)) {
             return textOption(link, type, value, false);
@@ -258,6 +272,12 @@ export function readLoan(frame: mut<Frame>, type: TypeId, form: LoanForm, value:
 }
 export function lentValue(link: mut<Link>, type: TypeId, form: LoanForm, value: ExpressionId): ExpressionId {
     if (form.same(loanMaybe)) {
+        if (is<AbsentLiteral>(link.tree.expressions.at(value))) {
+            const origin = link.plain(intrinsicStaticOrigin);
+            const empty = lent(link, type, false, origin);
+            const constructor = typeValue(link.tree, empty);
+            return invoke0(link.tree, constructor);
+        }
         const arm = onlyArm(link.program, type);
         if (arm !== null && spanArm(link, arm)) {
             return textOption(link, type, value, true);

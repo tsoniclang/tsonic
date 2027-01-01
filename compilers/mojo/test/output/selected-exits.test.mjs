@@ -741,6 +741,97 @@ test("an inner constructor and an interface view both lend to the outer record",
     assert.doesNotMatch(code, /(?:Table|View|Count)\[ImmUnsafeAnyOrigin\]/);
 });
 
+test("a choice of tagged reads injects before binding the joined lifetime", () => {
+    const code = checkedOwner(
+        "tagged-read-suppliers",
+        `
+        class First { readonly n: int32; constructor(n: int32) { this.n = n; } }
+        class Second { readonly n: int32; constructor(n: int32) { this.n = n; } }
+        class Third { readonly n: int32; constructor(n: int32) { this.n = n; } }
+        type Left = First | Second;
+        type Whole = First | Second | Third;
+        function read(left: Left, right: Whole, takeLeft: boolean): int32 {
+            const value: borrow<Whole> = takeLeft ? left : right;
+            return value.n;
+        }
+        export function main(): void {
+            const left: Left = new Second(8);
+            const right: Whole = new Third(9);
+            if (read(left, right, true) !== 8 || read(left, right, false) !== 9) throw new Error("tagged");
+        }
+        `,
+    );
+    assert.doesNotMatch(code, /(?:Left|Whole)(?:_\d+)?Read\[ImmUnsafeAnyOrigin\]/);
+});
+
+test("an absent argument can be lent to an optional input without reading a payload", () => {
+    const code = checkedOwner(
+        "empty-read-argument",
+        `
+        class Item { readonly n: int32; constructor(n: int32) { this.n = n; } }
+        function present(value: string | null): boolean { return value !== null; }
+        function read(value: Item | null): int32 { return value === null ? 0 : value.n; }
+        function count(value: int32 | null): int32 { return value ?? 0; }
+        function next(): int32 { return 8; }
+        function back(value: int32 | null): borrow<int32 | null, value> { return value; }
+        export function main(): void {
+            const item = new Item(3);
+            if (!present("a") || present(null) || read(null) !== 0 || read(item) !== 3) throw new Error("presence");
+            if (count(5) !== 5 || count(next()) !== 8 || (back(5) ?? 1) !== 5) throw new Error("number");
+        }
+        `,
+    );
+    assert.doesNotMatch(code, /None\.value\(\)|None is not None/);
+});
+
+test("a nested choice of read loans keeps all three suppliers", () => {
+    const code = checkedOwner(
+        "nested-read-suppliers",
+        `
+        class Item { readonly n: int32; constructor(n: int32) { this.n = n; } }
+        function choose(a: Item, b: Item, c: Item, i: int32): int32 {
+            const part: borrow<Item> = i === 0 ? a : i === 1 ? b : c;
+            return part.n;
+        }
+        export function main(): void {
+            const a = new Item(4);
+            const b = new Item(5);
+            const c = new Item(6);
+            if (choose(a, b, c, 0) !== 4 || choose(a, b, c, 1) !== 5 || choose(a, b, c, 2) !== 6) throw new Error("nested");
+        }
+        `,
+    );
+    assert.doesNotMatch(code, /Pointer\[Item, ImmUnsafeAnyOrigin\]/);
+    assert.match(code, /origin_of\(a, b, c\)/);
+});
+
+test("a record supplied by a call keeps its input through an empty arm and coalescing", () => {
+    const code = checkedOwner(
+        "optional-record-suppliers",
+        `
+        class Item { readonly n: int32; constructor(n: int32) { this.n = n; } }
+        class View {
+            readonly item: borrow<Item, item>;
+            constructor(item: Item) { this.item = item; }
+        }
+        function find(item: Item, ok: boolean): origins<View | null, item> {
+            return ok ? new View(item) : null;
+        }
+        function choose(a: Item, b: Item, first: boolean, present: boolean): int32 {
+            const result = present ? find(a, first) ?? find(b, true) : null;
+            if (result === null) return 0;
+            return result.item.n;
+        }
+        export function main(): void {
+            const a = new Item(4);
+            const b = new Item(5);
+            if (choose(a, b, true, true) !== 4 || choose(a, b, false, true) !== 5 || choose(a, b, false, false) !== 0) throw new Error("record");
+        }
+        `,
+    );
+    assert.doesNotMatch(code, /View\[ImmUnsafeAnyOrigin\]/);
+});
+
 test("a guarded callback can name a receiver field at entry but cannot name a later owner", () => {
     const code = checkedOwner(
         "guarded-input-capture",

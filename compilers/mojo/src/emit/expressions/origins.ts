@@ -4,7 +4,7 @@ import { projectField } from "./projection.js";
 import { IdList } from "@base/identity/list";
 import { Uint32Vector } from "@base/identity/uint32-vector";
 import { Id } from "@base/identity/id";
-import { Call, Cast, type FunctionValue, type ExpressionKind } from "@core/bodies/expressions";
+import { Call, Cast, Conditional, Coalesce, type FunctionValue, type ExpressionKind } from "@core/bodies/expressions";
 import { BindingRef } from "@core/bodies/structure";
 import type { ClosureKey } from "@core/storage/key";
 import { CallSignature } from "@core/storage/signature";
@@ -66,29 +66,33 @@ export class Owners {
 
     // One branch of a choice.
     branch(this: mut<Owners>, reading: Reading, frame: mut<Frame>, use: Use, type: TypeId, source: TypeId): void {
-        if (!joins(frame.link, type, source)) {
+        const expression = reading.body.expression(use.expression);
+        const node: borrow<ExpressionKind<Use, Invocation, Suspension>> = expression.kind;
+        if (!expression.reachable || absence(reading.program, source)) {
+            return;
+        }
+        if (this.mode.read() && is<Conditional<Use>>(node)) {
+            this.branch(reading, frame, node.yes, type, reading.body.expression(node.yes.expression).type);
+            this.branch(reading, frame, node.no, type, reading.body.expression(node.no.expression).type);
+            return;
+        }
+        if (!joins(frame.link, type, source, this.mode.read())) {
             this.known = false;
-        } else if (!absence(reading.program, source)) {
-            const node: borrow<ExpressionKind<Use, Invocation, Suspension>> = reading.body.expression(
-                use.expression,
-            ).kind;
-            if (
-                is<Cast<Use>>(node) &&
-                node.numeric === null &&
-                node.delivery === null &&
-                loanForm(reading.program, type, false).same(loanMaybe)
-            ) {
-                const inner = reading.body.expression(node.value.expression).type;
-                this.branch(reading, frame, node.value, type, inner);
-            } else if (
-                is<Call<Use, Invocation>>(node) &&
-                is<CallSignature>(node.target.signature) &&
-                this.mode.read()
-            ) {
-                this.call(reading, frame, node, node.target.signature);
-            } else {
-                this.add(reading, frame, use);
-            }
+            return;
+        }
+        const form = loanForm(reading.program, type, false);
+        if (
+            is<Cast<Use>>(node) &&
+            node.numeric === null &&
+            node.delivery === null &&
+            (form.same(loanMaybe) || (this.mode.read() && (form.same(loanUnion) || form.same(loanWide))))
+        ) {
+            const inner = reading.body.expression(node.value.expression).type;
+            this.branch(reading, frame, node.value, type, inner);
+        } else if (is<Call<Use, Invocation>>(node) && is<CallSignature>(node.target.signature) && this.mode.read()) {
+            this.call(reading, frame, node, node.target.signature);
+        } else {
+            this.add(reading, frame, use);
         }
     }
 
@@ -128,7 +132,17 @@ export class Owners {
             if (!row.rights.read()) {
                 return null;
             }
-            if (!this.fromInput(reading, frame, row.backing)) {
+            if (reading.body.canSuspend) {
+                if (!is<BindingRef>(root) || rowAt(frame.storage, root.position).field === null) {
+                    return null;
+                }
+                // The step borrows its frame. The Keep in that field owns the whole backing.
+                const field = frame.home(root);
+                if (!this.has(frame.link, field)) {
+                    this.names.append(field);
+                }
+                this.changing = true;
+            } else if (!this.fromInput(reading, frame, row.backing)) {
                 return null;
             }
             supplied = true;
@@ -255,6 +269,25 @@ export class Owners {
     carried(this: mut<Owners>, reading: Reading, frame: mut<Frame>, use: Use): void {
         const expression = reading.body.expression(use.expression);
         const node: borrow<ExpressionKind<Use, Invocation, Suspension>> = expression.kind;
+        if (!expression.reachable || absence(reading.program, expression.type)) {
+            return;
+        }
+        if (this.mode.read()) {
+            if (is<Cast<Use>>(node) && node.numeric === null && node.delivery === null) {
+                this.carried(reading, frame, node.value);
+                return;
+            }
+            if (is<Conditional<Use>>(node)) {
+                this.carried(reading, frame, node.yes);
+                this.carried(reading, frame, node.no);
+                return;
+            }
+            if (is<Coalesce<Use>>(node)) {
+                this.carried(reading, frame, node.left);
+                this.carried(reading, frame, node.fallback);
+                return;
+            }
+        }
         if (
             this.mode.read() &&
             is<Cast<Use>>(node) &&
@@ -465,14 +498,17 @@ function carriedRead(link: mut<Link>, record: uint32): Id<Type> {
 }
 
 // Whether a branch can give its loan in the type with the joined origin.
-function joins(link: Link, type: TypeId, source: TypeId): boolean {
+function joins(link: Link, type: TypeId, source: TypeId, read: boolean): boolean {
     const form = loanForm(link.program, type, false);
-    if (link.inDevice() || form.same(loanUnion) || form.same(loanWide) || form.same(loanView)) {
+    if (link.inDevice() || form.same(loanView)) {
         return false;
     }
     if (readsLoans(link, type) || changesLoans(link, type)) {
         // The record names its own loans in the same type.
         return false;
+    }
+    if (form.same(loanUnion) || form.same(loanWide)) {
+        return read;
     }
     return source.same(type)
         ? !form.whole || form.same(loanMaybe)
@@ -693,8 +729,24 @@ export function calledOrigin(
     held: Held,
 ): Id<Type> | null {
     const signature = call.target.signature;
-    if (frame.link.inDevice() || !is<CallSignature>(signature) || held.same(heldValue)) {
+    if (frame.link.inDevice() || !is<CallSignature>(signature)) {
         return null;
+    }
+    if (held.same(heldValue)) {
+        const type = signature.result;
+        if (
+            !mode.owned() ||
+            !loanRecord(frame.link, type) ||
+            !readsLoans(frame.link, type) ||
+            changesLoans(frame.link, type) ||
+            frame.link.names.families.applied(type) ||
+            reading.program.types.binding(signature.origins).count() === 0
+        ) {
+            return null;
+        }
+        let retained = new Owners(readPassing);
+        retained.call(reading, frame, call, signature);
+        return retained.origin(frame.link);
     }
     if (mode.mutable() || readsLoans(frame.link, signature.result) || changesLoans(frame.link, signature.result)) {
         // Mojo refuses a second element of the same list for change in one call.

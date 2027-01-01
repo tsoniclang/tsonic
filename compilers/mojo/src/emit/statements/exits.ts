@@ -44,7 +44,7 @@ import { integer, binary, reference } from "../frame/expression.js";
 import type { ExpressionId } from "../frame/expression.js";
 import { DeferredExit } from "../frame/frame.js";
 import type { Frame, CatchBoundary } from "../frame/frame.js";
-import { type Held, exposed, heldOf, heldRead, holding, initialized } from "../frame/held.js";
+import { type Held, converted, exposed, heldOf, heldRead, heldValue, holding, initialized } from "../frame/held.js";
 import type { Link } from "../frame/link.js";
 import { failing, handled, disposition } from "../frame/signals.js";
 import type { Reading } from "../frame/source.js";
@@ -339,6 +339,9 @@ function callStorage(
         return new CallStorage(form, value);
     }
     const named = readFrom(frame.link, form, origin, origin);
+    if (given.held.same(heldValue)) {
+        return new CallStorage(named, converted(frame.link, named, value));
+    }
     const place = exposed(frame.link, value, given.held);
     return new CallStorage(named, grant(frame.link, origin, place, given.held));
 }

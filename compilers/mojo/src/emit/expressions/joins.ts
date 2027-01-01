@@ -1,16 +1,17 @@
+import { loanForm, loanUnion, loanWide } from "../../layout/loan.js";
 import { IdList } from "@base/identity/list";
 import { Associated, OriginOfPlaces, originRead } from "../../tree/type.js";
 import { joinedOrigins, objectOrigins } from "../frame/origins.js";
 import { Choice } from "../../tree/expression.js";
 import { AbsentLiteral } from "../../tree/literal.js";
-import type { Coalesce } from "@core/bodies/expressions";
+import { Coalesce } from "@core/bodies/expressions";
 import { complete } from "../cleanup/entries.js";
 import { type Projection } from "@core/bodies/expressions";
 import type { ExpressionRef, StatementRef } from "@core/bodies/structure";
 import { type mut, Error, type borrow, is } from "@platform/core";
 import type { Use, Suspension } from "@program/targets/control/events";
 import { kindInterface, kindNever, kindVoid, kindString } from "@types/domains/domains";
-import { type PassingMode, TypeId } from "@types/rows/type-rows";
+import { type PassingMode, TypeId, readPassing } from "@types/rows/type-rows";
 import type { Block } from "../../tree/block.js";
 import { Assign, Evaluate, Variable } from "../../tree/statement.js";
 import { type Frame } from "../frame/frame.js";
@@ -27,7 +28,7 @@ import {
 } from "../frame/expression.js";
 import type { Reading } from "../frame/source.js";
 import { returned, returnedArm, returning } from "../frame/returning.js";
-import { boundContent, loanRecord, ownReads, readFrom, usesOrigin, runtime1 } from "../types/typing.js";
+import { boundContent, changesLoans, loanRecord, ownReads, readFrom, usesOrigin, runtime1 } from "../types/typing.js";
 import { typedInput } from "../values/union.js";
 import { deliveredType, readInput } from "./places.js";
 import { granted, JoinedLoan, Owners } from "./origins.js";
@@ -160,6 +161,31 @@ export function joinPlace(
             }
         }
     }
+    // A record produced in an arm has no local name before the choice. Its retained inputs do.
+    if (access.owned() && !pauses(frame, id) && usesOrigin(frame.link, form, false)) {
+        const record = onlyArm(reading.program, type) ?? type;
+        if (
+            loanRecord(frame.link, record) &&
+            ownReads(frame.link, record) &&
+            !changesLoans(frame.link, record) &&
+            !frame.link.names.families.applied(record) &&
+            (is<Conditional<Use>>(node) || is<Coalesce<Use>>(node))
+        ) {
+            let origins = new Owners(readPassing);
+            if (is<Conditional<Use>>(node)) {
+                origins.carried(reading, frame, node.yes);
+                origins.carried(reading, frame, node.no);
+            } else {
+                origins.carried(reading, frame, node.left);
+                origins.carried(reading, frame, node.fallback);
+            }
+            const read = origins.origin(frame.link);
+            if (read !== null) {
+                form = readFrom(frame.link, form, read, null);
+                frame.link.tree.markExact(name, form);
+            }
+        }
+    }
     if (pauses(frame, id)) {
         const keep = runtime1(frame.link, runtimeKeep, form);
         const make = typeValue(frame.link.tree, keep);
@@ -242,7 +268,8 @@ export function joined(reading: Reading, frame: mut<Frame>, join: Join, use: Use
         }
     }
     const owners = join.owners;
-    if (owners !== null && !returning(frame, join.expression)) {
+    const shape = loanForm(reading.program, result, false);
+    if (owners !== null && !returning(frame, join.expression) && !shape.same(loanUnion) && !shape.same(loanWide)) {
         const value = granted(frame.link, new JoinedLoan(result, join.access, owners), source, operand);
         join.give(frame, value);
         return;

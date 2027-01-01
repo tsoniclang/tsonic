@@ -29,7 +29,7 @@ export function joinAccess(yes: Use, no: Use): PassingMode {
     design();
 }
 
-/** [lld] Declare the variable of the choice in the type of the whole expression and the common mode. A choice without a value has none. Where an arm waits, it is a Keep at the start of the step, because Mojo cannot see that every way into the rest has filled it. */
+/** [lld] Declare the variable of the choice in the type of the whole expression and the common mode. For a tagged read convert the arm to the destination carrier first. For an owned record, prefer the saved native type. If a call produces the record, use the joined read origin of its retained inputs for both the present and the empty arm. A choice without a value has none. Where an arm waits, it is a Keep at the start of the step, because Mojo cannot see that every way into the rest has filled it. */
 export function joinPlace(
     reading: Reading,
     frame: mut<Frame>,
