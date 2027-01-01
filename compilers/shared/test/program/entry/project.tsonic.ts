@@ -20,6 +20,16 @@ export function instanceCount(program: Program): uint32 {
 export function constantCount(program: Program): uint32 {
     return program.rows.constants.count();
 }
+export function scalarWords(program: Program): List<uint32> {
+    let words = createList<uint32>();
+    for (let i: uint32 = 0; i < program.rows.constants.count(); i += 1) {
+        const value = program.value(new Id<Constant>(i));
+        if (is<ScalarConstant>(value)) {
+            appendRow(words, value.value.bits.word3);
+        }
+    }
+    return move(words);
+}
 export function moduleConstantCount(program: Program): uint32 {
     return program.rows.moduleConstants.count();
 }

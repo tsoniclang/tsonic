@@ -25,7 +25,12 @@ function templateExportTests(client, check, accepted) {
         };
         const program = accepted(check(files, { instances: 5 }));
         assert.equal(client().instanceCount(program), 5);
-        assert.equal(client().constantCount(program), 4);
+        // Each literal has a closed type and one source position shared by both applications.
+        assert.equal(client().constantCount(program), 2);
+        assert.deepEqual(
+            Array.from(client().scalarWords(program)).sort((a, b) => a - b),
+            [1, 10],
+        );
         assert.equal(check(files, { instances: 4 }).limit.dimension, "instances");
     });
 
