@@ -1016,10 +1016,16 @@ export function main(): void {
 });
 
 test("a conditional constructs the union before copying a selected value", () => {
-    const code =
-        run(`class Left implements Copy { readonly text: string; constructor(value: string) { this.text = value; } }
+    // Put the union's payload in separate storage so a copy has a native operation.
+    const fields = Array.from({ length: 260 }, (_, i) => "n" + i);
+    const code = run(`import { Copy } from "lang:capabilities";
+class Left implements Copy { readonly text: string; constructor(value: string) { this.text = value; } }
 class Right implements Copy { readonly text: string; constructor(value: string) { this.text = value; } }
-type Choice = Left | Right;
+class Wide implements Copy {
+    ${fields.map(name => name + ": int32;").join(" ")}
+    constructor() { ${fields.map(name => "this." + name + " = 0;").join(" ")} }
+}
+type Choice = Left | Right | Wide;
 function pick(first: boolean): Choice {
     const item: Choice = first ? new Left("left") : new Right("right");
     return move(item);
