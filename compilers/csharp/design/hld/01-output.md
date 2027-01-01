@@ -672,6 +672,24 @@ the native call tree. A witness whose receiver has no matching native
 constraint must retain its closed dispatch and force a separate body.
 A stored union descriptor cannot stand in for a value parameter.
 
+### Policy dependencies of nominal members
+
+A selected member can mention another nominal application only in its
+result, inputs or locals. Match those occurrences just as for a field.
+Retain the match for the member body. Only an inline field contributes
+a storage edge. A constructor or method signature is not such an edge.
+The same member must agree on every application where it is demanded.
+Absence of demand supplies no competing implementation.
+
+Lift a nested collection policy through each enclosing declaration by
+its source parameter position. Reuse the same policy for repeated uses
+of a binder. A fixed argument keeps its selected policy. The order of
+policies on a declaration is independent of which member first required
+them. Supply the enclosing binders and policies at each open helper call.
+Keep a closed application when a varying argument would require a
+different nested declaration or an unavailable policy. Continue to check
+the selected release and native passing conventions independently.
+
 ### Native requirement calls under rule 62
 
 A shared routine calls an interface requirement through the corresponding

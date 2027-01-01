@@ -9,7 +9,7 @@ export class Product {
     primary: uint32;
     /** [lld] Positions constant in this final family. Their types and any item policies are concrete throughout the declaration. */
     fixed: Set<uint32>;
-    /** [lld] Each nominal origin in an open field records the exact corresponding closed application. */
+    /** [lld] Each nominal origin in an open field or member records the exact corresponding closed application. */
     links: Map<uint32, TypeId>;
     readonly owner: uint32;
     stem: string;
@@ -35,6 +35,14 @@ export class Product {
     connect(this: mut<Product>, program: Program, open: TypeId, closed: TypeId): boolean {
         design();
     }
+    /** [lld] An already expressible occurrence, including the open receiver, needs no edge. Otherwise match the nominal occurrence to the exact selected result or binding type. */
+    member(this: mut<Product>, program: Program, open: TypeId | null, closed: TypeId): boolean {
+        design();
+    }
+    /** [lld] Transfer the policy requirements of a nested family through this occurrence. An open policy needs a direct positional supplier. */
+    inherit(this: mut<Product>, program: Program, open: TypeId, slots: uint32[]): boolean {
+        design();
+    }
     /** [lld] Render each dependent nominal with the family's stem, with argument order taken from its own occurrence. */
     applied(program: Program, open: TypeId | null, families: Map<uint32, Product>): string | null {
         design();
@@ -56,6 +64,11 @@ export class Members {
     join(this: mut<Members>, next: Members): boolean {
         design();
     }
+}
+
+/** [lld] Close policy demand and unavailable dependencies transitively. Agree on one ordered set per family before allocating names. */
+export function linkPolicies(program: Program, families: mut<Map<uint32, Product>>, owners: uint32[]): void {
+    design();
 }
 
 /** [lld] Mark a parameter fixed only when every application of this refined layout has the representative's type identity at that position. */

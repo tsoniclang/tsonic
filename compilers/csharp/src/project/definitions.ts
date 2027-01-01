@@ -1,3 +1,4 @@
+import type { Product } from "../layout/products.js";
 import type { Definitions, Representatives } from "@program/targets/definitions";
 import type { ShapeTable } from "../layout/size.js";
 import { Id } from "@base/identity/id";
@@ -524,8 +525,37 @@ function setArguments(item: mut<Expression>, text: string): void {
     }
 }
 
-function applications(program: Program, plans: Map<uint32, Parameters>, row: mut<Routine>): void {
-    const member: borrow<Parameters | null> = plans.get(row.method);
+// A member call draws its arguments from the enclosing declaration.
+// Reuse the normal open-call substitution without adding method binders.
+function enclosing(program: Program, table: ShapeTable, product: Product): Parameters {
+    let plan = new Parameters(product.owner);
+    for (let i: uint32 = 0; i < product.names.len(); i += 1) {
+        if (product.fixed.contains(i)) {
+            plan.fixed.insert(i);
+        }
+        plan.names.push(product.fixed.contains(i) ? product.actuals[i] : product.names[i]);
+        plan.actuals.push(product.actuals[i]);
+    }
+    let at = product.names.len();
+    for (const slot of product.policies) {
+        plan.policies.set(slot, product.actuals[at]);
+        at += 1;
+    }
+    for (const link of product.links) {
+        const name = product.applied(program, new Id<TypeRow>(link.key), table.products);
+        if (name !== null) {
+            plan.products.set(link.key, name);
+        }
+    }
+    return move(plan);
+}
+
+function applications(
+    program: Program,
+    plans: Map<uint32, Parameters>,
+    member: Parameters | null,
+    row: mut<Routine>,
+): void {
     for (let i: uint32 = 0; i < row.expressions.len(); i += 1) {
         const item: borrow<Expression> = row.expressions[i];
         if (!is<Invoke>(item) || !item.direct || item.native || item.lexical || item.slot !== null) {
@@ -965,6 +995,14 @@ export function specialize(program: Program, selected: Selection, table: ShapeTa
         if (plan !== null && number === tree.methods[i].representative) {
             applyNames(tree.methods[i], plan);
         }
-        applications(program, plans, tree.methods[i]);
+        if (admitted.contains(number) && tree.methods[i].representative === number) {
+            const owner = selected.body(number, new Host()).definition.owner;
+            if (owner !== null) {
+                const context = enclosing(program, table, table.products[owner.position]);
+                applications(program, plans, context, tree.methods[i]);
+                continue;
+            }
+        }
+        applications(program, plans, plan, tree.methods[i]);
     }
 }

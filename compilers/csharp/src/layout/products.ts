@@ -65,7 +65,7 @@ export class Product {
                 continue;
             }
             const name = this.names[slot];
-            result += ` where ${name}Items : struct, Items<${name}>`;
+            result += ` where ${name} : struct where ${name}Items : struct, Items<${name}>`;
         }
         return result;
     }
@@ -100,6 +100,28 @@ export class Product {
         return true;
     }
 
+    member(this: mut<Product>, program: Program, open: TypeId | null, closed: TypeId): boolean {
+        if (open === null || this.parameter(program, open) !== null) {
+            return true;
+        }
+        return this.connect(program, open, closed);
+    }
+
+    inherit(this: mut<Product>, program: Program, open: TypeId, slots: uint32[]): boolean {
+        for (const index of slots) {
+            const argument = program.types.argument(open, index);
+            if (!program.types.open(argument)) {
+                continue;
+            }
+            const position = this.slot(program, argument);
+            if (position === null) {
+                return false;
+            }
+            this.policies.insert(position);
+        }
+        return true;
+    }
+
     applied(program: Program, open: TypeId | null, families: Map<uint32, Product>): string | null {
         if (open === null || !this.links.containsKey(open.position)) {
             return this.parameter(program, open);
@@ -115,6 +137,18 @@ export class Product {
                 return null;
             }
             parts.push(name.isEmpty() ? nested.actuals[i] : name);
+        }
+        let at = nested.names.len();
+        for (const slot of nested.policies) {
+            if (!nested.fixed.contains(slot)) {
+                const position = this.slot(program, program.types.argument(open, slot));
+                parts.push(
+                    position === null || this.fixed.contains(position)
+                        ? nested.actuals[at]
+                        : this.names[position] + "Items",
+                );
+            }
+            at += 1;
         }
         return nested.stem + "<" + parts.join(", ") + ">";
     }
@@ -167,7 +201,12 @@ export class Members {
     }
 
     join(this: mut<Members>, next: Members): boolean {
-        if (this.releases !== next.releases || this.constructorGroup !== next.constructorGroup) {
+        if (
+            this.releases !== next.releases ||
+            (this.constructorGroup !== 0 &&
+                next.constructorGroup !== 0 &&
+                this.constructorGroup !== next.constructorGroup)
+        ) {
             return false;
         }
         for (const entry of next.methods) {
@@ -176,10 +215,89 @@ export class Members {
                 return false;
             }
         }
+        if (this.constructorGroup === 0) {
+            this.constructorGroup = next.constructorGroup;
+        }
         for (const entry of next.methods) {
             this.methods.set(entry.key, entry.value);
         }
         return true;
+    }
+}
+
+function dependencies(program: Program, families: mut<Map<uint32, Product>>, owner: uint32): boolean {
+    let links: uint32[] = [];
+    for (const link of families[owner].links) {
+        links.push(link.key);
+    }
+    for (const link of links) {
+        const type = families[owner].links[link].position;
+        let slots: uint32[] = [];
+        const nested = families.get(type);
+        if (nested === null) {
+            return false;
+        }
+        for (const slot of nested.policies) {
+            slots.push(slot);
+        }
+        if (!families[owner].inherit(program, new Id<TypeRow>(link), slots)) {
+            return false;
+        }
+    }
+    return true;
+}
+
+// Policy demand is monotone. A method used on just one application can
+// require an additional constraint on the declaration shared by all.
+export function linkPolicies(program: Program, families: mut<Map<uint32, Product>>, owners: uint32[]): void {
+    let changed = true;
+    while (changed) {
+        changed = false;
+        let demands = new Map<uint32, Set<uint32>>();
+        let leaders = new Map<uint32, uint32>();
+        let shared = new Set<uint32>();
+        for (const owner of owners) {
+            if (!families.containsKey(owner)) {
+                continue;
+            }
+            const before = families[owner].policies.len();
+            if (!dependencies(program, families, owner)) {
+                families.remove(owner);
+                changed = true;
+                continue;
+            }
+            const family = families[owner].primary;
+            if (!leaders.containsKey(family)) {
+                leaders.set(family, owner);
+                demands.set(family, new Set<uint32>());
+            } else {
+                shared.insert(family);
+            }
+            for (const slot of families[owner].policies) {
+                demands[family].insert(slot);
+            }
+            changed = changed || before !== families[owner].policies.len();
+        }
+        for (const owner of owners) {
+            if (!families.containsKey(owner)) {
+                continue;
+            }
+            const family = families[owner].primary;
+            if (!shared.contains(family)) {
+                families.remove(owner);
+                changed = true;
+                continue;
+            }
+            let slots = new Set<uint32>();
+            for (let i: uint32 = 0; i < families[owner].names.len(); i += 1) {
+                if (demands[family].contains(i)) {
+                    slots.insert(i);
+                }
+            }
+            changed = changed || slots.len() !== families[owner].policies.len();
+            families[owner].policies = move(slots);
+            families[owner].primary = leaders[family];
+        }
     }
 }
 

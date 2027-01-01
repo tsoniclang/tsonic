@@ -1,5 +1,13 @@
 import type { Definitions, Representatives } from "@program/targets/definitions";
-import { Members, Product, fixArguments, productName, qualifiedProduct, reservedProduct } from "./products.js";
+import {
+    Members,
+    Product,
+    fixArguments,
+    linkPolicies,
+    productName,
+    qualifiedProduct,
+    reservedProduct,
+} from "./products.js";
 import { ClassType } from "@types/rows/type-rows";
 import { BindingRef } from "@core/bodies/structure";
 import type { InstanceKey } from "@core/storage/key";
@@ -286,22 +294,7 @@ export function prepareShapes(
         indices.replace(type.position, aggregates.len());
         products.push(type);
     }
-    let stemsForEnds = new Set<string>();
-    for (let i: uint32 = 0; i < program.types.count(); i += 1) {
-        const type = new Id<TypeRow>(i);
-        if (!program.types.open(type)) {
-            const name =
-                program.types.kind(type).same(kindUnion) && selected.facts.names.home(type) === null
-                    ? carrierName(program, table.definitions, type)
-                    : selected.facts.names.type(type);
-            const stem = identifierKey(className(title(name, true)));
-            let policy = distinct(stem, stemsForEnds);
-            while (used.contains("Release" + policy) || used.contains("Unwind" + policy)) {
-                policy = distinct(stem, stemsForEnds);
-            }
-            table.endNames.set(i, policy);
-        }
-    }
+    namePolicies(program, selected, table, used);
     table.payloads = payloadNames(program, selected.facts.names, products);
     for (let i: uint32 = 0; i < program.types.count(); i += 1) {
         const plain = program.types.withoutAbsence(new Id<TypeRow>(i));
@@ -325,6 +318,25 @@ export function prepareShapes(
     table.products = move(families);
     nameStorage(program, selected, table);
     return move(table);
+}
+
+function namePolicies(program: Program, selected: Selection, table: mut<ShapeTable>, used: Set<string>): void {
+    let stemsForEnds = new Set<string>();
+    for (let i: uint32 = 0; i < program.types.count(); i += 1) {
+        const type = new Id<TypeRow>(i);
+        if (!program.types.open(type)) {
+            const name =
+                program.types.kind(type).same(kindUnion) && selected.facts.names.home(type) === null
+                    ? carrierName(program, table.definitions, type)
+                    : selected.facts.names.type(type);
+            const stem = identifierKey(className(title(name, true)));
+            let policy = distinct(stem, stemsForEnds);
+            while (used.contains("Release" + policy) || used.contains("Unwind" + policy)) {
+                policy = distinct(stem, stemsForEnds);
+            }
+            table.endNames.set(i, policy);
+        }
+    }
 }
 
 export function aggregateType(shapes: Shapes, type: TypeId): borrow<Type, shapes> {
@@ -835,7 +847,7 @@ function closeProduct(shapes: Shapes, families: mut<Map<uint32, Product>>, type:
 
 function memberGroups(
     shapes: Shapes,
-    candidates: Map<uint32, Product>,
+    candidates: mut<Map<uint32, Product>>,
     blocked: mut<Set<uint32>>,
 ): Map<uint32, Members> {
     let members = new Map<uint32, Members>();
@@ -858,8 +870,7 @@ function memberGroups(
         if (owner === null || blocked.contains(owner.position)) {
             continue;
         }
-        const product: borrow<Product | null> = candidates.get(owner.position);
-        if (product === null) {
+        if (!candidates.containsKey(owner.position)) {
             continue;
         }
         const id = new Id<InstanceKey>(i);
@@ -879,7 +890,7 @@ function memberGroups(
             if (
                 !is<Ordinary>(body.form) ||
                 body.signature.receiver === null ||
-                product.parameter(shapes.program, definitions.result(id)) === null
+                !candidates[owner.position].member(shapes.program, definitions.result(id), body.signature.result.type)
             ) {
                 blocked.insert(owner.position);
                 continue;
@@ -889,11 +900,7 @@ function memberGroups(
         for (let j: uint32 = 0; j < rowCount(body.bindings); j += 1) {
             const ref = new BindingRef(body.owner, j);
             const open = definitions.binding(id, ref);
-            if (
-                open !== null &&
-                !product.links.containsKey(open.position) &&
-                product.parameter(shapes.program, open) === null
-            ) {
+            if (open !== null && !candidates[owner.position].member(shapes.program, open, body.binding(ref).type)) {
                 blocked.insert(owner.position);
                 break;
             }
@@ -958,16 +965,18 @@ function productsOf(shapes: Shapes, products: TypeId[]): Map<uint32, Product> {
             continue;
         }
         if (!result.containsKey(leader)) {
-            let first = application(shapes, new Id<TypeRow>(leader), leader);
+            let first = candidates.remove(leader);
             if (first === null) {
                 throw new Error("Missing selected product representative");
             }
+            first.primary = leader;
             result.set(leader, move(first));
         }
-        let next = application(shapes, type, leader);
+        let next = candidates.remove(type.position);
         if (next === null) {
             throw new Error("Missing selected product application");
         }
+        next.primary = leader;
         result.set(type.position, move(next));
     }
     refineProducts(shapes, result);
@@ -1005,25 +1014,5 @@ function refineProducts(shapes: Shapes, families: mut<Map<uint32, Product>>): vo
             families[owner].primary = leader;
         }
     }
-    let changed = true;
-    while (changed) {
-        changed = false;
-        for (const owner of owners) {
-            if (!families.containsKey(owner)) {
-                continue;
-            }
-            let usable = true;
-            for (const link of families[owner].links) {
-                const nested = families.get(link.value.position);
-                if (nested === null || nested.policies.len() !== 0) {
-                    usable = false;
-                    break;
-                }
-            }
-            if (!usable) {
-                families.remove(owner);
-                changed = true;
-            }
-        }
-    }
+    linkPolicies(shapes.program, families, owners);
 }
