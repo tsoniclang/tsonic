@@ -21,7 +21,7 @@ import { type List, rowAt, rowCount } from "@platform/list";
 import { type SelectedBody, type Invocation, Host, ConstructorBody } from "@program/targets/control/bodies";
 import { type TypeId, Variable } from "@types/rows/type-rows";
 import { variablePosition } from "../types/parameters.js";
-import { openField } from "../../layout/generic.js";
+import { genericClass, openField } from "../../layout/generic.js";
 import { TakenNames } from "../../selection/taken.js";
 import { Intrinsic, intrinsicAny, intrinsicChange, intrinsicPointer, intrinsicRead } from "../../tree/intrinsic.js";
 import type { Run } from "../../tree/run.js";
@@ -58,27 +58,28 @@ export function bindArguments(link: mut<Link>, owner: TypeId, value: Id<Type>): 
     const from = link.tree.types.at(value).inputs;
     const count = link.names.families.generics.count(link.program, owner);
     let args = new IdList<Type>();
-    let changed = false;
     for (let i: uint32 = 0; i < count; i += 1) {
         const old = link.tree.types.item(from, i);
-        const next = argumentLoans(link, old);
-        args.append(next);
-        changed = changed || !old.same(next);
+        args.append(argumentLoans(link, old));
     }
-    link.constructorArguments = changed ? link.tree.types.run(args) : null;
+    link.constructorArguments = count === 0 ? null : link.tree.types.run(args);
 }
 
-export function boundArgument(link: Link, owner: TypeId, declared: TypeId | null): Id<Type> | null {
-    const args = link.constructorArguments;
-    if (args === null || declared === null) {
+function argumentIndex(link: Link, owner: TypeId, declared: TypeId | null): uint32 | null {
+    if (declared === null) {
         return null;
     }
     const position = variablePosition(link, declared, owner);
     if (position === null || position >= link.program.types.argumentCount(owner)) {
         return null;
     }
-    const index = link.names.families.variable(owner, null, position);
-    return index === null ? null : link.tree.types.item(args, index);
+    return link.names.families.variable(owner, null, position);
+}
+
+export function boundArgument(link: Link, owner: TypeId, declared: TypeId | null): Id<Type> | null {
+    const args = link.constructorArguments;
+    const index = argumentIndex(link, owner, declared);
+    return args === null || index === null ? null : link.tree.types.item(args, index);
 }
 
 export function finishArguments(link: mut<Link>, owner: TypeId, value: Id<Type>): Id<Type> {
@@ -98,7 +99,9 @@ export function finishArguments(link: mut<Link>, owner: TypeId, value: Id<Type>)
         const stored = link.tree.types.item(from, args.count + i);
         const declared = openField(link.program, link.names.families.source, owner, field);
         inputs.append(
-            boundArgument(link, owner, declared) === null ? stored : fieldOrigins(link, owner, field, stored),
+            fieldAt(link.program, owner, field).content.mutable() || boundArgument(link, owner, declared) === null
+                ? stored
+                : fieldOrigins(link, owner, field, stored),
         );
     }
     for (let i: uint32 = args.count + extra; i < from.count; i += 1) {
@@ -245,6 +248,48 @@ class Projection {
     }
 }
 
+// A storage pointer repeats a field's origin, including when the pointee has no loans.
+export function storageOrigins(link: mut<Link>, type: TypeId, value: Id<Type>): Id<Type> {
+    const width = link.names.families.changes.count(type);
+    if (width === 0 || !genericClass(link.program, type)) {
+        return value;
+    }
+    const extras = link.names.families.generics.extraCount(link.program, type);
+    if (extras === 0) {
+        return value;
+    }
+    const count = link.names.families.generics.count(link.program, type);
+    const from = link.tree.types.at(value).inputs;
+    const name = link.tree.types.at(value).name;
+    let inputs = new IdList<Type>();
+    for (let i: uint32 = 0; i < from.count; i += 1) {
+        inputs.append(link.tree.types.item(from, i));
+    }
+    let changed = false;
+    for (let i: uint32 = 0; i < extras; i += 1) {
+        const field = link.names.families.generics.extraField(link.program, type, i);
+        if (!fieldAt(link.program, type, field).content.mutable()) {
+            continue;
+        }
+        const declared = openField(link.program, link.names.families.source, type, field);
+        const index = argumentIndex(link, type, declared);
+        const storage = link.tree.types.at(inputs.at(count + i)).name;
+        if (index === null || !is<Intrinsic>(storage) || storage.name !== intrinsicPointer.name) {
+            continue;
+        }
+        const slot = link.names.families.changes.inField(type, field, 0);
+        const origin = inputs.at(from.count - width + slot);
+        const pointer = link.typeOf2(intrinsicPointer, inputs.at(index), origin);
+        inputs.replace(count + i, pointer);
+        changed = true;
+    }
+    if (!changed) {
+        return value;
+    }
+    const run = link.tree.types.run(inputs);
+    return link.tree.types.add(new Type(name, run));
+}
+
 // A record's own change positions are the trailing arguments. Preserve all type arguments.
 function recordOrigins(
     link: mut<Link>,
@@ -285,7 +330,8 @@ function recordOrigins(
         }
     }
     const run = link.tree.types.run(args);
-    return link.tree.types.add(new Type(name, run));
+    const applied = link.tree.types.add(new Type(name, run));
+    return storageOrigins(link, type, applied);
 }
 
 export function argumentOrigins(link: mut<Link>, type: TypeId, value: Id<Type>, source: Id<Type> | null): Id<Type> {

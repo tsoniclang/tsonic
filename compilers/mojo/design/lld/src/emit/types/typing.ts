@@ -126,7 +126,7 @@ export function loanRecord(link: Link, type: TypeId): boolean {
     design();
 }
 
-/** [lld] Infer the origins of a constructor or input from its actual operands. Generic names in scope remain variables. A bare parameter that has been specialized to a native or user class contributes no argument list. Use the arguments of the selected class in that case. */
+/** [lld] Infer the origins of a constructor or input from its actual operands. Generic names in scope remain variables. A bare parameter that has been specialized to a native or user class contributes no argument list. Use the arguments of the selected class in that case. Project field storage from the inferred change positions with storageOrigins. */
 export function inferredType(link: mut<Link>, source: TypeId | null, type: TypeId): Id<Type> {
     design();
 }
@@ -232,7 +232,7 @@ export function closedInput(link: mut<Link>, type: Id<Type>): Id<Type> {
 export function interfaceLoan(link: Link, type: TypeId, mode: PassingMode): boolean {
     design();
 }
-/** [lld] List[Pointer[T, _]]: the caller supplies the origins of an input. A struct with several loans for change keeps its erased origin in every input, also in one that is only read: its methods and constructors ask for the same origin. */
+/** [lld] List[Pointer[T, _]]: the caller supplies the origins of an input. Keep fixed native pointer conventions. For a specialized record, inferredType then applies storageOrigins to its field storage. */
 export function openInput(link: mut<Link>, type: Id<Type>): Id<Type> {
     design();
 }

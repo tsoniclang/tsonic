@@ -59,6 +59,7 @@ The test in `test/architecture/dependencies.test.mjs` reads the Runtime files ta
 | `numbers/number_text.mojo` | Interpolation requires shortest round trips at the actual numeric width. |
 | `sharing/block.mojo` | Recursive release needs a work list with a pending parent and a specific last failure. Typed stores replace anonymous addresses. |
 | `storage/arm.mojo` | A carrier must distinguish coincident native alternatives and support consuming one typed field. |
+| `storage/end.mojo` | A generic body must end each value once under its selected failure contract and preserve its read origin when lending, copying or comparing. Native destruction alone cannot implement a planned end. |
 | `storage/object.mojo` | Retain a typed environment or receiver with its delivery tag across calls and the last end. |
 | `storage/place.mojo` | Conditional initialization, change rights and explicit ends must agree at each join. Prefer a native reference or optional for each supported place. |
 | `storage/packed.mojo` | Project packed fields at checked byte offsets without lending a temporary or assuming the enclosing alignment. |

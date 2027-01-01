@@ -15,7 +15,7 @@ import type { Link } from "./link.js";
 
 /** [lld] Enter the explicit constructor with the closed class arguments. Bind the
  * origins inside each argument by declaration position, independently of every other
- * argument. Omit the context if none requires a binder. */
+ * argument. Keep the arguments even when no origin parameter is needed. */
 export function bindArguments(link: mut<Link>, owner: TypeId, value: Id<Type>): void {
     design();
 }
@@ -27,7 +27,7 @@ export function boundArgument(link: Link, owner: TypeId, declared: TypeId | null
 }
 
 /** [lld] Put those arguments in the receiver. A storage argument for a borrowed
- * parameter keeps the same inner type and projects just its outer loan from the field.
+ * parameter keeps the same inner type. Project its change origin with storageOrigins.
  * Leave the constructor context when the receiver is complete. */
 export function finishArguments(link: mut<Link>, owner: TypeId, value: Id<Type>): Id<Type> {
     design();
@@ -50,6 +50,13 @@ export function argumentOrigins(link: mut<Link>, type: TypeId, value: Id<Type>, 
 
 /** [lld] Project each change position of the whole type onto Self, or onto a named input when the caller supplies it. */
 export function objectOrigins(link: mut<Link>, type: TypeId, value: Id<Type>, record: Id<Type> | null): Id<Type> {
+    design();
+}
+
+/** [lld] For a mutable loan of a class parameter, use the supplied parameter as the
+ * pointer target and the field's trailing change slot as its origin. Apply this once
+ * the constructor, writable input, shared view or inferred input has its final slots. */
+export function storageOrigins(link: mut<Link>, type: TypeId, value: Id<Type>): Id<Type> {
     design();
 }
 

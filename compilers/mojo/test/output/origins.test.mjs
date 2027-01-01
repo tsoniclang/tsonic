@@ -686,11 +686,16 @@ test("a constructor which changes a retained argument refuses a shared loan", ()
     );
 });
 
-test("a constructor keeps the loan of a class argument out of its own two change positions", () => {
+test("a borrowed class parameter uses its field origin with and without loans inside the argument", () => {
     const source =
         counters +
         `
         interface Question { closed(): boolean; }
+        class Unasked implements Question {
+            n: int32;
+            constructor() { this.n = 10; }
+            closed(): boolean { return false; }
+        }
         class Query implements Question {
             hit: mut<Count, hit>;
             constructor(hit: mut<Count>) { this.hit = hit; }
@@ -706,12 +711,22 @@ test("a constructor keeps the loan of a class argument out of its own two change
                 this.reports = reports;
             }
         }
+        function change(w: mut<Walk<Unasked>>): void {
+            w.question.n += 1;
+            w.reports.n += 2;
+        }
+        function check(w: Walk<Unasked>): int32 { return w.question.n + w.reports.n; }
         export function main(): void {
             let hit = new Count(0);
             let question = new Query(hit);
             let reports = new Count(7);
             const walk = new Walk<Query>(question, reports);
             if (!walk.closed || walk.question.hit.n !== 0 || walk.reports.n !== 7) throw new Error("walk");
+            let plain = new Unasked();
+            let other = new Count(8);
+            let second = new Walk<Unasked>(plain, other);
+            change(second);
+            if (second.closed || check(second) !== 21) throw new Error("second");
         }`;
     const { files, code } = fileOf(source);
     assert.match(
@@ -722,5 +737,15 @@ test("a constructor keeps the loan of a class argument out of its own two change
         code,
         /def __init__\[(\w+): Origin\]\(out self: Walk\[Query\[\1\], Pointer\[Query\[\1\], Self.question_origin\], Self.question_origin, Self.reports_origin\], ref\[Self.question_origin\] question: Query\[\1\]/,
     );
+    assert.match(
+        code,
+        /def __init__\(out self: Walk\[Unasked, Pointer\[Unasked, Self\.question_origin\], Self\.question_origin, Self\.reports_origin\]/,
+    );
+    assert.match(
+        code,
+        /def change\[(\w+): MutOrigin, \w+: MutOrigin\]\(mut w: Walk\[Unasked, Pointer\[Unasked, \1\], \1, /,
+    );
+    assert.match(code, /def check\(w: Walk\[Unasked, Pointer\[Unasked, _\], _, _\]/);
+    assert.doesNotMatch(code, /Pointer\[Unasked, MutUnsafeAnyOrigin\]/);
     assert.equal(runOutput(files, "walk-question"), "");
 });
