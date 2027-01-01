@@ -8,10 +8,7 @@ import { console } from "js:console";
 class Table {
     readonly head: string[];
     readonly rows: string[][];
-    constructor(head: owned<string[]>, rows: owned<string[][]>) {
-        this.head = move(head);
-        this.rows = move(rows);
-    }
+    constructor(head: owned<string[]>, rows: owned<string[][]>) { this.head = move(head); this.rows = move(rows); }
 
     column(name: string): uint32 {
         for (let i: uint32 = 0; i < this.head.len(); i += 1) if (this.head[i] === name) return i;
@@ -26,11 +23,7 @@ class Table {
     }
 
     // One value for each value of a column.
-    group<R extends Copy & NonNull>(
-        name: string,
-        start: R,
-        join: (sum: R, row: string[]) => origins<R, sum>,
-    ): origins<Map<string, R>, start> {
+    group<R extends Copy & NonNull>(name: string, start: R, join: (sum: R, row: string[]) => origins<R, sum>): origins<Map<string, R>, start> {
         const at = this.column(name);
         let groups = new Map<string, R>();
         for (const row of this.rows) {
@@ -52,12 +45,12 @@ function parse(text: string): Table {
         if (code === null) break;
         at = text.next(at) ?? text.end();
         if (quoted) {
-            if (code !== char('"').code) cell += fromCode(code) ?? "";
-            else if (text.after(at, '"') !== null) {
-                cell += '"';
+            if (code !== char("\"").code) cell += fromCode(code) ?? "";
+            else if (text.after(at, "\"") !== null) {
+                cell += "\"";
                 at = text.next(at) ?? text.end();
             } else quoted = false;
-        } else if (code === char('"').code) quoted = true;
+        } else if (code === char("\"").code) quoted = true;
         else if (code === char(",").code) {
             row.push(cell);
             cell = "";
@@ -78,7 +71,7 @@ function parse(text: string): Table {
 }
 
 export function main(): void {
-    const table = parse('city,item,price\nParis,"tea, green",3.5\nRome,"the ""best"" ice",2\nParis,bread,1.25\n');
+    const table = parse("city,item,price\nParis,\"tea, green\",3.5\nRome,\"the \"\"best\"\" ice\",2\nParis,bread,1.25\n");
     console.log(`${table.head.join(";")} ${table.rows.len()}`);
     for (const row of table.rows) console.log(row.join(";"));
     console.log(`${table.sum("price")}`);

@@ -107,7 +107,7 @@ class Parser {
             if (next === null) { break; }
             this.at = next;
         }
-        if (this.at === start) {
+        if (this.at.compare(start) === 0) {
             throw new Error(this.message(start, "Expected a number"));
         }
         const value = parseInt32(this.text.slice(start, this.at));
@@ -165,7 +165,7 @@ class Parser {
     read(this: mut<Parser>): int32 {
         const value = this.expression();
         this.spaces();
-        if (this.at !== this.text.end()) {
+        if (this.at.compare(this.text.end()) !== 0) {
             throw new Error(this.message(this.at, "Extra input"));
         }
         return value;

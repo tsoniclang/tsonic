@@ -889,6 +889,39 @@
           ]
         }
       ]
+    },
+    {
+      "rule": "Positions compare through compare",
+      "cases": [
+        {
+          "name": "direct-equality",
+          "library": true,
+          "refused": [
+            {
+              "code": "BODY03",
+              "at": "p",
+              "start": 104,
+              "end": 105,
+              "expected": "Scalar",
+              "actual": "Nominal"
+            }
+          ]
+        },
+        {
+          "name": "direct-order",
+          "library": true,
+          "refused": [
+            {
+              "code": "BODY03",
+              "at": "p",
+              "start": 104,
+              "end": 105,
+              "expected": "Numeric",
+              "actual": "Nominal"
+            }
+          ]
+        }
+      ]
     }
   ]
 }

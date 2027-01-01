@@ -7,19 +7,13 @@ import { console } from "js:console";
 class Insert implements Clone {
     readonly at: uint32;
     readonly text: string;
-    constructor(at: uint32, text: string) {
-        this.at = at;
-        this.text = text;
-    }
+    constructor(at: uint32, text: string) { this.at = at; this.text = text; }
 }
 
 class Delete implements Clone {
     readonly at: uint32;
     readonly text: string;
-    constructor(at: uint32, text: string) {
-        this.at = at;
-        this.text = text;
-    }
+    constructor(at: uint32, text: string) { this.at = at; this.text = text; }
 }
 
 type Edit = Insert | Delete;
@@ -27,21 +21,14 @@ type Edit = Insert | Delete;
 class History<T extends Clone> {
     private past: T[];
     private future: T[];
-    constructor() {
-        this.past = [];
-        this.future = [];
-    }
+    constructor() { this.past = []; this.future = []; }
 
     record(this: mut<History<T>>, change: owned<T>): void {
         this.past.push(move(change));
         this.future.clear();
     }
-    canUndo(): boolean {
-        return this.past.len() > 0;
-    }
-    canRedo(): boolean {
-        return this.future.len() > 0;
-    }
+    canUndo(): boolean { return this.past.len() > 0; }
+    canRedo(): boolean { return this.future.len() > 0; }
 
     undo(this: mut<History<T>>): borrow<T> {
         const last = this.past.len() - 1;
@@ -58,10 +45,7 @@ class History<T extends Clone> {
 class Document {
     text: string;
     private history: History<Edit>;
-    constructor() {
-        this.text = "";
-        this.history = new History<Edit>();
-    }
+    constructor() { this.text = ""; this.history = new History<Edit>(); }
 
     apply(this: mut<Document>, edit: owned<Edit>): void {
         this.text = applied(this.text, edit);

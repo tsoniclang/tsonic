@@ -86,7 +86,7 @@ export function last(text: string): string {
 
 ## Match a position to its text
 
-`first.compare(second)` compares offsets. It gives a negative number when `first` comes before `second`, zero when the offsets coincide and a positive number otherwise.
+Use `first.compare(second)` to compare offsets. Positions do not support `===` or `<` directly. It gives a negative number when `first` comes before `second`, zero when the offsets coincide and a positive number otherwise.
 
 Use a position with the text that supplied it. Another text accepts the offset if it also falls on a character boundary there. A position past the end or inside a character causes a report. An offset of zero is valid even in an empty string.
 

@@ -68,7 +68,7 @@ function scans(): void {
         let at = text.start();
         let count: uint32 = 0;
         for (const hit of matches) {
-            if (hit.start() !== at || hit.end() !== at || count >= 4) {
+            if (hit.start().compare(at) !== 0 || hit.end().compare(at) !== 0 || count >= 4) {
                 throw new Error("empty scan");
             }
             at = text.next(at) ?? text.end();

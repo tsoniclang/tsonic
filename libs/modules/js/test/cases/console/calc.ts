@@ -1,30 +1,10 @@
 import { Map } from "common:collections";
-import {
-    code as textCode,
-    next as textNext,
-    after,
-    Position,
-    end,
-    isEmpty,
-    parseFloat64,
-    slice,
-    start,
-} from "common:text";
+import { code as textCode, next as textNext, after, Position, end, isEmpty, parseFloat64, slice, start } from "common:text";
 // A parser with a tree of a union type: positions in a text, recursion that gives values back, and a `switch` over the members.
 import { console } from "js:console";
 
-class Value {
-    readonly n: float64;
-    constructor(n: float64) {
-        this.n = n;
-    }
-}
-class Name {
-    readonly text: string;
-    constructor(text: string) {
-        this.text = text;
-    }
-}
+class Value { readonly n: float64; constructor(n: float64) { this.n = n; } }
+class Name { readonly text: string; constructor(text: string) { this.text = text; } }
 class Binary {
     readonly sign: string;
     readonly sides: Expression[];
@@ -38,10 +18,7 @@ type Expression = Value | Name | Binary;
 class Parser {
     private readonly text: string;
     private at: Position;
-    constructor(text: string) {
-        this.text = text;
-        this.at = text.start();
-    }
+    constructor(text: string) { this.text = text; this.at = text.start(); }
 
     private skip(this: mut<Parser>): void {
         while (true) {
@@ -76,7 +53,7 @@ class Parser {
             if (!this.accept(")")) throw new Error("Missing )");
             return move(inside);
         }
-        const digits = this.word(c => (c >= char("0").code && c <= char("9").code) || c === char(".").code);
+        const digits = this.word(c => c >= char("0").code && c <= char("9").code || c === char(".").code);
         if (!digits.isEmpty()) return new Value(parseFloat64(digits) ?? 0.0);
         const name = this.word(c => c >= char("a").code && c <= char("z").code);
         if (name.isEmpty()) throw new Error(`Unexpected "${this.text.slice(this.at)}"`);
@@ -126,12 +103,9 @@ function evaluate(expression: Expression, names: Map<string, float64>): float64 
 
 function show(expression: Expression): string {
     switch (expression) {
-        case is<Value>:
-            return `${expression.n}`;
-        case is<Name>:
-            return expression.text;
-        case is<Binary>:
-            return `(${show(expression.sides[0])} ${expression.sign} ${show(expression.sides[1])})`;
+        case is<Value>: return `${expression.n}`;
+        case is<Name>: return expression.text;
+        case is<Binary>: return `(${show(expression.sides[0])} ${expression.sign} ${show(expression.sides[1])})`;
     }
 }
 

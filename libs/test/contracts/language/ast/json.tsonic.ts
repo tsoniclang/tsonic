@@ -1,21 +1,8 @@
-import {
-    ArrayType,
-    BasicType,
-    ClassType,
-    ConstructorAst,
-    FunctionAst,
-    ListType,
-    RecordType,
-    TypeAst,
-    TypeReference,
-    UnionType,
-} from "common:ast";
+import { ArrayType, BasicType, ClassType, ConstructorAst, FunctionAst, ListType, RecordType, TypeAst, TypeReference, UnionType } from "common:ast";
 import { Map } from "common:collections";
 import { code as textCode, next as textNext, Position, end, fromCode, join, slice } from "common:text";
 // Decimal tokens stay as text until the closed reader selects the number type.
-function digit(c: uint32): boolean {
-    return c >= 48 && c <= 57;
-}
+function digit(c: uint32): boolean { return c >= 48 && c <= 57; }
 
 function hexDigit(n: uint32): string {
     return fromCode(n < 10 ? 48 + n : 87 + n) ?? "";
@@ -44,14 +31,9 @@ function finiteNumber(s: string): string {
 class Reader {
     source: string;
     at: Position;
-    constructor(s: string) {
-        this.source = s;
-        this.at = s.start();
-    }
+    constructor(s: string) { this.source = s; this.at = s.start(); }
 
-    peek(): uint32 {
-        return this.source.textCode(this.at) ?? 1114112;
-    }
+    peek(): uint32 { return this.source.textCode(this.at) ?? 1114112; }
 
     take(this: mut<Reader>): uint32 {
         const c = this.peek();
@@ -225,33 +207,23 @@ function members(s: string): Map<string, string> {
     return move(result);
 }
 
-type JsonCode = { text: string; types: TypeReference[] };
+type JsonCode = { text: string, types: TypeReference[] };
 
 function basicName(n: string): boolean {
-    return (
-        n === "int8" ||
-        n === "uint8" ||
-        n === "int16" ||
-        n === "uint16" ||
-        n === "int32" ||
-        n === "uint32" ||
-        n === "int64" ||
-        n === "uint64" ||
-        n === "float32" ||
-        n === "float64"
-    );
+    return n === "int8" || n === "uint8" || n === "int16" || n === "uint16"
+        || n === "int32" || n === "uint32" || n === "int64" || n === "uint64"
+        || n === "float32" || n === "float64";
 }
 
 function scalarBody(n: string, reading: boolean): string {
     if (n === "string") return reading ? "return stringValue(s);" : "return quote(x);";
-    if (n === "null")
-        return reading ? 'if(s!=="null") throw new Error("expected null"); return null;' : 'return "null";';
-    if (n === "boolean")
-        return reading
-            ? 'if(s==="true") return true; if(s==="false") return false; throw new Error("expected boolean");'
-            : 'return x?"true":"false";';
+    if (n === "null") return reading
+        ? 'if(s!=="null") throw new Error("expected null"); return null;' : 'return "null";';
+    if (n === "boolean") return reading
+        ? 'if(s==="true") return true; if(s==="false") return false; throw new Error("expected boolean");'
+        : 'return x?"true":"false";';
     if (!basicName(n)) throw new Error("unknown basic type");
-    if (!reading) return "return finiteNumber(" + "`${x}`" + ");";
+    if (!reading) return "return finiteNumber(" + '`${x}`' + ");";
     return `const n=${n}.parse(s); if(n===null) throw new Error("expected ${n}"); return n;`;
 }
 
@@ -267,12 +239,9 @@ function sequenceBody(t: ListType | ArrayType, reading: boolean): string {
 
 function mapBody(reading: boolean): string {
     // An array of pairs keeps integer and boolean keys distinct from strings.
-    if (!reading)
-        return 'let a:string[]=[]; for(const e of x) a.push("["+stringify<J0>(e.key)+","+stringify<J1>(e.value)+"]"); return "["+a.join(",")+"]";';
-    return (
-        'let m=new Map<J0,J1>(); for(const raw of elements(s)){ const p=elements(raw); if(p.len()!==2) throw new Error("expected pair"); ' +
-        'const k=parse<J0>(p[0]); if(m.containsKey(k)) throw new Error("duplicate key"); m.set(k,parse<J1>(p[1])); } return move(m);'
-    );
+    if (!reading) return 'let a:string[]=[]; for(const e of x) a.push("["+stringify<J0>(e.key)+","+stringify<J1>(e.value)+"]"); return "["+a.join(",")+"]";';
+    return 'let m=new Map<J0,J1>(); for(const raw of elements(s)){ const p=elements(raw); if(p.len()!==2) throw new Error("expected pair"); '
+        + 'const k=parse<J0>(p[0]); if(m.containsKey(k)) throw new Error("duplicate key"); m.set(k,parse<J1>(p[1])); } return move(m);';
 }
 
 function unionBody(t: UnionType, reading: boolean): string {

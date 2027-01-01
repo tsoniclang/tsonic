@@ -9,7 +9,7 @@ const functions = {
         find_units: ["str", "str", "direct"],
         compare_scalars: ["str", "str"],
         scalar_at: ["str", "direct"],
-        slice_units: ["&", "direct", "direct"],
+        slice_units: ["str", "direct", "direct"],
         scalar_text: ["direct"],
     },
     word_ops: { fence_acquire: [], fence_release: [], fence_acquire_release: [], fence_sequential: [] },

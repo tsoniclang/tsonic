@@ -38,13 +38,16 @@ function searches(): boolean {
     if (middle === null) {
         throw new Error("after");
     }
-    if ((findLast(text, "a😀a") ?? text.start()) !== middle) {
+    if ((findLast(text, "a😀a") ?? text.start()).compare(middle) !== 0) {
         throw new Error("overlap");
     }
-    if ((find(text, "a😀a", middle) ?? text.start()) !== middle) {
+    if ((find(text, "a😀a", middle) ?? text.start()).compare(middle) !== 0) {
         throw new Error("inclusive");
     }
-    if ((find(text, "", middle) ?? text.start()) !== middle || (findLast(text, "") ?? text.start()) !== text.end()) {
+    if (
+        (find(text, "", middle) ?? text.start()).compare(middle) !== 0 ||
+        (findLast(text, "") ?? text.start()).compare(text.end()) !== 0
+    ) {
         throw new Error("empty hit");
     }
     if (!endsWith(text, "😀a") || !startsWith(text, "a😀") || startsWith("a", "aa")) {

@@ -7,9 +7,7 @@ function compute(): boolean {
     if (c === null || hit === null) return false;
     if (s.previous(s.start()) !== null || s.textNext(last) !== null || s.code(last) !== null) return false;
     const next = s.textNext(c);
-    return next !== null && next === last && hit === c && (s.code(c) ?? 0) === 99 && s.after(s.start(), "c") === null;
+    return next !== null && next.compare(last) === 0 && hit.compare(c) === 0 && (s.code(c) ?? 0) === 99 && s.after(s.start(), "c") === null;
 }
 const result = compute();
-export function run(): boolean {
-    return result;
-}
+export function run(): boolean { return result; }
