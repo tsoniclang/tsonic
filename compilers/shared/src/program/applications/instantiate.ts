@@ -52,6 +52,7 @@ import type { Quotation } from "../../types/formation/quotations.js";
 import { Error, type ImplicitlyCopyable, is, move, type borrow, type mut, type uint32 } from "../../platform/core.js";
 import { appendRow, createList, type List, rowAt, rowCount } from "../../platform/list.js";
 import type { Bindings } from "../../names/resolution/scopes.js";
+import type { DeclarationId } from "../../names/declarations/declaration.js";
 import type { Headers } from "../../signatures/contracts/completed.js";
 import { Asked } from "../../signatures/descriptions/described.js";
 import { shapeField } from "../../signatures/relations/shapes.js";
@@ -134,11 +135,13 @@ class Filling {
     private readonly part: borrow<Part, part>;
     private readonly shared: borrow<Shared, shared>;
     private readonly site: Span;
+    private readonly owner: DeclarationId;
 
-    constructor(part: Part, shared: Shared, site: Span) {
+    constructor(part: Part, shared: Shared, site: Span, owner: DeclarationId) {
         this.part = part;
         this.shared = shared;
         this.site = site;
+        this.owner = owner;
     }
 
     // The call in the template.
@@ -561,6 +564,12 @@ class Filling {
         this.answers(application.key, demand, map, output.constants);
     }
 
+    // The open result of the function. A constructor and a function whose header has no type yet have none.
+    private signature(headers: Headers): TypeId | null {
+        const header = headers.at(this.owner);
+        return is<CallableHeader>(header) ? headers.types().resultType(header.signature) : null;
+    }
+
     private origins(code: Code, map: Relocation, demand: Demand, types: Types): TemplateTypes {
         const body: borrow<Body> = code.body;
         let choices = createList<Branch>();
@@ -647,10 +656,11 @@ class Filling {
                 const fields = new SharedFields(headers.types(), shapes);
                 const code = this.part.code(i);
                 const change = new BodySpecialization(fields, map);
-                appendRow(
-                    bodies,
-                    substitute(change, code, this.origins(code, map, demand, headers.types()), selected, stamps),
-                );
+                let template = this.origins(code, map, demand, headers.types());
+                if (i === 0) {
+                    template.signature = this.signature(headers);
+                }
+                appendRow(bodies, substitute(change, code, move(template), selected, stamps));
                 appendRow(ways, move(selected));
             } else {
                 valid = false;
@@ -734,7 +744,7 @@ export class Expansion {
         }
         const start = demand.layouts.count();
         demand.layouts.application(headers, key);
-        const filling = new Filling(this.part(), this.shared, this.site);
+        const filling = new Filling(this.part(), this.shared, this.site, key.declaration());
         let map = filling.relocate(headers, key, context, demand, reports);
         return map !== null && demand.expand(headers, key.declaration(), start, reports) ? move(map) : null;
     }
@@ -754,7 +764,7 @@ export class Expansion {
         let map: Relocation = move(reached);
         const own: borrow<Part | null> = this.own;
         const part: borrow<Part> = own === null ? this.template.whole : own;
-        const filling = new Filling(part, this.shared, this.site);
+        const filling = new Filling(part, this.shared, this.site, key.declaration());
         const quotes = key.quotes;
         if (quotes !== null) {
             demand.quoted(headers, key, this.site, reports);

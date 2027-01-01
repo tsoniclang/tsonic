@@ -60,6 +60,8 @@ export class TemplateTypes {
     readonly slots: IdList<TypeRow>;
     readonly expressions: IdList<TypeRow>;
     readonly result: TypeId | null;
+    /** [lld] The open result of the signature, set once for the body of a function. It differs from result for a Task. */
+    signature: TypeId | null;
 
     constructor(
         source: Body,

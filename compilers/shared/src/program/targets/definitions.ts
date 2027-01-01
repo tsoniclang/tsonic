@@ -960,7 +960,7 @@ export class Definitions {
 
     result(id: InstanceId): TypeId | null {
         const open: borrow<TemplateTypes | null> = this.scope.program.instance(id).code.body.rows.template;
-        return open === null ? null : open.result;
+        return open === null || open.result === null ? null : (open.signature ?? open.result);
     }
 
     operations(id: InstanceId): OperationSites {
