@@ -1,5 +1,8 @@
 /** [lld]
  * Owns: One evaluation of a root, field positions and steps through a loan
+ * The retained switch binding replaces the subject's evaluation. Keep an arm projection
+ * selected by the preceding labels when the binding still holds the wider union.
+ * An already selected payload needs no second arm step.
  * Excludes: Access checks
  */
 

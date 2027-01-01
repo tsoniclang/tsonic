@@ -232,57 +232,22 @@ export class ProgramRows {
     }
 
     indexed(): boolean {
-        if (this.formOf.count() !== this.forms.count()) {
-            return false;
-        }
-        for (let i: uint32 = 0; i < this.forms.count(); i += 1) {
-            const key = this.formOf.leftAt(i);
-            const position = this.formOf.lookup(key, 0);
-            if (position === null || position !== i) {
-                return false;
-            }
-        }
-        if (this.classOf.count() !== this.classes.count()) {
-            return false;
-        }
-        for (let i: uint32 = 0; i < this.classes.count(); i += 1) {
-            const key = this.classes.at(new Id<ClassLayout>(i)).type.position;
-            const position = this.classOf.lookup(key, 0);
-            if (position === null || position !== i) {
-                return false;
-            }
-        }
-        if (this.recordOf.count() !== this.records.count()) {
-            return false;
-        }
-        for (let i: uint32 = 0; i < this.records.count(); i += 1) {
-            const key = this.records.at(new Id<RecordLayout>(i)).type.position;
-            const position = this.recordOf.lookup(key, 0);
-            if (position === null || position !== i) {
-                return false;
-            }
-        }
-        if (this.interfaceOf.count() !== this.interfaces.count()) {
-            return false;
-        }
-        for (let i: uint32 = 0; i < this.interfaces.count(); i += 1) {
-            const key = this.interfaces.at(new Id<InterfaceLayout>(i)).type.position;
-            const position = this.interfaceOf.lookup(key, 0);
-            if (position === null || position !== i) {
-                return false;
-            }
-        }
-        if (this.cleanupOf.count() !== this.cleanups.count()) {
-            return false;
-        }
-        for (let i: uint32 = 0; i < this.cleanups.count(); i += 1) {
-            const key = this.cleanups.at(new Id<Cleanup>(i)).type.position;
-            const position = this.cleanupOf.lookup(key, 0);
-            if (position === null || position !== i) {
-                return false;
-            }
-        }
-        return true;
+        const forms: borrow<PairIndex> = this.formOf;
+        const classes: borrow<Arena<ClassLayout>> = this.classes;
+        const records: borrow<Arena<RecordLayout>> = this.records;
+        const interfaces: borrow<Arena<InterfaceLayout>> = this.interfaces;
+        const cleanups: borrow<Arena<Cleanup>> = this.cleanups;
+        return (
+            indexedRows(forms, this.forms.count(), i => forms.leftAt(i)) &&
+            indexedRows(this.classOf, classes.count(), i => classes.at(new Id<ClassLayout>(i)).type.position) &&
+            indexedRows(this.recordOf, records.count(), i => records.at(new Id<RecordLayout>(i)).type.position) &&
+            indexedRows(
+                this.interfaceOf,
+                interfaces.count(),
+                i => interfaces.at(new Id<InterfaceLayout>(i)).type.position,
+            ) &&
+            indexedRows(this.cleanupOf, cleanups.count(), i => cleanups.at(new Id<Cleanup>(i)).type.position)
+        );
     }
 
     classDeclaration(owner: DeclarationId): ClassForm | null {
@@ -860,4 +825,18 @@ export function siteOf(program: Program, origin: Origin): SourceSite {
     const site = program.site(origin);
     const module = program.rows.modules.at(site.module);
     return new SourceSite(module.packageInstance, module.name, site.start, site.end);
+}
+
+// Publication also validates rows supplied independently of the add operations.
+function indexedRows(index: PairIndex, count: uint32, key: (position: uint32) => uint32): boolean {
+    if (index.count() !== count) {
+        return false;
+    }
+    for (let i: uint32 = 0; i < count; i += 1) {
+        const found = index.lookup(key(i), 0);
+        if (found === null || found !== i) {
+            return false;
+        }
+    }
+    return true;
 }

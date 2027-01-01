@@ -44,7 +44,7 @@ import { observedPresence } from "../../core/bodies/uses.js";
 import type { Verified } from "../../core/bodies/verified.js";
 import type { Operand, PlaceId } from "../../core/storage/place.js";
 import { isTemporary, type Slot } from "../../core/storage/slot.js";
-import { Borrow, Write } from "../../core/operations/transfer.js";
+import { Borrow, Copy, Move, Write } from "../../core/operations/transfer.js";
 import { Await, Choose } from "../../core/operations/control.js";
 import { ArrayFill, type ClosureBuild, InterfaceBuild, Widen } from "../../core/operations/build.js";
 import {
@@ -476,8 +476,8 @@ function produced(program: Program, body: Body, row: ExpressionRow, phase: uint3
     return domain.same(kindVoid) || domain.same(kindNever);
 }
 
-// A test observes the remaining alternatives. A loan can observe the last one
-// even when the test folds away. Both proofs belong to the same read and root.
+// A test can fold away on the last alternative. A borrow records its view
+// directly, while a transfer records it in the result slot of the same read.
 function readView(body: Body, index: uint32, view: TypeId, place: PlaceId, views: mut<Uint32Vector>): void {
     const tree = body.structure();
     const child = rowAt(tree.expressions, index);
@@ -539,6 +539,10 @@ function fixedOperands(program: Program, code: Verified, views: mut<Uint32Vector
                 readView(body, row.kind.value.expression.position, op.view, op.place, views);
             } else if (is<Borrow>(op) && is<Read>(row.kind)) {
                 readView(body, owner.position, op.view, op.place, views);
+            } else if (is<Copy>(op) && is<Read>(row.kind)) {
+                readView(body, owner.position, body.slot(op.result).type, op.place, views);
+            } else if (is<Move>(op) && is<Read>(row.kind)) {
+                readView(body, owner.position, body.slot(op.result).type, op.place, views);
             }
         }
         if (is<Choose>(op) && is<ExpressionRef>(owner) && tests.at(owner.position) !== 0) {
@@ -640,7 +644,8 @@ export function validOccurrences(program: Program, code: Verified): boolean {
                 return false;
             }
         } else if (is<Negate<Child> | Compare<Child> | ShortCircuit<Child>>(kind)) {
-            if (!program.types.kind(type).same(kindBoolean)) {
+            const statement = is<ShortCircuit<Child>>(kind) && kind.installs.yes === null && kind.installs.no === null;
+            if (!program.types.kind(type).same(statement ? kindVoid : kindBoolean)) {
                 return false;
             }
         } else if (is<Interpolate<Child>>(kind)) {

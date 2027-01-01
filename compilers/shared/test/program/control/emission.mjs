@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { compileEntries, readBody } from "../bodies.mjs";
 import { projectOf, readFileOfCases } from "../../cases/read.mjs";
 import { build } from "../../cases/current.mjs";
 import { signals } from "../bodies/readings/outcomes.mjs";
@@ -159,6 +160,25 @@ export async function reachableEmission(api) {
 }
 
 export async function labelCoverage(api) {
+    // A narrowed subject must still be projected when an earlier type case leaves one payload.
+    const selected = compileEntries(
+        api,
+        `
+        export function run(x: int32 | string | null): int32 {
+            if (x === null) return -1;
+            switch (x) {
+                case is<string>: return 0;
+                case 5: return 50;
+                case is<int32>: return x;
+            }
+        }
+    `,
+    );
+    const narrowed = readBody(api, selected("run"));
+    const [choice] = narrowed.named("switch");
+    assert.equal(choice.value.arms.length, 3);
+    const comparison = narrowed.expression(choice.value.arms[1].keys[0]).row;
+    assert.equal(api.variantExpression(comparison.kind), "Compare");
     const choose = (body, proof) =>
         proof.statements.find(id => api.variantStatement(api.textStatement(body, id).kind) === "Choose");
     for (const name of ["numbers", "a-known-operand", "types-and-values"]) {
