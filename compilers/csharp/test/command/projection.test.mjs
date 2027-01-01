@@ -262,7 +262,7 @@ export function read(x:Resource):int32 { return x.payload.n; }`,
     );
     writeFileSync(
         join(cwd, "package.json"),
-        JSON.stringify({ name: "probe", dependencies: { "@tsonic/common": "*" } }),
+        JSON.stringify({ name: "counting", dependencies: { "@tsonic/common": "*" } }),
     );
     writeFileSync(
         join(cwd, "src/Counter.ts"),
@@ -427,8 +427,8 @@ export declare function pause():void;`,
 public static class Events {
     public static int Calls;
     public static System.Action During = () => {};
-    public static void mark() => ++Calls;
-    public static void pause() => During();
+    public static void Mark() => ++Calls;
+    public static void Pause() => During();
 }`,
     );
     run(
@@ -548,7 +548,7 @@ export function values(x:Slice<int32>):int32[] { return [x[0]]; }`,
         `class Probe {
     static void Main() {
         var s=Api.Snapshot(4);
-        if (s.id!=4 || s.next!=5 || Api.Values([7])[0]!=7) throw new Exception();
+        if (s.Id!=4 || s.Next!=5 || Api.Values([7])[0]!=7) throw new Exception();
     }
 }`,
     );
@@ -624,7 +624,7 @@ export function update(x:mut<Data>):void { x.n+=1; }`,
         }
         using var database = Api.Item();
         if (Api.Read(database)!=17) throw new Exception();
-        var d = new ${data} { n=19 };
+        var d = new ${data} { N=19 };
         Api.Update(ref d);
         if (d.N!=20) throw new Exception();
     }

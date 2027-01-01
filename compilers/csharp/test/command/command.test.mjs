@@ -52,7 +52,7 @@ test("new, check, build, source finding and refusal preserve the last good outpu
     const manifest = JSON.parse(readFileSync(join(cwd, "out/csharp/manifest.json")));
     assert.ok(manifest.files.every(path => path.endsWith(".cs")));
     const before = moduleSource(cwd);
-    assert.match(before, /internal static void main\(\)/);
+    assert.match(before, /internal static void MainFunc\(\)/);
     writeFileSync(source, "export function main(): void { missing(); }");
     const report = invoke(cwd, "check", 1);
     assert.match(report, /main\.ts/);
@@ -387,22 +387,25 @@ test("cname emits a separate unmanaged stub for a nonfailing library function", 
         'import { attr, cname } from "lang:attributes";\nattr(cname("twice_i32")); export function twice(n: int32): int32 { return n + n; }',
     );
     invoke(cwd, "build", 0);
-    const managed = moduleSource(cwd, { entry: "twice_i32", owner: "main", method: "twice" });
+    const managed = moduleSource(cwd, { entry: "twice_i32", owner: "global::Unnamed.Inner.Main", method: "Twice" });
     assert.doesNotMatch(managed, /UnmanagedCallersOnly/);
     const symbol = join(cwd, "out/csharp/generated/NativeSymbols.cs");
     const module = readFileSync(symbol, "utf8");
     assert.match(module, /UnmanagedCallersOnly\(EntryPoint = "twice_i32"/);
     assert.match(module, /CallConvCdecl/);
-    assert.match(module, /public static int Symbol\d+\(int (n)\) => main\.twice\(\1\);/);
+    assert.match(module, /public static int Symbol\d+\(int (n)\) => global::Unnamed\.Inner\.Main\.Twice\(\1\);/);
     writeFileSync(
         file,
         'import { attr, cname } from "lang:attributes";\nattr(cname("invert")); export function twice(n: boolean): boolean { return !n; }',
     );
     invoke(cwd, "build", 0);
-    assert.doesNotMatch(moduleSource(cwd, { entry: "invert", owner: "main", method: "twice" }), /UnmanagedCallersOnly/);
+    assert.doesNotMatch(
+        moduleSource(cwd, { entry: "invert", owner: "global::Unnamed.Inner.Main", method: "Twice" }),
+        /UnmanagedCallersOnly/,
+    );
     assert.match(
         readFileSync(symbol, "utf8"),
-        /public static byte Symbol\d+\(byte (n)\) => main\.twice\(\1 != 0\) \? \(byte\)1 : \(byte\)0;/,
+        /public static byte Symbol\d+\(byte (n)\) => global::Unnamed\.Inner\.Main\.Twice\(\1 != 0\) \? \(byte\)1 : \(byte\)0;/,
     );
     writeFileSync(
         file,
@@ -575,9 +578,9 @@ export function main(): void {
     const text = moduleSource(cwd);
     assert.match(
         text,
-        /private sealed class Storage\s*\{[^}]*\[global::@System\.@NonSerializedAttribute\(\)\] internal int n256;/,
+        /private sealed class Storage\s*\{[^}]*\[global::@System\.@NonSerializedAttribute\(\)\] internal int _n256;/,
     );
-    assert.match(text, /internal readonly ref int n256 => ref data\.n256;/);
+    assert.match(text, /internal readonly ref int _n256 => ref data\._n256;/);
 });
 
 test("managed alignment requires a CLR guarantee at the marker", () => {

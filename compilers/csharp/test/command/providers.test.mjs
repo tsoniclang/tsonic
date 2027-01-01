@@ -368,7 +368,7 @@ export async function main(): Task<void> {
     );
     invoke(cwd, "build", 0);
     // A body that never waits returns an ended job without its own state machine.
-    assert.match(moduleSource(cwd), /internal static Job<[^\n]* one\(int n\)\s*\{[^}]*Task\.FromResult\(/);
+    assert.match(moduleSource(cwd), /internal static Job<[^\n]* One\(int n\)\s*\{[^}]*Task\.FromResult\(/);
     execFileSync("dotnet", ["run", "--project", "Example.csproj", "-c", "Release", ...sdkTargets(cwd)], {
         cwd,
         timeout: 90000,
@@ -576,8 +576,8 @@ export function main(): void {
     );
     invoke(cwd, "build", 0);
     const code = moduleSource(cwd);
-    assert.match(code, /ref readonly \w+ view = ref this\.shape;/);
-    assert.doesNotMatch(code, /Snapshot\(this\.shape\)/);
+    assert.match(code, /ref readonly \w+ view = ref this\._shape;/);
+    assert.doesNotMatch(code, /Snapshot\(this\._shape\)/);
     assert.doesNotMatch(code, /item switch \{[^\n]*\}\.Tag/);
     execFileSync("dotnet", ["run", "--project", "Example.csproj", ...sdkTargets(cwd)], { cwd, timeout: 90000 });
 });
@@ -723,7 +723,8 @@ export function main(): void {
     );
     invoke(cwd, "build", 0);
     const code = moduleSource(cwd);
-    const accessor = /internal static ref Item (N\d+)\([^\n]+\)\s*\{\s*return ref a0\.@value\(\);/.exec(code);
+    const accessor =
+        /internal static ref \w+ (N\d+)(?:<[^\n]+>)?\([^\n]+\)[^\n{]*\s*\{\s*return ref a0\.@value\(\);/.exec(code);
     assert.ok(accessor, "native field accessor returns its actual place");
     assert.ok(code.includes(`Loan.From(input.Value, CompilerServices.${accessor[1]})`));
     assert.ok(code.includes(`CompilerServices.${accessor[1]}(input.Value)`));

@@ -248,6 +248,9 @@ export class Runtime {
         if (item.type.retained) {
             this.records = true;
         }
+        if (!item.constraints.isEmpty()) {
+            this.policies = true;
+        }
         for (const field of item.fields) {
             this.type(field);
         }

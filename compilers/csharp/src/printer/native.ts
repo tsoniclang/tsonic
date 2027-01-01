@@ -45,7 +45,7 @@ export function converted(symbols: Symbols, input: Transport, name: string): str
         return name;
     }
     if (input.conversion === "ByteInput") {
-        return `new ${symbols.support("Arrays")}.Input(${name})`;
+        return `new ${symbols.support("Arrays")}.Input(${name}.Part())`;
     }
     if (input.conversion === "Exception") {
         return `${name}.Exception`;
@@ -161,7 +161,9 @@ export function returned(symbols: Symbols, output: Transport, call: string): str
     if (output.type.block) {
         const extent = output.extent;
         const count = extent === null ? "" : `, ${extent}U`;
-        return `${symbols.support(output.conversion)}.Import(${call}${count})`;
+        const managed = output.conversion === "ManagedArrays";
+        const copy = `${symbols.support(output.conversion)}.${managed ? "Import" : "Copy"}(${call}${count})`;
+        return managed ? copy : `${symbols.spelling(output.type.keyword)}.Adopt(${copy})`;
     }
     if (output.armIndex !== 0 && !output.scalar.inlineStorage.isEmpty()) {
         return `${presentFrom(symbols, output.type)}(${symbols.spelling(output.scalar.keyword)}.ImportOptional(${call}))`;
@@ -169,7 +171,8 @@ export function returned(symbols: Symbols, output: Transport, call: string): str
     if (output.armIndex !== 0 && output.scalar.block) {
         const count = output.extent;
         const extent = count === null ? "" : `, ${count}U`;
-        return `${presentFrom(symbols, output.type)}(${symbols.support(output.conversion)}.ImportOptional(${call}${extent}))`;
+        const copy = `${symbols.support(output.conversion)}.CopyOptional(${call}${extent})`;
+        return `${presentFrom(symbols, output.type)}(${symbols.spelling(output.scalar.keyword)}.AdoptOptional(${copy}))`;
     }
     if (output.scalar.keyword === "object") {
         if (output.armIndex === 0) {

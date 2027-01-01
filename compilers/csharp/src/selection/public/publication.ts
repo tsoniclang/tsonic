@@ -43,7 +43,7 @@ import type { PublicType } from "../../tree/publication.js";
 function errorValue(shapes: Shapes, id: TypeId, arm: TypeId): Transport {
     const payload = errorType();
     const optional = !id.same(arm);
-    const type = optional ? aggregateType(shapes, id) : payload;
+    const type = optional ? armType(shapes, id) : payload;
     const index: uint32 = optional ? armTag(shapes.program, arm) : 0;
     let error = new Transport(type, payload, index, "global::System.Exception" + (optional ? "?" : ""));
     error.conversion = "PublicError";

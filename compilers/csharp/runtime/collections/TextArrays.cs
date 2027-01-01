@@ -5,7 +5,8 @@ namespace Tsonic.Runtime;
 
 internal static class TextArrays
 {
-    internal static string[] Export(ListBlock<string, PlainItems<string>> source) => Export(source.Part());
+    internal static string[] Export<Policy>(ListBlock<string, Policy> source) where Policy : struct, Items<string> =>
+        Export(source.Part());
 
     internal static string[] Export(ReadOnlySpan<string> source) => source.ToArray();
 
@@ -23,16 +24,16 @@ internal static class TextArrays
         return result;
     }
 
-    internal static ListBlock<string, PlainItems<string>>? ImportOptional(string[]? input) =>
-        input is null ? null : Import(input);
+    internal static string[]? CopyOptional(string[]? input, uint? extent = null) =>
+        input is null ? null : Copy(input, extent);
 
-    internal static ListBlock<string, PlainItems<string>> Import(string[] input, uint? extent = null)
+    internal static string[] Copy(string[] input, uint? extent = null)
     {
         ArgumentNullException.ThrowIfNull(input);
         if (extent.HasValue && input.Length != extent.Value)
             throw new InvalidOperationException("Native array length differs from declared extent");
-        ListBlock<string, PlainItems<string>> result = default;
-        foreach (string part in input) result.Add(StringBoundary.Import(part));
+        var result = new string[input.Length];
+        for (int i = 0; i < input.Length; ++i) result[i] = StringBoundary.Import(input[i]);
         return result;
     }
 }

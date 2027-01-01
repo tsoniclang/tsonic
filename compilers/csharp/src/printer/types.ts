@@ -147,7 +147,7 @@ export class Symbols {
                 continue;
             }
             if (formal !== null && !row.explicitReceiver) {
-                names.set(row.method, row.authored);
+                names.set(row.method, this.modules.authored(row));
             } else {
                 const owner = containers.get(row.method);
                 if (owner === null) {
@@ -400,6 +400,18 @@ export class Symbols {
             : `(root, independent) => CompilerServices.AdmitRoot(${this.executor.caller}, root, independent)`;
     }
 
+    private construct(this: mut<Symbols>, value: Operand): void {
+        if (is<Aggregate>(value)) {
+            const product = value.type.product;
+            if (product !== null) {
+                this.constructed.insert(product);
+            }
+            for (const item of value.items) {
+                this.construct(item);
+            }
+        }
+    }
+
     collect(this: mut<Symbols>, tree: Tree, types: Struct[]): void {
         let files = new Map<uint32, Imports>();
         let classes = new Map<string, string[]>();
@@ -416,6 +428,7 @@ export class Symbols {
             importFields(files, this.modules, item);
         }
         for (const item of tree.constants) {
+            this.construct(item.value);
             const home = item.module;
             if (home !== null) {
                 importType(files[home], this.modules, item.type.keyword);
@@ -435,7 +448,7 @@ export class Symbols {
             const receiver = row.receiver;
             if (receiver !== null && !row.explicitReceiver && !row.constructs) {
                 const owner = row.variables[receiver].type.struct();
-                this.instanceNames[owner].insert(identifierKey(row.authored));
+                this.instanceNames[owner].insert(identifierKey(this.modules.authored(row)));
             }
             const current = this.containers.get(row.method) ?? "";
             for (const expression of row.expressions) {
@@ -448,6 +461,7 @@ export class Symbols {
                     }
                 }
                 if (is<Aggregate>(expression)) {
+                    this.construct(expression);
                     importInitializer(files[id], this.modules, expression);
                     if (expression.armIndex !== null && expression.armIndex === 0) {
                         this.absent.insert(expression.type.struct());

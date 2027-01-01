@@ -7,6 +7,7 @@ import {
     ordinaryLoan,
     stableHome,
     retainLocal,
+    settle,
 } from "../frame/frame.js";
 import type { Source } from "../frame/source.js";
 import {
@@ -234,6 +235,9 @@ export function save(frame: mut<Frame>, source: Source, use: Use, value: uint32)
     } else if (optionalForm(target) || (target.union && destination.mode.owned())) {
         const original = source.body.expression(use.expression).type;
         initial = deliverValue(frame, source, original, destination.type, value, target);
+    }
+    if (settle(frame, index, initial)) {
+        return frame.add(new Reference(index));
     }
     let declaration = new Declare(index, initial, false);
     const address = addressable(frame, source, use, initial);

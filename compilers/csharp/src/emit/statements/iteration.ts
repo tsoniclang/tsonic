@@ -2,11 +2,23 @@ import { copied, ended, taken } from "../values/transfer.js";
 import { indexRole } from "@program/targets/selection/suggestions";
 import { type Frame, retainLocal } from "../frame/frame.js";
 import type { Source } from "../frame/source.js";
-import { type Traversal, type Protocol, Cursor, Producer, Elements } from "@core/bodies/statements";
+import {
+    type Traversal,
+    type Protocol,
+    type Loop,
+    type StatementKind,
+    Cursor,
+    Declare as SelectedDeclare,
+    Producer,
+    Elements,
+    Store,
+    Update,
+} from "@core/bodies/statements";
 import {
     type Use,
     type Suspension,
     type ItemDelivery,
+    type Location,
     type Outcome,
     Path,
     MoveValue,
@@ -18,7 +30,7 @@ import { writeUse } from "../expressions/expression.js";
 import { protectedValue, finishValue } from "../expressions/calls.js";
 import { suspend } from "../suspension/resume.js";
 import { Type } from "../../tree/type.js";
-import { type Statement, Assign, Declare, Evaluate, For, Break, If } from "../../tree/statement.js";
+import { Declare, Evaluate, For, Break, If } from "../../tree/statement.js";
 import { type Expression, Child, Negated, Syntax, loanPlace, runtimeCall, Reference } from "../../tree/expression.js";
 import { completeAt } from "../cleanup/entries.js";
 import { type List, rowCount, rowAt } from "@platform/list";
@@ -400,30 +412,40 @@ export function testInBody(frame: mut<Frame>, block: uint32, test: uint32, stop:
     frame.emit(new If(failed, exit, null));
 }
 
-// Only an initializer declared by the loop moves into the header.
-// An assignment to an outer variable must leave its scope unchanged.
-export function counted(frame: Frame, first: uint32, last: uint32): boolean {
-    if (frame.routine.statementNotes.containsKey(first) || frame.routine.statementNotes.containsKey(last)) {
-        return false;
+// The number that the loop declares and its step assigns can stand in the header.
+export function headerLocal(frame: Frame, source: Source, node: Loop<Use>): uint32 | null {
+    const initial = node.initial;
+    const step = node.step;
+    if (initial === null || step === null || node.testAfterBody) {
+        return null;
     }
-    const declaration: borrow<Statement> = frame.routine.statements[first];
-    const update: borrow<Statement> = frame.routine.statements[last];
-    if (!is<Declare>(declaration) || !is<Assign>(update) || declaration.usingValue || declaration.initial === null) {
-        return false;
+    const start: borrow<StatementKind<Use, Suspension, ItemDelivery>> = source.body.statement(initial).kind;
+    const change: borrow<StatementKind<Use, Suspension, ItemDelivery>> = source.body.statement(step).kind;
+    if (!is<SelectedDeclare<Use>>(start) || start.initial === null) {
+        return null;
     }
-    const local = frame.routine.variables[declaration.variable];
-    const target: borrow<Expression> = frame.routine.expressions[update.target];
-    return (
-        local.type.scalar &&
+    if (!is<Update<Use> | Store<Use>>(change) || (is<Store<Use>>(change) && change.condition !== null)) {
+        return null;
+    }
+    const place: borrow<Location | null> = source.body.place(change.place);
+    if (
+        place === null ||
+        !is<BindingRef>(place.root) ||
+        place.root.position !== start.binding.position ||
+        rowCount(place.path) !== 0
+    ) {
+        return null;
+    }
+    const home = frame.homes.local(start.binding);
+    const local = frame.routine.variables[home];
+    return local.type.scalar &&
         !local.conditional &&
         !local.captured &&
         local.mode.isEmpty() &&
         local.backing.isEmpty() &&
-        is<Reference>(target) &&
-        target.slot === declaration.variable &&
-        !target.constant &&
-        target.fields.len() === 0
-    );
+        !frame.predeclared.contains(home)
+        ? home
+        : null;
 }
 
 export function scalarStep(frame: mut<Frame>, source: Source, use: Use, collection: uint32, item: uint32): uint32 {

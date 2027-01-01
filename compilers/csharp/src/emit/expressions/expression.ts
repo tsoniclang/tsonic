@@ -3,7 +3,17 @@ import { formalSlot, formalType, operationSlot } from "../types/signature.js";
 import { type Shapes } from "../../layout/size.js";
 import { optionalForm, presentLoan } from "../values/optional.js";
 import { branchRole, errorRole } from "@program/targets/selection/suggestions";
-import { type Frame, StoredResult, chosen, callOnly, discard, finishNever, loaded, mark } from "../frame/frame.js";
+import {
+    type Frame,
+    ResultHome,
+    StoredResult,
+    chosen,
+    callOnly,
+    discard,
+    finishNever,
+    loaded,
+    mark,
+} from "../frame/frame.js";
 import type { Source } from "../frame/source.js";
 import { type ExpressionRef, BindingRef, type Point } from "@core/bodies/structure";
 import {
@@ -232,11 +242,26 @@ export function writeTarget(
         const home = frame.routine.variables[frame.homes.local(saved)];
         frame.storedResult = new StoredResult(home.type.keyword === "global::Tsonic.Runtime.UnionLoan");
     }
-    frame.resultHome = saved !== null && use.mode.owned() ? frame.homes.local(saved) : null;
+    const earlier = frame.received;
+    const initializing = frame.initializing;
+    const initializes = initializing !== null && initializing.expression.position === use.expression.position;
+    frame.received = null;
+    frame.initializing = null;
+    frame.resultHome = !use.mode.owned()
+        ? null
+        : saved !== null
+          ? new ResultHome(frame.homes.local(saved), true)
+          : initializes && initializing !== null
+            ? new ResultHome(initializing.local, false)
+            : null;
     const value = writeExpression(frame, source, use.expression, writable);
-    frame.resultHome = previous;
     frame.storedResult = prior;
-    return finishObservation(frame, source, use, value, stored !== null);
+    const result = finishObservation(frame, source, use, value, stored !== null);
+    frame.resultHome = previous;
+    if (saved !== null || !initializes) {
+        frame.received = earlier;
+    }
+    return result;
 }
 
 export function writeLiteral(frame: mut<Frame>, source: Source, id: ExpressionRef, node: Literal): uint32 {
@@ -852,8 +877,8 @@ export function writeArgument(
         if (to.position !== type.position && input.mode.read()) {
             return writeInto(frame, source, use, to, formal);
         }
-        if (lendsOptional(formal) && input.mode.read()) {
-            return writeInto(frame, source, use, to, optionalLoan(formal));
+        if (formal.optional && input.mode.read()) {
+            return writeInto(frame, source, use, to, lendsOptional(formal) ? optionalLoan(formal) : formal);
         }
         if (use.mode.owned()) {
             return writeInto(frame, source, use, to, formal);

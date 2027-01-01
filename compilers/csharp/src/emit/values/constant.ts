@@ -51,6 +51,7 @@ export function constants(program: Program, selected: Selection, layout: mut<Lay
         let data = new Data(row.value.position, type, move(value));
         data.name = valueName(title(row.name, layout.shapes.table.styleNames));
         data.module = row.module.position;
+        tree.modules.insert(row.module.position);
         tree.constants.push(move(data));
     }
     return null;

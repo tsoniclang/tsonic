@@ -60,19 +60,11 @@ export class Imports {
         if (!type.contains("<") && !type.contains(" ") && !type.contains("?") && !type.contains("[")) {
             return type;
         }
-        let name = "";
         let result = "";
-        for (const character of type) {
-            const c = character.code;
-            const unit = fromCode(c) ?? "";
-            if (c === 60 || c === 62 || c === 44 || c === 91 || c === 93 || c === 32 || c === 63) {
-                result += (this.aliases.get(name) ?? this.declared.get(name) ?? name) + unit;
-                name = "";
-            } else {
-                name += unit;
-            }
+        for (const part of nameParts(type)) {
+            result += this.aliases.get(part) ?? this.declared.get(part) ?? part;
         }
-        return result + (this.aliases.get(name) ?? this.declared.get(name) ?? name);
+        return result;
     }
 
     private path(name: string): string {
@@ -105,6 +97,25 @@ export class Imports {
         }
         return (runtime ? "using Tsonic.Runtime;\n" : "") + "namespace " + space + ";\n" + lines.join("\n") + "\n";
     }
+}
+
+// The names in a written type and the signs between them, in their order.
+export function nameParts(type: string): string[] {
+    let parts: string[] = [];
+    let name = "";
+    for (const character of type) {
+        const c = character.code;
+        const unit = fromCode(c) ?? "";
+        if (c === 60 || c === 62 || c === 44 || c === 91 || c === 93 || c === 32 || c === 63) {
+            parts.push(name);
+            parts.push(unit);
+            name = "";
+        } else {
+            name += unit;
+        }
+    }
+    parts.push(name);
+    return move(parts);
 }
 
 function insertUsing(lines: mut<string[]>, item: string): void {

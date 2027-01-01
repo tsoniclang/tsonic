@@ -6,6 +6,7 @@ import type { Deprecation } from "./attribute.js";
 import type { Operand } from "./expression.js";
 import type { Routine, Variable } from "./routine.js";
 import type { Type } from "./type.js";
+import { nameParts } from "./names.js";
 
 export class Receiver {
     readonly armIndex: uint32;
@@ -97,7 +98,22 @@ export class RootCalls implements ImplicitlyCopyable {
     }
 }
 
+// A function that C# writes inside its struct.
+export class Member {
+    readonly method: uint32;
+    readonly owner: string;
+    readonly authored: string;
+    constructor(method: uint32, owner: string, authored: string) {
+        this.method = method;
+        this.owner = owner;
+        this.authored = authored;
+    }
+}
+
 export class Tree {
+    // The source files that get a function or a constant.
+    modules: Set<uint32>;
+    members: Member[];
     applied: Map<uint32, Applied>;
     // Every closed type that has a struct, with its spelling.
     structs: Map<uint32, Type>;
@@ -116,6 +132,8 @@ export class Tree {
     methods: Routine[];
     dispatches: Dispatch[];
     constructor() {
+        this.modules = new Set<uint32>();
+        this.members = [];
         this.applied = new Map<uint32, Applied>();
         this.structs = new Map<uint32, Type>();
         this.root = null;
@@ -142,7 +160,25 @@ export class SourceFiles {
     // The generic structs by their name without parameters. C# has no alias for one of them.
     families: Map<string, string>;
     owners: Map<uint32, string>;
+    // A member that would have the name of its struct.
+    renamed: Map<uint32, string>;
     readonly homes: Map<uint32, uint32>;
+    authored(row: Routine): string {
+        return this.renamed.get(row.method) ?? row.authored;
+    }
+    // A type for a place that imports no namespace of the program.
+    qualified(type: string): string {
+        let result = "";
+        for (const part of nameParts(type)) {
+            const space = this.products.get(part) ?? this.families.get(part);
+            if (space !== null) {
+                result += `global::${space}.${this.declared.get(part) ?? part}`;
+            } else {
+                result += part.startsWith("CompilerServices.") ? "global::Tsonic.Generated." + part : part;
+            }
+        }
+        return result;
+    }
     constructor(
         files: owned<Map<uint32, string>>,
         owners: owned<Map<uint32, string>>,
@@ -153,6 +189,7 @@ export class SourceFiles {
         this.declared = new Map<string, string>();
         this.products = new Map<string, string>();
         this.families = new Map<string, string>();
+        this.renamed = new Map<uint32, string>();
         this.owners = move(owners);
         this.homes = move(homes);
     }

@@ -319,9 +319,9 @@ export function main(): void {
         throw new Error("mutation through stored mutable loan or reborrow failed");
     }
 }`);
-    assert.equal(fields.match(/\bCell<@?State\w*> @?state;/g)?.length, 2);
-    assert.match(fields, /\bCell<@?State\w*> @?item;/);
-    assert.doesNotMatch(fields, /\bLoan<@?State\w*> @?state;/);
+    assert.equal(fields.match(/\bCell<@?State\b.*> @?_state;/g)?.length, 2);
+    assert.match(fields, /\bCell<@?State> @?_item;/);
+    assert.doesNotMatch(fields, /\bLoan<@?State\b.*> @?_state;/);
 });
 
 test("a saved loan and a projection through a stored cell retain the original owner", () => {
@@ -361,8 +361,8 @@ export function main(): void {
     const next = new View(owner.item);
     if (next.read() !== 24) throw new Error("next");
 }`);
-    assert.match(fields, /\bCell<@?Item\w*> @?item;/);
-    assert.match(code, /Loan\.Of\(.*\.item\)/);
+    assert.match(fields, /\bCell<@?Item> @?_item;/);
+    assert.match(code, /Loan\.Of\(.*\._item\)/);
 });
 
 test("a stored loan with an element among its sources keeps a descriptor for every source", () => {
@@ -409,7 +409,7 @@ export function main(): void {
     if (fromItem.read() !== 31) throw new Error("item");
     if (fromItem.twice() !== 62) throw new Error("item reuse");
 }`);
-    assert.match(fields, /\bLoan<@?Box\w*> @?target;/);
+    assert.match(fields, /\bLoan<@?Box> @?_target;/);
     assert.doesNotMatch(fields, /\bCell<@?Box\w*>/);
 });
 
@@ -433,11 +433,11 @@ export function main(): void {
     let last = owner.lock();
     if (last.value !== 102) throw new Error("lost update");
 }`);
-    assert.equal(fields.match(/\bCell<@?State\w*> @?state;/g)?.length, 2, fields);
-    assert.doesNotMatch(fields, /\bLoan<@?State\w*> @?state;/);
-    const release = /void End\(ref MutexGuard\w* value\)\s*\{([^}]*)\}/.exec(code)?.[1];
+    assert.equal(fields.match(/\bCell<@?State\b.*> @?_state;/g)?.length, 2, fields);
+    assert.doesNotMatch(fields, /\bLoan<@?State\b.*> @?_state;/);
+    const release = /struct MutexGuard<[^]*?void End\(\)\s*\{([^}]*)\}/.exec(code)?.[1];
     assert.ok(release, code);
-    assert.equal(release.match(/value\.grant\.End\(\);/g)?.length, 1, release);
-    assert.doesNotMatch(release, /value\.End\(\);/);
-    assert.match(release, /value = default;/);
+    assert.equal(release.match(/this\._grant\.End\(\);/g)?.length, 1, release);
+    assert.doesNotMatch(release, /_state/);
+    assert.match(release, /this = default;/);
 });

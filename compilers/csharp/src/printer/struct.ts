@@ -27,11 +27,24 @@ export function printLayouts(widths: Set<uint32>, rawAddress: boolean, views: st
     return lines.len() === 0 ? "" : lines.join("\n") + "\n";
 }
 
+// Only the program constructs such a struct. The runtime fills none of its fields.
+function plainRecord(item: Struct): boolean {
+    return (
+        item.parameters.len() === 0 &&
+        item.tags.len() === 0 &&
+        item.attributes.len() === 0 &&
+        item.alignment <= 1 &&
+        !item.type.separate &&
+        !item.type.indirect &&
+        item.placement === null
+    );
+}
+
 export function printType(item: Struct, members: string[] | null, symbols: Symbols): string {
     let lines: string[] = [];
-    // The program uses the class and never constructs it, so nothing assigns its fields.
+    // The program uses the type and never constructs it, so nothing assigns its fields.
     const idle =
-        item.constructs &&
+        (item.constructs || plainRecord(item)) &&
         item.fields.len() !== 0 &&
         !item.type.copyMethod() &&
         !symbols.constructed.contains(item.type.struct());

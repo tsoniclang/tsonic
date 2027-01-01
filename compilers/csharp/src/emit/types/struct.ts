@@ -155,7 +155,7 @@ export function openForm(shapes: Shapes, form: GenericForm, scopes: mut<Scopes>)
     scopes.openShape(pattern, move(names));
 }
 
-function formHome(program: Program, shapes: Shapes, type: TypeId): uint32 | null {
+export function formHome(program: Program, shapes: Shapes, type: TypeId): uint32 | null {
     const source = program.classLayout(type);
     if (source !== null) {
         return program.site(source.origin).module.position;

@@ -6,7 +6,7 @@ import { indexRole } from "@program/targets/selection/suggestions";
 import { replace } from "lang:storage";
 import { Notes } from "../../tree/item.js";
 import { comments } from "../comments.js";
-import { type Frame, mark, discard, finishNever, retainLocal } from "../frame/frame.js";
+import { type Frame, Initializing, mark, discard, finishNever, retainLocal, settle } from "../frame/frame.js";
 import type { Source } from "../frame/source.js";
 import { StatementRef, Enter } from "@core/bodies/structure";
 import {
@@ -81,6 +81,7 @@ import { bindParts, oldValue, storePlace, replace as replaceValue } from "./stor
 import type { Fault } from "@types/domains/operators";
 import { checkBound, protectedValue, finishValue } from "../expressions/calls.js";
 import { deliverValue, presence, unionRead } from "../values/union.js";
+import { writtenOf } from "../types/declared.js";
 import { sliceOf, extentOf, enumerate } from "../values/array.js";
 import { writeTest, labels, testArm, appendArm } from "./choices.js";
 import { armType, itemType } from "../../layout/typing.js";
@@ -99,7 +100,7 @@ import {
     request,
     cursorItem,
     close,
-    counted,
+    headerLocal,
     scalarStep,
 } from "./iteration.js";
 import { Type } from "../../tree/type.js";
@@ -119,6 +120,11 @@ export function writeStatement(frame: mut<Frame>, source: Source, id: StatementR
     frame.site = entry.site;
     frame.line = mark(source, entry.site);
     const node: borrow<StatementKind<Use, Suspension, ItemDelivery>> = entry.kind;
+    let notes = is<Sequence>(node) ? new Notes() : comments(source.program, entry.site);
+    const marked = (start !== 0 && notes.blankBefore) || notes.before.len() !== 0 || notes.after.len() !== 0;
+    if (marked) {
+        frame.routine.closeRegion();
+    }
     if (is<Sequence>(node)) {
         writeSequence(frame, source, id, node);
     } else if (is<Evaluate<Use>>(node)) {
@@ -161,18 +167,16 @@ export function writeStatement(frame: mut<Frame>, source: Source, id: StatementR
         throw new Error("Unknown selected statement");
     }
     const end = frame.routine.blocks[owner].nodes.len();
-    if (start < end && !is<Sequence>(node)) {
+    if (start < end && marked) {
         const first = frame.routine.blocks[owner].nodes[start];
         const last = frame.routine.blocks[owner].nodes[end - 1];
-        let notes = comments(source.program, entry.site);
+        frame.routine.closeRegion();
         if (first !== last && notes.after.len() !== 0) {
             let tail = new Notes();
             tail.after = replace(notes.after, []);
             frame.routine.statementNotes.set(last, move(tail));
         }
-        if ((start !== 0 && notes.blankBefore) || notes.before.len() !== 0 || notes.after.len() !== 0) {
-            frame.routine.statementNotes.set(first, move(notes));
-        }
+        frame.routine.statementNotes.set(first, move(notes));
     }
     frame.line = previous;
     frame.site = site;
@@ -282,6 +286,7 @@ export function writeDeclare(frame: mut<Frame>, source: Source, id: StatementRef
     } else {
         const type = frame.routine.variables[home].type;
         const binding = source.body.binding(node.binding);
+        frame.received = null;
         if (
             initial !== null &&
             retainedLoan(source.layout.shapes.table.routines.groups, binding.storage) &&
@@ -298,7 +303,14 @@ export function writeDeclare(frame: mut<Frame>, source: Source, id: StatementRef
             if (type.keyword === "global::Tsonic.Runtime.UnionLoan") {
                 value = writeUnionLoan(frame, source, initial);
             } else {
+                frame.initializing = new Initializing(initial.expression, home);
                 value = writeInto(frame, source, initial, binding.type, type);
+                frame.initializing = null;
+                if (initial.save === null && settle(frame, home, value)) {
+                    frame.received = null;
+                    completeAt(frame, source, node.complete);
+                    return;
+                }
             }
         } else if (
             binding.mode.owned() &&
@@ -541,6 +553,7 @@ export function writeLoop(frame: mut<Frame>, source: Source, id: StatementRef, n
     const initial = node.initial;
     const parent = frame.routine.current;
     const before = frame.routine.blocks[parent].nodes.len();
+    const counter = headerLocal(frame, source, node);
     if (initial !== null) {
         writeStatement(frame, source, initial);
     }
@@ -571,12 +584,14 @@ export function writeLoop(frame: mut<Frame>, source: Source, id: StatementRef, n
     const prefix = step !== null || (expanded && node.testAfterBody);
     if (prefix) {
         frame.routine.blocks[body].advanceAt = 0;
+        frame.routine.closeRegion();
     }
     writeStatement(frame, source, node.body);
     completeAt(frame, source, node.onContinue);
     if (prefix) {
         const position = frame.routine.blocks[body].nodes.len();
         frame.routine.blocks[body].advanceAt = position;
+        frame.routine.closeRegion();
     }
     if (step !== null) {
         writeStatement(frame, source, step);
@@ -591,18 +606,16 @@ export function writeLoop(frame: mut<Frame>, source: Source, id: StatementRef, n
     const at = frame.routine.blocks[body].advanceAt;
     let header = false;
     if (
-        initial !== null &&
-        step !== null &&
+        counter !== null &&
         at !== null &&
         !expanded &&
-        !node.testAfterBody &&
         !frame.routine.blocks[body].outerAdvance &&
         frame.routine.blocks[parent].nodes.len() === before + 1 &&
         frame.routine.blocks[body].nodes.len() === at + 1
     ) {
         const first = frame.routine.blocks[parent].nodes[before];
         const last = frame.routine.blocks[body].nodes[at];
-        if (counted(frame, first, last)) {
+        if (!frame.routine.statementNotes.containsKey(first) && !frame.routine.statementNotes.containsKey(last)) {
             frame.routine.blocks[parent].nodes.pop();
             frame.routine.blocks[body].nodes.pop();
             frame.routine.blocks[body].advance = "";
@@ -656,6 +669,10 @@ export function writeTraversal(
     } else if (each) {
         if (frame.routine.variables[item].type.keyword === "global::Tsonic.Runtime.UnionLoan") {
             frame.routine.variables[item].type = armType(source.layout.shapes, element.type);
+        } else if (frame.routine.variables[item].type.lentOptional) {
+            // The loop lends the element as the list stores it.
+            const stored = writtenOf(frame.routine.variables[item].type, element.type);
+            frame.routine.variables[item].type = itemType(source.layout.shapes, frame.scopes, stored);
         }
         frame.routine.enter(body);
         completeAt(frame, source, node.deliver.point);

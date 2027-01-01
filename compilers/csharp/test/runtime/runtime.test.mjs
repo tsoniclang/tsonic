@@ -373,13 +373,13 @@ class Probe : IDisposable {
         received.Dispose();
         if (received.calls != 1) throw new Exception("callee release");
         var bytes = new byte[] {7, 1};
-        var list = Arrays.Import(bytes);
+        var list = ListBlock<byte, PlainItems<byte>>.Adopt(Arrays.Copy(bytes));
         bytes[0] = 9;
         if (Arrays.Export(list)[0] != 7) throw new Exception();
         list.End();
-        try { TextArrays.Import(["ok", "bad\ud800"]); throw new Exception(); }
+        try { TextArrays.Copy(["ok", "bad\ud800"]); throw new Exception(); }
         catch (InvalidOperationException) {}
-        var texts = TextArrays.Import(["x", "😀"]);
+        var texts = ListBlock<string, PlainItems<string>>.Adopt(TextArrays.Copy(["x", "😀"]));
         if (TextArrays.Export(texts)[1] != "😀") throw new Exception();
         texts.End();
     }
@@ -430,10 +430,10 @@ internal static class Probe
 {
     public static void Main()
     {
-        var item = Arrays.Import(new long[] { 32768, 5, 0, 0 }, 4);
+        var item = ListBlock<long, PlainItems<long>>.Adopt(Arrays.Copy(new long[] { 32768, 5, 0, 0 }, 4));
         if (item.Element(1) != 5) throw new Exception();
         item.End();
-        try { Arrays.Import(new long[3], 4); }
+        try { Arrays.Copy(new long[3], 4); }
         catch (InvalidOperationException) { return; }
         throw new Exception("unchecked fixed result");
     }

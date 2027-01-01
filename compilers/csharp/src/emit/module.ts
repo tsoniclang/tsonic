@@ -12,6 +12,8 @@ import { application } from "./types/signature.js";
 import { storedInput } from "../layout/loan.js";
 import { Host } from "@program/targets/control/bodies";
 import { writeBody } from "./body.js";
+import { enterTree } from "./signatures.js";
+import type { Routine } from "../tree/routine.js";
 import { constants, lentConstants } from "./values/constant.js";
 import { dispatch } from "./types/dispatch.js";
 import { stepped } from "./cleanup/stepped.js";
@@ -31,6 +33,7 @@ export function reserveModule(
     entries(program, choices, layout, main);
     const selected: borrow<Selection> = choices.selected;
     let tree = new Tree();
+    let bodies: Routine[] = [];
     const facts: borrow<Facts> = selected.facts;
     const count = facts.bodies.count + facts.kernels.additionalHosts();
     for (let i: uint32 = 0; i < count; i += 1) {
@@ -45,8 +48,9 @@ export function reserveModule(
         if (is<Refusal>(row)) {
             return row;
         }
-        tree.methods.push(move(row));
+        bodies.push(move(row));
     }
+    enterTree(layout, tree, move(bodies));
     for (let i: uint32 = 0; i < program.instances(); i += 1) {
         if (facts.index.body(i)) {
             const applied = application(layout.shapes, new Scopes(), new Id<InstanceKey>(i), null);

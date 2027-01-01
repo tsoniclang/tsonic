@@ -21,9 +21,7 @@ import { foreignCalls } from "../printer/foreign.js";
 import { nativeSymbols } from "../printer/symbol.js";
 import { Notices } from "../printer/attribute.js";
 import { type Routine } from "../tree/routine.js";
-import { CheckedElement, Invoke, Reference, Syntax, type Expression } from "../tree/expression.js";
-import { Assign, Declare, Return, LocalFunction, type Statement } from "../tree/statement.js";
-import { type Tree, SourceFiles } from "../tree/tree.js";
+import { type Member, type Tree, SourceFiles } from "../tree/tree.js";
 import type { Adapter, PlainRow } from "../tree/binding.js";
 import { internal } from "../selection/diagnostic.js";
 import type { PublicType, Publication } from "../tree/publication.js";
@@ -197,7 +195,6 @@ export function emitProject(program: Program, options: CSharpOptions, selection:
     if (used.managed || used.numbers || used.scalarUnits || used.collections) {
         project.files.push(messages());
     }
-    scopeReturns(tree);
     const modules = sourceFiles(
         tree,
         types,
@@ -425,38 +422,6 @@ function safePath(path: string): string {
     return parts.join("/");
 }
 
-function methodHomes(tree: mut<Tree>, declarations: Map<string, uint32>, modules: mut<Set<uint32>>): void {
-    let local = new Map<uint32, uint32>();
-    let moved: uint32[] = [];
-    for (let i: uint32 = 0; i < tree.methods.len(); i += 1) {
-        if (tree.methods[i].lexical) {
-            local.set(tree.methods[i].method, i);
-            continue;
-        }
-        const receiver = tree.methods[i].receiver;
-        if (receiver !== null && !tree.methods[i].explicitReceiver) {
-            const home = declarations.get(tree.methods[i].variables[receiver].type.keyword.split("<")[0]);
-            if (home !== null && home !== tree.methods[i].sourceModule) {
-                tree.methods[i].sourceModule = home;
-                moved.push(i);
-            }
-        }
-        modules.insert(tree.methods[i].sourceModule);
-    }
-    for (let at: uint32 = 0; at < moved.len(); at += 1) {
-        const owner = moved[at];
-        const home = tree.methods[owner].sourceModule;
-        for (let j: uint32 = 0; j < tree.methods[owner].statements.len(); j += 1) {
-            const item: borrow<Statement> = tree.methods[owner].statements[j];
-            if (is<LocalFunction>(item)) {
-                const index = local[item.method];
-                tree.methods[index].sourceModule = home;
-                moved.push(index);
-            }
-        }
-    }
-}
-
 function declarationNames(files: mut<SourceFiles>, types: Struct[], naming: TypeNames, style: boolean): Set<string> {
     let occupied = new Set<string>();
     let owners = new Map<uint32, string>();
@@ -489,15 +454,8 @@ function declarationNames(files: mut<SourceFiles>, types: Struct[], naming: Type
     return move(occupied);
 }
 
-function sourceFiles(
-    tree: mut<Tree>,
-    types: Struct[],
-    naming: TypeNames,
-    library: string,
-    style: boolean,
-): SourceFiles {
+function sourceFiles(tree: Tree, types: Struct[], naming: TypeNames, library: string, style: boolean): SourceFiles {
     let homes = new Map<uint32, uint32>();
-    let declarations = new Map<string, uint32>();
     let modules = new Set<uint32>();
     let reserved = new Set<string>();
     reserved.insert("_");
@@ -511,18 +469,13 @@ function sourceFiles(
         const home = item.home ?? (fallback === null ? null : fallback.position);
         if (home !== null) {
             homes.set(item.id, home);
-            declarations.set(item.stem, home);
             modules.insert(home);
         }
     }
-    methodHomes(tree, declarations, modules);
-    let files = new Map<uint32, string>();
-    for (const item of tree.constants) {
-        const module = item.module;
-        if (module !== null) {
-            modules.insert(module);
-        }
+    for (const id of tree.modules) {
+        modules.insert(id);
     }
+    let files = new Map<uint32, string>();
     let owners = new Map<uint32, string>();
     let paths = new Set<string>();
     let inner = title("inner", style);
@@ -595,7 +548,7 @@ function sourceFiles(
         }
         result.owners.set(id, name);
     }
-    memberNames(tree, result);
+    memberNames(tree.members, result);
     return move(result);
 }
 
@@ -767,129 +720,30 @@ function declarationScopes(
     }
 }
 
-// Only a byref local with one initializer and no rebinding has
-// the lifetime of its initializer on every return edge.
-function refInitializer(row: Routine, slot: uint32): uint32 | null {
-    const variable = row.variables[slot];
-    if (variable.mode.isEmpty() || variable.captured || !variable.backing.isEmpty()) {
-        return null;
-    }
-    let result: uint32 | null = null;
-    for (const statement of row.statements) {
-        if (is<Declare>(statement) && statement.variable === slot) {
-            if (result !== null || statement.initial === null || statement.materialized) {
-                return null;
-            }
-            result = statement.initial;
-        } else if (is<Assign>(statement) && statement.operator === "= ref") {
-            const target: borrow<Expression> = row.expressions[statement.target];
-            if (is<Reference>(target) && !target.constant && target.slot === slot) {
-                return null;
-            }
-        }
-    }
-    return result;
-}
-
-function arrayReference(row: Routine, id: uint32, proven: Set<uint32>): boolean {
-    const item: borrow<Expression> = row.expressions[id];
-    if (is<Reference>(item) && !item.constant && item.fields.len() === 0) {
-        const initial = refInitializer(row, item.slot);
-        return initial !== null && initial < id && arrayReference(row, initial, proven);
-    }
-    if (is<Invoke>(item)) {
-        return item.direct && !item.native && item.slot === null && proven.contains(item.method);
-    }
-    let receiver: uint32 = 0;
-    if (is<CheckedElement>(item)) {
-        receiver = item.receiver;
-    } else if (is<Syntax>(item) && item.projection && item.children.len() === 2) {
-        receiver = item.children[0];
-    } else {
-        return false;
-    }
-    const type = row.expressionTypes[receiver];
-    return type.listForm === "array" || (type.block && type.inlineStorage.isEmpty() && !type.emptyArray);
-}
-
-function arrayReturns(row: Routine, proven: Set<uint32>): boolean {
-    let found = false;
-    for (const item of row.statements) {
-        if (is<Return>(item)) {
-            const value = item.value;
-            if (!item.byRef || value === null || !arrayReference(row, value, proven)) {
-                return false;
-            }
-            found = true;
-        }
-    }
-    return found;
-}
-
-// No returned byref may refer to an input slot. A direct call can
-// forward that guarantee only after the callee has established it.
-function scopeReturns(tree: mut<Tree>): void {
-    let candidates: uint32[] = [];
-    for (let i: uint32 = 0; i < tree.methods.len(); i += 1) {
-        if (!tree.methods[i].result.refReturn.isEmpty()) {
-            candidates.push(i);
-        }
-    }
-    let proven = new Set<uint32>();
-    let changed = true;
-    while (changed) {
-        changed = false;
-        for (const i of candidates) {
-            const row: borrow<Routine> = tree.methods[i];
-            if (!proven.contains(row.method) && arrayReturns(row, proven)) {
-                proven.insert(row.method);
-                changed = true;
-            }
-        }
-    }
-    for (const i of candidates) {
-        if (proven.contains(tree.methods[i].method)) {
-            for (let j: uint32 = 0; j < tree.methods[i].inputs.len(); j += 1) {
-                const slot = tree.methods[i].inputs[j];
-                if (!tree.methods[i].variables[slot].mode.isEmpty()) {
-                    tree.methods[i].variables[slot].scoped = true;
-                }
-            }
-        } else if (tree.methods[i].returnsReceiver) {
-            tree.methods[i].explicitReceiver = true;
-        }
-    }
-}
-
-function memberNames(tree: mut<Tree>, modules: SourceFiles): void {
+// A member cannot have the name of its struct.
+function memberNames(members: Member[], modules: mut<SourceFiles>): void {
     let names = new Map<string, Set<string>>();
-    let owners = new Map<uint32, string>();
+    let conflicts = new Map<uint32, string>();
     let stems = new Map<string, string>();
-    for (let i: uint32 = 0; i < tree.methods.len(); i += 1) {
-        const row: borrow<Routine> = tree.methods[i];
-        const receiver = row.receiver;
-        if (receiver === null || row.explicitReceiver || row.constructs || row.authored.isEmpty()) {
-            continue;
-        }
-        const key = row.variables[receiver].type.keyword;
-        const owner = key.split("<")[0];
-        const stem = identifierKey(modules.declared.get(key) ?? owner);
+    for (const row of members) {
+        const owner = row.owner.split("<")[0];
+        const stem = identifierKey(modules.declared.get(row.owner) ?? owner);
         if (!names.containsKey(owner)) {
             names.set(owner, new Set<string>());
         }
         if (identifierKey(row.authored) === stem) {
             stems.set(owner, stem);
-            owners.set(i, owner);
+            conflicts.set(row.method, owner);
         } else {
             names[owner].insert(identifierKey(row.authored));
         }
     }
     let replacements = new Map<string, string>();
-    for (const conflict of owners) {
+    for (const conflict of conflicts) {
         const owner = conflict.value;
         if (!replacements.containsKey(owner)) {
             replacements.set(owner, distinct(stems[owner] + "Func", names[owner]));
         }
-        tree.methods[conflict.key].authored = replacements[owner];
+        modules.renamed.set(conflict.key, replacements[owner]);
     }
 }

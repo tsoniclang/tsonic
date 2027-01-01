@@ -9,7 +9,6 @@ import {
 import { type Homes, retained } from "../frame/bindings.js";
 import {
     type Cleanup,
-    sameResidual,
     NativeGroup,
     Arrive,
     OrderedStart,
@@ -32,8 +31,8 @@ import { rowAt, rowCount, type List } from "@platform/list";
 import { replace } from "lang:storage";
 import { flag, applyChanges, writeEnd } from "./ends.js";
 import { Type } from "../../tree/type.js";
-import { type Statement, Declare, If, Evaluate, Assign, Raise, Try } from "../../tree/statement.js";
-import { type Expression, Child, Negated, Syntax, Reference } from "../../tree/expression.js";
+import { Declare, If, Evaluate, Assign, Raise, Try } from "../../tree/statement.js";
+import { Child, Negated, Syntax, Reference } from "../../tree/expression.js";
 import { type Point, BindingRef, samePoint } from "@core/bodies/structure";
 import { eventAt, handled, emitGroup } from "../frame/events.js";
 import { location } from "../expressions/places.js";
@@ -123,77 +122,12 @@ export function declareGuards(frame: mut<Frame>, region: Region): void {
     }
 }
 
-// A native catch may have no error binding at all. Shared conditional
-// storage alone does not establish a native declaration or a read.
-function conditionalHomes(frame: Frame): Set<uint32> {
-    let needed = new Set<uint32>();
-    for (const item of frame.routine.statements) {
-        if (is<Declare>(item) && frame.routine.variables[item.variable].conditional) {
-            needed.insert(item.variable);
-        }
-    }
-    for (const value of frame.routine.expressions) {
-        if (is<Reference>(value) && !value.constant && frame.routine.variables[value.slot].conditional) {
-            needed.insert(value.slot);
-        }
-    }
-    return move(needed);
-}
-
-// Only guard declarations and pure writes created by applyChanges may
-// disappear. Keep the statement ids of everything else, including sites.
-function writeOnly(frame: Frame, unused: Set<uint32>, id: uint32): boolean {
-    const item: borrow<Statement> = frame.routine.statements[id];
-    if (is<Declare>(item)) {
-        return unused.contains(item.variable);
-    }
-    if (!is<Assign>(item)) {
-        return false;
-    }
-    const target: borrow<Expression> = frame.routine.expressions[item.target];
-    return is<Reference>(target) && !target.constant && unused.contains(target.slot);
-}
-
-function usedGuards(frame: mut<Frame>): void {
-    let unused = new Set<uint32>();
-    for (const guard of frame.guards) {
-        if (!frame.guardReads.contains(guard.value)) {
-            unused.insert(guard.value);
-        }
-    }
-    if (unused.len() === 0) {
-        return;
-    }
-    for (let i: uint32 = 0; i < frame.routine.blocks.len(); i += 1) {
-        const advance = frame.routine.blocks[i].advanceAt;
-        let count: uint32 = 0;
-        const size = frame.routine.blocks[i].nodes.len();
-        for (let j: uint32 = 0; j < size; j += 1) {
-            const id = frame.routine.blocks[i].nodes[j];
-            if (advance !== null && advance === j) {
-                frame.routine.blocks[i].advanceAt = count;
-            }
-            if (!writeOnly(frame, unused, id)) {
-                frame.routine.blocks[i].nodes[count] = id;
-                count += 1;
-            }
-        }
-        if (advance !== null && advance === size) {
-            frame.routine.blocks[i].advanceAt = count;
-        }
-        while (frame.routine.blocks[i].nodes.len() > count) {
-            frame.routine.blocks[i].nodes.pop();
-        }
-    }
-}
-
 export function freshGuards(frame: mut<Frame>, source: Source): void {
-    const homes = conditionalHomes(frame);
     const departs = frame.routine.blocks[0].departs;
     let code = replace(frame.routine.blocks[0].nodes, []);
     for (let slot: uint32 = 0; slot < frame.routine.variables.len(); slot += 1) {
         const local = frame.routine.variables[slot];
-        if (local.conditional && (local.captured || !local.backing.isEmpty() || homes.contains(slot))) {
+        if (local.conditional && (local.captured || !local.backing.isEmpty() || local.needed)) {
             frame.emit(new Declare(slot, null, false));
         }
     }
@@ -207,7 +141,6 @@ export function freshGuards(frame: mut<Frame>, source: Source): void {
     for (const node of code) {
         frame.routine.blocks[0].nodes.push(node);
     }
-    usedGuards(frame);
 }
 
 export function completedAt(source: Source, at: Point): boolean {
@@ -418,100 +351,5 @@ export function writeOrdered(frame: mut<Frame>, source: Source, entry: Entry, re
     frame.routine.leave();
     if (frame.routine.blocks[body].nodes.len() !== 0) {
         frame.emit(new Try(body, null, handler, null));
-    }
-}
-
-// The body and handler have already consumed every selected operation.
-// Only the native interval changes. A result local needs its declaration
-// before the interval so the next statement can still use the result.
-export function combineFailures(frame: mut<Frame>, source: Source): void {
-    for (let i: uint32 = 0; i < frame.routine.blocks.len(); i += 1) {
-        const size = frame.routine.blocks[i].nodes.len();
-        if (size < 2) {
-            continue;
-        }
-        const advance = frame.routine.blocks[i].advanceAt;
-        let written: uint32 = 0;
-        let prior: uint32 | null = null;
-        for (let j: uint32 = 0; j < size; j += 1) {
-            if (advance !== null && j === advance) {
-                frame.routine.blocks[i].advanceAt = written;
-                prior = null;
-            }
-            const id = frame.routine.blocks[i].nodes[j];
-            const current: borrow<Statement> = frame.routine.statements[id];
-            const start = prior;
-            let target: uint32 | null = null;
-            let child: uint32 | null = null;
-            prior = null;
-            if (!frame.routine.statementNotes.containsKey(id)) {
-                if (
-                    is<Try>(current) &&
-                    current.residual !== null &&
-                    current.closing === null &&
-                    current.reader === null &&
-                    current.delayed.isEmpty() &&
-                    current.finalizer === null &&
-                    frame.routine.blocks[current.body].nodes.len() === 1
-                ) {
-                    prior = written;
-                    if (start !== null) {
-                        const index = frame.routine.blocks[i].nodes[start];
-                        const earlier: borrow<Statement> = frame.routine.statements[index];
-                        if (
-                            is<Try>(earlier) &&
-                            earlier.residual !== null &&
-                            sameResidual(source.cleanup, earlier.residual, current.residual)
-                        ) {
-                            target = earlier.body;
-                            child = frame.routine.blocks[current.body].nodes[0];
-                        }
-                    }
-                } else if (
-                    start !== null &&
-                    written === start + 1 &&
-                    is<Declare>(current) &&
-                    current.initial === null &&
-                    !current.usingValue &&
-                    !current.lendInitial &&
-                    !current.materialized
-                ) {
-                    const local = frame.routine.variables[current.variable];
-                    if (
-                        local.mode.isEmpty() &&
-                        local.backing.isEmpty() &&
-                        !local.captured &&
-                        !local.conditional &&
-                        !local.type.storage() &&
-                        !local.type.address &&
-                        !local.type.view &&
-                        !local.type.stackOnly
-                    ) {
-                        prior = start;
-                    }
-                }
-            }
-            if (target !== null && child !== null && start !== null) {
-                frame.routine.blocks[target].nodes.push(child);
-                if (written === start + 2) {
-                    const region = frame.routine.blocks[i].nodes[start];
-                    const declaration = frame.routine.blocks[i].nodes[start + 1];
-                    frame.routine.blocks[i].nodes[start] = declaration;
-                    frame.routine.blocks[i].nodes[start + 1] = region;
-                }
-                prior = written - 1;
-            } else {
-                if (written !== j) {
-                    frame.routine.blocks[i].nodes[written] = id;
-                }
-                written += 1;
-            }
-        }
-        if (advance !== null && advance === size) {
-            frame.routine.blocks[i].advanceAt = written;
-        }
-        while (frame.routine.blocks[i].nodes.len() > written) {
-            frame.routine.blocks[i].nodes.pop();
-        }
     }
 }

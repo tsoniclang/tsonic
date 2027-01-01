@@ -1,5 +1,4 @@
 import { reachable } from "./optional.js";
-import { Declare, type Statement } from "../../tree/statement.js";
 import { armSlot, fieldSlot, itemSlot, writtenOf } from "../types/declared.js";
 import type { ImplicitlyCopyable } from "@platform/core";
 import { Id } from "@base/identity/id";
@@ -195,22 +194,14 @@ class Origin implements ImplicitlyCopyable {
     }
 }
 
-// A ref temporary cannot be captured. Select the descriptor at the same
-// declaration, so the receiver and any index are still evaluated once.
+// A ref local cannot be captured. Its declaration then makes the loan of
+// the same place, so the receiver and any index are still evaluated once.
 function retainProjection(frame: mut<Frame>, slot: uint32): void {
     const home = frame.routine.variables[slot];
     if (home.mode.isEmpty() || !home.backing.isEmpty() || home.type.address || home.captured) {
         return;
     }
-    const id = home.addressDeclaration;
-    if (id === null) {
-        return;
-    }
-    const node: borrow<Statement> = frame.routine.statements[id];
-    if (!is<Declare>(node) || node.variable !== slot || node.materialized || node.usingValue) {
-        return;
-    }
-    const source = node.initial;
+    const source = home.rebound ? null : home.initial;
     if (source === null) {
         return;
     }
@@ -224,7 +215,7 @@ function retainProjection(frame: mut<Frame>, slot: uint32): void {
     const descriptor = partLoan(frame, source);
     frame.type = outer;
     if (descriptor !== null) {
-        frame.routine.statements[id] = new Declare(slot, descriptor, false);
+        frame.routine.variables[slot].descriptor = descriptor;
         frame.routine.variables[slot].backing = home.name;
         frame.requests.runtime.addresses = true;
     }

@@ -242,7 +242,6 @@ export function flag(frame: mut<Frame>, guard: Guard, snapshot: boolean): uint32
     const key = `${guard.scope.position}.${guard.position}`;
     const saved = frame.samples.get(key);
     const home = snapshot && saved !== null ? saved : frame.guards[key];
-    frame.guardReads.insert(home);
     return frame.add(new Reference(home));
 }
 

@@ -52,11 +52,11 @@ export const client = `class Probe {
     static void Main() {
         locations.Events.During = Compact;
         foreach (bool array in new[]{false,true}) {
-            Check(Api.plain, false, array);
-            Check(Api.closure, false, array);
-            Check(Api.field, false, array);
-            Check(Api.cleanup, true, array);
+            Check(Api.Plain, false, array);
+            Check(Api.Closure, false, array);
+            Check(Api.Field, false, array);
+            Check(Api.Cleanup, true, array);
         }
-        if (Api.read(31) != 31 || calls != 9) throw new Exception("read");
+        if (Api.Read(31) != 31 || calls != 9) throw new Exception("read");
     }
 }`;

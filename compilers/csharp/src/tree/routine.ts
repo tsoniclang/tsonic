@@ -1,12 +1,14 @@
 import { Notes } from "./item.js";
-import { type Expression } from "./expression.js";
+import { CheckedElement, Invoke, Reference, Syntax, type Expression } from "./expression.js";
 import type { ImplicitlyCopyable } from "@platform/core";
 import type { Attribute } from "./attribute.js";
 import {
     type Line,
     type Statement,
+    Assign,
     BlockStatement,
     Declare,
+    Evaluate,
     Break,
     Continue,
     Goto,
@@ -18,9 +20,24 @@ import {
 } from "./statement.js";
 import type { Type } from "./type.js";
 
+// The last protected call of a block. The next one that fails into the same cleanup joins its try.
+export class OpenRegion implements ImplicitlyCopyable {
+    readonly cleanup: uint32;
+    readonly body: uint32;
+    readonly position: uint32;
+    constructor(cleanup: uint32, body: uint32, position: uint32) {
+        this.cleanup = cleanup;
+        this.body = body;
+        this.position = position;
+    }
+}
+
 export class Block {
     readonly parent: uint32;
     departs: boolean;
+    // A declaration or a nested statement needs the braces of this block.
+    nests: boolean;
+    open: OpenRegion | null;
     nodes: uint32[];
     label: string;
     advance: string;
@@ -29,6 +46,8 @@ export class Block {
     constructor(parent: uint32) {
         this.parent = parent;
         this.departs = false;
+        this.nests = false;
+        this.open = null;
         this.nodes = [];
         this.label = "";
         this.advance = "";
@@ -112,20 +131,155 @@ export class Routine {
     sites: Line[];
     blocks: Block[];
     current: uint32;
+    // The values of return ref, unless the function also returns another way.
+    references: uint32[];
+    returnsValue: boolean;
+    // The local functions that this one declares.
+    nested: uint32[];
 
     record(this: mut<Routine>, item: owned<Statement>, site: Line): uint32 {
         const index = this.statements.len();
-        if (is<Declare>(item) && item.initial !== null && !this.variables[item.variable].mode.isEmpty()) {
-            this.variables[item.variable].addressDeclaration = index;
+        if (is<Declare>(item)) {
+            this.declared(item);
         }
         this.statements.push(move(item));
         this.sites.push(site);
         return index;
     }
 
+    private declared(this: mut<Routine>, item: Declare): void {
+        const local = this.variables[item.variable];
+        this.variables[item.variable].needed = true;
+        if (local.mode.isEmpty()) {
+            return;
+        }
+        if (local.initial !== null || item.initial === null || item.materialized) {
+            this.variables[item.variable].rebound = true;
+        } else {
+            this.variables[item.variable].initial = item.initial;
+        }
+    }
+
+    // What the statement says about the returned references of the function.
+    private returned(this: mut<Routine>, item: Statement): void {
+        if (is<Return>(item)) {
+            const value = item.value;
+            if (item.byRef && value !== null) {
+                this.references.push(value);
+            } else {
+                this.returnsValue = true;
+            }
+        } else if (is<Assign>(item) && item.operator === "= ref") {
+            const target: borrow<Expression> = this.expressions[item.target];
+            if (is<Reference>(target) && !target.constant) {
+                this.variables[target.slot].rebound = true;
+            }
+        }
+    }
+
+    // A reference into an array never refers to an input. A call says the same if the called function does.
+    private inArray(this: Routine, id: uint32, calls: mut<uint32[]>): boolean {
+        const item: borrow<Expression> = this.expressions[id];
+        if (is<Reference>(item) && !item.constant && item.fields.len() === 0) {
+            const local = this.variables[item.slot];
+            const initial = local.initial;
+            return (
+                initial !== null &&
+                initial < id &&
+                !local.rebound &&
+                !local.captured &&
+                local.backing.isEmpty() &&
+                this.inArray(initial, calls)
+            );
+        }
+        if (is<Invoke>(item)) {
+            calls.push(item.method);
+            return item.direct && !item.native && item.slot === null;
+        }
+        let receiver: uint32 = 0;
+        if (is<CheckedElement>(item)) {
+            receiver = item.receiver;
+        } else if (is<Syntax>(item) && item.projection && item.children.len() === 2) {
+            receiver = item.children[0];
+        } else {
+            return false;
+        }
+        const type = this.expressionTypes[receiver];
+        return type.listForm === "array" || (type.block && type.inlineStorage.isEmpty() && !type.emptyArray);
+    }
+
+    // The functions whose references have to lie in an array, so that those of this one do. Null if one cannot.
+    arrayReturns(this: Routine): uint32[] | null {
+        let calls: uint32[] = [];
+        if (this.returnsValue || this.references.len() === 0) {
+            return null;
+        }
+        for (const value of this.references) {
+            if (!this.inArray(value, calls)) {
+                return null;
+            }
+        }
+        return move(calls);
+    }
+
+    // A declaration without a value can stand in front of the protected call before it.
+    private movable(this: Routine, item: Statement): boolean {
+        if (!is<Declare>(item) || item.initial !== null || item.usingValue || item.lendInitial || item.materialized) {
+            return false;
+        }
+        const local = this.variables[item.variable];
+        return (
+            local.mode.isEmpty() &&
+            local.backing.isEmpty() &&
+            !local.captured &&
+            !local.conditional &&
+            !local.type.storage() &&
+            !local.type.address &&
+            !local.type.view &&
+            !local.type.stackOnly
+        );
+    }
+
+    // The protected call that was just written accepts the next one with the same cleanup.
+    openRegion(this: mut<Routine>, cleanup: uint32, body: uint32): void {
+        const last = this.blocks[this.current].nodes.len() - 1;
+        this.blocks[this.current].open = new OpenRegion(cleanup, body, last);
+    }
+
+    closeRegion(this: mut<Routine>): void {
+        this.blocks[this.current].open = null;
+    }
+
+    // The statements of the block continue the open protected call, behind the declarations written since.
+    continueRegion(this: mut<Routine>, child: uint32): void {
+        const open = this.blocks[this.current].open;
+        if (open === null) {
+            throw new Error("No protected call to continue");
+        }
+        const last = this.blocks[this.current].nodes.len() - 1;
+        const region = this.blocks[this.current].nodes[open.position];
+        for (let i = open.position; i < last; i += 1) {
+            const next = this.blocks[this.current].nodes[i + 1];
+            this.blocks[this.current].nodes[i] = next;
+        }
+        this.blocks[this.current].nodes[last] = region;
+        for (let i: uint32 = 0; i < this.blocks[child].nodes.len(); i += 1) {
+            const node = this.blocks[child].nodes[i];
+            this.blocks[open.body].nodes.push(node);
+        }
+        this.openRegion(open.cleanup, open.body);
+    }
+
     add(this: mut<Routine>, item: owned<Statement>, site: Line): void {
         if (is<Yield>(item)) {
             this.yields = true;
+        }
+        this.returned(item);
+        if (!this.movable(item)) {
+            this.closeRegion();
+        }
+        if (!is<Evaluate | Assign | Return | Raise>(item)) {
+            this.blocks[this.current].nests = true;
         }
         let departs = is<Return | Raise | Break | Continue | Goto>(item);
         if (is<BlockStatement>(item)) {
@@ -155,7 +309,12 @@ export class Routine {
 
     appendPrefix(this: mut<Routine>, child: uint32): void {
         if (this.blocks[child].nodes.len() !== 0) {
+            const open = this.blocks[child].open;
+            const offset = this.blocks[this.current].nodes.len();
             this.blocks[this.current].departs = this.blocks[child].departs;
+            this.blocks[this.current].nests = this.blocks[this.current].nests || this.blocks[child].nests;
+            this.blocks[this.current].open =
+                open === null ? null : new OpenRegion(open.cleanup, open.body, open.position + offset);
         }
         for (let i: uint32 = 0; i < this.blocks[child].nodes.len(); i += 1) {
             const index = this.blocks[child].nodes[i];
@@ -204,6 +363,9 @@ export class Routine {
         this.unopened = null;
         this.gated = false;
         this.yields = false;
+        this.references = [];
+        this.returnsValue = false;
+        this.nested = [];
         this.attributes = [];
         this.captures = [];
         this.inputs = [];
@@ -226,7 +388,12 @@ export class Variable implements ImplicitlyCopyable {
     type: Type;
     mode: string;
     scoped: boolean;
-    addressDeclaration: uint32 | null;
+    // The place that a ref local stands for, and the loan of that place when one is taken.
+    initial: uint32 | null;
+    descriptor: uint32 | null;
+    rebound: boolean;
+    // A conditional home is declared only if a statement uses it.
+    needed: boolean;
     captured: boolean;
     localStorage: boolean;
     conditional: boolean;
@@ -238,7 +405,10 @@ export class Variable implements ImplicitlyCopyable {
         this.name = "";
         this.suggestion = "";
         this.fromSource = false;
-        this.addressDeclaration = null;
+        this.initial = null;
+        this.descriptor = null;
+        this.rebound = false;
+        this.needed = false;
         this.captured = false;
         this.localStorage = mode.isEmpty();
         this.conditional = false;

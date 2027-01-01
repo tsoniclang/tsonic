@@ -9,7 +9,7 @@ import { armType } from "../../layout/typing.js";
 import { callArguments, formalSlot } from "../types/signature.js";
 import { optionalForm } from "../values/optional.js";
 import { deliverValue } from "../values/union.js";
-import { type Frame, ArmBinding, loaded, mark } from "../frame/frame.js";
+import { type Frame, ArmBinding, directHome, loaded, mark, receive } from "../frame/frame.js";
 import type { Source } from "../frame/source.js";
 import { Call, type ExpressionKind, Read, Construct } from "@core/bodies/expressions";
 import {
@@ -61,7 +61,7 @@ import { rowCount, rowAt } from "@platform/list";
 import { CallSignature } from "@core/storage/signature";
 import { storedArgument } from "../../selection/generic.js";
 import { retainedLoan, selectedResult, resultType, bindingLoan } from "../../layout/loan.js";
-import { Arrive } from "@program/targets/control/cleanup";
+import { Arrive, sameResidual } from "@program/targets/control/cleanup";
 import { ContentCall } from "../cleanup/general.js";
 import { Evaluate, Raise, Declare, Assign, Try, If } from "../../tree/statement.js";
 import { closePaused } from "../suspension/close.js";
@@ -366,16 +366,20 @@ export function protectedValue(
         frame.routine.enter(body);
         frame.emit(new Assign(result, call, "= ref"));
     } else {
-        const target = frame.temporary(type, frame.names ?? resultRole.names(null));
-        frame.emit(new Declare(target, null, false));
-        result = frame.add(new Reference(target));
+        const home = is<Suspension>(operation) ? null : directHome(frame, type);
+        if (home === null) {
+            const target = frame.temporary(type, frame.names ?? resultRole.names(null));
+            frame.emit(new Declare(target, null, false));
+            result = frame.add(new Reference(target));
+        } else {
+            result = receive(frame, home);
+        }
         frame.routine.enter(body);
         frame.emit(new Assign(result, call, "="));
     }
     frame.routine.leave();
     frame.type = enclosing;
-    let guarded = new Try(body, null, handler, null);
-    guarded.closing = closing;
+    let cleanup: uint32 | null = null;
     if (
         handler !== null &&
         closing === null &&
@@ -392,13 +396,20 @@ export function protectedValue(
         if (is<Path>(failure)) {
             const first = source.cleanup.first(failure.transfer.entry);
             if (!is<Arrive>(first)) {
-                guarded.residual = first.position;
+                cleanup = first.position;
             }
         }
     }
+    const open = frame.routine.blocks[frame.routine.current].open;
+    if (cleanup !== null && open !== null && sameResidual(source.cleanup, open.cleanup, cleanup)) {
+        frame.routine.continueRegion(body);
+        return result;
+    }
+    let guarded = new Try(body, null, handler, null);
+    guarded.closing = closing;
     frame.emit(move(guarded));
-    if (type.keyword !== "void" && reference.isEmpty() && closing === null && !is<Suspension>(operation)) {
-        frame.protectedResult = result;
+    if (cleanup !== null) {
+        frame.routine.openRegion(cleanup, body);
     }
     return result;
 }
@@ -742,6 +753,11 @@ function measured(frame: mut<Frame>, source: Source, length: MeasuredLength, rec
     return frame.add(new Reference(home));
 }
 
+function received(frame: Frame, value: uint32): boolean {
+    const current: borrow<Expression> = frame.routine.expressions[value];
+    return frame.received !== null && is<Reference>(current) && current.plainLocal() && current.slot === frame.received;
+}
+
 export function finishValue(
     frame: mut<Frame>,
     source: Source,
@@ -770,15 +786,24 @@ export function finishValue(
             frame.emit(new Evaluate(value));
         }
         frame.performed = value;
-    } else if (frame.resultHome !== null && reference.isEmpty()) {
-        const local = frame.resultHome;
-        frame.emit(new Declare(local, value, false));
-        const previous = frame.type;
-        frame.type = frame.routine.variables[local].type;
-        held = frame.add(new Reference(local));
-        frame.type = previous;
-    } else {
-        held = frame.hold(value, reference, frame.names);
+    } else if (!reference.isEmpty() || !received(frame, value)) {
+        const home = frame.resultHome;
+        const local =
+            home === null || !reference.isEmpty() || frame.receives(home.local)
+                ? null
+                : home.selected
+                  ? home.local
+                  : directHome(frame, type);
+        if (local === null) {
+            held = frame.hold(value, reference, frame.names);
+        } else {
+            frame.emit(new Declare(local, value, false));
+            frame.received = local;
+            const previous = frame.type;
+            frame.type = frame.routine.variables[local].type;
+            held = frame.add(new Reference(local));
+            frame.type = previous;
+        }
     }
     frame.routine.appendPrefix(block);
     return held;

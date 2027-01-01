@@ -256,7 +256,7 @@ function component(symbols: Symbols, row: Routine, value: Statement, indent: str
         const variable = row.variables[value.variable];
         const type = symbols.spelling(typeName(variable.type));
         const name = symbols.slots[value.variable];
-        const initial = value.initial;
+        const initial = variable.descriptor ?? value.initial;
         if (variable.conditional) {
             const cell = variable.backing;
             if (initial === null) {

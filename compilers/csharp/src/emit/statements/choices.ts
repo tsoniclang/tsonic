@@ -12,9 +12,6 @@ import {
     Declare as NativeDeclare,
     Goto,
     BlockStatement,
-    Return,
-    Raise,
-    type Statement,
 } from "../../tree/statement.js";
 import { Child, Negated, Syntax, Reference, Literal, type Expression } from "../../tree/expression.js";
 import { completedAt, completeAt } from "../cleanup/entries.js";
@@ -171,15 +168,7 @@ export function testArm(
 
 export function appendArm(frame: mut<Frame>, body: uint32): boolean {
     const end = frame.routine.blocks[body].departs;
-    let scope = false;
-    for (const id of frame.routine.blocks[body].nodes) {
-        const node: borrow<Statement> = frame.routine.statements[id];
-        if (!is<NativeEvaluate | Assign | Return | Raise>(node)) {
-            scope = true;
-            break;
-        }
-    }
-    if (scope) {
+    if (frame.routine.blocks[body].nests) {
         frame.emit(new BlockStatement(body));
     } else {
         frame.routine.appendPrefix(body);

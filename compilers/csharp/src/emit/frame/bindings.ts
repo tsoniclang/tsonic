@@ -296,7 +296,7 @@ export class Homes {
         this.variables[id.position] = local;
     }
 
-    private reserveLocal(body: SelectedBody, layout: mut<Layout>, row: Routine, id: BindingRef): uint32 | null {
+    private reserveLocal(body: SelectedBody, layout: mut<Layout>, row: mut<Routine>, id: BindingRef): uint32 | null {
         const at = body.binding(id).declaration;
         if (at === null) {
             return null;
@@ -338,6 +338,7 @@ export class Homes {
             names.push(name);
         }
         layout.locals.set(method, move(names));
+        row.nested.push(method);
         return method;
     }
 

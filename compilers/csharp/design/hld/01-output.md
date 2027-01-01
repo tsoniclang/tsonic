@@ -227,6 +227,24 @@ The typed C# tree contains no checked operations. Layout supplies closed plain r
 carry value, `in`, `ref` or `out`. Resolve names and access when reserving and filling declarations. Build typed blocks and choose transfers by
 part 4 §8. A return in a local consumer stays a return. The C# compiler checks label visibility, uniqueness and protected regions when building the generated units. Test every jump form there.
 
+### A statement is written once
+
+No pass corrects statements or expressions that are already in the tree. What a statement needs to know is decided before it is written, from the selected body, or recorded while its parts are written.
+
+| Question | Answer |
+| --- | --- |
+| Where does the result of a protected call go? | The writer of a use knows the home of its result: the home that shared selected, or the local that this call initializes. If the home has exactly the type of the call, the protected block assigns it: `uint n; try { n = Read(); }`. There is no second local. Otherwise the result gets its own local, and the conversion follows. |
+| Do two protected calls share one `try`? | The block remembers its last protected call with the cleanup that its failure enters. The next call joins it when shared reports the same cleanup (`sameResidual`). Any other statement, a comment or a blank line of the source, and the label for `continue` end this. A declaration without a value only moves in front. |
+| Does the body of an arm need braces? | The block records whether it holds a declaration or a nested statement. |
+| Does a loop become `for (…; …; …)`? | The selected loop says so: its first statement declares one number, its step only assigns that number, each is one statement in C#, and the number is not captured. |
+| Is a conditional home declared? | The local records its first read or write. |
+| Which guards exist? | Shared gives only those that a cleanup of this body tests. |
+| A place is read as `ref` and is needed as a loan later | The local keeps the expression of its place. The printer declares the loan under the name of the local when one was taken. |
+
+A function enters the tree when its signature is final. This needs all bodies for two questions. A function that returns a reference can stay a member, and its inputs can be `scoped`, when every returned reference lies in an array. Each body records its returned references; a call counts when the called function has the same property. A member belongs to the file of its struct, and a local function to the file of the function around it.
+
+The printer, and only the printer, walks over the finished tree.
+
 ## 5. Printer
 
 Print explicit parentheses at equal precedence where reassociation changes evaluation. Use the active runtime import for unambiguous names, including list operations and nested type arguments. Keep explicit qualification for shadowed names. Omit the outer parentheses of a tag pattern in a condition or as an operand of `&&` or `||`. Preserve a grouped negative pattern with several alternatives. Qualify other framework names with `global::` and use assembly aliases
@@ -237,9 +255,10 @@ Keep the caller, provider and runtime settings local to those sources.
 The only project warning exception is CS8981 for preserved lowercase
 identifiers. Leave unassigned storage, unused bindings and unreachable
 code visible to the compiler. One struct can be exempt: a program can use a
-class of a library without ever constructing it, as a listener of a registry
-that gets no listener. Its fields then have no assignment, and the
-warning CS0649 is switched off around this one struct only.
+type without ever constructing it, as a listener of a registry that gets no
+listener, or the element type of a list that stays empty. Its fields then have
+no assignment, and the warning CS0649 is switched off around this one struct
+only. The fields stay fields. They do not become properties for this reason.
 
 ## 6. Names
 

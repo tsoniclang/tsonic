@@ -90,12 +90,21 @@ class Arguments {
         if (waits && slot.conversion === "LentDelegate") {
             this.waits = true;
         }
-        if (!slot.kept && slot.mode === "ref " && slot.native === slot.type.keyword && slot.conversion.isEmpty()) {
+        // A string of the caller can be null or malformed, so it is checked on its way in.
+        const checked = slot.scalar.keyword === "string";
+        if (
+            !checked &&
+            !slot.kept &&
+            slot.mode === "ref " &&
+            slot.native === slot.type.keyword &&
+            slot.conversion.isEmpty()
+        ) {
             this.args.push(`ref a${i}`);
             return;
         }
         const type = slot.type.keyword;
         if (
+            !checked &&
             !slot.kept &&
             !(slot.type.union && slot.mode === "in ") &&
             slot.native === type &&
@@ -310,8 +319,7 @@ function handle(
         `${notices.types.get(slot.type.keyword) ?? ""}public sealed class ${name.startsWith("@") ? "" : "@"}${name} : global::System.IDisposable {`,
     );
     lines.push(`    private ${name}() {}`);
-    const home = symbols.modules.products.get(slot.type.keyword) ?? "Tsonic.Generated";
-    const type = slot.type.indirect ? "global::Tsonic.Runtime.Owner" : "global::" + home + "." + typeName(slot.type);
+    const type = symbols.modules.qualified(typeName(slot.type));
     const gate = slot.type.indirect ? ", global::Tsonic.Runtime.ReferenceHandles.Gate" : "";
     lines.push(
         `    internal global::Tsonic.Runtime.HandleCell<${type}> Encoded_Cell { get; } = new(nameof(${name})${gate});`,
@@ -327,10 +335,14 @@ function handle(
         lines.push("        return item;");
         lines.push("    }");
     }
+    // A generic struct ends itself. Every other type has one policy that ends it.
+    const policy: borrow<string | null> = symbols.executor.endNames.get(id);
+    const end =
+        policy === null
+            ? symbols.spelling(slot.type.endOf("value", ""))
+            : `Encoded_Program.CompilerServices.Release${policy}.End(ref value)`;
     lines.push("    public void Dispose() {");
-    lines.push(
-        `        if (Encoded_Cell.Detach(out var value)) Encoded_Program.CompilerServices.Release${symbols.executor.endNames[id]}.End(ref value);`,
-    );
+    lines.push(`        if (Encoded_Cell.Detach(out var value)) ${end};`);
     lines.push("    }");
     lines.push("}");
     lines.push("}");
