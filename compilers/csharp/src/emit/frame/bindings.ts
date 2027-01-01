@@ -32,7 +32,7 @@ import { type StatementKind, Declare } from "@core/bodies/statements";
 import { type Use, type Suspension, type ItemDelivery, Lend } from "@program/targets/control/events";
 import { type ExpressionKind, FunctionValue, Read } from "@core/bodies/expressions";
 import { Id } from "@base/identity/id";
-import type { ClosureKey } from "@core/storage/key";
+import type { ClosureKey, InstanceKey } from "@core/storage/key";
 import type { Selection } from "@program/targets/control/select";
 
 export function binding(body: SelectedBody, id: BindingRef): borrow<Binding, body> {
@@ -440,7 +440,7 @@ function memberKey(row: Routine, receiver: uint32): string {
 export function bindingSlot(layout: Layout, body: SelectedBody, id: BindingRef, type: Type): Variable {
     const row = body.binding(id);
     const actual = listHome(layout, row, type);
-    const whole = actual.union && row.mode.read() && unionInput(layout.shapes, layout.loanCells, body, id);
+    const whole = actual.union && row.mode.read() && unionInput(layout.shapes, body, id);
     let local = whole
         ? new Variable(actual, "in ", row.scope.position)
         : parameter(
@@ -449,6 +449,13 @@ export function bindingSlot(layout: Layout, body: SelectedBody, id: BindingRef, 
               row.scope.position,
               actual.scalar && !row.storage.addressRequired && !row.storage.escapes,
           );
+    const caller = body.id;
+    if (is<Id<InstanceKey>>(caller) && (rowCount(body.definition.actuals) !== 0 || body.definition.owner !== null)) {
+        const open = layout.shapes.table.definitions.binding(caller, id);
+        if (open !== null && layout.shapes.program.types.open(open)) {
+            local.type.origin = open.position;
+        }
+    }
     local.captured = row.storage.captured;
     local.localStorage = row.mode.owned();
     local.conditional = (row.name === null || row.declaration !== null) && row.mode.owned() && row.storage.conditional;

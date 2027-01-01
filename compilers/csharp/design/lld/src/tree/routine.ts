@@ -20,6 +20,8 @@ export class Block {
     /** [lld] Targets are allocated only for nonlocal exits or a continue that must reach an explicit step. */
     label: string;
     advance: string;
+    /** [lld] A continue from a nested loop needs a label even for a simple step. */
+    outerAdvance: boolean;
     /** [lld] Index immediately after the authored loop body when a step or post-test prefix follows. */
     advanceAt: uint32 | null;
     constructor(parent: uint32) {
@@ -182,5 +184,10 @@ export class Variable implements ImplicitlyCopyable {
 
 /** [lld] Use an extension for a direct inline value whose ref result requires an explicit by-reference receiver. Do not expose any receiver descriptor as a ref parameter. */
 export function receiverLoan(row: Routine): boolean {
+    design();
+}
+
+/** [lld] Compare the actual passing, scope and result of a direct value receiver witness. A nonrepresentative, generic, indirect, suspended or otherwise ineligible method has no native witness signature. */
+export function nativeSignature(row: Routine): string {
     design();
 }

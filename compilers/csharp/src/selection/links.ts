@@ -1,8 +1,9 @@
+import { scalarName } from "../layout/class.js";
 import { adapterInputs } from "./runtime/executor.js";
 import type { Shapes } from "../layout/size.js";
 import { Id } from "@base/identity/id";
 import { kindArray } from "@types/domains/domains";
-import { scalarName, sequenceType } from "../layout/shape.js";
+import { sequenceType } from "../layout/shape.js";
 import { separate } from "../layout/size.js";
 import { IdList } from "@base/identity/list";
 import type { ExternalKey } from "@core/storage/key";

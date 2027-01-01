@@ -9,7 +9,7 @@ import { Yield, Declare, Assign, If, Try } from "../../tree/statement.js";
 import { rowCount, rowAt } from "@platform/list";
 import { Suspend } from "@core/bodies/structure";
 import { Type } from "../../tree/type.js";
-import { Syntax, Reference } from "../../tree/expression.js";
+import { Child, Negated, Syntax, Reference } from "../../tree/expression.js";
 
 export function closeUnopened(frame: mut<Frame>, source: Source, initial: Suspension): void {
     const at = eventAt(source.body, initial.point);
@@ -124,7 +124,7 @@ function offerGroup(frame: mut<Frame>, source: Source, wait: Suspension, value: 
     frame.routine.leave();
     const finalizer = frame.routine.child();
     frame.routine.enter(finalizer);
-    const interrupted = frame.add(new Syntax(["!", ""], [flag]));
+    const interrupted = frame.add(new Negated(new Child(flag)));
     frame.emit(new If(interrupted, end, null));
     frame.routine.leave();
     frame.emit(new Try(body, null, null, finalizer));

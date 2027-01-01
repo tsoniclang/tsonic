@@ -333,13 +333,7 @@ export function directCode(symbols: Symbols, row: Routine, index: uint32): strin
         return armCondition(symbols, row, item, false, true);
     }
     if (is<Negated>(item)) {
-        const child: borrow<Operand> = item.value;
-        if (is<Child>(child)) {
-            const test: borrow<Expression> = row.expressions[child.index];
-            if (is<ArmTest>(test)) {
-                return armCondition(symbols, row, test, true, true);
-            }
-        }
+        return negation(symbols, row, item.value, true);
     }
     if (is<Aggregate>(item)) {
         return aggregateCode(symbols, row, item);
@@ -531,14 +525,7 @@ export function expression(symbols: Symbols, row: Routine, value: Expression, si
         return numberText(value, symbols);
     }
     if (is<Negated>(value)) {
-        const input: borrow<Operand> = value.value;
-        if (is<Child>(input)) {
-            const test: borrow<Expression> = row.expressions[input.index];
-            if (is<ArmTest>(test)) {
-                return armCondition(symbols, row, test, true, false);
-            }
-        }
-        return "!" + operand(symbols, row, input);
+        return negation(symbols, row, value.value, false);
     }
     if (is<Binary>(value)) {
         return binaryExpression(symbols, row, value, false, false);
@@ -1025,6 +1012,19 @@ function optionalElement(symbols: Symbols, value: OptionalElement): string {
           ? tagged(symbols, value.type, value.armIndex, item)
           : convert(symbols, item, value.type, value.tags, null);
     return `(${source}.Count() > ${index ?? 0}U ? ${present} : default(${symbols.spelling(value.type.keyword)}))`;
+}
+
+function negation(symbols: Symbols, row: Routine, input: Operand, grouped: boolean): string {
+    if (is<Child>(input)) {
+        const test: borrow<Expression> = row.expressions[input.index];
+        if (is<ArmTest>(test)) {
+            return armCondition(symbols, row, test, true, grouped);
+        }
+        if (is<Syntax>(test)) {
+            return "!(" + directCode(symbols, row, input.index) + ")";
+        }
+    }
+    return "!" + operand(symbols, row, input);
 }
 
 function armCondition(symbols: Symbols, row: Routine, test: ArmTest, negative: boolean, grouped: boolean): string {

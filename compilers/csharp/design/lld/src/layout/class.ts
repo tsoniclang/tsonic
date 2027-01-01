@@ -50,6 +50,10 @@ export function identity(program: Program, type: TypeId): boolean {
 }
 
 /** [lld] Width in bytes of a known CLR scalar. Numeric native layouts use the same widths. */
+export function scalarName(kind: Kind): string | null {
+    design();
+}
+
 export function scalarWidth(kind: Kind): uint32 {
     design();
 }

@@ -6,7 +6,7 @@ import { BindingRef } from "@core/bodies/structure";
 import { rowCount, type List, rowAt } from "@platform/list";
 import { carrierWord, carrierBlock } from "@types/rows/carrier";
 import { location } from "../expressions/places.js";
-import { Syntax, typedSyntax, runtimeCall, Invoke, Child, Reference } from "../../tree/expression.js";
+import { Negated, Syntax, typedSyntax, runtimeCall, Invoke, Child, Reference } from "../../tree/expression.js";
 import { Evaluate, Declare, While, Assign, If } from "../../tree/statement.js";
 import { Cleanup } from "@core/storage/layout";
 import { Id } from "@base/identity/id";
@@ -186,7 +186,7 @@ export function applyChanges(frame: mut<Frame>, source: Source, changes: List<Ch
         if (test !== null) {
             const block = frame.routine.child();
             const local = frame.add(new Reference(test));
-            const take = frame.add(new Syntax(["!", ""], [local]));
+            const take = frame.add(new Negated(new Child(local)));
             frame.routine.enter(block);
             frame.emit(new Assign(target, value, "="));
             frame.routine.leave();

@@ -53,7 +53,7 @@ function holdResult(frame: mut<Frame>, local: uint32 | null, value: uint32, mode
     design();
 }
 
-/** [lld] Resolve the innermost break or continue and name only a transfer intercepted by another construct. Emit the transfer at its use. A nonlocal C# break jumps to a label after the destination loop. A nonlocal continue jumps to the step or trailing test. Forward a crossing through an enclosing local reader first. */
+/** [lld] Resolve the innermost break or continue and name only a transfer intercepted by another construct. Emit the transfer at its use. A nonlocal C# break jumps to a label after the destination loop. Keep a continue linked to the loop block until its step is placed. A nonlocal continue requires the explicit step or trailing test label. Forward a crossing through an enclosing local reader first. */
 export function loopExit(frame: mut<Frame>, source: Source, loop: StatementRef, breaking: boolean): void {
     design();
 }

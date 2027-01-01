@@ -64,7 +64,7 @@ export function implicitLeave(frame: mut<Frame>, source: Source, event: Event): 
     design();
 }
 
-/** [lld] An implicit native request needs no separate work on success, exhaustion, failure or close. An explicit advance is required when any selected start still has work. */
+/** [lld] An implicit native request needs no separate work on success, exhaustion, failure or close. An explicit advance is required when any selected start still has work. For a producer also keep the saved cursor at its home when an ordered or general cleanup can end it on a body exit, including failure while returning. */
 export function nativeRequest(source: Source, loop: Traversal<Use, Suspension, ItemDelivery>): boolean {
     design();
 }
@@ -109,7 +109,7 @@ export function scalarStep(frame: mut<Frame>, source: Source, use: Use, collecti
     design();
 }
 
-/** [lld] Use a native foreach only for a stable read or a consumed synchronous producer. An explicit index, retained address or a span that crosses suspension requires the explicit traversal. */
+/** [lld] Use a native foreach only for a stable collection read or a synchronous producer with a transferable claim. An unchanged source never overrides a selected producer cleanup. An explicit index, retained address or a span that crosses suspension requires the explicit traversal. */
 export function forEachSource(
     frame: Frame,
     source: Source,

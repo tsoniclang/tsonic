@@ -6,6 +6,7 @@ import {
     DefaultValue,
     CheckedElement,
     Reference,
+    Negated,
     Syntax,
     Binary,
     Child,
@@ -380,7 +381,7 @@ export function writeConditional(
     const yesNever = !eventAt(source.body, node.yes.observe).reachable;
     const noNever = !eventAt(source.body, node.no.observe).reachable;
     if (yesNever || noNever) {
-        const test = yesNever ? condition : frame.add(new Syntax(["!(", ")"], [condition]));
+        const test = yesNever ? condition : frame.add(new Negated(new Child(condition)));
         const stopped = frame.routine.child();
         frame.routine.enter(stopped);
         const op = yesNever ? writeUse(frame, source, node.yes) : writeUse(frame, source, node.no);
@@ -710,7 +711,7 @@ function lazy(frame: mut<Frame>, source: Source, left: uint32, node: ShortCircui
         return frame.add(new Binary(new Child(left), operator, new Child(value), null, false));
     }
     const result = frame.keep(left);
-    const condition = node.decisive ? frame.add(new Syntax(["!", ""], [result])) : result;
+    const condition = node.decisive ? frame.add(new Negated(new Child(result))) : result;
     if (!terminal) {
         frame.routine.enter(block);
         frame.emit(new Assign(result, value, "="));
@@ -772,7 +773,7 @@ export function writeArgument(frame: mut<Frame>, source: Source, node: Call<Use,
         if (storedInput(source.layout.shapes, body, id, formal)) {
             return writeStoredLoan(frame, source, use);
         }
-        if (formal.union && input.mode.read() && unionInput(source.layout.shapes, source.layout.loanCells, body, id)) {
+        if (formal.union && input.mode.read() && unionInput(source.layout.shapes, body, id)) {
             return writeInto(frame, source, use, type);
         }
         if (!use.mode.owned() && formal.view) {

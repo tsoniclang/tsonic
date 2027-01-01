@@ -90,6 +90,7 @@ export class Block {
     nodes: uint32[];
     label: string;
     advance: string;
+    outerAdvance: boolean;
     advanceAt: uint32 | null;
     constructor(parent: uint32) {
         this.parent = parent;
@@ -97,6 +98,7 @@ export class Block {
         this.nodes = [];
         this.label = "";
         this.advance = "";
+        this.outerAdvance = false;
         this.advanceAt = null;
     }
 }
@@ -338,4 +340,46 @@ export function receiverLoan(row: Routine): boolean {
         (self.mode === "in " || self.mode === "ref ") &&
         (row.inputs.len() === 0 || row.inputs[0] !== slot)
     );
+}
+
+// The caller must agree on passing and the lifetime of a result. The
+// actual type spelling never forms part of the key for an open position.
+export function nativeSignature(row: Routine): string {
+    const receiver = row.receiver;
+    if (
+        receiver === null ||
+        row.explicitReceiver ||
+        row.representative !== row.method ||
+        row.constructs ||
+        !row.executor.isEmpty() ||
+        !is<Direct>(row.execution) ||
+        !row.result.refReturn.isEmpty() ||
+        row.result.address ||
+        row.result.indirect ||
+        !row.parameters.isEmpty() ||
+        row.attributes.len() !== 0 ||
+        row.captures.len() !== 0
+    ) {
+        return "";
+    }
+    const self = row.variables[receiver];
+    if (
+        !self.type.parameter.isEmpty() ||
+        self.type.stackOnly ||
+        self.type.separate ||
+        (self.mode !== "in " && self.mode !== "ref ")
+    ) {
+        return "";
+    }
+    let parts: string[] = [row.authored, self.mode, self.scoped ? "scoped" : "", row.result.keyword];
+    for (const slot of row.inputs) {
+        if (slot !== receiver) {
+            const input = row.variables[slot];
+            if (input.type.address || input.type.indirect || !input.type.parameter.isEmpty()) {
+                return "";
+            }
+            parts.push((input.scoped ? "scoped " : "") + input.mode + input.type.keyword);
+        }
+    }
+    return parts.join("|");
 }

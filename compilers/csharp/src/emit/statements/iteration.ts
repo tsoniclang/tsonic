@@ -18,16 +18,26 @@ import { protectedValue, finishValue } from "../expressions/calls.js";
 import { suspend } from "../suspension/resume.js";
 import { Type } from "../../tree/type.js";
 import { type Statement, Assign, Declare, Evaluate, For, Break, If } from "../../tree/statement.js";
-import { type Expression, Syntax, loanPlace, runtimeCall, Reference } from "../../tree/expression.js";
+import { type Expression, Child, Negated, Syntax, loanPlace, runtimeCall, Reference } from "../../tree/expression.js";
 import { completeAt } from "../cleanup/entries.js";
-import { rowCount, rowAt } from "@platform/list";
+import { type List, rowCount, rowAt } from "@platform/list";
 import { signalExhausted, type Storage, signalLeft } from "@program/targets/control/bodies";
 import { depart } from "./exits.js";
 import { armType } from "../../layout/shape.js";
 import { retainedLoan } from "../../layout/loan.js";
 import { indexCast, elementOf, extentOf, enumerate } from "../values/array.js";
 import { Variable } from "../../tree/routine.js";
-import { Arrive } from "@program/targets/control/cleanup";
+import {
+    Action,
+    Arrive,
+    EndValue,
+    Ordered,
+    ReleaseStorage,
+    type Work,
+    type OrderedEnd,
+    type Step,
+} from "@program/targets/control/cleanup";
+import { BindingRef } from "@core/bodies/structure";
 import { armOf } from "../values/place.js";
 
 export function request(
@@ -214,6 +224,46 @@ export function implicitLeave(frame: mut<Frame>, source: Source, event: Event): 
     }
 }
 
+function closes(work: Work, slot: uint32): boolean {
+    if (is<ReleaseStorage>(work)) {
+        return work.binding.position === slot;
+    }
+    if (is<EndValue>(work)) {
+        const root = work.value.root;
+        return is<BindingRef>(root) && root.position === slot;
+    }
+    return false;
+}
+
+// A return, throw or finalizer can still own the close even when the
+// common loop exit has no residual work. GetEnumerator takes the cursor.
+function selectedClose(source: Source, saved: BindingRef | null): boolean {
+    if (saved === null) {
+        return false;
+    }
+    for (let i: uint32 = 0; i < rowCount(source.cleanup.regions); i += 1) {
+        const region = rowAt(source.cleanup.regions, i);
+        if (region !== null && is<Ordered>(region.form)) {
+            const ends: borrow<List<OrderedEnd>> = region.form.ends;
+            for (let j: uint32 = 0; j < rowCount(ends); j += 1) {
+                if (closes(rowAt(ends, j).work, saved.position)) {
+                    return true;
+                }
+            }
+        }
+    }
+    for (let i: uint32 = 0; i < rowCount(source.cleanup.generals); i += 1) {
+        const steps: borrow<List<Step>> = rowAt(source.cleanup.generals, i).steps;
+        for (let j: uint32 = 0; j < rowCount(steps); j += 1) {
+            const step = rowAt(steps, j);
+            if (is<Action>(step) && closes(step.work, saved.position)) {
+                return true;
+            }
+        }
+    }
+    return false;
+}
+
 export function nativeRequest(source: Source, loop: Traversal<Use, Suspension, ItemDelivery>): boolean {
     if (
         requestWork(source, eventAt(source.body, loop.request)) ||
@@ -346,7 +396,7 @@ export function testInBody(frame: mut<Frame>, block: uint32, test: uint32, stop:
     frame.routine.appendPrefix(stop);
     frame.emit(new Break(""));
     frame.routine.leave();
-    const failed = frame.add(new Syntax(["!(", ")"], [test]));
+    const failed = frame.add(new Negated(new Child(test)));
     frame.emit(new If(failed, exit, null));
 }
 
@@ -405,9 +455,10 @@ export function forEachSource(
         node.waiting === null &&
         node.close === null &&
         !source.body.canSuspend &&
-        !element.storage.captured;
+        !element.storage.captured &&
+        !selectedClose(source, node.source.save);
     const each =
-        (node.deliver.sourceUnchanged || consumes) &&
+        (is<Producer>(protocol) ? consumes : node.deliver.sourceUnchanged) &&
         !element.mutable &&
         nativeRequest(source, node) &&
         !liveSpan &&

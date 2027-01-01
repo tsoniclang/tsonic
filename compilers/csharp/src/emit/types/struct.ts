@@ -46,6 +46,8 @@ export function emitTypes(program: Program, layout: Layout, used: mut<Runtime>):
             }
             declaration.familyHome = program.site(source.origin).module.position;
             names.insert(family.stem);
+            declaration.storageName = family.storageName;
+            declaration.storageHome = family.storageHome;
             declaration.definition = family.stem + family.parameters(true);
             declaration.constraints = family.constraints();
             declaration.duplicate = family.primary !== id.position;
@@ -77,6 +79,10 @@ export function emitTypes(program: Program, layout: Layout, used: mut<Runtime>):
                     names,
                 ),
             );
+            const member = layout.shapes.table.products.get(field.type.position);
+            if (field.content.owned() && member !== null && member.storedIn.contains(id.position)) {
+                declaration.storedFields.set(i, member.storageName);
+            }
             declaration.fields.push(value);
         }
         used.declaration(declaration);
@@ -100,6 +106,6 @@ export function fieldStorage(layout: Layout, owner: TypeId, position: uint32): T
     }
     value.borrowed = field.content.read() && value.keyword === "global::Tsonic.Runtime.Binding";
     value.address = !value.borrowed && !descriptor && !value.view && !field.content.owned();
-    value.cell = layout.loanCells.contains(id.position);
+    value.cell = layout.shapes.table.loanCells.contains(id.position);
     return value;
 }

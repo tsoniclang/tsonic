@@ -24,6 +24,7 @@ export class Symbols {
     nullable: Set<uint32>;
     /** [lld] Physical cell fields by product and logical index. Preserve logical names for all paths and use the cell itself only for construction or a whole loan. */
     cellFields: Map<string, Set<uint32>>;
+    /** [lld] A storage conversion, property, cell or indirect field cannot initialize a native alias through its getter. */
     indirectFields: Map<string, Set<uint32>>;
     readonly payloads: Map<uint32, string>;
     readonly tags: Map<uint32, string>;
@@ -125,7 +126,8 @@ export class Symbols {
 
     /** [lld] Qualify static calls with the same module class that declares the method. Use the global namespace when a value hides the owner, including a type-only escaped owner. Receiver calls and lexical calls keep their native syntax. */
     /** [lld] Collect direct callees, static operation qualifiers, types of expressions, inputs and fields by file. Record all names made visible by static imports before resolving any call in the file. */
-    /** [lld] Collect every nested constant product from the initializer tree in the declaring file. Keep separate import scopes for shared support and each source module. Collect static receivers, construction and cast types and the type arguments of projections. Resolve support imports by the declared names of all products, including a displaced key in the support namespace itself, with explicit aliases when a host or another declaration could capture the reference. */
+    /** [lld] Collect nested initializer types in both method expressions and constants before resolving imports and aliases. Keep separate import scopes for shared support and each source module. Collect static receivers, construction and cast types and the type arguments of projections. Resolve support imports by the declared names of all products, including a displaced key in the support namespace itself, with explicit aliases when a host or another declaration could capture the reference. */
+    /** [lld] Register imports for both storage spellings at the physical fields and the applied type at the storage declaration. */
     collect(this: mut<Symbols>, tree: Tree, types: Struct[]): void {
         design();
     }

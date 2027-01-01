@@ -39,6 +39,9 @@ export class Notes {
 }
 
 export class Struct {
+    storageHome: uint32 | null;
+    storageName: string;
+    storedFields: Map<uint32, string>;
     familyHome: uint32 | null;
     definition: string;
     constraints: string;
@@ -59,6 +62,9 @@ export class Struct {
     unionPattern: boolean;
 
     constructor(type: Type) {
+        this.storageHome = null;
+        this.storageName = "";
+        this.storedFields = new Map<uint32, string>();
         this.familyHome = null;
         this.definition = type.keyword;
         this.constraints = "";

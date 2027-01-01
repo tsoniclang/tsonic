@@ -715,7 +715,12 @@ test("changing just an empty exit's destination breaks the client trace", () => 
     for (const path of files.filter(file => file.startsWith("generated/"))) {
         const full = join(root, path);
         const text = readFileSync(full, "utf8");
-        const step = text.match(/goto nextIteration;/);
+        if (!/\bCount\(bool stop\)/.test(text)) {
+            continue;
+        }
+        assert.match(text, /for \(int i = 0; i < 3; i\+\+\)/);
+        assert.doesNotMatch(text, /goto nextIteration/);
+        const step = text.match(/\bcontinue;/);
         if (!step) {
             continue;
         }

@@ -121,7 +121,9 @@ export function statement(
         return value.label.isEmpty() ? "break;" : "goto " + value.label + ";";
     }
     if (is<Continue>(value)) {
-        return value.label.isEmpty() ? "continue;" : "goto " + value.label + ";";
+        const target = value.target;
+        const step = target === null ? "" : row.blocks[target].advance;
+        return step.isEmpty() ? "continue;" : "goto " + step + ";";
     }
     if (is<Yield>(value)) {
         const result = value.value;

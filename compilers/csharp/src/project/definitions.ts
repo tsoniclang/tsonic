@@ -1,3 +1,4 @@
+import { scalarName } from "../layout/class.js";
 import type { Product } from "../layout/products.js";
 import type { Definitions, Representatives } from "@program/targets/definitions";
 import type { ShapeTable } from "../layout/size.js";
@@ -12,10 +13,10 @@ import type { Selection } from "@program/targets/control/select";
 import { kindList } from "@types/domains/domains";
 import { InterfaceType, ClassType, Variable, type TypeId, type TypeRow } from "@types/rows/type-rows";
 import { copiedInput, retainedLoan } from "../layout/loan.js";
-import { plainType, scalarName } from "../layout/shape.js";
+import { plainType } from "../layout/shape.js";
 import { Aggregate, Invoke, Syntax, type Expression } from "../tree/expression.js";
 import { distinct } from "../tree/item.js";
-import { Direct, receiverLoan, type Routine } from "../tree/routine.js";
+import { Direct, receiverLoan, nativeSignature, type Routine } from "../tree/routine.js";
 import { className, title } from "../layout/platform.js";
 import type { ImplicitlyCopyable } from "@platform/core";
 import { Contract, type Tree } from "../tree/tree.js";
@@ -307,6 +308,15 @@ function expressionLayouts(program: Program, table: ShapeTable, row: Routine, pl
     return true;
 }
 
+function routineNames(row: Routine): Set<string> {
+    let taken = new Set<string>();
+    for (const name of row.taken) {
+        taken.insert(name);
+    }
+    taken.insert(row.authored);
+    return move(taken);
+}
+
 function parameters(
     program: Program,
     selected: Selection,
@@ -340,11 +350,7 @@ function parameters(
         return null;
     }
     let plan = new Parameters(owner);
-    let taken = new Set<string>();
-    for (const name of row.taken) {
-        taken.insert(name);
-    }
-    taken.insert(row.authored);
+    let taken = routineNames(row);
     for (let i: uint32 = 0; i < count; i += 1) {
         const arg = rowAt(body.definition.actuals, i);
         plan.actuals.push(argumentName(program, table, arg));
@@ -386,23 +392,19 @@ function parameters(
     plan.result = result;
     for (let i: uint32 = 0; i < row.variables.len(); i += 1) {
         const origin = row.variables[i].type.origin;
-        const open =
-            i < rowCount(body.bindings)
-                ? definitions.binding(id, new BindingRef(body.owner, i))
-                : origin === null
-                  ? null
-                  : new Id<TypeRow>(origin);
+        const open = origin === null ? null : new Id<TypeRow>(origin);
         const name = plan.parameter(program, open);
         if (name === null) {
             return null;
         }
         if (!name.isEmpty()) {
             const variable = row.variables[i];
+            const parameter = open === null ? null : program.types.at(open).shape;
             if (
                 variable.type.indirect ||
-                (open !== null &&
-                    is<Variable>(program.types.at(open).shape) &&
-                    (variable.type.storage() || variable.type.moveOnly)) ||
+                (is<Variable>(parameter) &&
+                    (variable.type.storage() || variable.type.moveOnly) &&
+                    !plan.policies.containsKey(parameter.position)) ||
                 variable.type.address ||
                 variable.type.stackOnly ||
                 variable.type.keyword === "global::Tsonic.Runtime.UnionLoan" ||
@@ -620,12 +622,7 @@ function memberInputs(
     row.result.parameter = product.applied(program, table.definitions.result(id), table.products) ?? "";
     for (let i: uint32 = 0; i < row.variables.len(); i += 1) {
         const origin = row.variables[i].type.origin;
-        const open =
-            i < rowCount(body.bindings)
-                ? table.definitions.binding(id, new BindingRef(body.owner, i))
-                : origin === null
-                  ? null
-                  : new Id<TypeRow>(origin);
+        const open = origin === null ? null : new Id<TypeRow>(origin);
         row.variables[i].type.parameter =
             i === receiver
                 ? product.stem + product.parameters(true)
@@ -645,49 +642,17 @@ function memberInputs(
             setFactory(row.expressions[i], name);
         }
     }
-    return true;
-}
-
-// The caller must agree on passing and the lifetime of a result. The
-// actual type spelling never forms part of the key for an open position.
-function nativeSignature(row: Routine): string {
-    const receiver = row.receiver;
-    if (
-        receiver === null ||
-        row.explicitReceiver ||
-        row.representative !== row.method ||
-        row.constructs ||
-        !row.executor.isEmpty() ||
-        !is<Direct>(row.execution) ||
-        !row.result.refReturn.isEmpty() ||
-        row.result.address ||
-        row.result.indirect ||
-        !row.parameters.isEmpty() ||
-        row.attributes.len() !== 0 ||
-        row.captures.len() !== 0
-    ) {
-        return "";
-    }
-    const self = row.variables[receiver];
-    if (
-        !self.type.parameter.isEmpty() ||
-        self.type.stackOnly ||
-        self.type.separate ||
-        (self.mode !== "in " && self.mode !== "ref ")
-    ) {
-        return "";
-    }
-    let parts: string[] = [row.authored, self.mode, self.scoped ? "scoped" : "", row.result.keyword];
-    for (const slot of row.inputs) {
-        if (slot !== receiver) {
-            const input = row.variables[slot];
-            if (input.type.address || input.type.indirect || !input.type.parameter.isEmpty()) {
-                return "";
+    for (const item of row.expressions) {
+        if (is<Syntax>(item) && item.transfer) {
+            const source = row.expressionTypes[item.children[0]].parameter;
+            if (!source.isEmpty() && !source.contains("<")) {
+                let taken = routineNames(row);
+                row.transfer = distinct("Take", taken);
+                break;
             }
-            parts.push((input.scoped ? "scoped " : "") + input.mode + input.type.keyword);
         }
     }
-    return parts.join("|");
+    return true;
 }
 
 class Requirements {
@@ -886,15 +851,22 @@ function varyingInputs(
     selected: Selection,
     groups: Representatives,
     plans: Map<uint32, Parameters>,
+    required: Map<uint32, Set<uint32>>,
 ): Map<uint32, Set<uint32>> {
     let varying = new Map<uint32, Set<uint32>>();
     for (const plan of plans) {
         const primary = groups.routine(new Id<InstanceKey>(plan.key)).position;
-        if (primary === plan.key) {
+        const positions = required.get(plan.key);
+        if (primary === plan.key && positions === null) {
             continue;
         }
         if (!varying.containsKey(primary)) {
             varying.set(primary, new Set<uint32>());
+        }
+        if (positions !== null) {
+            for (const index of positions) {
+                varying[primary].insert(index);
+            }
         }
         const first = selected.body(primary, new Host());
         const member = selected.body(plan.key, new Host());
@@ -905,6 +877,31 @@ function varyingInputs(
         }
     }
     return move(varying);
+}
+
+function memberCalls(
+    program: Program,
+    table: ShapeTable,
+    row: Routine,
+    owner: uint32,
+    required: mut<Map<uint32, Set<uint32>>>,
+): void {
+    const product = table.products[owner];
+    for (const call of row.expressions) {
+        if (!is<Invoke>(call) || !call.direct || call.native || call.lexical || call.slot !== null) {
+            continue;
+        }
+        for (let j: uint32 = 0; j < call.openArguments.len(); j += 1) {
+            const open = new Id<TypeRow>(call.openArguments[j]);
+            const name = product.applied(program, open, table.products);
+            if (name !== null && !name.isEmpty()) {
+                if (!required.containsKey(call.method)) {
+                    required.set(call.method, new Set<uint32>());
+                }
+                required[call.method].insert(j);
+            }
+        }
+    }
 }
 
 export function specialize(program: Program, selected: Selection, table: ShapeTable, tree: mut<Tree>): void {
@@ -918,6 +915,7 @@ export function specialize(program: Program, selected: Selection, table: ShapeTa
     let candidates = new Set<uint32>();
     let members = new Map<uint32, Map<uint32, uint32>>();
     let admitted = new Set<uint32>();
+    let required = new Map<uint32, Set<uint32>>();
     for (let i: uint32 = 0; i < tree.methods.len(); i += 1) {
         if (
             tree.methods[i].receiver !== null &&
@@ -925,7 +923,12 @@ export function specialize(program: Program, selected: Selection, table: ShapeTa
             tree.methods[i].method < program.instances() &&
             memberInputs(program, selected, table, tree.methods[i], members)
         ) {
-            admitted.insert(tree.methods[i].method);
+            const row: borrow<Routine> = tree.methods[i];
+            admitted.insert(row.method);
+            const owner = selected.body(row.method, new Host()).definition.owner;
+            if (owner !== null && row.representative === row.method) {
+                memberCalls(program, table, row, owner.position, required);
+            }
             continue;
         }
         const row: borrow<Routine> = tree.methods[i];
@@ -935,6 +938,9 @@ export function specialize(program: Program, selected: Selection, table: ShapeTa
                 candidates.insert(primary);
             }
         }
+    }
+    for (const call of required) {
+        candidates.insert(definitions.groups.routine(new Id<InstanceKey>(call.key)).position);
     }
     if (candidates.len() === 0) {
         return;
@@ -965,7 +971,7 @@ export function specialize(program: Program, selected: Selection, table: ShapeTa
         }
     }
     const refined = definitions.refine(fields, routines);
-    const varying = varyingInputs(selected, refined, plans);
+    const varying = varyingInputs(selected, refined, plans, required);
     for (let i: uint32 = 0; i < tree.methods.len(); i += 1) {
         const number = tree.methods[i].method;
         if (!plans.containsKey(number)) {

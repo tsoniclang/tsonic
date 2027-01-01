@@ -68,6 +68,12 @@ export function sameLayout(frame: Frame, first: uint32, second: uint32): boolean
 }
 
 /** [lld] A saved read may use a CLR reference only for an addressed input, selected projection or byref result. Use the same classification for conditional places and saves. */
+/** [lld] A field or union arm converted at a CLR loading boundary and any subprojection of its value are not native reference initializers. Consult the selected owner for a direct arm even if the expression has no location path. */
+export function convertedPlace(source: Source, use: Use): boolean {
+    design();
+}
+
+/** [lld] Exclude value-only projections and retain the selected loan mode on real locations. */
 export function addressable(source: Source, use: Use): boolean {
     design();
 }

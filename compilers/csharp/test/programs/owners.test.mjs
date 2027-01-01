@@ -381,7 +381,11 @@ export function main(): void {
 `);
     const code = moduleSource(cwd);
     assert.match(code, /IEnumerator<int> Items\d+\(/);
-    assert.equal(code.match(/\.MoveNext\(out \w+\)/g)?.length, 3);
+    const requests = code.match(/\.MoveNext\(out \w+\)/g) ?? [];
+    const transfers = code.match(/foreach \(int \w+ in /g) ?? [];
+    assert.equal(requests.length + transfers.length, 3);
+    assert.ok(transfers.length > 0);
+    assert.ok(requests.length > 0);
     assert.doesNotMatch(code, /!\.Current;/);
     assert.match(code, /@?\w+\.End\(\);/);
 });

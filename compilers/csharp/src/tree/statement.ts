@@ -185,9 +185,9 @@ export class Break {
 }
 
 export class Continue {
-    readonly label: string;
-    constructor(label: string) {
-        this.label = label;
+    readonly target: uint32 | null;
+    constructor(target: uint32 | null) {
+        this.target = target;
     }
 }
 

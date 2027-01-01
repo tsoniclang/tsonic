@@ -65,7 +65,7 @@ import { Evaluate, Raise, Declare, Assign, Try, If } from "../../tree/statement.
 import { closePaused } from "../suspension/close.js";
 import { BindingRef, Observe, samePoint, type ExpressionRef, type Point } from "@core/bodies/structure";
 import type { Selection } from "@program/targets/control/select";
-import { observe, presentArguments, save } from "./places.js";
+import { convertedPlace, observe, presentArguments, save } from "./places.js";
 
 export function handoff(frame: mut<Frame>, source: Source, call: Call<Use, Invocation>, values: mut<uint32[]>): void {
     const bounds = call.bounds;
@@ -488,7 +488,8 @@ function narrowedRead(frame: mut<Frame>, source: Source, use: Use, value: uint32
         }
     }
     const local = frame.routine.variables.len();
-    const result = frame.hold(value, descriptor && frame.type.scalar ? "" : "in ", entry.names);
+    const snapshot = (descriptor && frame.type.scalar) || convertedPlace(source, use);
+    const result = frame.hold(value, snapshot ? "" : "in ", entry.names);
     frame.narrowed.push(new ArmBinding(proof.decision, proof.taken, subject, arm, local));
     return result;
 }

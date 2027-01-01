@@ -61,6 +61,7 @@ function safePath(path: string): string {
 
 /** [lld] Collect reached files including type-only homes. Reserve directory namespaces, authored products and free host stems before allocating Functions names. Give the first free declaration in each namespace its unqualified stem. Disambiguate with the nearest parent word before numbering. Resolve class and type collisions in the declaring namespace, distinguish paths by source component and preserve the defining home of each type. Allocate module identifiers before escaping them for type positions. */
 /** [lld] Assign an instance method emitted in the product declaration to the product file before planning any import. Extension and free calls remain in the declaring file. Register every product by its declaring namespace. A layout with no file exposes its type from Tsonic.Generated without acquiring an authored home or a host. */
+/** [lld] Include the argument module of a closed storage declaration and register its name in that namespace for imports. */
 function sourceFiles(
     tree: mut<Tree>,
     types: Struct[],
@@ -78,7 +79,7 @@ function sourcePath(path: string, style: boolean): string {
 
 /** [lld] Resolve file-local product names at their actual use sites with Program.importName. Use a source word when a nested namespace hides the product. Reserve authored declarations before aliases. */
 /** [lld] Imported namespaces also expose their static hosts. Resolve them against the outer runtime namespace. Use shared LocalSpelling.renamed before applying style to LocalSpelling.text. Keep closed argument words for unrenamed imports. */
-/** [lld] Index importable declarations separately from child namespaces. For each file intersect all exposed type names with bindings of imported static members and protect every shadowed runtime name. Try Runtime and TsonicRuntime before disambiguating the alias numerically. */
+/** [lld] Index importable declarations separately from child namespaces. A generated storage record has a module and a name but no source type to look up for an authored alias. For each file intersect all exposed type names with bindings of imported static members and protect every shadowed runtime name. Resolve an imported but unreferenced Text by one using alias to the runtime type. Preserve all source products, declarations and bindings in scope. When a runtime namespace qualifier remains necessary, reserve TsonicRuntime and disambiguate only a real conflict. */
 function planImports(program: Program, symbols: mut<Symbols>, types: Struct[], style: boolean): void {
     design();
 }

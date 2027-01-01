@@ -16,7 +16,7 @@ import {
     Raise,
     type Statement,
 } from "../../tree/statement.js";
-import { Syntax, Reference, Literal, type Expression } from "../../tree/expression.js";
+import { Child, Negated, Syntax, Reference, Literal, type Expression } from "../../tree/expression.js";
 import { completedAt, completeAt } from "../cleanup/entries.js";
 import { writeUse } from "../expressions/expression.js";
 import { samePoint } from "@core/bodies/structure";
@@ -55,7 +55,7 @@ function writeKeys(frame: mut<Frame>, source: Source, arm: Arm<Use>, index: uint
         writeKeys(frame, source, arm, index + 1, result);
         frame.routine.leave();
         const test = result === null ? value : result;
-        const no = frame.add(new Syntax(["!(", ")"], [test]));
+        const no = frame.add(new Negated(new Child(test)));
         frame.emit(new If(no, rest, null));
     }
     const decision = key.decision;
@@ -163,7 +163,7 @@ export function testArm(
         frame.routine.enter(reject);
         frame.emit(new Goto(next));
         frame.routine.leave();
-        const no = frame.add(new Syntax(["!(", ")"], [condition]));
+        const no = frame.add(new Negated(new Child(condition)));
         frame.emit(new If(no, reject, null));
     }
     return rejected ? next : null;

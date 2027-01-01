@@ -44,7 +44,7 @@ import {
 import { rowAt, rowCount, type List } from "@platform/list";
 import { declareGuards, completeAt, completedAt } from "../cleanup/entries.js";
 import { SequenceBody, type Invocation, signalFailed, Task, AsyncSequence } from "@program/targets/control/bodies";
-import { Syntax, Reference, type Expression, AsyncReader, Literal } from "../../tree/expression.js";
+import { Child, Negated, Syntax, Reference, type Expression, AsyncReader, Literal } from "../../tree/expression.js";
 import {
     If,
     Try,
@@ -80,7 +80,7 @@ import { deliverValue, unionRead } from "../values/union.js";
 import { sliceOf, extentOf, enumerate } from "../values/array.js";
 import { writeTest, labels, testArm, appendArm } from "./choices.js";
 import { armType } from "../../layout/shape.js";
-import { addressable, observe, absentInput } from "../expressions/places.js";
+import { addressable, convertedPlace, observe, absentInput } from "../expressions/places.js";
 import type { ConstantId } from "@core/storage/constant";
 import { constantOperand } from "../values/constant.js";
 import {
@@ -317,7 +317,8 @@ export function writeDeclare(frame: mut<Frame>, source: Source, id: StatementRef
                 binding.lendInitial &&
                 initial !== null &&
                 initial.save === null &&
-                source.body.expression(initial.expression).type.position === binding.type.position;
+                source.body.expression(initial.expression).type.position === binding.type.position &&
+                !convertedPlace(source, initial);
             if (initial !== null && frame.routine.variables[home].mode === "in ") {
                 declaration.materialized = initial.save === null && !addressable(source, initial);
             }
@@ -383,7 +384,7 @@ export function writeStore(frame: mut<Frame>, source: Source, id: StatementRef, 
             return;
         }
         const decision = condition.presence ? frame.add(new Syntax(["", ".Tag != 0"], [target])) : target;
-        const test = condition.when ? decision : frame.add(new Syntax(["!(", ")"], [decision]));
+        const test = condition.when ? decision : frame.add(new Negated(new Child(decision)));
         frame.emit(new If(test, block, null));
         frame.routine.enter(block);
     }
@@ -593,7 +594,7 @@ export function writeLoop(frame: mut<Frame>, source: Source, id: StatementRef, n
         at !== null &&
         !expanded &&
         !node.testAfterBody &&
-        frame.routine.blocks[body].advance.isEmpty() &&
+        !frame.routine.blocks[body].outerAdvance &&
         frame.routine.blocks[parent].nodes.len() === before + 1 &&
         frame.routine.blocks[body].nodes.len() === at + 1
     ) {
@@ -602,6 +603,8 @@ export function writeLoop(frame: mut<Frame>, source: Source, id: StatementRef, n
         if (counted(frame, first, last)) {
             frame.routine.blocks[parent].nodes.pop();
             frame.routine.blocks[body].nodes.pop();
+            frame.routine.blocks[body].advance = "";
+            frame.routine.blocks[body].advanceAt = null;
             frame.emit(new For(first, actual, last, body));
             header = true;
         }
@@ -986,7 +989,7 @@ function writeProducer(
     exhaust(frame, source, loop);
     frame.emit(new Break(""));
     frame.routine.leave();
-    const missing = frame.add(new Syntax(["!(", ")"], [more]));
+    const missing = frame.add(new Negated(new Child(more)));
     frame.emit(new If(missing, stop, null));
     completeAt(frame, source, loop.request);
     if (is<Producer>(protocol) && loop.waiting === null) {

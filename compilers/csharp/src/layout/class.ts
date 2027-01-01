@@ -1,5 +1,9 @@
 import { assemblyInstance } from "./platform.js";
 import {
+    kindInt16,
+    kindUInt16,
+    kindFloat16,
+    kindBFloat16,
     kindStaticValue,
     kindBoolean,
     kindFloat64,
@@ -131,6 +135,55 @@ export function ownStruct(program: Program, type: TypeId): boolean {
 export function identity(program: Program, type: TypeId): boolean {
     const layout: borrow<ClassLayout | null> = program.classLayout(type);
     return layout !== null && layout.form.reference;
+}
+
+export function scalarName(kind: Kind): string | null {
+    if (kind.same(kindBoolean)) {
+        return "bool";
+    }
+    if (kind.same(kindInt8)) {
+        return "sbyte";
+    }
+    if (kind.same(kindUInt8)) {
+        return "byte";
+    }
+    if (kind.same(kindInt16)) {
+        return "short";
+    }
+    if (kind.same(kindUInt16)) {
+        return "ushort";
+    }
+    if (kind.same(kindInt32)) {
+        return "int";
+    }
+    if (kind.same(kindUInt32) || kind.same(kindChar)) {
+        return "uint";
+    }
+    if (kind.same(kindInt64)) {
+        return "long";
+    }
+    if (kind.same(kindUInt64)) {
+        return "ulong";
+    }
+    if (kind.same(kindInt128)) {
+        return "global::System.Int128";
+    }
+    if (kind.same(kindUInt128)) {
+        return "global::System.UInt128";
+    }
+    if (kind.same(kindFloat16)) {
+        return "global::System.Half";
+    }
+    if (kind.same(kindBFloat16)) {
+        return "global::Tsonic.Runtime.BFloat";
+    }
+    if (kind.same(kindFloat32)) {
+        return "float";
+    }
+    if (kind.same(kindFloat64)) {
+        return "double";
+    }
+    return null;
 }
 
 export function scalarWidth(kind: Kind): uint32 {

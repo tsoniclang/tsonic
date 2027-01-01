@@ -198,7 +198,8 @@ export class Symbols {
             let backed = new Set<uint32>();
             let indirect = new Set<uint32>();
             for (let i: uint32 = 0; i < type.fields.len(); i += 1) {
-                if (type.fields[i].cell || type.fields[i].indirect || type.properties.contains(i)) {
+                const getter = type.properties.contains(i) || type.storedFields.containsKey(i);
+                if (type.fields[i].cell || type.fields[i].indirect || getter) {
                     indirect.insert(i);
                 }
                 if (type.fields[i].cell && !type.fields[i].address) {
@@ -387,15 +388,7 @@ export class Symbols {
             classes[member.value].push(this.method(member.key));
         }
         for (const item of types) {
-            const home = this.modules.homes.get(item.id);
-            if (home !== null) {
-                if (this.modules.declared.containsKey(item.type.keyword)) {
-                    files[home].products.set(item.type.keyword, this.modules.spaces[home]);
-                }
-                for (const field of item.fields) {
-                    importType(files[home], this.modules, field.keyword);
-                }
-            }
+            importFields(files, this.modules, item);
         }
         for (const item of tree.constants) {
             const home = item.module;
@@ -429,8 +422,11 @@ export class Symbols {
                         importType(files[id], this.modules, expression.typeArgument);
                     }
                 }
-                if (is<Aggregate>(expression) && expression.armIndex !== null && expression.armIndex === 0) {
-                    this.absent.insert(expression.type.keyword);
+                if (is<Aggregate>(expression)) {
+                    importInitializer(files[id], this.modules, expression);
+                    if (expression.armIndex !== null && expression.armIndex === 0) {
+                        this.absent.insert(expression.type.keyword);
+                    }
                 }
                 if (is<Reference>(expression) && expression.constant) {
                     if (expression.lend || (expression.arm !== null && !expression.scalarArm)) {
@@ -949,6 +945,25 @@ function payloadFields(types: Struct[]): Map<uint32, string> {
         }
     }
     return move(fields);
+}
+
+function importFields(files: mut<Map<uint32, Imports>>, modules: SourceFiles, item: Struct): void {
+    const storage = item.storageHome;
+    if (storage !== null) {
+        importType(files[storage], modules, item.type.keyword);
+    }
+    const home = modules.homes.get(item.id);
+    if (home !== null) {
+        if (modules.declared.containsKey(item.type.keyword)) {
+            files[home].products.set(item.type.keyword, modules.spaces[home]);
+        }
+        for (const field of item.fields) {
+            importType(files[home], modules, field.keyword);
+        }
+        for (const field of item.storedFields) {
+            importType(files[home], modules, field.value);
+        }
+    }
 }
 
 function importInitializer(file: mut<Imports>, modules: SourceFiles, value: Operand): void {

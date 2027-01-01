@@ -8,7 +8,7 @@ import { LentField } from "@program/loans/place";
 import { fieldSuppliers, type FieldSuppliers } from "@program/targets/selection/loan-suppliers";
 import type { TypeRow } from "@types/rows/type-rows";
 import { type Shapes, separate } from "./size.js";
-import { fieldRun, identity, ownStruct, scalarWidth } from "./class.js";
+import { fieldRun, identity, ownStruct, scalarName, scalarWidth } from "./class.js";
 import { appendRow, createList, rowAt, rowCount } from "@platform/list";
 import type { BindingRef } from "@core/bodies/structure";
 import {
@@ -24,7 +24,6 @@ import type { Program } from "@program/rows/program";
 import type { TypeId } from "@types/rows/type-rows";
 import { Type } from "../tree/type.js";
 import { kindString, kindSlice, kindCallable, kindInterface } from "@types/domains/domains";
-import { scalarName } from "./shape.js";
 import { absence, tagged } from "./union.js";
 
 // Shared prepares a scalar read independently unless its result can
@@ -71,7 +70,7 @@ export function wholeUnion(supply: UnionSupply | null): boolean {
 
 // Binding facts include locals and results. Only a read input can use a
 // temporary whose lifetime ends with the invocation.
-export function unionInput(shapes: Shapes, cells: Set<uint32>, body: SelectedBody, id: BindingRef): boolean {
+export function unionInput(shapes: Shapes, body: SelectedBody, id: BindingRef): boolean {
     const supply = shapes.selected.unions.binding(body.number, id.position);
     if (wholeUnion(supply)) {
         return true;
@@ -97,10 +96,22 @@ export function unionInput(shapes: Shapes, cells: Set<uint32>, body: SelectedBod
     for (let i: uint32 = 0; i < rowCount(body.signature.parameters); i += 1) {
         if (rowAt(body.signature.parameters, i).position === id.position) {
             const position: uint32 = body.signature.receiver === null ? i : i + 1;
-            return !supply.narrower || smallSources(shapes, cells, body.number, position);
+            return !supply.narrower || smallSources(shapes, shapes.table.loanCells, body.number, position);
         }
     }
     return false;
+}
+
+export function memberConvention(shapes: Shapes, body: SelectedBody, group: uint32): string {
+    let forms: string[] = [`${group}`];
+    for (let i: uint32 = 0; i < rowCount(body.signature.parameters); i += 1) {
+        const id = rowAt(body.signature.parameters, i);
+        const input = body.binding(id);
+        if (input.mode.read() && tagged(shapes.program, input.type)) {
+            forms.push(`${i}` + (unionInput(shapes, body, id) ? "w" : "d"));
+        }
+    }
+    return forms.join(",");
 }
 
 function smallSources(shapes: Shapes, cells: Set<uint32>, body: uint32, position: uint32): boolean {

@@ -1,7 +1,7 @@
 import { leading, trailing } from "./comments.js";
 import type { Notes } from "../tree/item.js";
 import type { Struct } from "../tree/item.js";
-import { printType } from "./struct.js";
+import { printStored, printType } from "./struct.js";
 import type { Execution } from "../tree/routine.js";
 import { frameMethod } from "./runtime/frame.js";
 import { withCaller } from "./runtime/executor.js";
@@ -305,6 +305,11 @@ export function printModule(symbols: mut<Symbols>, tree: Tree, types: Struct[]):
         }
     }
     for (const item of types) {
+        const storage = item.storageHome;
+        if (storage !== null) {
+            symbols.active = storage;
+            parts[positions[storage]].members.push(printStored(item, symbols));
+        }
         const home = symbols.modules.homes.get(item.id);
         if (home !== null && !item.duplicate) {
             symbols.active = home;

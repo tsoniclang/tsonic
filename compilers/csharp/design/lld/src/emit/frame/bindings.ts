@@ -105,6 +105,7 @@ function memberKey(row: Routine, receiver: uint32): string {
 }
 
 /** [lld] Select the concrete binding by its host ordinal. A read approved by the whole input or temporary input rule uses a readonly ref before ordinary retained-loan and input handling. Capture creation uses the same binding as the body. Keep shared storage, authored identity, conditional and release facts. */
+/** [lld] Retain the selected open origin on each local so its departure and staging copies keep the same type. */
 export function bindingSlot(layout: Layout, body: SelectedBody, id: BindingRef, type: Type): Variable {
     design();
 }

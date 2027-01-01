@@ -23,7 +23,7 @@ export function carried(program: Program, type: TypeId, read: boolean): boolean 
 }
 
 /** [lld] Decide once by the selected read binding and all its suppliers whether the caller can supply a complete union. Temporary values require a synchronous nonescaping input. Read the actual narrower source types at the signature position including any receiver. All present payloads must fit 16 bytes after field alignment, including the stride of nested inline records. The chosen cell set belongs to the caller’s target layout. Reject missing sources, retained fields and unknown layouts. */
-export function unionInput(shapes: Shapes, cells: Set<uint32>, body: SelectedBody, id: BindingRef): boolean {
+export function unionInput(shapes: Shapes, body: SelectedBody, id: BindingRef): boolean {
     design();
 }
 
@@ -59,5 +59,10 @@ export function copiedInput(body: SelectedBody, input: uint32): boolean {
 
 /** [lld] Choose cell fields from shared suppliers. Require at least one whole source, no unknown or projected sources, the same closed payload and a stable cell for each. Only then reserve the source fields. */
 export function loanCells(shapes: Shapes): Set<uint32> {
+    design();
+}
+
+/** [lld] Refine the shared group by each read union parameter's selected whole or descriptor convention in signature order. */
+export function memberConvention(shapes: Shapes, body: SelectedBody, group: uint32): string {
     design();
 }

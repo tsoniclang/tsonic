@@ -156,9 +156,10 @@ export class Break {
     }
 }
 
+/** [lld] The loop block owning the advance, or null for a direct continue with no explicit step. */
 export class Continue {
-    readonly label: string;
-    constructor(label: string) {
+    readonly target: uint32 | null;
+    constructor(target: uint32 | null) {
         design();
     }
 }

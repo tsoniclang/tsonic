@@ -173,17 +173,20 @@ export function loopExit(frame: mut<Frame>, source: Source, loop: StatementRef, 
         const count = frame.switches.len();
         const intercepted = breaking && count !== 0 && frame.switches[count - 1] > i;
         const block = frame.loopBlocks[i];
-        const explicitStep = !breaking && frame.routine.blocks[block].advanceAt !== null;
-        if (explicitStep || (!breaking && i + 1 !== frame.loops.len())) {
+        const outer = i + 1 !== frame.loops.len();
+        if (!breaking && (frame.routine.blocks[block].advanceAt !== null || outer)) {
+            if (outer) {
+                frame.routine.blocks[block].outerAdvance = true;
+            }
             if (frame.routine.blocks[block].advance.isEmpty()) {
                 const name = loopName(frame, source, loop, "nextIteration");
                 frame.routine.blocks[block].advance = name;
             }
-            frame.emit(new Continue(frame.routine.blocks[block].advance));
+            frame.emit(new Continue(block));
             return;
         }
         let label = "";
-        if (intercepted || i + 1 !== frame.loops.len()) {
+        if (intercepted || outer) {
             if (frame.routine.blocks[block].label.isEmpty()) {
                 const name = loopName(frame, source, loop, "outer");
                 frame.routine.blocks[block].label = name;
@@ -193,7 +196,7 @@ export function loopExit(frame: mut<Frame>, source: Source, loop: StatementRef, 
         if (breaking) {
             frame.emit(new Break(label));
         } else {
-            frame.emit(new Continue(label));
+            frame.emit(new Continue(null));
         }
         return;
     }

@@ -327,7 +327,9 @@ fault handler. Outer close translation and all following actions stay in place.
 
 Print a direct counted loop with a C# for header when initialization,
 condition and advance each fit the header and no cleanup, suspension or
-transfer must intervene. Keep compound updates on ordinary scalar locals.
+transfer must intervene. A local continue reaches a header advance through
+the native loop. A continue crossing an inner loop still needs an explicit
+destination before the advance. Keep compound updates on ordinary scalar locals.
 At a call use a stable field ref or a constant directly when the
 compiler-created binding exists only for that operand. Retain selector
 evaluation, explicit copies, captures, escaping refs and every end.
@@ -458,6 +460,12 @@ Keep runtime types in Tsonic.Runtime and support in Tsonic.Generated.
 Place user products in the directory namespace of their definition.
 Qualify any type hidden by an authored name. Preserve Socket, Registration,
 Block, Text, List, Task and String even when the runtime needs those names.
+If an imported namespace exposes an unused Text, resolve the runtime type
+once with a file-local using alias. Keep a source declaration or binding of
+Text in its own scope. Qualify remaining hidden runtime names through
+TsonicRuntime when that alias is available. A local collision still needs
+an unambiguous path. Use the ordinary negation expression for a reversed
+condition. Its operand printer owns the grouping of the test.
 Select runtime files from the actual operations, closed fields and nested
 type arguments. Import `Tsonic.Runtime` only for files in that namespace. The native contract belongs to `Tsonic.Native` and can be the only selected file. Record the transitive file set in the build output. Follow
 [part 11](11-machine.md) for managed carriers. A class name alone never
@@ -673,6 +681,24 @@ the native call tree. A witness whose receiver has no matching native
 constraint must retain its closed dispatch and force a separate body.
 A stored union descriptor cannot stand in for a value parameter.
 
+### Policy dependencies of nominal members
+
+A selected member can mention another nominal application only in its
+result, inputs or locals. Match those occurrences just as for a field.
+Retain the match for the member body. Only an inline field contributes
+a storage edge. A constructor or method signature is not such an edge.
+The same member must agree on every application where it is demanded.
+Absence of demand supplies no competing implementation.
+
+Lift a nested collection policy through each enclosing declaration by
+its source parameter position. Reuse the same policy for repeated uses
+of a binder. A fixed argument keeps its selected policy. The order of
+policies on a declaration is independent of which member first required
+them. Supply the enclosing binders and policies at each open helper call.
+Keep a closed application when a varying argument would require a
+different nested declaration or an unavailable policy. Continue to check
+the selected release and native passing conventions independently.
+
 ### Lifetimes of indexed results
 
 A reference into the backing array of a growable list survives the
@@ -742,10 +768,20 @@ members and resolving dependencies. A rejected family or a fixed
 parameter cannot introduce a CLR loading edge. Recheck the partition
 when a loading constraint removes applications.
 
-Keep the affected application concrete when its argument would close
-a loading cycle. Applications outside the cycle remain eligible to share.
-Do not introduce an allocation or change the physical layout to break
-a loader dependency.
+A cycle through a phantom argument can be broken at the stored field.
+Keep the generic type on parameters, results, locals and unrelated
+fields. On the cycle alone, a record of fixed, owned scalar fields with
+no lifetime duties may store those same fields in a non-generic readonly
+struct. Declare it beside the argument's row under the visible source
+alias, otherwise the row and class names together. Convert in either
+direction by copying the fields in declaration order. No user constructor,
+allocation, unsafe access or new ownership action is involved.
+
+Only direct fields and union payloads proven to permit a value transfer
+may change representation. A required address, a dependent layout or
+an intervening generic argument cannot use a conversion. A loading cycle
+left after these cuts keeps its affected application concrete. Siblings
+outside that cycle remain eligible to share.
 
 A shared layout key can also describe a union. Read class arguments only
 after establishing that the declaration is a class. Union members belong
@@ -857,3 +893,17 @@ allocation, a slice cast, an inline initializer, a cleanup call or a
 projection through a loan. Resolve that type in the same file as its
 declaration or use. The local variable and its allocation must use the
 same binding for the element type.
+
+### Member signatures and local transfers under rule 62
+
+A common selected body can serve two nominal applications only if the native
+passing conventions agree. Include each read union's whole or descriptor
+form in the corresponding constructor or method comparison. Use the same
+selected supplies and field cells as the declaration and the caller.
+Different bodies may still join on disjoint members.
+
+Carry the declared open type of a local into its temporary on a pending
+return. A transfer from a bare parameter in a nominal member takes and
+clears the home just as in an ordinary generic routine. Use one local
+transfer helper for those moves. A constructed type retains its own
+operation.

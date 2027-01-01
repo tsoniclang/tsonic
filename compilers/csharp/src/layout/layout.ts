@@ -1,4 +1,3 @@
-import { loanCells } from "./loan.js";
 import type { Routine } from "../tree/routine.js";
 import { Requirements } from "./requirements.js";
 import { rolePointer } from "@source/facts";
@@ -37,7 +36,6 @@ export class Layout {
     private done: Set<uint32>;
     private active: Set<uint32>;
     requests: Requirements;
-    readonly loanCells: Set<uint32>;
     cells: Set<uint32>;
     locals: Map<uint32, string[]>;
     executor: string;
@@ -75,7 +73,6 @@ export class Layout {
         this.done = new Set<uint32>();
         this.active = new Set<uint32>();
         this.requests = new Requirements();
-        this.loanCells = loanCells(shapes);
         this.cells = new Set<uint32>();
         this.locals = new Map<uint32, string[]>();
         this.executor = "";

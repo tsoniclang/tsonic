@@ -1,5 +1,15 @@
+import { loanCells, memberConvention } from "./loan.js";
 import type { Definitions, Representatives } from "@program/targets/definitions";
-import { Members, Product, fixArguments, productName, qualifiedProduct, reservedProduct } from "./products.js";
+import {
+    Members,
+    Product,
+    fixArguments,
+    linkPolicies,
+    nameStored,
+    productName,
+    qualifiedProduct,
+    reservedProduct,
+} from "./products.js";
 import { ClassType } from "@types/rows/type-rows";
 import { BindingRef } from "@core/bodies/structure";
 import type { InstanceKey } from "@core/storage/key";
@@ -34,6 +44,7 @@ import {
     nativeHandle,
     storedHandle,
     storedSlot,
+    scalarName,
     platformOwner,
 } from "./class.js";
 import type { Program } from "@program/rows/program";
@@ -53,22 +64,7 @@ import {
     kindAbsence,
     kindError,
     kindVoid,
-    kindBoolean,
-    kindInt8,
-    kindUInt8,
-    kindInt16,
-    kindUInt16,
-    kindInt32,
-    kindUInt32,
     kindChar,
-    kindInt64,
-    kindUInt64,
-    kindInt128,
-    kindUInt128,
-    kindFloat16,
-    kindBFloat16,
-    kindFloat32,
-    kindFloat64,
 } from "@types/domains/domains";
 import { Type } from "../tree/type.js";
 
@@ -112,55 +108,6 @@ export function plainType(kind: Kind): Type | null {
     let type = new Type(name);
     type.scalar = true;
     return type;
-}
-
-export function scalarName(kind: Kind): string | null {
-    if (kind.same(kindBoolean)) {
-        return "bool";
-    }
-    if (kind.same(kindInt8)) {
-        return "sbyte";
-    }
-    if (kind.same(kindUInt8)) {
-        return "byte";
-    }
-    if (kind.same(kindInt16)) {
-        return "short";
-    }
-    if (kind.same(kindUInt16)) {
-        return "ushort";
-    }
-    if (kind.same(kindInt32)) {
-        return "int";
-    }
-    if (kind.same(kindUInt32) || kind.same(kindChar)) {
-        return "uint";
-    }
-    if (kind.same(kindInt64)) {
-        return "long";
-    }
-    if (kind.same(kindUInt64)) {
-        return "ulong";
-    }
-    if (kind.same(kindInt128)) {
-        return "global::System.Int128";
-    }
-    if (kind.same(kindUInt128)) {
-        return "global::System.UInt128";
-    }
-    if (kind.same(kindFloat16)) {
-        return "global::System.Half";
-    }
-    if (kind.same(kindBFloat16)) {
-        return "global::Tsonic.Runtime.BFloat";
-    }
-    if (kind.same(kindFloat32)) {
-        return "float";
-    }
-    if (kind.same(kindFloat64)) {
-        return "double";
-    }
-    return null;
 }
 
 export function blockKind(kind: Kind): boolean {
@@ -214,6 +161,8 @@ export function prepareShapes(
     table.styleNames = styleNames;
     let indices = zeros(program.types.count());
     let aggregates: Type[] = [];
+    const cells = loanCells(new Shapes(program, table, selected, owners, declarations));
+    table.loanCells = move(cells);
     const shapes = new Shapes(program, table, selected, owners, declarations);
     let used = new Set<string>();
     let products: TypeId[] = [];
@@ -275,6 +224,7 @@ export function prepareShapes(
         aggregates.push(calculate(shapes, type, productName(name, used)));
         indices.replace(type.position, aggregates.len());
     }
+    nameStored(program, selected.facts.names, families, used, styleNames);
     for (const stem of stems) {
         used.insert(stem);
     }
@@ -839,7 +789,7 @@ function closeProduct(shapes: Shapes, families: mut<Map<uint32, Product>>, type:
 
 function memberGroups(
     shapes: Shapes,
-    candidates: Map<uint32, Product>,
+    candidates: mut<Map<uint32, Product>>,
     blocked: mut<Set<uint32>>,
 ): Map<uint32, Members> {
     let members = new Map<uint32, Members>();
@@ -862,28 +812,27 @@ function memberGroups(
         if (owner === null || blocked.contains(owner.position)) {
             continue;
         }
-        const product: borrow<Product | null> = candidates.get(owner.position);
-        if (product === null) {
+        if (!candidates.containsKey(owner.position)) {
             continue;
         }
         const id = new Id<InstanceKey>(i);
-        const group = definitions.groups.routine(id).position;
+        const group = memberConvention(shapes, body, definitions.groups.routine(id).position);
         if (rowCount(body.definition.actuals) !== 0) {
             blocked.insert(owner.position);
             continue;
         }
         if (is<ConstructorBody>(body.form)) {
-            if (members[owner.position].constructorGroup !== 0) {
+            if (members[owner.position].constructorGroup !== "") {
                 blocked.insert(owner.position);
                 continue;
             }
-            members[owner.position].constructorGroup = group + 1;
+            members[owner.position].constructorGroup = group;
         } else {
             const source = shapes.program.instance(id).origin.node;
             if (
                 !is<Ordinary>(body.form) ||
                 body.signature.receiver === null ||
-                product.parameter(shapes.program, definitions.result(id)) === null
+                !candidates[owner.position].member(shapes.program, definitions.result(id), body.signature.result.type)
             ) {
                 blocked.insert(owner.position);
                 continue;
@@ -893,11 +842,7 @@ function memberGroups(
         for (let j: uint32 = 0; j < rowCount(body.bindings); j += 1) {
             const ref = new BindingRef(body.owner, j);
             const open = definitions.binding(id, ref);
-            if (
-                open !== null &&
-                !product.links.containsKey(open.position) &&
-                product.parameter(shapes.program, open) === null
-            ) {
+            if (open !== null && !candidates[owner.position].member(shapes.program, open, body.binding(ref).type)) {
                 blocked.insert(owner.position);
                 break;
             }
@@ -977,16 +922,18 @@ function groupProducts(shapes: Shapes, products: TypeId[], blocked: mut<Set<uint
             continue;
         }
         if (!result.containsKey(leader)) {
-            let first = application(shapes, new Id<TypeRow>(leader), leader);
+            let first = candidates.remove(leader);
             if (first === null) {
                 throw new Error("Missing selected product representative");
             }
+            first.primary = leader;
             result.set(leader, move(first));
         }
-        let next = application(shapes, type, leader);
+        let next = candidates.remove(type.position);
         if (next === null) {
             throw new Error("Missing selected product application");
         }
+        next.primary = leader;
         result.set(type.position, move(next));
     }
     refineProducts(shapes, result);
@@ -1024,25 +971,5 @@ function refineProducts(shapes: Shapes, families: mut<Map<uint32, Product>>): vo
             families[owner].primary = leader;
         }
     }
-    let changed = true;
-    while (changed) {
-        changed = false;
-        for (const owner of owners) {
-            if (!families.containsKey(owner)) {
-                continue;
-            }
-            let usable = true;
-            for (const link of families[owner].links) {
-                const nested = families.get(link.value.position);
-                if (nested === null || nested.policies.len() !== 0) {
-                    usable = false;
-                    break;
-                }
-            }
-            if (!usable) {
-                families.remove(owner);
-                changed = true;
-            }
-        }
-    }
+    linkPolicies(shapes.program, families, owners);
 }

@@ -500,6 +500,10 @@ function sourceFiles(
         reserved.insert(name);
     }
     for (const item of types) {
+        const storage = item.storageHome;
+        if (storage !== null) {
+            modules.insert(storage);
+        }
         const fallback = naming.home(new Id<TypeRow>(item.id));
         const home = item.familyHome ?? (fallback === null ? null : fallback.position);
         if (home !== null) {
@@ -554,6 +558,11 @@ function sourceFiles(
     for (const item of types) {
         const home = result.homes.get(item.id);
         const space = home === null ? "Tsonic.Generated" : result.spaces[home];
+        const storage = item.storageHome;
+        if (storage !== null) {
+            result.products.set(item.storageName, result.spaces[storage]);
+            occupied.insert(result.spaces[storage] + "." + item.storageName);
+        }
         result.products.set(item.type.keyword, space);
         const stem = item.definition.split("<")[0];
         if (item.definition.contains("<")) {
@@ -614,16 +623,24 @@ function declareIn(scopes: mut<Map<string, Set<string>>>, space: string, name: s
     scopes[space].insert(name);
 }
 
+function productIndices(types: Struct[]): Map<string, uint32 | null> {
+    let indices = new Map<string, uint32 | null>();
+    for (const item of types) {
+        indices.set(item.type.keyword, item.id);
+        if (item.storageHome !== null) {
+            indices.set(item.storageName, null);
+        }
+    }
+    return move(indices);
+}
+
 function planImports(program: Program, symbols: mut<Symbols>, types: Struct[], style: boolean): void {
-    let indices = new Map<string, uint32>();
+    const indices = productIndices(types);
     let exports = new Map<string, Set<string>>();
     let scopes = new Map<string, Set<string>>();
     declareIn(scopes, "Tsonic", "Runtime");
     declareIn(scopes, "Tsonic", "Platform");
     declareIn(scopes, "Tsonic", "Native");
-    for (const item of types) {
-        indices.set(item.type.keyword, item.id);
-    }
     declarationScopes(symbols, scopes, exports);
     for (const file of symbols.modules.files) {
         const id = file.key;
@@ -652,6 +669,13 @@ function planImports(program: Program, symbols: mut<Symbols>, types: Struct[], s
         for (const name of symbols.imports[id].visible) {
             taken.insert(name);
         }
+        const importedText =
+            symbols.runtime &&
+            taken.contains("Text") &&
+            symbols.imports[id].referencedSupport.contains("Text") &&
+            !symbols.imports[id].visible.contains("Text") &&
+            !symbols.imports[id].bindings.containsKey("Text");
+        let needsTextName = false;
         let productKeys: string[] = [];
         let ambiguousMembers: string[] = [];
         for (const binding of symbols.imports[id].bindings) {
@@ -665,7 +689,9 @@ function planImports(program: Program, symbols: mut<Symbols>, types: Struct[], s
             symbols.imports[id].bind(key, "");
         }
         for (const item of symbols.imports[id].products) {
-            taken.insert(identifierKey(symbols.modules.declared.get(item.key) ?? item.key));
+            const productName = identifierKey(symbols.modules.declared.get(item.key) ?? item.key);
+            needsTextName = needsTextName || productName === "Text";
+            taken.insert(productName);
             productKeys.push(item.key);
         }
         for (const name of taken) {
@@ -680,8 +706,9 @@ function planImports(program: Program, symbols: mut<Symbols>, types: Struct[], s
             if (target === space) {
                 continue;
             }
-            const product = new Id<TypeRow>(indices[key]);
-            const authored = program.importName(new Id<ModuleKey>(id), product);
+            const product = indices[key];
+            const authored =
+                product === null ? null : program.importName(new Id<ModuleKey>(id), new Id<TypeRow>(product));
             let alias = plain;
             if (authored !== null && authored.renamed) {
                 alias = className(title(authored.text, style));
@@ -714,8 +741,13 @@ function planImports(program: Program, symbols: mut<Symbols>, types: Struct[], s
             symbols.imports[id].aliases.set(key, local);
             symbols.imports[id].visible.insert(identifierKey(local));
         }
+        if (importedText && !needsTextName) {
+            symbols.imports[id].textAlias = true;
+            symbols.imports[id].visible.remove("Text");
+            taken.remove("Text");
+        }
         if (symbols.runtime && hidesSupport(symbols, id, taken)) {
-            const alias = distinct(taken.contains("Runtime") ? "TsonicRuntime" : "Runtime", taken);
+            const alias = distinct("TsonicRuntime", taken);
             symbols.imports[id].runtimeAlias = alias;
             symbols.imports[id].visible.insert(alias);
         }

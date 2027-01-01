@@ -275,7 +275,8 @@ ${checks}
     );
     assert.match(code, /using TsonicRuntime = global::Tsonic\.Runtime;/);
     assert.match(code, /catch \(TsonicRuntime\.Fault\b/);
-    assert.match(code, /TsonicRuntime\.Text\.Literal/);
+    assert.match(code, /using Text = global::Tsonic\.Runtime\.Text;/);
+    assert.match(code, /(?<!\.)\bText\.Literal/);
     for (const name of all) {
         assert.ok(code.includes("struct " + name), name);
     }
@@ -412,7 +413,7 @@ export function main(): void {
         undefined,
         { "text/labels.ts": 'export function label(): string { return "row"; }' },
     );
-    assert.match(code, /using Runtime = global::Tsonic\.Runtime;/);
+    assert.doesNotMatch(code, /using Runtime = global::Tsonic\.Runtime;/);
     assert.match(code, /using TsonicRuntime = global::Tsonic\.Runtime;/);
     assert.match(code, /TsonicRuntime\.Text Read\(in TsonicRuntime\.Text value\)/);
     assert.doesNotMatch(code, /global::Tsonic\.Runtime\.Text Read/);
@@ -720,7 +721,9 @@ export function main(): void {
     if (root.id.index + number.index + child.root.id.index + flag.index !== 24) throw new Error("declaration ordering");
 }`);
     assert.match(code, /struct Key<T>/);
-    assert.doesNotMatch(code, /Key<Child>/);
+    assert.match(code, /readonly struct ChildKey\(Key<Child> value\)/);
+    assert.match(code, /private ChildKey _idStorage;/);
+    assert.match(code, /implicit operator Key<Child>\(ChildKey item\)/);
     assert.match(code, /Key<bool>/);
     assert.match(code, /Key<uint>/);
     assert.doesNotMatch(code, /Cell<Root>/);
@@ -982,7 +985,8 @@ export function main(): void {
     if (first.parent === null || first.parent.n + text.n + flag.n !== 12 || last.parent !== null)
         throw new Error("layout");
 }`);
-    assert.doesNotMatch(code, /Key<Entry>/);
+    assert.match(code, /readonly struct EntryKey\(Key<Entry> value\)/);
+    assert.match(code, /private EntryKey \w+Storage;/);
     assert.match(code, /struct Key<T>/);
     assert.match(code, /Key<bool>/);
     assert.match(code, /Key<Text>/);

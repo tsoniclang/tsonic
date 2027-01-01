@@ -20,6 +20,7 @@ export function extent(symbols: Symbols, slot: uint32): string {
 /** [lld] Return the assembled receiver on a successful bare return in a static constructor factory. */
 /** [lld] A non-reference initialized by an explicit native construction can use var only when the actual construction names exactly its declared type. Preserve contextual typing for conversions, defaults and collections. Keep the three clauses of a long for header intact at their own breaks. Break an overlong simple statement before its right operand when the operand fits on one continuation. */
 /** [lld] Pass the statement indentation and its actual lead to a call at the expression root. Count the optional else prefix of an if header in its width, retaining the original indentation of the two bodies. Use null indentation for a candidate compact block or a clause in a for header. */
+/** [lld] A continue reads the final step label of its destination. Use native continue for a local header advance. */
 export function statement(
     symbols: Symbols,
     row: Routine,
