@@ -35,6 +35,18 @@ test("ordinary integer addition follows the selected Rust profile", () => {
     assert.doesNotMatch(code, /wrapping_add/);
 });
 
+test("the compiler host mixes both hash words modulo 2^32 in a debug client", () => {
+    const source = readFileSync(new URL("../../host/words.ts", import.meta.url), "utf8");
+    const { project, diagnostic } = emit(source);
+    assert.equal(diagnostic, null);
+    checkClient(
+        project,
+        `
+        let mixed = u32::MAX.wrapping_mul(0x9e3779b1) ^ 3u32.wrapping_mul(0x85ebca77);
+        assert_eq!(library::hash_pair(u32::MAX, 3), mixed ^ (mixed >> 16));`,
+    );
+});
+
 test("explicit wrapping addition keeps its meaning in every profile", () => {
     const { project, diagnostic } = emit(
         'import { wrappingAdd as sum } from "lang:arithmetic"; export function plus(a: int32, b: int32): int32 { return sum(a,b); }',
