@@ -26,9 +26,11 @@ export class Families {
     /** [lld]
      * Zero layout keys except for records and unions, whose payloads keep the present comparison of boxes and
      * loan forms. A routine key is limitExecutor if the written body ends a value of a parameter type and that
-     * end needs the executor in this member only, and limitLoanForm if this member is called with a loan that
-     * ReadOf of its argument cannot express. Every other routine key is zero. Refine once. Contracts read the
-     * result and split nothing.
+     * end needs the executor in this member only. It is limitLoanForm on the method whose written signature or
+     * code cannot represent the loan: the callee if its parameter needs another declaration, the caller if only
+     * its own local holds the loan. The key encodes both limits and the incompatible form itself, so one never
+     * hides the other and equal forms stay together. Every other routine key is zero. Refine once. Contracts
+     * read the result and split nothing.
      */
     constructor(program: Program, layout: Layout, visible: Uint32Vector, witnesses: Uint32Vector) {
         design();
@@ -73,6 +75,11 @@ export class Families {
     shapeName(program: Program, type: TypeId, position: uint32): string | null {
         design();
     }
+    /** [lld]
+     * A field of type T takes any record or union as T. A field declared Wrap<T>, where the record or union Wrap has
+     * two native forms, names its form through a compile-time choice on T, otherwise through one more native
+     * parameter of the class. The class never splits for it.
+     */
     shapeArgument(type: TypeId, image: TypeId, position: uint32): TypeId {
         design();
     }
