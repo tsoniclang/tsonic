@@ -10,11 +10,16 @@ import type { Id } from "@base/identity/id";
 import { BindingRef } from "@core/bodies/structure";
 import type { ModuleConstantKey } from "@core/storage/key";
 import type { borrow, mut, uint32 } from "@platform/core";
-import type { Location, Use } from "@program/targets/control/events";
+import type { Component, Location, Use } from "@program/targets/control/events";
 import type { TypeId } from "@types/rows/type-rows";
 import type { ExpressionId, Frame } from "../frame/frame.js";
 import type { Source } from "../frame/source.js";
 import type { Binding } from "../../tree/binding.js";
+
+/** [lld] Read the selected type after one field, arm, index or dereference for both the place and its end. */
+export function componentType(part: Component): TypeId {
+    design();
+}
 
 export function receiverField(
     frame: mut<Frame>,

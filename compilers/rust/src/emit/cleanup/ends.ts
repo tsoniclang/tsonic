@@ -1,6 +1,8 @@
 import { type CleanupInput, RangeCall } from "./input.js";
 import { Protected, Sequence, type StatementKind } from "@core/bodies/statements";
 import {
+    type Component,
+    FieldPath,
     type Change,
     type ItemDelivery,
     ReturnResult,
@@ -31,24 +33,39 @@ import { Error, type borrow, is, type mut, type uint32 } from "@platform/core";
 import { type List, rowAt, rowCount } from "@platform/list";
 import { type End, EndOffer, EndRange, EndValue } from "@program/targets/control/cleanup";
 import { BindingRef, StatementRef, samePoint } from "@core/bodies/structure";
-import { location, ownerValue } from "../expressions/places.js";
+import { componentType, location, ownerValue } from "../expressions/places.js";
 import type { ExpressionId, Frame } from "../frame/frame.js";
 
 // The end of a value with a known expression, such as the old value that an exchange has given.
 export function endHeld(frame: mut<Frame>, page: Source, end: EndValue, failed: EndFailure, value: ExpressionId): void {
-    endTyped(frame, page, end.type, failed, value);
+    const native = nativePlace(page, end);
+    const work = new Destroy(consumed(frame, value), native, page.layout.releaseExecutor(end.type) !== null);
+    endTyped(frame, page, end.type, failed, work);
 }
 
-function endTyped(frame: mut<Frame>, page: Source, type: TypeId, failed: EndFailure, given: ExpressionId): void {
-    const executor = page.layout.releaseExecutor(type) !== null;
-    const value = consumed(frame, given);
-    if (failed === null && !page.layout.releasing.throws(type)) {
-        const native = page.layout.nativeEnd(type);
-        if (native || page.layout.ends(type)) {
-            frame.statement(new Destroy(value, native, executor));
-        }
-    } else {
-        frame.statement(new EndCall(value, failed, executor));
+function nativePlace(page: Source, end: EndValue): boolean {
+    const root = end.value.root;
+    if (!is<BindingRef>(root)) {
+        return page.layout.nativeEnd(end.type);
+    }
+    const path: borrow<List<Component>> = end.value.path;
+    const count = rowCount(path);
+    if (count === 0) {
+        return page.layout.families.nativeBinding(page.body, root);
+    }
+    const last: borrow<Component> = rowAt(path, count - 1);
+    if (is<FieldPath>(last)) {
+        const owner = count === 1 ? page.body.binding(root).type : componentType(rowAt(path, count - 2));
+        return page.layout.families.nativeField(owner, last.index, end.type);
+    }
+    return page.layout.nativeEnd(end.type);
+}
+
+function endTyped(frame: mut<Frame>, page: Source, type: TypeId, failed: EndFailure, work: Destroy): void {
+    if (failed !== null || page.layout.releasing.throws(type)) {
+        frame.statement(new EndCall(work.value, failed, work.executor));
+    } else if (page.layout.ends(type)) {
+        frame.statement(work);
     }
 }
 
@@ -97,7 +114,10 @@ function endFields(frame: mut<Frame>, page: Source, root: BindingRef, failed: En
     frame.begin();
     const holder = frame.name(root);
     const whole = ownerValue(frame, holder, true, false);
-    endTyped(frame, page, page.body.binding(root).type, failed, whole);
+    const type = page.body.binding(root).type;
+    const native = page.layout.families.nativeBinding(page.body, root);
+    const work = new Destroy(consumed(frame, whole), native, page.layout.releaseExecutor(type) !== null);
+    endTyped(frame, page, type, failed, work);
     const intact = frame.end();
     frame.begin();
     endSeparated(frame, page, root, failed);
@@ -148,7 +168,9 @@ function writeFields(frame: mut<Frame>, page: Source, root: BindingRef, failed: 
         } else {
             value = ownerValue(frame, name, true, false);
         }
-        endTyped(frame, page, field.type, page.layout.releasing.throws(field.type) ? failed : null, value);
+        const native = page.layout.families.nativeField(type, i - 1, field.type);
+        const work = new Destroy(consumed(frame, value), native, page.layout.releaseExecutor(field.type) !== null);
+        endTyped(frame, page, field.type, page.layout.releasing.throws(field.type) ? failed : null, work);
     }
 }
 
@@ -254,7 +276,7 @@ export function writeEnd(frame: mut<Frame>, page: Source, end: End, failed: EndF
         }
         // A structure of any depth ends by the loop of its own release, not by one nested drop for each level.
         const type = page.body.binding(end.binding).type;
-        const native = page.layout.nativeEnd(type);
+        const native = page.layout.families.nativeBinding(page.body, end.binding);
         const own = !native && page.layout.ends(type) && !page.layout.releasing.throws(type);
         const executor = own && page.layout.releaseExecutor(type) !== null;
         if (native || own) {

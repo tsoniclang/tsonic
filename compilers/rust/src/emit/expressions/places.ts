@@ -10,7 +10,7 @@ import { rowAt, rowCount } from "@platform/list";
 import { Callable, ConstructorBody } from "@program/targets/control/bodies";
 import type { Invocation } from "@program/targets/control/bodies";
 import { ArmPath, Deref, FieldPath, Lend, SavedIndex } from "@program/targets/control/events";
-import type { Location, Suspension, Use } from "@program/targets/control/events";
+import type { Component, Location, Suspension, Use } from "@program/targets/control/events";
 import { kindArray, kindCallable, kindInterface, kindList, kindString, kindUnion } from "@types/domains/domains";
 import { readPassing } from "@types/rows/type-rows";
 import type { TypeId, TypeRow } from "@types/rows/type-rows";
@@ -188,17 +188,21 @@ export function selectPlace(
             }
             result = arm;
         }
-        type = is<FieldPath>(part)
-            ? part.type
-            : is<SavedIndex>(part)
-              ? part.type
-              : is<Deref>(part)
-                ? part.type
-                : is<ArmPath>(part)
-                  ? part.type
-                  : part.type;
+        type = componentType(part);
     }
     return result;
+}
+
+export function componentType(part: Component): TypeId {
+    return is<FieldPath>(part)
+        ? part.type
+        : is<SavedIndex>(part)
+          ? part.type
+          : is<Deref>(part)
+            ? part.type
+            : is<ArmPath>(part)
+              ? part.type
+              : part.type;
 }
 
 export function projectionPlace(page: Source, use: Use): borrow<Location | null, use> {

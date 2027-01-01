@@ -694,3 +694,38 @@ export function run(): uint32 {
         runClient(project, "fn main() { assert_eq!(library::run().unwrap(), 2); }");
     });
 }
+
+test("mixed generic ends release the replaced local and both arguments in reverse order", () => {
+    const { project, diagnostic } = emit(`
+import { drop } from "lang:classes";
+class Leaf { @drop end(this: mut<this>): void {} }
+class Single { field: Leaf; constructor() { this.field = new Leaf(); } }
+class Pair {
+    first: Leaf;
+    second: Leaf;
+    constructor() { this.first = new Leaf(); this.second = new Leaf(); }
+}
+function dispose<T>(item: owned<T>): void {}
+function both<T, U>(a: owned<T>, b: owned<U>): void {}
+function discard<T>(a: owned<T>, b: owned<T>): void {
+    let value = move(a);
+    value = move(b);
+}
+export function run(): void {
+    dispose(new Single());
+    dispose(new Pair());
+    both(new Single(), new Pair());
+    both(new Pair(), new Single());
+    discard(new Single(), new Single());
+    discard(new Pair(), new Pair());
+}`);
+    assert.equal(diagnostic, null, JSON.stringify(diagnostic));
+    const main = project.files.find(file => file.path === "app/main.rs").text;
+    const dispose = main.match(/fn dispose<[^]*?\n\}/)[0];
+    const both = main.match(/fn both<[^]*?\n\}/)[0];
+    const discard = main.match(/fn discard<[^]*?\n\}/)[0];
+    assert.match(dispose, /Release::release\(item\)/);
+    assert.match(both, /Release::release\(b\);\s*Release::release\(a\);/);
+    assert.match(discard, /Release::release\(value\);\s*value = [^;]+;\s*Release::release\(value\);/);
+    runClient(project, "fn main() { let (): () = library::run(); }");
+});

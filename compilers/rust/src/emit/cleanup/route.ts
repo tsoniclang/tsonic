@@ -85,7 +85,7 @@ function stackOrder(page: Source, region: Region, order: Ordered, first: uint32)
             store.partial ||
             store.suspended ||
             store.requiresBacking ||
-            !page.layout.nativeEnd(slot.type)
+            !page.layout.families.nativeBinding(page.body, root)
         ) {
             return false;
         }

@@ -20,7 +20,7 @@ export function endHeld(frame: mut<Frame>, page: Source, end: EndValue, failed: 
     design();
 }
 
-/** [lld] End a value at its supplied location, a removed interval from high to low after shortening, an unclaimed offer or explicit physical storage. At a join, consume an occupied intact holder first as a whole. Otherwise take each separated field from its own slot with the original guard and field order. Keep the original site. Before forming a place expression check that an end requires native work. A no-op cannot count as a read of its binding. A structure of any depth ends by the loop of its own release, not by one nested drop for each level. */
+/** [lld] Use the family decision at the selected binding or field for both a retained owner and its replacement. End a value at its supplied location, a removed interval from high to low after shortening, an unclaimed offer or explicit physical storage. At a join, consume an occupied intact holder first as a whole. Otherwise take each separated field from its own slot with the original guard and field order. Keep the original site. Before forming a place expression check that an end requires native work. A no-op cannot count as a read of its binding. A structure of any depth ends by the loop of its own release, not by one nested drop for each level. */
 export function writeEnd(frame: mut<Frame>, page: Source, end: End, failed: EndFailure, input: CleanupInput): void {
     design();
 }

@@ -9,6 +9,7 @@ import type { IdList } from "@base/identity/list";
 import { PairIndex } from "@base/identity/pair-index";
 import { zeros, type Uint32Vector } from "@base/identity/uint32-vector";
 import { Cleanup } from "@core/storage/layout";
+import type { BindingRef } from "@core/bodies/structure";
 import type { InstanceId, InstanceKey } from "@core/storage/key";
 import { type borrow, is, move, type mut, type uint32 } from "@platform/core";
 import { rowAt, rowCount } from "@platform/list";
@@ -315,16 +316,56 @@ function convention(
     return program.instances() + key;
 }
 
+// A family can contain a native drop and an infallible release. Its
+// parameter then needs the release operation whichever member came first.
+class Variation {
+    varying: PairIndex;
+    explicit: PairIndex;
+    places: PairIndex;
+
+    constructor() {
+        this.varying = new PairIndex();
+        this.explicit = new PairIndex();
+        this.places = new PairIndex();
+    }
+
+    // Shared compares bindings and fields by position, separately from
+    // the arguments. Two arguments can have the same closed type.
+    place(this: mut<Variation>, ends: EndPlan, group: uint32, slot: uint32, a: TypeId, b: TypeId): void {
+        if (!a.same(b) && (ends.operation(a) !== 0 || ends.operation(b) !== 0)) {
+            this.places.insert(group, slot, 1);
+        }
+    }
+
+    compare(this: mut<Variation>, ends: EndPlan, group: uint32, slot: uint32, a: TypeId, b: TypeId): void {
+        if (a.same(b)) {
+            return;
+        }
+        this.varying.insert(group, slot, 1);
+        if (ends.operation(a) !== 0 || ends.operation(b) !== 0) {
+            this.explicit.insert(group, slot, 1);
+        }
+    }
+}
+
 // Only the selected instances of this final group determine the free
 // variables of its implementation. A concrete choice in a sibling group
 // must never become a type parameter here.
-function variation(program: Program, source: Definitions, groups: Representatives): PairIndex {
-    let positions = new PairIndex();
+function variation(program: Program, ends: EndPlan, source: Definitions, groups: Representatives): Variation {
+    let positions = new Variation();
     for (let i: uint32 = 0; i < program.instances(); i += 1) {
         const id = new Id<InstanceKey>(i);
         const first = groups.routine(id);
         if (first.same(id)) {
             continue;
+        }
+        const originalBody = ends.selection.body(first.position, new Host());
+        const currentBody = ends.selection.body(id.position, new Host());
+        for (let j: uint32 = 0; j < rowCount(originalBody.bindings); j += 1) {
+            const binding = rowAt(originalBody.bindings, j);
+            if (binding.mode.owned()) {
+                positions.place(ends, first.position, j, binding.type, rowAt(currentBody.bindings, j).type);
+            }
         }
         const a = program.instance(first).application;
         const b = program.instance(id).application;
@@ -335,15 +376,11 @@ function variation(program: Program, source: Definitions, groups: Representative
             offset = arity(program, source, left);
             for (let j: uint32 = 0; j < offset; j += 1) {
                 const original = argument(program, source, left, left, j);
-                if (!original.same(argument(program, source, left, right, j))) {
-                    positions.insert(first.position, j, 1);
-                }
+                positions.compare(ends, first.position, j, original, argument(program, source, left, right, j));
             }
         }
         for (let j: uint32 = 0; j < a.actuals.count; j += 1) {
-            if (!program.at(a.actuals, j).same(program.at(b.actuals, j))) {
-                positions.insert(first.position, offset + j, 1);
-            }
+            positions.compare(ends, first.position, offset + j, program.at(a.actuals, j), program.at(b.actuals, j));
         }
     }
     return move(positions);
@@ -482,11 +519,12 @@ function orderedElement(
 
 function layoutVariation(
     program: Program,
+    ends: EndPlan,
     source: Definitions,
     groups: Representatives,
     types: IdList<TypeRow>,
-): PairIndex {
-    let slots = new PairIndex();
+): Variation {
+    let slots = new Variation();
     for (let i: uint32 = 0; i < types.count(); i += 1) {
         const current = types.at(i);
         const first = groups.layout(current);
@@ -496,8 +534,16 @@ function layoutVariation(
         const width = arity(program, source, first);
         for (let j: uint32 = 0; j < width; j += 1) {
             const original = argument(program, source, first, first, j);
-            if (!original.same(argument(program, source, first, current, j))) {
-                slots.insert(first.position, j, 1);
+            slots.compare(ends, first.position, j, original, argument(program, source, first, current, j));
+        }
+        const left = program.fieldsOf(first);
+        const right = program.fieldsOf(current);
+        if (left !== null && right !== null) {
+            for (let j: uint32 = 0; j < left.count; j += 1) {
+                const field = program.field(program.at(left, j));
+                if (field.content.owned()) {
+                    slots.place(ends, first.position, j, field.type, program.field(program.at(right, j)).type);
+                }
             }
         }
     }
@@ -510,7 +556,7 @@ function needsExplicitHook(
     program: Program,
     ends: EndPlan,
     source: Definitions,
-    positions: PairIndex,
+    positions: Variation,
     hook: InstanceId,
 ): boolean {
     const owner = program.instance(hook).application.owner;
@@ -521,7 +567,8 @@ function needsExplicitHook(
     for (let j: uint32 = 0; j < width; j += 1) {
         const actual = argument(program, source, owner, owner, j);
         if (
-            positions.lookup(hook.position, j) === null ||
+            positions.varying.lookup(hook.position, j) === null ||
+            positions.explicit.lookup(hook.position, j) !== null ||
             ends.operation(actual) !== 0 ||
             (ends.ends(actual) && orderedElement(program, ends, source, hook, j))
         ) {
@@ -537,14 +584,14 @@ export class Families {
     readonly source: borrow<Definitions, source>;
     readonly groups: Representatives;
     private readonly routines: Uint32Vector;
-    private readonly positions: PairIndex;
+    private readonly routinesBySlot: Variation;
     private readonly layouts: Uint32Vector;
 
-    private readonly layoutPositions: PairIndex;
+    private readonly layoutsBySlot: Variation;
 
     constructor(program: Program, ends: mut<EndPlan>, source: Definitions, types: IdList<TypeRow>, exposed: uint32) {
         let groups = representationGroups(program, ends, source, types, exposed);
-        let positions = variation(program, source, groups);
+        let positions = variation(program, ends, source, groups);
         let counts = layoutCounts(groups, program.types.count(), types);
         while (true) {
             let changed = false;
@@ -565,21 +612,41 @@ export class Families {
             }
             ends.propagate();
             groups = representationGroups(program, ends, source, types, exposed);
-            positions = variation(program, source, groups);
+            positions = variation(program, ends, source, groups);
             counts = layoutCounts(groups, program.types.count(), types);
         }
         this.source = source;
         this.layouts = move(counts);
-        this.layoutPositions = layoutVariation(program, source, groups, types);
+        this.layoutsBySlot = layoutVariation(program, ends, source, groups, types);
         this.routines = routineCounts(groups, program.instances());
-        this.bounds = new Bounds(program, ends.selection, source, groups, positions);
-        this.positions = move(positions);
+        this.bounds = new Bounds(program, ends.selection, source, groups, positions.varying);
+        this.routinesBySlot = move(positions);
         this.ends = ends;
         this.groups = move(groups);
     }
 
     orderedElement(program: Program, id: InstanceId, position: uint32): boolean {
-        return orderedElement(program, this.ends, this.source, id, position);
+        const first = this.groups.routine(id);
+        return (
+            this.routinesBySlot.explicit.lookup(first.position, position) !== null ||
+            orderedElement(program, this.ends, this.source, first, position)
+        );
+    }
+
+    nativeBinding(body: SelectedBody, ref: BindingRef): boolean {
+        const id = body.id;
+        return (
+            this.ends.nativeEnd(body.binding(ref).type) &&
+            (!is<Id<InstanceKey>>(id) ||
+                this.routinesBySlot.places.lookup(this.groups.routine(id).position, ref.position) === null)
+        );
+    }
+
+    nativeField(owner: TypeId, position: uint32, field: TypeId): boolean {
+        return (
+            this.ends.nativeEnd(field) &&
+            this.layoutsBySlot.places.lookup(this.groups.layout(owner).position, position) === null
+        );
     }
 
     fixedRelease(program: Program, owner: TypeId, position: uint32): boolean {
@@ -591,7 +658,7 @@ export class Families {
         if (hook !== null) {
             return !this.varying(hook, position);
         }
-        return this.layoutPositions.lookup(this.groups.layout(owner).position, position) === null;
+        return this.layoutsBySlot.varying.lookup(this.groups.layout(owner).position, position) === null;
     }
 
     arity(program: Program, type: TypeId): uint32 {
@@ -617,12 +684,19 @@ export class Families {
             if (record === null) {
                 return false;
             }
-            return !ordered || this.ends.operation(this.argument(program, type, type, position)) !== 0;
+            return (
+                !ordered ||
+                this.layoutsBySlot.explicit.lookup(this.groups.layout(type).position, position) !== null ||
+                this.ends.operation(this.argument(program, type, type, position)) !== 0
+            );
         }
         for (let j: uint32 = 0; j < layout.fields.count; j += 1) {
             const field = program.field(program.at(layout.fields, j));
             const open = field.declared;
-            if (ordered && (!field.content.owned() || this.ends.operation(field.type) === 0)) {
+            if (
+                ordered &&
+                (!field.content.owned() || !this.ends.ends(field.type) || this.nativeField(type, j, field.type))
+            ) {
                 continue;
             }
             if (open !== null && mentions(program, open, type, position)) {
@@ -655,7 +729,7 @@ export class Families {
         return this.ends.bitwise(type);
     }
     varying(id: InstanceId, position: uint32): boolean {
-        return this.positions.lookup(this.groups.routine(id).position, position) !== null;
+        return this.routinesBySlot.varying.lookup(this.groups.routine(id).position, position) !== null;
     }
 
     binder(program: Program, id: InstanceId, shape: Variable): uint32 | null {
