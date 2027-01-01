@@ -147,6 +147,7 @@ export function writtenDefinitions(api) {
     cleanupDefinitions(api);
     releaseClasses(api);
     forwardedRule(api);
+    appliedRule(api);
     retainedInputs(api);
     boundDefinitions(api);
     unionDefinitions(api);
@@ -548,6 +549,27 @@ function forwardedRule(api) {
         const pair = rows.filter(row => row.definition.name === name);
         assert.equal(pair.length, 2);
         assert.equal(groups[pair[0].number + 1], groups[pair[1].number + 1], name);
+        for (const item of pair) {
+            assert.equal(api.ruleDeclaration(assembly, selected, item.number), true, name);
+        }
+    }
+}
+
+// These two K and V pairs have different owners and opposite positions.
+// The forwarding routine never reads a member of the constraint.
+function appliedRule(api) {
+    const source = `
+        interface Rule<K,V> { score(n:K):origins<V, never>; }
+        class First implements Rule<int32,string> { score(n:int32):string { return "ok"; } }
+        function ask<V,K,R extends Rule<K,V>>(r:R,n:K):origins<V, never> { return r.score(n); }
+        function forward<V,K,R extends Rule<K,V>>(r:R,n:K):origins<V, never> { return ask<V,K,R>(r,n); }
+        export function run():string { return forward<string,int32,First>(new First(),10); }
+    `;
+    const assembly = checked(api, { library: true, source });
+    const selected = api.textSelection(assembly, "run");
+    for (const name of ["ask", "forward"]) {
+        const body = api.textBody(selected, name, null);
+        assert.equal(api.ruleDeclaration(assembly, selected, body.number), true, name);
     }
 }
 

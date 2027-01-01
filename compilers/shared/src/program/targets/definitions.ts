@@ -1,15 +1,17 @@
+import { IdList } from "../../base/identity/list.js";
+import type { DeclarationId } from "../../names/declarations/declaration.js";
 import { Id } from "../../base/identity/id.js";
 import { PairIndex } from "../../base/identity/pair-index.js";
 import { Uint32Vector, zeros } from "../../base/identity/uint32-vector.js";
 import type { BindingRef, ExpressionRef } from "../../core/bodies/structure.js";
 import { type InstanceId, InstanceKey, RequirementKey } from "../../core/storage/key.js";
 import { Error, is, move, type borrow, type mut, type origins, type owned, type uint32 } from "../../platform/core.js";
-import { rowAt, rowCount, type List } from "../../platform/list.js";
+import { appendRow, createList, rowAt, rowCount, type List } from "../../platform/list.js";
 import { kindNominal } from "../../types/domains/domains.js";
-import type { TypeId, TypeRow } from "../../types/rows/type-rows.js";
+import { ClassType, Claim, InterfaceType, SelfType, type TypeId, type TypeRow } from "../../types/rows/type-rows.js";
 import type { Demand } from "../rows/demand.js";
 import type { TemplateTypes } from "../../core/bodies/body.js";
-import type { Program } from "../rows/program.js";
+import type { Program, StaticContract } from "../rows/program.js";
 import { Host, Result, type Storage } from "./control/bodies.js";
 import { familyLoans } from "./family-loans.js";
 import type { Selection } from "./control/select.js";
@@ -186,6 +188,48 @@ function solve(scope: DefinitionScope, types: owned<Partition>, bodies: owned<Pa
     }
 }
 
+export class Formal {
+    readonly type: TypeId;
+    readonly name: string | null;
+    readonly contracts: IdList<TypeRow>;
+    readonly complete: boolean;
+
+    constructor(program: Program, type: TypeId) {
+        this.type = type;
+        this.name = program.rows.parameterName(type);
+        const facts = program.types.bounds.conditions(type);
+        let contracts = new IdList<TypeRow>();
+        let complete = true;
+        for (let i: uint32 = 0; i < rowCount(facts); i += 1) {
+            const shape = program.types.at(rowAt(facts, i).predicate).shape;
+            if (is<Claim>(shape)) {
+                contracts.append(shape.contract);
+            } else {
+                complete = false;
+            }
+        }
+        this.contracts = move(contracts);
+        this.complete = complete;
+    }
+}
+
+function ownerOf(program: Program, subject: InstanceId | TypeId | DeclarationId): DeclarationId | null {
+    if (is<Id<InstanceKey>>(subject)) {
+        return program.rows.generic(subject);
+    }
+    if (is<Id<TypeRow>>(subject)) {
+        const shape = program.types.at(subject).shape;
+        if (is<SelfType>(shape)) {
+            return shape.owner;
+        }
+        if (is<ClassType>(shape)) {
+            return shape.declaration;
+        }
+        return is<InterfaceType>(shape) ? shape.declaration : null;
+    }
+    return subject;
+}
+
 export class Definitions {
     private readonly scope: origins<DefinitionScope, program | selected>;
     readonly groups: Representatives;
@@ -194,6 +238,26 @@ export class Definitions {
         const scope = new DefinitionScope(program, selected, joinLoans);
         this.groups = solve(scope, layouts(program, selected, scope.sources), candidates(program, selected));
         this.scope = move(scope);
+    }
+
+    formals(subject: InstanceId | TypeId | DeclarationId): List<Formal> {
+        let result = createList<Formal>();
+        const owner = ownerOf(this.scope.program, subject);
+        if (owner !== null) {
+            for (let i: uint32 = 0; ; i += 1) {
+                const type = this.scope.program.types.parameterAt(owner, i);
+                if (type === null) {
+                    break;
+                }
+                appendRow(result, new Formal(this.scope.program, type));
+            }
+        }
+        return move(result);
+    }
+
+    contract(type: TypeId): borrow<StaticContract | null, this> {
+        const owner = ownerOf(this.scope.program, type);
+        return this.scope.program.rows.contract(owner);
     }
 
     result(id: InstanceId): TypeId | null {
@@ -227,14 +291,9 @@ export class Definitions {
         return is<RequirementKey>(key) ? key : null;
     }
 
-    union(type: TypeId): TypeId | null {
+    union(type: TypeId): origins<SharedUnion | null, this> {
         const source = this.scope.sources.at(type.position);
-        return source === 0 ? null : new Id<TypeRow>(source - 1);
-    }
-
-    unionBindings(type: TypeId): origins<SharedUnion | null, this> {
-        const source = this.union(type);
-        return source === null ? null : new SharedUnion(this.scope.program, source);
+        return source === 0 ? null : new SharedUnion(this.scope.program, new Id<TypeRow>(source - 1));
     }
 
     arm(union: TypeId, member: TypeId): TypeId | null {

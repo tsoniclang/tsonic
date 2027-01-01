@@ -1,6 +1,11 @@
 /** [lld]
  * Publish written binder names by variable identity and generic union
- * alias spellings independently of layout demand.
+ * alias spellings independently of layout demand. Record a generic
+ * routine's binder once at its definition site. Publish the open self
+ * and all declared methods of each checked interface in declaration order.
+ * Keep their ids, spelling, receiver access and uninstantiated signature.
+ * This includes forwarded bounds even without a single call. Never use a
+ * closed witness to infer an absent member or create a layout for a bound.
  * After publishing sites and finishing evaluation, keep only the closed calculation
  * answers with the type rows. No queued request or native-unit span goes to a target.
  * Walk the resolved named imports in source order. Map each local spelling to the definition of every selected family member and module constant, and to the declared type name or closed alias target. Skip namespace and non-program sources. Do not follow exports a second time.

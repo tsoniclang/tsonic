@@ -14,8 +14,9 @@ import { type borrow, Error, is, move, type mut, type uint32 } from "../../../sr
 import { type List, appendRow, createList, rowAt, rowCount } from "../../../src/platform/list.js";
 import { FieldPart, type TypeContents } from "../../../src/program/types/type-contents.js";
 import { kindList, kindUnion } from "../../../src/types/domains/domains.js";
+import type { Types } from "../../../src/types/formation/formation.js";
 import type { TypeRow } from "../../../src/types/rows/type-rows.js";
-import type { Assembly, Program } from "../../../src/program/rows/program.js";
+import type { Assembly, Program, StaticContract } from "../../../src/program/rows/program.js";
 import {
     type Binding,
     type Emission,
@@ -87,8 +88,9 @@ export function originalTypes(assembly: Assembly, selected: Selection, number: u
                             }
                         }
                     }
-                    const open = definitions.union(closed);
-                    if (open !== null) {
+                    const family = definitions.union(closed);
+                    if (family !== null) {
+                        const open = family.source;
                         appendRow(result, closed.position);
                         appendRow(result, open.position);
                         for (let n: uint32 = 0; n < program.types.memberCount(closed); n += 1) {
@@ -159,12 +161,61 @@ function namedParameter(actual: string | null, expected: string): boolean {
     return actual !== null && actual === expected;
 }
 
+export function ruleDeclaration(assembly: Assembly, selected: Selection, number: uint32): boolean {
+    const definitions = new Definitions(assembly.program, selected, true);
+    const formals = definitions.formals(new Id<InstanceKey>(number));
+    if (rowCount(formals) === 0) {
+        return false;
+    }
+    const rule = rowAt(formals, rowCount(formals) - 1);
+    if (!namedParameter(rule.name, "R") || !rule.complete || rule.contracts.count() !== 1) {
+        return false;
+    }
+    const application = rule.contracts.at(0);
+    const contract: borrow<StaticContract | null> = definitions.contract(application);
+    if (contract === null || contract.name !== "Rule" || rowCount(contract.members) !== 1) {
+        return false;
+    }
+    const member = rowAt(contract.members, 0);
+    const self: borrow<StaticContract | null> = definitions.contract(contract.type);
+    if (self === null || !self.type.same(contract.type)) {
+        return false;
+    }
+    const inputs = definitions.formals(contract.type);
+    if (
+        member.name !== "score" ||
+        member.receiver === null ||
+        rowCount(definitions.formals(member.declaration)) !== 0
+    ) {
+        return false;
+    }
+    if (rowCount(formals) === 1) {
+        return rowCount(inputs) === 0;
+    }
+    if (rowCount(inputs) !== 2 || rowCount(formals) !== 3) {
+        return false;
+    }
+    const types: borrow<Types> = assembly.program.types;
+    return (
+        namedParameter(rowAt(inputs, 0).name, "K") &&
+        namedParameter(rowAt(inputs, 1).name, "V") &&
+        namedParameter(rowAt(formals, 0).name, "V") &&
+        namedParameter(rowAt(formals, 1).name, "K") &&
+        types.argument(application, 0).same(rowAt(formals, 1).type) &&
+        types.argument(application, 1).same(rowAt(formals, 0).type) &&
+        !rowAt(inputs, 0).type.same(rowAt(formals, 1).type) &&
+        !rowAt(inputs, 1).type.same(rowAt(formals, 0).type) &&
+        types.parameterType(member.signature, 0).same(rowAt(inputs, 0).type) &&
+        types.resultType(member.signature).same(rowAt(inputs, 1).type)
+    );
+}
+
 export function frameArguments(assembly: Assembly, selected: Selection, number: uint32): List<uint32> {
     const definitions = new Definitions(assembly.program, selected, true);
     const body = selected.body(number, new Host());
     const ref = rowAt(body.signature.parameters, 0);
     const closed = body.binding(ref).type;
-    const family = definitions.unionBindings(closed);
+    const family = definitions.union(closed);
     if (
         family === null ||
         !namedParameter(family.name, "Frame") ||

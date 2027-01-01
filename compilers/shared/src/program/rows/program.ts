@@ -11,7 +11,14 @@ import { PairIndex } from "../../base/identity/pair-index.js";
 import { Id } from "../../base/identity/id.js";
 import { kindNominal } from "../../types/domains/domains.js";
 import { ThreadParts } from "../../signatures/types/threads.js";
-import { ClassType, InterfaceType, type TypeId, type TypeRange, type TypeRow } from "../../types/rows/type-rows.js";
+import {
+    ClassType,
+    InterfaceType,
+    type PassingMode,
+    type TypeId,
+    type TypeRange,
+    type TypeRow,
+} from "../../types/rows/type-rows.js";
 import { Table } from "../../base/identity/table.js";
 import type { ChangedElement, Constant } from "../../core/storage/constant.js";
 import type { Delivery } from "../../core/storage/delivery.js";
@@ -42,7 +49,7 @@ import type {
 } from "../../core/storage/key.js";
 import { Pool } from "../../core/storage/pool.js";
 import { Origin } from "../../core/storage/origin.js";
-import type { DeclarationId } from "../../names/declarations/declaration.js";
+import type { Declaration, DeclarationId } from "../../names/declarations/declaration.js";
 import { sendable, shareable, type ThreadCapability } from "../../names/declarations/standard.js";
 import {
     type borrow,
@@ -65,6 +72,32 @@ import { Comments, type CommentGroup } from "./comments.js";
 import { type Entry, type ExportedAlias, type External, type Module, type ModuleConstant, Site } from "./boundary.js";
 
 // The rows of a program while it is put together. All lists have the order of the sources.
+export class StaticMember implements ImplicitlyCopyable {
+    readonly declaration: DeclarationId;
+    readonly name: string;
+    readonly receiver: PassingMode | null;
+    readonly signature: TypeId;
+
+    constructor(declaration: DeclarationId, name: string, receiver: PassingMode | null, signature: TypeId) {
+        this.declaration = declaration;
+        this.name = name;
+        this.receiver = receiver;
+        this.signature = signature;
+    }
+}
+
+export class StaticContract {
+    readonly type: TypeId;
+    readonly name: string;
+    readonly members: List<StaticMember>;
+
+    constructor(type: TypeId, name: string, members: owned<List<StaticMember>>) {
+        this.type = type;
+        this.name = name;
+        this.members = move(members);
+    }
+}
+
 export class AliasName implements ImplicitlyCopyable {
     readonly type: TypeId;
     readonly declaration: DeclarationId;
@@ -133,6 +166,9 @@ export class ProgramRows {
     private spellings: List<LocalSpelling>;
     private names: List<string>;
     private parameterNames: List<string>;
+    private genericOwners: PairIndex;
+    private contractPositions: PairIndex;
+    private contracts: List<StaticContract>;
     private parameterPositions: PairIndex;
     private declarations: List<Origin | null>;
 
@@ -179,6 +215,9 @@ export class ProgramRows {
         this.spellings = createList<LocalSpelling>();
         this.names = createList<string>();
         this.parameterNames = createList<string>();
+        this.genericOwners = new PairIndex();
+        this.contractPositions = new PairIndex();
+        this.contracts = createList<StaticContract>();
         this.parameterPositions = new PairIndex();
         this.declarations = createList<Origin | null>();
     }
@@ -325,6 +364,34 @@ export class ProgramRows {
             ? this.importOrigins.lookup(from.position, declaration.node.position)
             : this.importAliases.lookup(from.position, declaration.position);
         return position === null ? null : rowAt(this.spellings, position);
+    }
+
+    addGeneric(this: mut<ProgramRows>, site: Id<Node>, owner: DeclarationId): void {
+        this.genericOwners.insert(site.position, 0, owner.position);
+    }
+
+    generic(id: InstanceId): DeclarationId | null {
+        const instance = this.instances.at(id);
+        if (instance.application.actuals.count === 0) {
+            return null;
+        }
+        const owner = this.genericOwners.lookup(instance.origin.node.position, 0);
+        return owner === null ? null : new Id<Declaration>(owner);
+    }
+
+    addContract(this: mut<ProgramRows>, owner: DeclarationId, contract: owned<StaticContract>): void {
+        if (this.contractPositions.insert(owner.position, 0, rowCount(this.contracts)) !== null) {
+            throw new Error("Repeated interface declaration");
+        }
+        appendRow(this.contracts, move(contract));
+    }
+
+    contract(owner: DeclarationId | null): borrow<StaticContract | null, this> {
+        const index = owner === null ? null : this.contractPositions.lookup(owner.position, 0);
+        if (index === null) {
+            return this.absent;
+        }
+        return rowAt(this.contracts, index);
     }
 
     addParameter(this: mut<ProgramRows>, type: TypeId, name: string): void {
