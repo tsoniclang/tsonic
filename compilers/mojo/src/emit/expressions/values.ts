@@ -1,4 +1,3 @@
-import { CapturedOrigins } from "./origins.js";
 import { leaveEmpty, splitPath } from "../slots/split.js";
 import { Id } from "@base/identity/id";
 import { IdList } from "@base/identity/list";
@@ -53,7 +52,7 @@ import { exposed, heldAs } from "../frame/held.js";
 import type { Reading } from "../frame/source.js";
 import { checkedOperation } from "../statements/exits.js";
 import { fixedLayout } from "../types/fixed.js";
-import { plainFunction, functionObject } from "../types/receiver.js";
+import { plainFunction, functionObject, CapturedOrigins } from "../types/receiver.js";
 import { valueType } from "../types/typing.js";
 import { armOut, copyLoan } from "../values/arm.js";
 import { filled } from "../values/array.js";

@@ -1,3 +1,4 @@
+import { CapturedOrigins } from "../types/receiver.js";
 import { IdList } from "@base/identity/list";
 import type { ClosureId } from "@core/storage/key";
 import type { mut, uint32 } from "@platform/core";
@@ -8,7 +9,7 @@ import type { Frame } from "../frame/frame.js";
 import { heldAs, holding } from "../frame/held.js";
 import { captureName, captureSlot, environmentType } from "../types/environment.js";
 import { contentType, readFrom, storeType } from "../types/typing.js";
-import { type CapturedOrigins, grant } from "../expressions/origins.js";
+import { grant } from "../expressions/origins.js";
 import { runtimeNewobject } from "../../runtime/catalog.js";
 import type { Expression } from "../../tree/expression.js";
 import { Evaluate } from "../../tree/statement.js";

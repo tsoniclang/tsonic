@@ -3,7 +3,7 @@
  * Excludes: The struct of an environment and its end.
  */
 
-import type { CapturedOrigins } from "../expressions/origins.js";
+import type { CapturedOrigins } from "../types/receiver.js";
 import { design } from "../../../design.js";
 import { IdList } from "@base/identity/list";
 import type { ClosureId } from "@core/storage/key";

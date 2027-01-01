@@ -1,4 +1,3 @@
-import type { CapturedOrigins } from "../expressions/origins.js";
 import { design } from "../../../design.js";
 import { IdList } from "@base/identity/list";
 import { type mut, type uint32 } from "@platform/core";
@@ -61,6 +60,16 @@ export function valueOf(
     count: ExpressionId | null,
 ): ExpressionId {
     design();
+}
+
+/** [lld] The origins of everything that an arrow captures as a loan. An arrow without a loan gives the static origin. */
+export class CapturedOrigins implements ImplicitlyCopyable {
+    readonly read: Id<Type> | null;
+    readonly change: Id<Type> | null;
+
+    constructor(read: Id<Type> | null, change: Id<Type> | null) {
+        design();
+    }
 }
 
 /** [lld] A function value with the origins of its captures, Compare[origin_of(names)](7, newobject(...)). */

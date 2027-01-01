@@ -1,4 +1,3 @@
-import { Type } from "../../tree/type.js";
 import { UnionBase, armPlace } from "../values/unions.js";
 import type { BindingRef } from "@core/bodies/structure";
 import { Id } from "@base/identity/id";
@@ -81,7 +80,7 @@ import {
     heldPart,
     growsList,
 } from "./growth.js";
-import { choice, completePresent, inlineResult, simpleArm } from "./joins.js";
+import { choice, completePresent, inlineResult, simpleArm, coalescedOwners } from "./joins.js";
 import { capturedOrigins, granted, Owners, JoinedLoan } from "./origins.js";
 import { Join, afterEmpty, endOther, joinAccess, joinPlace, joined, movedArm, pauses } from "./joins.js";
 import {
@@ -502,19 +501,6 @@ function writeShortCircuit(
         complete(reading, frame, point);
     }
     return result;
-}
-
-function coalescedOwners(
-    reading: Reading,
-    frame: mut<Frame>,
-    node: Coalesce<Use>,
-    target: TypeId,
-    left: TypeId,
-): Id<Type> | null {
-    let suppliers = new Owners(node.fallback.mode);
-    suppliers.branch(reading, frame, node.left, target, left);
-    suppliers.branch(reading, frame, node.fallback, target, deliveredType(reading, node.fallback));
-    return suppliers.origin(frame.link);
 }
 
 function writeCoalesce(

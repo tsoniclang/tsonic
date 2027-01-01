@@ -11,7 +11,7 @@
  * Excludes: The order and the writing of the operands.
  */
 
-import type { CapturedOrigins } from "./origins.js";
+import type { CapturedOrigins } from "../types/receiver.js";
 import { design } from "../../../design.js";
 import { Literal, Read, Fill } from "@core/bodies/expressions";
 import type { ExpressionRef } from "@core/bodies/structure";

@@ -37,16 +37,6 @@ export class Owners {
     }
 }
 
-/** [lld] The origins of everything that an arrow captures as a loan. An arrow without a loan gives the static origin. */
-export class CapturedOrigins implements ImplicitlyCopyable {
-    readonly read: Id<Type> | null;
-    readonly change: Id<Type> | null;
-
-    constructor(read: Id<Type> | null, change: Id<Type> | null) {
-        design();
-    }
-}
-
 /** [lld] Both are null in a suspended body, for a captured record with loans and for a supplier without a name. */
 export function capturedOrigins(reading: Reading, frame: mut<Frame>, node: FunctionValue<Use>): CapturedOrigins {
     design();

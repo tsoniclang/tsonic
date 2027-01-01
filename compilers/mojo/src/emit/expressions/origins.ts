@@ -1,3 +1,4 @@
+import { CapturedOrigins } from "../types/receiver.js";
 import { projectField } from "./places.js";
 import { IdList } from "@base/identity/list";
 import { Id } from "@base/identity/id";
@@ -272,17 +273,6 @@ export function granted(link: mut<Link>, joined: JoinedLoan, source: TypeId, val
     const arm = armOf(link, joined.type, source);
     const held = heldAs(link, arm === null ? joined.type : arm, joined.mode);
     return grant(link, joined.origin, value, held);
-}
-
-// The origins of everything that an arrow captures as a loan.
-export class CapturedOrigins implements ImplicitlyCopyable {
-    readonly read: Id<Type> | null;
-    readonly change: Id<Type> | null;
-
-    constructor(read: Id<Type> | null, change: Id<Type> | null) {
-        this.read = read;
-        this.change = change;
-    }
 }
 
 // A frame and a captured record with loans keep the erased origins.

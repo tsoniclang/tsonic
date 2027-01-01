@@ -2,7 +2,7 @@ import { runtimeNoobject } from "../../runtime/catalog.js";
 import { Id } from "@base/identity/id";
 import { IdList } from "@base/identity/list";
 import type { DeliveryKey } from "@core/storage/key";
-import { Error, is, type mut, type uint32 } from "@platform/core";
+import { Error, is, type mut, type uint32, ImplicitlyCopyable } from "@platform/core";
 import { rowAt, rowCount } from "@platform/list";
 import { kindCallable, kindSlice } from "@types/domains/domains";
 import { readPassing, type TypeId } from "@types/rows/type-rows";
@@ -29,7 +29,6 @@ import { heldRead, holding } from "../frame/held.js";
 import type { Link } from "../frame/link.js";
 import type { Type } from "../../tree/type.js";
 import { changesLoans, contentType, pointerTo, readFrom, readsLoans, valueType } from "./typing.js";
-import type { CapturedOrigins } from "../expressions/origins.js";
 
 // Lowering §29.1. A closed local read carries its actual receiver, with the origin of the view.
 
@@ -164,6 +163,17 @@ export function valueOf(
 ): ExpressionId {
     const code = integer(link.tree, number);
     return descriptor(link, type, code, object, count);
+}
+
+// The origins of everything that an arrow captures as a loan.
+export class CapturedOrigins implements ImplicitlyCopyable {
+    readonly read: Id<Type> | null;
+    readonly change: Id<Type> | null;
+
+    constructor(read: Id<Type> | null, change: Id<Type> | null) {
+        this.read = read;
+        this.change = change;
+    }
 }
 
 // Compare[origin_of(names)](7, newobject(…))

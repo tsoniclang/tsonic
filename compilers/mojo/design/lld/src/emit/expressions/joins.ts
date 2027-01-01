@@ -7,11 +7,14 @@ import type { Variable } from "../../tree/statement.js";
  * Excludes: The test of a choice and the order of its events.
  */
 
+import type { Id } from "@base/identity/id";
+import type { Type } from "../../tree/type.js";
 import { design } from "../../../design.js";
 import type { BindingRef, ExpressionRef, StatementRef } from "@core/bodies/structure";
 import type { mut } from "@platform/core";
 import type { Use } from "@program/targets/control/events";
-import type { PassingMode } from "@types/rows/type-rows";
+import type { PassingMode, TypeId } from "@types/rows/type-rows";
+import type { Coalesce } from "@core/bodies/expressions";
 import type { Block } from "../../tree/block.js";
 import type { Frame } from "../frame/frame.js";
 import type { ExpressionId } from "../frame/expression.js";
@@ -109,5 +112,16 @@ export function completePresent(reading: Reading, frame: mut<Frame>, node: Coale
 
 /** [lld] Use a native conditional for an immediate scalar, owned text or owned Optional. Both arms must assign only the result through simpleArm. A loan needs its place, a suspended result its Keep, and an arm with cleanup its own block. */
 export function inlineResult(reading: Reading, join: Join): boolean {
+    design();
+}
+
+/** [lld] The joined origin of both sides of ??, or null without a name for each supplier. */
+export function coalescedOwners(
+    reading: Reading,
+    frame: mut<Frame>,
+    node: Coalesce<Use>,
+    target: TypeId,
+    left: TypeId,
+): Id<Type> | null {
     design();
 }

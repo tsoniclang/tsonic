@@ -7,7 +7,7 @@ import type { ExpressionRef, StatementRef } from "@core/bodies/structure";
 import { type mut, Error, type borrow, is } from "@platform/core";
 import type { Use, Suspension } from "@program/targets/control/events";
 import { kindNever, kindVoid, kindString } from "@types/domains/domains";
-import type { PassingMode } from "@types/rows/type-rows";
+import { type PassingMode, TypeId } from "@types/rows/type-rows";
 import type { Block } from "../../tree/block.js";
 import { Assign, Evaluate, Variable } from "../../tree/statement.js";
 import { type Frame } from "../frame/frame.js";
@@ -18,7 +18,7 @@ import { returned, returnedArm, returning } from "../frame/returning.js";
 import { boundContent, contentType, runtime1 } from "../types/typing.js";
 import { typedInput } from "../values/union.js";
 import { deliveredType, readInput } from "./places.js";
-import { granted, JoinedLoan } from "./origins.js";
+import { granted, JoinedLoan, Owners } from "./origins.js";
 import type { Type } from "../../tree/type.js";
 import type { Id } from "@base/identity/id";
 import { ArmValue, Cast, Read } from "@core/bodies/expressions";
@@ -214,6 +214,20 @@ export function simpleArm(frame: Frame, body: Block, result: ExpressionId): Expr
     }
     const row = frame.link.tree.statement(body, 0);
     return is<Assign>(row) && row.target.same(result) ? row.value : null;
+}
+
+// The owners of a loan that comes from either side of `??`.
+export function coalescedOwners(
+    reading: Reading,
+    frame: mut<Frame>,
+    node: Coalesce<Use>,
+    target: TypeId,
+    left: TypeId,
+): Id<Type> | null {
+    let suppliers = new Owners(node.fallback.mode);
+    suppliers.branch(reading, frame, node.left, target, left);
+    suppliers.branch(reading, frame, node.fallback, target, deliveredType(reading, node.fallback));
+    return suppliers.origin(frame.link);
 }
 
 export function completePresent(reading: Reading, frame: mut<Frame>, node: Coalesce<Use>): void {
