@@ -52,13 +52,35 @@ export class UnionParameter implements ImplicitlyCopyable {
  */
 export class SharedUnion {
     private readonly types: borrow<Types, program>;
+    /** [lld] Use source to match selected images and pattern to declare the generic payload in the binder's variables. */
     readonly source: TypeId;
+    readonly pattern: TypeId;
     readonly name: string | null;
     readonly parameters: List<UnionParameter>;
     constructor(program: Program, source: TypeId) {
         design();
     }
     argument(image: TypeId, position: uint32): TypeId | null {
+        design();
+    }
+}
+
+/** [lld]
+ * Choose the payload stem once in shared. Leave absence, borrowing, target
+ * spelling and scope collisions to the writer. Prefer the author's alias,
+ * including its open declaration. Otherwise use a declared superset missing
+ * one or two arms, preferring fewer omissions, then declaration source order.
+ * Compare exact payload identities, ignoring absence. Name the omitted arms
+ * after Without. For at most three arms join their names with Or.
+ * For a larger union use the routine and the noun at its earliest source
+ * place by logical module and offset. For a field use its declaring type
+ * and field. Index places once, independently of selection order.
+ */
+export class UnionNames {
+    constructor(program: Program, selected: Selection) {
+        design();
+    }
+    name(program: Program, selected: Selection, sources: Uint32Vector, type: TypeId): string {
         design();
     }
 }

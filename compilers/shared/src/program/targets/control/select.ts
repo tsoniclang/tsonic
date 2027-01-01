@@ -359,23 +359,23 @@ class Origins {
             }
             const node = facts.loans.nodes.slot(number, op.result);
             const slot = code.body.slot(op.result);
-            if (slot.content.owned() && isTemporary(slot)) {
+            if (slot.content.owned()) {
+                if (!isTemporary(slot)) {
+                    continue;
+                }
                 this.include(node, op.to);
-                const index = this.positions.at(node) - 1;
-                const point = rowAt(code.body.structure().links, id.position).point;
-                const bits = program.types.kind(op.from).same(kindUnion)
-                    ? narrower(this.sources, index, op.from)
-                    : convertedAt(program, selected, point, this.sources, index);
-                this.add(index, bits);
-            } else if (!slot.content.owned()) {
+            } else {
                 const input = op.value;
                 if (is<Id<Slot>>(input)) {
                     this.widened.insert(facts.loans.nodes.slot(number, input), node, 1);
                 }
-                const at = this.positions.at(node) - 1;
-                const bits = program.types.kind(op.from).same(kindUnion) ? narrower(this.sources, at, op.from) : lent;
-                this.add(at, bits);
             }
+            const index = this.positions.at(node) - 1;
+            const point = rowAt(code.body.structure().links, id.position).point;
+            const bits = program.types.kind(op.from).same(kindUnion)
+                ? narrower(this.sources, index, op.from)
+                : convertedAt(program, selected, point, this.sources, index);
+            this.add(index, bits);
         }
     }
 
