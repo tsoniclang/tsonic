@@ -677,7 +677,7 @@ test("two modules can declare and lend constants of the same name", () => {
     assert.equal(new Set(keys).size, 2);
     const written = files.map(file => file.text).join("\n");
     assert.match(written, /StringSpan\[origin_of\(s\)\]/);
-    assert.match(written, /withintext\(s, fallback\(\)\)/);
+    assert.match(written, /withintext\[origin_of\(s\)\]\(StringSpan\(fallback\(\)\)\)/);
     assert.equal(runOutput(files, "constant-modules"), "");
 });
 

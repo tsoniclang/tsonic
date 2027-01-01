@@ -15,6 +15,7 @@ export function returning(frame: Frame, id: ExpressionRef): boolean {
     design();
 }
 
+/** [lld] The loan gets the origin of the result unless it has it already: the whole input, its own fields, or one loan that the result names. An optional and a view need exactly this origin, because Mojo does not convert them. A native call never names the owner, so its result always gets it. */
 export function returned(
     reading: Reading,
     frame: mut<Frame>,

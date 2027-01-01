@@ -647,7 +647,7 @@ test("an optional that stays live across a coalescing read gives the owned join 
         "export function run(local: string | null, other: string | null): string | null { const chosen = local ?? other; if (local === null) { return null; } return chosen; }",
     );
     const code = emit(program, select(program)).files.find(file => file.path.endsWith("/entry.mojo")).text;
-    assert.match(code, /if local is not None:\s+\w+ = copymaybe\(local\)/);
+    assert.match(code, /if local is not None:\s+\w+ = Optional\[String\]\(String\(local\.value\(\)\)\)\n/);
 });
 
 test("leading and trailing author comments stay with the emitted declarations and control flow", () => {
@@ -724,7 +724,7 @@ function fetch(reader: Reader): int32 { return reader.read(); }
 export function run(value: int32): int32 { let cell = new Cell(value); const source = new Source(cell); return fetch(source); }`);
     const code = emit(program, select(program)).files.find(file => file.path.endsWith("/entry.mojo")).text;
     assert.match(code, /struct Reader\[origin_r: ImmOrigin, origin_m: MutOrigin\]/);
-    assert.match(code, /reader: Reader\[ImmUnsafeAnyOrigin, MutUnsafeAnyOrigin\]/);
+    assert.match(code, /reader: Reader\[_, _\]/);
     assert.match(code, /Reader\[ImmUnsafeAnyOrigin, MutUnsafeAnyOrigin\]\(lend\(/);
 });
 
@@ -770,7 +770,7 @@ test("a proved counter stays stable for a masked subscript in its loop body", ()
         }
     `);
     const text = emit(program, select(program)).files.find(file => file.path.endsWith("/entry.mojo")).text;
-    assert.match(text, /for i in range\(count\):\s+ref line = lines\[i & 3\]/);
+    assert.match(text, /for i in range\(count\):\s+var line = StringSpan\(lines\[i & 3\]\)/);
     assert.doesNotMatch(text, /checkindex|checkedelement/);
 });
 
@@ -788,7 +788,7 @@ test("a traversal borrows the selected union element before advancing", () => {
         }
     `);
     const text = emit(program, select(program)).files.find(file => file.path.endsWith("/entry.mojo")).text;
-    assert.match(text, /var item: \w+Read\[ImmUnsafeAnyOrigin\] = \w+\[(\w+)\]\.lent\(\)\s+\1 \+= 1/);
+    assert.match(text, /ref item = items\[(\w+)\]\s+\1 \+= 1/);
 });
 
 test("read union fields, elements and call results remain with the source when the result changes width", () => {
@@ -873,7 +873,7 @@ export function run(value: Item): int32 {
     return 4;
 }`);
     const code = emit(program, select(program)).files.find(file => file.path.endsWith("/entry.mojo")).text;
-    assert.equal(code.match(/if value\.payload\.isa\[Pointer\[[ABC], ImmUnsafeAnyOrigin\]\]\(\)/g)?.length, 3);
+    assert.equal(code.match(/if value\.is_[abc]\(\):/g)?.length, 3);
     assert.doesNotMatch(code, /\)\.tag == /);
 });
 
@@ -908,7 +908,7 @@ export function second(): A | B | C | E { return new B(); }`);
     const anonymous = unions.filter(type => type.name !== "Answer");
     assert.equal(new Set(anonymous.map(type => type.name)).size, 2);
     for (const type of anonymous) {
-        assert.match(type.name, /^[A-E]Or[A-E]Or[A-E]OrMore(?:_\d+)?$/);
+        assert.match(type.name, /^(?:First|Second)Result$/);
     }
     assert.match(code, /item_box_int32: Optional/);
     assert.match(code, /item_box_int32_\d+: Optional/);

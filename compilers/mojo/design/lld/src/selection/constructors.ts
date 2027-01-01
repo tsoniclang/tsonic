@@ -9,13 +9,14 @@ import type { Order } from "./order.js";
 
 import { design } from "../../design.js";
 import type { InstanceId } from "@core/storage/key";
-import type { borrow, uint32 } from "@platform/core";
+import type { borrow, mut, uint32 } from "@platform/core";
+import type { Representatives } from "@program/targets/definitions";
 import type { Program } from "@program/rows/program";
 import type { OutputOrder } from "./exports.js";
 import type { TypeId } from "@types/rows/type-rows";
 
 export class Constructors {
-    constructor(program: Program, order: OutputOrder, records: RecordUses) {
+    constructor(program: Program, order: OutputOrder) {
         design();
     }
 
@@ -30,6 +31,11 @@ export class Constructors {
         design();
     }
     after(id: InstanceId): InstanceId | null {
+        design();
+    }
+
+    /** [lld] All members of a shared definition have its constructors, also the one that takes every field. Called once, when the families are known. */
+    share(this: mut<Constructors>, groups: Representatives, records: RecordUses): void {
         design();
     }
 

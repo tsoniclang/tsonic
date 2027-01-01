@@ -12,7 +12,6 @@ import type { BindingRef } from "@core/bodies/structure";
 /** [lld] Apply only the arguments varying in the selected layout. Resolve a declared variable by its original position and the current family. A fixed position uses the selected closed type even when another parameter had the same first actual. */
 /** [lld] Follow each retained type through nominal arguments, list elements and optional payloads. Match absence independently in each union. A stored read of an optional contains the read form of its payload. A parameter accepting such a read uses that same optional by read. A direct read of a type variable uses Mojo read unless the selected place has to escape. */
 import type { Invocation } from "@program/targets/control/bodies";
-import type { InstanceKey } from "@core/storage/key";
 import type { UnionSupply } from "@program/targets/control/select";
 /** [lld] Identify the owner declaration from its selected class shape. */
 /** [lld] Qualify owner parameters by Self only when physically inside the generic struct. A free method has a local type scope. */
@@ -27,7 +26,7 @@ import type { Field } from "@core/storage/layout";
 import { design } from "../../../design.js";
 import { Id } from "@base/identity/id";
 import { IdList } from "@base/identity/list";
-import { type mut, type uint32, type borrow, is } from "@platform/core";
+import { type mut, type uint32 } from "@platform/core";
 import type { PassingMode, TypeId } from "@types/rows/type-rows";
 import { RuntimeName } from "../../runtime/catalog.js";
 import { Parameter, SignatureInput, Type } from "../../tree/type.js";
@@ -130,7 +129,23 @@ export function loanRecord(link: Link, type: TypeId): boolean {
     design();
 }
 
+/** [lld] The type at a constructor call or an input. Mojo infers its origins. Loans for change that the type holds twice have the erased origin: Resolver[_, MutUnsafeAnyOrigin]. Mojo would otherwise treat them as one place and refuse two of them in one call. */
 export function inferredType(link: mut<Link>, source: TypeId | null, type: TypeId): Id<Type> {
+    design();
+}
+
+/** [lld] The type with the erased origins, also in a constructor, whose own type names its parameters. */
+export function outsideType(link: mut<Link>, source: TypeId | null, type: TypeId): Id<Type> {
+    design();
+}
+
+/** [lld] The type of a loan or a value with the erased origins. */
+export function outsideContent(link: mut<Link>, type: TypeId, content: PassingMode): Id<Type> {
+    design();
+}
+
+/** [lld] Whether a variable of the type needs the exact origins. Mojo converts only the origin of a pointer or a span by itself. */
+export function exactOrigins(link: mut<Link>, type: Id<Type>): boolean {
     design();
 }
 
@@ -244,15 +259,5 @@ export function lent(link: mut<Link>, type: TypeId, change: boolean, bound: Id<T
 
 /** [lld] Replace the erased origins of a result by the origins of the record it was read from: Pointer[Row[this.origin_r], origin_of(this)]. */
 export function readFrom(link: mut<Link>, type: Id<Type>, read: Id<Type> | null, change: Id<Type> | null): Id<Type> {
-    design();
-}
-
-/** [lld] Whether an input of the constructor gives the object its origins, so that a call infers them. */
-export function infersOrigins(link: Link, id: Id<InstanceKey>): boolean {
-    design();
-}
-
-/** [lld] Whether the constructor input is a record whose loans go into the object. Its type names the origins of the object. */
-export function carriedInput(link: Link, body: SelectedBody, id: BindingRef): boolean {
     design();
 }

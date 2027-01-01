@@ -71,6 +71,11 @@ export function directCaptures(
     design();
 }
 
+/** [lld] The type of the new object as the caller writes it, with the type variables of the caller. Null outside a generic body. */
+export function declaredOwner(frame: Frame, call: Call<Use, Invocation>): TypeId | null {
+    design();
+}
+
 /** [lld] Bind a direct native destination and prepare the observed arguments. Null delegates to the selected adapter without requesting a module function, a struct for an intrinsic operand or an unused receiver. Take Forward.number or Submissions.launches from expression.kernel. Perform all fallible adapter preparation while the caller still owns the values. */
 export function prepareCall(
     callee: ExpressionId | null,

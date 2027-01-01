@@ -49,6 +49,11 @@ export function holding(link: mut<Link>, value: ExpressionId, held: Held): Expre
     design();
 }
 
+/** [lld] The value in the declared type of a variable, without a copy. The types differ only in their origins. */
+export function converted(link: mut<Link>, type: Id<Type>, value: ExpressionId): ExpressionId {
+    design();
+}
+
 /** [lld] The inverse of holding. Read a stored pointer at the native use site, retaining its identity and mutability in the projection. Whole loans are already the value. Native parameters that bind a place directly need no conversion. */
 export function exposed(link: mut<Link>, value: ExpressionId, held: Held): ExpressionId {
     design();

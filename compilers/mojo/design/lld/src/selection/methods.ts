@@ -50,6 +50,7 @@ export class Methods {
         design();
     }
 
+    /** [lld] The name of the unpacking method. All members of a shared definition have it if one of them is unpacked. */
     transfer(type: TypeId): string | null {
         design();
     }

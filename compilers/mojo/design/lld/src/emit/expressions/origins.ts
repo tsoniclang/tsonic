@@ -3,6 +3,7 @@
  * Excludes: The owner of a returned loan, which returning.ts selects, and the variable of the choice.
  */
 
+import type { CapturedOrigins } from "../types/receiver.js";
 import { design } from "../../../design.js";
 import type { Id } from "@base/identity/id";
 import type { Call, FunctionValue } from "@core/bodies/expressions";
@@ -31,7 +32,12 @@ export class Owners {
         design();
     }
 
-    /** [lld] origin_of(self.rows, spare). Constants alone give the static origin. A read of a place that can change is immutable. */
+    /** [lld] The loans that a record brings along: reader.origin_r. */
+    carried(this: mut<Owners>, reading: Reading, frame: mut<Frame>, use: Use): void {
+        design();
+    }
+
+    /** [lld] origin_of(self.rows, spare, reader.origin_r). A kept local is named itself and not by its content. Constants alone give the static origin. A read of a place that can change is immutable. */
     origin(link: mut<Link>): Id<Type> | null {
         design();
     }

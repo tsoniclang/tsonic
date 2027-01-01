@@ -246,7 +246,8 @@ function samePlace(tree: Tree, left: ExpressionId, right: ExpressionId): boolean
 
 // self.rows. Null for a place without a name of its own.
 function placeName(link: mut<Link>, value: ExpressionId): Id<Type> | null {
-    const row = link.tree.expressions.at(value);
+    const kept = link.tree.keptIn(value);
+    const row = link.tree.expressions.at(kept ?? value);
     if (is<Receiver>(row)) {
         return link.plain(intrinsicReceiver);
     }
@@ -257,10 +258,10 @@ function placeName(link: mut<Link>, value: ExpressionId): Id<Type> | null {
         return null;
     }
     const name = row.name;
-    const holder = link.tree.expressions.at(row.value);
-    if (is<Reference>(holder) && link.tree.kept(holder.binding)) {
+    const holder = link.tree.keptIn(row.value);
+    if (holder !== null) {
         // The local is not the value itself but a Keep around it.
-        return link.plain(holder.binding);
+        return placeName(link, holder);
     }
     const owner = placeName(link, row.value);
     return owner === null ? null : link.plain(new Associated(owner, name));

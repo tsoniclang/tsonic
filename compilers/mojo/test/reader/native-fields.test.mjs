@@ -490,8 +490,8 @@ export function local(f: owned<(n: int32) => int32>): int32 {
 function nativeClient(module, fn, mixed) {
     return `from tsonic_runtime.object import known, newobject, takeobject
 from tsonic_runtime.fault import Failure
-from tsonic_types import ${fn}, Native_${fn}
-from ${module} import apply, \`read\` as ask, I, Native_I${mixed ? ", local, nested" : ""}
+from tsonic_types import ${fn}, Native${fn}
+from ${module} import apply, \`read\` as ask, I, NativeI${mixed ? ", local, nested" : ""}
 
 comptime Context = Pointer[NoneType, ImmUntrackedOrigin]
 
@@ -511,12 +511,12 @@ def finish(at: Context) raises Failure:
 
 def main():
     for mode in range(3):
-        var f = Native_${fn}(newobject(mode), increment, finish)
+        var f = Native${fn}(newobject(mode), increment, finish)
         try:
             print(apply(${fn}(0xffffffff, newobject(f^))))
         except failure:
             print(failure.text)
-        var i = Native_I(newobject(mode), answer, finish)
+        var i = NativeI(newobject(mode), answer, finish)
         try:
             print(ask(I(0xffffffff, newobject(i^))))
         except failure:
@@ -524,11 +524,11 @@ def main():
 ${
     mixed
         ? `        try:
-            print(local(${fn}(0xffffffff, newobject(Native_${fn}(newobject(mode), increment, finish)))))
+            print(local(${fn}(0xffffffff, newobject(Native${fn}(newobject(mode), increment, finish)))))
         except failure:
             print(failure.text)
         try:
-            print(nested(I(0xffffffff, newobject(Native_I(newobject(mode), answer, finish)))))
+            print(nested(I(0xffffffff, newobject(NativeI(newobject(mode), answer, finish)))))
         except failure:
             print(failure.text)
 `
@@ -551,7 +551,7 @@ for (const mixed of [false, true]) {
             writeFileSync(file, text);
         }
         const types = readFileSync(join(folder, "tsonic_types.mojo"), "utf8");
-        const [, fn] = types.match(/struct Native_(Callable)\[/);
+        const [, fn] = types.match(/struct Native(Callable)\b/);
         const main = join(folder, "main.mojo");
         writeFileSync(main, nativeClient(project.manifest.exports[0].module, fn, mixed));
         const expected = ["4", "call", "release"].flatMap((result, mode) =>
@@ -575,5 +575,5 @@ test("a purely local function type has no native record or number test", () => {
     } = projectsOf({ source, library: true, accepted: ["run"] });
     const types = project.files.find(file => file.path === "tsonic_types.mojo").text;
     assert.match(types, /struct Callable\b/);
-    assert.doesNotMatch(types, /Native_|self\.code ==/);
+    assert.doesNotMatch(types, /NativeCallable|self\.code ==/);
 });
