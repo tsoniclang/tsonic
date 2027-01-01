@@ -672,11 +672,12 @@ function withOrigins(link: mut<Link>, binding: Id<Binding>, type: TypeId, inputs
     if (ownReads(link, type)) {
         inputs.append(origin(link, false));
     }
-    const count: uint32 = ownStruct(link.program, type)
-        ? link.names.families.changes.count(type)
-        : ownChanges(link, type)
-          ? 1
-          : 0;
+    const count: uint32 =
+        ownStruct(link.program, type) || link.layout.views.receivers(type) !== 0
+            ? link.names.families.changes.count(type)
+            : ownChanges(link, type)
+              ? 1
+              : 0;
     for (let i: uint32 = 0; i < count; i += 1) {
         inputs.append(origin(link, true));
     }

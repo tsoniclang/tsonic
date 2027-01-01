@@ -192,6 +192,35 @@ test("the active loan in a shorter union arm lasts as long as the stored field",
     assert.throws(() => fileOf(source), /The case is refused: .*LOAN02/);
 });
 
+test("a read interface shares positions across one and two mutable subjects", () => {
+    const source =
+        counters +
+        `
+        interface Evidence { total(): int32; }
+        class One implements Evidence {
+            value: mut<Count, value>;
+            constructor(value: mut<Count>) { this.value = value; }
+            total(): int32 { return this.value.n; }
+        }
+        class Two implements Evidence {
+            left: mut<Count, left>;
+            right: mut<Count, right>;
+            constructor(left: mut<Count>, right: mut<Count>) { this.left = left; this.right = right; }
+            total(): int32 { return this.left.n + this.right.n; }
+        }
+        function sum(one: Evidence, two: Evidence): int32 { return one.total() + two.total(); }
+        export function main(): void {
+            let a = new Count(1); let b = new Count(2); let c = new Count(3);
+            const one = new One(a);
+            const two = new Two(b, c);
+            if (sum(one, two) !== 6 || sum(two, one) !== 6) throw new Error("evidence");
+        }`;
+    const { files, code } = fileOf(source);
+    assert.equal(changeParameters(code, "Evidence").length, 2);
+    assert.doesNotMatch(code, /MutUnsafeAnyOrigin|unsafe_mut_cast/);
+    assert.equal(runOutput(files, "read-interface-origins"), "");
+});
+
 test("recursive storage reuses the finite origins of the component", () => {
     const source =
         counters +
@@ -216,6 +245,34 @@ test("recursive storage reuses the finite origins of the component", () => {
     assert.match(code, /out self: Chain\[origin_of\([^)]+, [^)]+\), origin_of\([^)]+, [^)]+\)\]/);
     assert.doesNotMatch(code, /unsafe_mut_cast/);
     assert.equal(runOutput(files, "recursive-mutable-origins"), "");
+});
+
+test("a borrowed callback in a constructor has a live owner on both exits", () => {
+    const source = `
+        class Numbers {
+            n: uint32;
+            constructor(n: uint32) { this.n = n; }
+        }
+        type Compare = (a: uint32, b: uint32) => int32;
+        class Order {
+            result: int32;
+            constructor(n: uint32, compare: Compare) {
+                this.result = compare(1, 2);
+                if (n === 0) throw new Error("zero");
+            }
+        }
+        function order(numbers: Numbers): Order {
+            return new Order(numbers.n, (a, b) => numbers.n === a ? -1 : 1);
+        }
+        export function main(): void {
+            const answer = order(new Numbers(1));
+            if (answer.result !== -1) throw new Error("order");
+            let failed = false;
+            try { order(new Numbers(0)); } catch { failed = true; }
+            if (!failed) throw new Error("missing failure");
+        }`;
+    const { files } = fileOf(source);
+    assert.equal(runOutput(files, "borrowed-constructor-callback"), "");
 });
 
 test("one application keeps the record and function parameters", () => {

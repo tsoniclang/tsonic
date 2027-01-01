@@ -1,3 +1,7 @@
+import { runtimeEmptyChange } from "../../runtime/catalog.js";
+import { whichConstructor } from "../adapters/apply.js";
+import { objectOrigins } from "../frame/origins.js";
+import { activeConstructor } from "./fields.js";
 import { runtimeNoobject } from "../../runtime/catalog.js";
 import { Id } from "@base/identity/id";
 import { IdList } from "@base/identity/list";
@@ -8,8 +12,14 @@ import { kindCallable, kindSlice } from "@types/domains/domains";
 import { readPassing, type TypeId } from "@types/rows/type-rows";
 import { concat, decimal } from "../../platform/format.js";
 import { type Expression, receiver, Subscript } from "../../tree/expression.js";
-import { intrinsicOptional, intrinsicRebind, intrinsicTypeOf, intrinsicUInt32 } from "../../tree/intrinsic.js";
-import { StructField } from "../../tree/item.js";
+import {
+    intrinsicAny,
+    intrinsicOptional,
+    intrinsicRebind,
+    intrinsicTypeOf,
+    intrinsicUInt32,
+} from "../../tree/intrinsic.js";
+import { type Method, StructField } from "../../tree/item.js";
 import { absent } from "../../tree/literal.js";
 import {
     type ExpressionId,
@@ -27,7 +37,7 @@ import {
 } from "../frame/expression.js";
 import { heldRead, holding, rebound } from "../frame/held.js";
 import type { Link } from "../frame/link.js";
-import { type Type } from "../../tree/type.js";
+import { Type } from "../../tree/type.js";
 import { changesLoans, contentType, pointerTo, readFrom, readsLoans, valueType } from "./typing.js";
 
 // Lowering §29.1. A closed local read carries its actual receiver, with the origin of the view.
@@ -63,10 +73,59 @@ export function receiverFields(
             throw new Error("An interface receiver needs a delivery");
         }
         const concrete = link.program.delivery(target).concrete;
-        const form = receiverType(link, concrete, count !== 1);
+        const view = receiverType(link, concrete, count !== 1);
+        const form = objectOrigins(link, type, view, null);
         fields.append(link.tree.fields.add(new StructField(field(count, row.number), form)));
     }
     link.inside = false;
+}
+
+export function receiverConstructors(
+    link: mut<Link>,
+    type: TypeId,
+    fields: IdList<StructField>,
+    methods: mut<IdList<Method>>,
+): void {
+    const rows = link.names.callables.of(type);
+    const count = rowCount(rows);
+    for (let i: uint32 = 0; i < count; i += 1) {
+        const number = rowAt(rows, i).number;
+        const concrete = link.layout.views.subject(type, i);
+        link.inside = true;
+        const view = receiverType(link, concrete, false);
+        const form = objectOrigins(link, type, view, null);
+        link.inside = false;
+        const make = activeConstructor(link, fields, number, field(count, number), form);
+        methods.append(link.tree.methods.add(make));
+    }
+}
+
+// The only supplied value is the selected pointer. An absent subject cannot supply a mutable origin.
+function activeView(link: mut<Link>, type: TypeId, number: uint32): Id<Type> {
+    const rows = link.names.callables.of(type);
+    let index: uint32 = 0;
+    while (index < rowCount(rows) && rowAt(rows, index).number !== number) {
+        index += 1;
+    }
+    if (index === rowCount(rows)) {
+        throw new Error("Missing subject of a read interface");
+    }
+    const form = valueType(link, type);
+    const name = link.tree.types.at(form).name;
+    const from = link.tree.types.at(form).inputs;
+    const width = link.names.families.changes.count(type);
+    const first = from.count - width;
+    let inputs = new IdList<Type>();
+    for (let i: uint32 = 0; i < from.count; i += 1) {
+        if (i < first || link.names.families.changes.supplies(type, index, i - first)) {
+            inputs.append(link.plain(intrinsicAny));
+        } else {
+            const empty = link.runtime(runtimeEmptyChange);
+            inputs.append(link.plain(empty));
+        }
+    }
+    const run = link.tree.types.run(inputs);
+    return link.tree.types.add(new Type(name, run));
 }
 
 export function readView(
@@ -76,12 +135,18 @@ export function readView(
     value: ExpressionId,
     concrete: TypeId,
 ): ExpressionId {
-    const count = link.names.callables.receivers(type);
+    const count = link.layout.views.receivers(type);
     const slice = link.program.types.kind(concrete).same(kindSlice);
     const nested = readsLoans(link, concrete) || changesLoans(link, concrete);
     let subject = slice ? value : holding(link, value, heldRead);
     const name = link.struct(type);
     let constructor = reference(link.tree, name);
+    if (link.names.families.changes.separate(type)) {
+        const form = activeView(link, type, number);
+        const make = typeValue(link.tree, form);
+        const tag = whichConstructor(link, number);
+        return invoke2(link.tree, make, tag, subject);
+    }
     if (nested && (count !== 1 || readsLoans(link, concrete))) {
         // One origin stands for the loan of the object and the loans inside it.
         const form = valueType(link, type);

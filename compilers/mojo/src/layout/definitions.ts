@@ -698,7 +698,7 @@ export class Families {
         this.bounds = move(bounds);
         this.exposures = move(exposures);
         this.members = move(inside);
-        this.changes = new Changes(program, layout.selected, source);
+        this.changes = new Changes(program, layout, source);
         this.generics = move(generics);
         this.opened = zeros(bodies);
         for (let i: uint32 = 0; i < bodies; i += 1) {

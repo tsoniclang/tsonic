@@ -1,6 +1,7 @@
 /** [lld]
  * Owns: Function and interface adapters over selected native alternatives.
  * Supply a ref input to a native record by lending its place with heldRead. The executor, when present, precedes user inputs.
+ * Use the shared header of mutable positions for a closed read interface. Use a single erased position for an opaque callable.
  * Excludes: Searching for possible calls among emitted bodies.
  */
 

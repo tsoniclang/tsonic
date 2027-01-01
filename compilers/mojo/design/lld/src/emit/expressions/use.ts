@@ -29,6 +29,7 @@ export function needed(value: ExpressionId | null): ExpressionId {
     design();
 }
 
+/** [lld] Install the owned backing of a borrowed temporary before observation even without a saved operand. Normal and failing cleanup must both find that same owner. */
 export function received(
     reading: Reading,
     frame: mut<Frame>,

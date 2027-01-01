@@ -15,6 +15,7 @@ import {
     deliveredType,
     deliveredRead,
     readCarrier,
+    backingOwner,
     borrowedUnionCall,
     copiedRead,
     loanBacking,
@@ -80,7 +81,7 @@ export function received(
     if (
         saved === null &&
         !use.mode.owned() &&
-        (((is<CopyValue>(use.access) || is<MoveValue>(use.access)) && use.wholeBacking !== null) ||
+        ((use.wholeBacking !== null && backingOwner(reading, use) !== null) ||
             (is<Lend>(use.access) && use.mode.read() && use.convert !== null && demand !== wholeOperand))
     ) {
         result = readsOriginal(reading, frame, use)

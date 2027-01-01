@@ -721,7 +721,8 @@ export function loanBacking(reading: Reading, frame: mut<Frame>, use: Use, value
 }
 
 export function backingOwner(reading: Reading, use: Use): BindingRef | null {
-    if (use.mode.owned() || !(is<CopyValue>(use.access) || is<MoveValue>(use.access))) {
+    const fresh = is<Lend>(use.access) && reading.body.place(use) === null;
+    if (use.mode.owned() || !(fresh || is<CopyValue>(use.access) || is<MoveValue>(use.access))) {
         return null;
     }
     const backing: borrow<Location | null> = use.wholeBacking;

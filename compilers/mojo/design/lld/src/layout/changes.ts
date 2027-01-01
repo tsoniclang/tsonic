@@ -7,7 +7,7 @@ import { design } from "../../design.js";
 import type { uint32 } from "@platform/core";
 import type { Program } from "@program/rows/program";
 import type { Definitions } from "@program/targets/definitions";
-import type { Selection } from "@program/targets/publication/select";
+import type { Layout } from "./layout.js";
 import type { TypeId } from "@types/rows/type-rows";
 
 export class Changes {
@@ -16,9 +16,9 @@ export class Changes {
      * a mutable loan is one position, a parameter of the class is none, and a class inside adds its own positions
      * and then those of its arguments. Ordinary fields occupy disjoint intervals. Each alternative of a union starts at the same position and the widest arm sets the width. So `Map<K, V>` has the same positions for every V, and a field
      * `Map<string, Resolver>` has those of Resolver. A field of the same strong component adds none, because it
-     * takes the origins of the whole. An interface or a function value is one erased position.
+     * takes the origins of the whole. The typed subjects of a read interface share positions like alternatives. Only an opaque interface or a function value has one erased position.
      */
-    constructor(program: Program, selection: Selection, source: Definitions) {
+    constructor(program: Program, layout: Layout, source: Definitions) {
         design();
     }
     /** [lld] The origin parameters for change in the header of its struct. */
@@ -52,10 +52,8 @@ export class Changes {
     inField(type: TypeId, field: uint32, position: uint32): uint32 {
         design();
     }
-    /** [lld]
-     * Only an interface or a function value hides what it holds. A frame that outlives the call has its own rule in
-     * selection/frames.ts. No type is erased because of its number of loans.
-     */
+
+    /** [lld] Only a function value or an opaque interface hides its mutable positions from a local owner. */
     erased(type: TypeId): boolean {
         design();
     }

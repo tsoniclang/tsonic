@@ -16,7 +16,8 @@ import { rowCount } from "@platform/list";
 import type { Program } from "@program/rows/program";
 import type { Definitions } from "@program/targets/definitions";
 import type { SharedShape } from "@program/targets/families";
-import type { Selection } from "@program/targets/publication/select";
+import type { Layout } from "./layout.js";
+import type { Views } from "./view.js";
 import type { TypeContents } from "@program/types/type-contents";
 import { kindCallable, kindInterface, kindUnion } from "@types/domains/domains";
 import { type TypeId, type TypeRow, Variable } from "@types/rows/type-rows";
@@ -38,12 +39,14 @@ function inside(program: Program, type: TypeId, union: boolean, position: uint32
 // What one field needs, in the order of its spelling: zero for a loan, otherwise one more than a struct.
 class Needs {
     readonly program: borrow<Program, program>;
-    readonly contents: borrow<TypeContents, selection>;
+    readonly contents: borrow<TypeContents, layout>;
+    readonly views: borrow<Views, layout>;
     parts: Uint32Vector;
 
-    constructor(program: Program, selection: Selection) {
+    constructor(program: Program, layout: Layout) {
         this.program = program;
-        this.contents = selection.facts.contents;
+        this.contents = layout.selected.facts.contents;
+        this.views = layout.views;
         this.parts = new Uint32Vector(0xffff_ffff);
     }
 
@@ -55,6 +58,10 @@ class Needs {
             return;
         }
         const kind = program.types.kind(type);
+        if (kind.same(kindInterface) && this.views.receivers(type) !== 0) {
+            this.parts.append(type.position + 1);
+            return;
+        }
         if (kind.same(kindCallable) || kind.same(kindInterface)) {
             if (erasedWord(program, this.contents, type)) {
                 this.parts.append(0);
@@ -105,6 +112,10 @@ class Needs {
     }
 }
 
+function alternativesOf(program: Program, type: TypeId): boolean {
+    return program.types.kind(type).same(kindInterface) || tagged(program, type);
+}
+
 function describe(
     program: Program,
     source: Definitions,
@@ -112,6 +123,15 @@ function describe(
     starts: mut<Uint32Vector>,
     type: TypeId,
 ): void {
+    const count = needs.views.receivers(type);
+    if (count !== 0) {
+        for (let i: uint32 = 0; i < count; i += 1) {
+            const concrete = needs.views.subject(type, i);
+            starts.append(needs.parts.count());
+            needs.add(source, null, concrete);
+        }
+        return;
+    }
     if (tagged(program, type)) {
         const family = source.union(type);
         for (let i: uint32 = 0; i < program.types.memberCount(type); i += 1) {
@@ -149,7 +169,7 @@ class Found implements ImplicitlyCopyable {
 
 // The loans for change inside a type, each with an origin parameter of its own. The structs of a cycle have the same ones.
 export class Changes {
-    private readonly needs: origins<Needs, program | selection>;
+    private readonly needs: origins<Needs, program | layout>;
     // By field: where its parts start. By type: its first field.
     private readonly starts: Uint32Vector;
     private readonly fields: Uint32Vector;
@@ -158,9 +178,9 @@ export class Changes {
     private owned: Uint32Vector;
     private totals: Uint32Vector;
 
-    constructor(program: Program, selection: Selection, source: Definitions) {
+    constructor(program: Program, layout: Layout, source: Definitions) {
         const count = program.types.count();
-        let needs = new Needs(program, selection);
+        let needs = new Needs(program, layout);
         let starts = new Uint32Vector(0xffff_ffff);
         let fields = new Uint32Vector(0xffff_ffff);
         let graph = new Graph(count);
@@ -169,8 +189,8 @@ export class Changes {
             fields.append(starts.count());
             if (
                 program.types.at(type).open ||
-                !ownStruct(program, type) ||
-                (!tagged(program, type) && program.fieldsOf(type) === null)
+                (layout.views.receivers(type) === 0 &&
+                    (!ownStruct(program, type) || (!tagged(program, type) && program.fieldsOf(type) === null)))
             ) {
                 continue;
             }
@@ -204,7 +224,8 @@ export class Changes {
                 let own: uint32 = 0;
                 const group = this.circles.of(i);
                 const until = this.fields.at(i + 1);
-                const alternatives = this.fields.at(i) !== until && tagged(this.needs.program, new Id<TypeRow>(i));
+                const alternatives =
+                    this.fields.at(i) !== until && alternativesOf(this.needs.program, new Id<TypeRow>(i));
                 for (let field = this.fields.at(i); field < until; field += 1) {
                     let width: uint32 = 0;
                     for (let at = this.starts.at(field); at < this.starts.at(field + 1); at += 1) {
@@ -273,7 +294,7 @@ export class Changes {
     private fieldStart(type: TypeId, row: uint32): uint32 {
         const group = this.circles.of(type.position);
         let base = this.before(type);
-        if (!tagged(this.needs.program, type)) {
+        if (!alternativesOf(this.needs.program, type)) {
             for (let at = this.first(type.position); at < this.starts.at(row); at += 1) {
                 base += this.size(group, this.needs.parts.at(at));
             }
@@ -282,7 +303,7 @@ export class Changes {
     }
 
     overlaps(type: TypeId, field: uint32, position: uint32): boolean {
-        if (this.circles.of(type.position) === null || tagged(this.needs.program, type)) {
+        if (this.circles.of(type.position) === null || alternativesOf(this.needs.program, type)) {
             return false;
         }
         const count = this.fields.at(type.position + 1) - this.fields.at(type.position);
@@ -314,7 +335,7 @@ export class Changes {
 
     separate(type: TypeId): boolean {
         const width = this.count(type);
-        if (width === 0 || !tagged(this.needs.program, type)) {
+        if (width === 0 || !alternativesOf(this.needs.program, type)) {
             return false;
         }
         let found = false;
@@ -375,7 +396,7 @@ export class Changes {
                 rest -= this.owned.at(i);
                 continue;
             }
-            const alternatives = tagged(this.needs.program, new Id<TypeRow>(i));
+            const alternatives = alternativesOf(this.needs.program, new Id<TypeRow>(i));
             const index = rest;
             for (let row = this.fields.at(i); row < this.fields.at(i + 1); row += 1) {
                 if (alternatives) {
@@ -397,7 +418,7 @@ export class Changes {
     private stem(type: TypeId, position: uint32): string {
         const found = this.find(type, position);
         const program: borrow<Program> = this.needs.program;
-        const field = tagged(program, found.type) ? "arm" : fieldAt(program, found.type, found.field).name;
+        const field = alternativesOf(program, found.type) ? "arm" : fieldAt(program, found.type, found.field).name;
         return found.part === 0
             ? field
             : concat(concat(field, "_"), this.stem(new Id<TypeRow>(found.part - 1), found.rest));
@@ -415,8 +436,7 @@ export class Changes {
         return concat(same === 1 ? stem : concat(stem, decimal(same)), "_origin");
     }
 
-    // An interface and a function value hide what they hold, so no origin can name it.
     erased(type: TypeId): boolean {
-        return erasedWord(this.needs.program, this.needs.contents, type);
+        return this.needs.views.receivers(type) === 0 && erasedWord(this.needs.program, this.needs.contents, type);
     }
 }

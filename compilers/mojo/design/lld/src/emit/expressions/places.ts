@@ -135,7 +135,7 @@ export function loanBacking(reading: Reading, frame: mut<Frame>, use: Use, value
     design();
 }
 
-/** [lld] Identify the selected owned home for a copied or moved read. Use the whole backing only when it is a separate binding with an empty path. The use and its consuming boundary must agree on its type. */
+/** [lld] Identify the selected owned home for a copied or moved read or a loan of a newly computed value. A loan of an existing place keeps its existing owner. Use the whole backing only when it is a separate binding with an empty path. The use and its consuming boundary must agree on its type. */
 export function backingOwner(reading: Reading, use: Use): BindingRef | null {
     design();
 }

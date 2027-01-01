@@ -289,35 +289,30 @@ function appendChanges(link: mut<Link>, type: TypeId, origins: mut<IdList<Type>>
 }
 
 // Even None aliases its mutable payload at a fieldwise call. Only the active payload crosses this boundary.
-function armConstructor(link: mut<Link>, type: TypeId, arm: TypeId): Method {
+export function activeConstructor(
+    link: mut<Link>,
+    fields: IdList<StructField>,
+    number: uint32,
+    active: string | null,
+    content: Id<Type>,
+): Method {
     let inputs = new IdList<Parameter>();
-    const number = link.names.families.tag(link.program, type, arm);
     const which = link.tree.bindings.add(temporary("which", 1));
     const label = whichType(link, number);
     inputs.append(link.tree.parameters.add(new Parameter(conventionRead, which, label)));
     const part = link.tree.bindings.add(temporary("payload", 1));
-    link.inside = true;
-    const content = absence(link.program, arm)
-        ? link.plain(intrinsicNoneType)
-        : link.layout.boxes.has(arm)
-          ? boxedType(link, type, arm)
-          : payloadType(link, type, arm);
-    link.inside = false;
     inputs.append(link.tree.parameters.add(new Parameter(conventionOwn, part, content)));
     let body = new IdList<Statement>();
     const self = link.tree.addExpression(receiver);
-    const tag = member(link.tree, self, "tag");
+    const discriminant = link.tree.fields.at(fields.at(0)).name;
+    const tag = member(link.tree, self, discriminant);
     const literal = integer(link.tree, number);
     body.append(link.tree.addStatement(new Assign(tag, literal)));
-    for (let i: uint32 = 0; i < link.program.types.memberCount(type); i += 1) {
-        const current = link.program.types.member(type, i);
-        if (absence(link.program, current)) {
-            continue;
-        }
-        const field = itemName(link, type, current);
+    for (let i: uint32 = 1; i < fields.count(); i += 1) {
+        const field = link.tree.fields.at(fields.at(i)).name;
         const target = member(link.tree, self, field);
         let value: ExpressionId;
-        if (current.same(arm)) {
+        if (active !== null && field === active) {
             const input = reference(link.tree, part);
             value = take(link.tree, input);
         } else {
@@ -348,10 +343,6 @@ function writeFields(link: mut<Link>, type: TypeId, binding: Id<Binding>, compan
     for (let i: uint32 = 0; i < link.program.types.memberCount(type); i += 1) {
         const arm = link.program.types.member(type, i);
         const none = absence(link.program, arm);
-        if (separate) {
-            const make = armConstructor(link, type, arm);
-            methods.append(link.tree.methods.add(make));
-        }
         if (!read && (!none || link.layout.releasing.requiresPlan(type))) {
             const transfer = takeField(link, type, arm);
             methods.append(link.tree.methods.add(transfer));
@@ -392,6 +383,23 @@ function writeFields(link: mut<Link>, type: TypeId, binding: Id<Binding>, compan
         const optional = link.typeOf1(intrinsicOptional, content);
         link.inside = false;
         fields.append(link.tree.fields.add(new StructField(fieldName, optional)));
+    }
+    if (separate) {
+        for (let i: uint32 = 0; i < link.program.types.memberCount(type); i += 1) {
+            const arm = link.program.types.member(type, i);
+            const number = link.names.families.tag(link.program, type, arm);
+            const none = absence(link.program, arm);
+            const name = none ? null : itemName(link, type, arm);
+            link.inside = true;
+            const content = none
+                ? link.plain(intrinsicNoneType)
+                : link.layout.boxes.has(arm)
+                  ? boxedType(link, type, arm)
+                  : payloadType(link, type, arm);
+            link.inside = false;
+            const make = activeConstructor(link, fields, number, name, content);
+            methods.append(link.tree.methods.add(make));
+        }
     }
     if (
         !read &&

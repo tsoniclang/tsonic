@@ -1,4 +1,4 @@
-import { protocolChanges } from "../frame/origins.js";
+import { headerChanges, protocolChanges } from "../frame/origins.js";
 import { Id } from "@base/identity/id";
 import { IdList } from "@base/identity/list";
 import { Uint32Vector } from "@base/identity/uint32-vector";
@@ -52,7 +52,7 @@ import {
     keepsAddress,
     capturedArgument,
 } from "./environment.js";
-import { receiverFields, readSubject } from "./receiver.js";
+import { receiverConstructors, receiverFields, readSubject } from "./receiver.js";
 import { loopInput, loopParameter } from "../frame/arguments.js";
 import {
     changesLoans,
@@ -561,7 +561,7 @@ function requiring(link: mut<Link>, type: TypeId, position: uint32, signature: C
         giveLoop(dispatch, inputs, dispatch.link.layout.looped(dispatch.link.layout.bodies.instance(id)));
         const taken = first.content.owned();
         const concrete = delivery.concrete;
-        const count = dispatch.link.names.callables.receivers(type);
+        const count = dispatch.link.layout.views.receivers(type);
         const receiver =
             count === 0 ? received(dispatch, concrete, taken) : readSubject(dispatch.link, count, row.number, concrete);
         const method = dispatch.link.names.methods.name(id);
@@ -791,9 +791,12 @@ export function writeDispatch(link: mut<Link>, type: TypeId): void {
     const count = seen === null ? null : seen.requirements.count;
     const binding = link.struct(type);
     let fields = new IdList<StructField>();
-    const receivers = link.names.callables.receivers(type);
+    const receivers = link.layout.views.receivers(type);
     dispatchFields(link, type, fields, receivers, count === null);
     let methods = new IdList<Method>();
+    if (receivers > 1 && link.names.families.changes.separate(type)) {
+        receiverConstructors(link, type, fields, methods);
+    }
     if (count === null) {
         const method = calling(link, type, "call");
         methods.append(link.tree.methods.add(method));
@@ -820,13 +823,12 @@ export function writeDispatch(link: mut<Link>, type: TypeId): void {
         nativeRecord(link, type, methods);
     }
     // A read view owns no object. Mojo may discard the view itself after a call.
-    const mutableLoans = changesLoans(link, type);
     const form =
         receivers === 0
             ? structForm(link, type, copyBits)
             : new StructForm(
                   readsLoans(link, type),
-                  protocolChanges(link, mutableLoans),
+                  headerChanges(link, type),
                   receivers > 1 ? copySilent : copyBits,
                   null,
                   null,

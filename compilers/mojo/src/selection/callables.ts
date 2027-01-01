@@ -74,8 +74,6 @@ export class Callables {
     private deliveries: Uint32Vector;
     // By delivery: one if a value of the interface owns the object.
     private owners: Uint32Vector;
-    // Per interface. A positive number counts the concrete arms of a local read view.
-    private readArms: Uint32Vector;
 
     constructor(program: Program, order: OutputOrder) {
         this.rows = createList<Callable>();
@@ -86,7 +84,6 @@ export class Callables {
         this.constants = zeros(program.values());
         this.deliveries = zeros(program.deliveries());
         this.owners = zeros(program.deliveries());
-        this.readArms = zeros(program.types.count());
         const bodies: borrow<BodyList> = order.selection.facts.bodies;
         const called = calledArrows(program, order);
         const dispatch: borrow<Dispatch> = order.selection.facts.dispatch;
@@ -121,18 +118,6 @@ export class Callables {
             if (order.selection.facts.index.ownsDelivery(id)) {
                 this.owners.replace(position, 1);
             }
-            const delivery = program.delivery(id);
-            const previous = this.readArms.at(type.position);
-            if (previous === 0xffff_ffff) {
-                continue;
-            }
-            let reads = this.owners.at(position) === 0 && !order.selection.facts.outside.gives(type);
-            for (let i: uint32 = 0; reads && i < delivery.functions.count; i += 1) {
-                const id = program.at(delivery.functions, i);
-                const signature = program.instance(id).signature;
-                reads = program.input(program.at(signature.inputs, 0)).content.read();
-            }
-            this.readArms.replace(type.position, reads ? previous + 1 : 0xffff_ffff);
         }
         for (let i: uint32 = 0; i < order.selection.facts.index.constantCount(); i += 1) {
             const key = order.selection.facts.index.constantAt(i);
@@ -179,11 +164,6 @@ export class Callables {
     delivery(id: DeliveryId): uint32 {
         return this.number(this.deliveries.at(id.position));
     }
-    receivers(type: TypeId): uint32 {
-        const count = this.readArms.at(type.position);
-        return count === 0xffff_ffff ? 0 : count;
-    }
-
     owns(id: DeliveryId): boolean {
         return this.owners.at(id.position) !== 0;
     }
