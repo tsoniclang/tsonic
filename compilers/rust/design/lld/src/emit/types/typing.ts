@@ -10,6 +10,7 @@
  * captures has its own identity within this program. The witness carries no data or operations.
  * Append the concrete storage arguments of a class after the ordinary arguments at each use.
  * An application of an all-read record takes the selected type of every field, preserving its address and content positions. Keep the occurrence names on the enclosing application.
+ * Use nativeArgument for a constant argument of an applied type. It is a compile-time argument and has no value representation.
  * Excludes: Reading verification instructions or deciding program behavior.
  */
 

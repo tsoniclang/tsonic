@@ -147,7 +147,16 @@ function appliedType(tree: mut<Tree>, forms: Forms, id: TypeId, spelling: Type):
             args.append(tree.types.add(storage));
             continue;
         }
-        const child = valueRow(tree, forms, forms.layout.families.storageArgument(forms.program, id, i));
+        const stored = forms.layout.families.storageArgument(forms.program, id, i);
+        if (forms.program.types.kind(stored).same(kindStaticValue)) {
+            const constant = nativeArgument(tree, forms, stored);
+            if (constant === null) {
+                return null;
+            }
+            args.append(tree.types.add(constant));
+            continue;
+        }
+        const child = valueRow(tree, forms, stored);
         if (child === null) {
             return null;
         }

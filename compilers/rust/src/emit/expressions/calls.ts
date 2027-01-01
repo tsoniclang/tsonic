@@ -182,7 +182,14 @@ export function prepareInput(
     use: Use,
 ): void {
     const target: borrow<SharedTarget> = call.target.target;
-    if (!is<Id<InstanceKey>>(target) || !use.mode.read()) {
+    if (!use.mode.read()) {
+        return;
+    }
+    if (is<Id<ExternalKey>>(target) && page.layout.wholeString(target, position)) {
+        frame.wholeInputs.insert(use.expression.position, 0, 1);
+        return;
+    }
+    if (!is<Id<InstanceKey>>(target)) {
         return;
     }
     const saved = use.save;
