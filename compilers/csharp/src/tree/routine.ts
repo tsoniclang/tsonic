@@ -49,7 +49,8 @@ export function stableAliases(row: Routine): Map<uint32, uint32> {
         }
         const slot = row.variables[item.variable];
         if (
-            slot.mode !== "ref " ||
+            (slot.mode !== "ref " && slot.mode !== "in ") ||
+            slot.scoped ||
             (slot.fromSource && !item.savedOperand) ||
             slot.captured ||
             !slot.backing.isEmpty() ||
@@ -65,6 +66,8 @@ export function stableAliases(row: Routine): Map<uint32, uint32> {
         }
         const local = row.variables[source.slot];
         if (
+            (slot.mode === "in " && local.mode !== "in ") ||
+            local.scoped ||
             local.captured ||
             local.type.cell ||
             local.type.address ||

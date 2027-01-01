@@ -787,9 +787,15 @@ against declarations, never against a different file's local spelling.
 ## Saved operands and declaration identity
 
 A selected operand can carry its source's suggested name without declaring
-that name. A saved writable reference to a stable local uses that local
+that name. A saved reference to a stable local uses that local
 directly when both addresses remain identical and neither binding is
-reassigned by reference. Preserve authored declarations and comments.
+reassigned by reference. A readonly alias may reuse an equally readonly
+home. Keep distinct access modes and scoped lifetime boundaries.
+Preserve authored declarations and comments.
+
+When an initializer or store still exceeds the line limit after formatting
+its operands, put the value on one indented continuation when it fits
+there. A long for header can break between its three clauses.
 
 Use separate internal keys for homonyms in different namespaces. A support
 file can see a declaration from the root namespace and one from a library

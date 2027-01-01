@@ -2,10 +2,21 @@ import { initializer } from "./numbers.js";
 import type { Expression } from "../tree/expression.js";
 import { withCaller } from "./runtime/executor.js";
 import { ReadyTask, AsyncTask } from "../tree/routine.js";
-import { Reference, Literal, FieldAccess, Binary, Child, Invoke, Cast, type Operand } from "../tree/expression.js";
+import {
+    Aggregate,
+    Syntax,
+    Reference,
+    Literal,
+    FieldAccess,
+    Binary,
+    Child,
+    Invoke,
+    Cast,
+    type Operand,
+} from "../tree/expression.js";
 import { typeName } from "./types.js";
 import { referenceCode } from "./loan.js";
-import { childCode, directCode, declarationCode, initialAddress, invocation, lineValue } from "./code.js";
+import { construction, childCode, directCode, declarationCode, initialAddress, invocation, lineValue } from "./code.js";
 import {
     Declare,
     Evaluate,
@@ -65,7 +76,12 @@ export function statement(
         const first = initial === null ? "" : component(symbols, row, row.statements[initial], null);
         const test = condition === null ? "" : directCode(symbols, row, condition);
         const step = advance === null ? "" : component(symbols, row, row.statements[advance], null);
-        return `for (${first}; ${test}; ${step})`;
+        const flat = `for (${first}; ${test}; ${step})`;
+        if (indent === null || (indent + flat).characterCount() <= 120) {
+            return flat;
+        }
+        const next = "\n" + indent + "    ";
+        return `for (${next}${first};${next}${test};${next}${step})`;
     }
     if (is<ForEach>(value)) {
         const collection = childCode(symbols, row, value.collection);
@@ -181,6 +197,31 @@ function release(symbols: Symbols, value: ReleaseValue): string {
     return collect(symbols, call, value.collect);
 }
 
+function showsType(symbols: Symbols, item: Expression, type: string): boolean {
+    if (is<Invoke>(item)) {
+        return construction(symbols, item) === type;
+    }
+    if (is<Aggregate>(item)) {
+        return item.extent === null && item.armIndex === null && item.type.keyword === type;
+    }
+    if (is<Syntax>(item) && item.typePrefix === "new ") {
+        return type === item.qualifier || type === item.qualifier + "[]";
+    }
+    return false;
+}
+
+function assignment(left: string, operator: string, right: string, indent: string | null): string {
+    const head = left + " " + operator;
+    const flat = head + " " + right;
+    if (indent !== null && !right.contains("\n") && (indent + flat).characterCount() >= 120) {
+        const next = indent + "    " + right;
+        if (next.characterCount() < 120) {
+            return head + "\n" + next;
+        }
+    }
+    return flat;
+}
+
 function component(symbols: Symbols, row: Routine, value: Statement, indent: string | null): string {
     if (is<Declare>(value)) {
         const variable = row.variables[value.variable];
@@ -225,15 +266,17 @@ function component(symbols: Symbols, row: Routine, value: Statement, indent: str
             return `${prefix}${type} ${name}`;
         }
         const item: borrow<Expression> = row.expressions[initial];
-        const bind = byref.isEmpty() ? "" : "ref ";
-        const lead = `${prefix}${type} ${name} = ${bind}`;
+        const inferred = byref.isEmpty() && showsType(symbols, item, typeName(variable.type));
+        const declaration = `${prefix}${inferred ? "var" : type} ${name}`;
+        const operator = byref.isEmpty() ? "=" : "= ref";
+        const lead = `${declaration} ${operator} `;
         const source =
             byref.isEmpty() && is<Literal>(item)
                 ? initializer(item, symbols, type)
                 : byref.isEmpty() && is<Cast>(item)
                   ? declarationCode(symbols, row, initial, type)
                   : lineValue(symbols, row, initial, lead, indent);
-        return lead + source;
+        return assignment(declaration, operator, source, indent);
     }
     if (is<Evaluate>(value)) {
         const node: borrow<Expression> = row.expressions[value.value];
@@ -257,7 +300,7 @@ function component(symbols: Symbols, row: Routine, value: Statement, indent: str
                 return change;
             }
         }
-        return lead + right;
+        return assignment(left, value.operator, right, indent);
     }
     throw new Error("Invalid C# statement component");
 }

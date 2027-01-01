@@ -7,7 +7,7 @@ import type { Line, Statement } from "./statement.js";
 import type { Type } from "./type.js";
 
 /** [lld] Lexical C# block. Children are appended directly by the statement writer. */
-/** [lld] Map transparent ref locals to stable source slots. Use the selected operand save to distinguish an inherited name suggestion from an authored declaration. Reject any slot rebound with = ref, projected reference, retained descriptor, source declaration, comment, backing, capture or conversion. */
+/** [lld] Map transparent ref locals to stable source slots. Use the selected operand save to distinguish an inherited name suggestion from an authored declaration. A readonly save can reuse a readonly home with identical access and lifetime. Reject scoped locals and any slot rebound with = ref, projected reference, retained descriptor, source declaration, comment, backing, capture or conversion. */
 export function stableAliases(row: Routine): Map<uint32, uint32> {
     design();
 }

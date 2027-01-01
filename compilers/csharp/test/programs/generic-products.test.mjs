@@ -985,3 +985,32 @@ export function main(): void {
     assert.match(code, /Key<bool>/);
     assert.match(code, /Key<Text>/);
 });
+
+test("direct construction infers the local type while a converted payload keeps the union type", () => {
+    const code = run(`class Point { x: int32; constructor(x: int32) { this.x = x; } }
+class Unknown { }
+type Choice = Point | Unknown;
+function get(value: Choice): int32 { return is<Point>(value) ? value.x : 0; }
+export function main(): void {
+    let point = new Point(4);
+    let choice: Choice = new Point(7);
+    if (point.x + get(choice) !== 11) throw new Error("type");
+}`);
+    assert.match(code, /var point = new Point\(4\);/);
+    assert.match(code, /Choice choice = (?:\(Choice\)\()?new Point\(7\)/);
+    assert.doesNotMatch(code, /var choice = new Point/);
+});
+
+test("a readonly input used after a later argument has no second name", () => {
+    const code = run(`class Pair { a: int32; b: int32; constructor(n: int32) { this.a = n; this.b = n; } }
+function read(pair: Pair, n: int32): int32 { return pair.a + n; }
+function next(n: mut<int32>): int32 { n += 1; return n; }
+function step(pair: Pair, n: mut<int32>): int32 { return read(pair, next(n)); }
+export function main(): void {
+    let pair = new Pair(4);
+    let n: int32 = 2;
+    if (step(pair, n) !== 7 || n !== 3) throw new Error("read");
+}`);
+    assert.doesNotMatch(code, /ref readonly Pair \w+ = ref pair;/);
+    assert.match(code, /Read\((?:in )?pair,/);
+});

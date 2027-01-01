@@ -202,6 +202,14 @@ export function parameterList(head: string, inputs: string[], tail: string, inde
     return "(" + next + inputs.join("," + next) + ")";
 }
 
+export function construction(symbols: Symbols, value: Invoke): string | null {
+    if (!value.direct || value.native || value.lexical || value.slot !== null || !value.qualifier.isEmpty()) {
+        return null;
+    }
+    const type = symbols.constructors.get(value.method);
+    return type === null || value.constructed.isEmpty() ? type : value.constructed;
+}
+
 export function invocation(symbols: Symbols, row: Routine, value: Invoke, lead: string, indent: string | null): string {
     if (value.native && value.modes.len() !== 0 && value.modes[0] === "project") {
         const owner = operand(symbols, row, value.arguments[0]);
@@ -217,7 +225,7 @@ export function invocation(symbols: Symbols, row: Routine, value: Invoke, lead: 
     }
     const direct = value.direct && !value.native && value.slot === null;
     const member = direct && value.qualifier.isEmpty() && symbols.members.contains(value.method);
-    const ctor = direct ? symbols.constructors.get(value.method) : null;
+    const ctor = construction(symbols, value);
     const extension = direct && symbols.extensions.contains(value.method);
     let target = "";
     if (extension) {
@@ -240,7 +248,7 @@ export function invocation(symbols: Symbols, row: Routine, value: Invoke, lead: 
             : member
               ? `${operand(symbols, row, value.arguments[0])}.${symbols.method(value.method)}`
               : ctor !== null
-                ? "new " + symbols.spelling(value.constructed.isEmpty() ? ctor : value.constructed)
+                ? "new " + symbols.spelling(ctor)
                 : slot !== null
                   ? `CompilerServices.I${value.method}_${slot}`
                   : value.native

@@ -127,3 +127,8 @@ export function lineValue(symbols: Symbols, row: Routine, index: uint32, lead: s
 function presentArm(symbols: Symbols, type: Type, arm: uint32, value: string, contextual: boolean): string {
     design();
 }
+
+/** [lld] Return the type explicitly constructed by a direct call, with the open application when selected. The invocation and the declaration use this same decision. */
+export function construction(symbols: Symbols, value: Invoke): string | null {
+    design();
+}
