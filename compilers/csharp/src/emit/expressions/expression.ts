@@ -619,6 +619,10 @@ function projected(frame: Frame, value: uint32): boolean {
     let at = value;
     while (true) {
         const row: borrow<Expression> = frame.routine.expressions[at];
+        if (is<Reference>(row) && !row.constant) {
+            const local = frame.routine.variables[row.slot];
+            return !local.backing.isEmpty() || local.type.address;
+        }
         if (!is<FieldAccess>(row)) {
             return is<Syntax>(row) && row.projection;
         }

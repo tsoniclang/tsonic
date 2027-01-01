@@ -206,6 +206,7 @@ export function genericCases() {
         unionDefinitions,
         frameDefinitions,
         ambiguousArms,
+        optionalArms,
         listDefinitions,
         literalDefinitions,
         checkedOperations,
@@ -664,6 +665,38 @@ function unionDefinitions(api) {
     for (const type of owners) {
         assert.throws(() => api.writtenDefinitions(assembly, selected, type, null), /Only records and unions/);
     }
+}
+
+// The one arm beside null is a record or a list. Its contents decide whether it is the same definition.
+function optionalArms(api) {
+    const source = `
+        class Slot<T> {
+            part: { value: T } | null;
+            rows: T[] | null;
+            other: { other: T } | null;
+            constructor() { this.part = null; this.rows = null; this.other = null; }
+            empty(): boolean { return this.part === null && this.rows === null && this.other === null; }
+        }
+        export function run(): boolean { return new Slot<int32>().empty() && new Slot<boolean>().empty(); }
+    `;
+    const assembly = checked(api, { library: true, source });
+    const selected = api.textSelection(assembly, "run");
+    const rows = api
+        .readings(assembly, selected)
+        .map(({ number, device }) => api.readingBody(selected, number, device))
+        .filter(row => row.definition.name === "empty");
+    assert.equal(rows.length, 2);
+    const groups = api.writtenDefinitions(assembly, selected, null, null);
+    const offset = groups[0] + 1;
+    const [first, second] = rows.map(row => api.originalTypes(assembly, selected, row.number));
+    assert.equal(first.length, 9);
+    for (const i of [1, 4, 7]) {
+        assert.equal(first[i + 1], second[i + 1]);
+        assert.notEqual(first[i], second[i]);
+        assert.equal(groups[offset + first[i]], groups[offset + second[i]]);
+    }
+    assert.notEqual(first[2], first[8]);
+    assert.notEqual(groups[offset + first[1]], groups[offset + first[7]]);
 }
 
 // The list constructor has an installation and an implicit return. Its caller
