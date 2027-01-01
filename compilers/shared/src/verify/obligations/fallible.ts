@@ -167,6 +167,9 @@ export class Fallible {
         if (!row.content.owned()) {
             return false;
         }
+        if (this.course.body.rows.joinedEnd(slot) === 2) {
+            return true;
+        }
         if (this.course.evidence.delayed(row.type)) {
             return this.close(slot, row.type);
         }

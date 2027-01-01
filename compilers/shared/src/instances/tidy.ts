@@ -7,7 +7,7 @@ import { sealStructure } from "./structure.js";
 import type { Arena } from "../base/identity/arena.js";
 import { Id } from "../base/identity/id.js";
 import { type Uint32Vector, zeros } from "../base/identity/uint32-vector.js";
-import { Body, BodyRows } from "../core/bodies/body.js";
+import { Body, BodyRows, TemplateTypes } from "../core/bodies/body.js";
 import { type Capture, Widen } from "../core/operations/build.js";
 import { LoopMark, ScopeMark } from "../core/storage/marks.js";
 import { type Operation, type OperationId, OperationRow } from "../core/operations/operation.js";
@@ -238,4 +238,19 @@ export function withoutIdleRows(body: owned<Body>, kept: Kept, stamps: mut<BodyS
     return !kept.expanded && kept.count === body.rows.operations.count() && complete(uses)
         ? move(body)
         : tidy(body, kept, uses, stamps, null);
+}
+
+export function chosenForm(body: Body, stamps: mut<BodyStamps>): Body {
+    const open: borrow<TemplateTypes | null> = body.rows.template;
+    if (open === null) {
+        throw new Error("Expected a template for a written form");
+    }
+    const all = allOf(body);
+    const uses = new Uses(body, all);
+    if (!complete(uses)) {
+        throw new Error("A chosen form must preserve its original numbering");
+    }
+    let copy = tidy(body, all, uses, stamps, null);
+    copy.rows.template = new TemplateTypes(body, open.choices);
+    return move(copy);
 }

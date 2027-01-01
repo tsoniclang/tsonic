@@ -24,6 +24,7 @@ import { Keys } from "../../instances/keys.js";
 import { Demands } from "../../verify/places/demands.js";
 import { Threads } from "../../verify/obligations/threads.js";
 import { copyDefinition, publish, publishClosure, publishCopy, settled } from "../types/declarations.js";
+import { Forms } from "../templates/forms.js";
 import { Bonds } from "../templates/bonds.js";
 import { Demand } from "../applications/demand.js";
 import { contained, Groups } from "../templates/groups.js";
@@ -525,6 +526,7 @@ export class Bodies {
         if (effects === null) {
             return false;
         }
+        const forms = new Forms(this.pending, facts, effects, rows.constants);
         const groups = new Groups(facts, effects);
         let demands = new Demands();
         let threads = new Threads();
@@ -538,6 +540,19 @@ export class Bodies {
             const published = i < this.pending.published;
             const relocation = move(open.projected.relocation);
             open.projected.relocation = null;
+            if (published && !demand.early) {
+                const form = forms.additional(open, this.stamps);
+                if (form !== null) {
+                    let obligations = new Demands();
+                    let workers = new Threads();
+                    let verified = groups.check(move(form), rows.constants, obligations, workers, reports);
+                    if (verified === null || !obligations.solve(reports) || !workers.solve(reports)) {
+                        return false;
+                    }
+                    const index = rows.written.add(verified.take());
+                    rows.writtenAt.insert(i, 0, index.position);
+                }
+            }
             const code = groups.check(move(open), published ? rows.constants : this.hidden, demands, threads, reports);
             if (reports.stopped()) {
                 return false;

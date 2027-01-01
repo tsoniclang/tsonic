@@ -1,10 +1,10 @@
 /** [lld]
- * In both modes take the union of failure at reachable direct witnesses
+ * Take the union of failure at reachable direct witnesses
  * of each retained requirement. Identify one open requirement by its
  * contract and member. A total witness cannot clear an earlier failure.
  * Never feed this contract into source checking or a closed call.
  *
- * In joined mode own the two loan requirements of a written definition. Finish the partition
+ * Own the two loan requirements of a written definition. Finish the partition
  * first. Join corresponding binding positions and results in each routine
  * family. This includes receivers, parameters and captures. For a retained
  * static requirement join the receiver, corresponding formal parameters and
@@ -54,7 +54,6 @@ export function familyLoans(
     program: Program,
     selected: Selection,
     routines: Uint32Vector,
-    joinLoans: boolean,
     failures: mut<RequirementFailures>,
 ): PairIndex {
     design();

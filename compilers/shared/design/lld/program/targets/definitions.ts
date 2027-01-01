@@ -1,49 +1,110 @@
 /** [lld]
- * Own the written representative of every selected host instance and nominal or union layout.
- * Retain the verified rows and ids. Record open type positions before substitution.
- * Start together only within a single template or nominal declaration. Compare ordered
- * fields and their storage with the parameters restored. Compare signatures, operations,
- * uses and outcomes at the routine that requires them. Propagate a field storage split to
- * its container and a callee split to its callers. Do not propagate a method split back
- * to its receiver. Keep the selected operations for every closed application.
- * Choose a single loan policy before solving. With joinLoans, combine
- * the two may requirements after solving, once per partition. Otherwise
- * preserve each selected requirement as part of equality with no additions
- * or propagation. Use the same policy for the initial groups and every
- * refinement. No writer may override individual facts. Only refinement
- * accepts opaque layout and routine keys. Inequality of two keys can split
- * a candidate and cannot join two. Require the current group at every referenced
- * layout and direct call. Split monotonically until no representative changes.
+ * Own the written representative and the reason for each additional group. Use the nominal declaration
+ * and the checked method template, with the original field and method parameter identities, once.
+ * Program.classLayout(type).fields gives the ordered Field rows. A nominal Field.declared is its open
+ * type and Field.type its closed type. The method's application.owner names the owner. formals(owner)
+ * and formals(id) are separate ordered lists. Use argument for either binder, never a closed-type search.
+ * Each selected application keeps its own proof. Read differences from open sites at their decisions.
+ * A static requirement takes the varying operation at its site, including a no-op end if the type has none.
+ * Close dependencies to a fixed point. Only a difference that cannot be forwarded statically propagates.
+ * Join the two may requirements after solving, once per partition. No writer may
+ * override the selected facts. Only refinement
+ * accepts layout and routine keys. Only records and unions accept nonzero layout keys.
+ * Reject a layout key on a class. Its stored loan positions follow declaration order and have
+ * the same count for every application, including a loan held through a type parameter.
+ * A routine key can split a candidate and cannot join two. A direct call whose owner or
+ * type arguments determine the callee can select its body statically. Keep the alternatives
+ * at the call. Propagate a dependency when types alone cannot distinguish its choices.
+ * Split monotonically until no representative changes.
  * A static interface requirement instead depends on its retained open
  * signature and the selected call effects. Preserve its closed witness.
- * A fresh split in a recursive callee reaches its callers on the next pass.
- * Keep quotation arguments, generated copies and missing correspondence separate. The plan never changes selection.
+ * A native key names a documented target limit. Count the first distinguishing site of each additional
+ * written group once. Never change a selected application or use a second field table.
  */
 import { design } from "../../design.js";
-import type { PairIndex } from "../../base/identity/pair-index.js";
-import type { RequirementFailures } from "./family-loans.js";
 import type { Result, Storage, SelectedBody } from "./control/bodies.js";
 import type { Uint32Vector } from "../../base/identity/uint32-vector.js";
 import type { IdList } from "../../base/identity/list.js";
 import type { DeclarationId } from "../../names/declarations/declaration.js";
 import type { List } from "../../platform/list.js";
 import type { TypeId, TypeRow } from "../../types/rows/type-rows.js";
-import type { BindingRef, ExpressionRef } from "../../core/bodies/structure.js";
+import type { BindingRef, ExpressionRef, Point } from "../../core/bodies/structure.js";
 import type { InstanceId, InstanceKey, RequirementKey } from "../../core/storage/key.js";
-import type { borrow, origins, owned } from "../../platform/core.js";
+import type { borrow, origins, owned, ImplicitlyCopyable, uint32 } from "../../platform/core.js";
 import type { Program, StaticContract } from "../rows/program.js";
+import type { Written } from "./publication/written.js";
 import type { Selection } from "./publication/select.js";
 
 import type { SharedShape } from "./families.js";
+/** [lld] A declaration or body application. The same argument can fill two distinct binders. */
+export type Subject = InstanceId | TypeId;
+
+export class EndRequirement implements ImplicitlyCopyable {
+    readonly needed: boolean;
+    readonly fails: boolean;
+    constructor(needed: boolean, fails: boolean) {
+        design();
+    }
+}
+
+/** [lld] Point in the written body of this additional method group. */
+export class BranchChoice implements ImplicitlyCopyable {
+    readonly point: Point;
+    constructor(point: Point) {
+        design();
+    }
+}
+
+/** [lld] A method only. A parameter cannot by itself split a class. */
+export class UnrepresentableParameter implements ImplicitlyCopyable {
+    readonly position: uint32;
+    constructor(position: uint32) {
+        design();
+    }
+}
+
+export class DomainChoice implements ImplicitlyCopyable {}
+
+/** [lld] These positions select the departure and work in the written body of this method group. */
+export class ExitChoice implements ImplicitlyCopyable {
+    readonly entry: uint32;
+    readonly ordinal: uint32;
+    constructor(entry: uint32, ordinal: uint32) {
+        design();
+    }
+}
+
+/** [lld] A target supplies the key at refine. Its named limit and example belong to the target design. */
+export class TargetLimit implements ImplicitlyCopyable {
+    readonly key: uint32;
+    constructor(key: uint32) {
+        design();
+    }
+}
+
+export type Split = BranchChoice | UnrepresentableParameter | DomainChoice | ExitChoice | TargetLimit;
+
+class DefinitionScope {
+    readonly program: borrow<Program, program>;
+    readonly selected: borrow<Selection, selected>;
+    readonly sources: Uint32Vector;
+    constructor(program: Program, selected: Selection) {
+        design();
+    }
+}
+
+/** [lld] Internal ordered partition with reasons indexed by final representative. */
+class Partition {
+    members: Uint32Vector;
+    groups: Uint32Vector;
+    reasons: List<Split | null>;
+}
+
 export type { Representatives };
 
 class Representatives {
-    constructor(
-        types: owned<Uint32Vector>,
-        bodies: owned<Uint32Vector>,
-        raised: owned<PairIndex>,
-        failures: owned<RequirementFailures>,
-    ) {
+    private readonly forms: Written;
+    constructor(scope: DefinitionScope, types: owned<Partition>, bodies: owned<Partition>) {
         design();
     }
     /** [lld]
@@ -77,6 +138,35 @@ class Representatives {
     requirementCallFails(body: SelectedBody, ref: ExpressionRef): boolean {
         design();
     }
+    /** [lld] Null for the first group of its declaration. Query a representative once when counting.
+     * Members give the same answer as their representative, also after a target refinement. */
+    reason(subject: Subject): Split | null {
+        design();
+    }
+    /** [lld] The union of the selected end requirements on this binder in the final group.
+     * This sets a static bound. Never infer which closed ends run or where they run from this answer. */
+    end(subject: Subject, parameter: TypeId): EndRequirement {
+        design();
+    }
+    /** [lld]
+     * The body to emit once for this group. All members name the same selected body under the
+     * group's choices and joined static requirements. It supplies declared types, uses, homes,
+     * calls, plans, exits and continuations. A required end occurs at every verified site, including
+     * where one closed witness supplies a no-op. The closed proofs stay with Selection.
+     * A singleton returns its ordinary body from the supplied selection.
+     */
+    written(selected: Selection, id: InstanceId): borrow<SelectedBody, this | selected> {
+        design();
+    }
+    /** [lld]
+     * Validate the reference against the written body. Return every distinct closed callee
+     * in order of first use by a member in program order when the site selects more than
+     * one written direct callee. Return no choices for a single group or a requirement.
+     */
+    choices(id: InstanceId, ref: ExpressionRef): List<InstanceId> {
+        design();
+    }
+
     routine(id: InstanceId): InstanceId {
         design();
     }
@@ -118,7 +208,7 @@ export class OperationSites {
 
 export class Definitions {
     readonly groups: Representatives;
-    constructor(program: Program, selected: Selection, joinLoans: boolean) {
+    constructor(program: Program, selected: Selection) {
         design();
     }
     /** [lld]
@@ -128,6 +218,16 @@ export class Definitions {
      * conflate class, method and interface parameters with equal spellings.
      */
     formals(subject: InstanceId | TypeId | DeclarationId): List<Formal> {
+        design();
+    }
+
+    /** [lld] Resolve an owner or method binder by declaration and position. Null for an unrelated binder. */
+    argument(subject: Subject, parameter: TypeId): TypeId | null {
+        design();
+    }
+    /** [lld] For a parameter of this application return its closed language end and failure.
+     * Reject an unrelated binder. Native storage destruction remains with the target. */
+    end(subject: Subject, parameter: TypeId): EndRequirement {
         design();
     }
 
@@ -160,7 +260,7 @@ export class Definitions {
         design();
     }
 
-    /** [lld] Supply the open source, declaration pattern, binders and application together. Each writer refines union identities by the same layout keys used for classes. Null without a witnessed open form, and for a type that is no union. */
+    /** [lld] Supply the open source, declaration pattern, binders and application together. Only structural types allow layout keys. Null without a witnessed open form, and for a type that is no union. */
     union(type: TypeId): origins<SharedShape | null, this> {
         design();
     }
@@ -181,6 +281,7 @@ export class Definitions {
     }
 
     /** [lld]
+     * Require zero layout keys outside records and unions. Reject a class key.
      * Return a separate refinement of the program groups. Neither the groups nor the keys are changed.
      * The member with the lowest rank represents its group, then the lowest position. A target ranks a
      * member by the native bounds that its arguments need, so the representative has the weakest bounds.

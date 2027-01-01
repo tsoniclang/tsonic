@@ -6,6 +6,7 @@
  */
 
 import { design } from "../../design.js";
+import type { PairIndex } from "../../base/identity/pair-index.js";
 import type { BodyStamp, Point, StatementRef } from "./structure.js";
 import type { ExpressionRow, Link, Local, ScopeRow, StatementRow, Structure } from "./links.js";
 import type { List } from "../../platform/list.js";
@@ -25,16 +26,29 @@ import type { InstanceKey, RequirementKey } from "../storage/key.js";
 import type { Slot, SlotId } from "../storage/slot.js";
 import type { PassingMode, TypeId, TypeRow } from "../../types/rows/type-rows.js";
 
+/** [lld] A decision from the original ordered operations. The destination is the retained
+ * decision or the boundary of its selected arm in the resulting operations. */
+export class Branch implements ImplicitlyCopyable {
+    readonly source: uint32;
+    readonly destination: uint32;
+    readonly yes: boolean;
+
+    constructor(source: uint32, destination: uint32, yes: boolean) {
+        design();
+    }
+}
+
 export class TemplateTypes {
+    readonly choices: List<Branch>;
     calls: List<InstanceKey | RequirementKey | null>;
-    /** [lld] Size of the original place-step prefix. Substitution appends synthesized steps outside it. A compacted body has no template correspondence. */
-    readonly steps: uint32;
+    /** [lld] Declared types in the original place-step prefix. Substitution appends synthesized steps outside it. A compacted body has no template correspondence. */
+    readonly steps: IdList<TypeRow>;
     readonly owner: BodyStamp;
     readonly slots: IdList<TypeRow>;
     readonly expressions: IdList<TypeRow>;
     readonly result: TypeId | null;
 
-    constructor(source: Body) {
+    constructor(source: Body, choices: List<Branch>) {
         design();
     }
 }
@@ -44,6 +58,10 @@ export class TemplateTypes {
  * Only the producer can seal them. No partially filled Structure escapes.
  */
 export class BodyRows {
+    /** [lld] Only for ordinary verification of a written form. Key by declared type, including
+     * the parameter identity. One denotes a required end, two an end that can fail.
+     * The closed application never receives the requirements of another application. */
+    joined: PairIndex | null;
     template: TemplateTypes | null;
     /** [lld] Fresh project stamp shared by the structure and all its links. */
     readonly owner: BodyStamp;
@@ -112,6 +130,12 @@ export class BodyRows {
     }
 
     /** [lld] Fail on an unsealed build. A proof-only Body cannot be constructed. */
+    /** [lld] Read the joined duty at the original slot of a written proof. A generated
+     * home or an ordinary application has no additional obligation. */
+    joinedEnd(slot: SlotId): uint32 {
+        design();
+    }
+
     structure(): borrow<Structure, this> {
         design();
     }

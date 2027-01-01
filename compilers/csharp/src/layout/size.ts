@@ -377,7 +377,7 @@ export class ShapeTable {
         this.endNames = new Map<uint32, string>();
         let platform = zeros(program.types.count());
         let flags = zeros(program.types.count());
-        this.definitions = new Definitions(program, selected, false);
+        this.definitions = new Definitions(program, selected);
         this.addressed = new Addressed(program, selected);
         this.styleNames = true;
         lastingRows(program, selected, flags);

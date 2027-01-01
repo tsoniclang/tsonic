@@ -1,3 +1,4 @@
+import type { Verified } from "../../core/bodies/verified.js";
 import type { BodyStamps } from "../../core/bodies/structure.js";
 import type { Driver, EntryPoints } from "./driver.js";
 import { PackedStorage, type AddressDemand } from "./packed.js";
@@ -129,6 +130,8 @@ export class ProgramRows {
     private readonly absent: null;
     modules: Table<ModuleKey, Module>;
     comments: Comments;
+    written: Arena<Verified>;
+    writtenAt: PairIndex;
     instances: Table<InstanceKey, Instance>;
     closures: Table<ClosureKey, Closure>;
     deliveries: Table<DeliveryKey, Delivery>;
@@ -182,6 +185,8 @@ export class ProgramRows {
         this.absent = null;
         this.modules = new Table<ModuleKey, Module>();
         this.comments = new Comments();
+        this.written = new Arena<Verified>();
+        this.writtenAt = new PairIndex();
         this.instances = new Table<InstanceKey, Instance>();
         this.closures = new Table<ClosureKey, Closure>();
         this.deliveries = new Table<DeliveryKey, Delivery>();

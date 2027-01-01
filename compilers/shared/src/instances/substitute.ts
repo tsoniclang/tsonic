@@ -373,7 +373,7 @@ export function substitute(
     const value = given === null || type === null || absent(fields, type) ? null : new Result(type, given.content);
     kept.project(code.ways, selected);
     if (corresponding) {
-        result.template = new TemplateTypes(body);
+        result.template = new TemplateTypes(body, code.choices);
     }
     sealStructure(ids, result);
     return withoutIdleRows(new Body(move(result), body.inputs, body.captures, value, body.root), kept, stamps);

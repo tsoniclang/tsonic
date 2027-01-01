@@ -836,7 +836,7 @@ function signature(view: Observations, id: BodyId, homes: owned<List<InputHome>>
     const loans = output.content.owned()
         ? null
         : storage.loans(view.selected.loans.nodes.slots.result(view.program, view.selected.bodies, view.number));
-    const result = new Result(output.result, output.content, output.origins, loans);
+    const result = new Result(view.resultType(output.result), output.content, output.origins, loans);
     const convention = new ReturnConvention(result, view.selected.failures.body(view.number));
     let receiver: BindingRef | null = null;
     let parameters = createList<BindingRef>();
@@ -1020,7 +1020,7 @@ export function publishBody(
         }
         let source = new ExpressionSite(
             site,
-            row.type,
+            view.expressionType(i, row.type),
             view.place(key),
             exits.entered(key),
             view.names.expression(view.points, key),

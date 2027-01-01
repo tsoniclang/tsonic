@@ -12,6 +12,8 @@
  */
 
 import { design } from "../../design.js";
+import type { Verified } from "../../core/bodies/verified.js";
+import type { PairIndex } from "../../base/identity/pair-index.js";
 import type { BodyStamps } from "../../core/bodies/structure.js";
 import type { Driver, EntryPoints } from "./driver.js";
 import { PackedStorage, type AddressDemand } from "./packed.js";
@@ -122,6 +124,10 @@ export class ProgramRows {
     programThread: Uint32Vector;
     modules: Table<ModuleKey, Module>;
     comments: Comments;
+    /** [lld] Extra verification only for a chosen generic form whose joined obligations
+     * are absent from the representative. Index by application in this program. */
+    written: Arena<Verified>;
+    writtenAt: PairIndex;
     instances: Table<InstanceKey, Instance>;
     closures: Table<ClosureKey, Closure>;
     deliveries: Table<DeliveryKey, Delivery>;

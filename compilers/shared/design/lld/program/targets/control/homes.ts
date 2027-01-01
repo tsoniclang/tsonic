@@ -140,6 +140,17 @@ export class SlotState {
 }
 
 /** [lld] Preserve the order of structure bindings followed by proof-only slots. */
+/** [lld] Preserve the body number for selected facts and the proof chosen for publication
+ * together. Look up homes and observations on this proof, including for a written form. */
+export class PublishedProof {
+    readonly number: uint32;
+    readonly code: borrow<Verified, code>;
+
+    constructor(number: uint32, code: Verified) {
+        design();
+    }
+}
+
 export class Homes {
     /** [lld] Both kinds of extended read are known before a move can be selected. */
     readonly delayed: DelayedReads;
@@ -164,7 +175,7 @@ export class Homes {
      * For each suspended traversal retain its checked element index or lowered scalar
      * counter, marking that counter suspended and written before testing any supply.
      */
-    constructor(program: Program, selected: Facts, number: uint32, points: PointUses, makers: Fillers) {
+    constructor(program: Program, selected: Facts, proof: PublishedProof, points: PointUses, makers: Fillers) {
         design();
     }
 

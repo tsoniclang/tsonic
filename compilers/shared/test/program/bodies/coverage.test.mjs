@@ -10,7 +10,7 @@ import {
     transferReads,
     transferExits,
 } from "./readings/transfers.mjs";
-import { distinctCalls, inferredCalls, writtenDefinitions } from "./readings/generics.mjs";
+import { distinctCalls, genericCases, inferredCalls, writtenDefinitions } from "./readings/generics.mjs";
 import { test } from "node:test";
 import { libraries } from "../../../../../tests/programs/comparisons/libraries.mjs";
 import { compare } from "../../cases/comparison/compare.mjs";
@@ -219,6 +219,9 @@ test("every admitted root publishes both cleanup projections in each reached dom
     await context.test("equivalent written declarations retain every closed application", () =>
         writtenDefinitions(api),
     );
+    for (const check of genericCases()) {
+        await context.test("written generic applications / " + check.name, () => check(api));
+    }
     await context.test("observation sites split only the calls that need a narrower proof", () => distinctCalls(api));
     await context.test("a shared field and its place have the same physical arms", () => sharedAlternatives(api));
     await context.test("specialized tests retain only live decisions", () => decidedTests(api));

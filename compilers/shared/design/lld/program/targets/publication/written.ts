@@ -1,0 +1,31 @@
+/** [lld]
+ * Publish one form for each group with more than one member. Use the declared
+ * types and original sites with the proof for the joined requirements.
+ * Reuse the ordinary body of a singleton. Preserve every closed selection.
+ * Accumulate distinct applications at direct calls with different written callees.
+ * A static interface call already has its requirement and supplies no alternatives.
+ * Validate even an empty answer against the stamp and range of the written body.
+ */
+import { design } from "../../../design.js";
+import type { Uint32Vector } from "../../../base/identity/uint32-vector.js";
+import type { borrow, uint32 } from "../../../platform/core.js";
+import type { ExpressionRef } from "../../../core/bodies/structure.js";
+import type { InstanceId } from "../../../core/storage/key.js";
+import type { List } from "../../../platform/list.js";
+import type { Program } from "../../rows/program.js";
+import type { SelectedBody } from "../control/bodies.js";
+import type { Selection } from "./select.js";
+
+export class Written {
+    constructor(program: Program, selected: Selection, groups: Uint32Vector) {
+        design();
+    }
+
+    choices(group: uint32, ref: ExpressionRef): List<InstanceId> {
+        design();
+    }
+
+    body(selected: Selection, group: uint32): borrow<SelectedBody, this | selected> {
+        design();
+    }
+}

@@ -57,7 +57,6 @@ export function familyLoans(
     program: Program,
     selected: Selection,
     routines: Uint32Vector,
-    joinLoans: boolean,
     failures: mut<RequirementFailures>,
 ): PairIndex {
     let peers = new LoanPeers();
@@ -72,7 +71,7 @@ export function familyLoans(
         }
         const body = selected.body(i, new Host());
         const first = routines.at(i);
-        if (joinLoans && first !== i) {
+        if (first !== i) {
             family(peers, selected.body(first, new Host()), body);
         }
         for (let j: uint32 = 0; j < rowCount(open.calls); j += 1) {
@@ -92,14 +91,11 @@ export function familyLoans(
             if (call.target.fails) {
                 failures.include(key, first, j);
             }
-            if (!joinLoans) {
-                continue;
-            }
             const prior = witnesses.insert(key.contract.position, key.member.position, target.position);
             if (prior !== null && prior !== target.position) {
                 witness(peers, selected.body(prior, new Host()), selected.body(target.position, new Host()));
             }
         }
     }
-    return joinLoans ? peers.close(selected.facts.storage, selected.facts.loans) : new PairIndex();
+    return peers.close(selected.facts.storage, selected.facts.loans);
 }

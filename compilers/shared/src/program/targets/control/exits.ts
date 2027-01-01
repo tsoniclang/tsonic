@@ -226,6 +226,7 @@ export class Actions {
             const type = ended(program, code, action.work);
             const work = action.work;
             const slot = is<RunEnd>(work) ? wholeSlot(code.body, code.facts.releases.at(work.step).place) : null;
+            const joined: uint32 = slot === null ? 0 : code.body.rows.joinedEnd(slot);
             const empty = scope !== null && slot !== null && scope.selected.ends.emptyLocal(scope.number, slot);
             const omitted =
                 empty ||
@@ -238,10 +239,10 @@ export class Actions {
                 type !== null &&
                 scope.selected.contents.throws(type) &&
                 !scope.selected.failures.release(type);
-            if (is<Possible>(action.failure) && !empty && !total) {
+            if (is<Possible>(action.failure) && (joined === 2 || (!empty && !total))) {
                 this.failing.replace(i, 1);
             }
-            if (this.fails(id) || (!omitted && required(program, code, action.work, type, scope))) {
+            if (this.fails(id) || joined !== 0 || (!omitted && required(program, code, action.work, type, scope))) {
                 this.requiredWork.replace(i, 1);
             }
             if (this.semantic(id) || storage.retained(code, id, action.work)) {

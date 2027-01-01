@@ -116,12 +116,12 @@ function origin(view: Observations, id: ActionId): SourceSite {
     return siteOf(view.program, rowAt(tree.statements, tree.root.position).site.origin);
 }
 
-function ending(request: Request, value: owned<Location>, type: TypeId): EndValue {
+function ending(request: Request, value: owned<Location>, type: TypeId, declared: TypeId): EndValue {
     const view: borrow<Observations> = request.exits.view;
     const end = view.program.cleanup(type);
     const form = view.selected.bodies.form(view.program, view.number);
     const mayWait = form.mayWaitAtEnd(view.program.types.kind(type), request.closing);
-    return new EndValue(move(value), type, is<Duty>(end) ? end.hook : null, false, mayWait);
+    return new EndValue(move(value), declared, type.same(declared) && is<Duty>(end) ? end.hook : null, false, mayWait);
 }
 
 function install(view: Observations, row: Write, id: StartId): InstallValue {
@@ -298,12 +298,12 @@ function duty(request: Request, id: ActionId): Work {
             if (rowCount(place.path) === 0) {
                 return new ReleaseStorage(root);
             }
-            return new EndValue(move(place), code.body.place(release.place).type, null, true, false);
+            return new EndValue(move(place), view.declaredPlace(release.place), null, true, false);
         }
         if (is<IfReady>(release.when)) {
             return new EndOffer(root);
         }
-        return ending(request, move(place), code.body.place(release.place).type);
+        return ending(request, move(place), code.body.place(release.place).type, view.declaredPlace(release.place));
     }
     const slot = endedSlot(code, id);
     if (slot === null) {
@@ -324,7 +324,7 @@ function duty(request: Request, id: ActionId): Work {
             );
         }
     }
-    return ending(request, new Location(local, createList<Component>()), type);
+    return ending(request, new Location(local, createList<Component>()), type, view.declaredSlot(slot));
 }
 
 class Segment implements ImplicitlyCopyable {

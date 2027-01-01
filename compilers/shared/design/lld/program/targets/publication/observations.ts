@@ -22,8 +22,9 @@ import type { Verified } from "../../../core/bodies/verified.js";
 import type { ConstantId } from "../../../core/storage/constant.js";
 import type { PlaceId } from "../../../core/storage/place.js";
 import type { SlotId } from "../../../core/storage/slot.js";
-import type { borrow, origins, uint32 } from "../../../platform/core.js";
+import type { borrow, origins, uint32, ImplicitlyCopyable } from "../../../platform/core.js";
 import type { List } from "../../../platform/list.js";
+import type { TypeId } from "../../../types/rows/type-rows.js";
 import type { Program } from "../../rows/program.js";
 import type { Facts } from "../selection/facts.js";
 import type { Binding, Domain } from "../control/bodies.js";
@@ -37,12 +38,40 @@ import type { Access, Location, MeasuredLength, Resumption } from "../control/ev
  * preserve all required owners. A back edge enters with the next iteration's
  * bindings. Never retain an observation from a previous activation.
  */
+/** [lld] Select the proof for group emission, preserving the representative's occurrence identities. */
+export class WrittenStamp implements ImplicitlyCopyable {
+    readonly owner: BodyStamp;
+    constructor(owner: BodyStamp) {
+        design();
+    }
+}
+
 export class Observations {
     /** [lld] The closed types, locations and signatures used by this selection. */
     readonly program: borrow<Program, program>;
     /** [lld] Use the final demand, dispatch, loan, failure and end answers. */
     readonly selected: borrow<Facts, selected>;
     /** [lld] BodyList number shared by the host and device selections. */
+    /** [lld] For publication of a written group use the declared type at the original site.
+     * The selected application and generated sites retain their verified types. */
+    readonly writing: boolean;
+
+    declaredSlot(slot: SlotId): TypeId {
+        design();
+    }
+
+    declaredPlace(id: PlaceId): TypeId {
+        design();
+    }
+
+    expressionType(position: uint32, closed: TypeId): TypeId {
+        design();
+    }
+
+    resultType(closed: TypeId): TypeId {
+        design();
+    }
+
     readonly number: uint32;
     /** [lld] Host number including bound helpers, or dense SelectedKernels.devices position on Device. */
     readonly selectedNumber: uint32;
@@ -64,7 +93,13 @@ export class Observations {
     readonly unresolved: ExpressionRef | null;
 
     /** [lld] Resolve the selected number to the proof body. Index scopes, slots and last support before lending any answer. */
-    constructor(program: Program, selected: Facts, selectedNumber: uint32, domain: Domain, owner: BodyStamp) {
+    constructor(
+        program: Program,
+        selected: Facts,
+        selectedNumber: uint32,
+        domain: Domain,
+        stamp: BodyStamp | WrittenStamp,
+    ) {
         design();
     }
 

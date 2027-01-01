@@ -3,6 +3,8 @@
  * Owns: Project each exit's retained actions, guard samples and observable changes
  * Use the verified completion and replacement points to place each change
  * once. Compare the retained changes together with the actions they guard.
+ * Keep the verified static end of a written parameter even where the
+ * selected closed witness has no work. Follow its verified failure path.
  * Excludes: Deciding occupancy or inventing additional transfers
  */
 
