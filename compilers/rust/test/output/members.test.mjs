@@ -957,3 +957,20 @@ test("an author's isSome is not evidence for a presence pattern", () => {
     assert.match(code, /c\.is_some\(\)/);
     runClient(project, "fn main() { assert_eq!(library::total(), 17); }");
 });
+
+test("a projected optional read retains the temporary through the selected arm", () => {
+    const { project, diagnostic } = emit(`
+        class Label {
+            readonly text: string | null;
+            constructor(text: owned<string | null>) { this.text = move(text); }
+        }
+        function label(some: boolean): Label {
+            if (some) return new Label("value");
+            return new Label(null);
+        }
+        function inspect(text: string): boolean { return text === "value"; }
+        export function run(some: boolean): boolean { return inspect(label(some).text ?? ""); }
+    `);
+    assert.equal(diagnostic, null);
+    runClient(project, "fn main() { assert!(library::run(true)); assert!(!library::run(false)); }");
+});

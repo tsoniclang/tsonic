@@ -31,6 +31,27 @@ test("a method independent of a nested native field keeps one receiver", () => {
     checkClient(project, 'assert_eq!(library::small(1), "counter"); assert_eq!(library::large(1), "counter");');
 });
 
+test("a string read leaves the independent value type open", () => {
+    const { project, diagnostic } = emit(`
+        class Lookup<K, V> {
+            value: V;
+            constructor(value: owned<V>) { this.value = move(value); }
+            probe(key: K): int32 { return 42; }
+        }
+        export function narrow(key: string, value: int32): int32 {
+            return new Lookup<string, int32>(value).probe(key);
+        }
+        export function wide(key: string, value: int64): int32 {
+            return new Lookup<string, int64>(value).probe(key);
+        }
+    `);
+    assert.equal(diagnostic, null);
+    const code = project.files.map(file => file.text).join("\n");
+    assert.equal((code.match(/fn probe\b/g) ?? []).length, 1);
+    assert.match(code, /fn probe\([^)]*&str/);
+    checkClient(project, 'assert_eq!(library::narrow("a", 1), library::wide("b", 2));');
+});
+
 test("map updates check the actual key and evaluate the fallback only on a miss", () => {
     const { project, diagnostic } = emit(`import { Map } from "common:collections";
 

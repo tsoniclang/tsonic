@@ -416,10 +416,8 @@ function convention(
         if (!row.mode.owned() && distinctAccess(program, selection, row.type, row.mode.read())) {
             return id.position + 1;
         }
-        if (input && row.mode.read() && program.types.kind(row.type).same(kindString)) {
-            // A supplied str slice need not have a String owner to lend as &T.
-            return id.position + 1;
-        }
+        // A slice has its own calling convention. Other parameters can still vary.
+        const slice = input && row.mode.read() && program.types.kind(row.type).same(kindString);
         const uniform = row.mode.read() && (input || internal);
         if (
             uniform &&
@@ -432,7 +430,7 @@ function convention(
         }
         const address = uniform || pointer(program, row.type, row.mode);
         const next = keys.count() + 2;
-        const prior = keys.insert(key, address ? 1 : 0, next);
+        const prior = keys.insert(key, slice ? 2 : address ? 1 : 0, next);
         key = prior === null ? next : prior;
     }
     return program.instances() + key + 1;

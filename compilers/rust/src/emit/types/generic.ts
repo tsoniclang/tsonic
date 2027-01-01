@@ -462,6 +462,10 @@ export function routineStorage(tree: mut<Tree>, page: Source, open: TypeId | nul
     ) {
         return storage;
     }
+    const shape = page.program.types.at(open).shape;
+    if (is<Variable>(shape) && page.layout.families.binder(page.program, key, shape) === null) {
+        return storage;
+    }
     const value = argument(tree, new Forms(page.program, page.layout), key, open, id);
     return wrapped(tree, storage, value);
 }

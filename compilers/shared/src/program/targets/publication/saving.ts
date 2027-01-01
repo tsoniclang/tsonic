@@ -347,6 +347,7 @@ function finishesHere(view: Observations, ref: ExpressionRef, slot: SlotId): boo
         is<Projection<Child>>(row.kind) &&
         !is<AtIndex<Child>>(row.kind.part) &&
         row.kind.base.expression.position === ref.position &&
+        !is<Lend | SelectOnly>(view.action(parent)) &&
         !view.selected.contents.containsLoan(row.type)
     );
 }

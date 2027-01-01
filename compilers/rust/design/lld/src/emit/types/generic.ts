@@ -53,7 +53,7 @@ export function variantStorage(tree: mut<Tree>, forms: Forms, union: TypeId, arm
 export function fieldStorage(tree: mut<Tree>, forms: Forms, owner: TypeId, index: uint32, storage: Type): Type {
     design();
 }
-/** [lld] Apply declared parameters to the outermost storage, keeping the selected reference form. */
+/** [lld] Apply declared parameters to the outermost storage, keeping the selected reference form. A fixed variable keeps its entire selected storage, including a string slice. */
 export function routineStorage(tree: mut<Tree>, page: Source, open: TypeId | null, id: TypeId, storage: Type): Type {
     design();
 }
