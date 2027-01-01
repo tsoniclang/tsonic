@@ -1,3 +1,4 @@
+import { onlyArm } from "../layout/union.js";
 import {
     boundArgument,
     argumentOrigins,
@@ -72,6 +73,7 @@ import {
     loanRecord,
     spanFrom,
     usesOrigin,
+    wildcard,
     openInput,
     ownChanges,
     ownReads,
@@ -416,11 +418,36 @@ function ownedResult(link: mut<Link>, body: SelectedBody, inputs: Run<Parameter>
         }
         return parameter.type;
     }
-    if (carried || !input.mode.mutable()) {
-        return type;
-    }
     const key = body.id;
     const self = position === null && is<Id<InstanceKey>>(key) && link.names.methods.name(key) !== null;
+    if (!usesOrigin(link, type, true) && !input.mode.owned()) {
+        const first = inputs.count - rowCount(signature.parameters);
+        if (carried) {
+            if (!ownReads(link, input.type)) {
+                return type;
+            }
+            if (self) {
+                const read = link.plain(originRead);
+                return readFrom(link, type, read, null);
+            }
+            const name = inputName(link, inputs, position === null ? first - 1 : first + position);
+            const owner = link.plain(name);
+            const origin = link.plain(new Associated(owner, originRead.name));
+            return readFrom(link, type, origin, null);
+        }
+        if (!self) {
+            const id = link.tree.parameters.item(inputs, position === null ? first - 1 : first + position);
+            const own = ownOrigins(link, input.type, input.mode, id);
+            if (own !== null) {
+                let extra = new IdList<Binding>();
+                const pointer = cellInput(link, input.type, input.mode);
+                const read = joinedValues(link, own, extra, false, pointer);
+                return readFrom(link, type, read, null);
+            }
+        }
+    } else if (carried || !input.mode.mutable()) {
+        return type;
+    }
     let names = new IdList<Binding>();
     if (!self) {
         const first = inputs.count - rowCount(signature.parameters);
@@ -467,8 +494,8 @@ export function sourceRoutine(
         result.mode.owned() &&
         is<Ordinary>(body.form) &&
         is<Host>(body.domain) &&
-        loanRecord(link, result.type) &&
-        usesOrigin(link, output, true)
+        loanRecord(link, onlyArm(link.program, result.type) ?? result.type) &&
+        wildcard(link, output)
     ) {
         output = ownedResult(link, body, inputs, output);
     }

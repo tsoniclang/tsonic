@@ -595,3 +595,47 @@ test("a guarded local installed only after a failing operation starts vacant", (
     );
     assert.doesNotMatch(code, /var bodies = Keep\(/);
 });
+
+test("a call and an empty arm keep the optional pointer tied to the original argument", () => {
+    const code = checkedOwner(
+        "conditional-borrow",
+        `
+        class Note { readonly n: int32; constructor(n: int32) { this.n = n; } }
+        function choose(note: Note, present: boolean): borrow<Note | null, note> {
+            return present ? note : null;
+        }
+        function read(note: Note, ask: boolean, present: boolean): int32 {
+            const part: borrow<Note | null> = ask ? choose(note, present) : null;
+            if (part === null) return 0;
+            return part.n;
+        }
+        export function main(): void {
+            const note = new Note(23);
+            if (read(note, true, true) !== 23 || read(note, true, false) !== 0 || read(note, false, true) !== 0) throw new Error("choice");
+        }
+    `,
+    );
+    assert.doesNotMatch(code, /Pointer\[Note, ImmUnsafeAnyOrigin\]/);
+});
+
+test("a read interface keeps the receiver and the loan in the receiver", () => {
+    const code = checkedOwner(
+        "read-through-interface",
+        `
+        class Note { readonly n: int32; constructor(n: int32) { this.n = n; } }
+        interface Numbered { number(): int32; }
+        class Page implements Numbered {
+            readonly note: borrow<Note, note>;
+            constructor(note: Note) { this.note = note; }
+            number(): int32 { return this.note.n; }
+        }
+        function read(value: Numbered): int32 { return value.number(); }
+        export function main(): void {
+            const note = new Note(22);
+            const page = new Page(note);
+            if (read(page) !== 22 || note.n !== 22) throw new Error("page");
+        }
+    `,
+    );
+    assert.doesNotMatch(code, /(?:Page|Numbered)\[ImmUnsafeAnyOrigin/);
+});

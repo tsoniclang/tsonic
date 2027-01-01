@@ -15,7 +15,7 @@ import type { ExpressionId } from "../frame/expression.js";
 import type { Link } from "../frame/link.js";
 import { ending, Endings } from "../releases/ending.js";
 import { loopParameter } from "../frame/arguments.js";
-import { contentType, origin, pointerTo, storeType, openInput } from "./typing.js";
+import { readFrom, contentType, origin, pointerTo, storeType, openInput } from "./typing.js";
 import { releaseName } from "../../layout/view.js";
 import { concat, decimal } from "../../platform/format.js";
 import { runtimeFailure, runtimeTakeobject } from "../../runtime/catalog.js";
@@ -25,7 +25,15 @@ import { copyNever, Method, StructEnd, StructField, StructForm, StructItem } fro
 import { Routine } from "../../tree/routine.js";
 import { Evaluate, If } from "../../tree/statement.js";
 import type { Statement } from "../../tree/statement.js";
-import { Parameter, conventionEnd, conventionRead, Outcome, Type, conventionChange } from "../../tree/type.js";
+import {
+    originRead,
+    Parameter,
+    conventionEnd,
+    conventionRead,
+    Outcome,
+    Type,
+    conventionChange,
+} from "../../tree/type.js";
 
 export const objectName = "object";
 
@@ -64,6 +72,16 @@ export function environmentType(link: mut<Link>, id: ClosureId): Id<Type> {
     return link.tree.types.add(new Type(binding, run));
 }
 
+// The only supplier visible to a dispatch method is its callable.
+export function boxedEnvironment(link: mut<Link>, id: ClosureId): Id<Type> {
+    const form = environmentType(link, id);
+    if (!lends(link, id, false)) {
+        return form;
+    }
+    const read = link.plain(originRead);
+    return readFrom(link, form, read, null);
+}
+
 // Whether something in it has a planned release, and whether that can fail or needs the loop.
 export function endsPlanned(link: Link, id: ClosureId): boolean {
     return link.layout.environments.convention(id).planned;
@@ -79,7 +97,7 @@ export function endsThrowing(link: Link, id: ClosureId): boolean {
 
 // The same end of a block in a dispatch branch and at a known release.
 export function endObject(link: mut<Link>, id: ClosureId, object: ExpressionId, loop: ExpressionId | null): Statement {
-    const form = environmentType(link, id);
+    const form = boxedEnvironment(link, id);
     const value = applied(link, runtimeTakeobject, form, object);
     if (!endsPlanned(link, id)) {
         return new Evaluate(value, false);

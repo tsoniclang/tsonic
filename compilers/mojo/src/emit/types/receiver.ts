@@ -38,8 +38,17 @@ import {
 } from "../frame/expression.js";
 import { heldRead, holding, rebound } from "../frame/held.js";
 import type { Link } from "../frame/link.js";
-import { Type, SignatureInput, conventionRead } from "../../tree/type.js";
-import { usesOrigin, changesLoans, contentType, pointerTo, readFrom, readsLoans, valueType } from "./typing.js";
+import { Associated, OriginOfPlaces, originRead, Type, SignatureInput, conventionRead } from "../../tree/type.js";
+import {
+    ownReads,
+    usesOrigin,
+    changesLoans,
+    contentType,
+    pointerTo,
+    readFrom,
+    readsLoans,
+    valueType,
+} from "./typing.js";
 
 // Lowering §29.1. A closed local read carries its actual receiver, with the origin of the view.
 
@@ -155,11 +164,27 @@ export function readView(
         return invoke2(link.tree, make, tag, subject);
     }
     let carried: Id<Type> | null = null;
+    let read: Id<Type> | null = null;
     if (nested && (count !== 1 || readsLoans(link, concrete))) {
         // One origin stands for the loan of the object and the loans inside it.
         let form = valueType(link, type);
         let closed = receiverType(link, concrete, false);
         const saved = placeType(link.tree, value);
+        if (saved !== null && !slice) {
+            let places = new IdList<Type>();
+            const name = link.plain(saved.owner);
+            const field = saved.field;
+            const address = field === null ? name : link.plain(new Associated(name, field));
+            places.append(address);
+            if (ownReads(link, concrete)) {
+                const record = link.plain(saved);
+                places.append(link.plain(new Associated(record, originRead.name)));
+            }
+            const run = link.tree.types.run(places);
+            read = link.plain(new OriginOfPlaces(run, true));
+            form = readFrom(link, form, read, null);
+            closed = readFrom(link, closed, read, null);
+        }
         const width = link.names.families.changes.count(concrete);
         if (
             saved !== null &&
@@ -182,7 +207,8 @@ export function readView(
     let fields = new IdList<Expression>();
     if (count !== 1) {
         if (nested) {
-            const slot = receiverType(link, concrete, true);
+            const raw = receiverType(link, concrete, true);
+            const slot = read === null ? raw : readFrom(link, raw, read, null);
             const exact = carried === null ? slot : objectOrigins(link, concrete, slot, carried);
             const optional = typeValue(link.tree, exact);
             subject = invoke1(link.tree, optional, subject);

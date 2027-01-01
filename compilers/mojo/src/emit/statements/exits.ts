@@ -55,7 +55,7 @@ import {
     wholeResult,
     resultPointer,
     readFrom,
-    usesOrigin,
+    wildcard,
 } from "../types/typing.js";
 import { typedInput } from "../values/union.js";
 import { runtimeCheckindex, runtimeSplitcheck } from "../../runtime/catalog.js";
@@ -225,7 +225,7 @@ function provedCall(reading: Reading, frame: Frame, call: Call<Use, Invocation>,
 // A protected expression can have several independent origins, some unnamed until the call is typed.
 function beforeCall(frame: mut<Frame>, form: Id<Type>, call: ExpressionId | null): ExpressionId {
     const name = frame.link.tree.bindings.add(temporary("result", 1));
-    if (call !== null && usesOrigin(frame.link, form, true)) {
+    if (call !== null && wildcard(frame.link, form)) {
         frame.statement(new BeforeCall(name, call));
     } else {
         frame.statement(new Variable(name, form, null));

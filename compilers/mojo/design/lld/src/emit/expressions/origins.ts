@@ -1,5 +1,7 @@
+import type { CallSignature } from "@core/storage/signature";
 /** [lld]
  * Owns: The origin of a loan that several branches can supply, and the one cast to a proven origin.
+ * A branch already in optional form can supply a read loan just like its present arm. Use the selected origins of a call or the support of the place. The absent branch supplies no owner.
  * Excludes: The owner of a returned loan, which returning.ts selects, and the variable of the choice.
  */
 
@@ -26,6 +28,17 @@ export class Owners {
     }
 
     branch(this: mut<Owners>, reading: Reading, frame: mut<Frame>, use: Use, type: TypeId, source: TypeId): void {
+        design();
+    }
+
+    /** [lld] Take the supplier of a call from each original position in its result binding. A carried origin belongs to the record at that position. */
+    call(
+        this: mut<Owners>,
+        reading: Reading,
+        frame: mut<Frame>,
+        call: Call<Use, Invocation>,
+        signature: CallSignature,
+    ): void {
         design();
     }
 

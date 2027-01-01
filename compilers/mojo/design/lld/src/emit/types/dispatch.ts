@@ -2,6 +2,7 @@
  * Owns: Function and interface adapters over selected native alternatives.
  * Supply a ref input to a native record by lending its place with heldRead. The executor, when present, precedes user inputs.
  * Use the shared header of mutable positions for a closed read interface. Use a single erased position for an opaque callable.
+ * A typed read or take from a box uses the enclosing input's origin for the loans in its payload. Taking the object still consumes that box exactly once.
  * Excludes: Searching for possible calls among emitted bodies.
  */
 

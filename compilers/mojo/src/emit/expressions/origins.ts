@@ -3,14 +3,14 @@ import { projectField } from "./places.js";
 import { IdList } from "@base/identity/list";
 import { Uint32Vector } from "@base/identity/uint32-vector";
 import { Id } from "@base/identity/id";
-import type { Call, FunctionValue } from "@core/bodies/expressions";
+import { Call, type FunctionValue, type ExpressionKind } from "@core/bodies/expressions";
 import { BindingRef } from "@core/bodies/structure";
 import type { ClosureKey } from "@core/storage/key";
 import { CallSignature } from "@core/storage/signature";
 import type { Invocation, Signature } from "@program/targets/control/bodies";
 import { type borrow, type ImplicitlyCopyable, is, type mut, type uint32 } from "@platform/core";
 import { rowAt, rowCount } from "@platform/list";
-import { Deref, FieldPath, type Location, type Use } from "@program/targets/control/events";
+import { Deref, FieldPath, type Location, type Use, type Suspension } from "@program/targets/control/events";
 import { mutablePassing, type PassingMode, readPassing, type TypeId } from "@types/rows/type-rows";
 import { loanMaybe, loanUnion, loanView, loanWide, loanForm } from "../../layout/loan.js";
 import { absence, dispatched, onlyArm, scalar } from "../../layout/union.js";
@@ -34,7 +34,7 @@ import { type Held, heldAs, heldChange, heldRead, heldSpan, heldValue, holding, 
 import type { Link } from "../frame/link.js";
 import type { Reading } from "../frame/source.js";
 import { captureSlot, lends } from "../types/environment.js";
-import { changesLoans, interfaceLoan, loanRecord, readLoan, readsLoans } from "../types/typing.js";
+import { changesLoans, lent, interfaceLoan, loanRecord, readLoan, readsLoans } from "../types/typing.js";
 
 // The places that one loan can refer to.
 export class Owners {
@@ -58,7 +58,37 @@ export class Owners {
         if (!joins(frame.link, type, source)) {
             this.known = false;
         } else if (!absence(reading.program, source)) {
-            this.add(reading, frame, use);
+            const node: borrow<ExpressionKind<Use, Invocation, Suspension>> = reading.body.expression(
+                use.expression,
+            ).kind;
+            if (is<Call<Use, Invocation>>(node) && is<CallSignature>(node.target.signature) && this.mode.read()) {
+                this.call(reading, frame, node, node.target.signature);
+            } else {
+                this.add(reading, frame, use);
+            }
+        }
+    }
+
+    // Include only the arguments named by the result binding, never a temporary for the call.
+    call(
+        this: mut<Owners>,
+        reading: Reading,
+        frame: mut<Frame>,
+        call: Call<Use, Invocation>,
+        signature: CallSignature,
+    ): void {
+        const origins = reading.program.types.binding(signature.origins);
+        for (let i: uint32 = 0; i < origins.count(); i += 1) {
+            const row = origins.at(i);
+            const position = row.parameter;
+            const input: borrow<Use | null> = position === null ? call.receiver : rowAt(call.inputs, position);
+            if (input === null) {
+                this.known = false;
+            } else if (row.carried) {
+                this.carried(reading, frame, input);
+            } else {
+                this.add(reading, frame, input);
+            }
         }
     }
 
@@ -288,7 +318,9 @@ function joins(link: Link, type: TypeId, source: TypeId): boolean {
         // The record names its own loans in the same type.
         return false;
     }
-    return source.same(type) ? !form.whole : form.same(loanMaybe) && armOf(link, type, source) !== null;
+    return source.same(type)
+        ? !form.whole || form.same(loanMaybe)
+        : form.same(loanMaybe) && armOf(link, type, source) !== null;
 }
 
 function armOf(link: Link, type: TypeId, source: TypeId): TypeId | null {
@@ -450,6 +482,10 @@ export function granted(link: mut<Link>, joined: JoinedLoan, source: TypeId, val
     if (absence(link.program, source)) {
         return link.tree.addExpression(absent);
     }
+    if (source.same(joined.type) && loanForm(link.program, source, false).same(loanMaybe)) {
+        const optional = lent(link, source, false, joined.origin);
+        return rebound(link, intrinsicRebindVar, optional, value);
+    }
     const arm = armOf(link, joined.type, source);
     const held = heldAs(link, arm === null ? joined.type : arm, joined.mode);
     return grant(link, joined.origin, value, held);
@@ -508,18 +544,7 @@ export function calledOrigin(
         // Mojo refuses a second element of the same list for change in one call.
         return null;
     }
-    const origins = reading.program.types.binding(signature.origins);
-    const receiver: borrow<Use | null> = call.receiver;
     let owners = new Owners(mode);
-    for (let i: uint32 = 0; i < origins.count(); i += 1) {
-        const position = origins.at(i).parameter;
-        if (position !== null) {
-            owners.add(reading, frame, rowAt(call.inputs, position));
-        } else if (receiver !== null) {
-            owners.add(reading, frame, receiver);
-        } else {
-            return null;
-        }
-    }
+    owners.call(reading, frame, call, signature);
     return owners.origin(frame.link);
 }

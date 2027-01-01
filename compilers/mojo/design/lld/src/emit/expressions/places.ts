@@ -1,4 +1,5 @@
 /** [lld] Start a guarded local with Keep(value) only at its initialized declaration, in an ordinary non-suspending scope without a catch, earlier reservation or later store. Its selected storage, takes and release plan are unchanged. */
+/** [lld] Base inference on whether the local is assigned again. A local initialized once may infer its type even if it permits mutation. An absent initial value still needs its optional type. */
 /** [lld] An absent argument that no assignment can replace has no live loans. Declare it with static read and empty change positions. */
 /** [lld] Infer a local slice directly from the view, even though its elements are writable. Only reassignment of the span can change its origin. */
 /** [lld] Infer the origin of a local mutable span from the slice that initialized it. */

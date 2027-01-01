@@ -5,7 +5,7 @@ import { intrinsicStaticOrigin, intrinsicRebindVar } from "../../tree/intrinsic.
 import type { Link } from "../frame/link.js";
 import { hasStorage } from "../adapters/apply.js";
 import { fieldChoice } from "../values/fields.js";
-import { readFrom, usesOrigin, loanRecord, wholeResult, wholeUnion, readsLoans, valueType } from "../types/typing.js";
+import { readFrom, wildcard, loanRecord, wholeResult, wholeUnion, readsLoans, valueType } from "../types/typing.js";
 import {
     Read,
     SharedField,
@@ -457,12 +457,7 @@ function startsFilled(frame: Frame, id: BindingRef): boolean {
     }
     const local = frame.body.binding(id);
     const declaration = local.declaration;
-    if (
-        declaration === null ||
-        !local.mode.owned() ||
-        !loanRecord(frame.link, local.type) ||
-        !frame.link.layout.changes(local.type)
-    ) {
+    if (declaration === null || !local.mode.owned() || !loanRecord(frame.link, local.type)) {
         return false;
     }
     const statement = frame.body.statement(declaration);
@@ -551,12 +546,14 @@ export function settle(reading: Reading, frame: mut<Frame>, id: BindingRef, valu
             frame.statement(new Inferred(name, given, false));
         } else {
             let exact = type;
-            if (empty && !binding.mutable && usesOrigin(frame.link, type, true)) {
+            const replaced =
+                binding.mutable && frame.link.names.records.order(frame.body).refilled.at(id.position) !== 0;
+            if (empty && !replaced && wildcard(frame.link, type)) {
                 const none = frame.link.runtimeType(runtimeEmptyChange);
                 const read = frame.link.plain(intrinsicStaticOrigin);
                 exact = readFrom(frame.link, type, read, none);
             }
-            const declared = initialized(frame.link, name, exact, given, binding.mutable);
+            const declared = initialized(frame.link, name, exact, given, replaced);
             frame.statement(declared);
         }
     }

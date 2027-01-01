@@ -228,12 +228,17 @@ of an object or of a temporary slice descriptor.
 
 The origin parameters of a read-only interface wrapper come from the same layout as its uses. A read pointer to a receiver whose fields retain a mutable loan needs both the pointer origin and the mutable origin of the receiver.
 
-    var index = SourceIndex[ImmUnsafeAnyOrigin](lend(lines))
-    var facts = ConditionFacts[ImmUnsafeAnyOrigin, MutUnsafeAnyOrigin](
-        10, None, Optional[Pointer[Checking[ImmUnsafeAnyOrigin, MutUnsafeAnyOrigin], ImmUnsafeAnyOrigin]](lend(checking))
-    )
+    var index = SourceIndex[origin_of(lines)](lend(lines))
 
-When the concrete receiver itself holds loans, use the declared storage origins of the view and of its optional field in the constructor. The address of a local receiver can have a shorter origin than the loans inside it. Inferring all arguments from that address would require those origins to be identical. Keep the checked loan and its owner unchanged. A plain receiver can still infer the origin of its own address.
+When the receiver holds loans, join its address and the read origin that
+it carries. For a receiver called `checking` this is
+`ImmOrigin(origin_of(checking, type_of(checking).origin_r))`.
+Give the view, its optional field and the pointer in that field the same
+read origin. Preserve the separate change positions of the receiver,
+for example `type_of(checking).table_origin`. The caller can finish
+using the view before the owners behind the receiver go out of scope.
+A plain receiver supplies its address alone. An absent alternative
+supplies no address.
 
 One delivery needs just its receiver. Store a typed read pointer to
 the existing object with the receiver origin, or the read span itself

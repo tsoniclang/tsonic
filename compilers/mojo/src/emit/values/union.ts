@@ -1,7 +1,17 @@
 import { runtimeEmptyChange } from "../../runtime/catalog.js";
 import { objectOrigins } from "../frame/origins.js";
 import { Id } from "@base/identity/id";
-import { conventionOwn, LoanOrigin, PlaceType, Outcome, Parameter, readOrigin, Type } from "../../tree/type.js";
+import {
+    Associated,
+    originRead,
+    conventionOwn,
+    LoanOrigin,
+    PlaceType,
+    Outcome,
+    Parameter,
+    readOrigin,
+    Type,
+} from "../../tree/type.js";
 import {
     intrinsicOptional,
     intrinsicRebind,
@@ -63,6 +73,7 @@ import {
 import {
     loanRecord,
     usesOrigin,
+    ownReads,
     openInput,
     readFrom,
     unionInputs,
@@ -188,16 +199,18 @@ function testArm(link: mut<Link>, union: TypeId, value: ExpressionId, arm: TypeI
 
 // The pointer supplies its own origin and the pointee supplies each stored change independently.
 function behindLoan(link: mut<Link>, from: TypeId, type: Id<Type>, binding: Id<Binding>): Id<Type> {
-    if (
-        !usesOrigin(link, type, true) ||
-        !loanRecord(link, from) ||
-        link.names.families.applied(from) ||
-        link.names.families.changes.count(from) === 0
-    ) {
+    if (!loanRecord(link, from) || link.names.families.applied(from)) {
         return type;
     }
     const owner = link.plain(new PlaceType(binding, null, true));
-    return objectOrigins(link, from, type, owner);
+    let exact = type;
+    if (usesOrigin(link, type, false) && ownReads(link, from)) {
+        const read = link.plain(new Associated(owner, originRead.name));
+        exact = readFrom(link, type, read, null);
+    }
+    return usesOrigin(link, exact, true) && link.names.families.changes.count(from) !== 0
+        ? objectOrigins(link, from, exact, owner)
+        : exact;
 }
 
 // An empty arm has no address. Keep the type of a single evaluated loan for every other arm.
@@ -205,7 +218,8 @@ function injection(link: mut<Link>, from: TypeId, to: TypeId, value: ExpressionI
     const row = link.tree.expressions.at(value);
     if (loanForm(link.program, from, false).whole) {
         const fromEmpty = link.plain(intrinsicStaticOrigin);
-        return lent(link, to, false, fromEmpty);
+        const empty = lent(link, to, false, fromEmpty);
+        return readFrom(link, empty, fromEmpty, null);
     }
     if (!is<Reference>(row)) {
         throw new Error("The origin of an injected loan needs its evaluated binding");

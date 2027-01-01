@@ -47,7 +47,7 @@ import {
     endsLooped,
     endsPlanned,
     endsThrowing,
-    environmentType,
+    boxedEnvironment,
     objectName,
     keepsAddress,
     capturedArgument,
@@ -61,6 +61,7 @@ import {
     pointerTo,
     readsLoans,
     resultType,
+    readFrom,
     valueType,
     closedInput,
 } from "./typing.js";
@@ -101,7 +102,15 @@ import { operatorEqual } from "../../tree/operator.js";
 import { Routine } from "../../tree/routine.js";
 import { Assign, Evaluate, Handler, If, Protect, Raise, Return, Variable } from "../../tree/statement.js";
 import type { Statement } from "../../tree/statement.js";
-import { Parameter, conventionEnd, conventionOwn, conventionPlace, conventionRead, Outcome } from "../../tree/type.js";
+import {
+    originRead,
+    Parameter,
+    conventionEnd,
+    conventionOwn,
+    conventionPlace,
+    conventionRead,
+    Outcome,
+} from "../../tree/type.js";
 import type { Convention, Type } from "../../tree/type.js";
 
 export const codeName = "code";
@@ -370,7 +379,7 @@ function consuming(
     result: Id<Type> | null,
 ): IdList<Statement> {
     let inside = new IdList<Statement>();
-    const form = environmentType(dispatch.link, target);
+    const form = boxedEnvironment(dispatch.link, target);
     const object = dispatch.part(objectName);
     const taken = applied(dispatch.link, runtimeTakeobject, form, object);
     inside.append(dispatch.link.tree.addStatement(new Variable(environment, form, taken)));
@@ -466,7 +475,7 @@ function calling(link: mut<Link>, type: TypeId, name: string): Method {
                 inputs.append(capturedArgument(dispatch.link, target, held));
             } else if (captures !== 0) {
                 const object = dispatch.part(objectName);
-                const form = environmentType(dispatch.link, target);
+                const form = boxedEnvironment(dispatch.link, target);
                 const place = applied(dispatch.link, runtimeKnown, form, object);
                 const captured = load(dispatch.link.tree, place, true);
                 inputs.append(capturedArgument(dispatch.link, target, captured));
@@ -522,7 +531,12 @@ function received(dispatch: mut<Dispatch>, concrete: TypeId, owned: boolean): Ex
         const count = dispatch.part(countName);
         return applied2(dispatch.link, runtimeKnownview, inside, object, count);
     }
-    const form = valueType(dispatch.link, concrete);
+    const stored = valueType(dispatch.link, concrete);
+    let form = stored;
+    if (readsLoans(dispatch.link, concrete)) {
+        const read = dispatch.link.plain(originRead);
+        form = readFrom(dispatch.link, stored, read, null);
+    }
     const place = applied(dispatch.link, owned ? runtimeTakeobject : runtimeKnown, form, object);
     if (owned) {
         return place;

@@ -7,6 +7,7 @@
 /** [lld]
  * Owns: Native tags and selected conversions.
  * An injected loan names the active alternative's change positions. Only positions absent in this alternative have the empty origin.
+ * Use the read origin carried by the concrete pointee for the type inside an optional pointer. The pointer keeps its own origin. The absent alternative has no pointee or address.
  * Excludes: Inferring membership by testing source names.
  */
 
