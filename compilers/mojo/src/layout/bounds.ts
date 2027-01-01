@@ -5,8 +5,11 @@ import type { InstanceId, InstanceKey } from "@core/storage/key";
 import { type borrow, type ImplicitlyCopyable, is, move, type mut, type uint32 } from "@platform/core";
 import { rowAt, rowCount } from "@platform/list";
 import type { Program } from "@program/rows/program";
-import { Host } from "@program/targets/control/bodies";
-import { kindNominal, kindRecord, kindStaticValue, kindUnion } from "@types/domains/domains";
+import { Host, type Target, type Invocation } from "@program/targets/control/bodies";
+import type { Use, Suspension } from "@program/targets/control/events";
+import { Call, type ExpressionKind } from "@core/bodies/expressions";
+import { MachineTarget, ListAction, listClear } from "@core/operations/machine";
+import { kindList, kindNominal, kindRecord, kindStaticValue, kindUnion } from "@types/domains/domains";
 import { type TypeId, type TypeRow, Variable } from "@types/rows/type-rows";
 import { fieldRun } from "./class.js";
 import { instanceTarget } from "@program/targets/parameters/dependence";
@@ -57,6 +60,37 @@ export function memberBody(members: Uint32Vector, id: InstanceId): boolean {
 
 export function openBody(opened: Uint32Vector, groups: Representatives, id: InstanceId): boolean {
     return opened.at(groups.routine(id).position) !== 0;
+}
+
+// The native list operation ends its elements in place. A planned release drains the list instead.
+function cleared(
+    program: Program,
+    layout: Layout,
+    source: Definitions,
+    id: InstanceId,
+    kind: ExpressionKind<Use, Invocation, Suspension>,
+): TypeId | null {
+    if (!is<Call<Use, Invocation>>(kind)) {
+        return null;
+    }
+    const target: borrow<Target> = kind.target.target;
+    if (!is<MachineTarget>(target)) {
+        return null;
+    }
+    const operation = target.operation;
+    if (!is<ListAction>(operation) || !listClear.same(operation.action)) {
+        return null;
+    }
+    const first = rowAt(kind.inputs, 0).expression;
+    const actual = layout.selected.body(id.position, new Host()).expression(first).type;
+    const element = program.types.argument(actual, 0);
+    if (layout.releasing.has(element)) {
+        return null;
+    }
+    const declared = source.expression(id, first);
+    return declared === null || !program.types.kind(declared).same(kindList)
+        ? null
+        : program.types.argument(declared, 0);
 }
 
 class Demand implements ImplicitlyCopyable {
@@ -374,6 +408,10 @@ export class Bounds {
             const row = body.expression(ref);
             const declared = row.reachable ? families.source.expression(id, ref) : null;
             if (declared !== null && this.asks(program, families, demand, declared, row.type)) {
+                return true;
+            }
+            const element = row.reachable ? cleared(program, layout, families.source, id, row.kind) : null;
+            if (element !== null && families.generics.ownsPosition(program, subject, element, position)) {
                 return true;
             }
             const target = row.reachable ? instanceTarget(row.kind) : null;

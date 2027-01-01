@@ -7,7 +7,7 @@ import { samePoint } from "@core/bodies/structure";
 import { is, Error } from "@platform/core";
 import type { borrow, mut, uint32 } from "@platform/core";
 import type { Invocation } from "@program/targets/control/bodies";
-import { MoveValue, SelectOnly, CopyValue, Lend } from "@program/targets/control/events";
+import { MoveValue, SelectOnly, Lend } from "@program/targets/control/events";
 import type { Suspension, Use } from "@program/targets/control/events";
 import { kindArray, kindList, kindUnion } from "@types/domains/domains";
 import { complete } from "../cleanup/entries.js";

@@ -17,7 +17,7 @@ import {
 } from "@program/targets/control/bodies";
 import type { Suspension, Use } from "@program/targets/control/events";
 import type { Definitions } from "@program/targets/definitions";
-import { Dependence, Needs } from "@program/targets/parameters/dependence";
+import { Dependence, instanceTarget, Needs } from "@program/targets/parameters/dependence";
 import { routineSubject, type Subject } from "@program/targets/parameters/subject";
 import { copiesWhole, movesValue, typedEquality, typedText, ValueUses } from "@program/targets/parameters/uses";
 import { kindRecord, kindStaticValue, kindString, kindUnion } from "@types/domains/domains";
@@ -138,6 +138,18 @@ function values(scope: Scope, body: SelectedBody, id: InstanceId, subject: Subje
         }
         if (!scope.generics.written(program, layout, declared, row.type, null)) {
             return true;
+        }
+        // An operation such as value.clone() can select a method of the closed T.
+        // Its concrete receiver cannot be supplied as ReadOf[T, o].
+        const target = instanceTarget(row.kind);
+        if (
+            target !== null &&
+            is<Variable>(program.types.at(declared).shape) &&
+            source.call(id, ref) === null &&
+            source.requirement(id, ref) === null &&
+            program.instance(target).application.owner !== null
+        ) {
+            subject.mark(program, declared, marks);
         }
         // A number has no move of its own: its copy is the move of every other type.
         const gives = uses.given.lookup(id.position, ref.position);

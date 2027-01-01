@@ -1,5 +1,5 @@
 import type { Changes } from "./changes.js";
-/** [lld] The native definitions of generic classes, records, unions and routines. A class has one struct. Records, unions and optional values are structural and keep a comparison of their payloads. A routine stands in the struct if its text is the same for all applications, otherwise beside it. */
+/** [lld] The native definitions of generic classes, records, unions and routines. A class has one struct. Records, unions and optional values are structural and keep a comparison of their payloads. A routine stands in the struct if its text is the same for all applications, otherwise beside it. When an application with no failure would call a raising representative, account for every selected caller, including closures. A closure has no group of its own. Split the callee if the caller has no failure exit. */
 import type { IdList } from "@base/identity/list";
 import type { InstanceKey } from "@core/storage/key";
 import type { borrow, owned } from "@platform/core";

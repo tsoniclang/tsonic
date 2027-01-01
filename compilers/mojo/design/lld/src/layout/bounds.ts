@@ -61,7 +61,7 @@ export class Bounds {
         design();
     }
 
-    /** [lld] The bodies follow the classes, and both follow the groups. */
+    /** [lld] The bodies follow the classes, and both follow the groups. A native list clear ends the element even when the only mention of its type is through a field. Require its owned parameters to support that end only when no explicit release is planned. */
     settle(this: mut<Bounds>, program: Program, layout: Layout, families: BoundInputs): void {
         design();
     }

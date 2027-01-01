@@ -17,7 +17,7 @@ import type { Program } from "@program/rows/program";
 import { ConstructorBody, Host } from "@program/targets/control/bodies";
 import { Definitions, ExternalForms, type Representatives } from "@program/targets/definitions";
 import type { SharedShape } from "@program/targets/families";
-import { ClassType, type TypeId, type TypeRow, Variable } from "@types/rows/type-rows";
+import { ClassType, type TypeId, type TypeRow } from "@types/rows/type-rows";
 import { fieldRun } from "./class.js";
 import { Bounds, BoundInputs, memberBody, openBody, powers, recordOwns } from "./bounds.js";
 import { type Dependence, instanceTarget } from "@program/targets/parameters/dependence";
@@ -291,7 +291,6 @@ function routineKey(
     if (owner !== null && count !== 0 && is<ConstructorBody>(body.form)) {
         return 0;
     }
-    const generic = genericOwner(program, id.position);
     if (exposures.refused(id)) {
         return 0;
     }
@@ -419,7 +418,6 @@ function separateCopies(paths: mut<Paths>, bits: Uint32Vector, firsts: Uint32Vec
 // One body of a group that fails makes all of them fail. An application that cannot fail keeps a body of its own only where
 // a caller has no exit for the failure.
 function separateFailures(
-    program: Program,
     layout: Layout,
     groups: Representatives,
     paths: mut<Paths>,
@@ -427,15 +425,15 @@ function separateFailures(
 ): boolean {
     const count = keys.count();
     let split = new PairIndex();
-    for (let i: uint32 = 0; i < count; i += 1) {
-        const id = new Id<InstanceKey>(i);
+    for (let i: uint32 = 0; i < layout.bodies.count; i += 1) {
         if (!layout.demand.body(i)) {
             continue;
         }
         const body = layout.selected.body(i, new Host());
-        const first = groups.routine(id);
-        const fails = layout.selected.body(first.position, new Host()).signature.fails;
-        if (body.signature.fails && !fails) {
+        const first = i < count ? groups.routine(new Id<InstanceKey>(i)) : null;
+        const fails =
+            first === null ? body.signature.fails : layout.selected.body(first.position, new Host()).signature.fails;
+        if (first !== null && body.signature.fails && !fails) {
             split.insert(first.position, 0, 1);
         }
         for (let j: uint32 = 0; j < body.expressionCount() && !fails; j += 1) {
@@ -688,7 +686,7 @@ export class Families {
         while (
             contracts.refine(groups, routines) ||
             separateCopies(paths, bits, firstRoutines(groups, bodies), routines) ||
-            separateFailures(program, layout, groups, paths, routines)
+            separateFailures(layout, groups, paths, routines)
         ) {
             groups = source.refine(layouts, routines, first, ranking);
             positions = openRoutines(program, layout, exposures, groups, routines);

@@ -391,3 +391,64 @@ test("a choice function selects the matching overload at compile time in one met
     assert.match(code, /rebind\[Bool\]/);
     assert.equal(runOutput(files, "method-choice"), "");
 });
+
+test("an open clone keeps its receiver arguments and a bare parameter uses the selected copy", () => {
+    const source = `
+        import { operators } from "lang:arithmetic";
+        import { Clone } from "lang:capabilities";
+        class Owner { constructor() {} }
+        class Rc<T> implements Clone {
+            readonly n: int32;
+            constructor(n: int32) { this.n = n; }
+            [operators.clone](this: Rc<T>): Rc<T> { return new Rc<T>(this.n + 1); }
+        }
+        function current<T>(value: Rc<T>): Rc<T> { return value.clone(); }
+        function duplicate<T extends Clone>(value: T): T { return value.clone(); }
+        export function main(): void {
+            const a = new Rc<Owner>(2);
+            const b = new Rc<string>(7);
+            if (current<Owner>(a).n !== 3 || current<string>(b).n !== 8) throw new Error("receiver");
+            if (duplicate<Rc<Owner>>(a).n !== 3 || duplicate<string>("text") !== "text") throw new Error("plain");
+        }`;
+    const { files, code } = fileOf(source);
+    assert.match(code, /def current\[T: [^\n]+\].*-> Rc\[T\]/);
+    assert.equal(runOutput(files, "open-clone"), "");
+});
+
+test("clearing a list field requires the element end on the method", () => {
+    const source = `
+        class Batch<T> {
+            items: T[];
+            constructor() { this.items = []; }
+            clear(this: mut<Batch<T>>): void { this.items.clear(); }
+        }
+        export function main(): void {
+            let batch = new Batch<string>();
+            batch.items.push("one");
+            batch.clear();
+            if (batch.items.len() !== 0) throw new Error("clear");
+        }`;
+    const { files } = fileOf(source);
+    assert.equal(runOutput(files, "clear-through-field"), "");
+});
+
+test("a closure with no failure exit calls the nonthrowing application of a generic function", () => {
+    const source = `
+        import { drop, finish } from "lang:classes";
+        import { record, notes } from "./boundary";
+        class Loud { @finish close(this: owned<Loud>): void { throw new Error("loud"); } }
+        class Quiet { @drop close(this: mut<Quiet>): void { record(6); } }
+        function retire<T>(item: owned<T>): void {}
+        function invoke(callback: () => void): void { callback(); }
+        export function main(): void {
+            invoke(() => retire<Quiet>(new Quiet()));
+            try { retire<Loud>(new Loud()); }
+            catch (error) {
+                const log = notes();
+                if (log.len() === 1 && log[0] === 6) return;
+            }
+            throw new Error("exit");
+        }`;
+    const { files } = projectsOf({ source, boundary: true }).projects[0];
+    assert.equal(runOutput(files, "closure-without-failure-exit"), "");
+});

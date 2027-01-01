@@ -6,7 +6,6 @@ import { fieldChoice } from "../values/fields.js";
 import { loanRecord, wholeResult, directBody, wholeUnion, readsLoans, valueType } from "../types/typing.js";
 import {
     Read,
-    Scalar,
     SharedField,
     Cast,
     Conditional,
@@ -72,7 +71,7 @@ import { scalar, dispatched, onlyArm } from "../../layout/union.js";
 import type { IdList } from "@base/identity/list";
 import type { Expression } from "../../tree/expression.js";
 import { AbsentLiteral } from "../../tree/literal.js";
-import { Binary, Invoke, Load, Member, Receiver, Reference, Subscript, Take } from "../../tree/expression.js";
+import { Invoke, Load, Member, Receiver, Reference, Subscript, Take } from "../../tree/expression.js";
 import { absent } from "../../tree/literal.js";
 import { operatorAnd, operatorIs, operatorIsNot, operatorOr } from "../../tree/operator.js";
 import { Inferred, Assign, Evaluate, Variable } from "../../tree/statement.js";

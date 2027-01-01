@@ -43,7 +43,6 @@ function opened(link: mut<Link>, actual: TypeId, origin: Id<Type>, value: Expres
 //     comptime if K == String: return hash_string(rebind[StringSpan[…]](key))
 // A body with parameters calls it where each type has a body of its own.
 export function writeChooser(link: mut<Link>, layout: Layout, first: InstanceId): void {
-    const row = link.program.instance(first);
     const formals = link.names.families.source.formals(first);
     const written: string | null = rowCount(formals) === 0 ? null : rowAt(formals, 0).name;
     const word = written === null ? "Element" : link.names.spelling.type(written);

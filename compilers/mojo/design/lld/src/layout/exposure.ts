@@ -1,4 +1,4 @@
-/** [lld] A demanded generic body contributes the marks for its own parameters. Collect shared value uses in the body that consumes them. Hand the completed marks to shared for propagation to callers. */
+/** [lld] A demanded generic body contributes the marks for its own parameters. Collect shared value uses in the body that consumes them. A selected method on a bare parameter with no written callee or requirement needs its concrete receiver. The same method on a written generic application keeps its arguments. Hand the completed marks to shared for propagation to callers. */
 import { design } from "../../design.js";
 import type { Program } from "@program/rows/program";
 import type { Definitions } from "@program/targets/definitions";
