@@ -29,7 +29,7 @@ function subject(program: Program, layout: Layout, id: InstanceId, used: Uint32V
 }
 
 /** [lld] Whether the struct gets a method that gives up all fields. It needs an owned field that is not plain. A type with a hook is never taken apart. Loans and planned releases in the fields do not matter. */
-function needsTransfer(program: Program, layout: Layout, type: TypeId): boolean {
+function needsTransfer(program: Program, type: TypeId): boolean {
     design();
 }
 

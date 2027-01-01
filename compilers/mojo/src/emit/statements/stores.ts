@@ -1,6 +1,6 @@
 import { IdList } from "@base/identity/list";
 import { zeros } from "@base/identity/uint32-vector";
-import { Read } from "@core/bodies/expressions";
+import { type ExpressionKind, Read } from "@core/bodies/expressions";
 import { Store } from "@core/bodies/statements";
 import type { Destructure, Update } from "@core/bodies/statements";
 import { BindingRef } from "@core/bodies/structure";
@@ -9,10 +9,10 @@ import type { uint32, borrow, mut } from "@platform/core";
 import { rowAt, rowCount } from "@platform/list";
 import type { Program } from "@program/rows/program";
 import { signalReplacement, writtenSignal, ConstructorBody } from "@program/targets/control/bodies";
-import type { Form } from "@program/targets/control/bodies";
+import type { Form, Invocation } from "@program/targets/control/bodies";
 import type { InstallValue } from "@program/targets/control/cleanup";
-import { Deref, Guard } from "@program/targets/control/events";
-import type { Use, Location } from "@program/targets/control/events";
+import { Deref, FieldPath, Guard } from "@program/targets/control/events";
+import type { Suspension, Use, Location } from "@program/targets/control/events";
 import { kindArray, kindList } from "@types/domains/domains";
 import type { TypeId } from "@types/rows/type-rows";
 import { runtimeCall, runtimeCall3, runtimeCall2 } from "../adapters/apply.js";
@@ -26,17 +26,23 @@ import { binary, integer, list, method0, method1 } from "../frame/expression.js"
 import type { ExpressionId } from "../frame/expression.js";
 import { ActiveRow } from "../frame/frame.js";
 import type { Frame } from "../frame/frame.js";
-import { heldAs, holding, rebound } from "../frame/held.js";
+import { type Held, heldAs, heldChange, heldValue, holding, rebound } from "../frame/held.js";
 import { handled } from "../frame/signals.js";
 import type { Reading } from "../frame/source.js";
 import { followed, movable, movedOut } from "../slots/moved.js";
 import { leaveParts, ownedParts } from "../slots/parts.js";
 import { partHome } from "../slots/split.js";
-import { contentType, loanRecord } from "../types/typing.js";
+import { carriedInput, storedAccess, storedContent, storesErased } from "../types/carried.js";
+import { changesLoans, readsLoans } from "../types/typing.js";
+import { grant } from "../expressions/origins.js";
+import { loanForm, loanValue } from "../../layout/loan.js";
+import { AbsentLiteral } from "../../tree/literal.js";
+import { originChange, originRead } from "../../tree/type.js";
 import { intrinsicRebind, intrinsicRebindVar } from "../../tree/intrinsic.js";
 import { maybeValue } from "../values/arm.js";
 import { typedInput } from "../values/union.js";
 import { fieldAt, ownStruct } from "../../layout/class.js";
+import { openField } from "../../layout/definitions.js";
 import { onlyArm } from "../../layout/union.js";
 import { plainType } from "../../layout/shape.js";
 import {
@@ -302,13 +308,70 @@ export function storeInput(reading: Reading, frame: mut<Frame>, node: Store<Use>
     const operand = loan ? readInput(reading, frame, node.value, value) : value;
     const given = typedInput(frame, source, target, node.value.mode.owned(), operand);
     const held = heldAs(frame.link, target, node.value.mode);
-    if (is<ConstructorBody>(reading.body.form) && loanRecord(frame.link, target)) {
-        // The field has the origins of the object, and the input has its own.
-        const type = contentType(frame.link, target, node.value.mode);
-        const value = holding(frame.link, given, held);
-        return rebound(frame.link, node.value.mode.owned() ? intrinsicRebindVar : intrinsicRebind, type, value);
+    const field = builtField(reading, node.place.place);
+    return field === null
+        ? holding(frame.link, given, held)
+        : storedLoan(reading, frame, node.value, field, given, held);
+}
+
+// The field of the object that the constructor makes. Null for any other place.
+function builtField(reading: Reading, place: Location | null): uint32 | null {
+    const form = reading.body.form;
+    if (place === null || !is<ConstructorBody>(form) || rowCount(place.path) !== 1) {
+        return null;
     }
-    return holding(frame.link, given, held);
+    const root = place.root;
+    const step = rowAt(place.path, 0);
+    return is<BindingRef>(root) && root.position === form.receiver.position && is<FieldPath>(step) ? step.index : null;
+}
+
+// Whether the value is an input that has the origins of the object already.
+function storedExactly(reading: Reading, frame: Frame, use: Use, type: TypeId, held: Held): boolean {
+    const kind: borrow<ExpressionKind<Use, Invocation, Suspension>> = reading.body.expression(use.expression).kind;
+    if (!is<Read>(kind) || !is<BindingRef>(kind.root)) {
+        return false;
+    }
+    const inferred = readsLoans(frame.link, type) || storesErased(frame.link, reading.body);
+    if (carriedInput(frame.link, reading.body, kind.root)) {
+        return held.same(heldValue) || !inferred;
+    }
+    // The loan of the input has the origin of the object, and not the loans inside the input.
+    const change = storedAccess(frame.link, reading.body, kind.root);
+    return change !== null && !inferred && !(held.same(heldValue) && changesLoans(frame.link, type));
+}
+
+// The field has the origins of the object. Every other loan has its own.
+function storedLoan(
+    reading: Reading,
+    frame: mut<Frame>,
+    use: Use,
+    position: uint32,
+    given: ExpressionId,
+    held: Held,
+): ExpressionId {
+    const form = reading.body.form;
+    if (!is<ConstructorBody>(form)) {
+        throw new Error("A stored field without its constructor");
+    }
+    const built = reading.body.binding(form.receiver).type;
+    const type = fieldAt(reading.program, built, position).type;
+    const nested = readsLoans(frame.link, type) || changesLoans(frame.link, type);
+    const value = holding(frame.link, given, held);
+    if (
+        frame.link.inDevice() ||
+        (!nested && (use.mode.owned() || loanForm(reading.program, type, use.mode.mutable()).same(loanValue))) ||
+        is<AbsentLiteral>(frame.link.tree.expressions.at(given)) ||
+        storedExactly(reading, frame, use, type, held)
+    ) {
+        return value;
+    }
+    if (!nested && !held.same(heldValue)) {
+        const origin = frame.link.plain(held.same(heldChange) ? originChange : originRead);
+        return grant(frame.link, origin, given, held);
+    }
+    const declared = openField(reading.program, frame.link.names.families.source, built, position);
+    const stored = storedContent(frame.link, declared, type, use.mode);
+    return rebound(frame.link, use.mode.owned() ? intrinsicRebindVar : intrinsicRebind, stored, value);
 }
 
 // The source keeps a part that is not moved out of it, so an owned name gets a copy.

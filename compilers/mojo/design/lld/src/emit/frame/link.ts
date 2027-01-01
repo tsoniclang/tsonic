@@ -68,8 +68,6 @@ export class Link {
         design();
     }
     inside: boolean;
-    /** [lld] The class whose constructor is written. The records it makes take the origins of that class, so `self.data = Rows[Self.origin_r]()`. */
-    making: TypeId | null;
     /** [lld] The first field that a move takes out of a Keep whose type Mojo ends by itself. `emitModule` refuses the module there with MOJO_MOVE. */
     hole: SourceSite | null;
     localAdapters: PairIndex;
@@ -123,7 +121,7 @@ export class Link {
         design();
     }
 
-    instance(this: mut<Link>, id: InstanceId): Id<Binding> {
+    instance(this: mut<Link>, target: InstanceId): Id<Binding> {
         design();
     }
 
@@ -176,7 +174,7 @@ export class Link {
         design();
     }
 
-    struct(this: mut<Link>, type: TypeId): Id<Binding> {
+    struct(this: mut<Link>, target: TypeId): Id<Binding> {
         design();
     }
 

@@ -58,6 +58,7 @@ export class Tree {
     private texts: PairIndex;
     private lent: PairIndex;
     private erased: PairIndex;
+    private views: PairIndex;
     private exact: PairIndex;
     // The Keep behind an expression that shows its content.
     private keeps: PairIndex;
@@ -89,6 +90,7 @@ export class Tree {
         this.texts = new PairIndex();
         this.lent = new PairIndex();
         this.erased = new PairIndex();
+        this.views = new PairIndex();
         this.exact = new PairIndex();
         this.keeps = new PairIndex();
         this.typed = new PairIndex();
@@ -115,6 +117,13 @@ export class Tree {
     }
     markErased(this: mut<Tree>, binding: Id<Binding>): void {
         this.erased.insert(binding.position, 0, 1);
+    }
+    markView(this: mut<Tree>, binding: Id<Binding>, count: uint32): void {
+        this.views.insert(binding.position, 0, count);
+    }
+    // How many origins for reading the view of a union has. Zero for any other struct.
+    viewOrigins(binding: Id<Binding>): uint32 {
+        return this.views.lookup(binding.position, 0) ?? 0;
     }
     // Whether the struct always gets MutUnsafeAnyOrigin for its loans for change.
     erasesChanges(binding: Id<Binding>): boolean {

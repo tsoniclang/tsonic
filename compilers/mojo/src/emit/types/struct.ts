@@ -140,9 +140,7 @@ function releasing(link: mut<Link>, type: TypeId, effect: Id<Type> | null): Meth
 
 // def __init__(out self, which: Which[1], …)
 function making(link: mut<Link>, program: Program, layout: Layout, id: InstanceId, type: TypeId): Method {
-    link.making = type;
     const routine = writeBody(link, program, layout.selected, layout.bodies.instance(id), new Host());
-    link.making = null;
     const initialized = emptyReference(link, type) ? withIdentity(link, routine) : routine;
     return new Method("__init__", conventionMake, null, initialized);
 }

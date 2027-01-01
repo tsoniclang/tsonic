@@ -56,7 +56,7 @@ export function argumentValue(
     frame: mut<Frame>,
     call: Call<Use, Invocation>,
     position: uint32,
-    value: ExpressionId,
+    given: ExpressionId,
 ): ExpressionId {
     design();
 }

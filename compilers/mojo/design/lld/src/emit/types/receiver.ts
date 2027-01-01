@@ -1,3 +1,6 @@
+import type { Id } from "@base/identity/id";
+import type { ImplicitlyCopyable } from "@platform/core";
+import type { Type } from "../../tree/type.js";
 import { design } from "../../../design.js";
 import { IdList } from "@base/identity/list";
 import { type mut, type uint32 } from "@platform/core";

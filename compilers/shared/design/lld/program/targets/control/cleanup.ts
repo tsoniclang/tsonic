@@ -11,7 +11,17 @@ import type { ConstantId } from "../../../core/storage/constant.js";
 import type { InstanceId, ExternalId } from "../../../core/storage/key.js";
 import type { TypeId } from "../../../types/rows/type-rows.js";
 import type { SourceSite } from "../../rows/program.js";
-import type { Component, Change, Departure, EntryKey, Event, FrameOccupancy, Guard, Location } from "./events.js";
+import type {
+    Component,
+    Change,
+    Context,
+    Departure,
+    EntryKey,
+    Event,
+    FrameOccupancy,
+    Guard,
+    Location,
+} from "./events.js";
 
 /** [lld] Propagate this incoming failure unchanged. No local work or transfer handling is required. */
 export class PassOn implements ImplicitlyCopyable {}
@@ -622,7 +632,12 @@ export class EntryOrder {
         design();
     }
 
-    /** [lld] Match a template departure at a cleanup or ordinary transfer. Preserve pending payload and mode, crossed scopes, entry and destination. Pair every finalizer that still waits with the one of the same body, resume path and closing points. A definition with a finally block is shared like any other. */
+    /** [lld] Match what waits where two bodies of one template reach the same place. Pair every finalizer that still waits with the one of the same body, pending payload, resume path and closing points. */
+    sameContext(a: Context, b: Context): boolean {
+        design();
+    }
+
+    /** [lld] Match a template departure at a cleanup or ordinary transfer. Preserve pending payload and mode, crossed scopes, entry, destination and context. A definition with a finally block is shared like any other. */
     sameDeparture(x: Departure, y: Departure): boolean {
         design();
     }

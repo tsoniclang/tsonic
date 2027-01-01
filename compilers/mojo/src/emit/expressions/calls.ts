@@ -1,3 +1,5 @@
+import { intrinsicRebind } from "../../tree/intrinsic.js";
+import type { Tree } from "../../tree/tree.js";
 import { received, sameTag, inspectOperand, deliverOperand, wholeOperand } from "./use.js";
 import { fieldChoice } from "../values/fields.js";
 import { copiedRead, deliveredType, earlier, readInput, readsOriginal, splitRead } from "./places.js";
@@ -27,9 +29,9 @@ import { adoptArrow } from "../frame/bindings.js";
 import { member, reference, typeValue } from "../frame/expression.js";
 import type { ExpressionId } from "../frame/expression.js";
 import type { Frame } from "../frame/frame.js";
-import { heldRead, holding, exposed, heldAs, heldValue } from "../frame/held.js";
+import { heldRead, holding, exposed, heldAs, heldValue, rebound } from "../frame/held.js";
 import type { Reading } from "../frame/source.js";
-import { infersOrigins } from "../types/carried.js";
+import { infersOrigins, textInput } from "../types/carried.js";
 import {
     directBody,
     wholeUnion,
@@ -37,11 +39,11 @@ import {
     inferredType,
     declaredType,
     contentType,
-    textInput,
+    readFrom,
 } from "../types/typing.js";
 import { temporary } from "../../tree/binding.js";
-import { Specialize, type Expression } from "../../tree/expression.js";
-import type { Type } from "../../tree/type.js";
+import { Member, Receiver, Specialize, type Expression } from "../../tree/expression.js";
+import { type Type, originRead } from "../../tree/type.js";
 import { Variable } from "../../tree/statement.js";
 
 // The type and the access that a call wants for one input.
@@ -376,7 +378,7 @@ export function prepareCall(
         if (built !== null) {
             const owner = source === null ? null : source.owner;
             const type = infersOrigins(frame.link, target)
-                ? inferredType(frame.link, owner, built)
+                ? inferredType(frame.link, owner, built, false)
                 : declaredType(frame.link, owner, built);
             return typeValue(frame.link.tree, type);
         }
@@ -474,7 +476,32 @@ export function callInput(
         return value;
     }
     const type = reading.body.expression(input.expression).type;
-    return cellInput(frame.link, type, input.mode) ? holding(frame.link, value, heldRead) : value;
+    if (cellInput(frame.link, type, input.mode)) {
+        return holding(frame.link, value, heldRead);
+    }
+    return input.mode.mutable() ? changedPart(frame, input.expression, type, value) : value;
+}
+
+// Inside a struct, a part of `self` has the origins of the struct. A function that changes an object with several loans
+// for change takes it with the erased origin.
+function changedPart(frame: mut<Frame>, id: ExpressionRef, type: TypeId, value: ExpressionId): ExpressionId {
+    if (!frame.link.layout.erasesChanges(type) || !partOfReceiver(frame.link.tree, value)) {
+        return value;
+    }
+    const caller = frame.body.id;
+    const source =
+        frame.link.variables !== null && is<Id<InstanceKey>>(caller)
+            ? frame.link.names.families.source.expression(caller, id)
+            : null;
+    const closed = declaredType(frame.link, source, type);
+    const read = frame.link.plain(originRead);
+    const form = readFrom(frame.link, closed, read, null);
+    return rebound(frame.link, intrinsicRebind, form, value);
+}
+
+function partOfReceiver(tree: Tree, value: ExpressionId): boolean {
+    const row = tree.expressions.at(value);
+    return is<Member>(row) ? partOfReceiver(tree, row.value) : is<Receiver>(row);
 }
 
 // The fixed text that a device feature or a device failure names.

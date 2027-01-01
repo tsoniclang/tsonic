@@ -14,14 +14,24 @@ import { absence } from "../../layout/union.js";
 import type { Expression } from "../../tree/expression.js";
 import { intrinsicRebind, intrinsicRebindVar } from "../../tree/intrinsic.js";
 import type { Type } from "../../tree/type.js";
-import { type ExpressionId, typeValue } from "../frame/expression.js";
+import { type ExpressionId, load, typeValue } from "../frame/expression.js";
 import type { Frame } from "../frame/frame.js";
-import { heldSpan, rebound } from "../frame/held.js";
+import type { Link } from "../frame/link.js";
+import { heldRead, heldSpan, holding, rebound } from "../frame/held.js";
 import type { Reading } from "../frame/source.js";
 import { infersOrigins } from "../types/carried.js";
-import { openInput, outsideContent, outsideType, readFrom, readsLoans, spanArm } from "../types/typing.js";
+import {
+    contentType,
+    declaredType,
+    interfaceLoan,
+    openInput,
+    readFrom,
+    readsLoans,
+    spanArm,
+    valueType,
+} from "../types/typing.js";
 import { declaredOwner } from "./calls.js";
-import { grant, Owners } from "./origins.js";
+import { covers, grant, Owners } from "./origins.js";
 import { deliveredType } from "./places.js";
 
 // An input of a constructor call that gives the object a loan.
@@ -41,7 +51,12 @@ class Supplier implements ImplicitlyCopyable {
 }
 
 // One row for each input, also if it gives several loans.
-function suppliersOf(reading: Reading, call: Call<Use, Invocation>, signature: CallSignature): List<Supplier> {
+function suppliersOf(
+    link: Link,
+    reading: Reading,
+    call: Call<Use, Invocation>,
+    signature: CallSignature,
+): List<Supplier> {
     const origins = reading.program.types.binding(signature.origins);
     const offset: uint32 = signature.receiver ? 1 : 0;
     let seen = zeros(rowCount(call.inputs));
@@ -54,7 +69,8 @@ function suppliersOf(reading: Reading, call: Call<Use, Invocation>, signature: C
         }
         seen.replace(position, 1);
         const input = reading.program.input(reading.program.at(signature.inputs, position + offset));
-        appendRow(result, new Supplier(position, input.type, input.content, row.carried));
+        const carried = row.carried || interfaceLoan(link, input.type, input.content);
+        appendRow(result, new Supplier(position, input.type, input.content, carried));
     }
     return move(result);
 }
@@ -117,12 +133,18 @@ function joinedReads(
 // The argument with the origin of the object, where Mojo does not convert it by itself.
 function supplied(frame: mut<Frame>, supplier: Supplier, origin: Id<Type> | null, value: ExpressionId): ExpressionId {
     if (!supplier.carried && supplier.mode.read() && spanArm(frame.link, supplier.type)) {
-        return origin === null ? value : grant(frame.link, origin, value, heldSpan);
+        return origin === null ? holding(frame.link, value, heldSpan) : grant(frame.link, origin, value, heldSpan);
     }
     if (!supplier.carried && !optionalLoan(frame, supplier)) {
-        return value;
+        if (origin === null || !supplier.mode.read() || covers(frame.link.tree, origin, value)) {
+            return value;
+        }
+        // An element or the place behind a loan has an origin of its own.
+        const loan = grant(frame.link, origin, value, heldRead);
+        return load(frame.link.tree, loan, false);
     }
-    const closed = outsideContent(frame.link, supplier.type, supplier.mode);
+    const whole = !supplier.mode.owned() && loanForm(frame.link.program, supplier.type, supplier.mode.mutable()).whole;
+    const closed = whole ? contentType(frame.link, supplier.type, supplier.mode) : valueType(frame.link, supplier.type);
     const form = readFrom(frame.link, closed, origin, null);
     return rebound(frame.link, supplier.mode.owned() ? intrinsicRebindVar : intrinsicRebind, form, value);
 }
@@ -143,7 +165,7 @@ export function suppliedObject(
     if (built === null || !infersOrigins(frame.link, target)) {
         return null;
     }
-    const rows = suppliersOf(reading, call, signature);
+    const rows = suppliersOf(frame.link, reading, call, signature);
     if (inferred(reading, frame, call, rows, built)) {
         return null;
     }
@@ -157,11 +179,11 @@ export function suppliedObject(
         values.replace(position, value);
     }
     const source = declaredOwner(frame, call);
-    const closed = outsideType(frame.link, source, built);
+    const closed = declaredType(frame.link, source, built);
     if (origin === null) {
         return typeValue(frame.link.tree, closed);
     }
     const named = readFrom(frame.link, closed, origin, null);
-    const type = openInput(frame.link, named);
+    const type = openInput(frame.link, named, false);
     return typeValue(frame.link.tree, type);
 }

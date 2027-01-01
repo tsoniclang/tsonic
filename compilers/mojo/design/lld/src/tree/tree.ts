@@ -73,6 +73,13 @@ export class Tree {
     markLent(this: mut<Tree>, binding: Id<Binding>): void {
         design();
     }
+    /** [lld] The struct is a read of a union with this number of origins. */
+    markView(this: mut<Tree>, binding: Id<Binding>, origins: uint32): void {
+        design();
+    }
+    viewOrigins(binding: Id<Binding>): uint32 {
+        design();
+    }
     /** [lld] The struct gives its loans for change the erased origin. See Layout.erasesChanges. */
     markErased(this: mut<Tree>, binding: Id<Binding>): void {
         design();

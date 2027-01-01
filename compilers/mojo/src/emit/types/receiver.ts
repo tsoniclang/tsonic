@@ -8,7 +8,7 @@ import { kindCallable, kindSlice } from "@types/domains/domains";
 import { readPassing, type TypeId } from "@types/rows/type-rows";
 import { concat, decimal } from "../../platform/format.js";
 import { type Expression, receiver, Subscript } from "../../tree/expression.js";
-import { intrinsicOptional, intrinsicTypeOf, intrinsicUInt32 } from "../../tree/intrinsic.js";
+import { intrinsicOptional, intrinsicRebind, intrinsicTypeOf, intrinsicUInt32 } from "../../tree/intrinsic.js";
 import { StructField } from "../../tree/item.js";
 import { absent } from "../../tree/literal.js";
 import {
@@ -25,7 +25,7 @@ import {
     reference,
     shown,
 } from "../frame/expression.js";
-import { heldRead, holding } from "../frame/held.js";
+import { heldRead, holding, rebound } from "../frame/held.js";
 import type { Link } from "../frame/link.js";
 import type { Type } from "../../tree/type.js";
 import { changesLoans, contentType, pointerTo, readFrom, readsLoans, valueType } from "./typing.js";
@@ -82,9 +82,12 @@ export function readView(
     let subject = slice ? value : holding(link, value, heldRead);
     const name = link.struct(type);
     let constructor = reference(link.tree, name);
-    if (nested) {
+    if (nested && (count !== 1 || readsLoans(link, concrete))) {
+        // One origin stands for the loan of the object and the loans inside it.
         const form = valueType(link, type);
         constructor = typeValue(link.tree, form);
+        const closed = receiverType(link, concrete, false);
+        subject = rebound(link, intrinsicRebind, closed, subject);
     }
     let fields = new IdList<Expression>();
     if (count !== 1) {

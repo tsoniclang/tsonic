@@ -183,16 +183,6 @@ function writeInterpolate(
     design();
 }
 
-/** [lld] Capture in use order. Use the selected environment and Expression.kernel Forward.number for a specialized host helper. Reference its separately selected routine. */
-function writeFunctionValue(
-    reading: Reading,
-    frame: mut<Frame>,
-    id: ExpressionRef,
-    node: FunctionValue<Use>,
-): ExpressionId | null {
-    design();
-}
-
 /** [lld] Evaluate callee, receiver and inputs in that order. Check each child departure, then prepareCall with the containing Expression. Only success reaches handoff and then invoke, each once. Index Invocation.signature.inputs after the receiver only when Call.receiver is a separate operand and the signature includes that input. For an explicit first argument in Call.inputs the index already includes it. Take the wanted type and access from `formalInput`, for a function and for a called value alike. UnionInput adapts a narrower input to its selected sum carrier. Perform this while writing each operand, before any later operand. When a successful value has a named save, complete the invoke phase after filling it in writeUse. All other calls complete here. Materialize the result only ahead of actual intervening work. Reading a place by itself requires no local. A read of a stored sum owner passed to a borrowed formal receives its native read view exactly once. Use the storage type and mode of an operand saved in an owned sum. Lend the saved sum in its native read form. Do not convert its original arm a second time. Pass inline cells through callInput for both receivers and ordinary arguments. Treat a wider whole backing like a saved sum at the call boundary. Only the selected owner needs lending. A read input uses readInput with the delivered type. An already saved read of a narrower sum needs no second loan. */
 function writeCall(
     reading: Reading,

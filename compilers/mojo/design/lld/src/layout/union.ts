@@ -30,3 +30,7 @@ export function scalarUnion(program: Program, type: TypeId): boolean {
 export function wrappedArm(program: Program, union: TypeId, arm: TypeId): boolean {
     design();
 }
+/** [lld] Whether the type is written by the shape of its alternatives and not by the arguments of a class. */
+export function shaped(program: Program, type: TypeId): boolean {
+    design();
+}

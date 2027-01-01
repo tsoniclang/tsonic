@@ -3,6 +3,7 @@ import { Call, type ExpressionKind, Literal, Read } from "@core/bodies/expressio
 import { BindingRef, type ExpressionRef, sameNode } from "@core/bodies/structure";
 import { MachineTarget } from "@core/operations/machine";
 import type { ExternalKey, InstanceKey } from "@core/storage/key";
+import { CallSignature } from "@core/storage/signature";
 import { type borrow, Error, is, type mut, type uint32 } from "@platform/core";
 import { type List, rowAt, rowCount } from "@platform/list";
 import { type Invocation, Ordinary, type Signature, type Target } from "@program/targets/control/bodies";
@@ -16,7 +17,7 @@ import {
 } from "@program/targets/control/events";
 import type { TypeId } from "@types/rows/type-rows";
 import { homeKept, homeStatic } from "../../layout/constant.js";
-import { loanForm, loanMaybe, loanView } from "../../layout/loan.js";
+import { loanForm, loanMaybe, loanUnion, loanView, loanWide } from "../../layout/loan.js";
 import { absence, onlyArm } from "../../layout/union.js";
 import { needsFrame } from "../../selection/frames.js";
 import { intrinsicRebind } from "../../tree/intrinsic.js";
@@ -101,11 +102,37 @@ function nativeCall(reading: Reading, use: Use): boolean {
     return is<Id<ExternalKey>>(target) || is<MachineTarget>(target);
 }
 
+// Whether the owners that the result of a call names are inputs of this function, or fields of them unless a whole one is needed.
+function exactOwners(reading: Reading, call: Call<Use, Invocation>, whole: boolean): boolean {
+    const signature = call.target.signature;
+    if (!is<CallSignature>(signature)) {
+        return false;
+    }
+    const origins = reading.program.types.binding(signature.origins);
+    const receiver: borrow<Use | null> = call.receiver;
+    for (let i: uint32 = 0; i < origins.count(); i += 1) {
+        const position = origins.at(i).parameter;
+        const owner: borrow<Use | null> = position === null ? receiver : rowAt(call.inputs, position);
+        if (owner === null || origins.at(i).carried) {
+            return false;
+        }
+        const place: borrow<Location | null> = owner.place;
+        if (place === null || !suppliesResult(reading, place, whole)) {
+            return false;
+        }
+    }
+    return true;
+}
+
 // Whether the loan already has the origin of the result, or the one of a field of its owner, which Mojo converts.
 // Mojo converts no optional, so that one needs the same origin.
 function exactLoan(reading: Reading, use: Use, whole: boolean): boolean {
     if (nativeCall(reading, use)) {
         return false;
+    }
+    const kind: borrow<ExpressionKind<Use, Invocation, Suspension>> = reading.body.expression(use.expression).kind;
+    if (is<Call<Use, Invocation>>(kind)) {
+        return exactOwners(reading, kind, whole);
     }
     const count = rowCount(use.support);
     for (let i: uint32 = 0; i < count; i += 1) {
@@ -136,10 +163,12 @@ export function returned(
     if (held.same(heldValue)) {
         return returnedWhole(reading, frame, result, origin, given);
     }
+    // Mojo converts a pointer to the origin of its owner, but not the one inside an optional.
+    const whole = loanForm(reading.program, output.type, output.mode.mutable()).same(loanMaybe);
     const loan = (output.mode.read() && !held.same(heldChange)) || (output.mode.mutable() && held.same(heldChange));
     // A StringSpan borrows the bytes field of a String, also of an input.
     const bytes = held.same(heldSpan) && !frame.link.tree.form(given).textSpan;
-    if (!loan || (!bytes && !staticAlternative(reading, frame, result) && exactLoan(reading, result, false))) {
+    if (!loan || (!bytes && !staticAlternative(reading, frame, result) && exactLoan(reading, result, whole))) {
         return holding(frame.link, given, held);
     }
     return grant(frame.link, origin, given, held);
@@ -155,7 +184,13 @@ function returnedWhole(
 ): ExpressionId {
     const output = reading.body.signature.result;
     const form = loanForm(reading.program, output.type, output.mode.mutable());
-    if ((!form.same(loanMaybe) && !form.same(loanView)) || exactLoan(reading, result, true)) {
+    const union = form.same(loanUnion) || form.same(loanWide);
+    if (!union && !form.same(loanMaybe) && !form.same(loanView)) {
+        return given;
+    }
+    // A view that is made here has the origins of the alternatives.
+    const kind: borrow<ExpressionKind<Use, Invocation, Suspension>> = reading.body.expression(result.expression).kind;
+    if ((!union || is<Call<Use, Invocation>>(kind)) && exactLoan(reading, result, true)) {
         return given;
     }
     const key = reading.body.id;

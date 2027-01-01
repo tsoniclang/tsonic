@@ -20,3 +20,7 @@ export function constructed(frame: mut<Frame>, id: ExpressionRef, receiver: Bind
 export function filled(frame: mut<Frame>, type: TypeId, source: TypeId | null): ExpressionId {
     design();
 }
+/** [lld] The open type of a value in construction. Only a generic body has one. */
+export function constructedType(frame: Frame, id: ExpressionRef, receiver: BindingRef): TypeId | null {
+    design();
+}

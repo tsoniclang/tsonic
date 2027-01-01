@@ -6,6 +6,7 @@
 /** [lld] Resolve an open text declaration in the scope of the emitted routine or method. A varying parameter retains its pointer loan at both ends of a return. A fixed position uses the concrete text descriptor, even within an otherwise generic family. */
 /** [lld] A concrete read loan of host text carries the origin of its bytes. Use the same loan type for a result, field, local and optional payload. Preserve type variable, device and mutable address conventions. */
 /** [lld] Use the final native representatives for stored and interface loans. An input kept by one member preserves the same backing and calling convention for the whole family. */
+import type { InstanceKey } from "@core/storage/key";
 import type { SelectedBody } from "@program/targets/control/bodies";
 import type { BindingRef } from "@core/bodies/structure";
 /** [lld] Resolve a method variable against its declaration. A matching class variable selects an owner position. The method positions follow all original owner positions and have a separate declaration. */
@@ -130,17 +131,7 @@ export function loanRecord(link: Link, type: TypeId): boolean {
 }
 
 /** [lld] The type at a constructor call or an input. Mojo infers its origins. Loans for change that the type holds twice have the erased origin: Resolver[_, MutUnsafeAnyOrigin]. Mojo would otherwise treat them as one place and refuse two of them in one call. */
-export function inferredType(link: mut<Link>, source: TypeId | null, type: TypeId): Id<Type> {
-    design();
-}
-
-/** [lld] The type with the erased origins, also in a constructor, whose own type names its parameters. */
-export function outsideType(link: mut<Link>, source: TypeId | null, type: TypeId): Id<Type> {
-    design();
-}
-
-/** [lld] The type of a loan or a value with the erased origins. */
-export function outsideContent(link: mut<Link>, type: TypeId, content: PassingMode): Id<Type> {
+export function inferredType(link: mut<Link>, source: TypeId | null, type: TypeId, read: boolean): Id<Type> {
     design();
 }
 
@@ -191,11 +182,6 @@ export function resultPointer(link: mut<Link>, type: TypeId): Id<Type> {
 }
 
 export function wholeUnion(link: Link, type: TypeId, supply: UnionSupply | null): boolean {
-    design();
-}
-
-/** [lld] Use shared access and storage at a concrete synchronous text formal. Reject a type variable, capture or retained address. Leave the actual's observation and copy decisions alone. A stored loan still requires a real String. */
-export function spanInput(link: Link, body: SelectedBody, id: BindingRef): boolean {
     design();
 }
 
@@ -259,5 +245,25 @@ export function lent(link: mut<Link>, type: TypeId, change: boolean, bound: Id<T
 
 /** [lld] Replace the erased origins of a result by the origins of the record it was read from: Pointer[Row[this.origin_r], origin_of(this)]. */
 export function readFrom(link: mut<Link>, type: Id<Type>, read: Id<Type> | null, change: Id<Type> | null): Id<Type> {
+    design();
+}
+/** [lld] The type with the erased origins in every place. A stored native function has one closed signature. */
+export function closedInput(link: mut<Link>, type: Id<Type>): Id<Type> {
+    design();
+}
+/** [lld] An interface value comes by its bits, so that a loan of it has the origin that the value carries: source.origin_r. */
+export function interfaceLoan(link: Link, type: TypeId, mode: PassingMode): boolean {
+    design();
+}
+/** [lld] List[Pointer[T, _]]: the caller supplies the origins of an input. An input that is only read leaves every origin open. A struct with several loans for change keeps its erased origin in an input that changes it or takes it over. */
+export function openInput(link: mut<Link>, type: Id<Type>, read: boolean): Id<Type> {
+    design();
+}
+/** [lld] Whether the source type of an input is a variable of its family, so that it has one calling form for all applications. */
+export function variableLoan(link: Link, id: Id<InstanceKey>, source: TypeId | null): boolean {
+    design();
+}
+/** [lld] How many origins a view of the union carries: one for each alternative with a loan. */
+export function viewOrigins(link: Link, union: TypeId): uint32 {
     design();
 }

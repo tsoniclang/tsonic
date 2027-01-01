@@ -16,7 +16,8 @@ import type { Reading } from "../frame/source.js";
 /** [lld]
  * Mojo infers one origin from one input. It infers nothing from an arm or from `None`, and it joins no origins.
  * In these cases the call names them: Reader[origin_of(rows, names), MutUnsafeAnyOrigin](rows, names).
- * Each input that Mojo does not convert by itself gets this origin, without a copy. Null if Mojo infers everything.
+ * Each input that Mojo does not convert by itself gets this origin, without a copy. An element of a list and the
+ * place behind a loan have an origin of their own, so that they need the cast. Null if Mojo infers everything.
  */
 export function suppliedObject(
     reading: Reading,

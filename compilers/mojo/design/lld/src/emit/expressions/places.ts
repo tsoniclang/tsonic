@@ -28,6 +28,9 @@
  * Excludes: Creating earlier mutable loans or recovering locations from matching expressions.
  */
 
+import type { IdList } from "@base/identity/list";
+import type { List } from "@platform/list";
+import type { Expression } from "../../tree/expression.js";
 import { design } from "../../../design.js";
 import type { Compare, Call } from "@core/bodies/expressions";
 import { BindingRef } from "@core/bodies/structure";
