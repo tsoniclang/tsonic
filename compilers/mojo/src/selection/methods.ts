@@ -14,6 +14,7 @@ import { appendRow, createList, exchangeRow, type List, rowAt, rowCount } from "
 import { startsAt } from "@platform/strings";
 import { attrCname } from "@program/rows/attributes";
 import type { Program } from "@program/rows/program";
+import { IdList } from "@base/identity/list";
 import type { TypeId, TypeRow } from "@types/rows/type-rows";
 import { fieldAt, fieldRun, ownStruct } from "../layout/class.js";
 import type { Layout } from "../layout/layout.js";
@@ -185,6 +186,8 @@ export class Methods {
     private next: Uint32Vector;
     private names: List<string | null>;
     private transfers: List<string | null>;
+    // The type that represents the shared definition of each type.
+    private owners: IdList<TypeRow>;
     private offsets: Uint32Vector;
     private requirements: List<string>;
 
@@ -199,6 +202,7 @@ export class Methods {
         this.next = zeros(program.instances());
         this.names = createList<string | null>();
         this.transfers = createList<string | null>();
+        this.owners = new IdList<TypeRow>();
         this.offsets = zeros(program.types.count());
         this.requirements = createList<string>();
         const layout: borrow<Layout> = candidates.layout;
@@ -233,6 +237,13 @@ export class Methods {
             );
             appendRow<string | null>(this.names, null);
         }
+        let opened = zeros(program.types.count());
+        for (let i: uint32 = 0; i < program.types.count(); i += 1) {
+            const type = new Id<TypeRow>(i);
+            if (records.opens(type) && needsTransfer(program, type)) {
+                opened.replace(families.groups.layout(type).position, 1);
+            }
+        }
         for (let i: uint32 = 0; i < program.types.count(); i += 1) {
             const type = new Id<TypeRow>(i);
             this.inSourceOrder(program, i);
@@ -260,14 +271,15 @@ export class Methods {
                     }
                 }
             }
-            if (records.opens(type) && needsTransfer(program, type)) {
-                if (this.heads.at(i) === 0) {
-                    reserveFields(program, structs, names, type);
-                }
-                appendRow<string | null>(this.transfers, names.free(i, "unpack"));
-            } else {
-                appendRow<string | null>(this.transfers, null);
+            // All members of a shared definition have its method.
+            const first = families.groups.layout(type);
+            const taken = opened.at(first.position) !== 0;
+            if (taken && first.same(type) && this.heads.at(i) === 0) {
+                reserveFields(program, structs, names, type);
             }
+            const name = taken && first.same(type) ? names.free(i, "unpack") : null;
+            appendRow<string | null>(this.transfers, name);
+            this.owners.append(first);
         }
     }
 
@@ -302,7 +314,7 @@ export class Methods {
     }
 
     transfer(type: TypeId): string | null {
-        return rowAt(this.transfers, type.position);
+        return rowAt(this.transfers, this.owners.at(type.position).position);
     }
     name(id: InstanceId): string | null {
         return rowAt(this.names, id.position);

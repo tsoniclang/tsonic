@@ -73,6 +73,10 @@ export class Layout {
     changes(type: TypeId): boolean {
         design();
     }
+    /** [lld] Whether a value of the type holds two or more loans for change, counted through its contents. They share the one origin parameter of the struct, and Mojo refuses a call that changes one of two places with the same origin. Such a struct therefore gets MutUnsafeAnyOrigin for this parameter at its construction and in every input: Resolver[_, MutUnsafeAnyOrigin]. The erased origin also keeps every owner alive while the object lives. A struct with one loan for change and all read loans keep their exact origins. */
+    erasesChanges(type: TypeId): boolean {
+        design();
+    }
 
     /** [lld] A native struct can supply Copyable for a language copy or a layout that admits bitwise copying. The same guarantee controls the struct declaration, parameter bound and native calls. It does not grant source-level copy rights. */
     copyable(program: Program, type: TypeId): boolean {

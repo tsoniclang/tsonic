@@ -1,87 +1,43 @@
-import { Literal, Read, type ExpressionKind } from "@core/bodies/expressions";
-import { homeKept, homeStatic } from "../../layout/constant.js";
-import { IdList } from "@base/identity/list";
-import { type Binding } from "../../tree/binding.js";
-import { Reference, type Receiver } from "../../tree/expression.js";
-import { absent } from "../../tree/literal.js";
-import { OriginOf, type Type } from "../../tree/type.js";
 import type { Id } from "@base/identity/id";
-import { grant } from "../expressions/origins.js";
+import { Call, type ExpressionKind, Literal, Read } from "@core/bodies/expressions";
 import { BindingRef, type ExpressionRef, sameNode } from "@core/bodies/structure";
-import { type Signature, Ordinary, Invocation } from "@program/targets/control/bodies";
-import { Deref, type Suspension, type Location, type Use } from "@program/targets/control/events";
-import { Error, type uint32, type borrow, is, type mut } from "@platform/core";
-import { rowAt, rowCount } from "@platform/list";
-import { type ExpressionId } from "./expression.js";
-import type { Frame } from "./frame.js";
-import { type Held, heldAs, heldRead, heldSpan, heldChange, holding } from "./held.js";
-import type { Reading } from "./source.js";
+import { MachineTarget } from "@core/operations/machine";
+import type { ExternalKey, InstanceKey } from "@core/storage/key";
+import { type borrow, Error, is, type mut, type uint32 } from "@platform/core";
+import { type List, rowAt, rowCount } from "@platform/list";
+import { type Invocation, Ordinary, type Signature, type Target } from "@program/targets/control/bodies";
+import {
+    type Component,
+    Deref,
+    FieldPath,
+    type Location,
+    type Suspension,
+    type Use,
+} from "@program/targets/control/events";
 import type { TypeId } from "@types/rows/type-rows";
+import { homeKept, homeStatic } from "../../layout/constant.js";
+import { loanForm, loanMaybe, loanView } from "../../layout/loan.js";
 import { absence, onlyArm } from "../../layout/union.js";
 import { needsFrame } from "../../selection/frames.js";
-import { wholeResult } from "../types/typing.js";
+import { intrinsicRebind } from "../../tree/intrinsic.js";
+import { absent } from "../../tree/literal.js";
+import type { Type } from "../../tree/type.js";
+import { grant } from "../expressions/origins.js";
+import { boundContent, wholeResult } from "../types/typing.js";
+import type { ExpressionId } from "./expression.js";
+import type { Frame } from "./frame.js";
+import { type Held, heldAs, heldChange, heldSpan, heldValue, holding, rebound } from "./held.js";
+import type { Reading } from "./source.js";
 
 export function returning(frame: Frame, id: ExpressionRef): boolean {
     const active = frame.returning;
     return active !== null && sameNode(active, id);
 }
 
-// A local that holds a loan projects from the input that its loan refers to.
-// The result contract names that input. Several names need their own evidence.
-function loanOwner(reading: Reading): BindingRef | null {
-    const signature: borrow<Signature> = reading.body.signature;
-    const origins = reading.program.types.binding(signature.result.origins);
-    if (origins.count() !== 1) {
-        throw new Error("A projection of a saved loan requires one selected result owner");
-    }
-    const origin = origins.at(0);
-    const parameter = origin.parameter;
-    const input = parameter === null ? signature.receiver : rowAt(signature.parameters, parameter);
-    if (input === null || origin.carried) {
-        return null;
-    }
-    requireAccess(reading, origin.access.mutable(), input);
-    return input;
-}
-
 function requireAccess(reading: Reading, mutable: boolean, input: BindingRef): void {
     if (reading.body.signature.result.mode.mutable() && (!mutable || !reading.body.binding(input).mode.mutable())) {
         throw new Error("A mutable return requires exclusive access to its owner");
     }
-}
-
-// Only the exact input behind an interior projection can supply its result origin.
-function interior(reading: Reading, place: Location | null, bytes: boolean): BindingRef | null {
-    if (place === null || !is<BindingRef>(place.root)) {
-        return null;
-    }
-    // StringSpan borrows the bytes field even when the String is itself the input.
-    let projected = bytes;
-    for (let index: uint32 = 0; index < rowCount(place.path); index += 1) {
-        if (!is<Deref>(rowAt(place.path, index))) {
-            projected = true;
-        }
-    }
-    if (!projected) {
-        return null;
-    }
-    const root = place.root;
-    const signature: borrow<Signature> = reading.body.signature;
-    const origins = reading.program.types.binding(signature.result.origins);
-    for (let i: uint32 = 0; i < origins.count(); i += 1) {
-        const origin = origins.at(i);
-        const parameter = origin.parameter;
-        const input = parameter === null ? signature.receiver : rowAt(signature.parameters, parameter);
-        if (input !== null && input.owner.serial === root.owner.serial && input.position === root.position) {
-            requireAccess(reading, origin.access.mutable(), input);
-            return origin.carried ? null : input;
-        }
-    }
-    // A local leads to the result through a loan that it holds, such as the text of a row in a local list.
-    if (reading.body.binding(root).declaration !== null || is<Deref>(rowAt(place.path, 0))) {
-        return loanOwner(reading);
-    }
-    throw new Error("Returned interior loan is not rooted at the selected result owner");
 }
 
 function staticAlternative(reading: Reading, frame: Frame, use: Use): boolean {
@@ -97,53 +53,72 @@ function staticAlternative(reading: Reading, frame: Frame, use: Use): boolean {
     return false;
 }
 
-function shorterOwner(reading: Reading): BindingRef | null {
+// Whether the path leads through fields of the value itself, or through one loan that the origin of the result names.
+function direct(path: List<Component>, carried: boolean): boolean {
+    let loans: uint32 = 0;
+    for (let i: uint32 = 0; i < rowCount(path); i += 1) {
+        const step = rowAt(path, i);
+        if (is<Deref>(step)) {
+            loans += 1;
+        } else if (!is<FieldPath>(step)) {
+            return false;
+        }
+    }
+    return carried ? loans === 1 : loans === 0;
+}
+
+// Whether the place is an input that the result names, or a field inside it.
+function suppliesResult(reading: Reading, place: Location, whole: boolean): boolean {
+    const root = place.root;
+    if (!is<BindingRef>(root)) {
+        return false;
+    }
     const signature: borrow<Signature> = reading.body.signature;
     const origins = reading.program.types.binding(signature.result.origins);
-    for (let index: uint32 = 0; index < origins.count(); index += 1) {
-        const row = origins.at(index);
-        if (!row.carried && row.access.read()) {
-            const parameter = row.parameter;
-            return parameter === null ? signature.receiver : rowAt(signature.parameters, parameter);
+    for (let i: uint32 = 0; i < origins.count(); i += 1) {
+        const origin = origins.at(i);
+        const parameter = origin.parameter;
+        const input = parameter === null ? signature.receiver : rowAt(signature.parameters, parameter);
+        if (input === null || input.owner.serial !== root.owner.serial || input.position !== root.position) {
+            continue;
         }
+        requireAccess(reading, origin.access.mutable(), input);
+        if (origin.carried && origins.count() !== 1) {
+            return false;
+        }
+        return whole ? rowCount(place.path) === 0 : direct(place.path, origin.carried);
     }
-    return null;
+    return false;
 }
 
-function returnOwner(reading: Reading, frame: Frame, result: Use, bytes: boolean): BindingRef | null {
-    if (reading.body.signature.result.mode.read() && staticAlternative(reading, frame, result)) {
-        return shorterOwner(reading);
+// The author of a native function does not name the owner of its result.
+function nativeCall(reading: Reading, use: Use): boolean {
+    const kind: borrow<ExpressionKind<Use, Invocation, Suspension>> = reading.body.expression(use.expression).kind;
+    if (!is<Call<Use, Invocation>>(kind)) {
+        return false;
     }
-    const whole: borrow<Location | null> = result.wholeBacking;
-    if (whole !== null && rowCount(whole.path) !== 0) {
-        return interior(reading, whole, bytes);
-    }
-    if (rowCount(result.support) === 1) {
-        const support = rowAt(result.support, 0);
-        if (rowCount(support.part) === 0 && rowCount(support.backing.path) !== 0) {
-            return interior(reading, support.backing, bytes);
-        }
-    }
-    // A change can have whole-object support but project a particular list element.
-    const location: borrow<Location | null> = result.place;
-    if (location !== null) {
-        return interior(reading, location, bytes);
-    }
-    return interior(reading, reading.body.expression(result.expression).place, bytes);
+    const target: borrow<Target> = kind.target.target;
+    return is<Id<ExternalKey>>(target) || is<MachineTarget>(target);
 }
 
-// origin_of(rows)
-function ownerOrigin(frame: mut<Frame>, home: ExpressionId): Id<Type> {
-    const expression = frame.link.tree.expressions.at(home);
-    const self = is<Receiver>(expression);
-    let inputs = new IdList<Binding>();
-    if (is<Reference>(expression)) {
-        inputs.append(expression.binding);
-    } else if (!self) {
-        throw new Error("A projection requires a bound input or native receiver");
+// Whether the loan already has the origin of the result, or the one of a field of its owner, which Mojo converts.
+// Mojo converts no optional, so that one needs the same origin.
+function exactLoan(reading: Reading, use: Use, whole: boolean): boolean {
+    if (nativeCall(reading, use)) {
+        return false;
     }
-    const run = frame.link.tree.bindings.run(inputs);
-    return frame.link.plain(new OriginOf(self, run, false));
+    const count = rowCount(use.support);
+    for (let i: uint32 = 0; i < count; i += 1) {
+        const support = rowAt(use.support, i);
+        if (rowCount(support.part) !== 0 || !suppliesResult(reading, support.backing, whole)) {
+            return false;
+        }
+    }
+    const place: borrow<Location | null> = use.place;
+    if (place !== null) {
+        return suppliesResult(reading, place, whole);
+    }
+    return count !== 0;
 }
 
 export function returned(
@@ -154,20 +129,40 @@ export function returned(
     held: Held,
 ): ExpressionId {
     const output = reading.body.signature.result;
-    const span = held.same(heldSpan);
-    const bytes = span && !frame.link.tree.form(given).textSpan;
-    const loan =
-        (output.mode.read() && (held.same(heldRead) || span)) || (output.mode.mutable() && held.same(heldChange));
-    const owner =
-        loan && is<Ordinary>(reading.body.form) && !frame.link.inDevice()
-            ? returnOwner(reading, frame, result, bytes)
-            : null;
-    if (owner === null) {
+    const origin = frame.resultOrigin;
+    if (origin === null || output.mode.owned() || !is<Ordinary>(reading.body.form) || frame.link.inDevice()) {
         return holding(frame.link, given, held);
     }
-    const home = frame.home(owner);
-    const origin = ownerOrigin(frame, home);
+    if (held.same(heldValue)) {
+        return returnedWhole(reading, frame, result, origin, given);
+    }
+    const loan = (output.mode.read() && !held.same(heldChange)) || (output.mode.mutable() && held.same(heldChange));
+    // A StringSpan borrows the bytes field of a String, also of an input.
+    const bytes = held.same(heldSpan) && !frame.link.tree.form(given).textSpan;
+    if (!loan || (!bytes && !staticAlternative(reading, frame, result) && exactLoan(reading, result, false))) {
+        return holding(frame.link, given, held);
+    }
     return grant(frame.link, origin, given, held);
+}
+
+// An optional loan or a view of elements.
+function returnedWhole(
+    reading: Reading,
+    frame: mut<Frame>,
+    result: Use,
+    origin: Id<Type>,
+    given: ExpressionId,
+): ExpressionId {
+    const output = reading.body.signature.result;
+    const form = loanForm(reading.program, output.type, output.mode.mutable());
+    if ((!form.same(loanMaybe) && !form.same(loanView)) || exactLoan(reading, result, true)) {
+        return given;
+    }
+    const key = reading.body.id;
+    const source =
+        frame.link.variables !== null && is<Id<InstanceKey>>(key) ? frame.link.names.families.source.result(key) : null;
+    const type = boundContent(frame.link, source, output.type, output.mode, origin);
+    return rebound(frame.link, intrinsicRebind, type, given);
 }
 
 // An optional loan gets the origin of the result from its arm. Mojo converts the arm and `None` to the optional by itself.

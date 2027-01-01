@@ -1,3 +1,4 @@
+import { loanForm, loanMaybe } from "../layout/loan.js";
 import { intrinsicPointer, intrinsicStringSpan, intrinsicStaticOrigin } from "../tree/intrinsic.js";
 import { settle } from "./expressions/places.js";
 import { movedOut } from "./slots/moved.js";
@@ -377,19 +378,22 @@ function parameter(
     if (span) {
         frame.link.tree.markText(name, true);
     }
+    const maybe = origin !== null && loanForm(reading.program, row.type, row.mode.mutable()).same(loanMaybe);
     const record = loanRecord(frame.link, row.type) && !carriedInput(frame.link, reading.body, id);
     const view = row.mode.read() && form.convention.same(conventionOwn);
     const type =
         span && origin !== null
             ? frame.link.typeOf1(intrinsicStringSpan, origin)
-            : record
-              ? inferredType(frame.link, row.declared, row.type)
-              : view
-                ? inferredView(frame.link, row.type, row.declared)
-                : form.type;
+            : maybe
+              ? boundContent(frame.link, row.declared, row.type, row.mode, origin)
+              : record
+                ? inferredType(frame.link, row.declared, row.type)
+                : view
+                  ? inferredView(frame.link, row.type, row.declared)
+                  : form.type;
     const offered = span ? type : kept ? closedInput(frame.link, type) : openInput(frame.link, type);
     let formal = new Parameter(form.convention, name, offered);
-    if (!span && origin !== null) {
+    if (!span && !maybe && origin !== null) {
         formal.referenceOrigin = origin;
     }
     const item = frame.link.tree.parameters.add(formal);

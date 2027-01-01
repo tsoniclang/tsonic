@@ -32,8 +32,8 @@ import type { Reading } from "../frame/source.js";
 import { followed, movable, movedOut } from "../slots/moved.js";
 import { leaveParts, ownedParts } from "../slots/parts.js";
 import { partHome } from "../slots/split.js";
-import { declaredType, loanRecord } from "../types/typing.js";
-import { intrinsicRebind } from "../../tree/intrinsic.js";
+import { contentType, loanRecord } from "../types/typing.js";
+import { intrinsicRebind, intrinsicRebindVar } from "../../tree/intrinsic.js";
 import { maybeValue } from "../values/arm.js";
 import { typedInput } from "../values/union.js";
 import { fieldAt, ownStruct } from "../../layout/class.js";
@@ -302,11 +302,11 @@ export function storeInput(reading: Reading, frame: mut<Frame>, node: Store<Use>
     const operand = loan ? readInput(reading, frame, node.value, value) : value;
     const given = typedInput(frame, source, target, node.value.mode.owned(), operand);
     const held = heldAs(frame.link, target, node.value.mode);
-    if (is<ConstructorBody>(reading.body.form) && !node.value.mode.owned() && loanRecord(frame.link, target)) {
+    if (is<ConstructorBody>(reading.body.form) && loanRecord(frame.link, target)) {
         // The field has the origins of the object, and the input has its own.
-        const type = declaredType(frame.link, null, target);
-        const place = rebound(frame.link, intrinsicRebind, type, given);
-        return holding(frame.link, place, held);
+        const type = contentType(frame.link, target, node.value.mode);
+        const value = holding(frame.link, given, held);
+        return rebound(frame.link, node.value.mode.owned() ? intrinsicRebindVar : intrinsicRebind, type, value);
     }
     return holding(frame.link, given, held);
 }

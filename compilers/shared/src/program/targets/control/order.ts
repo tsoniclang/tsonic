@@ -11,7 +11,6 @@ import {
     Guarded,
     Install,
     type Ordered,
-    points,
     sameChanges,
     sameSite,
     sameWork,
@@ -20,6 +19,7 @@ import {
     sameResidual,
     StepRef,
 } from "./cleanup.js";
+import { points } from "./correspondence.js";
 import { type Departure, EntryKey, type Guard } from "./events.js";
 
 export class Order {

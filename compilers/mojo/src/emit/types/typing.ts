@@ -134,6 +134,7 @@ export function usesOrigin(link: Link, type: Id<Type>, change: boolean): boolean
 }
 
 // The type with other origins. Mojo also infers whether a pointer changes its value, so a pointer for a change keeps its own.
+// A struct with several loans for change keeps the erased origin that it was made with.
 function withInferred(link: mut<Link>, type: Id<Type>, infer: boolean): Id<Type> {
     const name = link.tree.types.at(type).name;
     const from = link.tree.types.at(type).inputs;
@@ -143,12 +144,12 @@ function withInferred(link: mut<Link>, type: Id<Type>, infer: boolean): Id<Type>
         }
         return name.name === intrinsicRead.name || name.name === intrinsicChange.name ? link.plain(intrinsicAny) : type;
     }
-    const pointer = is<Intrinsic>(name);
+    const fixed = is<Intrinsic>(name) || (is<Id<Binding>>(name) && link.tree.erasesChanges(name));
     let inputs = new IdList<Type>();
     let changed = false;
     for (let i: uint32 = 0; i < from.count; i += 1) {
         const old = link.tree.types.item(from, i);
-        const keeps = pointer && usesOrigin(link, old, true) && link.tree.types.at(old).inputs.count === 0;
+        const keeps = fixed && usesOrigin(link, old, true) && link.tree.types.at(old).inputs.count === 0;
         const next = keeps ? old : withInferred(link, old, infer);
         changed = changed || !next.same(old);
         inputs.append(next);
@@ -187,6 +188,20 @@ export function readFrom(link: mut<Link>, type: Id<Type>, read: Id<Type> | null,
 // List[Pointer[T, _]]: the caller supplies the origins of an input.
 export function openInput(link: mut<Link>, type: Id<Type>): Id<Type> {
     return wildcard(link, type) ? withInferred(link, type, true) : type;
+}
+
+// Whether a variable of the type needs the exact origins. Mojo converts only the origin of a pointer or a span by itself.
+export function exactOrigins(link: mut<Link>, type: Id<Type>): boolean {
+    const row = link.tree.types.at(type);
+    const name = row.name;
+    if (is<Intrinsic>(name) && (name.name === intrinsicPointer.name || name.name === intrinsicStringSpan.name)) {
+        if (row.inputs.count < 2) {
+            return false;
+        }
+        const target = link.tree.types.item(row.inputs, 0);
+        return exactOrigins(link, target);
+    }
+    return !openInput(link, type).same(type);
 }
 
 // A stored native function has one closed signature.
@@ -300,6 +315,11 @@ export function inferredType(link: mut<Link>, source: TypeId | null, type: TypeI
     if (!loanRecord(link, type)) {
         return declaredType(link, source, type);
     }
+    if (link.layout.erasesChanges(type)) {
+        // Resolver[_, MutUnsafeAnyOrigin]
+        const closed = outsideType(link, source, type);
+        return openInput(link, closed);
+    }
     if (source !== null && link.program.types.at(source).open) {
         if (variableIndex(link, source, link.genericOwner, link.genericRoutine) !== null) {
             return declaredType(link, source, type);
@@ -313,6 +333,25 @@ export function inferredType(link: mut<Link>, source: TypeId | null, type: TypeI
     }
     const binding = link.struct(type);
     return link.plain(binding);
+}
+
+// The type with the erased origins, also in a constructor, whose own type names its parameters.
+export function outsideType(link: mut<Link>, source: TypeId | null, type: TypeId): Id<Type> {
+    const owner = link.making;
+    link.making = null;
+    const result = declaredType(link, source, type);
+    link.making = owner;
+    return result;
+}
+
+// The type of a loan or a value with the erased origins.
+export function outsideContent(link: mut<Link>, type: TypeId, content: PassingMode): Id<Type> {
+    const owner = link.making;
+    link.making = null;
+    const whole = !content.owned() && loanForm(link.program, type, content.mutable()).whole;
+    const result = whole ? contentType(link, type, content) : valueType(link, type);
+    link.making = owner;
+    return result;
 }
 
 function specialized(link: mut<Link>, source: TypeId | null, type: TypeId, infer: boolean): Id<Type> {
@@ -572,6 +611,9 @@ function withOrigins(link: mut<Link>, binding: Id<Binding>, type: TypeId, inputs
     if (changesLoans(link, type)) {
         const changes = owner !== null && changesLoans(link, owner) ? link.plain(originChange) : origin(link, true);
         inputs.append(changes);
+        if (link.layout.erasesChanges(type)) {
+            link.tree.markErased(binding);
+        }
     }
     const run = link.tree.types.run(inputs);
     return link.tree.types.add(new Type(binding, run));

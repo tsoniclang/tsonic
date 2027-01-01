@@ -1,6 +1,7 @@
 import { CapturedOrigins } from "../types/receiver.js";
 import { projectField } from "./places.js";
 import { IdList } from "@base/identity/list";
+import { Uint32Vector } from "@base/identity/uint32-vector";
 import { Id } from "@base/identity/id";
 import type { Call, FunctionValue } from "@core/bodies/expressions";
 import { BindingRef } from "@core/bodies/structure";
@@ -33,15 +34,15 @@ import { changesLoans, loanRecord, readsLoans } from "../types/typing.js";
 export class Owners {
     private readonly mode: PassingMode;
     private names: IdList<Expression>;
-    // One for the receiver, or the binding of the record with the loan.
-    private record: uint32;
+    // The records with the loans that lead to a place: one for the receiver, or the binding.
+    private records: Uint32Vector;
     private changing: boolean;
     private known: boolean;
 
     constructor(mode: PassingMode) {
         this.mode = mode;
         this.names = new IdList<Expression>();
-        this.record = 0;
+        this.records = new Uint32Vector(0xffff_ffff);
         this.changing = false;
         this.known = !mode.owned();
     }
@@ -70,6 +71,23 @@ export class Owners {
         } else {
             this.place(reading, frame, place);
         }
+    }
+
+    // The loans that a record brings along: reader.origin_r
+    carried(this: mut<Owners>, reading: Reading, frame: mut<Frame>, use: Use): void {
+        const place: borrow<Location | null> = use.place;
+        if (place === null || !is<BindingRef>(place.root) || !frame.declared(place.root)) {
+            this.known = false;
+            return;
+        }
+        const type = reading.body.binding(place.root).type;
+        if (!loanRecord(frame.link, type) || !readsLoans(frame.link, type)) {
+            this.known = false;
+            return;
+        }
+        const home = frame.home(place.root);
+        const record = frame.link.tree.expressions.at(home);
+        this.bring(record);
     }
 
     private place(this: mut<Owners>, reading: Reading, frame: mut<Frame>, location: Location): void {
@@ -111,7 +129,13 @@ export class Owners {
     private follow(this: mut<Owners>, link: Link, place: Expression, type: TypeId): void {
         if (this.mode.mutable() || !loanRecord(link, type) || !readsLoans(link, type) || changesLoans(link, type)) {
             this.known = false;
-        } else if (is<Receiver>(place)) {
+        } else {
+            this.bring(place);
+        }
+    }
+
+    private bring(this: mut<Owners>, place: Expression): void {
+        if (is<Receiver>(place)) {
             this.carry(1);
         } else if (is<Reference>(place)) {
             this.carry(place.binding.position + 2);
@@ -121,28 +145,30 @@ export class Owners {
     }
 
     private carry(this: mut<Owners>, record: uint32): void {
-        this.known = this.known && (this.record === 0 || this.record === record);
-        this.record = record;
+        for (let i: uint32 = 0; i < this.records.count(); i += 1) {
+            if (this.records.at(i) === record) {
+                return;
+            }
+        }
+        this.records.append(record);
     }
 
     // origin_of(rows, spare)
     origin(link: mut<Link>): Id<Type> | null {
         const change = this.mode.mutable();
-        const named = this.names.count() !== 0;
-        if (!this.known || (this.record !== 0 && named)) {
+        if (!this.known) {
             return null;
         }
-        if (this.record === 1) {
-            return link.plain(originRead);
-        }
-        if (this.record !== 0) {
-            const owner = link.plain(new Id<Binding>(this.record - 2));
-            return link.plain(new Associated(owner, originRead.name));
-        }
-        if (!named) {
+        if (this.names.count() === 0 && this.records.count() === 0) {
             return change ? null : link.plain(intrinsicStaticOrigin);
         }
         let places = new IdList<Type>();
+        for (let i: uint32 = 0; i < this.records.count(); i += 1) {
+            places.append(carriedRead(link, this.records.at(i)));
+        }
+        if (this.names.count() === 0 && places.count() === 1) {
+            return places.at(0);
+        }
         for (let i: uint32 = 0; i < this.names.count(); i += 1) {
             const place = placeName(link, this.names.at(i));
             if (place === null) {
@@ -153,6 +179,14 @@ export class Owners {
         const run = link.tree.types.run(places);
         return link.plain(new OriginOfPlaces(run, this.changing && !change));
     }
+}
+
+function carriedRead(link: mut<Link>, record: uint32): Id<Type> {
+    if (record === 1) {
+        return link.plain(originRead);
+    }
+    const owner = link.plain(new Id<Binding>(record - 2));
+    return link.plain(new Associated(owner, originRead.name));
 }
 
 // Whether a branch can give its loan in the type with the joined origin.

@@ -11,7 +11,6 @@ import {
     sameInstallation,
     sameSite,
     sameWork,
-    points,
     Handler,
     PassOn,
     Action,
@@ -44,6 +43,7 @@ import {
     StepRef,
     type Work,
 } from "./cleanup.js";
+import { points } from "./correspondence.js";
 import {
     type Arrival,
     type Change,

@@ -31,7 +31,8 @@ import { is, type borrow, type uint32 } from "../../platform/core.js";
 import { type List, rowAt, rowCount } from "../../platform/list.js";
 import type { TypeId } from "../../types/rows/type-rows.js";
 import type { Statement } from "./control/bodies.js";
-import { type EntryOrder, binding, points } from "./control/cleanup.js";
+import { type EntryOrder } from "./control/cleanup.js";
+import { binding, points } from "./control/correspondence.js";
 import type { Use, Suspension, ItemDelivery } from "./control/events.js";
 import { access, arithmetic, events, operands, uses } from "./equivalence.js";
 

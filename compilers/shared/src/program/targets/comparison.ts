@@ -88,7 +88,8 @@ import { type Use, type Suspension, Outcomes, Path, type Outcome } from "./contr
 import type { Selection } from "./control/select.js";
 import { statement } from "./statements.js";
 import { support, events, uses, operands, arithmetic } from "./equivalence.js";
-import { binding, location, points, EntryOrder } from "./control/cleanup.js";
+import { location, EntryOrder } from "./control/cleanup.js";
+import { binding, points } from "./control/correspondence.js";
 
 function sameLoans(a: Storage, b: Storage): boolean {
     return a.storedLoan === b.storedLoan && a.interfaceLoan === b.interfaceLoan;

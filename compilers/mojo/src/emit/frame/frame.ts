@@ -20,9 +20,9 @@ import { passed } from "./ends.js";
 import { eventAt } from "./events.js";
 import { integer, binary, truth, member, reference, invoke0, temporaryName, shown } from "./expression.js";
 import type { ExpressionId } from "./expression.js";
-import { heldAs, exposed, concreteField } from "./held.js";
+import { heldAs, exposed, concreteField, converted } from "./held.js";
 import type { Link } from "./link.js";
-import { valueType } from "../types/typing.js";
+import { exactOrigins, valueType } from "../types/typing.js";
 import type { PackedValue } from "../values/packed.js";
 import { runtimeUnreached, runtimeBase } from "../../runtime/catalog.js";
 import type { Loose, Splits } from "../../selection/splits.js";
@@ -438,7 +438,27 @@ export class Frame {
         this.prefix.append(statement);
     }
     statement(this: mut<Frame>, value: owned<Statement>): void {
-        this.statements.append(this.link.tree.addStatement(move(value)));
+        if (is<Variable>(value) && exactOrigins(this.link, value.type)) {
+            this.exactVariable(value);
+        } else if (is<Assign>(value)) {
+            this.assign(value);
+        } else {
+            this.statements.append(this.link.tree.addStatement(move(value)));
+        }
+    }
+
+    private exactVariable(this: mut<Frame>, row: Variable): void {
+        this.link.tree.markExact(row.binding, row.type);
+        const given = row.value;
+        const value = given === null ? null : converted(this.link, row.type, given);
+        this.statements.append(this.link.tree.addStatement(new Variable(row.binding, row.type, value)));
+    }
+
+    private assign(this: mut<Frame>, row: Assign): void {
+        const target = this.link.tree.expressions.at(row.target);
+        const type = is<Reference>(target) ? this.link.tree.exactType(target.binding) : null;
+        const value = type === null ? row.value : converted(this.link, type, row.value);
+        this.statements.append(this.link.tree.addStatement(new Assign(row.target, value)));
     }
     // Take a single declaration, retaining the complete sequence otherwise.
     takeDeclaration(this: mut<Frame>, start: uint32): Variable | null {

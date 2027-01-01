@@ -11,7 +11,7 @@ import type { DemandIndex } from "@program/rows/demand";
 import type { BodyList } from "@program/rows/body-list";
 import type { Program } from "@program/rows/program";
 import { DeliveryPart, type TypeContents } from "@program/types/type-contents";
-import { kindSequence } from "@types/domains/domains";
+import { kindCallable, kindSequence } from "@types/domains/domains";
 import type { TypeId, TypeRow } from "@types/rows/type-rows";
 import { Boxes, placesOf } from "./box.js";
 import { Bits } from "./constant.js";
@@ -28,6 +28,8 @@ import { Views } from "./view.js";
 class Parameters {
     readonly reads: Uint32Vector;
     readonly changes: Uint32Vector;
+    // The loans for change in a value of the type, up to two.
+    readonly counts: Uint32Vector;
 
     constructor(program: Program, selection: Selection) {
         const contents: borrow<TypeContents> = selection.facts.contents;
@@ -55,7 +57,42 @@ class Parameters {
         fields.spread(changes);
         this.reads = move(reads);
         this.changes = move(changes);
+        this.counts = changeCounts(program, contents);
     }
+}
+
+function changeCounts(program: Program, contents: TypeContents): Uint32Vector {
+    let counts = zeros(program.types.count());
+    let moved = true;
+    while (moved) {
+        moved = false;
+        for (let position: uint32 = 0; position < counts.count(); position += 1) {
+            const count = changesInside(program, contents, counts, new Id<TypeRow>(position));
+            if (count !== counts.at(position)) {
+                counts.replace(position, count);
+                moved = true;
+            }
+        }
+    }
+    return move(counts);
+}
+
+function changesInside(program: Program, contents: TypeContents, counts: Uint32Vector, type: TypeId): uint32 {
+    // A function value keeps the loans of its captures in a block of its own.
+    const most: uint32 = program.types.kind(type).same(kindCallable) ? 1 : 2;
+    let count: uint32 = 0;
+    for (let cursor = contents.first(type); cursor !== 0 && count < most; cursor = contents.next(cursor)) {
+        const edge = contents.edge(cursor);
+        const delivered = is<DeliveryPart>(edge.path) && !program.types.kind(type).same(kindSequence);
+        const access = edge.access;
+        if (edge.support && access !== null && access.mutable()) {
+            count += 1;
+        }
+        if (edge.owned || edge.support || delivered) {
+            count += counts.at(edge.type.position);
+        }
+    }
+    return count < most ? count : most;
 }
 
 function returned(program: Program, bodies: BodyList, body: uint32): TypeId {
@@ -176,6 +213,10 @@ export class Layout {
     }
     changes(type: TypeId): boolean {
         return this.parameters.changes.at(type.position) !== 0;
+    }
+    // Mojo refuses a call with two places of one origin if the call changes one of them.
+    erasesChanges(type: TypeId): boolean {
+        return this.parameters.counts.at(type.position) > 1;
     }
 
     copyable(program: Program, type: TypeId): boolean {

@@ -1,3 +1,4 @@
+import { suppliedObject } from "./suppliers.js";
 import { UnionBase, armPlace } from "../values/unions.js";
 import type { BindingRef } from "@core/bodies/structure";
 import { Id } from "@base/identity/id";
@@ -749,7 +750,7 @@ function writeCall(
     }
     let target: ExpressionId | null = null;
     if (direct === null) {
-        target = prepareCall(callable, frame, expr, node, args);
+        target = suppliedObject(reading, frame, node, args) ?? prepareCall(callable, frame, expr, node, args);
     } else {
         const name = frame.link.closure(direct);
         target = reference(frame.link.tree, name);

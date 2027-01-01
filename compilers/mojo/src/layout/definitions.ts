@@ -316,7 +316,7 @@ function layoutKey(program: Program, layout: Layout, paths: mut<Paths>, type: Ty
         }
     }
     let key = paths.step(0, layout.reads(type) ? 1 : 2);
-    key = paths.step(key, layout.changes(type) ? 1 : 2);
+    key = paths.step(key, layout.erasesChanges(type) ? 3 : layout.changes(type) ? 1 : 2);
     const planned = layout.releasing.requiresPlan(type);
     key = paths.step(
         key,

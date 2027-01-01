@@ -2,7 +2,7 @@ import type { Binding } from "../../tree/binding.js";
 import { Inferred, Variable } from "../../tree/statement.js";
 import { Id } from "@base/identity/id";
 import { IdList } from "@base/identity/list";
-import type { ImplicitlyCopyable, mut, uint32 } from "@platform/core";
+import { type ImplicitlyCopyable, is, type mut, type uint32 } from "@platform/core";
 import type { PassingMode, TypeId } from "@types/rows/type-rows";
 import { runtimeCall } from "../adapters/apply.js";
 import { typeValue, load, invoke1 } from "./expression.js";
@@ -14,7 +14,8 @@ import { concat, decimal } from "../../platform/format.js";
 import { runtimeLend, runtimeLendmut } from "../../runtime/catalog.js";
 import { Invoke } from "../../tree/expression.js";
 import type { Expression } from "../../tree/expression.js";
-import { type Intrinsic, intrinsicRebind, intrinsicStringSpan } from "../../tree/intrinsic.js";
+import { type Intrinsic, intrinsicRebind, intrinsicRebindVar, intrinsicStringSpan } from "../../tree/intrinsic.js";
+import { AbsentLiteral } from "../../tree/literal.js";
 import type { Type } from "../../tree/type.js";
 
 class Held implements ImplicitlyCopyable {
@@ -105,6 +106,11 @@ export function rebound(link: mut<Link>, name: Intrinsic, type: Id<Type>, place:
     argumentsList.append(place);
     const argumentsRun = link.tree.expressions.run(argumentsList);
     return link.tree.addExpression(new Invoke(callee, argumentsRun, true));
+}
+
+// The value in the declared type of a variable.
+export function converted(link: mut<Link>, type: Id<Type>, value: ExpressionId): ExpressionId {
+    return is<AbsentLiteral>(link.tree.expressions.at(value)) ? value : rebound(link, intrinsicRebindVar, type, value);
 }
 
 // Mojo infers the origins of a local from its value. A local that receives another loan later needs a declared type.

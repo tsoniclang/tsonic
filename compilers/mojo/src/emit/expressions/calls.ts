@@ -333,6 +333,17 @@ export function separateElements(
     }
 }
 
+// The type of the new object as the caller writes it, with the type variables of the caller.
+export function declaredOwner(frame: Frame, call: Call<Use, Invocation>): TypeId | null {
+    const caller = frame.body.id;
+    const node = call.invoke.node;
+    if (frame.link.variables === null || !is<Id<InstanceKey>>(caller) || !is<ExpressionRef>(node)) {
+        return null;
+    }
+    const source = frame.link.names.families.source.call(caller, node);
+    return source === null ? null : source.owner;
+}
+
 export function prepareCall(
     callee: ExpressionId | null,
     frame: mut<Frame>,
