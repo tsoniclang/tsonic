@@ -791,8 +791,8 @@ test("a failed later argument releases an earlier owner before handoff", () => {
 test("a cursor borrows one generic owner with the original arguments and outer address", () => {
     const { project, diagnostic } = emit(`
 class Shelf<K, V> {
-    key: K;
-    value: V;
+    key: origins<K, key>;
+    value: origins<V, value>;
     position: int32;
     constructor(key: owned<K>, value: owned<V>, position: int32) {
         this.key = move(key);
