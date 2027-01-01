@@ -79,7 +79,13 @@ import type { Edge } from "../../selection/links.js";
 import { Binding, temporary } from "../../tree/binding.js";
 import { receiver } from "../../tree/expression.js";
 import type { Expression } from "../../tree/expression.js";
-import { intrinsicNever, intrinsicNoneType, intrinsicRebindVar, intrinsicUInt32 } from "../../tree/intrinsic.js";
+import {
+    intrinsicNever,
+    intrinsicNoneType,
+    intrinsicRebindVar,
+    intrinsicUInt32,
+    intrinsicRebind,
+} from "../../tree/intrinsic.js";
 import {
     copyBits,
     copyNever,
@@ -179,10 +185,14 @@ class Dispatch {
     // A native entry behind the value has one closed signature. The types differ only in their origins, which Mojo checks.
     private closed(this: mut<Dispatch>, parameter: Parameter, value: ExpressionId): ExpressionId {
         const type = closedInput(this.link, parameter.type);
-        if (!parameter.convention.same(conventionOwn) || type.same(parameter.type)) {
+        if (type.same(parameter.type)) {
             return value;
         }
-        return rebound(this.link, intrinsicRebindVar, type, value);
+        const owned = parameter.convention.same(conventionOwn);
+        if (!owned && !parameter.convention.same(conventionRead)) {
+            return value;
+        }
+        return rebound(this.link, owned ? intrinsicRebindVar : intrinsicRebind, type, value);
     }
 
     // self.code or self.object

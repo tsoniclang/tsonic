@@ -426,7 +426,7 @@ export function machineCall(
     }
     if (is<Storage>(row) || is<Interior>(row)) {
         if (is<Storage>(row) && row.action.same(storageAllocate)) {
-            return construct(frame, call, values, target);
+            return construct(frame, node, values, target);
         }
         if (is<Storage>(row)) {
             const action = storage(frame, target, values, row, site);
@@ -442,7 +442,7 @@ export function machineCall(
             return action;
         }
         if (row.action.same(interiorEnclose)) {
-            return construct(frame, call, values, target);
+            return construct(frame, node, values, target);
         }
         if (row.action.same(interiorOpen)) {
             const cell = values.at(0);

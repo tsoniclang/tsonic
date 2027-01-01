@@ -29,12 +29,12 @@ import type { ExpressionId } from "../frame/expression.js";
 import type { Frame } from "../frame/frame.js";
 import { heldRead, holding, exposed, heldAs, heldValue } from "../frame/held.js";
 import type { Reading } from "../frame/source.js";
+import { infersOrigins } from "../types/carried.js";
 import {
     directBody,
     wholeUnion,
     cellInput,
     inferredType,
-    infersOrigins,
     declaredType,
     contentType,
     textInput,

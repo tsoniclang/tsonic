@@ -28,6 +28,7 @@ import { type Held, heldAs, heldChange, heldRead, heldSpan, heldValue, holding }
 import type { Link } from "../frame/link.js";
 import type { Reading } from "../frame/source.js";
 import { captureSlot, lends } from "../types/environment.js";
+import { interfaceLoan } from "../types/carried.js";
 import { changesLoans, loanRecord, readsLoans } from "../types/typing.js";
 
 // The places that one loan can refer to.
@@ -108,6 +109,11 @@ export class Owners {
                 this.follow(frame.link, record, row.type);
                 return;
             }
+        }
+        if (interfaceLoan(frame.link, row.type, row.mode)) {
+            const value = frame.link.tree.expressions.at(home);
+            this.follow(frame.link, value, row.type);
+            return;
         }
         this.changing = this.changing || !row.mode.read();
         const place = fieldsOf(frame, location, row.type, home);
@@ -251,6 +257,11 @@ function placeName(link: mut<Link>, value: ExpressionId): Id<Type> | null {
         return null;
     }
     const name = row.name;
+    const holder = link.tree.expressions.at(row.value);
+    if (is<Reference>(holder) && link.tree.kept(holder.binding)) {
+        // The local is not the value itself but a Keep around it.
+        return link.plain(holder.binding);
+    }
     const owner = placeName(link, row.value);
     return owner === null ? null : link.plain(new Associated(owner, name));
 }

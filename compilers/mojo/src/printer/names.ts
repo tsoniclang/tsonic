@@ -55,7 +55,8 @@ export class Names {
     }
 
     private hide(this: mut<Names>, wanted: string | null): void {
-        if (wanted === null || !intrinsicName(wanted)) {
+        // A keyword is a name only between its marks, which already tell it apart.
+        if (wanted === null || !intrinsicName(wanted) || !plain(wanted)) {
             return;
         }
         const word = this.word(wanted);

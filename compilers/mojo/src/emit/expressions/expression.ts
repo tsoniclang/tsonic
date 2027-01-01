@@ -1,3 +1,4 @@
+import { valueType } from "../types/typing.js";
 import { suppliedObject } from "./suppliers.js";
 import { UnionBase, armPlace } from "../values/unions.js";
 import type { BindingRef } from "@core/bodies/structure";
@@ -113,7 +114,17 @@ import {
     functionValue,
 } from "./values.js";
 import { eventAt, outcomesAt } from "../frame/events.js";
-import { binary, reference, member, method0, negated, invoke as invokeNative, list } from "../frame/expression.js";
+import {
+    binary,
+    reference,
+    member,
+    method0,
+    negated,
+    invoke as invokeNative,
+    list,
+    typeValue,
+    invoke1,
+} from "../frame/expression.js";
 import type { ExpressionId } from "../frame/expression.js";
 import { Growing } from "../frame/frame.js";
 import type { Frame } from "../frame/frame.js";
@@ -135,7 +146,7 @@ import { typedInput, test, widen, presentTest } from "../values/union.js";
 import { identity, nativeHandle } from "../../layout/class.js";
 import { loanForm, loanValue } from "../../layout/loan.js";
 import { plainType } from "../../layout/shape.js";
-import { onlyArm } from "../../layout/union.js";
+import { onlyArm, dispatched } from "../../layout/union.js";
 import { runtimeSameobject, runtimeAppendlist, runtimeAppendone } from "../../runtime/catalog.js";
 import type { Block } from "../../tree/block.js";
 import { Subscript } from "../../tree/expression.js";
@@ -560,7 +571,16 @@ function writeCoalesce(
             inner = copyLoan(frame, target, lent, inner);
         }
     } else if (hasFallback && !transfer && node.fallback.mode.owned()) {
-        inner = copiedRead(reading, frame, type, inner, readLeft);
+        if (payload === null || dispatched(reading.program.types.kind(payload))) {
+            inner = copiedRead(reading, frame, type, inner, readLeft);
+        } else {
+            // The left side is present here: Optional[String](String(name.value()))
+            const arm = armPlace(frame.link, new UnionBase(type, value, readLeft), payload);
+            const copy = copiedRead(reading, frame, payload, arm, false);
+            const form = valueType(frame.link, type);
+            const make = typeValue(frame.link.tree, form);
+            inner = invoke1(frame.link.tree, make, copy);
+        }
     }
     if (!hasFallback) {
         completePresent(reading, frame, node);

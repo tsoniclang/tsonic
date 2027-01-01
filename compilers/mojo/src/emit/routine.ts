@@ -1,5 +1,5 @@
 import { loanForm, loanMaybe } from "../layout/loan.js";
-import { intrinsicPointer, intrinsicStringSpan, intrinsicStaticOrigin } from "../tree/intrinsic.js";
+import { intrinsicPointer, intrinsicStringSpan, intrinsicStaticOrigin, intrinsicReceiver } from "../tree/intrinsic.js";
 import { settle } from "./expressions/places.js";
 import { movedOut } from "./slots/moved.js";
 import { type Frame } from "./frame/frame.js";
@@ -29,10 +29,12 @@ import {
     SignatureInput,
     Outcome,
     Parameter,
+    OriginOfPlaces,
 } from "../tree/type.js";
 import { load, member, reference, type ExpressionId } from "./frame/expression.js";
 import { capturedInput, capturedName, captureName } from "./types/environment.js";
 import { needsFrame } from "../selection/frames.js";
+import { carriedInput, interfaceLoan } from "./types/carried.js";
 import {
     loanRecord,
     inferredType,
@@ -42,7 +44,6 @@ import {
     readFrom,
     readsLoans,
     changesLoans,
-    carriedInput,
     whichType,
     cellInput,
     boundContent,
@@ -207,6 +208,8 @@ function resultOrigin(link: mut<Link>, body: SelectedBody, inputs: Run<Parameter
     let receiver = false;
     let mutable = false;
     let names = new IdList<Binding>();
+    // The interface values, whose loans carry their origin.
+    let values = new IdList<Binding>();
     const origins = link.program.types.binding(result.origins);
     for (let i: uint32 = 0; i < origins.count(); i += 1) {
         const row = origins.at(i);
@@ -223,22 +226,49 @@ function resultOrigin(link: mut<Link>, body: SelectedBody, inputs: Run<Parameter
             }
             const name = inputName(link, inputs, position === null ? first - 1 : first + position);
             const owner = link.plain(name);
-            return link.plain(new Associated(owner, "origin"));
+            const record = loanRecord(link, body.binding(source).type);
+            return link.plain(new Associated(owner, record ? originRead.name : "origin"));
         }
         if (self) {
             receiver = true;
         } else {
             const name = inputName(link, inputs, position === null ? first - 1 : first + position);
-            if (!listed(names, name)) {
+            const given = body.binding(source);
+            if (interfaceLoan(link, given.type, given.mode)) {
+                values.append(name);
+            } else if (!listed(names, name)) {
                 names.append(name);
             }
         }
+    }
+    if (values.count() !== 0) {
+        return joinedValues(link, values, names, receiver);
     }
     if (!receiver && names.count() === 0) {
         return link.plain(intrinsicStaticOrigin);
     }
     const run = link.tree.bindings.run(names);
     return link.plain(new OriginOf(receiver, run, mutable && result.mode.read()));
+}
+
+// source.origin_r, or origin_of(source.origin_r, rows)
+function joinedValues(link: mut<Link>, values: IdList<Binding>, names: IdList<Binding>, receiver: boolean): Id<Type> {
+    let places = new IdList<Type>();
+    for (let i: uint32 = 0; i < values.count(); i += 1) {
+        const owner = link.plain(values.at(i));
+        places.append(link.plain(new Associated(owner, originRead.name)));
+    }
+    if (places.count() === 1 && names.count() === 0 && !receiver) {
+        return places.at(0);
+    }
+    if (receiver) {
+        places.append(link.plain(intrinsicReceiver));
+    }
+    for (let i: uint32 = 0; i < names.count(); i += 1) {
+        places.append(link.plain(names.at(i)));
+    }
+    const run = link.tree.types.run(places);
+    return link.plain(new OriginOfPlaces(run, true));
 }
 
 // A loan from inside one record also has the origins that this record carries: `Pointer[Row[this.origin_r], origin_of(this)]`.
@@ -379,7 +409,11 @@ function parameter(
         frame.link.tree.markText(name, true);
     }
     const maybe = origin !== null && loanForm(reading.program, row.type, row.mode.mutable()).same(loanMaybe);
-    const record = loanRecord(frame.link, row.type) && !carriedInput(frame.link, reading.body, id);
+    // A record with an own address comes as a pointer to it.
+    const record =
+        loanRecord(frame.link, row.type) &&
+        !cellInput(frame.link, row.type, row.mode) &&
+        !carriedInput(frame.link, reading.body, id);
     const view = row.mode.read() && form.convention.same(conventionOwn);
     const type =
         span && origin !== null

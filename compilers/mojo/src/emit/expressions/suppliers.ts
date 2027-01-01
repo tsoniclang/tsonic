@@ -18,15 +18,8 @@ import { type ExpressionId, typeValue } from "../frame/expression.js";
 import type { Frame } from "../frame/frame.js";
 import { heldSpan, rebound } from "../frame/held.js";
 import type { Reading } from "../frame/source.js";
-import {
-    infersOrigins,
-    openInput,
-    outsideContent,
-    outsideType,
-    readFrom,
-    readsLoans,
-    spanArm,
-} from "../types/typing.js";
+import { infersOrigins } from "../types/carried.js";
+import { openInput, outsideContent, outsideType, readFrom, readsLoans, spanArm } from "../types/typing.js";
 import { declaredOwner } from "./calls.js";
 import { grant, Owners } from "./origins.js";
 import { deliveredType } from "./places.js";

@@ -619,36 +619,6 @@ function withOrigins(link: mut<Link>, binding: Id<Binding>, type: TypeId, inputs
     return link.tree.types.add(new Type(binding, run));
 }
 
-// Whether an input of the constructor gives the object its origins, so that a call infers them.
-export function infersOrigins(link: Link, id: Id<InstanceKey>): boolean {
-    const signature: borrow<Signature> = link.layout.selected.body(id.position, new Host()).signature;
-    const origins = link.program.types.binding(signature.result.origins);
-    for (let index: uint32 = 0; index < origins.count(); index += 1) {
-        const row = origins.at(index);
-        if (row.parameter !== null && (row.carried || row.fieldCount() !== 0)) {
-            return true;
-        }
-    }
-    return false;
-}
-
-// Whether the input is a record whose loans go into the object.
-export function carriedInput(link: Link, body: SelectedBody, id: BindingRef): boolean {
-    if (!is<ConstructorBody>(body.form) || link.inDevice()) {
-        return false;
-    }
-    const signature: borrow<Signature> = body.signature;
-    const origins = link.program.types.binding(signature.result.origins);
-    for (let index: uint32 = 0; index < origins.count(); index += 1) {
-        const row = origins.at(index);
-        const position = row.parameter;
-        if (position !== null && row.carried && rowAt(signature.parameters, position).position === id.position) {
-            return true;
-        }
-    }
-    return false;
-}
-
 // The type of a value of the program where it is stored.
 export function valueType(link: mut<Link>, type: TypeId): Id<Type> {
     if (link.inDevice()) {

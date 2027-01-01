@@ -76,7 +76,7 @@ export class OutputNames {
             names.take(position, "main");
         }
         const records = new RecordUses(program, order.selection);
-        const constructors = new Constructors(program, order, records);
+        let constructors = new Constructors(program, order);
         for (let position: uint32 = 0; position < program.instances(); position += 1) {
             appendRow<string | null>(this.instances, null);
         }
@@ -112,6 +112,7 @@ export class OutputNames {
         const visible = publicTypes(program, layout.contents, order.selection.facts.entries);
         const candidates = new Candidates(program, layout, order);
         const families = new Families(program, layout, order.types, visible, candidates.witnesses);
+        constructors.share(families.groups, records);
         const structs = new OutputStructs(program, order, layout, names, families);
         this.visible = move(visible);
         const methods = new Methods(program, candidates, structs, records, families);
