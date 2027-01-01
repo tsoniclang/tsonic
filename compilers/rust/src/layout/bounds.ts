@@ -4,7 +4,8 @@ import { optionalPayload } from "@program/types/type-contents";
 import { MachineTarget, Storage, storageEnd } from "@core/operations/machine";
 import { BindingRef } from "@core/bodies/structure";
 import { EndValue, EndRange, EndOffer } from "@program/targets/control/cleanup";
-import type { EndPlan } from "./ends.js";
+import type { IdList } from "@base/identity/list";
+import { endLinks, endSubject, type EndPlan } from "./ends.js";
 import { kindUnion, kindRecord, kindArray, kindList } from "@types/domains/domains";
 import { arity, argument, readRecord } from "./union.js";
 import { pointer } from "./loan.js";
@@ -193,9 +194,11 @@ export class Witness implements ImplicitlyCopyable {
 }
 
 export class NativeRequirements {
+    readonly types: borrow<IdList<TypeRow>, types>;
     readonly source: borrow<Definitions, source>;
     readonly needs: Dependence;
-    constructor(program: Program, selected: Selection, source: Definitions) {
+    constructor(program: Program, selected: Selection, source: Definitions, types: IdList<TypeRow>) {
+        this.types = types;
         this.source = source;
         this.needs = nativeNeeds(program, selected, source);
     }
@@ -784,23 +787,6 @@ function releaseDemand(view: Choices, ends: EndPlan, edges: List<Forwarding>): P
     return move(selected);
 }
 
-// The runtime delegates its container implementations to the operation
-// on the element. Follow exactly those containers, including nested ones.
-function endSubject(program: Program, argumentType: TypeId): TypeId {
-    let type = argumentType;
-    while (true) {
-        const payload = optionalPayload(program, type);
-        const kind = program.types.kind(type);
-        if (payload !== null) {
-            type = payload;
-        } else if (kind.same(kindList) || kind.same(kindArray)) {
-            type = program.types.argument(type, 0);
-        } else {
-            return type;
-        }
-    }
-}
-
 // End traits live on the argument's type, not on the type using it.
 // Supply only the operations that a retained routine actually requires.
 function endSuppliers(
@@ -808,7 +794,7 @@ function endSuppliers(
     ends: EndPlan,
     required: PairIndex,
     foreign: mut<PairIndex>,
-    policies: mut<PairIndex>,
+    demands: mut<PairIndex>,
 ): PairIndex {
     let result = new PairIndex();
     for (let i: uint32 = 0; i < view.program.instances(); i += 1) {
@@ -831,14 +817,17 @@ function endSuppliers(
             }
             const actual: uint32 = ends.nativeEnd(type) ? 1 : ends.operation(type);
             for (let wanted: uint32 = 1; wanted <= 2; wanted += 1) {
-                if (actual >= wanted || required.lookup(first.position, j * 4 + wanted) === null) {
+                const key = j * 4 + wanted;
+                if (required.lookup(first.position, key) === null) {
+                    continue;
+                }
+                demands.insert(i, key, subject.position);
+                if (actual >= wanted) {
                     continue;
                 }
                 const layout = view.program.classLayout(type);
                 if (layout !== null && layout.form.external !== null && actual === 0) {
                     foreign.insert(subject.position, wanted, 1);
-                    policies.insert(first.position, j * 4 + wanted, 1);
-                    policies.insert(first.position, 0, 1);
                     continue;
                 }
                 result.insert(type.position, wanted, 1);
@@ -909,6 +898,7 @@ export class Bounds {
     readonly witnesses: List<Witness>;
     readonly chosen: List<SelectedFunction>;
     readonly foreign: PairIndex;
+    readonly links: PairIndex;
     private readonly policies: PairIndex;
     readonly arguments: List<Term>;
     readonly clauses: List<Bound>;
@@ -932,8 +922,23 @@ export class Bounds {
         this.chosen = move(chosen);
         const releases = releaseDemand(view, ends, edges);
         let foreign = new PairIndex();
+        let demands = new PairIndex();
+        this.suppliers = endSuppliers(view, ends, releases, foreign, demands);
+        const links = endLinks(program, rules.source, groups, rules.types, foreign);
         let policies = new PairIndex();
-        this.suppliers = endSuppliers(view, ends, releases, foreign, policies);
+        for (let i: uint32 = 0; i < demands.count(); i += 1) {
+            const subject = new Id<TypeRow>(demands.valueAt(i));
+            const key = demands.rightAt(i);
+            if (
+                foreign.lookup(subject.position, key % 4) !== null ||
+                links.lookup(groups.layout(subject).position, 0) !== null
+            ) {
+                const first = groups.routine(new Id<InstanceKey>(demands.leftAt(i)));
+                policies.insert(first.position, key, 1);
+                policies.insert(first.position, 0, 1);
+            }
+        }
+        this.links = move(links);
         propagatePolicies(view, releases, edges, policies);
         this.foreign = move(foreign);
         this.policies = move(policies);

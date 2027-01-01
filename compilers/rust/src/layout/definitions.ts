@@ -713,7 +713,7 @@ export class Families {
     private readonly recordSlots: PairIndex;
 
     constructor(program: Program, ends: mut<EndPlan>, source: Definitions, types: IdList<TypeRow>, exposed: uint32) {
-        const rules = new NativeRequirements(program, ends.selection, source);
+        const rules = new NativeRequirements(program, ends.selection, source, types);
         let groups = representationGroups(program, ends, rules, types, exposed);
         let positions = variation(program, ends, source, groups);
         let counts = layoutCounts(groups, program.types.count(), types);

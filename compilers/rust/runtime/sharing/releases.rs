@@ -8,8 +8,8 @@ pub trait Release<W = ()> {
     fn release(self);
 }
 
-impl<T: Release> Release for std::cell::UnsafeCell<T> {
-    fn release(self) { self.into_inner().release(); }
+impl<T: Release<W>, W> Release<W> for std::cell::UnsafeCell<T> {
+    fn release(self) { <T as Release<W>>::release(self.into_inner()); }
 }
 
 impl<T: Release> Release for Option<T> {
@@ -46,6 +46,30 @@ mod tests {
         let seen = Rc::new(RefCell::new(Vec::new()));
         std::cell::UnsafeCell::new(Log(3, seen.clone())).release();
         assert_eq!(*seen.borrow(), [3]);
+    }
+
+    #[test]
+    fn cell_forwards_the_payload_witness() {
+        use std::cell::UnsafeCell;
+
+        struct Witness;
+        struct Item<'a>(&'a RefCell<Vec<u32>>);
+        impl Release<Witness> for Item<'_> {
+            fn release(self) { self.0.borrow_mut().push(1); }
+        }
+        impl TryRelease<Witness> for Item<'_> {
+            fn try_release(self) -> Result<(), Failure> {
+                self.0.borrow_mut().push(2);
+                Ok(())
+            }
+        }
+
+        let seen = RefCell::new(Vec::new());
+        Release::<Witness>::release(UnsafeCell::new(Item(&seen)));
+        TryRelease::<Witness>::try_release(UnsafeCell::new(Item(&seen))).unwrap();
+        assert_eq!(*seen.borrow(), [1, 2]);
+        Release::release(UnsafeCell::new(1_u32));
+        TryRelease::try_release(UnsafeCell::new(2_u32)).unwrap();
     }
 
     #[test]
@@ -113,8 +137,8 @@ pub(crate) fn finish<T: TryRelease>(items: impl Iterator<Item = T>) -> Result<()
     pending
 }
 
-impl<T: TryRelease> TryRelease for std::cell::UnsafeCell<T> {
-    fn try_release(self) -> Result<(), Failure> { self.into_inner().try_release() }
+impl<T: TryRelease<W>, W> TryRelease<W> for std::cell::UnsafeCell<T> {
+    fn try_release(self) -> Result<(), Failure> { <T as TryRelease<W>>::try_release(self.into_inner()) }
 }
 
 impl<T: TryRelease> TryRelease for Option<T> {

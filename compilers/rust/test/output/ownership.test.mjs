@@ -301,3 +301,21 @@ export function fallible(task: owned<Task<int32>>): void {
     assert.equal(text.match(/struct Map<T, U>/g)?.length, 1);
     checkClient(project, "assert_eq!(library::read(std::time::Instant::now())?, 1);");
 });
+
+test("a shared mutex forwards the selected cell end through a reference counted owner", () => {
+    const { project } = compile(`
+import { Mutex } from "common:mutex";
+import { Rc } from "common:rc";
+import type { Instant } from "std::time";
+export function read(tick: owned<Instant | null>): int32 {
+    const holder = new Rc<Mutex<Instant | null>>(new Mutex<Instant | null>(move(tick)));
+    return 1;
+}
+export function failing(task: owned<Task<int32>>): void {
+    const holder = new Rc<Mutex<Task<int32>>>(new Mutex<Task<int32>>(move(task)));
+}`);
+    const text = project.files.map(file => file.text).join("\n");
+    assert.equal(text.match(/struct Mutex<T>/g)?.length, 1);
+    assert.equal(text.match(/struct Rc<T>/g)?.length, 1);
+    checkClient(project, "assert_eq!(library::read(Some(std::time::Instant::now()))?, 1);");
+});

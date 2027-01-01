@@ -1,9 +1,8 @@
-import type { OutputStructs } from "../../selection/structs.js";
 import type { TypeEnd } from "../../tree/item.js";
 import { PairIndex } from "@base/identity/pair-index";
 import { Cleanup } from "@core/storage/layout";
 import { IdList } from "@base/identity/list";
-import { is, move, type borrow, type mut, type uint32 } from "@platform/core";
+import { is, type borrow, type mut, type uint32 } from "@platform/core";
 import { kindUnion } from "@types/domains/domains";
 import type { TypeId } from "@types/rows/type-rows";
 import type { Families } from "../../layout/definitions.js";
@@ -39,57 +38,16 @@ export function releaseArguments(tree: mut<Tree>, forms: Forms, owner: TypeId): 
     return tree.types.run(actuals);
 }
 
-// layout, 0 means some argument of this layout carries a witness.
-// layout, i + 1 identifies the particular position. The closure is over
-// selected applications only, including a map stored by another map.
-export class EndApplications {
-    private readonly links: PairIndex;
-
-    constructor(forms: Forms, structs: OutputStructs) {
-        const families: borrow<Families> = forms.layout.families;
-        const foreign: borrow<PairIndex> = families.bounds.foreign;
-        let links = new PairIndex();
-        let changed = foreign.count() !== 0;
-        while (changed) {
-            const before = links.count();
-            for (let i: uint32 = 0; i < structs.types.count(); i += 1) {
-                const type = structs.types.at(i);
-                if (!families.applied(type)) {
-                    continue;
-                }
-                const owner = families.groups.layout(type);
-                const width = families.arity(forms.program, owner);
-                for (let j: uint32 = 0; j < width; j += 1) {
-                    if (links.lookup(owner.position, j + 1) !== null) {
-                        continue;
-                    }
-                    const value = families.argument(forms.program, owner, type, j);
-                    const child = families.groups.layout(value);
-                    if (
-                        foreign.lookup(value.position, 1) !== null ||
-                        foreign.lookup(value.position, 2) !== null ||
-                        links.lookup(child.position, 0) !== null
-                    ) {
-                        links.insert(owner.position, j + 1, 1);
-                        links.insert(owner.position, 0, 1);
-                    }
-                }
-            }
-            changed = links.count() !== before;
-        }
-        this.links = move(links);
-    }
-
-    apply(tree: mut<Tree>, forms: Forms, owner: TypeId, end: mut<TypeEnd>): void {
-        let slots = new EndSlots();
-        bindParameters(tree, forms, owner, this.links, slots);
-        end.releaseArguments = releaseArguments(tree, forms, owner);
-        if (slots.parameters.count() !== 0) {
-            end.predicates = bindFields(tree, forms, owner, this.links, slots);
-            end.releaseParameters = tree.types.run(slots.parameters);
-            if (slots.witnesses !== "") {
-                end.witness = concat("(", concat(slots.witnesses, ")"));
-            }
+export function applyEnd(tree: mut<Tree>, forms: Forms, owner: TypeId, end: mut<TypeEnd>): void {
+    const links: borrow<PairIndex> = forms.layout.families.bounds.links;
+    let slots = new EndSlots();
+    bindParameters(tree, forms, owner, links, slots);
+    end.releaseArguments = releaseArguments(tree, forms, owner);
+    if (slots.parameters.count() !== 0) {
+        end.predicates = bindFields(tree, forms, owner, links, slots);
+        end.releaseParameters = tree.types.run(slots.parameters);
+        if (slots.witnesses !== "") {
+            end.witness = concat("(", concat(slots.witnesses, ")"));
         }
     }
 }

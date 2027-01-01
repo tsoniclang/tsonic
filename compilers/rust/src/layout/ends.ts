@@ -1,3 +1,6 @@
+import type { IdList } from "@base/identity/list";
+import type { Definitions, Representatives } from "@program/targets/definitions";
+import { arity, argument } from "./union.js";
 import { Id } from "@base/identity/id";
 import { PairIndex } from "@base/identity/pair-index";
 import { type Uint32Vector, zeros } from "@base/identity/uint32-vector";
@@ -315,4 +318,72 @@ export class EndPlan {
         }
         this.propagate();
     }
+}
+
+// The runtime delegates its container implementations to the operation
+// on the element. Follow exactly those containers, including nested ones.
+export function endSubject(program: Program, argumentType: TypeId): TypeId {
+    let type = argumentType;
+    while (true) {
+        const payload = optionalPayload(program, type);
+        const kind = program.types.kind(type);
+        if (payload !== null) {
+            type = payload;
+        } else if (kind.same(kindList) || kind.same(kindArray)) {
+            type = program.types.argument(type, 0);
+        } else {
+            return type;
+        }
+    }
+}
+
+// Position zero summarizes the layout. Slots start at one. An application
+// can itself occur in another application of the same generic class.
+export function endLinks(
+    program: Program,
+    source: Definitions,
+    groups: Representatives,
+    types: IdList<TypeRow>,
+    foreign: PairIndex,
+): PairIndex {
+    let retained = new PairIndex();
+    if (foreign.count() !== 0) {
+        for (let i: uint32 = 0; i < types.count(); i += 1) {
+            const type = types.at(i);
+            const owner = groups.layout(type);
+            if (!owner.same(type)) {
+                retained.insert(owner.position, 0, 1);
+            }
+        }
+    }
+    let links = new PairIndex();
+    let changed = foreign.count() !== 0;
+    while (changed) {
+        const before = links.count();
+        for (let i: uint32 = 0; i < types.count(); i += 1) {
+            const type = types.at(i);
+            if (retained.lookup(groups.layout(type).position, 0) === null) {
+                continue;
+            }
+            const owner = groups.layout(type);
+            const width = arity(program, source, owner);
+            for (let j: uint32 = 0; j < width; j += 1) {
+                if (links.lookup(owner.position, j + 1) !== null) {
+                    continue;
+                }
+                const value = argument(program, source, owner, type, j);
+                const child = groups.layout(value);
+                if (
+                    foreign.lookup(value.position, 1) !== null ||
+                    foreign.lookup(value.position, 2) !== null ||
+                    links.lookup(child.position, 0) !== null
+                ) {
+                    links.insert(owner.position, j + 1, 1);
+                    links.insert(owner.position, 0, 1);
+                }
+            }
+        }
+        changed = links.count() !== before;
+    }
+    return move(links);
 }

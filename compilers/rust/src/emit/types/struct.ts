@@ -1,6 +1,6 @@
 import type { Families } from "../../layout/definitions.js";
 import { readParameters, structParameters, fieldStorage } from "./generic.js";
-import { EndApplications } from "./release.js";
+import { applyEnd, releaseArguments } from "./release.js";
 import { definitionHome, type OutputModules } from "../../selection/modules.js";
 import { rowCount } from "@platform/list";
 import { environment } from "./environment.js";
@@ -98,7 +98,6 @@ function declarations(
 ): Refusal | null {
     const typesOf = new Forms(program, forms);
     const suppliers = new Suppliers(typesOf, structs);
-    const applications = new EndApplications(typesOf, structs);
     if (!staticTraits(tree, typesOf)) {
         return internal("static interface requirement", null);
     }
@@ -190,7 +189,7 @@ function declarations(
         if (stepOnly && (forms.stepGroup(type) === null || forms.descendingField(type) !== null)) {
             continue;
         }
-        const end = structureEnd(tree, typesOf, type, row, applications);
+        const end = structureEnd(tree, typesOf, type, row);
         if (is<Refusal>(end)) {
             return end;
         }
@@ -217,13 +216,7 @@ function environments(tree: mut<Tree>, typesOf: Forms): Refusal | null {
     return null;
 }
 
-function structureEnd(
-    tree: mut<Tree>,
-    forms: Forms,
-    type: TypeId,
-    row: Struct,
-    applications: EndApplications,
-): TypeEnd | Refusal | null {
+function structureEnd(tree: mut<Tree>, forms: Forms, type: TypeId, row: Struct): TypeEnd | Refusal | null {
     const stepOnly = !forms.layout.families.releaseOwner(type).same(type);
     const method = releaseMethod(tree, forms.program, forms.layout, type);
     if (method === null || is<Refusal>(method)) {
@@ -239,7 +232,7 @@ function structureEnd(
             }
             end.releaseArguments = application.actuals;
         } else {
-            applications.apply(tree, forms, type, end);
+            applyEnd(tree, forms, type, end);
         }
     }
     return end;
@@ -466,6 +459,18 @@ function releaseMethod(
         let invoke = new Invoke(layout.routines.at(hook), run, adapt ? false : null);
         if (!native && layout.consumes(type, invoke.item.name)) {
             invoke.receiverSyntax = false;
+            if (layout.families.applied(type)) {
+                const forms = new Forms(program, layout);
+                if (layout.families.releaseOwner(type).same(type)) {
+                    invoke.ownerActuals = releaseArguments(tree, forms, type);
+                } else {
+                    const application = valueType(tree, forms, type);
+                    if (application === null || application.actuals === null) {
+                        return internal("queue step hook application", site);
+                    }
+                    invoke.ownerActuals = application.actuals;
+                }
+            }
         }
         const call = tree.expressions.add(move(invoke));
         body.append(

@@ -6,6 +6,8 @@
  * A generic owner can use native Drop only if its hook is callable for all receiver
  * arguments of the declaration without an added bound. Select explicit release
  * otherwise, before propagating ordered work to the containing storage.
+ * After selection project each foreign operation through the stored type arguments of retained layouts.
+ * Index a marked slot at its position plus one and reserve zero for the whole layout. Reuse this relation for calls and field ends.
  * Excludes: Reconstructing program cleanup, comparing release paths or claiming emitted names.
  */
 import { design } from "../../design.js";
@@ -13,7 +15,10 @@ import type { borrow, mut, origins, uint32 } from "@platform/core";
 import type { Program } from "@program/rows/program";
 import type { Selection } from "@program/targets/publication/select";
 import type { Releasing } from "@program/targets/releasing";
-import type { TypeId } from "@types/rows/type-rows";
+import type { IdList } from "@base/identity/list";
+import type { PairIndex } from "@base/identity/pair-index";
+import type { Definitions, Representatives } from "@program/targets/definitions";
+import type { TypeId, TypeRow } from "@types/rows/type-rows";
 import type { Boxes } from "./box.js";
 
 export class EndPlan {
@@ -71,4 +76,20 @@ export class EndPlan {
     drops(program: Program, type: TypeId): boolean {
         design();
     }
+}
+
+/** [lld] Follow the runtime delegating containers to the subject that supplies their operation. */
+export function endSubject(program: Program, argumentType: TypeId): TypeId {
+    design();
+}
+
+/** [lld] Close foreign operation demand over selected type applications, including recursive references to the same layout. */
+export function endLinks(
+    program: Program,
+    source: Definitions,
+    groups: Representatives,
+    types: IdList<TypeRow>,
+    foreign: PairIndex,
+): PairIndex {
+    design();
 }

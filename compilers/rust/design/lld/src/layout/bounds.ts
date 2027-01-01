@@ -39,6 +39,8 @@
  * their differing parameters before closing dependencies through the caller graph.
  * Record the exact foreign application and its operation once. Keep the leaf separate for local container delegation.
  * Propagate each independent operation witness through the selected group and hooks until no bound changes.
+ * Consult every selected application of a demanded slot. If an actual is foreign or its layout carries a witness,
+ * bind the corresponding operation on the routine group even when its representative is an ordinary local owner.
  */
 import { design } from "../../design.js";
 import type { InstanceId, RequirementKey } from "@core/storage/key";
@@ -48,7 +50,8 @@ import type { List } from "@platform/list";
 import type { Program } from "@program/rows/program";
 import type { EndPlan } from "./ends.js";
 import type { Dependence } from "@program/targets/parameters/dependence";
-import type { TypeId } from "@types/rows/type-rows";
+import type { IdList } from "@base/identity/list";
+import type { TypeId, TypeRow } from "@types/rows/type-rows";
 import type { Definitions, Representatives } from "@program/targets/definitions";
 import type { PairIndex } from "@base/identity/pair-index";
 
@@ -91,9 +94,10 @@ export class Witness implements ImplicitlyCopyable {
 
 /** [lld] Mark only the exact arguments needed by selected native operations. Forward marks through declared substitutions. */
 export class NativeRequirements {
+    readonly types: borrow<IdList<TypeRow>, types>;
     readonly source: borrow<Definitions, source>;
     readonly needs: Dependence;
-    constructor(program: Program, selected: Selection, source: Definitions) {
+    constructor(program: Program, selected: Selection, source: Definitions, types: IdList<TypeRow>) {
         design();
     }
 }
@@ -143,6 +147,7 @@ export class Variation {
 export class Bounds {
     readonly witnesses: List<Witness>;
     readonly foreign: PairIndex;
+    readonly links: PairIndex;
     readonly chosen: List<SelectedFunction>;
     readonly arguments: List<Term>;
     readonly clauses: List<Bound>;

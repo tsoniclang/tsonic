@@ -5,7 +5,6 @@
  * Excludes: Selecting ends, storage, the cleanup body and its ordering.
  */
 import { design } from "../../../design.js";
-import type { OutputStructs } from "../../selection/structs.js";
 import type { TypeEnd } from "../../tree/item.js";
 import type { mut } from "@platform/core";
 import type { TypeId } from "@types/rows/type-rows";
@@ -20,16 +19,8 @@ export function releaseArguments(tree: mut<Tree>, forms: Forms, owner: TypeId): 
 }
 
 /** [lld] Require the exact consuming operation of an owned field with open arguments. Within the same ownership component keep direct parameter bounds to avoid a circular proof. */
-export class EndApplications {
-    /** [lld] Project foreign operation demand on the stored arguments of each retained layout, including nested applications. */
-    constructor(forms: Forms, structs: OutputStructs) {
-        design();
-    }
-
-    /** [lld] Bind the arguments of the selected end. Carry each independent witness on the trait and propagate it to its open field predicate or hook. */
-    apply(tree: mut<Tree>, forms: Forms, owner: TypeId, end: mut<TypeEnd>): void {
-        design();
-    }
+export function applyEnd(tree: mut<Tree>, forms: Forms, owner: TypeId, end: mut<TypeEnd>): void {
+    design();
 }
 
 /** [lld] Bind the parameters used by the explicit end, including each independent operation witness. */
