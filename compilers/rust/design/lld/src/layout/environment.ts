@@ -1,4 +1,5 @@
 /** [lld]
+ * Record whether a capture is a stored enum case or a direct receiver. Only the former requires a call through the callable type.
  * Owns: Rust environment declarations, lifetimes and adapter names.
  * Excludes: Propagating retained suppliers or transfers through the call graph.
  */

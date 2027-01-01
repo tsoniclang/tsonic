@@ -1,4 +1,5 @@
 /** [lld]
+ * Reserve _ts0_stride for the layout marker alongside the private ts0_ prefix.
  * Owns: Private identity names and public identifier escaping.
  * Avoid an open implementation’s reserved or occupied words when claiming a specialized member.
  * Excludes: Rediscovering selection, reachability or effects.

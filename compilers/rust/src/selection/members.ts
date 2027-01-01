@@ -16,7 +16,6 @@ import { kindCallable, kindInterface, kindRecord, labelOf } from "@types/domains
 import { InterfaceType, type TypeId, type TypeRow } from "@types/rows/type-rows";
 import { ConstantNames, ItemNames, RoutineNames } from "../layout/layout.js";
 import { findUnits, sliceUnits, unitLength } from "@platform/strings";
-import { appendText, createText, finishText } from "@platform/unicode";
 import { concat, decimal } from "../platform/format.js";
 import { RoutineName } from "../tree/routine.js";
 import type { OutputModules } from "./modules.js";
@@ -86,29 +85,6 @@ function qualifiedType(words: RustNames, stems: TypeNames, id: TypeId, name: str
     }
     const file = fromFile(stems, id, name, style, false);
     return words.repeated("file", file) ? fromFile(stems, id, name, style, true) : file;
-}
-
-function unionWord(program: Program, stems: TypeNames, type: TypeId, style: boolean): string {
-    const root = program.types.withoutAbsence(type);
-    if (stems.home(root) !== null) {
-        return typeWord(stems.plainType(root), style);
-    }
-    if (stems.home(type) !== null) {
-        return typeWord(stems.plainType(type), style);
-    }
-    let text = createText();
-    let first = true;
-    for (let i: uint32 = 0; i < program.types.memberCount(root); i += 1) {
-        const arm = program.types.member(root, i);
-        if (!absence(program, arm)) {
-            if (!first) {
-                appendText(text, "Or");
-            }
-            appendText(text, payloadWord(program, stems, arm, false, style));
-            first = false;
-        }
-    }
-    return finishText(text);
 }
 
 function caseNames(program: Program, stems: TypeNames, root: TypeId, style: boolean, output: mut<UnionNames>): void {
@@ -181,9 +157,7 @@ function nameUnions(
                 continue;
             }
             const root = program.types.withoutAbsence(type);
-            const binding = families.applied(type) ? families.source.union(type) : null;
-            const alias = binding === null ? null : binding.name;
-            const short = alias === null ? unionWord(program, stems, type, style) : typeWord(alias, style);
+            const short = typeWord(families.source.unionName(type), style);
             const source = stems.home(root) === null ? type : root;
             if (pass === 0) {
                 reserveQualified(words, stems, source, short, style);
@@ -290,7 +264,8 @@ export function structNames(
             }
             const scope = moduleOf(selected, modules, type);
             const short = typeWord(stems.plainType(type), style);
-            const source = plain.repeated(scope, short) ? stems.type(type) : stems.plainType(type);
+            const source =
+                !families.applied(type) && plain.repeated(scope, short) ? stems.type(type) : stems.plainType(type);
             const name = typeWord(source, style);
             const collision = name !== source && plain.repeated(concat("closed:", scope), name);
             const word = collision ? fromFile(stems, type, name, style, false) : name;

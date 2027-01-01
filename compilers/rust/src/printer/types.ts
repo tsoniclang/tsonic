@@ -563,9 +563,7 @@ function endArrow(out: mut<Writer>, tree: Tree, row: Arrow): void {
 function storedArrow(out: mut<Writer>, tree: Tree, row: Arrow): void {
     const path = concat("crate::tsonic_types::", row.name);
     const stored = tree.usage.constructs(path);
-    const called = tree.usage.invokes(path);
-    // The call is the only use of the bodies that the closures of this type hold, even where nothing alive calls one.
-    const callable = called || row.firstCase < row.afterCases;
+    const callable = tree.usage.invokes(path);
     if (row.form.bound) {
         bindingTrait(out, tree, row);
     }

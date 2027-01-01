@@ -41,7 +41,7 @@ import { stable } from "../values/constant.js";
 import { deliverUnion, storedView, wholeArgument } from "../values/union.js";
 import { callerArgument, externalExecutor } from "../../layout/driver.js";
 import { concat } from "../../platform/format.js";
-import { arrowPath, externalName, requirementName } from "../../selection/names.js";
+import { externalName, requirementName } from "../../selection/names.js";
 import {
     Address,
     Builtin,
@@ -748,9 +748,6 @@ function application(
         }
         const type = page.body.expression(callee.expression).type;
         const form = page.layout.arrow(page.program, type);
-        if (!form.pointer) {
-            frame.tree.usage.invoke(arrowPath(type));
-        }
         result = throughValue(frame, page, target, args, new CallForm(form, form.plain ? null : fails));
     } else if (is<DispatchSlot>(destination)) {
         const receiver: borrow<Use | null> = call.receiver;

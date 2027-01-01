@@ -1,14 +1,22 @@
 /** [lld]
+ * Collect selected callable uses and the callable public surface before writing modules. A demanded widening calls its supplier. The same demand determines invocation methods and stored capture bodies.
  * Record the public function pointer constructor separately from a captured callable or boxed adapter.
  * Owns: The code of an arrow.
  * Excludes: Reading verification instructions or deciding program behavior.
  */
 
+import type { OutputStructs } from "../../selection/structs.js";
+import type { Usage } from "../../tree/usage.js";
 import { design } from "../../../design.js";
 import type { mut } from "@platform/core";
 import { type TypeId } from "@types/rows/type-rows";
 import type { Tree } from "../../tree/tree.js";
 import { type Forms } from "./typing.js";
+
+/** [lld] Record native call demands once before any module so later modules and exports can call an earlier stored body. */
+export function callDemand(usage: mut<Usage>, forms: Forms, structs: OutputStructs): void {
+    design();
+}
 
 /** [lld] Supply native owner binding only for an exposed incoming callable. Keep generated driver callbacks on their concrete Stored constructor. */
 export function arrow(tree: mut<Tree>, forms: Forms, id: TypeId, exposed: boolean): boolean {

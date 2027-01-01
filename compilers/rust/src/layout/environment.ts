@@ -150,8 +150,8 @@ export class Environments {
                 continue;
             }
             const type = program.closure(key).type;
-            this.variants.insert(type.position, key.position, 1);
             const stored = direct.lookup(key.position, 0) === null;
+            this.variants.insert(type.position, key.position, stored ? 1 : 0);
             for (let j: uint32 = 0; j < rowCount(captures); j += 1) {
                 const capture = rowAt(captures, j);
                 if (capture.content.owned() && selected.facts.needsExecutorRelease(capture.type)) {

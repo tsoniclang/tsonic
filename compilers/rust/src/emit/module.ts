@@ -7,10 +7,12 @@ import type { Program } from "@program/rows/program";
 import type { Refusal } from "@program/targets/refusal";
 import type { Layout } from "../layout/layout.js";
 import type { OutputModule } from "../selection/modules.js";
+import type { Usage } from "../tree/usage.js";
+import { arrowPath } from "../selection/names.js";
 import { Tree } from "../tree/tree.js";
 import { routine } from "./body.js";
 
-export function emitModule(program: Program, file: OutputModule, layout: Layout): Tree | Refusal {
+export function emitModule(program: Program, file: OutputModule, layout: Layout, usage: Usage): Tree | Refusal {
     let tree = new Tree();
     for (let i: uint32 = 0; i < rowCount(file.declarations); i += 1) {
         const row = rowAt(file.declarations, i);
@@ -35,7 +37,18 @@ export function emitModule(program: Program, file: OutputModule, layout: Layout)
         }
     }
     for (let i: uint32 = 0; i < file.arrows.count(); i += 1) {
-        const refused = routine(link, layout.selection.facts.bodies.closure(file.arrows.at(i)), new Host());
+        const id = file.arrows.at(i);
+        const type = program.closure(id).type;
+        const body = layout.selection.facts.bodies.closure(id);
+        if (
+            (layout.environments.variants.lookup(type.position, id.position) ?? 0) === 1 &&
+            !layout.environments.independent(type, body) &&
+            !usage.invokes(arrowPath(type)) &&
+            !usage.invokes(layout.routines.closure(id))
+        ) {
+            continue;
+        }
+        const refused = routine(link, body, new Host());
         if (refused !== null) {
             return refused;
         }

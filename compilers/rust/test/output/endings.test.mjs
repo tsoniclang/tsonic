@@ -235,6 +235,10 @@ export function run(): void {
         const method = text.match(/fn clear\([^\n]*\)[^{]*\{[\s\S]*?\n    \}/);
         assert.ok(method, text);
         assert.match(method[0], /Result<[^]*try_release\([^]*\w+\?;/);
+        if (failing) {
+            assert.doesNotMatch(text, /fn closure_\d+\(/);
+            assert.match(project.files.find(file => file.path === "tsonic_types.rs").text, /Captures/);
+        }
         // The saved sequence was never started, so its finally block does not run.
         runClient(project, "fn main() { library::run().unwrap(); }");
     }

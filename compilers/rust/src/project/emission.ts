@@ -21,6 +21,7 @@ import { type borrow, is, move, type mut, type owned, type uint32 } from "@platf
 import { type List, appendRow, createList, editRow, popRow, rowAt, rowCount, swapRows } from "@platform/list";
 import { foreign } from "../emit/adapters/foreign.js";
 import { Refusal } from "@program/targets/refusal";
+import { callDemand } from "../emit/types/arrow.js";
 import { emitArrows, emitTypes } from "../emit/types/struct.js";
 import type { Mark } from "../tree/attribute.js";
 import { resolved } from "../layout/attributes.js";
@@ -137,6 +138,7 @@ export function emitSelected(program: Program, options: RustOptions, output: mut
             return refused(reason);
         }
     }
+    callDemand(root.usage, new Forms(program, layout), structs);
     const missing = addModules(new Forms(program, layout), modules.files, root, manifest, drafts);
     if (missing !== null) {
         return refused(missing);
@@ -202,7 +204,7 @@ function addModules(
     let siblings = new RustNames();
     for (let i: uint32 = 0; i < rowCount(selected); i += 1) {
         const file = rowAt(selected, i);
-        const tree = emitModule(forms.program, file, forms.layout);
+        const tree = emitModule(forms.program, file, forms.layout, root.usage);
         if (is<Refusal>(tree)) {
             return tree;
         }

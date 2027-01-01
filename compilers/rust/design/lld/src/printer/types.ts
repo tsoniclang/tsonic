@@ -1,5 +1,6 @@
 import type { Run } from "../tree/run.js";
 /** [lld]
+ * An enum with only storage and end uses has no invocation method. An environment alone does not imply a call.
  * Keep a single ordered set of cases in the enum, its release and both receiver modes. Each arm corresponds to an actual constructor or a public requirement. Match each storage alternative at release, including native closure drop and pointer consumption.
  * Callable definitions and their cases use the normal lints. Preserve the selected representation of each supported call.
  * One argument list begins with the lifetimes attached to the occurrence, followed by its applied types. Retain elision at inferred uses.

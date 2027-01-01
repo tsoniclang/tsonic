@@ -116,10 +116,10 @@ function fields(out: mut<Writer>, tree: Tree, row: Struct): void {
     out.depth += 1;
     if (row.fields.count === 0 && row.form.identity) {
         out.line();
-        out.text("pub(crate) empty: u8,");
+        out.text("pub(crate) _identity: u8,");
     } else if (row.form.identity) {
         out.line();
-        out.text("pub(crate) ts0_stride: [");
+        out.text("pub(crate) _ts0_stride: [");
         out.path("core::mem::MaybeUninit");
         out.text("<u8>; (");
         out.path("core::mem::size_of");

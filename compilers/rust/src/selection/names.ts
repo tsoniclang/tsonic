@@ -97,7 +97,7 @@ export function publicWord(text: string): string {
         return concat("_", text);
     }
     if (findUnits(text, ":", 0) === null && validPath(text) && stable(text)) {
-        return startsAt(text, 0, "ts0_") ? concat("source_", text) : text;
+        return startsAt(text, 0, "ts0_") || text === "_ts0_stride" ? concat("source_", text) : text;
     }
     let result = "";
     let offset: uint32 = 0;

@@ -439,12 +439,12 @@ function object(out: mut<Writer>, tree: Tree, id: Id<Expression>, row: Field | O
     }
     out.path(row.name);
     if (row.fields.count === 0 && row.marker === null) {
-        return out.text(row.identity ? " { empty: 0 }" : "");
+        return out.text(row.identity ? " { _identity: 0 }" : "");
     }
     out.text(" {");
     const group = out.parts.begin(out.depth, " ");
     if (row.identity) {
-        out.text("ts0_stride: [");
+        out.text("_ts0_stride: [");
         out.path("core::mem::MaybeUninit::uninit");
         out.text("(); _]");
     }

@@ -271,7 +271,7 @@ test("an empty reference retains its identity beside a plain unit value", () => 
         }`);
     const text = project.files.map(file => file.text).join("\n");
     assert.match(text, /pub struct Unit;/);
-    assert.match(text, /pub\(crate\) empty: u8/);
+    assert.match(text, /pub\(crate\) _identity: u8/);
     checkClient(project, "assert!(library::run());");
 });
 

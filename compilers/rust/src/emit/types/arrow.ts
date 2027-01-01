@@ -1,5 +1,12 @@
 import type { Dispatch } from "@program/targets/selection/dispatch";
-import { Host } from "@program/targets/control/bodies";
+import { BindingRef } from "@core/bodies/structure";
+import { Call, type ExpressionKind, Read } from "@core/bodies/expressions";
+import type { Suspension, Use } from "@program/targets/control/events";
+import { kindCallable } from "@types/domains/domains";
+import type { OutputStructs } from "../../selection/structs.js";
+import type { Usage } from "../../tree/usage.js";
+import { Callable, Host, type Invocation, type Target } from "@program/targets/control/bodies";
+import type { Selection } from "@program/targets/control/select";
 import type { Layout } from "../../layout/layout.js";
 import { type Environments, environmentName } from "../../layout/environment.js";
 import type { Closure } from "@core/bodies/function";
@@ -11,7 +18,7 @@ import { bodyExecutor, executorReference, valueExecutor } from "../../layout/dri
 import { Id } from "@base/identity/id";
 import { IdList } from "@base/identity/list";
 import type { PairIndex } from "@base/identity/pair-index";
-import type { borrow, mut, uint32 } from "@platform/core";
+import { type borrow, is, type mut, type uint32 } from "@platform/core";
 import type { TypeId, TypeRow } from "@types/rows/type-rows";
 import { resultPassing } from "../../layout/loan.js";
 import { Lending } from "../../layout/origins.js";
@@ -19,6 +26,60 @@ import { arrowName, arrowPath, supplierTag } from "../../selection/names.js";
 import { Arrow, Supplier } from "../../tree/item.js";
 import type { Tree } from "../../tree/tree.js";
 import { type Forms, contentType, lentType } from "./typing.js";
+
+// Module order cannot decide whether to emit the body of a stored callback.
+export function callDemand(usage: mut<Usage>, forms: Forms, structs: OutputStructs): void {
+    const selection: borrow<Selection> = forms.layout.selection;
+    for (let i: uint32 = 0; i < structs.exposed; i += 1) {
+        const type = structs.types.at(i);
+        if (forms.program.types.kind(type).same(kindCallable)) {
+            usage.invoke(arrowPath(type));
+        }
+    }
+    const host = new Host();
+    for (let i: uint32 = 0; i < selection.facts.bodies.count; i += 1) {
+        if (!selection.facts.index.body(i)) {
+            continue;
+        }
+        const body = selection.body(i, host);
+        for (let j: uint32 = 0; j < body.expressionCount(); j += 1) {
+            const ref = body.expressionRef(j);
+            const kind: borrow<ExpressionKind<Use, Invocation, Suspension>> = body.expression(ref).kind;
+            if (!is<Call<Use, Invocation>>(kind)) {
+                continue;
+            }
+            const target: borrow<Target> = kind.target.target;
+            if (is<Id<ClosureKey>>(target)) {
+                usage.invoke(forms.layout.routines.closure(target));
+            }
+            const callee: borrow<Use | null> = kind.callee;
+            if (!is<Callable>(target) || callee === null) {
+                continue;
+            }
+            const value: borrow<ExpressionKind<Use, Invocation, Suspension>> = body.expression(callee.expression).kind;
+            if (is<Read>(value) && is<BindingRef>(value.root) && body.binding(value.root).storage.directCallOnly) {
+                continue;
+            }
+            const type = body.expression(callee.expression).type;
+            if (!forms.layout.arrow(forms.program, type).pointer) {
+                usage.invoke(arrowPath(type));
+            }
+        }
+    }
+    // A conversion stores a supplier. Only a call through that view invokes it.
+    const pairs: borrow<Dispatch> = selection.facts.dispatch;
+    let changed = true;
+    while (changed) {
+        changed = false;
+        for (let i: uint32 = 0; i < pairs.callableCount(); i += 1) {
+            const supplier = arrowPath(pairs.supplierType(i));
+            if (usage.invokes(arrowPath(pairs.seenType(i))) && !usage.invokes(supplier)) {
+                usage.invoke(supplier);
+                changed = true;
+            }
+        }
+    }
+}
 
 export function arrow(tree: mut<Tree>, forms: Forms, id: TypeId, exposed: boolean): boolean {
     let inputs = new IdList<Type>();
@@ -69,7 +130,6 @@ export function arrow(tree: mut<Tree>, forms: Forms, id: TypeId, exposed: boolea
         const from = pairs.supplierType(i);
         const source = forms.layout.arrow(forms.program, from);
         tree.usage.name(arrowPath(from));
-        tree.usage.invoke(arrowPath(from));
         const base = forms.program.types.parameterCount(from);
         const count: uint32 = valueExecutor(forms.layout.selection, from) ? base + 1 : base;
         if (count > run.count) {

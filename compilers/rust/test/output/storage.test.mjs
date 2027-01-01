@@ -162,7 +162,7 @@ test("zero-length fields preserve a reference class's address stride", () => {
     assert.equal(diagnostic, null);
     assert.match(
         project.files.find(file => file.path === "app/main.rs").text,
-        /ts0_stride: .*size_of::<\(Empty<i32>,\)>/,
+        /_ts0_stride: .*size_of::<\(Empty<i32>,\)>/,
     );
 });
 
