@@ -208,6 +208,24 @@ Shared selects the access for each occurrence. Keep the verified body as the pro
 * For a read lend the source if it remains available, stable and unchanged from observation through the last use by that operation. Include remaining arguments, deferred activation and handoff. Otherwise acquire the independent snapshot at the original point.
 * A materialized result used solely for a read may use an equivalent borrowed result supplied by its producer when the same interval is valid. Preserve argument evaluation, bounds and character boundary checks, failure sites and cleanup order. An escaping owned result still owns its value. Neither shared nor a writer may identify this opportunity by a library name.
 
+**When a value waits in a home.** `Use.save` is the only answer, for every kind of child and every target. Two questions decide it, and each has one owner in `program/targets/control/uses`.
+
+1. Which home could hold the value (`saving.ts`)? The role of the child names it: what an acquisition writes, the checked index, the root of a computed base, the backing of a lent new value, or the temporary that the use takes.
+2. Does the value have to wait (`held.ts`)? It waits if something between observation and use can change what the use would read, or can fail while cleanup needs the value. Cleanup that needs the home decides before every role.
+
+A steady value never waits: a literal, a plain field of an owned local or input that nothing changes, and infallible arithmetic and comparison over steady operands. The property belongs to the whole delivered expression and the whole interval. A conversion, a decision, a call, an operation that can fail or a read through a loan ends it.
+
+| Source | Home |
+| --- | --- |
+| `f(x.count, next())`, and nothing changes `x` | none, `x.count` stands in the call |
+| `f(x.count, x.add())` | a home for `x.count`, because the call changes `x` |
+| `f(first(), second())` | none, both stand in order |
+| `f(first(), a[index()])` with a home for the index | a home for `first()`, which has to run before the statement of the index |
+| `compare(5)` with a lent constant | none, the reader takes it at once |
+| `start(5)` whose task keeps the loan | a home for the constant |
+
+A target adds a home only where its own language cannot write the value at the use. It never removes one and never asks again whether the order permits a later evaluation.
+
 Compute demand backwards on the verified continuations. At a join keep every requirement from any successor. Include loop back edges, catches, finalizers, release, return, suspension, resume and close. Only a definite complete installation kills demand for the previous occupant. A failing replacement still needs the old occupant on any departure that observes it. A loop that installs a fresh value before its next read has no demand on the earlier value from that read.
 
 Publish one answer through the existing child access and storage information to all writers. Record why a copy remains in the audit, including a required snapshot, a later demand or a source that cannot move. Verify selection against execution and inspect generated copies with the same programs and target inputs.

@@ -1,0 +1,69 @@
+import assert from "node:assert/strict";
+import { before, test } from "node:test";
+import { bodyClient, compileEntries, readBody } from "../bodies.mjs";
+
+// Which operand waits in a home. One small program for each reason, and beside it the same form without that reason.
+
+let api;
+before(async () => {
+    api = await bodyClient();
+});
+
+const shared = `
+class Box {
+    count: int32;
+    constructor(count: int32) { this.count = count; }
+    add(this: mut<Box>): int32 { this.count += 1; return this.count; }
+}
+function pair(x: int32, y: int32): int32 { return x - y; }
+function next(): int32 { return 3; }
+function at(): uint32 { return 1; }
+function failing(x: int32): int32 { if (x > 2) { throw new Error("too large"); } return x; }
+function odd(x: int32): boolean { return x % 2 !== 0; }
+function pin(x: int32): borrow<int32, x> { return x; }
+`;
+
+function inputs(text, count) {
+    const body = readBody(api, compileEntries(api, `${shared}\nexport ${text}`)("run"));
+    const calls = body.named("call").filter(row => row.value.inputs.length === count);
+    assert.equal(calls.length, 1, text);
+    return calls[0].value.inputs.map(use => use.save !== null);
+}
+
+// The result of `pin` lends the sum, so the sum needs a place until `pair` has read it. A choice has no single producer.
+for (const [name, text, expected] of [
+    ["a steady field", "function run(): int32 { const x = new Box(1); return pair(x.count, next()); }", [false, false]],
+    ["a changed field", "function run(): int32 { let x = new Box(1); return pair(x.count, x.add()); }", [true, false]],
+    ["a literal", "function run(): int32 { let x = new Box(1); return pair(5, x.add()); }", [false, false]],
+    [
+        "steady sums",
+        "function run(): int32 { const x = new Box(1); return pair(x.count + 1, next()); }",
+        [false, false],
+    ],
+    [
+        "changed sums",
+        "function run(): int32 { let x = new Box(1); return pair(x.count + 1, x.add()); }",
+        [false, false],
+    ],
+    ["two calls", "function run(): int32 { return pair(next(), failing(4)); }", [false, false]],
+    ["a later index", "function run(): int32 { const a = [1, 2]; return pair(next(), a[at()]); }", [true, false]],
+    [
+        "a steady value before an index",
+        "function run(): int32 { const a = [1, 2]; return pair(7, a[at()]); }",
+        [false, false],
+    ],
+    ["a lent literal", "function run(): boolean { return odd(5); }", [false]],
+    ["a lent sum", "function run(n: int32): boolean { return odd(n + 1); }", [false]],
+    [
+        "a result that lends its input",
+        "function run(n: int32): int32 { return pair(pin(n + 1), next()); }",
+        [true, false],
+    ],
+    [
+        "a call before a choice",
+        "function run(b: boolean): int32 { return pair(next(), b ? failing(1) : 2); }",
+        [true, true],
+    ],
+]) {
+    test(name, () => assert.deepEqual(inputs(text, expected.length), expected));
+}

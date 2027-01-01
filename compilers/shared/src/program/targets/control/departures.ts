@@ -167,7 +167,7 @@ import {
     Starts,
 } from "./signals.js";
 import { Growth } from "./growth.js";
-import type { Observations } from "./observations.js";
+import type { Observations } from "./uses/observations.js";
 
 type NodeKind = StatementKind<Child, Pause, Point>;
 

@@ -59,7 +59,7 @@ import type { LoopId } from "../../../core/storage/marks.js";
 import type { Outline } from "../../rows/outline.js";
 import { type Actions, proofOnly } from "./exits.js";
 import type { Landings } from "./signals.js";
-import type { Observations } from "./observations.js";
+import type { Observations } from "./uses/observations.js";
 
 // A literal or a place may need no operation. A linked but excluded
 // operation is different evidence and cannot inherit its parent's entry.

@@ -25,20 +25,11 @@ import {
     samePoint,
 } from "../../../core/bodies/structure.js";
 import type { PointUses } from "../../../core/bodies/uses.js";
-import { expressionInputs } from "../../../core/bodies/children.js";
-import { appendRow, createList, type List, popRow, rowAt, rowCount } from "../../../platform/list.js";
+import { rowAt, rowCount } from "../../../platform/list.js";
 import { ArrayBuild, Join, Widen } from "../../../core/operations/build.js";
 import { Id } from "../../../base/identity/id.js";
 import { filled, type Fillers, wholeSlot } from "../../../core/bodies/fillers.js";
-import {
-    type ActionId,
-    type Support,
-    EndRemaining,
-    Install,
-    Lose,
-    Possible,
-    RunEnd,
-} from "../../../core/bodies/release.js";
+import { type ActionId, EndRemaining, Install, Lose, Possible, RunEnd } from "../../../core/bodies/release.js";
 import {
     slotOf,
     type Use,
@@ -56,21 +47,12 @@ import type { Operation, OperationId, OperationRow } from "../../../core/operati
 import { Borrow, Copy, Move, Pin, Unpin, Write } from "../../../core/operations/transfer.js";
 import { Value } from "../../../core/bodies/ways.js";
 import type { Block } from "../../../core/storage/block.js";
-import {
-    ArmStep,
-    ElementStep,
-    FieldStep,
-    SharedStep,
-    TargetStep,
-    Place,
-    type PlaceId,
-} from "../../../core/storage/place.js";
+import { ArmStep, ElementStep, FieldStep, TargetStep, Place, type PlaceId } from "../../../core/storage/place.js";
 import { type Slot, type SlotId, isLocal, isTemporary } from "../../../core/storage/slot.js";
 import { type borrow, is, move, type uint32 } from "../../../platform/core.js";
 import type { TypeId } from "../../../types/rows/type-rows.js";
 
 import { Unpack } from "../../../core/operations/parts.js";
-import { choiceSource } from "../selection/sources.js";
 import { stableRead, type Transfers } from "../selection/transfers.js";
 import { suspends } from "../../../core/bodies/walk.js";
 import { type Outline, Spot } from "../../rows/outline.js";
@@ -848,110 +830,7 @@ function laterSibling(
     );
 }
 
-// A target may emit a saved observation as a statement. An earlier
-// call, including one nested inside an infallible computation, has to
-// finish before that statement. No effect belongs to an untaken arm.
-export function observationEffect(code: Verified, points: PointUses, ref: ExpressionRef): boolean {
-    const tree = code.body.structure();
-    if (is<Read>(rowAt(tree.expressions, ref.position).kind)) {
-        return false;
-    }
-    let pending = createList<ExpressionRef>();
-    appendRow(pending, ref);
-    while (rowCount(pending) !== 0) {
-        const current = popRow(pending);
-        const row = rowAt(tree.expressions, current.position);
-        for (let i: uint32 = 0; i < rowCount(row.site.phases); i += 1) {
-            const at = new Point(current, i);
-            for (let j: uint32 = 0; j < points.count(at); j += 1) {
-                const id = points.operation(at, j);
-                if (code.reached(id) && (code.fails(id) || is<Call>(code.body.row(id).operation))) {
-                    return true;
-                }
-            }
-        }
-        const children = expressionInputs(row);
-        for (let i: uint32 = 0; i < rowCount(children); i += 1) {
-            appendRow(pending, rowAt(children, i).expression);
-        }
-    }
-    return false;
-}
-
-export function beforeSavedOperand(code: Verified, points: PointUses, ref: ExpressionRef): SlotId | null {
-    const row = rowAt(code.body.structure().expressions, ref.position);
-    const observed = points.observed(ref);
-    for (let i = observed.phase + 1; i !== 0; i -= 1) {
-        const at = new Point(ref, i - 1);
-        for (let j = points.count(at); j !== 0; j -= 1) {
-            const id = points.operation(at, j - 1);
-            const slot = filled(code.body, code.body.row(id).operation);
-            if (
-                slot !== null &&
-                code.reached(id) &&
-                isTemporary(code.body.slot(slot)) &&
-                code.body.slot(slot).type.same(row.type) &&
-                code.body.slot(slot).content.owned()
-            ) {
-                return slot;
-            }
-        }
-    }
-    const choice = choiceSource(code, points, ref);
-    return choice !== null && code.body.slot(choice.slot).type.same(row.type) ? choice.slot : null;
-}
-
-// The verifier can record the same grant at acquisition and at use.
-// These rows do not create a second consumer of the loan temporary.
-export function directRights(code: Verified, maker: OperationId, use: Use, rights: List<Support>): boolean {
-    if (use.support.count === 0) {
-        return rowCount(rights) === 0;
-    }
-    const site = use.site;
-    const loan = code.body.row(maker).operation;
-    if (
-        use.support.count !== 1 ||
-        !use.action.same(useTake) ||
-        !use.access.read() ||
-        !is<Id<OperationRow>>(site) ||
-        !is<Call>(code.body.row(site).operation) ||
-        !is<Borrow>(loan) ||
-        !loan.access.read() ||
-        code.fails(maker)
-    ) {
-        return false;
-    }
-    const place = code.body.place(loan.place);
-    const root = place.root;
-    if (!is<Id<Slot>>(root) || isTemporary(code.body.slot(root))) {
-        return false;
-    }
-    for (let i: uint32 = 0; i < place.steps.count; i += 1) {
-        const step = code.body.step(code.body.at(place.steps, i));
-        if (!is<FieldStep | SharedStep>(step) && !(i === 0 && is<TargetStep>(step))) {
-            return false;
-        }
-    }
-    const support = code.support(code.at(use.support, 0));
-    for (let i: uint32 = 0; i <= rowCount(rights); i += 1) {
-        const right = i === 0 ? support : rowAt(rights, i - 1);
-        if (
-            right.grant === null ||
-            !right.grant.same(maker) ||
-            !right.access.read() ||
-            !right.at.same(support.at) ||
-            !right.backing.same(loan.place) ||
-            right.parent !== null ||
-            right.needsParent ||
-            right.through.count !== 0
-        ) {
-            return false;
-        }
-    }
-    return true;
-}
-
-export function requiresSave(
+export function crossed(
     code: Verified,
     outline: Outline,
     maker: OperationId,

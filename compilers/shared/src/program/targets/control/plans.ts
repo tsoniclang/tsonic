@@ -71,7 +71,7 @@ import {
 } from "./cleanup.js";
 import type { Departures } from "./departures.js";
 import { Change, type Component, EntryKey, Guard, Location } from "./events.js";
-import type { Observations } from "./observations.js";
+import type { Observations } from "./uses/observations.js";
 import { endedSlot } from "./storage.js";
 import { CleanupPlan } from "./projection.js";
 
