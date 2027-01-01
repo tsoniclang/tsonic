@@ -6,7 +6,7 @@ import { LoanSources } from "../../../src/program/loans/sources.js";
 import { zeros } from "../../../src/base/identity/uint32-vector.js";
 import { startsTask, uses } from "../../../src/program/targets/callers.js";
 import { EndRemaining, Lose, RemainingParts, reverseDeclaration, Whole } from "../../../src/core/bodies/release.js";
-import { endType, endUses } from "../../../src/core/bodies/uses.js";
+import { endType, endUses } from "../../../src/core/bodies/accesses.js";
 import { Facts, neverFails, useEnd } from "../../../src/core/bodies/verified.js";
 import { Value } from "../../../src/core/bodies/ways.js";
 import type { Place } from "../../../src/core/storage/place.js";

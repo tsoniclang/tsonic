@@ -16,7 +16,7 @@ import {
 } from "../../core/bodies/edge.js";
 import type { BodyRows } from "../../core/bodies/body.js";
 import { BlockWalk, suspends } from "../../core/bodies/walk.js";
-import { orderedActionUses, orderedUses } from "../../core/bodies/uses.js";
+import { orderedActionUses, orderedUses } from "../../core/bodies/accesses.js";
 import { rowAt, rowCount } from "../../platform/list.js";
 import type { Constant } from "../../core/storage/constant.js";
 import { wholeSlot } from "../../core/bodies/fillers.js";

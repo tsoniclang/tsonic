@@ -233,13 +233,15 @@ Shared selects the access for each occurrence. Keep the verified body as the pro
 1. Which home could hold the value (`saving.ts`)? The role of the child names it: what an acquisition writes, the checked index, the root of a computed base, the backing of a lent new value, or the temporary that the use takes.
 2. Does the value have to wait (`held.ts`)? It waits if something between observation and use can change what the use would read, or can fail while cleanup needs the value. Cleanup that needs the home decides before every role.
 
-A steady value never waits in a synchronous body: a literal, a module constant or a plain field of it, a plain field of an owned local or input that nothing changes, and infallible arithmetic and comparison over steady operands. The property belongs to the whole delivered expression and the whole interval. A conversion, a decision, a call, an operation that can fail or a read through a loan ends it. The old value of a compound update needs no home either: in `n += next()` the update holds `n` for change, so the checker refuses a right side that changes it. Only a frame keeps it across a pause.
+A steady value never waits in a synchronous body: a literal, a module constant or a plain field of it, a plain field of an owned local or input that nothing changes, and infallible arithmetic and comparison over steady operands. A loan of a plain place is steady too: the place is a local or an input, what a loan variable with one value refers to, or a plain field of one of them. The checker lets nothing change or take the lent value before the loan ends, and nothing moves the place. So `xs.push(next())` names `xs` in the call. The property belongs to the whole delivered expression and the whole interval. A conversion, a decision, a call, an operation that can fail or a read through a loan ends it. The old value of a compound update needs no home either: in `n += next()` the update holds `n` for change, so the checker refuses a right side that changes it. Only a frame keeps it across a pause.
 
 | Source | Home |
 | --- | --- |
 | `f(x.count, next())`, and nothing changes `x` | none, `x.count` stands in the call |
 | `f(x.count, x.add())` | a home for `x.count`, because the call changes `x` |
 | `f(first(), second())` | none, both stand in order |
+| `xs.push(next())` | none, the place of `xs` is the same after `next()` |
+| `rows[at()].add(next())` | a home for the element, because the index is work |
 | `f(first(), a[index()])` with a home for the index | a home for `first()`, which has to run before the statement of the index |
 | `const p: mut<T> = a[i]; p.add()`, and nothing assigns `i` | none for `i`. The change reaches the element, and the index only selects it |
 | `const p: mut<T> = a[i]; i = 0; p.add()` | a home for `i`, because the variable itself changes |

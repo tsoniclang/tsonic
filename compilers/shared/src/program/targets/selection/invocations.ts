@@ -28,7 +28,7 @@ import { Dispatch, Nodes, valueType } from "./dispatch.js";
 import { wholeSlot } from "../../../core/bodies/fillers.js";
 import { Value } from "../../../core/bodies/ways.js";
 import { type Action, Lose, RunEnd, type Work } from "../../../core/bodies/release.js";
-import { endType } from "../../../core/bodies/uses.js";
+import { endType } from "../../../core/bodies/accesses.js";
 import type { Slot } from "../../../core/storage/slot.js";
 import type { Verified } from "../../../core/bodies/verified.js";
 import { type borrow, is, move, type mut, type owned, type uint32 } from "../../../platform/core.js";

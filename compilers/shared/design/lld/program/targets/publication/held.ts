@@ -25,6 +25,11 @@ import type { Homes } from "../control/homes.js";
  * stable, in scope at the use, and neither consumed, partial nor conditional. Every operand is checked with its
  * operations: a conversion, a decision, a call, a failing scalar or a copy that runs code ends the property. A read
  * through a loan is never steady, since its referent can change without a write to this home.
+ *
+ * An expression that only lends is steady if its place is fixed. The root is an owned local or input, or a loan local
+ * or input with one value (`SlotState.sole`) followed by its target. Only plain fields follow. Changes of the value
+ * do not matter: the place stays the same, and the checker refuses a change that meets the loan. The root must be in
+ * scope at the use and neither partial nor conditional.
  */
 export function held(code: Verified, points: PointUses, homes: Homes, maker: OperationId, use: Use): boolean {
     design();
