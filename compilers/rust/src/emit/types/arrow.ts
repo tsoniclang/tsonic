@@ -1,11 +1,11 @@
 import type { Dispatch } from "@program/targets/selection/dispatch";
 import { BindingRef } from "@core/bodies/structure";
-import { Call, type ExpressionKind, Read } from "@core/bodies/expressions";
+import { Call, type ExpressionKind, FunctionValue as Written, Read } from "@core/bodies/expressions";
 import type { Suspension, Use } from "@program/targets/control/events";
 import { kindCallable } from "@types/domains/domains";
 import type { OutputStructs } from "../../selection/structs.js";
 import type { Usage } from "../../tree/usage.js";
-import { Callable, Host, type Invocation, type Target } from "@program/targets/control/bodies";
+import { Callable, Host, type Invocation, type SelectedBody, type Target } from "@program/targets/control/bodies";
 import type { Selection } from "@program/targets/control/select";
 import type { Program } from "@program/rows/program";
 import type { Layout } from "../../layout/layout.js";
@@ -13,7 +13,9 @@ import { type Environments, environmentName } from "../../layout/environment.js"
 import type { Closure } from "@core/bodies/function";
 import { Arity, type Type } from "../../tree/type.js";
 import { ClosureCase, FunctionValue } from "../../tree/expression.js";
-import type { ClosureKey } from "@core/storage/key";
+import type { ClosureKey, ExternalKey } from "@core/storage/key";
+import { rowAt, rowCount } from "@platform/list";
+import { receiverJob } from "../operations/job.js";
 import { invocationEffect } from "../adapters/plain.js";
 import { bodyExecutor, executorReference, valueExecutor } from "../../layout/driver.js";
 import { Id } from "@base/identity/id";
@@ -46,6 +48,36 @@ export function callDemand(usage: mut<Usage>, program: Program, layout: mut<Layo
     }
 }
 
+// The bridge invokes a job that it receives. The job itself names a written
+// closure. It reaches a stored function through the call of its carrier.
+function jobDemand(
+    usage: mut<Usage>,
+    forms: Forms,
+    body: SelectedBody,
+    call: Call<Use, Invocation>,
+    target: Id<ExternalKey>,
+): void {
+    if (call.target.scopedWorker !== null) {
+        return;
+    }
+    const first: uint32 = call.receiver === null ? 0 : 1;
+    for (let i: uint32 = 0; i < rowCount(call.inputs); i += 1) {
+        if (!receiverJob(forms.program, target, first + i)) {
+            continue;
+        }
+        const input = rowAt(call.inputs, i).expression;
+        const given: borrow<ExpressionKind<Use, Invocation, Suspension>> = body.expression(input).kind;
+        if (is<Written<Use>>(given) && is<Id<ClosureKey>>(given.functionId)) {
+            usage.invoke(forms.layout.routines.closure(given.functionId));
+            continue;
+        }
+        const type = body.expression(input).type;
+        if (!forms.layout.arrow(forms.program, type).pointer) {
+            usage.invoke(arrowPath(type));
+        }
+    }
+}
+
 function collectCalls(usage: mut<Usage>, forms: Forms, structs: OutputStructs): void {
     const selection: borrow<Selection> = forms.layout.selection;
     for (let i: uint32 = 0; i < structs.exposed; i += 1) {
@@ -73,6 +105,10 @@ function collectCalls(usage: mut<Usage>, forms: Forms, structs: OutputStructs): 
             const target: borrow<Target> = kind.target.target;
             if (is<Id<ClosureKey>>(target)) {
                 usage.invoke(forms.layout.routines.closure(target));
+            }
+            if (is<Id<ExternalKey>>(target)) {
+                jobDemand(usage, forms, body, kind, target);
+                continue;
             }
             const callee: borrow<Use | null> = kind.callee;
             if (!is<Callable>(target) || callee === null) {
