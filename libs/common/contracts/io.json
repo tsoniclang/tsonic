@@ -120,7 +120,7 @@
         "thread": "any",
         "requires": "nothing",
         "reason": "Release an endpoint once. Retire its waits and keep an outstanding job alive. A standard descriptor is borrowed.",
-        "demand": "common/src/stream/port.ts#close"
+        "demand": "common/src/executor/broker.ts#closePort"
     },
     "standard": {
         "targets": ["rust", "csharp", "mojo"],
