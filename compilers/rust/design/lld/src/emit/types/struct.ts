@@ -11,7 +11,13 @@
  * For a native recursive descent attach the concrete child field and its container kind to Drop. Otherwise retain the consuming steps.
  * Select each field and getter spelling and the local Unicode exception before printing.
  * Ask Layout.consumes before writing a hook on an owned receiver by dot. A competing consuming method requires the qualified call with its original borrow.
+ * Declare a single struct for all applications of a class. Append its native field arguments.
+ * A method needing a concrete machine receiver or end has no influence on that declaration.
+ * Declare one native constructor for the entire family. A non-generic native alias retains its selected lifetime arguments.
  * Excludes: Reading verification instructions or deciding program behavior.
+ * End calls use the explicit attempt for fallible ends. Adapt an infallible end if its shared definition returns a result.
+ * Build one struct and one native Drop or one explicit release per retained hook receiver. Keep the release implementation in the declaration module. Do not discard a distinct receiver when reusing a declaration.
+ * Check thread promises for each application independently of the shared declaration.
  */
 
 import type { OutputModules } from "../../selection/modules.js";

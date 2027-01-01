@@ -1,3 +1,4 @@
+import { BorrowBlockArm, CloneArm, OwnTextArm, ReboxArm, SameArm } from "../tree/choices.js";
 import { concat } from "../platform/format.js";
 import { TextIndex } from "@base/text/text-index";
 import {
@@ -112,7 +113,7 @@ function localFallback(tree: Tree, id: Id<Expression>): boolean {
         const value = row.value;
         return value === null || localFallback(tree, value);
     }
-    if (is<Invoke>(row) && !row.fails) {
+    if (is<Invoke>(row) && row.fails === null) {
         for (let i: uint32 = 0; i < row.inputs.count; i += 1) {
             if (!localFallback(tree, tree.expressions.item(row.inputs, i))) {
                 return false;
@@ -460,22 +461,19 @@ export function remap(out: mut<Writer>, tree: Tree, row: Remap, render: Print): 
             openVariant(out, mapping.target);
             const word = mapping.source.word;
             const action = mapping.action;
-            if (action === "clone") {
+            if (is<CloneArm>(action)) {
                 out.text(concat("(*", concat(word, ").clone()")));
-            } else if (action === "to_owned") {
+            } else if (is<OwnTextArm>(action)) {
                 out.text(concat("(*", concat(word, ").to_owned()")));
-            } else if (action === "rebox") {
+            } else if (is<ReboxArm>(action)) {
                 out.path("tsonic_runtime::Block::new");
                 out.text(concat("((*", concat(word, ").clone())")));
-            } else if (action === "object" || action === "block") {
+            } else if (is<BorrowBlockArm>(action)) {
                 out.text(concat("&**", word));
-            } else if (action === "same" || action === "address") {
+            } else if (is<SameArm>(action)) {
                 out.text(word);
-            } else if (action === "scalar") {
-                out.text(concat("*", word));
             } else {
-                out.path(action);
-                out.text(concat("::Object(&**", concat(word, ")")));
+                out.text(concat("*", word));
             }
             closeVariant(out, mapping.target);
         }

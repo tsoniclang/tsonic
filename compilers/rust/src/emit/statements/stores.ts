@@ -24,15 +24,15 @@ export function divides(node: StatementKind<Use, Suspension, ItemDelivery>): boo
     return is<Branch<Use> | Choose<Use> | Loop<Use> | Traversal<Use, Suspension, ItemDelivery> | Protected>(node);
 }
 
-// A final hold already finished evaluating the RHS before the release.
-// A field, a conversion or a take still has work to do at this cut.
-function prepared(frame: Frame, id: ExpressionId): boolean {
+// Only an unchanged read of the selected right-hand home has already finished before replacement.
+function prepared(frame: Frame, node: WrittenStore<Use> | WrittenUpdate<Use>, id: ExpressionId): boolean {
+    const saved = is<WrittenStore<Use>>(node) ? node.value.save : null;
     const value = frame.tree.expressionAt(id);
-    if (!is<Variable>(value) || value.write || value.take) {
+    if (saved === null || !is<Variable>(value) || !value.name.same(frame.name(saved)) || value.write || value.take) {
         return false;
     }
     const home = frame.tree.bindings.at(value.name);
-    return !home.manual && !home.rebound && home.capture === null && frame.held(value.name) !== null;
+    return !home.manual && !home.rebound && home.capture === null;
 }
 
 export function replace(
@@ -99,7 +99,7 @@ export function replace(
         return;
     }
     let staged = installed;
-    if (!onlyInstalls(page, entry) && !unchanged && !prepared(frame, installed)) {
+    if (!onlyInstalls(page, entry) && !unchanged && !prepared(frame, node, installed)) {
         const saved = frame.fresh();
         frame.statement(new Hold(saved, installed));
         staged = frame.tree.read(saved);

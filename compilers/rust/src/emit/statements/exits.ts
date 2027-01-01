@@ -65,7 +65,7 @@ function returnsFailure(native: Expression): boolean {
         return native.propagate;
     }
     if (is<Invoke>(native)) {
-        return native.fails;
+        return native.fails ?? false;
     }
     if (is<Dispatch>(native)) {
         return native.fails ?? false;

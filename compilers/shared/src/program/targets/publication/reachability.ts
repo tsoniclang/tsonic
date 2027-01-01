@@ -526,11 +526,7 @@ export function prelude(code: Verified, id: StartId, route: RouteId): boolean {
 
 export function selectedStart(view: Observations, start: Start): boolean {
     const site = start.site;
-    return (
-        !is<Edge>(site) ||
-        !site.way.same(wayFailed) ||
-        view.selected.failures.operation(view.program, view.number, site.operation)
-    );
+    return !is<Edge>(site) || !site.way.same(wayFailed) || view.operationFails(site.operation);
 }
 
 // In outline order a child follows its parent. Inside a finalizer the

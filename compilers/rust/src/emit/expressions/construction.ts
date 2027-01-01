@@ -1,4 +1,5 @@
 import { IdList } from "@base/identity/list";
+import { TailValue } from "../../tree/expression.js";
 import { Initializer as FieldInput } from "@core/bodies/expressions";
 import type { AppendRange, FieldGroup, Initializer, Construct, ConstructionPart } from "@core/bodies/expressions";
 import type { BindingRef } from "@core/bodies/structure";
@@ -39,23 +40,44 @@ export function savedOwner(frame: Frame, use: Use, value: ExpressionId): boolean
     return saved !== null && is<Variable>(actual) && actual.name.same(frame.name(saved));
 }
 
-// The last holds of an array may be its elements themselves. A separate
-// action fixes every earlier part in place, including across a failure.
-export function gatherArray(frame: mut<Frame>, page: Source, node: Construct<Use>): void {
-    if (rowAt(frame.storage, node.receiver.position).explicitEnd) {
-        return;
+// A native sequence evaluates its elements in source order. A duty on a part, a loan out of
+// an element block or a separate saved operand needs the normal installation path.
+export function directSequence(frame: Frame, page: Source, node: Construct<Use>): boolean {
+    const element = page.program.types.argument(page.body.binding(node.receiver).type, 0);
+    if (
+        rowAt(frame.storage, node.receiver.position).explicitEnd ||
+        coercedItem(page, element) ||
+        page.layout.carriesLoan(element) ||
+        page.layout.ends(element)
+    ) {
+        return false;
     }
-    for (let count = rowCount(node.parts); count > 0; count -= 1) {
-        const part = rowAt(node.parts, count - 1);
-        if (!is<FieldInput<Use>>(part) || part.position !== count - 1 || part.value.save !== null) {
-            return;
-        }
-        const home = frame.part(page, node.receiver, part.position);
-        const element = frame.unhold(home, true);
-        if (element === null) {
-            return;
+    for (let i: uint32 = 0; i < rowCount(node.parts); i += 1) {
+        const part = rowAt(node.parts, i);
+        if (
+            !is<FieldInput<Use>>(part) ||
+            part.position !== i ||
+            part.value.save !== null ||
+            !arrives(page, part.value)
+        ) {
+            return false;
         }
     }
+    return true;
+}
+
+export function sequenceItem(
+    frame: mut<Frame>,
+    page: Source,
+    receiver: BindingRef,
+    field: Initializer<Use>,
+    value: ExpressionId,
+): ExpressionId {
+    const element = page.program.types.argument(page.body.binding(receiver).type, 0);
+    const delivered = deliverUnion(frame, page, field.value, value, element);
+    proceed(frame, page, field.install);
+    const work = frame.end();
+    return work.count === 0 ? delivered : frame.expression(new TailValue(work, delivered));
 }
 
 export function installField(

@@ -1,3 +1,4 @@
+import { EnvironmentHome } from "../tree/choices.js";
 import type { Run } from "../tree/run.js";
 import { sliceUnits } from "@platform/strings";
 import type { CheckedPayload } from "../tree/statement.js";
@@ -64,7 +65,7 @@ export function binding(tree: Tree, id: Id<Binding>): string {
         return concat("_", tree.bindings.at(id).spelling);
     }
     const role = tree.bindings.at(id).role;
-    if (role !== null && role === "environment" && !tree.observedName(id)) {
+    if (role !== null && is<EnvironmentHome>(role) && !tree.observedName(id)) {
         return "_";
     }
     return tree.bindings.at(id).spelling;

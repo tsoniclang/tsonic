@@ -1,3 +1,4 @@
+import { type EndWork, ReleaseWork, VisitWork } from "../../tree/work.js";
 import { job } from "./work.js";
 import { Forms, contentType } from "../types/typing.js";
 import { zeros, Uint32Vector } from "@base/identity/uint32-vector";
@@ -59,13 +60,12 @@ export function schedule(
         if (group !== null) {
             const child = layout.stepGroup(field.type);
             const visit = child !== null && child === group;
-            const method = visit ? "visit" : fails ? "attempt" : "release";
             const fieldType = contentType(tree, new Forms(program, layout), field.type, field.content, false);
             if (fieldType === null) {
                 return false;
             }
             const queue = tree.queues.group(group, layout.releaseExecutor(type));
-            const action = executor && !visit ? (fails ? "attempt_with" : "release_with") : method;
+            const action: EndWork = visit ? new VisitWork() : new ReleaseWork(fails, executor);
             const item = job(tree, queue, fieldType, action);
             const name = fieldName(program, layout.fields, type, at);
             out.append(tree.addStatement(new Defer(name, item), 0));

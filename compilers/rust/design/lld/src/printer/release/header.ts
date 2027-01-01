@@ -2,11 +2,13 @@
  * Only a structure whose selected cleanup changes it receives mut self in the step implementation.
  * When the owner is a generic application print the selected release binders after impl. The argument list beside the owner has no bounds.
  * Owns: Shared release signatures, calls and executor arguments.
+ * A queued step carries the end implementation that owns the applied receiver.
  * Excludes: Choosing ownership, control flow or evaluation order.
  */
 
 import { design } from "../../../design.js";
 import { type owned, type ImplicitlyCopyable, type mut, type uint32 } from "@platform/core";
+import type { StructEnd, Enumeration } from "../../tree/item.js";
 import type { Tree } from "../../tree/tree.js";
 import type { Writer } from "../writer.js";
 
@@ -57,6 +59,7 @@ export function queueName(group: uint32 | null): string {
  * the owner names the same for each of its own: `impl<'a> Step<EndGroup0<'a>> for Left<'a, 'a>`.
  */
 export class StepOwner implements ImplicitlyCopyable {
+    declaration: StructEnd | Enumeration | null;
     readonly name: string;
     readonly lifetimes: uint32;
     readonly tied: boolean;
@@ -66,18 +69,16 @@ export class StepOwner implements ImplicitlyCopyable {
     }
 }
 
-/** [lld] Open `try_release` and the step of one owner. The caller writes the body and then calls endStep. */
-export function header(
-    out: mut<Writer>,
-    owner: StepOwner,
-    fails: boolean,
-    executor: string | null,
-    group: uint32 | null,
-): void {
+/** [lld] Close the release implementation and print the step trait up to the receiver. Use the supplied binders and the lifetime of the shared queue. */
+export function stepTrait(out: mut<Writer>, queue: string, form: ReleaseForm, binders: string): void {
     design();
 }
 
-/** [lld] Close a step. Only now are the names of the work stack and of the executor written, if the body used them. */
+/** [lld] Begin the step after its applied owner. Track the queue and executor until the end of the step. */
+export function stepSignature(out: mut<Writer>, queue: string, executor: string | null, changes: boolean): void {
+    design();
+}
+
 export function endStep(out: mut<Writer>): void {
     design();
 }

@@ -10,6 +10,8 @@
  * Record an observation of a separate field before completion. A receiver with an observed intermediate part needs its storage.
  * For CopyValue through a loan, the base still owns the referent even without a separate location. A saved non-bitwise value must acquire a copy.
  * A read save for a whole union retains the shared address. An owned save retains its own value.
+ * Keep the selected home. A deferred address is formed at activation. A growth plan represents the
+ * write itself. A captured list view is formed inside its future so the owner and a loan of it never move together.
  * Excludes: The selection of the place itself.
  */
 

@@ -1,7 +1,7 @@
 /** [lld]
  * Keep storage for every installed non-bitwise field and every field with a compound installation.
  * Owns: The replacement cut and the single installation into a prepared place.
- * A direct immutable local from the immediately preceding temporary hold already supplies the prepared RHS. Do not stage it twice. Preserve every conversion, capture read, take and release before installation.
+ * Reuse the selected right-hand save before replacement only if the installed expression reads that exact plain home.
  * Excludes: Duplicating installation on an ordinary continuation.
  */
 

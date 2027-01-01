@@ -18,6 +18,7 @@ import type { Branch, Hold, Statement } from "../tree/statement.js";
  * Reference each mapping by the same name used in its source pattern.
  * Keep the enclosing block around an alternative which prints as a two-arm match.
  * Excludes: Deciding which operand runs or resolving source narrowing.
+ * Only an invocation with a plain result may be printed as a bare predicate call.
  */
 import { design } from "../../design.js";
 import type { Id } from "@base/identity/id";

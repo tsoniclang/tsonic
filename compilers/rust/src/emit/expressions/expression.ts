@@ -1,4 +1,4 @@
-import { sharedInput } from "../values/held.js";
+import { DetachTask, RetainTask, StartTask } from "../../tree/choices.js";
 import { enterDecision, projectedArm } from "../statements/patterns.js";
 import { inputHome } from "../frame/bindings.js";
 import { bound } from "../values/text.js";
@@ -51,7 +51,7 @@ import { readPassing } from "@types/rows/type-rows";
 import { invocationEffect, plain } from "../adapters/plain.js";
 import { proceed } from "../cleanup/entries.js";
 import { continues } from "../cleanup/route.js";
-import { constantElement, fieldOwner, inspected } from "./adjacent.js";
+import { apart, constantElement } from "./adjacent.js";
 import { prepareInput, taskBody, directInput, heldInput, handoff, invoke, ownCircle, pinned } from "./calls.js";
 import {
     appendRange,
@@ -63,7 +63,8 @@ import {
     openList,
     rangeSource,
     buildsAll,
-    gatherArray,
+    directSequence,
+    sequenceItem,
 } from "./construction.js";
 import {
     growsAt,
@@ -175,7 +176,7 @@ function dispatch(frame: mut<Frame>, page: Source, use: Use): ExpressionId | nul
     const id = use.expression;
     const node: borrow<ExpressionKind<Use, Invocation, Suspension>> = page.body.expression(id).kind;
     if (is<Literal>(node)) {
-        const literal = writeLiteral(frame, page, id, node);
+        const literal = constant(frame.tree, new Forms(page.program, page.layout), node.constant);
         return literal === null ? null : afterValue(frame, page, literal, node.install);
     }
     if (is<Read>(node)) {
@@ -198,7 +199,8 @@ function dispatch(frame: mut<Frame>, page: Source, use: Use): ExpressionId | nul
         return result;
     }
     if (is<TypeTest<Use>>(node)) {
-        return writeTypeTest(frame, page, id, node);
+        const input = operand(frame, page, node.value);
+        return test(frame, page, node, input);
     }
     if (is<Cast<Use>>(node)) {
         return writeCast(frame, page, use, node);
@@ -228,7 +230,7 @@ function dispatch(frame: mut<Frame>, page: Source, use: Use): ExpressionId | nul
         return writeConstruct(frame, page, id, node);
     }
     if (is<Fill>(node)) {
-        return writeFill(frame, page, id, node);
+        return zeroArray(frame, page, node, page.body.expression(id).type);
     }
     if (is<Interpolate<Use>>(node)) {
         return writeInterpolate(frame, page, id, node);
@@ -248,10 +250,6 @@ function dispatch(frame: mut<Frame>, page: Source, use: Use): ExpressionId | nul
         return writeStart(frame, page, id, node);
     }
     return writeWait(frame, page, id, node);
-}
-
-function writeLiteral(frame: mut<Frame>, page: Source, id: ExpressionRef, node: Literal): ExpressionId | null {
-    return constant(frame.tree, new Forms(page.program, page.layout), node.constant);
 }
 
 function writeRead(frame: mut<Frame>, page: Source, id: ExpressionRef, node: Read): ExpressionId | null {
@@ -288,8 +286,7 @@ function writeProjection(frame: mut<Frame>, page: Source, use: Use, node: Projec
                 return ownerValue(frame, home, is<MoveValue>(use.access), use.mode.mutable());
             }
         }
-        const object = fieldOwner(frame, page, use, node.base, value);
-        return fieldPlace(frame.tree, forms, object, type, part.position);
+        return fieldPlace(frame.tree, forms, value, type, part.position);
     }
     if (is<ThroughLoan>(part)) {
         const base: borrow<ExpressionKind<Use, Invocation, Suspension>> = page.body.expression(
@@ -322,12 +319,6 @@ function writeProjection(frame: mut<Frame>, page: Source, use: Use, node: Projec
     }
     const index = operand(frame, page, part.selector);
     return element(frame, page, node, use, new ElementOperands(value, index));
-}
-
-function writeTypeTest(frame: mut<Frame>, page: Source, id: ExpressionRef, node: TypeTest<Use>): ExpressionId | null {
-    const input = operand(frame, page, node.value);
-    const value = inspected(frame, page, node.value, input);
-    return test(frame, page, node, value);
 }
 
 function writeCast(frame: mut<Frame>, page: Source, use: Use, node: Cast<Use>): ExpressionId | null {
@@ -407,10 +398,8 @@ function writeCompare(frame: mut<Frame>, page: Source, id: ExpressionRef, node: 
         const equal = sameObject(frame, first, second);
         return node.relation.same(relationEqual) ? equal : frame.expression(new Negated(equal));
     }
-    const first = comparisonOperand(frame, page, node.left);
-    const second = comparisonOperand(frame, page, node.right);
-    const right = inspected(frame, page, node.right, second);
-    const left = inspected(frame, page, node.left, first);
+    const left = comparisonOperand(frame, page, node.left);
+    const right = comparisonOperand(frame, page, node.right);
     const a = compared(frame, page, node.left, left, right);
     const b = compared(frame, page, node.right, right, left);
     return frame.expression(new Binary(a, relation(node.relation), b));
@@ -588,9 +577,18 @@ function writeConstruct(frame: mut<Frame>, page: Source, id: ExpressionRef, node
         return listLiteral(frame, page, id, node);
     }
     const complete = buildsAll(page, node);
+    const direct = complete && kind.same(kindArray) && directSequence(frame, page, node);
     for (let i: uint32 = 0; i < rowCount(node.parts); i += 1) {
         const part = rowAt(node.parts, i);
         if (is<FieldInput<Use>>(part)) {
+            if (direct) {
+                frame.begin();
+                const item = operand(frame, page, part.value);
+                const value = sequenceItem(frame, page, node.receiver, part, item);
+                const name = frame.part(page, node.receiver, part.position);
+                frame.tree.substitute(name, value);
+                continue;
+            }
             const value = operand(frame, page, part.value);
             if (!arrives(page, part.value)) {
                 return neverBuilt(frame, value);
@@ -620,16 +618,9 @@ function writeConstruct(frame: mut<Frame>, page: Source, id: ExpressionRef, node
             }
         }
     }
-    if (complete && kind.same(kindArray)) {
-        gatherArray(frame, page, node);
-    }
     const result = completeReceiver(frame, page, node.receiver);
     proceed(frame, page, node.complete);
     return result;
-}
-
-function writeFill(frame: mut<Frame>, page: Source, id: ExpressionRef, node: Fill): ExpressionId | null {
-    return zeroArray(frame, page, node, page.body.expression(id).type);
 }
 
 // The first part stays in the place that grows. Its events take their course without a copy.
@@ -806,7 +797,7 @@ function writeCall(
 
 function writeStart(frame: mut<Frame>, page: Source, id: ExpressionRef, node: Start<Use>): ExpressionId | null {
     const task = operand(frame, page, node.task);
-    return node.background ? frame.expression(new Launch(task, 0, "detach", null, false)) : task;
+    return node.background ? frame.expression(new Launch(task, 0, new DetachTask(), null, false)) : task;
 }
 
 // A direct call borrowing parent storage stays inside its pinned continuation.
@@ -895,6 +886,7 @@ function armValue(
 
 function listLiteral(frame: mut<Frame>, page: Source, id: ExpressionRef, node: Construct<Use>): ExpressionId {
     const grows = growsAt(frame, page, id, node);
+    const direct = grows === growsNot && directSequence(frame, page, node);
     let tail: ExpressionId | null = null;
     let spread = spreadList;
     let prefix = new IdList<Expression>();
@@ -902,6 +894,12 @@ function listLiteral(frame: mut<Frame>, page: Source, id: ExpressionRef, node: C
     for (let i: uint32 = 0; i < rowCount(node.parts); i += 1) {
         const part = rowAt(node.parts, i);
         if (is<FieldInput<Use>>(part)) {
+            if (direct) {
+                frame.begin();
+                const item = operand(frame, page, part.value);
+                prefix.append(sequenceItem(frame, page, node.receiver, part, item));
+                continue;
+            }
             const value = operand(frame, page, part.value);
             if (open) {
                 installField(frame, page, node.receiver, part, value);
@@ -981,8 +979,9 @@ export function prepareCall(
         const waits = copy || laterValue || (holdsOwner && !placed && !use.mode.mutable());
         if (use.save === null && !literal && waits) {
             const direct =
-                sharedInput(frame, page, use, value) ||
-                ((placed || !use.mode.mutable()) && directInput(frame, call, values, use, value));
+                (placed || !use.mode.mutable()) &&
+                (directInput(frame, call, values, use, value) ||
+                    (!copy && !holdsOwner && !use.mode.mutable() && apart(page, call, values.count(), use)));
             const input = direct && !use.mode.mutable() ? value : heldInput(frame, page, use, value);
             if (direct) {
                 values.append(input);
@@ -1035,11 +1034,11 @@ export function rawCall(
     if (producer !== null) {
         const selected = page.layout.selection.body(producer, call.target.domain);
         const payload = page.program.types.argument(selected.signature.result.type, 0);
-        result = frame.expression(new Launch(value, page.layout.releasePolicy(payload), "start", null, false));
+        result = frame.expression(new Launch(value, page.layout.releasePolicy(payload), new StartTask(), null, false));
     }
     if (call.target.retainsTask) {
         frame.tree.usage.invoke("crate::tsonic_driver::retain");
-        return frame.expression(new Launch(result, 0, "retain", null, producer === null && call.target.fails));
+        return frame.expression(new Launch(result, 0, new RetainTask(), null, producer === null && call.target.fails));
     }
     return result;
 }

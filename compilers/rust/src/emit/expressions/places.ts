@@ -1,3 +1,4 @@
+import { TextSlice } from "../../tree/choices.js";
 import { Id } from "@base/identity/id";
 import { Call, Field as Member, Projection, Read } from "@core/bodies/expressions";
 import type { ExpressionKind } from "@core/bodies/expressions";
@@ -269,7 +270,7 @@ export function compared(
     if (!is<TextValue>(frame.tree.expressionAt(other))) {
         return value;
     }
-    return frame.expression(new Adapt(value, "text-slice"));
+    return frame.expression(new Adapt(value, new TextSlice()));
 }
 
 export function borrowPlace(

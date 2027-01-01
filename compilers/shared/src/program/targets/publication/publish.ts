@@ -837,7 +837,7 @@ function signature(view: Observations, id: BodyId, homes: owned<List<InputHome>>
         ? null
         : storage.loans(view.selected.loans.nodes.slots.result(view.program, view.selected.bodies, view.number));
     const result = new Result(view.resultType(output.result), output.content, output.origins, loans);
-    const convention = new ReturnConvention(result, view.selected.failures.body(view.number));
+    const convention = new ReturnConvention(result, view.fails);
     let receiver: BindingRef | null = null;
     let parameters = createList<BindingRef>();
     let captures = createList<BindingRef>();

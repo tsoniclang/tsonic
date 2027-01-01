@@ -14,15 +14,23 @@
  * Excludes: Choosing ownership, control flow or evaluation order.
  * Use the field plan to mark only the enclosing struct and affected getters. Bind a generated
  * parameter explicitly when the field cannot be used as a snake case parameter.
+ * The interface end uses the same tree and step declaration as a concrete queued end.
+ * Print the struct declaration once. Print each typed end independently with its own receiver application and its own bounds.
+ * Include the selected receiver arguments on the implementation of a thread promise.
  */
 
 import { design } from "../../design.js";
 import { type mut } from "@platform/core";
-import { type SliceView, type Struct, type ThreadImplementation, type Trait } from "../tree/item.js";
+import { type SliceView, type Struct, type StructEnd, type ThreadImplementation, type Trait } from "../tree/item.js";
 import type { Tree } from "../tree/tree.js";
 import type { Writer } from "./writer.js";
 
 export function structure(out: mut<Writer>, tree: Tree, row: Struct): void {
+    design();
+}
+
+/** [lld] Print one selected end using its own parameter list and receiver arguments. */
+export function releaseImpl(out: mut<Writer>, tree: Tree, row: StructEnd): void {
     design();
 }
 

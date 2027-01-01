@@ -1,3 +1,4 @@
+import { type TemporaryRole } from "./choices.js";
 import type { Id } from "@base/identity/id";
 import { type owned, type ImplicitlyCopyable, is, type uint32 } from "@platform/core";
 
@@ -15,9 +16,9 @@ export class LocalName implements ImplicitlyCopyable {
 
 // A storage key and a printable local name have distinct uses.
 export class Temporary implements ImplicitlyCopyable {
-    readonly role: string;
+    readonly role: TemporaryRole;
     readonly word: string | null;
-    constructor(role: owned<string>, word: owned<string | null>) {
+    constructor(role: TemporaryRole, word: owned<string | null>) {
         this.role = role;
         this.word = word;
     }
@@ -28,7 +29,7 @@ export class Binding implements ImplicitlyCopyable {
     spelling: string;
     redirected: boolean;
     readonly wanted: string | null;
-    readonly role: string | null;
+    readonly role: TemporaryRole | null;
     readonly local: LocalName | null;
 
     readonly parts: Id<Binding> | null;

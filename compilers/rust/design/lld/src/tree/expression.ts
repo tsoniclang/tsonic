@@ -1,3 +1,4 @@
+import { type LaunchAction, type ArmAction, type ForeignAccess, type Adjustment } from "./choices.js";
 /** [lld]
  * Owns: Closed Rust expression rows of one tree.
  * Store each explicit type argument at its particular invocation.
@@ -5,6 +6,7 @@
  * A struct initializer carries its marker field name. A qualified call carries owner arguments independently of function arguments.
  * A variant or a present option can bind its value in an immediate match. Carry its Rust word on the path or payload.
  * Invoke records receiver syntax once. Presence tests a place for a present or absent optional value.
+ * Invoke has the same result convention as Dispatch. Null means a plain value. True uses its selected failure route. False unwraps a call proved total.
  * Excludes: Source semantics and printing.
  */
 
@@ -78,9 +80,9 @@ export class Invoke implements ImplicitlyCopyable {
     actuals: Run<Type> | null;
     ownerActuals: Run<Type> | null;
     readonly item: RoutineName;
-    readonly fails: boolean;
+    readonly fails: boolean | null;
     readonly inputs: Run<Expression>;
-    constructor(item: RoutineName, inputs: Run<Expression>, fails: boolean) {
+    constructor(item: RoutineName, inputs: Run<Expression>, fails: boolean | null) {
         design();
     }
 }
@@ -288,7 +290,7 @@ export class Completion implements ImplicitlyCopyable {
 export class Launch implements ImplicitlyCopyable {
     readonly value: Id<Expression>;
     readonly release: uint32;
-    readonly action: string;
+    readonly action: LaunchAction;
     readonly completion: Completion | null;
     /** [lld] Map retention over the successful handle only when the producer itself returns a native Result. */
     readonly fallibleProducer: boolean;
@@ -296,7 +298,7 @@ export class Launch implements ImplicitlyCopyable {
     constructor(
         value: Id<Expression>,
         release: uint32,
-        action: owned<string>,
+        action: LaunchAction,
         completion: Completion | null,
         fallibleProducer: boolean,
     ) {
@@ -397,8 +399,8 @@ export class JobValue implements ImplicitlyCopyable {
 /** [lld] A scalar conversion uses its conversion name. A boxed job carries its complete selected callable form. */
 export class Adapt implements ImplicitlyCopyable {
     readonly value: Id<Expression>;
-    readonly form: string | ArrowForm;
-    constructor(value: Id<Expression>, form: string | ArrowForm) {
+    readonly form: Adjustment | ArrowForm;
+    constructor(value: Id<Expression>, form: Adjustment | ArrowForm) {
         design();
     }
 }
@@ -406,9 +408,9 @@ export class Adapt implements ImplicitlyCopyable {
 export class ForeignName implements ImplicitlyCopyable {
     readonly path: string;
     readonly actuals: Run<Type>;
-    readonly access: string;
+    readonly access: ForeignAccess;
 
-    constructor(path: owned<string>, actuals: Run<Type>, access: owned<string>) {
+    constructor(path: owned<string>, actuals: Run<Type>, access: ForeignAccess) {
         design();
     }
 }
@@ -483,8 +485,8 @@ export class Extract implements ImplicitlyCopyable {
 export class Mapping implements ImplicitlyCopyable {
     readonly source: VariantPath;
     readonly target: VariantPath;
-    readonly action: string;
-    constructor(source: VariantPath, target: VariantPath, action: owned<string>) {
+    readonly action: ArmAction;
+    constructor(source: VariantPath, target: VariantPath, action: ArmAction) {
         design();
     }
 }

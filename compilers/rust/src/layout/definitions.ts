@@ -1,3 +1,4 @@
+import { carrierWord } from "@types/rows/carrier";
 import { EndValue, EndRange, EndOffer } from "@program/targets/control/cleanup";
 import { Bounds, slotOf, staticCall } from "./bounds.js";
 import type { EndPlan } from "./ends.js";
@@ -20,6 +21,8 @@ import type { Selection } from "@program/targets/publication/select";
 import type { Definitions, Representatives } from "@program/targets/definitions";
 import {
     kindArray,
+    kindApplication,
+    kindUnsafeCell,
     kindBlock,
     kindCallable,
     kindRecord,
@@ -80,7 +83,13 @@ function mentions(program: Program, type: TypeId, owner: TypeId, position: uint3
             }
         }
     }
-    if (kind.same(kindList) || kind.same(kindNominal) || kind.same(kindRecord) || kind.same(kindBlock)) {
+    if (
+        kind.same(kindList) ||
+        kind.same(kindNominal) ||
+        kind.same(kindRecord) ||
+        kind.same(kindBlock) ||
+        kind.same(kindUnsafeCell)
+    ) {
         for (let i: uint32 = 0; i < program.types.argumentCount(type); i += 1) {
             if (mentions(program, program.types.argument(type, i), owner, position)) {
                 return true;
@@ -138,7 +147,11 @@ function supportedOpen(program: Program, source: Definitions, open: TypeId, clos
         return corresponding(program, source, closed, open);
     }
     if (
-        (!kind.same(kindList) && !kind.same(kindNominal) && !kind.same(kindBlock)) ||
+        (!kind.same(kindList) &&
+            !kind.same(kindArray) &&
+            !kind.same(kindNominal) &&
+            !kind.same(kindBlock) &&
+            !kind.same(kindUnsafeCell)) ||
         !kind.same(program.types.kind(closed))
     ) {
         return false;
@@ -155,56 +168,113 @@ function supportedOpen(program: Program, source: Definitions, open: TypeId, clos
     return true;
 }
 
-function supported(program: Program, selection: Selection, source: Definitions, type: TypeId): boolean {
-    if (program.types.kind(type).same(kindRecord)) {
-        const record = source.record(type);
-        const fields = program.fieldsOf(type);
-        if (record === null || fields === null || !corresponding(program, source, type, type)) {
-            return false;
-        }
-        for (let i: uint32 = 0; i < fields.count; i += 1) {
-            const field = program.field(program.at(fields, i));
-            const pattern = program.types.argument(record.pattern, i);
-            if (
-                !supportedOpen(program, source, pattern, field.type) ||
-                (program.types.open(pattern) &&
-                    (!field.content.owned() || selection.facts.contents.containsLoan(field.type)))
-            ) {
-                return false;
-            }
-        }
-        return true;
-    }
-    const layout = program.classLayout(type);
-    if (layout === null || layout.form.reference || layout.form.external !== null || program.packed(type) !== null) {
+function supportedRecord(program: Program, selection: Selection, source: Definitions, type: TypeId): boolean {
+    const record = source.record(type);
+    const fields = program.fieldsOf(type);
+    if (record === null || fields === null || !corresponding(program, source, type, type)) {
         return false;
     }
-    for (let j: uint32 = 0; j < layout.fields.count; j += 1) {
-        const field = program.field(program.at(layout.fields, j));
-        const open = field.declared;
-        if (open === null || !program.types.at(open).open) {
-            continue;
-        }
-        if (!supportedOpen(program, source, open, field.type)) {
-            return false;
-        }
-        const loan = !field.content.owned();
+    for (let i: uint32 = 0; i < fields.count; i += 1) {
+        const field = program.field(program.at(fields, i));
+        const pattern = program.types.argument(record.pattern, i);
         if (
-            loan &&
-            (!program.types.kind(field.type).same(kindNominal) ||
-                program.types.carrier(field.type) !== null ||
-                !pointer(program, field.type, field.content))
+            !supportedOpen(program, source, pattern, field.type) ||
+            (program.types.open(pattern) &&
+                (!field.content.owned() || selection.facts.contents.containsLoan(field.type)))
         ) {
-            return false;
-        }
-        // In &T the argument itself carries its inner loans. In &Owner<T>
-        // any lifetimes of Owner need their own declaration on this field.
-        const parameter = loan && is<Variable>(program.types.at(open).shape);
-        if (!parameter && selection.facts.contents.containsLoan(field.type)) {
             return false;
         }
     }
     return true;
+}
+
+// Some declared applications have no Rust type constructor. For example
+// Word<T> selects a native atomic type, not a generic Atomic<T>. Retain
+// that field's actual storage as a further argument of the declaration.
+function nativeArgument(program: Program, open: TypeId): boolean {
+    if (!program.types.open(open)) {
+        return false;
+    }
+    const shape = program.types.at(open).shape;
+    if (is<Variable>(shape)) {
+        return shape.asked;
+    }
+    const kind = program.types.kind(open);
+    const carrier = program.types.carrier(open);
+    if (carrier !== null && carrier.kind.same(carrierWord)) {
+        return true;
+    }
+    if (kind.same(kindCallable) || kind.same(kindInterface)) {
+        return true;
+    }
+    if (kind.same(kindList) || kind.same(kindBlock) || kind.same(kindUnsafeCell) || kind.same(kindArray)) {
+        return nativeArgument(program, program.types.argument(open, 0));
+    }
+    const payload = optionalPayload(program, open);
+    if (payload !== null) {
+        return nativeArgument(program, payload);
+    }
+    // A class, a record and a library type have a named or structural
+    // Rust constructor. An application of a type parameter has neither.
+    return kind.same(kindApplication);
+}
+
+class NativeFields {
+    private readonly positions: PairIndex;
+    private readonly types: PairIndex;
+    private readonly widths: Uint32Vector;
+
+    constructor(program: Program, source: Definitions, types: IdList<TypeRow>, selection: Selection) {
+        let positions = new PairIndex();
+        let declared = new PairIndex();
+        let storage = new PairIndex();
+        let widths = zeros(program.types.count());
+        for (let i: uint32 = 0; i < types.count(); i += 1) {
+            const type = types.at(i);
+            if (program.types.kind(type).same(kindRecord) && supportedRecord(program, selection, source, type)) {
+                widths.replace(type.position, arity(program, source, type));
+                continue;
+            }
+            const layout = program.classLayout(type);
+            if (layout === null || !program.types.kind(type).same(kindNominal)) {
+                continue;
+            }
+            let width = arity(program, source, type);
+            if (width === 0) {
+                continue;
+            }
+            for (let j: uint32 = 0; j < layout.fields.count; j += 1) {
+                const field = program.field(program.at(layout.fields, j));
+                const open = field.declared;
+                if (open === null || !nativeArgument(program, open)) {
+                    continue;
+                }
+                const prior = declared.insert(type.position, open.position, width);
+                positions.insert(type.position, j, prior ?? width);
+                if (prior === null) {
+                    storage.insert(type.position, width, field.type.position);
+                    width += 1;
+                }
+            }
+            widths.replace(type.position, width);
+        }
+        this.positions = move(positions);
+        this.types = move(storage);
+        this.widths = move(widths);
+    }
+
+    width(type: TypeId): uint32 {
+        return this.widths.at(type.position);
+    }
+
+    slot(type: TypeId, field: uint32): uint32 | null {
+        return this.positions.lookup(type.position, field);
+    }
+
+    argument(type: TypeId, index: uint32): TypeId | null {
+        const position = this.types.lookup(type.position, index);
+        return position === null ? null : new Id<TypeRow>(position);
+    }
 }
 
 function formal(body: SelectedBody, position: uint32): boolean {
@@ -238,13 +308,24 @@ function convention(
     id: InstanceId,
 ): uint32 {
     const body = selection.body(id.position, new Host());
+    const owner = program.instance(id).application.owner;
+    const layout = owner === null ? null : program.classLayout(owner);
+    if (layout !== null) {
+        for (let j: uint32 = 0; j < layout.fields.count; j += 1) {
+            const field = program.field(program.at(layout.fields, j));
+            const declared = field.declared;
+            if (declared !== null && nativeArgument(program, declared)) {
+                return id.position + 1;
+            }
+        }
+    }
     let key: uint32 = 0;
     // Select only representable operations before dependent groups are solved.
     for (let i: uint32 = 0; i < body.expressionCount(); i += 1) {
         const ref = body.expressionRef(i);
         const requirement = source.requirement(id, ref);
         if (requirement !== null && !staticCall(program, requirement)) {
-            return id.position;
+            return id.position + 1;
         }
         const shape = source.expression(id, ref);
         if (
@@ -252,13 +333,13 @@ function convention(
             program.types.open(shape) &&
             !supportedOpen(program, source, shape, body.expression(ref).type)
         ) {
-            return id.position;
+            return id.position + 1;
         }
     }
     const output = source.result(id);
     const result = body.signature.result;
     if (output !== null && !supportedOpen(program, source, output, result.type)) {
-        return id.position;
+        return id.position + 1;
     }
     if (output !== null && is<Variable>(program.types.at(output).shape) && !result.mode.owned()) {
         const taggedResult = result.mode.read() && program.types.kind(result.type).same(kindUnion);
@@ -267,7 +348,7 @@ function convention(
                 ? !wholeRead(selection.unions.result(body.number))
                 : distinctAccess(program, selection, result.type, result.mode.read())
         ) {
-            return id.position;
+            return id.position + 1;
         }
         key = 1;
     }
@@ -275,7 +356,7 @@ function convention(
         const row = rowAt(body.bindings, i);
         const open = row.declared;
         if (open !== null && !supportedOpen(program, source, open, row.type)) {
-            return id.position;
+            return id.position + 1;
         }
         if (open === null || !is<Variable>(program.types.at(open).shape)) {
             continue;
@@ -298,11 +379,11 @@ function convention(
             continue;
         }
         if (!row.mode.owned() && distinctAccess(program, selection, row.type, row.mode.read())) {
-            return id.position;
+            return id.position + 1;
         }
         if (input && row.mode.read() && program.types.kind(row.type).same(kindString)) {
             // A supplied str slice need not have a String owner to lend as &T.
-            return id.position;
+            return id.position + 1;
         }
         const uniform = row.mode.read() && (input || internal);
         if (
@@ -312,14 +393,14 @@ function convention(
                 selection.facts.indirectCaller(body.number) ||
                 program.types.kind(row.type).same(kindUnion))
         ) {
-            return id.position;
+            return id.position + 1;
         }
         const address = uniform || pointer(program, row.type, row.mode);
         const next = keys.count() + 2;
         const prior = keys.insert(key, address ? 1 : 0, next);
         key = prior === null ? next : prior;
     }
-    return program.instances() + key;
+    return program.instances() + key + 1;
 }
 
 // Only a difference in substitution can turn a native operation at
@@ -374,7 +455,7 @@ function variation(program: Program, ends: EndPlan, source: Definitions, groups:
         const currentBody = ends.selection.body(id.position, new Host());
         for (let j: uint32 = 0; j < rowCount(originalBody.bindings); j += 1) {
             const binding = rowAt(originalBody.bindings, j);
-            if (binding.mode.owned()) {
+            if (binding.declared !== null && binding.mode.owned()) {
                 positions.place(ends, first.position, j, binding.type, rowAt(currentBody.bindings, j).type);
             }
         }
@@ -462,20 +543,6 @@ function fieldTaken(program: Program, fields: FieldNames, type: TypeId, name: st
     return false;
 }
 
-// Drop is a choice for a whole Rust declaration. A moved and refilled
-// field can disallow Drop without changing the hook or the fields.
-function layoutOperation(program: Program, ends: EndPlan, source: Definitions, type: TypeId): uint32 {
-    const operation = ends.operation(type);
-    if (operation <= 1 && ends.ends(type)) {
-        const cleanup = program.cleanup(type);
-        const hook = is<Cleanup>(cleanup) ? cleanup.hook : null;
-        if (hook !== null) {
-            return source.groups.routine(hook).position;
-        }
-    }
-    return program.instances() + operation;
-}
-
 function representationGroups(
     program: Program,
     ends: EndPlan,
@@ -493,6 +560,12 @@ function representationGroups(
         if (initial.at(first.position) < 2) {
             continue;
         }
+        const kind = program.types.kind(type);
+        if (!kind.same(kindRecord) && !kind.same(kindUnion)) {
+            const order = rank(program, ends, type);
+            ranks.replace(type.position, order);
+            continue;
+        }
         if (
             i < exposed ||
             ends.stepGroup(type) !== null ||
@@ -501,11 +574,11 @@ function representationGroups(
                 (program.implicit(type) !== program.implicit(first) || ends.bitwise(type) !== ends.bitwise(first))) ||
             !(tagged(program, type)
                 ? supportedChoice(program, source, type, ends.boxes)
-                : supported(program, selection, source, type))
+                : supportedRecord(program, selection, source, type))
         ) {
             layouts.replace(type.position, type.position + 1);
         } else {
-            const key = program.types.count() + layoutOperation(program, ends, source, type) + 1;
+            const key = program.types.count() + ends.operation(type) + 1;
             layouts.replace(type.position, key);
             const order = rank(program, ends, type);
             ranks.replace(type.position, order);
@@ -611,6 +684,7 @@ export class Families {
     private readonly routines: Uint32Vector;
     private readonly routinesBySlot: Variation;
     private readonly layouts: Uint32Vector;
+    private readonly nativeFields: NativeFields;
 
     private readonly layoutsBySlot: Variation;
 
@@ -629,7 +703,10 @@ export class Families {
             }
             for (let i: uint32 = 0; i < types.count(); i += 1) {
                 const type = types.at(i);
-                if (counts.at(groups.layout(type).position) < 2 || !ends.nativeEnd(type)) {
+                if (
+                    !ends.nativeEnd(type) ||
+                    (counts.at(groups.layout(type).position) < 2 && arity(program, source, type) === 0)
+                ) {
                     continue;
                 }
                 const cleanup = program.cleanup(type);
@@ -653,6 +730,7 @@ export class Families {
         }
         this.source = source;
         this.layouts = move(counts);
+        this.nativeFields = new NativeFields(program, source, types, ends.selection);
         this.layoutsBySlot = layoutVariation(program, ends, source, groups, types);
         this.routines = routineCounts(groups, program.instances());
         this.bounds = new Bounds(program, ends.selection, source, groups, positions.varying);
@@ -747,8 +825,22 @@ export class Families {
         return argument(program, this.source, type, image, index);
     }
 
+    width(program: Program, type: TypeId): uint32 {
+        const width = this.nativeFields.width(type);
+        return width === 0 ? this.arity(program, type) : width;
+    }
+
+    fieldSlot(type: TypeId, field: uint32): uint32 | null {
+        return this.nativeFields.slot(type, field);
+    }
+
+    storageArgument(program: Program, type: TypeId, index: uint32): TypeId {
+        const field = this.nativeFields.argument(type, index);
+        return field === null ? this.argument(program, type, type, index) : field;
+    }
+
     stored(program: Program, type: TypeId, position: uint32): boolean {
-        return this.storage(program, type, position, false);
+        return position >= this.arity(program, type) || this.storage(program, type, position, false);
     }
 
     orderedStorage(program: Program, type: TypeId, position: uint32): boolean {
@@ -777,7 +869,7 @@ export class Families {
             ) {
                 continue;
             }
-            if (open !== null && mentions(program, open, type, position)) {
+            if (open !== null && this.nativeFields.slot(type, j) === null && mentions(program, open, type, position)) {
                 return true;
             }
         }
@@ -822,6 +914,6 @@ export class Families {
         return this.routines.at(this.groups.routine(id).position) > 1;
     }
     applied(type: TypeId): boolean {
-        return this.layouts.at(this.groups.layout(type).position) > 1;
+        return this.nativeFields.width(type) !== 0 || this.layouts.at(this.groups.layout(type).position) > 1;
     }
 }

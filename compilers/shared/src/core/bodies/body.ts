@@ -272,6 +272,26 @@ export class BodyRows {
         );
     }
 
+    joinedFailures(): boolean {
+        const joined: borrow<PairIndex | null> = this.joined;
+        if (joined !== null) {
+            for (let i: uint32 = 0; i < joined.count(); i += 1) {
+                if (joined.rightAt(i) === 1) {
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
+    joinedCall(id: OperationId): boolean {
+        const joined: borrow<PairIndex | null> = this.joined;
+        if (joined === null) {
+            return false;
+        }
+        return joined.lookup(id.position, 1) !== null;
+    }
+
     joinedEnd(slot: SlotId): uint32 {
         const open: borrow<TemplateTypes | null> = this.template;
         const ends: borrow<PairIndex | null> = this.joined;

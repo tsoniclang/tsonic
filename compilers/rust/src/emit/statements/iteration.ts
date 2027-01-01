@@ -1,3 +1,4 @@
+import { MutableHome } from "../../tree/choices.js";
 import { Temporary } from "../../tree/binding.js";
 import { primaryWord } from "../frame/bindings.js";
 import { indexRole } from "@program/targets/selection/suggestions";
@@ -73,20 +74,6 @@ export function producerCursor(
         return null;
     }
     const saved = loop.source.save;
-    const value = frame.tree.expressionAt(source);
-    if (
-        saved !== null &&
-        is<Variable>(value) &&
-        value.name.same(frame.name(saved)) &&
-        !frame.tree.bindings.at(value.name).manual
-    ) {
-        const first = frame.unhold(value.name, false);
-        if (first !== null) {
-            const initial = frame.expression(new Optional(first));
-            frame.statement(new Hold(value.name, initial));
-            return value.name;
-        }
-    }
     const cursor = frame.fresh();
     const wrapped = frame.expression(new Optional(source));
     frame.statement(new Hold(cursor, wrapped));
@@ -223,7 +210,7 @@ function collectionLoop(
     }
     const cursor = changing
         ? frame.tree.bindings.add(
-              new Binding(null, new Temporary("index", primaryWord(indexRole.names(null))), false, null),
+              new Binding(null, new Temporary(new MutableHome(), primaryWord(indexRole.names(null))), false, null),
           )
         : null;
     if (changing) {

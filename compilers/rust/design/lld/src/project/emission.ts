@@ -57,6 +57,7 @@
  * Reserve step field names according to the layout decision for the recursive descent.
  * Excludes: Reading verification instructions or deciding program behavior.
  * Emit the types module when it owns recursive work queues, even with no other items.
+ * Compute the numbered field requirement over all selected applications of each declaration before assigning any word.
  */
 
 import { design } from "../../design.js";

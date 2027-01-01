@@ -1,5 +1,7 @@
 /** [lld]
  * Owns: Public type aliases for selected entry signatures.
+ * Publish each class declaration name once even if several retained applications are public. Preserve distinct public aliases.
+ * Collect selected aliases by their shared storage declaration. Keep the first public application in source order.
  * Excludes: Reading verification instructions or deciding program behavior.
  */
 

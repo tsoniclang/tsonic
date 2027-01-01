@@ -1,3 +1,4 @@
+import { type GateMode } from "./choices.js";
 /** [lld]
  * A structure stores its field spellings separately from its authored origin.
  * Store release binders independently of the ordinary declaration. A release requirement belongs on the implementation that calls it.
@@ -7,6 +8,9 @@
  * Keep declared type parameters on the generic struct.
  * A generic struct records the missing storage parameters as one zero-sized marker and its field name.
  * FieldWord records the chosen spelling and whether that authored spelling requires a local case allowance.
+ * An external generic declaration keeps its native parameter list through a re-export. A closed alias names one application.
+ * A struct declares the storage once. A StructEnd implements the end for one receiver application. It carries the release parameters, receiver arguments and closed cleanup. There is no end item for storage without a release.
+ * A thread implementation names an exact receiver including its native argument run, if any.
  * Excludes: Source semantics or an executable copy of shared instructions.
  */
 
@@ -43,9 +47,9 @@ export class Start implements ImplicitlyCopyable {
 
 export class Gate implements ImplicitlyCopyable {
     readonly waits: boolean;
-    readonly mode: string;
+    readonly mode: GateMode;
     readonly release: uint32;
-    constructor(waits: boolean, mode: owned<string>, release: uint32) {
+    constructor(waits: boolean, mode: GateMode, release: uint32) {
         design();
     }
 }
@@ -174,9 +178,6 @@ export class Packing implements ImplicitlyCopyable {
 }
 
 export class Struct implements ImplicitlyCopyable {
-    /** [lld] Actual arguments of a partially specialized release target, independent of the declared binders. */
-    releaseArguments: Run<Type> | null;
-    releaseParameters: Run<Type> | null;
     parameters: Run<Type> | null;
     marker: string | null;
     phantoms: Run<Type> | null;
@@ -185,15 +186,21 @@ export class Struct implements ImplicitlyCopyable {
     readonly fields: Run<Type>;
     readonly attributes: Run<Mark> | null;
     readonly form: StructForm;
-    readonly release: Cleanup | NativeDrop | Descent | null;
 
-    constructor(
-        name: owned<string>,
-        fields: Run<Type>,
-        form: StructForm,
-        release: Cleanup | NativeDrop | Descent | null,
-        attributes: Run<Mark> | null,
-    ) {
+    constructor(name: owned<string>, fields: Run<Type>, form: StructForm, attributes: Run<Mark> | null) {
+        design();
+    }
+}
+
+/** [lld] Implement the selected end on its own receiver. An ordinary native drop binds every parameter of the struct. */
+export class StructEnd implements ImplicitlyCopyable {
+    readonly name: string;
+    readonly lifetimes: uint32;
+    readonly parameters: Run<Type> | null;
+    readonly release: Cleanup | NativeDrop | Descent;
+    releaseArguments: Run<Type> | null;
+    releaseParameters: Run<Type> | null;
+    constructor(row: Struct, release: Cleanup | NativeDrop | Descent) {
         design();
     }
 }
@@ -226,6 +233,7 @@ export class StaticValue implements ImplicitlyCopyable {
 export class NativeAlias implements ImplicitlyCopyable {
     // For a closed application use the same lifetime parameters as the nominal declaration.
     applicationLifetimes: uint32 | null;
+    generic: boolean;
     lifetime: boolean;
     scoped: boolean;
     readonly name: string;
@@ -255,6 +263,7 @@ export class ThreadCondition implements ImplicitlyCopyable {
 
 /** [lld] The implementation of Send or Sync that a class promises for itself. */
 export class ThreadImplementation implements ImplicitlyCopyable {
+    arguments: Run<Type> | null;
     readonly name: string;
     readonly send: boolean;
     readonly lifetimes: uint32;
@@ -275,6 +284,7 @@ export type Item =
     | Arrow
     | Enumeration
     | Struct
+    | StructEnd
     | Module
     | Routine
     | Start

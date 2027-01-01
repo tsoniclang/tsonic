@@ -1,6 +1,7 @@
 /** [lld]
  * Keep captures with a native lifetime even in an environment without a call. Name only the fields with no read or explicit end as storage-only.
  * Owns: The struct of what an arrow has captured, and its two ends.
+ * A closure with an explicit cleanup declares its storage and the implementation of its end in the same module.
  * Excludes: Reading verification instructions or deciding program behavior.
  */
 

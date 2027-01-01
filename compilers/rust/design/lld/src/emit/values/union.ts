@@ -17,6 +17,7 @@
  * Consult the emitted binding form for a lent initializer. Keep its shared address distinct from a view that lends only payloads.
  * When an immediate second remap only renames every possible output tag, compose it with the first. Match the full intermediate variant including optionality. Retain the first source, payload action, borrowing and excluded arms. Never bypass a saved result.
  * Excludes: Visiting operands or recovering a shared decision.
+ * A native address of an owned String supplies its text through as_str when forming an optional view.
  */
 
 import { design } from "../../../design.js";

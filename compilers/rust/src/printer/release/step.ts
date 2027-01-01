@@ -1,15 +1,17 @@
 import { enqueue } from "./work.js";
-import { endStep, header, ReleaseForm, releaseHeader, stepOwner } from "./header.js";
+import { stepHeader } from "../types.js";
+import { endStep, ReleaseForm, releaseHeader, stepOwner } from "./header.js";
 import { Error, is, type mut, type uint32 } from "@platform/core";
-import type { Cleanup, Descent, Enumeration } from "../../tree/item.js";
+import type { Cleanup, Descent, Enumeration, StructEnd } from "../../tree/item.js";
 import { Attempt } from "../../tree/statement.js";
 import type { Tree } from "../../tree/tree.js";
 import { sequence } from "../statement.js";
 import type { Writer } from "../writer.js";
 
-export function structureStep(out: mut<Writer>, tree: Tree, name: string, lifetimes: uint32, cleanup: Cleanup): void {
-    const owner = stepOwner(tree, name, lifetimes, cleanup.group, cleanup.changes);
-    header(out, owner, cleanup.fails, cleanup.executor, cleanup.group);
+export function structureStep(out: mut<Writer>, tree: Tree, row: StructEnd, cleanup: Cleanup): void {
+    let owner = stepOwner(tree, row.name, row.lifetimes, cleanup.group, cleanup.changes);
+    owner.declaration = row;
+    stepHeader(out, tree, owner, new ReleaseForm(cleanup.fails, cleanup.executor, false, false), cleanup.group);
     cleanupBody(out, tree, cleanup);
     endStep(out);
 }
@@ -38,8 +40,9 @@ export function cleanupBody(out: mut<Writer>, tree: Tree, cleanup: Cleanup): voi
 }
 
 export function enumStep(out: mut<Writer>, tree: Tree, row: Enumeration): void {
-    const owner = stepOwner(tree, row.name, row.lifetime ? 1 : 0, row.group, false);
-    header(out, owner, row.fails, row.executor, row.group);
+    let owner = stepOwner(tree, row.name, row.lifetime ? 1 : 0, row.group, false);
+    owner.declaration = row;
+    stepHeader(out, tree, owner, new ReleaseForm(row.fails, row.executor, false, false), row.group);
     out.text("match self {");
     out.depth += 1;
     for (let i: uint32 = 0; i < row.arms.count; i += 1) {

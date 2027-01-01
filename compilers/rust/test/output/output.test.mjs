@@ -717,7 +717,7 @@ test("a named Rust enum and its loan serve nullable and required uses", () => {
     assert.doesNotMatch(code, /Union_\d+|Nominal_[a-f\d]{8}/);
 });
 
-test("an expanded closed class uses its alias in a Rust case and in the payload", () => {
+test("an alias names the case and the payload keeps its one generic class", () => {
     const { project, diagnostic } = emit(`
         class Id<T> { value: T; constructor(value: owned<T>) { this.value = move(value); } }
         type SlotId = Id<int32>;
@@ -726,8 +726,9 @@ test("an expanded closed class uses its alias in a Rust case and in the payload"
         export function run(n: int32): boolean { return is<SlotId>(make(n)); }`);
     assert.equal(diagnostic, null);
     const code = project.files.map(file => file.text).join("\n");
-    assert.match(code, /pub struct SlotId\b/);
-    assert.match(code, /SlotId\(SlotId\)/);
+    assert.match(code, /pub struct Id<T>/);
+    assert.match(code, /pub type SlotId = Id<i32>;/);
+    assert.match(code, /SlotId\(Id<i32>\)/);
     assert.match(code, /Key::SlotId\(/);
     assert.doesNotMatch(code, /Id_int32|Nominal_[a-f\d]{8}/);
 });

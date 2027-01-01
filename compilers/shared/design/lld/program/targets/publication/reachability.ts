@@ -1,5 +1,6 @@
 /** [lld]
  * Owns: Occurrence entry, reached phase coverage, eager task boundaries and reachable offers in selected control.
+ * The written proof activates the failure edge of every joined requirement, even when the particular witness is total.
  * Excludes: Computing operation outcomes, individual departures and native layout.
  */
 import { design } from "../../../design.js";

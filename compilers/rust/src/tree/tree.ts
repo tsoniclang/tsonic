@@ -1,3 +1,4 @@
+import { ArgumentHome, EnvironmentHome, LiveHome, LocalHome, PartHome } from "./choices.js";
 import type { CheckedPayload, ConditionTerm, ConditionChain } from "./statement.js";
 import {
     Assign,
@@ -211,7 +212,7 @@ export class Tree {
         this.readCounts.replace(slot.position, before + 1);
         const target = this.bindings.at(slot);
         const role = target.role;
-        if (role !== null && role === "part") {
+        if (role !== null && is<PartHome>(role)) {
             this.retainPart(slot);
         }
         const capture = target.capture;
@@ -332,7 +333,7 @@ export class Tree {
 
     unusedPart(id: Id<Binding>): boolean {
         const role = this.bindings.at(id).role;
-        return role !== null && role === "part" && !this.mixed(id) && !this.observedName(id);
+        return role !== null && is<PartHome>(role) && !this.mixed(id) && !this.observedName(id);
     }
 
     observedName(id: Id<Binding>): boolean {
@@ -378,7 +379,7 @@ export class Tree {
                 const name = place.name;
                 const target = this.bindings.at(name);
                 const role = target.role;
-                if ((target.local !== null && row.authored === null) || (role !== null && role === "part")) {
+                if ((target.local !== null && row.authored === null) || (role !== null && is<PartHome>(role))) {
                     this.writeBinding(name, depth !== 0);
                 }
             }
@@ -437,15 +438,15 @@ export class Tree {
         if (name === null) {
             return writes !== 0;
         }
-        if (name === "environment" || name === "argument") {
+        if (is<EnvironmentHome>(name) || is<ArgumentHome>(name)) {
             return false;
         }
-        return (name !== "part" && name !== "field" && name !== "live" && name !== "arm") || writes > 1;
+        return (!is<PartHome>(name) && !is<LocalHome>(name) && !is<LiveHome>(name)) || writes > 1;
     }
 
     liveFlag(id: Id<Binding>): boolean {
         const name = this.bindings.at(id).role;
-        return name !== null && name === "live";
+        return name !== null && is<LiveHome>(name);
     }
 
     private references: Uint32Vector;

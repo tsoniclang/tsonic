@@ -1,6 +1,7 @@
 /** [lld]
  * Expose the chosen bounded entry only at its original external call.
  * Owns: Strict operand order and resolution of a verified call into its selected invocation and callback suppliers.
+ * Use the failure of the written requirement call in a written proof and of the individual call in a closed proof.
  * Excludes: Selecting the reachable bodies or a target calling convention.
  */
 

@@ -1,3 +1,4 @@
+import { Actions, ActionScope, type Retained } from "../control/exits.js";
 import { heldReads } from "./held.js";
 import type { Body, TemplateTypes } from "../../../core/bodies/body.js";
 import { BodyNames, Suggestion } from "../selection/suggestions.js";
@@ -14,7 +15,7 @@ import {
 } from "../../../core/bodies/expressions.js";
 import { Fillers, wholeSlot } from "../../../core/bodies/fillers.js";
 import { type Child } from "../../../core/bodies/links.js";
-import { Install, type Frame, type Support as ProofSupport } from "../../../core/bodies/release.js";
+import { type Action, Install, type Frame, type Support as ProofSupport } from "../../../core/bodies/release.js";
 import {
     BindingRef,
     type BodyStamp,
@@ -27,7 +28,8 @@ import { PointUses } from "../../../core/bodies/uses.js";
 import { slotOf, type Verified } from "../../../core/bodies/verified.js";
 import { Call, type Target } from "../../../core/operations/call.js";
 import { ListAction, MachineTarget, listInsert, listLen } from "../../../core/operations/machine.js";
-import type { OperationRow } from "../../../core/operations/operation.js";
+import type { OperationId, OperationRow } from "../../../core/operations/operation.js";
+import { Copy } from "../../../core/operations/transfer.js";
 import type { ConstantId } from "../../../core/storage/constant.js";
 import type { BodyId, ClosureKey } from "../../../core/storage/key.js";
 import {
@@ -40,7 +42,15 @@ import {
     SharedStep,
     type Step,
 } from "../../../core/storage/place.js";
-import { InputSlot, Slot, type SlotId, SlotUse, constantSlot, isTemporary } from "../../../core/storage/slot.js";
+import {
+    InputSlot,
+    Slot,
+    type SlotId,
+    SlotUse,
+    constantSlot,
+    isLocal,
+    isTemporary,
+} from "../../../core/storage/slot.js";
 import {
     type borrow,
     type ImplicitlyCopyable,
@@ -95,7 +105,7 @@ function component(view: Observations, id: Id<Step>): Component {
     }
     if (is<ElementStep>(step)) {
         const index = step.index;
-        return new SavedIndex(is<Id<Slot>>(index) ? view.binding(index) : index, type, step.bound);
+        return new SavedIndex(is<Id<Slot>>(index) ? view.binding(view.indexSource(index)) : index, type, step.bound);
     }
     if (is<ArmStep>(step)) {
         const open: borrow<TemplateTypes | null> = view.code.body.rows.template;
@@ -130,7 +140,11 @@ function addLive(rows: mut<List<BindingRef>>, marks: mut<Uint32Vector>, id: Bind
 
 export class WrittenStamp implements ImplicitlyCopyable {
     readonly owner: BodyStamp;
-    constructor(owner: BodyStamp) {
+    readonly open: boolean;
+    readonly fails: boolean;
+    constructor(owner: BodyStamp, open: boolean, fails: boolean) {
+        this.open = open;
+        this.fails = fails;
         this.owner = owner;
     }
 }
@@ -140,6 +154,11 @@ export class Observations {
     readonly program: borrow<Program, program>;
     readonly selected: borrow<Facts, selected>;
     readonly writing: boolean;
+    readonly fails: boolean;
+
+    operationFails(id: OperationId): boolean {
+        return this.code.body.rows.joinedCall(id) || this.selected.failures.operation(this.program, this.number, id);
+    }
 
     declaredSlot(slot: SlotId): TypeId {
         const open: borrow<TemplateTypes | null> = this.code.body.rows.template;
@@ -178,6 +197,7 @@ export class Observations {
     readonly domain: Domain;
     readonly owner: BodyStamp;
     readonly code: borrow<Verified, program>;
+    readonly actions: Actions;
     readonly names: origins<BodyNames, program | selected>;
     readonly points: PointUses;
     readonly homes: Homes;
@@ -205,7 +225,8 @@ export class Observations {
         this.program = program;
         this.selected = selected;
         this.number = number;
-        this.writing = is<WrittenStamp>(stamp);
+        this.writing = is<WrittenStamp>(stamp) && stamp.open;
+        this.fails = is<WrittenStamp>(stamp) ? stamp.fails : selected.failures.body(number);
         this.selectedNumber = selectedNumber;
         this.domain = domain;
         this.owner = is<WrittenStamp>(stamp) ? stamp.owner : stamp;
@@ -213,7 +234,13 @@ export class Observations {
         let names = new BodyNames(program, selected.names, code);
         const makers = new Fillers(code.body);
         const points = new PointUses(code, makers);
-        let homes = new Homes(program, selected, new PublishedProof(number, code), points, makers);
+        let kept = createList<Retained>();
+        for (let i: uint32 = 0; i < code.actionCount(); i += 1) {
+            appendRow<Retained>(kept, new Id<Action>(i));
+        }
+        const actions = new Actions(program, code, kept, new ActionScope(selected, number));
+        let homes = new Homes(program, selected, new PublishedProof(number, code, actions), points, makers);
+        this.actions = move(actions);
         const transfers = new Transfers(program, code, homes.outline, points, homes.delayed);
         this.movedPlaces = homes.transferred(transfers);
         const tree = code.body.structure();
@@ -252,6 +279,43 @@ export class Observations {
             return new Point(new StatementRef(this.owner, id.position), at.phase);
         }
         return new Point(new ExpressionRef(this.owner, id.position), at.phase);
+    }
+
+    indexSource(index: SlotId): SlotId {
+        const held = this.homes.state(index);
+        const maker = this.makers.source(index);
+        if (
+            maker === null ||
+            !isTemporary(this.code.body.slot(index)) ||
+            !held.stable ||
+            held.suspended ||
+            held.captured ||
+            held.escapes ||
+            held.partial
+        ) {
+            return index;
+        }
+        const op = this.code.body.row(maker).operation;
+        const original = is<Copy>(op) ? wholeSlot(this.code.body, op.place) : null;
+        if (original === null) {
+            return index;
+        }
+        const slot = this.code.body.slot(original);
+        const state = this.homes.state(original);
+        if (
+            (!is<InputSlot>(slot.role) && !isLocal(slot)) ||
+            slot.content.mutable() ||
+            !state.stable ||
+            state.consumed ||
+            state.conditional ||
+            state.partial ||
+            state.captured ||
+            state.suspended ||
+            !this.homes.outline.within(this.homes.outline.scope(slot.scope), maker)
+        ) {
+            return index;
+        }
+        return original;
     }
 
     binding(slot: SlotId): BindingRef {
@@ -349,7 +413,7 @@ export class Observations {
                 if (is<ElementStep>(step)) {
                     const index = step.index;
                     if (is<Id<Slot>>(index)) {
-                        appendRow(selectors, this.binding(index));
+                        appendRow(selectors, this.binding(this.indexSource(index)));
                     }
                 }
             }

@@ -1,3 +1,4 @@
+import { type GateMode } from "./choices.js";
 import type { owned, ImplicitlyCopyable, uint32 } from "@platform/core";
 import type { Id } from "@base/identity/id";
 import type { Expression, Remap, TaskStart } from "./expression.js";
@@ -33,9 +34,9 @@ export class Start implements ImplicitlyCopyable {
 
 export class Gate implements ImplicitlyCopyable {
     readonly waits: boolean;
-    readonly mode: string;
+    readonly mode: GateMode;
     readonly release: uint32;
-    constructor(waits: boolean, mode: owned<string>, release: uint32) {
+    constructor(waits: boolean, mode: GateMode, release: uint32) {
         this.waits = waits;
         this.mode = mode;
         this.release = release;
@@ -195,8 +196,6 @@ export class Packing implements ImplicitlyCopyable {
 }
 
 export class Struct implements ImplicitlyCopyable {
-    releaseArguments: Run<Type> | null;
-    releaseParameters: Run<Type> | null;
     parameters: Run<Type> | null;
     marker: string | null;
     phantoms: Run<Type> | null;
@@ -205,26 +204,33 @@ export class Struct implements ImplicitlyCopyable {
     readonly fields: Run<Type>;
     readonly attributes: Run<Mark> | null;
     readonly form: StructForm;
-    readonly release: Cleanup | NativeDrop | Descent | null;
 
-    constructor(
-        name: owned<string>,
-        fields: Run<Type>,
-        form: StructForm,
-        release: Cleanup | NativeDrop | Descent | null,
-        attributes: Run<Mark> | null,
-    ) {
-        this.releaseArguments = null;
-        this.releaseParameters = null;
+    constructor(name: owned<string>, fields: Run<Type>, form: StructForm, attributes: Run<Mark> | null) {
         this.parameters = null;
         this.marker = null;
         this.phantoms = null;
         this.packing = null;
         this.attributes = attributes;
-        this.release = release;
         this.name = name;
         this.fields = fields;
         this.form = form;
+    }
+}
+
+export class StructEnd implements ImplicitlyCopyable {
+    readonly name: string;
+    readonly lifetimes: uint32;
+    readonly parameters: Run<Type> | null;
+    readonly release: Cleanup | NativeDrop | Descent;
+    releaseArguments: Run<Type> | null;
+    releaseParameters: Run<Type> | null;
+    constructor(row: Struct, release: Cleanup | NativeDrop | Descent) {
+        this.name = row.name;
+        this.lifetimes = row.form.lifetimes;
+        this.parameters = row.parameters;
+        this.release = release;
+        this.releaseArguments = null;
+        this.releaseParameters = null;
     }
 }
 
@@ -260,6 +266,7 @@ export class StaticValue implements ImplicitlyCopyable {
 export class NativeAlias implements ImplicitlyCopyable {
     // For a closed application use the same lifetime parameters as the nominal declaration.
     applicationLifetimes: uint32 | null;
+    generic: boolean;
     lifetime: boolean;
     scoped: boolean;
     readonly name: string;
@@ -267,6 +274,7 @@ export class NativeAlias implements ImplicitlyCopyable {
     readonly args: Run<Type>;
     constructor(name: owned<string>, path: owned<string>, args: Run<Type>) {
         this.applicationLifetimes = null;
+        this.generic = false;
         this.scoped = false;
         this.lifetime = false;
         this.name = name;
@@ -296,11 +304,13 @@ export class ThreadCondition implements ImplicitlyCopyable {
 
 // The implementation of Send or Sync that a class promises for itself.
 export class ThreadImplementation implements ImplicitlyCopyable {
+    arguments: Run<Type> | null;
     readonly name: string;
     readonly send: boolean;
     readonly lifetimes: uint32;
     readonly conditions: Run<ThreadCondition>;
     constructor(name: owned<string>, send: boolean, lifetimes: uint32, conditions: Run<ThreadCondition>) {
+        this.arguments = null;
         this.name = name;
         this.send = send;
         this.lifetimes = lifetimes;
@@ -319,6 +329,7 @@ export type Item =
     | Arrow
     | Enumeration
     | Struct
+    | StructEnd
     | Module
     | Routine
     | Start

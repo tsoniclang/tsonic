@@ -1,3 +1,14 @@
+import {
+    StartTask,
+    BorrowField,
+    CopyField,
+    ForeignCall,
+    ReadConstant,
+    StoreField,
+    ArgumentHome,
+    MutableHome,
+    BorrowExecutor,
+} from "../../tree/choices.js";
 import { Temporary } from "../../tree/binding.js";
 import { primaryWord } from "../frame/bindings.js";
 import { callbackRole, groupRole, argumentRole } from "@program/targets/selection/suggestions";
@@ -134,7 +145,7 @@ export function foreign(
     let call = converted;
     if (link.waits) {
         call = tree.expressions.add(
-            new Launch(converted, forms.layout.releasePolicy(idResult), "start", adapter, false),
+            new Launch(converted, forms.layout.releasePolicy(idResult), new StartTask(), adapter, false),
         );
     }
     const fails = external.rules.effects.mayFail;
@@ -175,11 +186,11 @@ function foreignName(tree: mut<Tree>, forms: Forms, id: ExternalId, links: Links
     }
     const run = tree.types.run(types);
     if (constantAccess(result)) {
-        return new ForeignName(rustPath(tree, path), run, "constant");
+        return new ForeignName(rustPath(tree, path), run, new ReadConstant());
     }
     const field = result === "field-write" || result === "field-ref" || startsField(result);
     if (!field) {
-        return new ForeignName(rustPath(tree, path), run, "call");
+        return new ForeignName(rustPath(tree, path), run, new ForeignCall());
     }
     const at = lastUnits(path, "::");
     const member = at === null ? path : sliceUnits(path, at + 2, unitLength(path));
@@ -195,7 +206,11 @@ function foreignName(tree: mut<Tree>, forms: Forms, id: ExternalId, links: Links
         return null;
     }
     const read = result === "field-ref" || result === "field-copy(copy-string)";
-    return new ForeignName(member, run, result === "field-write" ? "write" : read ? "borrow" : "copy");
+    return new ForeignName(
+        member,
+        run,
+        result === "field-write" ? new StoreField() : read ? new BorrowField() : new CopyField(),
+    );
 }
 
 function startsField(result: string): boolean {
@@ -231,10 +246,10 @@ function scopedBridge(program: Program, id: ExternalId): boolean {
 
 function fresh(tree: mut<Tree>, variable: Id<Expression>, form: ArrowForm, needsCaller: boolean): Id<Expression> {
     const callback = tree.bindings.add(
-        new Binding(null, new Temporary("callback", primaryWord(callbackRole.names(null))), false, null),
+        new Binding(null, new Temporary(new MutableHome(), primaryWord(callbackRole.names(null))), false, null),
     );
     const token = tree.bindings.add(
-        new Binding(null, new Temporary("group", primaryWord(groupRole.names(null))), false, null),
+        new Binding(null, new Temporary(new MutableHome(), primaryWord(groupRole.names(null))), false, null),
     );
     let names = new IdList<Binding>();
     names.append(token);
@@ -314,7 +329,12 @@ function argumentsOf(
                 return internal("native closure result", site);
             }
             const binding = tree.bindings.add(
-                new Binding(null, new Temporary("argument", primaryWord(argumentRole.names(null))), false, null),
+                new Binding(
+                    null,
+                    new Temporary(new ArgumentHome(), primaryWord(argumentRole.names(null))),
+                    false,
+                    null,
+                ),
             );
             const native = new Type("once", tree.types.add(result), null, null);
             parameters.append(tree.parameters.add(new Parameter(binding, native)));
@@ -339,7 +359,7 @@ function argumentsOf(
             type.permanent = program.types.kind(payload).same(kindCallable);
         }
         const name = tree.bindings.add(
-            new Binding(null, new Temporary("argument", primaryWord(argumentRole.names(null))), false, null),
+            new Binding(null, new Temporary(new ArgumentHome(), primaryWord(argumentRole.names(null))), false, null),
         );
         parameters.append(tree.parameters.add(new Parameter(name, type)));
         if (link === null) {
@@ -398,7 +418,7 @@ function argumentsOf(
         }
         if (external.rules.effects.needsExecutor) {
             const forwarded = tree.read(executor);
-            argumentsList.append(tree.expressions.add(new Adapt(forwarded, "executor-loan")));
+            argumentsList.append(tree.expressions.add(new Adapt(forwarded, new BorrowExecutor())));
         }
     }
     const inputs = tree.parameters.run(parameters);

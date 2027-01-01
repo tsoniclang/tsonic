@@ -20,6 +20,7 @@
  * a construction installs each item at its checked point. Group only
  * adjacent initializers with one common install. Never delay a range,
  * unpack, cleanup or an earlier independent installation.
+ * Publish the joined failure convention for a written body. Keep each selected caller on its own proven convention.
  */
 
 import { design } from "../../../design.js";

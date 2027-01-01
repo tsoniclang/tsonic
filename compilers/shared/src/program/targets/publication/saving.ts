@@ -16,10 +16,9 @@ import { Choose, Cursor, type StatementKind, Traversal } from "../../../core/bod
 import { Acquire, BindingRef, Check, ExpressionRef, Point, StatementRef } from "../../../core/bodies/structure.js";
 import type { Use, Verified } from "../../../core/bodies/verified.js";
 import { Call, type Target } from "../../../core/operations/call.js";
-import { Arithmetic, Bound, Compare, Not, Test, Unary } from "../../../core/operations/compute.js";
+import { Bound } from "../../../core/operations/compute.js";
 import type { OperationId, OperationRow } from "../../../core/operations/operation.js";
 import { Copy, Write } from "../../../core/operations/transfer.js";
-import type { ConstantId } from "../../../core/storage/constant.js";
 import type { Place } from "../../../core/storage/place.js";
 import { CaptureSlot, type Slot, type SlotId, isTemporary } from "../../../core/storage/slot.js";
 import { Error, type borrow, is, type uint32 } from "../../../platform/core.js";
@@ -29,7 +28,6 @@ import { immediateInput } from "../control/homes.js";
 import { borrowedCopy, crossed, plainFields, producedBacking, wholeBacking } from "../control/storage.js";
 import { held, settled } from "./held.js";
 import { insertion, type Observations } from "./observations.js";
-import { kindBoolean, kindChar } from "../../../types/domains/domains.js";
 
 // Two questions about one observed value. In which slot would it wait for its use? Does it have to wait there?
 
@@ -149,8 +147,8 @@ function baseHome(view: Observations, ref: ExpressionRef): SlotId | null {
     return is<Id<Slot>>(root) ? producedBacking(view.code, view.points, view.makers, ref, root) : null;
 }
 
-// One call reads the scalar and keeps neither it nor its address. Then no home is needed for the loan.
-function readsScalar(view: Observations, use: Use, maker: OperationId): boolean {
+// A synchronous reader with no surviving loan can use a fresh value at its original operand.
+function readsTemporary(view: Observations, use: Use, maker: OperationId): boolean {
     const site = use.site;
     const loan = use.subject;
     if (!is<Id<OperationRow>>(site) || !is<Id<Slot>>(loan) || view.selected.index.job(view.number, site) !== null) {
@@ -167,15 +165,11 @@ function readsScalar(view: Observations, use: Use, maker: OperationId): boolean 
     }
     const instruction = code.body.row(maker);
     const op = instruction.operation;
-    if (!is<Arithmetic | Unary | Not | Compare | Test | Call>(op) && !(is<Write>(op) && is<ConstantId>(op.value))) {
+    if (is<Copy>(op)) {
         return false;
     }
     const value = filled(code.body, instruction.operation);
     if (value === null || !isTemporary(code.body.slot(value)) || !isTemporary(code.body.slot(loan))) {
-        return false;
-    }
-    const kind = view.program.types.kind(code.body.slot(value).type);
-    if (!kind.numeric() && !kind.same(kindBoolean) && !kind.same(kindChar)) {
         return false;
     }
     const state = view.homes.state(value);
@@ -187,12 +181,10 @@ function readsScalar(view: Observations, use: Use, maker: OperationId): boolean 
         !state.captured &&
         !state.suspended &&
         !state.escapes &&
-        !state.conditional &&
         !state.partial &&
         !right.captured &&
         !right.suspended &&
         !right.escapes &&
-        !right.conditional &&
         !right.partial &&
         !view.homes.required(value.position) &&
         !view.homes.required(loan.position) &&
@@ -219,12 +211,12 @@ function readsOriginal(view: Observations, source: OperationId, use: Use): boole
         : plainFields(code, copy.place, 0);
 }
 
-// Whether the lent value is such a scalar. Then neither the value nor its loan waits, and both stand in the call.
+// Neither the value nor its loan waits past the call.
 function standsInCall(view: Observations, child: Child, use: Use): boolean {
     const backing = child.convert === null && child.decision === null ? wholeBacking(view.code, use) : null;
     const slot = backing === null ? null : wholeSlot(view.code.body, backing);
     const maker = slot === null ? null : view.makers.source(slot);
-    return maker !== null && readsScalar(view, use, maker);
+    return maker !== null && readsTemporary(view, use, maker);
 }
 
 // A new value needs an address before it can be lent.
@@ -304,22 +296,58 @@ function takenHome(view: Observations, child: Child, use: Use, lent: SlotId | nu
     return lent ?? (held(view.code, view.points, view.homes, maker, use) ? slot : null);
 }
 
+// Tests and single field reads finish at the use. Following a selector or
+// passing a reference on to another consumer can extend that interval.
+function finishesHere(view: Observations, ref: ExpressionRef, slot: SlotId): boolean {
+    const parent = view.points.parent(ref);
+    if (!is<ExpressionRef>(parent) || view.homes.required(slot.position)) {
+        return false;
+    }
+    const state = view.homes.state(slot);
+    if (
+        state.captured ||
+        state.escapes ||
+        state.partial ||
+        state.suspended ||
+        !state.stable ||
+        view.homes.consumers().at(slot.position) > 1
+    ) {
+        return false;
+    }
+    const row = rowAt(view.code.body.structure().expressions, parent.position);
+    if (is<TypeTest<Child>>(row.kind)) {
+        return true;
+    }
+    return (
+        is<Projection<Child>>(row.kind) &&
+        !is<AtIndex<Child>>(row.kind.part) &&
+        row.kind.base.expression.position === ref.position &&
+        !view.selected.contents.containsLoan(row.type)
+    );
+}
+
 // The slot in which this value waits for its use, or the proof that the use can read the original. The role of the child
 // chooses the slot, and the first role that applies decides. Null when the expression can stand at its use.
 export function savedIn(view: Observations, child: Child, direct: boolean): SlotId | StableInput | null {
     const ref = child.expression;
     const action = view.action(ref);
-    const kept =
-        acquiredHome(view, child) ??
-        indexHome(view, child) ??
-        (is<SelectOnly | Lend>(action) ? baseHome(view, ref) : null);
     const keys = view.points.takes(ref);
     const use = keys.count() === 1 ? view.code.use(keys.at(0)) : null;
     const lends = is<Lend>(action);
+    const index = indexHome(view, child);
+    if (index !== null && view.indexSource(index).position !== index.position) {
+        return null;
+    }
+    const kept = acquiredHome(view, child) ?? index ?? (is<SelectOnly | Lend>(action) ? baseHome(view, ref) : null);
+    if (
+        direct &&
+        ((use !== null && lends && standsInCall(view, child, use)) ||
+            (kept !== null && index === null && finishesHere(view, ref, kept)))
+    ) {
+        return endedHome(view, ref);
+    }
     const taken =
-        kept !== null || use === null || (direct && lends && standsInCall(view, child, use))
-            ? kept
-            : takenHome(view, child, use, lends ? lentHome(view, child, use) : null);
+        kept !== null || use === null ? kept : takenHome(view, child, use, lends ? lentHome(view, child, use) : null);
     const read = view.readSaves.at(ref.position);
     const waiting = is<Id<Slot>>(taken) ? taken : read === 0 ? null : new Id<Slot>(read - 1);
     if (waiting !== null && view.homes.required(waiting.position)) {

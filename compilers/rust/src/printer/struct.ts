@@ -2,7 +2,6 @@ import {
     endCall,
     endStep,
     endTail,
-    header,
     queueName,
     ReleaseForm,
     releaseHeader,
@@ -18,6 +17,7 @@ import {
     NativeDrop,
     type SliceView,
     type Struct,
+    type StructEnd,
     type ThreadImplementation,
     type Trait,
     type TraitEnd,
@@ -34,6 +34,7 @@ import {
     inputType,
     printType,
     renderType,
+    stepHeader,
     releaseApplication,
     typeParameters,
 } from "./types.js";
@@ -110,7 +111,6 @@ export function structure(out: mut<Writer>, tree: Tree, row: Struct): void {
     if (access !== null) {
         record(out, tree, row, access);
     }
-    releaseImpl(out, tree, row);
 }
 
 function fieldWord(tree: Tree, row: Struct, index: uint32): string {
@@ -318,16 +318,10 @@ function indexWord(name: string): boolean {
     );
 }
 
-function releaseImpl(out: mut<Writer>, tree: Tree, row: Struct): void {
+export function releaseImpl(out: mut<Writer>, tree: Tree, row: StructEnd): void {
     const release = row.release;
-    const name = concat(
-        row.name,
-        typeParameters(tree, row.parameters, lifetimePrefix(row.form.lifetimes, "'_"), false),
-    );
+    const name = concat(row.name, typeParameters(tree, row.parameters, lifetimePrefix(row.lifetimes, "'_"), false));
     const binders = typeParameters(tree, row.releaseParameters, "", true);
-    if (release === null) {
-        return;
-    }
     if (is<NativeDrop>(release)) {
         out.line();
         out.text("impl");
@@ -384,7 +378,7 @@ function releaseImpl(out: mut<Writer>, tree: Tree, row: Struct): void {
         return descent(out, tree, name, release);
     }
     if (release.recursive) {
-        structureStep(out, tree, row.name, row.form.lifetimes, release);
+        structureStep(out, tree, row, release);
     } else {
         const small = release.actions.count <= smallRelease;
         let form = new ReleaseForm(release.fails, release.executor, release.changes, small);
@@ -407,7 +401,7 @@ function releaseImpl(out: mut<Writer>, tree: Tree, row: Struct): void {
 function certainRelease(
     out: mut<Writer>,
     tree: Tree,
-    row: Struct,
+    row: StructEnd,
     executor: string | null,
     binders: owned<string>,
 ): void {
@@ -536,10 +530,10 @@ export function trait(out: mut<Writer>, tree: Tree, row: Trait): void {
         return;
     }
     out.line();
-    interfaceEnd(out, row, end);
+    interfaceEnd(out, tree, row, end);
 }
 
-function interfaceEnd(out: mut<Writer>, row: Trait, end: TraitEnd): void {
+function interfaceEnd(out: mut<Writer>, tree: Tree, row: Trait, end: TraitEnd): void {
     const type = row.concrete;
     const executor = end.executor;
     out.text("fn end(self: Box<Self>");
@@ -589,7 +583,13 @@ function interfaceEnd(out: mut<Writer>, row: Trait, end: TraitEnd): void {
     }
     const name = concat("Box<dyn ", concat(row.name, row.lifetime ? " + '_>" : ">"));
     if (end.walk) {
-        header(out, new StepOwner(name, 0, false, false), end.fails, executor, end.group);
+        stepHeader(
+            out,
+            tree,
+            new StepOwner(name, 0, false, false),
+            new ReleaseForm(end.fails, executor, false, false),
+            end.group,
+        );
         out.text(row.name);
         out.text("::end(self, ");
         out.steps();
@@ -691,7 +691,12 @@ export function threadImplementation(out: mut<Writer>, tree: Tree, row: ThreadIm
     out.text(capability);
     out.text(" for ");
     out.text(row.name);
-    out.text(lifetimeArguments(row.lifetimes, "'_"));
+    const actuals = row.arguments;
+    if (actuals === null) {
+        out.text(lifetimeArguments(row.lifetimes, "'_"));
+    } else {
+        argumentsOf(out, tree, actuals, lifetimePrefix(row.lifetimes, "'_"));
+    }
     for (let i: uint32 = 0; i < row.conditions.count; i += 1) {
         const condition = tree.conditions.at(tree.conditions.item(row.conditions, i));
         out.text(i === 0 ? " where " : ", ");

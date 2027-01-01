@@ -1,5 +1,7 @@
 /** [lld]
  * Owns: Rust syntax for work.
+ * Visit the selected recursive group, drop natively or call the selected release with its failure
+ * and executor requirements. Only iterator, optional and unbox continuations carry a child index.
  * Excludes: Source semantics or an executable copy of shared instructions.
  */
 
@@ -16,12 +18,42 @@ export class Queue implements ImplicitlyCopyable {
     }
 }
 
+export class VisitWork implements ImplicitlyCopyable {}
+export class NativeWork implements ImplicitlyCopyable {}
+export class ReleaseWork implements ImplicitlyCopyable {
+    readonly fails: boolean;
+    readonly executor: boolean;
+    constructor(fails: boolean, executor: boolean) {
+        design();
+    }
+}
+
+export type EndWork = VisitWork | NativeWork | ReleaseWork;
+
+export class RangeWork implements ImplicitlyCopyable {
+    readonly child: uint32;
+    constructor(child: uint32) {
+        design();
+    }
+}
+export class OptionalWork implements ImplicitlyCopyable {
+    readonly child: uint32;
+    constructor(child: uint32) {
+        design();
+    }
+}
+export class UnboxWork implements ImplicitlyCopyable {
+    readonly child: uint32;
+    constructor(child: uint32) {
+        design();
+    }
+}
+
 export class Work implements ImplicitlyCopyable {
     readonly queue: Queue;
     readonly type: Type;
-    readonly action: string;
-    readonly child: uint32 | null;
-    constructor(queue: Queue, type: Type, action: owned<string>, child: uint32 | null) {
+    readonly action: EndWork | RangeWork | OptionalWork | UnboxWork;
+    constructor(queue: Queue, type: Type, action: EndWork | RangeWork | OptionalWork | UnboxWork) {
         design();
     }
 }

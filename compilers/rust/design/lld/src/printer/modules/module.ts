@@ -8,6 +8,8 @@ import type { Module, StaticValue } from "../../tree/item.js";
  * Collect the complete set of crate declarations before writing its directory tree once.
  * Pass the authored positions of the completed module directly to its file.
  * Honor the three naming allowances only in the crate header when styleNames is false.
+ * Re-export the native generic declaration with its actual parameter kinds. Use a type alias for a closed application.
+ * Use the declaring type to decide whether to print its end. Only the declaration binds its name.
  * Excludes: Choosing ownership, control flow or evaluation order.
  */
 
@@ -15,7 +17,7 @@ import { design } from "../../../design.js";
 import type { Parts, ImportNames } from "./imports.js";
 import type { owned } from "@platform/core";
 import type { List } from "@platform/list";
-import type { NativeAlias, Struct, Trait, SliceView } from "../../tree/item.js";
+import type { NativeAlias, Struct, StructEnd, Trait, SliceView } from "../../tree/item.js";
 import { RustFile, RustVariant } from "../files.js";
 import type { Tree } from "../../tree/tree.js";
 
@@ -41,7 +43,7 @@ export class Draft {
 export function definitions(
     draft: owned<Draft>,
     tree: Tree,
-    rows: List<Struct | NativeAlias | Trait | SliceView | StaticValue>,
+    rows: List<Struct | StructEnd | NativeAlias | Trait | SliceView | StaticValue>,
     scopes: ImportNames,
     children: List<Module>,
 ): RustFile {

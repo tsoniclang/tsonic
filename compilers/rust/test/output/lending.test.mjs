@@ -429,10 +429,10 @@ export function run(): uint32 { let x = "foo"; return measure(${argument}); }`);
         if (kept) {
             assert.match(
                 text,
-                /let (\w+) = x\.(?:clone|to_owned)\(\);\s*let (\w+) = Some\((?:&\1|&\(&\1\)\[\.\.\])\);\s*measure\(\2\)\s*\}/,
+                /let (\w+) = x\.(?:clone|to_owned)\(\);\s*let (\w+) = Some\(\1\.as_str\(\)\);\s*measure\(\2\)\s*\}/,
             );
         } else {
-            assert.match(text, /\bmeasure\(Some\((?:&x|&\(&x\)\[\.\.\])\)\)/);
+            assert.match(text, /\bmeasure\(Some\(x\.as_str\(\)\)\)/);
         }
         checkClient(project, "assert_eq!(library::run(), 3);");
     }

@@ -180,6 +180,10 @@ export class Spellings {
     }
 }
 
+function publicOwner(program: Program, layout: Layout, type: TypeId): TypeId {
+    return program.classLayout(type) === null ? type : layout.families.groups.layout(type);
+}
+
 export function exposeTypes(
     root: mut<Tree>,
     program: Program,
@@ -195,22 +199,28 @@ export function exposeTypes(
         if (!names.selected(alias.root)) {
             continue;
         }
-        const key = alias.type.position;
+        const key = publicOwner(program, layout, alias.type).position;
         const count = counts.at(key);
         aliases.insert(key, count, i);
         counts.replace(key, count + 1);
     }
+    let declared = zeros(program.types.count());
     let rows = createList<Projection>();
     let spellings = new Spellings(layout.styleNames, true);
     for (let i: uint32 = 0; i < structs.exposed + structs.sequences.count(); i += 1) {
         const type = i < structs.exposed ? structs.types.at(i) : structs.sequences.at(i - structs.exposed);
+        const owner = publicOwner(program, layout, type).position;
+        if (declared.at(owner) !== 0) {
+            continue;
+        }
         const row = projection(program, names, type, layout);
         if (row === null) {
             continue;
         }
+        declared.replace(owner, 1);
         spellings.add(row.source, row.home);
-        for (let j: uint32 = 0; j < counts.at(type.position); j += 1) {
-            const index = aliases.lookup(type.position, j);
+        for (let j: uint32 = 0; j < counts.at(owner); j += 1) {
+            const index = aliases.lookup(owner, j);
             if (index === null) {
                 continue;
             }
@@ -224,6 +234,7 @@ export function exposeTypes(
     let result = createList<RustPublicType>();
     for (let i: uint32 = 0; i < rowCount(rows); i += 1) {
         const row = rowAt(rows, i);
+        const owner = publicOwner(program, layout, row.type).position;
         const name = spellings.get(row.source, row.home);
         const representation = row.target === "" ? valueType(root, new Forms(program, layout), row.type) : null;
         if (row.target !== "") {
@@ -235,8 +246,8 @@ export function exposeTypes(
         item.nativeOwner = nativeOwner(program, row.type);
         item.extended = names.collided(row.type);
         parts(program, layout, names, row.type, item);
-        for (let j: uint32 = 0; j < counts.at(row.type.position); j += 1) {
-            const index = aliases.lookup(row.type.position, j);
+        for (let j: uint32 = 0; j < counts.at(owner); j += 1) {
+            const index = aliases.lookup(owner, j);
             if (index === null) {
                 continue;
             }

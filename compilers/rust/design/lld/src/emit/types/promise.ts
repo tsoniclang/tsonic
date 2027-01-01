@@ -1,5 +1,6 @@
 /** [lld]
  * Owns: The Send and Sync implementations that a class promises for itself.
+ * Retain the applied native arguments of each exact class that has the capability. Never extend a promise to unchecked applications.
  * Excludes: Deciding whether the promise is allowed. The checked class layout states it.
  */
 

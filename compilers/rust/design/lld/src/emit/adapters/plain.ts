@@ -1,5 +1,6 @@
 /** [lld]
  * Owns: Native function values for the supplied invocation.
+ * A function or trait adapter calls the written routine, whose result convention can be fallible for a total closed application. Task input and end policy still come from the selected application.
  * Excludes: Reading verification instructions or deciding program behavior.
  */
 

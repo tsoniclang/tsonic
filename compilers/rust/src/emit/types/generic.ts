@@ -20,7 +20,16 @@ import type { Use } from "@program/targets/control/events";
 import type { borrow } from "@platform/core";
 import type { Definitions } from "@program/targets/definitions";
 import { representation } from "../../layout/carrier.js";
-import { kindArray, kindBlock, kindList, kindNominal, kindRecord, kindString, kindUnion } from "@types/domains/domains";
+import {
+    kindArray,
+    kindBlock,
+    kindUnsafeCell,
+    kindList,
+    kindNominal,
+    kindRecord,
+    kindString,
+    kindUnion,
+} from "@types/domains/domains";
 import { Variable, InterfaceType, type TypeId } from "@types/rows/type-rows";
 import { concat, decimal } from "../../platform/format.js";
 import type { Tree } from "../../tree/tree.js";
@@ -48,8 +57,9 @@ function endBound(layout: Layout, type: TypeId, ordered: boolean): string | null
 
 export function releaseArguments(tree: mut<Tree>, forms: Forms, owner: TypeId): Run<Type> | null {
     const families: borrow<Families> = forms.layout.families;
-    const count = families.arity(forms.program, owner);
-    let partial = false;
+    const count = families.width(forms.program, owner);
+    const declared = families.arity(forms.program, owner);
+    let partial = count !== declared;
     for (let i: uint32 = 0; i < count; i += 1) {
         if (families.fixedRelease(forms.program, owner, i)) {
             partial = true;
@@ -61,9 +71,10 @@ export function releaseArguments(tree: mut<Tree>, forms: Forms, owner: TypeId): 
     }
     let actuals = new IdList<Type>();
     for (let i: uint32 = 0; i < count; i += 1) {
-        const actual = families.fixedRelease(forms.program, owner, i)
-            ? argument(tree, forms, null, null, families.argument(forms.program, owner, owner, i))
-            : parameter(i);
+        const actual =
+            i >= declared || families.fixedRelease(forms.program, owner, i)
+                ? argument(tree, forms, null, null, families.storageArgument(forms.program, owner, i))
+                : parameter(i);
         actuals.append(tree.types.add(actual));
     }
     return tree.types.run(actuals);
@@ -328,6 +339,17 @@ function argument(
             const child = argument(tree, forms, scope, present, closed);
             return new Type("Option", tree.types.add(child), null, null);
         }
+        if (kind.same(kindArray)) {
+            const element = argument(
+                tree,
+                forms,
+                scope,
+                forms.program.types.argument(open, 0),
+                forms.program.types.argument(id, 0),
+            );
+            const extent = forms.program.types.size(forms.program.types.extent(id));
+            return new Type("", tree.types.add(element), extent, null);
+        }
         if (kind.same(kindList)) {
             const child = argument(
                 tree,
@@ -338,7 +360,7 @@ function argument(
             );
             return new Type("Vec", tree.types.add(child), null, null);
         }
-        if (kind.same(kindBlock)) {
+        if (kind.same(kindBlock) || kind.same(kindUnsafeCell)) {
             const carrier = forms.program.types.carrier(id);
             if (carrier !== null) {
                 const child = argument(tree, forms, scope, forms.program.types.argument(open, 0), carrier.element);
@@ -385,10 +407,18 @@ function typeArguments(
     id: TypeId,
 ): Run<Type> {
     let args = new IdList<Type>();
-    const count = forms.layout.families.arity(forms.program, id);
+    const count = forms.layout.families.width(forms.program, id);
+    const declared = forms.layout.families.arity(forms.program, id);
     for (let i: uint32 = 0; i < count; i += 1) {
-        const origin = open === null ? null : forms.layout.families.argument(forms.program, id, open, i);
-        const actual = argument(tree, forms, scope, origin, forms.layout.families.argument(forms.program, id, id, i));
+        const origin =
+            open === null || i >= declared ? null : forms.layout.families.argument(forms.program, id, open, i);
+        const actual = argument(
+            tree,
+            forms,
+            scope,
+            origin,
+            forms.layout.families.storageArgument(forms.program, id, i),
+        );
         args.append(tree.types.add(actual));
     }
     return tree.types.run(args);
@@ -405,7 +435,9 @@ export function fieldStorage(tree: mut<Tree>, forms: Forms, owner: TypeId, index
     if (open === null || !forms.program.types.at(open).open) {
         return storage;
     }
-    const value = argument(tree, forms, record === null ? null : owner, open, field.type);
+    const slot = forms.layout.families.fieldSlot(owner, index);
+    const value =
+        slot === null ? argument(tree, forms, record === null ? null : owner, open, field.type) : parameter(slot);
     if (field.content.owned()) {
         return value;
     }
@@ -473,10 +505,7 @@ export function requireCopy(requirements: mut<PairIndex>, page: Source, use: Use
     if (!is<Id<InstanceKey>>(key) || !page.layout.families.generic(key)) {
         return;
     }
-    const open = page.layout.families.source.expression(key, use.expression);
-    if (open === null) {
-        return;
-    }
+    const open = page.written().expression(use.expression).type;
     const shape = page.program.types.at(open).shape;
     if (is<Variable>(shape) && !shape.asked) {
         const position = page.layout.families.binder(page.program, key, shape);
@@ -512,13 +541,15 @@ export function bindRoutine(
     }
     const retained = parameters(tree, 0, offset, requirements, page);
     item.ownerParameters = retained;
-    if (retained === null || retained.count !== offset) {
+    const width = page.layout.families.width(page.program, owner);
+    if (retained === null || retained.count !== width) {
         let args = new IdList<Type>();
         const forms = new Forms(page.program, page.layout);
-        for (let i: uint32 = 0; i < offset; i += 1) {
-            const actual = page.layout.families.varying(id, i)
-                ? parameter(i)
-                : argument(tree, forms, null, null, page.layout.families.argument(page.program, owner, owner, i));
+        for (let i: uint32 = 0; i < width; i += 1) {
+            const actual =
+                i < offset && page.layout.families.varying(id, i)
+                    ? parameter(i)
+                    : argument(tree, forms, null, null, page.layout.families.storageArgument(page.program, owner, i));
             args.append(tree.types.add(actual));
         }
         item.application = owner.position;

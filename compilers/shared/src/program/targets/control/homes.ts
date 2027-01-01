@@ -2,7 +2,7 @@ import type { TypeId } from "../../../types/rows/type-rows.js";
 import type { DeviceSupplier } from "../selection/demand.js";
 import type { Suggestion } from "../selection/suggestions.js";
 import { DelayedReads, type Transfers } from "../selection/transfers.js";
-import { Initializations } from "./exits.js";
+import { type Actions, Initializations } from "./exits.js";
 import { Id } from "../../../base/identity/id.js";
 import { Uint32Vector, zeros } from "../../../base/identity/uint32-vector.js";
 import { Construct, FieldGroup, type ExpressionKind } from "../../../core/bodies/expressions.js";
@@ -602,8 +602,18 @@ class StorageFacts {
         for (let i: uint32 = 0; i < code.useCount(); i += 1) {
             const key = new Id<Use>(i);
             const use = code.use(key);
-            localLoan(code, use, states);
             const source = slotOf(code, use.subject);
+            const site = use.site;
+            if (
+                source !== null &&
+                is<Id<Action>>(site) &&
+                use.action.same(useEnd) &&
+                isTemporary(code.body.slot(source)) &&
+                !proof.actions.semantic(site)
+            ) {
+                continue;
+            }
+            localLoan(code, use, states);
             // Include saved selectors and dependent backings in the same demand count.
             // A later end has a use of its own, even when it runs on a failed exit.
             if (!use.action.same(usePut) && points.valid) {
@@ -798,7 +808,10 @@ export class PublishedProof {
     readonly number: uint32;
     readonly code: borrow<Verified, code>;
 
-    constructor(number: uint32, code: Verified) {
+    readonly actions: borrow<Actions, actions>;
+
+    constructor(number: uint32, code: Verified, actions: Actions) {
+        this.actions = actions;
         this.number = number;
         this.code = code;
     }
@@ -897,10 +910,22 @@ export class Homes {
                         requireSlot(marks, value);
                     }
                 }
-            } else if (is<RunEnd>(work)) {
-                requirePlace(code, marks, points.destination(code.release(work.step).place));
             } else {
-                requireSlot(marks, endedSlot(code, id));
+                const slot = endedSlot(code, id);
+                if (
+                    slot !== null &&
+                    isTemporary(code.body.slot(slot)) &&
+                    !proof.actions.semantic(id) &&
+                    !rowAt(storage.states, slot.position).suspended &&
+                    (!is<RunEnd>(work) || wholeSlot(code.body, code.release(work.step).place) !== null)
+                ) {
+                    continue;
+                }
+                if (is<RunEnd>(work)) {
+                    requirePlace(code, marks, points.destination(code.release(work.step).place));
+                } else {
+                    requireSlot(marks, slot);
+                }
             }
         }
         supplies(code, storage.counts, storage.states, marks);

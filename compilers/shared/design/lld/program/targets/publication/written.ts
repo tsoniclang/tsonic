@@ -6,6 +6,7 @@
  * Accumulate distinct applications at direct calls with different written callees.
  * A static interface call already has its requirement and supplies no alternatives.
  * Validate even an empty answer against the stamp and range of the written body.
+ * Publish the shared proof with declared types. Where additional failure routes are required, expose the same proof with the representative storage types for physical layout. Keep closed selections unmodified.
  */
 import { design } from "../../../design.js";
 import type { Uint32Vector } from "../../../base/identity/uint32-vector.js";
@@ -23,6 +24,11 @@ export class Written {
     }
 
     choices(group: uint32, ref: ExpressionRef): List<InstanceId> {
+        design();
+    }
+
+    /** [lld] Use closed storage types and the written routes. Reuse the original body when complete. */
+    implementation(selected: Selection, group: uint32): borrow<SelectedBody, this | selected> {
         design();
     }
 

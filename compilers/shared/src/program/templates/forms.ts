@@ -1,3 +1,6 @@
+import { ExpressionRef } from "../../core/bodies/structure.js";
+import { Call } from "../../core/operations/call.js";
+import type { OperationRow } from "../../core/operations/operation.js";
 import type { Arena } from "../../base/identity/arena.js";
 import { Id } from "../../base/identity/id.js";
 import { PairIndex } from "../../base/identity/pair-index.js";
@@ -5,7 +8,7 @@ import { Uint32Vector, zeros } from "../../base/identity/uint32-vector.js";
 import type { Body, TemplateTypes } from "../../core/bodies/body.js";
 import type { BodyStamps } from "../../core/bodies/structure.js";
 import type { Constant } from "../../core/storage/constant.js";
-import { InstanceKey } from "../../core/storage/key.js";
+import { InstanceKey, RequirementKey } from "../../core/storage/key.js";
 import type { Slot } from "../../core/storage/slot.js";
 import { chosenForm } from "../../instances/tidy.js";
 import { type borrow, is, move, type mut, type uint32 } from "../../platform/core.js";
@@ -110,6 +113,8 @@ export class Forms {
     private readonly groups: Uint32Vector;
     private readonly initial: PairIndex;
     private readonly maximum: Duties;
+    private readonly failures: PairIndex;
+    private readonly own: PairIndex;
 
     constructor(pending: Pending, facts: Facts, effects: Effects, constants: Arena<Constant>) {
         const groups = facts.demand.early ? zeros(pending.published) : partition(pending, facts);
@@ -122,6 +127,8 @@ export class Forms {
         }
         let initial = new PairIndex();
         let maximum = new Duties();
+        let failures = new PairIndex();
+        let own = new PairIndex();
         for (let i: uint32 = 0; i < pending.published; i += 1) {
             const name = groups.at(i);
             if (name === 0 || shared.at(name - 1) === 0) {
@@ -135,6 +142,24 @@ export class Forms {
             const open: borrow<TemplateTypes | null> = body.rows.template;
             if (open === null) {
                 continue;
+            }
+            const tree = body.structure();
+            for (let j: uint32 = 0; j < body.operationCount(); j += 1) {
+                const id = new Id<OperationRow>(j);
+                const op = body.row(id).operation;
+                if (!is<Call>(op) || !is<Id<InstanceKey>>(op.target)) {
+                    continue;
+                }
+                const node = tree.link(id).point.node;
+                if (
+                    is<ExpressionRef>(node) &&
+                    node.position < rowCount(open.calls) &&
+                    is<RequirementKey>(rowAt(open.calls, node.position)) &&
+                    effects.fails(op.target)
+                ) {
+                    failures.insert(name, node.position, 1);
+                    own.insert(i, node.position, 1);
+                }
             }
             const evidence = new BodyEvidence(constants, facts.demand, facts.headers, new Id<InstanceKey>(i));
             for (let j: uint32 = 0; j < open.slots.count(); j += 1) {
@@ -153,6 +178,8 @@ export class Forms {
         this.groups = move(groups);
         this.initial = move(initial);
         this.maximum = move(maximum);
+        this.failures = move(failures);
+        this.own = move(own);
     }
 
     additional(group: Group, stamps: mut<BodyStamps>): Group | null {
@@ -172,6 +199,25 @@ export class Forms {
             const need = this.maximum.at(name, key);
             if (need > (this.initial.lookup(at, key) ?? 0)) {
                 joined.insert(key, 0, need);
+            }
+        }
+        if (this.failures.count() !== 0) {
+            const tree = source.structure();
+            for (let i: uint32 = 0; i < source.operationCount(); i += 1) {
+                const id = new Id<OperationRow>(i);
+                const op = source.row(id).operation;
+                if (!is<Call>(op) || !is<Id<InstanceKey>>(op.target)) {
+                    continue;
+                }
+                const node = tree.link(id).point.node;
+                if (
+                    is<ExpressionRef>(node) &&
+                    node.position < rowCount(open.calls) &&
+                    this.failures.lookup(name, node.position) !== null &&
+                    this.own.lookup(at, node.position) === null
+                ) {
+                    joined.insert(i, 1, 1);
+                }
             }
         }
         if (joined.count() === 0) {

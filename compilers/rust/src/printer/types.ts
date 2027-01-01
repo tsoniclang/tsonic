@@ -4,7 +4,9 @@ import {
     endCall,
     endStep,
     endTail,
-    header,
+    stepTrait,
+    stepSignature,
+    type StepOwner,
     queueName,
     ReleaseForm,
     releaseHeader,
@@ -18,6 +20,7 @@ import {
     bindingAttributes,
     declaredLifetimes,
     lifetimePrefix,
+    lifetimeArguments,
     lifetimeName,
     origin,
     routinePath,
@@ -25,23 +28,60 @@ import {
 import { concat, decimal } from "../platform/format.js";
 import { type Captured, type ClosureCase, type FunctionValue, type JobValue, TaskStart } from "../tree/expression.js";
 import type { ArrowForm, Parameter, Type } from "../tree/type.js";
-import { type Arrow, type Enumeration, Struct } from "../tree/item.js";
+import { type Arrow, type Enumeration, StructEnd } from "../tree/item.js";
 import { type ImplicitlyCopyable, is, type mut, type uint32 } from "@platform/core";
 import type { Tree } from "../tree/tree.js";
 import type { Writer } from "./writer.js";
 
-export function releaseApplication(out: mut<Writer>, tree: Tree, row: Struct | Enumeration, form: ReleaseForm): void {
+export function releaseApplication(
+    out: mut<Writer>,
+    tree: Tree,
+    row: StructEnd | Enumeration,
+    form: ReleaseForm,
+): void {
     releaseTrait(out, form);
-    out.text(is<Struct>(row) ? row.name : row.name);
-    const prefix = is<Struct>(row) ? lifetimePrefix(row.form.lifetimes, "'_") : row.lifetime ? "<'_" : "";
-    const actuals = is<Struct>(row) ? row.releaseArguments : row.releaseArguments;
+    appliedOwner(out, tree, row, "'_");
+    releaseSignature(out, form);
+}
+
+function appliedOwner(out: mut<Writer>, tree: Tree, row: StructEnd | Enumeration, lifetime: string): void {
+    out.text(is<StructEnd>(row) ? row.name : row.name);
+    const prefix = lifetimePrefix(is<StructEnd>(row) ? row.lifetimes : row.lifetime ? 1 : 0, lifetime);
+    const actuals = is<StructEnd>(row) ? row.releaseArguments : row.releaseArguments;
     if (actuals === null) {
-        const parameters = is<Struct>(row) ? row.parameters : row.parameters;
+        const parameters = is<StructEnd>(row) ? row.parameters : row.parameters;
         out.text(typeParameters(tree, parameters, prefix, false));
     } else {
         argumentsOf(out, tree, actuals, prefix);
     }
-    releaseSignature(out, form);
+}
+
+export function stepHeader(
+    out: mut<Writer>,
+    tree: Tree,
+    owner: StepOwner,
+    form: ReleaseForm,
+    group: uint32 | null,
+): void {
+    const row = owner.declaration;
+    const queue = owner.tied ? concat(queueName(group), "<'a>") : queueName(group);
+    const parameters = row === null ? null : is<StructEnd>(row) ? row.releaseParameters : row.releaseParameters;
+    if (row === null) {
+        releaseHeader(out, concat(owner.name, lifetimeArguments(owner.lifetimes, "'_")), form);
+    } else {
+        let declared = new ReleaseForm(form.fails, form.executor, false, false);
+        declared.binders = typeParameters(tree, parameters, "", true);
+        releaseApplication(out, tree, row, declared);
+    }
+    const binders = typeParameters(tree, parameters, owner.tied ? "<'a" : "", true);
+    stepTrait(out, queue, form, binders);
+    const lifetime = owner.tied ? "'a" : "'_";
+    if (row === null) {
+        out.text(concat(owner.name, lifetimeArguments(owner.lifetimes, lifetime)));
+    } else {
+        appliedOwner(out, tree, row, lifetime);
+    }
+    stepSignature(out, queue, form.executor, owner.changes);
 }
 
 export function parameter(out: mut<Writer>, tree: Tree, row: Parameter): void {
@@ -573,7 +613,7 @@ function endArrow(out: mut<Writer>, tree: Tree, row: Arrow): void {
     const manual = count !== 0 || row.form.bound || row.form.mixed;
     if (row.form.recursive) {
         const step = stepOwner(tree, row.name, row.form.borrowed ? 1 : 0, row.form.group, false);
-        header(out, step, true, executor, row.form.group);
+        stepHeader(out, tree, step, new ReleaseForm(true, executor, false, false), row.form.group);
     } else {
         releaseHeader(out, owner, new ReleaseForm(true, executor, false, count <= smallRelease));
         out.text(" ");

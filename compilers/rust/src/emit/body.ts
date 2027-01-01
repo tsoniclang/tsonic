@@ -1,3 +1,4 @@
+import { EnvironmentHome } from "../tree/choices.js";
 import { Temporary } from "../tree/binding.js";
 import { kindUnion } from "@types/domains/domains";
 import { ArmSource } from "./values/arm.js";
@@ -79,7 +80,7 @@ function initializeHomes(frame: mut<Frame>, page: Source): void {
 }
 
 export function writeBody(link: mut<Link>, number: uint32, domain: Domain): Routine | Refusal {
-    const body = selectedBody(link.layout.selection, number, domain);
+    const body = selectedBody(link.layout, number, domain);
     const id = body.id;
     const signature: borrow<Signature> = body.signature;
     const waits = is<Task | AsyncSequence>(body.form);
@@ -108,7 +109,7 @@ export function writeBody(link: mut<Link>, number: uint32, domain: Domain): Rout
             : link.tree.bindings.add(
                   new Binding(
                       null,
-                      new Temporary("environment", primaryWord(environmentRole.names(null))),
+                      new Temporary(new EnvironmentHome(), primaryWord(environmentRole.names(null))),
                       false,
                       null,
                   ),
@@ -170,7 +171,7 @@ export function routine(link: mut<Link>, number: uint32, domain: Domain): Refusa
     if (is<Refusal>(item)) {
         return item;
     }
-    const id = selectedBody(link.layout.selection, number, domain).id;
+    const id = selectedBody(link.layout, number, domain).id;
     if (is<Id<InstanceKey>>(id) && !link.layout.families.groups.routine(id).same(id)) {
         return null;
     }

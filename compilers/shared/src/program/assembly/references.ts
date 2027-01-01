@@ -640,10 +640,48 @@ function fixedOperands(program: Program, code: Verified, views: mut<Uint32Vector
     return true;
 }
 
+// An interrupted outer operand keeps its written type. Its last input may
+// itself have stopped before completion. Only the final result can prove this.
+function interrupted(program: Program, tree: Structure, start: uint32, known: mut<Uint32Vector>): boolean {
+    let cursor = start;
+    while (cursor < known.count()) {
+        const state = known.at(cursor);
+        if (state === 2) {
+            break;
+        }
+        if (state === 1) {
+            return false;
+        }
+        const row = rowAt(tree.expressions, cursor);
+        if (!is<Prefix<Child>>(row.kind)) {
+            if (!program.types.kind(row.type).same(kindNever)) {
+                return false;
+            }
+            break;
+        }
+        known.replace(cursor, 1);
+        cursor = row.kind.result.expression.position;
+    }
+    if (cursor >= known.count()) {
+        return false;
+    }
+    cursor = start;
+    while (known.at(cursor) === 1) {
+        known.replace(cursor, 2);
+        const row = rowAt(tree.expressions, cursor);
+        if (!is<Prefix<Child>>(row.kind)) {
+            return false;
+        }
+        cursor = row.kind.result.expression.position;
+    }
+    return true;
+}
+
 export function validOccurrences(program: Program, code: Verified): boolean {
     const body: borrow<Body> = code.body;
     const tree = body.structure();
     let views = zeros(rowCount(tree.expressions));
+    let stopped = zeros(rowCount(tree.expressions));
     if (!fixedOperands(program, code, views)) {
         return false;
     }
@@ -682,8 +720,13 @@ export function validOccurrences(program: Program, code: Verified): boolean {
                 return false;
             }
         } else if (is<Negate<Child> | Compare<Child> | ShortCircuit<Child>>(kind)) {
-            const statement = is<ShortCircuit<Child>>(kind) && kind.installs.yes === null && kind.installs.no === null;
-            if (!program.types.kind(type).same(statement ? kindVoid : kindBoolean)) {
+            const domain = program.types.kind(type);
+            const statement =
+                domain.same(kindVoid) &&
+                is<ShortCircuit<Child>>(kind) &&
+                kind.installs.yes === null &&
+                kind.installs.no === null;
+            if (!statement && !domain.same(kindBoolean)) {
                 return false;
             }
         } else if (is<Interpolate<Child>>(kind)) {
@@ -705,7 +748,7 @@ export function validOccurrences(program: Program, code: Verified): boolean {
             }
         } else if (is<Prefix<Child>>(kind)) {
             const result = rowAt(tree.expressions, kind.result.expression.position);
-            if (!result.type.same(type) && !program.types.kind(result.type).same(kindNever)) {
+            if (!result.type.same(type) && !interrupted(program, tree, kind.result.expression.position, stopped)) {
                 return false;
             }
         } else if (is<FunctionValue<Child>>(kind)) {

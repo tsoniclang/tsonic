@@ -20,6 +20,7 @@
  * Retain only additions to the already closed selected requirements. Owners
  * have no loan. This does not change the selected lifetime, address, capture,
  * suspension, support, delivery, escape, replacement or cleanup of any value.
+ * Join only positions of the written body. Verification may append private error slots to one application. These have no position in the other application.
  */
 import { design } from "../../design.js";
 import type { RequirementKey } from "../../core/storage/key.js";

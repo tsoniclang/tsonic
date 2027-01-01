@@ -12,6 +12,7 @@ import {
     SelectPlace,
     StatementRef,
 } from "../../../src/core/bodies/structure.js";
+import type { Action } from "../../../src/core/bodies/release.js";
 import { PointUses } from "../../../src/core/bodies/uses.js";
 import { useChange, useLend, usePut, useRead, useTake, type Verified } from "../../../src/core/bodies/verified.js";
 import type { Target } from "../../../src/core/operations/call.js";
@@ -24,6 +25,7 @@ import { roleImplicitCopy } from "../../../src/core/storage/origin.js";
 import { CaptureSlot, isTemporary, Slot } from "../../../src/core/storage/slot.js";
 import { type borrow, Error, is, move, type mut, type origins, type uint32 } from "../../../src/platform/core.js";
 import { appendRow, createList, type List, rowAt, rowCount } from "../../../src/platform/list.js";
+import { Actions, ActionScope, type Retained } from "../../../src/program/targets/control/exits.js";
 import { Homes, PublishedProof } from "../../../src/program/targets/control/homes.js";
 import { Transfers } from "../../../src/program/targets/selection/transfers.js";
 import { kindBoolean, kindChar, kindUnion } from "../../../src/types/domains/domains.js";
@@ -205,7 +207,12 @@ class InputProof {
         if (!points.valid) {
             throw new Error("Invalid proof operand index");
         }
-        const homes = new Homes(program, facts, new PublishedProof(number, code), points, makers);
+        let kept = createList<Retained>();
+        for (let i: uint32 = 0; i < code.actionCount(); i += 1) {
+            appendRow<Retained>(kept, new Id<Action>(i));
+        }
+        const actions = new Actions(program, code, kept, new ActionScope(facts, number));
+        const homes = new Homes(program, facts, new PublishedProof(number, code, actions), points, makers);
         this.transfers = new Transfers(program, code, homes.outline, points, homes.delayed);
         this.points = move(points);
         this.makers = move(makers);

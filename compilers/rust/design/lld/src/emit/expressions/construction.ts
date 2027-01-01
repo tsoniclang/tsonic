@@ -1,6 +1,6 @@
 /** [lld]
  * Owns: Installation into one typed receiver in selected order.
- * Taking an adjacent element from the frame also records the substitution for its field home.
+ * Register a direct element at its field position as soon as its operand block has finished.
  * Excludes: Choosing the acquired prefix or pairing a store with a nearby build.
  */
 
@@ -16,7 +16,7 @@ import type { Source } from "../frame/source.js";
 import type { Expression } from "../../tree/expression.js";
 
 /** [lld]
- * An item of a list literal waits in a name until all items are there.
+ * Retain an item separately only on the path requiring separate installation.
  */
 export function heldItem(frame: mut<Frame>, page: Source, element: TypeId, value: ExpressionId): ExpressionId {
     design();
@@ -29,12 +29,24 @@ export function savedOwner(frame: Frame, use: Use, value: ExpressionId): boolean
     design();
 }
 
-/** [lld] Before a completed fixed receiver is read, substitute its consecutive unsaved plain parts in reverse stack order. All initializations run once in original order in the array. Stop at the first separate save, duty, different position or statement. */
-export function gatherArray(frame: mut<Frame>, page: Source, node: Construct<Use>): void {
+/** [lld] Dense array or list elements can form a single expression when no item has an independent save,
+ * retained loan, coercion binding, or duty. Keep each element's work at its position. */
+export function directSequence(frame: Frame, page: Source, node: Construct<Use>): boolean {
     design();
 }
 
-/** [lld] Install at the selected position and phase. Publish this duty only when the field has been acquired. */
+/** [lld] Finish a single element inside its operand block, preserving conversion and installation order. */
+export function sequenceItem(
+    frame: mut<Frame>,
+    page: Source,
+    receiver: BindingRef,
+    field: Initializer<Use>,
+    value: ExpressionId,
+): ExpressionId {
+    design();
+}
+
+/** [lld] Install a selected field once. Preserve an independent owner until the object is complete. */
 export function installField(
     frame: mut<Frame>,
     page: Source,

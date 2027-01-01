@@ -1,3 +1,4 @@
+import { LocalHome } from "../../tree/choices.js";
 import { Call, type ExpressionKind } from "@core/bodies/expressions";
 import type { InstanceKey } from "@core/storage/key";
 import type { Invocation, Target } from "@program/targets/control/bodies";
@@ -363,7 +364,7 @@ export function retainReference(tree: mut<Tree>, name: Id<Name>, value: Id<Expre
 }
 
 export function referenceHome(tree: mut<Tree>, hint: string): Id<Name> {
-    const name = tree.bindings.add(new Name(null, new Temporary("arm", hint), false, null));
+    const name = tree.bindings.add(new Name(null, new Temporary(new LocalHome(), hint), false, null));
     tree.markReference(name);
     return name;
 }

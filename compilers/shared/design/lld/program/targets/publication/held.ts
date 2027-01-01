@@ -1,6 +1,7 @@
 /** [lld]
  * Whether a value may be taken later than it was observed. The answer depends on the whole interval between the two
  * points, on both ways through a failure. No target asks this again: it reads Use.save.
+ * For repeated checked uses, establish whether the read at the source is fixed even at the bound check. Keep a changing, computed, effectful or suspended index.
  */
 
 import { design } from "../../../design.js";
@@ -8,6 +9,7 @@ import type { Uint32Vector } from "../../../base/identity/uint32-vector.js";
 import type { Fillers } from "../../../core/bodies/fillers.js";
 import type { PointUses } from "../../../core/bodies/uses.js";
 import type { Use, Verified } from "../../../core/bodies/verified.js";
+import type { ExpressionRef } from "../../../core/bodies/structure.js";
 import type { OperationId } from "../../../core/operations/operation.js";
 import type { Homes } from "../control/homes.js";
 
@@ -49,5 +51,10 @@ export function settled(
  * read to the one producer in the child, and apply `held` to the interval. Zero where the expression stands at its use.
  */
 export function heldReads(code: Verified, points: PointUses, makers: Fillers, homes: Homes): Uint32Vector {
+    design();
+}
+
+/** [lld] An unchanged read whose root still exists at the use. */
+export function fixed(code: Verified, points: PointUses, homes: Homes, ref: ExpressionRef, site: OperationId): boolean {
     design();
 }

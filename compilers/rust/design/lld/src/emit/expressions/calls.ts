@@ -3,11 +3,11 @@
  * A known reference formal reborrows its input even for a lent result. Preserve the activation and staging decisions and explicit reborrows at unconstrained destinations.
  * Do not defer evaluation past a selected move or an earlier handoff of a value without native Copy. A failing later operand may need that owner on its cleanup edge.
  * A shared selected invocation on an exclusive function type goes through the read method. A choice requiring exclusive access can still have a shared arm.
- * Use the selected reference formal and proof of a local reference for an implicit reborrow. A single adjacent saved optional can lend its payload directly for a call with no result loan or cleanup. Keep branch and activation boundaries.
+ * Use the selected reference formal and proof of a local reference for an implicit reborrow.
  * For a static requirement use the member effect and the call effect of its final family. Retain selected paths and propagate a verified additional failure directly.
  * A statically dispatched call reads the member failure convention. Use qualified owner arguments whenever receiver notation is unavailable.
  * A direct mutable borrow marks the variable as written. This records access to the referent and is compatible with reborrowing it. Forbid taking the reference itself.
- * Complete the handoff after every formal has its final argument. Only then consider adjacent inputs and add the caller executor.
+ * Complete the handoff after every formal has its final argument. Then add the caller when required.
  * At handoff a direct reference formal may reborrow an unchanged local. Preserve the explicit operation on a changing input for a saved, deferred, joint, converted or lending use. Never infer a coercion site from a concrete instantiation of a by-value formal.
  * A witnessed call on an abstract receiver uses its trait method with the same argument evaluation, effects and borrowing already selected for the concrete call.
  * Resolve the formal representation after delivery. In particular use the saved value as the source of an owned read, and the selected place as the source of a reference.
@@ -23,7 +23,6 @@
  * Supply the installed arguments for inference and mark calls returning unit from their selected signature.
  * For a final implicit copy, test the original place for disjointness and retain the clone at the call.
  * Resolve the current body by its instance or closure key before comparing frame circles.
- * At the call, consume an adjacent single-use alias of a plain local or shared address directly. Require the staging slot of this very argument. Respect the same separation from earlier deferred inputs and keep changes, snapshots, and loans requiring a home.
  * Record concrete or open receiver arguments for qualified calls.
  * Apply the same whole-input convention as the callee. Pass the existing address, borrow the exact enum or form the selected nonescaping temporary. Keep all argument observations and activations at their original positions.
  * An owned save already determines its representation. Leave the choice owned and take the address at handoff.
@@ -31,6 +30,7 @@
  * Excludes: Choosing suppliers or repeating argument preparation.
  * Choose receiver syntax once, before owner arguments. Account for the exact self type and dropped borrow.
  * Use the prelude consuming traits and the release trait implemented by the owner. Keep joint arguments explicit.
+ * For each direct routine call use the result convention of the written group and the failure route of this invocation.
  */
 
 import { design } from "../../../design.js";

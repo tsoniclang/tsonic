@@ -5,6 +5,9 @@
  * Retain all checks of each selected application. Insert only the representative as a Rust definition.
  * After checking all events, give a constructor its direct record body when completion and return coincide.
  * Get the primary word of each synthetic role from shared.
+ * Use the shared written body for its representative, with the closed witness for physical storage.
+ * Check each other selected member independently. Only the representative supplies a Rust item.
+ * Select the group proof with the representative storage types for the host implementation. Check other members as selected.
  * Excludes: Choosing an overload, interpreting proof operations or generating a second visitor.
  */
 

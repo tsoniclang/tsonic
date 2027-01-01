@@ -441,6 +441,9 @@ test("an atomic cell exchanges a boolean and every signed and unsigned width", (
                 )
                 .join("\n"),
     );
+    const all = project.files.map(file => file.text).join("\n");
+    assert.equal(all.match(/\bstruct Atomic\w*\s*</g)?.length, 1);
+    assert.match(all, /struct Atomic<T, U>\s*\{[^}]*word: U,/);
     checkClient(
         project,
         types

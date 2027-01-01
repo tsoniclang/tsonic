@@ -151,12 +151,18 @@ class Representatives {
     end(subject: Subject, parameter: TypeId): EndRequirement {
         design();
     }
+    /** [lld] The written routes with storage types of the representative.
+     * Nonrepresentatives keep the original selected proof for their own checks. */
+    implementation(selected: Selection, id: InstanceId): borrow<SelectedBody, this | selected> {
+        design();
+    }
+
     /** [lld]
      * The body to emit once for this group. All members name the same selected body under the
      * group's choices and joined static requirements. It supplies declared types, uses, homes,
      * calls, plans, exits and continuations. A required end occurs at every verified site, including
      * where one closed witness supplies a no-op. The closed proofs stay with Selection.
-     * A singleton returns its ordinary body from the supplied selection.
+     * A generic singleton retains its declared parameters. Other singletons use the original selected body.
      */
     written(selected: Selection, id: InstanceId): borrow<SelectedBody, this | selected> {
         design();
@@ -286,7 +292,7 @@ export class Definitions {
     /** [lld]
      * Require zero layout keys outside records and unions. Reject a class key.
      * Return a separate refinement of the program groups. Neither the groups nor the keys are changed.
-     * The member with the lowest rank represents its group, then the lowest position. A target ranks a
+     * Prefer the member with every failure route, then a failing witness. Break ties by native rank and then program order. A target ranks a
      * member by the native bounds that its arguments need, so the representative has the weakest bounds.
      */
     refine(
