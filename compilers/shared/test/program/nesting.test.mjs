@@ -584,7 +584,7 @@ export function* positives(xs: owned<int32[]>): Sequence<int32> {
     assert.equal(storage.addressRequired, false);
 });
 
-test("indexed writes and mutable arguments keep their own checked selector", () => {
+test("indexed writes and mutable arguments select with the variable that nothing changes", () => {
     const body = compile(`
 function replace(n: mut<int32>): void { n = 5; }
 export function run(xs: mut<int32[]>, i: uint32): void {
@@ -603,7 +603,9 @@ export function run(xs: mut<int32[]>, i: uint32): void {
         assert.ok(element.bound !== null);
         assert.deepEqual(input.selectors, [element.index.value]);
     }
-    assert.equal(new Set(inputs.map(input => input.selectors[0].position)).size, 3);
+    for (const input of inputs) {
+        assert.equal(api.bindingAt(body.sample, input.selectors[0]).name, "i");
+    }
 });
 
 test("a final declaration leaves its fallible owner end on the enclosing sequence", () => {

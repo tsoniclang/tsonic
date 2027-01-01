@@ -7,7 +7,7 @@ import { frameSource, withCaseDriver } from "../entry/executor.mjs";
 
 let api;
 before(async () => {
-    api = await bodyClient();
+    api = await bodyClient(["test/program/bodies/variants.tsonic.ts"]);
 });
 
 const shared = `
@@ -136,4 +136,46 @@ for (const [name, text, expected] of [
     ],
 ]) {
     test(name, () => assert.deepEqual(inputs(text, expected.length), expected));
+}
+
+// An element selected by the variable itself needs no copy of the index while the variable keeps its value.
+for (const [name, text, expected] of [
+    [
+        "an index that changes after the access",
+        "function run(a: int32[], n: uint32): int32 { let total = 0; let i: uint32 = 0; while (i < n) { total += a[i]; i += 1; } return total; }",
+        false,
+    ],
+    [
+        "an index that changes after a loan has ended",
+        "function run(a: mut<Box[]>, n: uint32): void { let i: uint32 = 0; while (i < n) { let box: mut<Box> = a[i]; box.add(); i += 1; } }",
+        false,
+    ],
+    [
+        "an index that changes while a loan uses it",
+        "function run(a: mut<Box[]>): int32 { let i: uint32 = 1; let box: mut<Box> = a[i]; i = 0; return box.add(); }",
+        true,
+    ],
+    [
+        "an index that changes in one branch while a loan uses it",
+        "function run(a: mut<Box[]>, b: boolean): int32 { let i: uint32 = 1; let box: mut<Box> = a[i]; if (b) { i = 0; } return box.add(); }",
+        true,
+    ],
+    [
+        "an index that changes in a later operand",
+        "function run(a: int32[]): int32 { let i: uint32 = 1; return pair(a[i], moved(i)); } function moved(i: mut<uint32>): int32 { i = 0; return 1; }",
+        false,
+    ],
+]) {
+    test(name, () => {
+        const body = bodyOf(text);
+        const saves = body
+            .named("projection")
+            .filter(row => api.variantPart(row.value.part) === "Element")
+            .map(row => row.value.part.value.selector.save !== null);
+        assert.ok(saves.length !== 0);
+        assert.deepEqual(
+            saves,
+            saves.map(() => expected),
+        );
+    });
 }

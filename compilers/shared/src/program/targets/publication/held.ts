@@ -1,5 +1,5 @@
 import { Id } from "../../../base/identity/id.js";
-import { type Uint32Vector, zeros } from "../../../base/identity/uint32-vector.js";
+import { Uint32Vector, zeros } from "../../../base/identity/uint32-vector.js";
 import { expressionInputs } from "../../../core/bodies/children.js";
 import { Compare as Comparison, Literal, Negate, Projection, Read, Scalar } from "../../../core/bodies/expressions.js";
 import { type Fillers, wholeSlot } from "../../../core/bodies/fillers.js";
@@ -7,17 +7,21 @@ import type { Child } from "../../../core/bodies/links.js";
 import { ExpressionRef, Point, sameNode } from "../../../core/bodies/structure.js";
 import type { PointUses } from "../../../core/bodies/uses.js";
 import { type Use, type Verified, slotOf, useRead, useTake } from "../../../core/bodies/verified.js";
-import type { Support } from "../../../core/bodies/release.js";
+import type { Support, SupportId } from "../../../core/bodies/release.js";
+import { blocksOf } from "../../../core/bodies/walk.js";
 import { Call } from "../../../core/operations/call.js";
+import { Choose } from "../../../core/operations/control.js";
 import { Arithmetic, Compare, Not, Unary } from "../../../core/operations/compute.js";
 import type { OperationId, OperationRow } from "../../../core/operations/operation.js";
 import { Borrow, Copy } from "../../../core/operations/transfer.js";
-import { FieldStep, type Place, SharedStep, TargetStep } from "../../../core/storage/place.js";
-import { InputSlot, type Slot, isLocal, isTemporary } from "../../../core/storage/slot.js";
-import { is, move, type uint32 } from "../../../platform/core.js";
+import { FieldStep, type Place, type PlaceId, SharedStep, TargetStep, selector } from "../../../core/storage/place.js";
+import { InputSlot, type Slot, type SlotId, isLocal, isTemporary } from "../../../core/storage/slot.js";
+import { type ImplicitlyCopyable, is, move, type mut, type uint32 } from "../../../platform/core.js";
 import { type List, appendRow, createList, popRow, rowAt, rowCount } from "../../../platform/list.js";
+import { type Outline, Spot } from "../../rows/outline.js";
 import type { Homes } from "../control/homes.js";
 import { crossed, plainFields } from "../control/storage.js";
+import { preserved } from "../selection/transfers.js";
 
 // The verifier can record the same grant at acquisition and at use.
 // These rows do not create a second consumer of the loan temporary.
@@ -252,4 +256,140 @@ export function heldReads(code: Verified, points: PointUses, makers: Fillers, ho
         }
     }
     return move(saves);
+}
+
+function namesIndex(code: Verified, index: SlotId, place: PlaceId): boolean {
+    const view = code.body.place(place);
+    const root = view.root;
+    if (is<Id<Slot>>(root) && root.same(index)) {
+        return true;
+    }
+    for (let i: uint32 = 0; i < view.steps.count; i += 1) {
+        const at = selector(code.body.step(code.body.at(view.steps, i)));
+        if (at !== null && at.same(index)) {
+            return true;
+        }
+    }
+    return false;
+}
+
+// Whether the loan reaches its backing through this index. A support keeps the steps that lead from its parent.
+function reachesThrough(code: Verified, index: SlotId, first: SupportId): boolean {
+    let next: SupportId | null = first;
+    while (next !== null) {
+        const right = code.support(next);
+        if (namesIndex(code, index, right.at) || namesIndex(code, index, right.backing)) {
+            return true;
+        }
+        for (let i: uint32 = 0; i < right.through.count; i += 1) {
+            const at = selector(code.body.step(code.at(right.through, i)));
+            if (at !== null && at.same(index)) {
+                return true;
+            }
+        }
+        next = right.parent;
+    }
+    return false;
+}
+
+// Whether this operation selects with the index, itself or through a loan.
+function selectsWith(code: Verified, index: SlotId, by: OperationId): boolean {
+    const uses = code.uses(by);
+    for (let i: uint32 = 0; i < uses.count; i += 1) {
+        const use = code.use(code.at(uses, i));
+        const subject = use.subject;
+        if (is<Id<Slot>>(subject) ? subject.same(index) : is<Id<Place>>(subject) && namesIndex(code, index, subject)) {
+            return true;
+        }
+        for (let j: uint32 = 0; j < use.support.count; j += 1) {
+            if (reachesThrough(code, index, code.at(use.support, j))) {
+                return true;
+            }
+        }
+    }
+    return false;
+}
+
+// What the operations of one stretch of the body do with a copied index.
+class IndexEvents {
+    changes: boolean;
+    selects: boolean;
+
+    constructor() {
+        this.changes = false;
+        this.selects = false;
+    }
+
+    // The operation and everything in its blocks.
+    add(this: mut<IndexEvents>, code: Verified, copy: CopiedIndex, first: OperationId): void {
+        let pending = new Uint32Vector(0xffff_ffff);
+        pending.append(first.position);
+        while (pending.count() !== 0) {
+            const id = new Id<OperationRow>(pending.pop());
+            if (!code.reached(id)) {
+                continue;
+            }
+            this.changes = this.changes || !preserved(code, copy.original, id, null);
+            this.selects = this.selects || selectsWith(code, copy.index, id);
+            const parts = blocksOf(code.body.row(id).operation);
+            for (let i: uint32 = 0; i < rowCount(parts); i += 1) {
+                const part = rowAt(parts, i);
+                for (let j: uint32 = 0; j < part.count; j += 1) {
+                    pending.append(code.body.operation(part, j).position);
+                }
+            }
+        }
+    }
+}
+
+// An index slot and the variable that it copies.
+export class CopiedIndex implements ImplicitlyCopyable {
+    readonly index: SlotId;
+    readonly original: SlotId;
+
+    constructor(index: SlotId, original: SlotId) {
+        this.index = index;
+        this.original = original;
+    }
+}
+
+// Nothing changes the variable between its copy into the index and the last access that selects with the index.
+// A round makes its own copy, so a change after that access concerns only the next copy.
+export function keepsIndex(code: Verified, outline: Outline, maker: OperationId, copy: CopiedIndex): boolean {
+    let spot = outline.spot(maker);
+    let changed = false;
+    while (true) {
+        for (let at = spot.position + 1; at < outline.size(spot.block); at += 1) {
+            let events = new IndexEvents();
+            events.add(code, copy, outline.operation(code.body, new Spot(spot.block, at)));
+            changed = changed || events.changes;
+            if (events.selects && changed) {
+                return false;
+            }
+        }
+        const owner = outline.owner(spot.block);
+        if (owner === 0) {
+            return true;
+        }
+        const outer = new Id<OperationRow>(owner - 1);
+        const operation = code.body.row(outer).operation;
+        // The other arm of a choice does not run. What else stands in a loop or beside a handler can run next.
+        if (!is<Choose>(operation)) {
+            const here = outline.operation(code.body, new Spot(spot.block, 0));
+            const parts = blocksOf(operation);
+            let events = new IndexEvents();
+            for (let i: uint32 = 0; i < rowCount(parts); i += 1) {
+                const part = rowAt(parts, i);
+                const own = part.count !== 0 && code.body.operation(part, 0).same(here);
+                for (let j: uint32 = 0; j < (own ? spot.position : part.count); j += 1) {
+                    events.add(code, copy, code.body.operation(part, j));
+                }
+            }
+            if (events.selects) {
+                return false;
+            }
+            changed = changed || events.changes;
+        }
+        spot = outline.spot(outer);
+    }
 }

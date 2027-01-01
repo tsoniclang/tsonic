@@ -5,6 +5,9 @@
  */
 
 import { design } from "../../../design.js";
+import type { ImplicitlyCopyable } from "../../../platform/core.js";
+import type { Outline } from "../../rows/outline.js";
+import type { SlotId } from "../../../core/storage/slot.js";
 import type { Uint32Vector } from "../../../base/identity/uint32-vector.js";
 import type { Fillers } from "../../../core/bodies/fillers.js";
 import type { PointUses } from "../../../core/bodies/uses.js";
@@ -61,5 +64,28 @@ export function heldReads(code: Verified, points: PointUses, makers: Fillers, ho
 
 /** [lld] An unchanged read whose root still exists at the use. */
 export function fixed(code: Verified, points: PointUses, homes: Homes, ref: ExpressionRef, site: OperationId): boolean {
+    design();
+}
+
+/** [lld]
+ * An index slot and the variable that it copies.
+ */
+export class CopiedIndex implements ImplicitlyCopyable {
+    readonly index: SlotId;
+    readonly original: SlotId;
+
+    constructor(index: SlotId, original: SlotId) {
+        design();
+    }
+}
+
+/** [lld]
+ * Whether every access that selects with the copied index can select with the variable itself. Read the operations from
+ * the copy to the end of its block, then go outward through the owners. Every access that is reached through a loan of
+ * the element counts too: its support names the index in `through`. A change of the variable before such an access keeps
+ * the home. A change after the last one does not. The other arm of a choice never runs after the copy. In the other parts
+ * of a loop or a handler the order is not known, so an access there keeps the home.
+ */
+export function keepsIndex(code: Verified, outline: Outline, maker: OperationId, copy: CopiedIndex): boolean {
     design();
 }

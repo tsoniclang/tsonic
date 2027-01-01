@@ -244,7 +244,8 @@ A steady value never waits in a synchronous body: a literal, a module constant o
 | `rows[at()].add(next())` | a home for the element, because the index is work |
 | `f(first(), a[index()])` with a home for the index | a home for `first()`, which has to run before the statement of the index |
 | `const p: mut<T> = a[i]; p.add()`, and nothing assigns `i` | none for `i`. The change reaches the element, and the index only selects it |
-| `const p: mut<T> = a[i]; i = 0; p.add()` | a home for `i`, because the variable itself changes |
+| `const p: mut<T> = a[i]; i = 0; p.add()` | a home for `i`, because the variable changes before the last access with it |
+| `while (i < n) { total += a[i]; i += 1; }` | none for `i`. The change comes after the last access, and the next round reads `i` again |
 | `compare(5)` with a lent constant | none, the reader takes it at once |
 | `start(5)` whose task keeps the loan | a home for the constant |
 
@@ -320,7 +321,7 @@ After projection, give each possible failure its direct answer at the supplied e
 Represent the common work once per scope. Build a common suffix from the checked action identity, place and ownership, guard snapshot, changes, success and failure transitions and surviving context. Carry a differing reason or payload into that work as data. Do not duplicate it per reason, throwing expression or waiting parent. A late declaration can use a shorter entry into the same cleanup. For two conditional field orders keep the supplied selection. For an action whose failed successor differs, branch to that successor only. Never merge solely because two actions invoke the same function.
 
 1. Save the pending normal, return, error, break, continue or close transfer, including ownership of its payload. A native block can carry this implicitly. Distinguish only the alternatives still needed at a join.
-2. Sample guards on entry before any corresponding change. Clear the consumed duty before calling its end. A false guard performs neither the end nor its changes. Use the supplied order, including reverse acquisition for a partial object. Preserve independent flag changes even when no physical work remains.
+2. Sample guards on entry before any corresponding change. Clear the consumed duty before calling its end. A false guard performs neither the end nor its changes. Use the supplied order, including reverse acquisition for a partial object. A flag exists only for the tests that remain. When the projection drops its last test, it drops the flag with its first value and its changes.
 3. Follow the checked success or failed-end transition. A later escaping failure replaces the pending failure. Continue the remaining required ends. Run a required installation exactly once after the old end, including its failed path, before a handler can observe the destination. A shortened collection exposes its new length before ending the removed items.
 4. Run each finalizer once for that activation. A locally handled failure leaves the enclosing pending transfer intact. On escaping failure, end the displaced payload at its specified boundary. Its failed end can change the outgoing error again. Select the saved continuation only where execution actually differs.
 5. Native ownership or a lexical cleanup suffices when it consumes precisely the live parts at the specified time, in order and with the same effects. An infallible unlock can still be observable. A native automatic end cannot report a fallible hook through an unrelated exception or panic. Use explicit typed control for any difference. No raw storage, address cast, invented initial value, per-action callback list or runtime copy of the verifier graph.
