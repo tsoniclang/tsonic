@@ -28,17 +28,17 @@ export function held(code: Verified, points: PointUses, homes: Homes, maker: Ope
 }
 
 /** [lld]
- * Whether taking the value of the maker only at the site could give another value or lose it. This is the interval test
- * and the proof of a steady value without the questions about its home. A direct operand runs in its own place before its
- * later siblings, so that in `f(next(), other())` the second call does not separate the first value from `f`.
+ * Whether the maker gives the same value, without an effect, if it runs only at the site. This is the proof of a steady
+ * value without the questions about its home. Ask it after the interval test `crossed`. A direct operand gives its points
+ * to that test: it runs in its own place before its later siblings, so that in `f(next(), other())` the second call does
+ * not separate the first value from `f`.
  */
-export function changes(
+export function settled(
     code: Verified,
     points: PointUses,
     homes: Homes,
     maker: OperationId,
     site: OperationId,
-    direct: boolean,
 ): boolean {
     design();
 }

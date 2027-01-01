@@ -161,24 +161,21 @@ export function held(code: Verified, points: PointUses, homes: Homes, maker: Ope
         !homes.required(slot.position) &&
         use.until.count === 0 &&
         directRights(code, maker, use, state.rights);
-    return changes(code, points, homes, maker, site, direct);
+    return (
+        crossed(code, homes.outline, maker, site, direct ? points : null) && !settled(code, points, homes, maker, site)
+    );
 }
 
-// Whether the value of the maker can be another one, or be lost, if it is taken only at the site. A direct operand runs in
-// its own place before its later siblings, so that they do not separate it from the call.
-export function changes(
+// Whether the maker gives the same value, without an effect, if it runs only at the site.
+export function settled(
     code: Verified,
     points: PointUses,
     homes: Homes,
     maker: OperationId,
     site: OperationId,
-    direct: boolean,
 ): boolean {
-    if (!crossed(code, homes.outline, maker, site, direct ? points : null)) {
-        return false;
-    }
     const source = code.body.structure().link(maker).point.node;
-    return !is<ExpressionRef>(source) || !steady(code, points, homes, source, site);
+    return is<ExpressionRef>(source) && steady(code, points, homes, source, site);
 }
 
 // A read before the handoff, by its producing child. With no take at the handoff the read itself ends the interval.

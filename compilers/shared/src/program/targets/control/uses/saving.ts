@@ -26,8 +26,8 @@ import { Error, type borrow, is, type uint32 } from "../../../../platform/core.j
 import { rowAt, rowCount } from "../../../../platform/list.js";
 import { CopyValue, Lend, SelectOnly, StableInput } from "../events.js";
 import { immediateInput } from "../homes.js";
-import { borrowedCopy, plainFields, producedBacking, wholeBacking } from "../storage.js";
-import { changes, held } from "./held.js";
+import { borrowedCopy, crossed, plainFields, producedBacking, wholeBacking } from "../storage.js";
+import { held, settled } from "./held.js";
 import { insertion, type Observations } from "./observations.js";
 import { kindBoolean, kindChar } from "../../../../types/domains/domains.js";
 
@@ -196,7 +196,8 @@ function readsScalar(view: Observations, use: Use, maker: OperationId): boolean 
         !right.partial &&
         !view.homes.required(value.position) &&
         !view.homes.required(loan.position) &&
-        !changes(code, view.points, view.homes, maker, site, true)
+        (!crossed(code, view.homes.outline, maker, site, view.points) ||
+            settled(code, view.points, view.homes, maker, site))
     );
 }
 
