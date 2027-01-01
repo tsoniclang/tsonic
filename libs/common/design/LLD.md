@@ -871,8 +871,11 @@ executor entry points are as follows.
   Then look through the brokers of the process for waits on the same
   endpoint. Match identity, including when two endpoints refer to the
   same number. Post the ticket of each match into that broker's queue and
-  wake its owner. The owner fails those tickets with "Endpoint closed"
-  and no others. One path serves the owner and every other thread. A
+  wake its owner. The owner takes the posted numbers after each poll and
+  removes closed and ready tickets in one step. A close decides the
+  result even if the descriptor was ready in the same poll. Closed
+  tickets fail with "Endpoint closed". A post that fails after the close
+  is damage, as for a port. One path serves the owner and every other thread. A
   close needs no executor and creates no broker. No callback under a
   resource lock.
 * shutdown() ends admission and retires the set after posts
