@@ -320,7 +320,6 @@ function argumentProperties(layout: Layout, tree: Tree, types: mut<Struct[]>): v
         const item: borrow<Struct> = types[i];
         if (
             direct.contains(item.type.keyword) ||
-            item.duplicate ||
             item.definition !== item.type.keyword ||
             item.tags.len() !== 0 ||
             item.attributes.len() !== 0 ||

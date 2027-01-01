@@ -87,7 +87,7 @@ export function fieldOf(frame: mut<Frame>, receiver: uint32, position: uint32): 
         projection.typeArgument = owner.keyword;
         base = frame.add(move(projection));
     }
-    return frame.add(new FieldAccess(base, owner.product, position));
+    return frame.add(new FieldAccess(base, owner.struct(), position));
 }
 
 export function armOf(frame: mut<Frame>, source: Source, receiver: uint32, arm: TypeId): uint32 {
@@ -107,6 +107,9 @@ export function armOf(frame: mut<Frame>, source: Source, receiver: uint32, arm: 
     if (owner.nullable()) {
         const extract = owner.nullableReference ? "!" : ".GetValueOrDefault()";
         return frame.add(placeStep(["", extract], [receiver]));
+    }
+    if (owner.lentOptional) {
+        return frame.add(placeStep(["", ""], [receiver]));
     }
     if (owner.optional) {
         return frame.add(placeStep(["", ".Value"], [receiver]));

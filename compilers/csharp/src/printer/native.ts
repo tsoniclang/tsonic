@@ -192,7 +192,7 @@ function argument(symbols: Symbols, row: Adapter, input: Transport, name: string
     }
     let parts: string[] = [];
     for (let i: uint32 = 0; i < row.products[product].len(); i += 1) {
-        parts.push(argument(symbols, row, row.products[product][i], `${name}.${symbols.field(input.type.keyword, i)}`));
+        parts.push(argument(symbols, row, row.products[product][i], `${name}.${symbols.field(input.type.struct(), i)}`));
     }
     return "(" + parts.join(", ") + ")";
 }
@@ -202,7 +202,7 @@ function imported(symbols: Symbols, output: Transport, call: string): string {
         return returned(symbols, output, call);
     }
     const owner = output.type.keyword;
-    return `new ${owner} { ${symbols.field(owner, 0)} = ${symbols.support("Binding")}.Import(${call}.Item1) }`;
+    return `new ${owner} { ${symbols.field(output.type.struct(), 0)} = ${symbols.support("Binding")}.Import(${call}.Item1) }`;
 }
 
 // Import directly into the protected destination. A failing leaf must
@@ -214,7 +214,7 @@ function importField(symbols: Symbols, row: Adapter, field: Transport, from: str
     }
     let lines: string[] = [];
     for (let i: uint32 = 0; i < row.products[product].len(); i += 1) {
-        const next = `${to}.${symbols.field(field.type.keyword, i)}`;
+        const next = `${to}.${symbols.field(field.type.struct(), i)}`;
         lines.push(importField(symbols, row, row.products[product][i], `${from}.Item${i + 1}`, next));
     }
     return lines.join("\n        ");
@@ -302,7 +302,7 @@ function prepare(symbols: Symbols, row: Adapter, inputs: mut<string[]>, before: 
         }
         if (callback !== null && input.conversion === "DelegateRecord") {
             before.push(
-                `using var cb${i} = new Callback${callback}(${caller}a${i}.${symbols.field(input.type.keyword, 0)}.Take(), true);`,
+                `using var cb${i} = new Callback${callback}(${caller}a${i}.${symbols.field(input.type.struct(), 0)}.Take(), true);`,
             );
             inputs.push(`new global::System.ValueTuple<${input.native}>(new ${input.native}(cb${i}.Invoke))`);
             continue;
@@ -417,7 +417,7 @@ function collect(symbols: Symbols, row: Adapter, call: string, before: mut<strin
                 ? "returned"
                 : `returned.Item${slot.position}`;
         before.push(
-            importField(symbols, row, slot.transport, source, `record.${symbols.field(product.keyword, member)}`),
+            importField(symbols, row, slot.transport, source, `record.${symbols.field(product.struct(), member)}`),
         );
     }
     if (!product.storage()) {
@@ -547,9 +547,9 @@ function writebacks(symbols: Symbols, lines: mut<string[]>, row: Adapter, cleanu
             if (names[f].isEmpty()) {
                 continue;
             }
-            lines.push(`        fields${i}.@${names[f]} = a${i}.${symbols.field(input.type.keyword, f)};`);
+            lines.push(`        fields${i}.@${names[f]} = a${i}.${symbols.field(input.type.struct(), f)};`);
             if (input.mode === "ref ") {
-                cleanup.push(`a${i}.${symbols.field(input.type.keyword, f)} = fields${i}.@${names[f]};`);
+                cleanup.push(`a${i}.${symbols.field(input.type.struct(), f)} = fields${i}.@${names[f]};`);
             }
         }
     }

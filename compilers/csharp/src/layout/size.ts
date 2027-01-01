@@ -1,3 +1,4 @@
+import type { SelectedBody } from "@program/targets/control/bodies";
 import { Generics } from "./generic.js";
 import { Routines } from "./routines.js";
 import { Definitions } from "@program/targets/definitions";

@@ -30,6 +30,13 @@ internal readonly struct Loan<T>
     internal Loan(Location<T> source) => Source = source;
     internal Loan(Getter<T> read) => Source = new Projection(read);
     internal ref T Value => ref Source.Value;
+
+    // The place of a stored loan of `T | null`.
+    internal ref readonly T OrAbsent()
+    {
+        if (Source is null) return ref Absent.Of<T>();
+        return ref Source.Value;
+    }
 }
 
 internal delegate ref T Project<in P, T>(P owner);

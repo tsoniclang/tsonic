@@ -2,7 +2,7 @@ import { Id } from "@base/identity/id";
 import type { TypeRow } from "@types/rows/type-rows";
 import type { ModuleKey } from "@source/project";
 import type { TypeNames } from "@program/types/public-names";
-import { reservedProduct } from "../layout/products.js";
+import { reservedProduct } from "../layout/naming.js";
 import { className, title } from "../layout/platform.js";
 import { selectFrame } from "../selection/runtime/frame.js";
 import { replace } from "lang:storage";
@@ -18,7 +18,6 @@ import { type Struct, distinct, identifierKey } from "../tree/item.js";
 import { foreignCalls } from "../printer/foreign.js";
 import { nativeSymbols } from "../printer/symbol.js";
 import { Notices } from "../printer/attribute.js";
-import { specialize } from "./definitions.js";
 import type { Routine } from "../tree/routine.js";
 import { CheckedElement, Invoke, Reference, Syntax, type Expression } from "../tree/expression.js";
 import { Assign, Declare, Return, LocalFunction, type Statement } from "../tree/statement.js";
@@ -190,7 +189,6 @@ export function emitProject(program: Program, options: CSharpOptions, selection:
         exports.len() === 0 ? "" : space,
         options.styleNames,
     );
-    specialize(program, selected, table, tree);
     let symbols = new Symbols(tree, types, project.runtime.len() !== 0, move(modules));
     symbols.collect(tree, types);
     planImports(program, symbols, types, options.styleNames);
@@ -266,8 +264,8 @@ function writeTypes(
         layouts.push(support);
     }
     for (const item of types) {
-        if (!item.duplicate && !symbols.modules.homes.containsKey(item.id)) {
-            const members: borrow<string[] | null> = symbols.bodies.get(item.type.keyword);
+        if (!symbols.modules.homes.containsKey(item.id)) {
+            const members: borrow<string[] | null> = symbols.bodies.get(item.stem);
             layouts.push(printType(item, members, symbols));
         }
     }
@@ -422,7 +420,7 @@ function methodHomes(tree: mut<Tree>, declarations: Map<string, uint32>, modules
         }
         const receiver = tree.methods[i].receiver;
         if (receiver !== null && !tree.methods[i].explicitReceiver) {
-            const home = declarations.get(tree.methods[i].variables[receiver].type.keyword);
+            const home = declarations.get(tree.methods[i].variables[receiver].type.keyword.split("<")[0]);
             if (home !== null && home !== tree.methods[i].sourceModule) {
                 tree.methods[i].sourceModule = home;
                 moved.push(i);
@@ -450,16 +448,15 @@ function declarationNames(files: mut<SourceFiles>, types: Struct[], naming: Type
     let choices = new Map<uint32, string>();
     for (const item of types) {
         const home = files.homes.get(item.id);
-        if (home === null || item.duplicate) {
+        if (home === null) {
             continue;
         }
         const file = files.files[home];
         const base = file.slice(file.start(), file.findLast("/") ?? file.start()) + "/";
         owners.set(item.id, base);
-        const key = item.type.keyword;
-        const stem = item.definition.split("<")[0];
-        occupied.insert(base + identifierKey(stem));
-        if (key !== item.definition) {
+        const key = item.stem;
+        occupied.insert(base + identifierKey(item.stem));
+        if (item.parameters.len() !== 0) {
             continue;
         }
         const plain = className(title(naming.plainType(new Id<TypeRow>(item.id)), style));
@@ -470,7 +467,7 @@ function declarationNames(files: mut<SourceFiles>, types: Struct[], naming: Type
     for (const item of types) {
         const plain = choices.get(item.id);
         if (plain !== null && occupied.insert(owners[item.id] + identifierKey(plain))) {
-            files.declared.set(item.type.keyword, plain);
+            files.declared.set(item.stem, plain);
         }
     }
     return move(occupied);
@@ -494,15 +491,11 @@ function sourceFiles(
         reserved.insert(name);
     }
     for (const item of types) {
-        const storage = item.storageHome;
-        if (storage !== null) {
-            modules.insert(storage);
-        }
         const fallback = naming.home(new Id<TypeRow>(item.id));
-        const home = item.familyHome ?? (fallback === null ? null : fallback.position);
+        const home = item.home ?? (fallback === null ? null : fallback.position);
         if (home !== null) {
             homes.set(item.id, home);
-            declarations.set(item.type.keyword, home);
+            declarations.set(item.stem, home);
             modules.insert(home);
         }
     }
@@ -552,17 +545,12 @@ function sourceFiles(
     for (const item of types) {
         const home = result.homes.get(item.id);
         const space = home === null ? "Tsonic.Generated" : result.spaces[home];
-        const storage = item.storageHome;
-        if (storage !== null) {
-            result.products.set(item.storageName, result.spaces[storage]);
-            occupied.insert(result.spaces[storage] + "." + item.storageName);
+        if (item.parameters.len() === 0) {
+            result.products.set(item.stem, space);
+        } else {
+            result.families.set(item.stem, space);
         }
-        result.products.set(item.type.keyword, space);
-        const stem = item.definition.split("<")[0];
-        if (item.definition.contains("<")) {
-            result.families.set(stem, space);
-        }
-        occupied.insert(space + "." + (result.declared.get(item.type.keyword) ?? stem));
+        occupied.insert(space + "." + (result.declared.get(item.stem) ?? item.stem));
     }
     let pending: uint32[] = [];
     for (const file of result.files) {
@@ -620,10 +608,7 @@ function declareIn(scopes: mut<Map<string, Set<string>>>, space: string, name: s
 function productIndices(types: Struct[]): Map<string, uint32 | null> {
     let indices = new Map<string, uint32 | null>();
     for (const item of types) {
-        indices.set(item.type.keyword, item.id);
-        if (item.storageHome !== null) {
-            indices.set(item.storageName, null);
-        }
+        indices.set(item.stem, item.id);
     }
     return move(indices);
 }

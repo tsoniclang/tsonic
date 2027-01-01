@@ -39,13 +39,12 @@ export class Notes {
 }
 
 export class Struct {
-    storageHome: uint32 | null;
-    storageName: string;
-    storedFields: Map<uint32, string>;
-    familyHome: uint32 | null;
-    definition: string;
+    // The module of a generic declaration.
+    home: uint32 | null;
+    // The name without the parameters, which follow in their own text: Map, <K, V, KItems, VItems>.
+    stem: string;
+    parameters: string[];
     constraints: string;
-    duplicate: boolean;
     notes: Notes;
     fieldNotes: Map<uint32, Notes>;
     placement: Placement | null;
@@ -54,6 +53,10 @@ export class Struct {
     properties: Set<uint32>;
     alignment: uint32;
     fieldsOnly: Set<uint32>;
+    // The name with the parameters: Map<K, V, KItems, VItems>.
+    definition(): string {
+        return this.parameters.len() === 0 ? this.stem : this.stem + "<" + this.parameters.join(", ") + ">";
+    }
     id: uint32;
     names: string[];
     fields: Type[];
@@ -62,13 +65,10 @@ export class Struct {
     unionPattern: boolean;
 
     constructor(type: Type) {
-        this.storageHome = null;
-        this.storageName = "";
-        this.storedFields = new Map<uint32, string>();
-        this.familyHome = null;
-        this.definition = type.keyword;
+        this.home = null;
+        this.stem = type.keyword;
+        this.parameters = [];
         this.constraints = "";
-        this.duplicate = false;
         this.type = type;
         this.placement = null;
         this.notes = new Notes();

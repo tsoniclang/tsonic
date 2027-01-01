@@ -109,7 +109,7 @@ function alternatives(layout: Layout, choices: Alternatives, row: mut<Dispatch>,
             if (layout.locals.containsKey(target)) {
                 continue;
             }
-            if (rowCount(choices.selected.body(target, new Host()).signature.captures) !== 0) {
+            if (rowCount(layout.shapes.body(target).signature.captures) !== 0) {
                 row.environments.insert(target);
             }
             row.targets.push(target);

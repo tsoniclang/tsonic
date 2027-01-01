@@ -1,3 +1,4 @@
+import { ended } from "../values/transfer.js";
 import { type Work, Action, Arrive, EndValue, Install, StepRef } from "@program/targets/control/cleanup";
 import type { EntryKey } from "@program/targets/control/events";
 import { platformOwner } from "../../layout/class.js";
@@ -134,9 +135,7 @@ export function replace(
                 const old = frame.keep(swap);
                 frame.type = outer;
                 completeAt(frame, source, node.install);
-                const close = frame.add(
-                    new Syntax(["", frame.routine.expressionTypes[prepared].operation("End")], [old]),
-                );
+                const close = ended(frame, frame.routine.expressionTypes[prepared], old);
                 frame.emit(new NativeEvaluate(close));
             } else {
                 const held = count > 1 || saved ? prepared : frame.keep(prepared);
@@ -262,13 +261,13 @@ export function bindParts(frame: mut<Frame>, source: Source, node: Destructure<U
             } else {
                 const value =
                     field !== null && !owner.block && !owner.view
-                        ? frame.add(new FieldAccess(base, owner.keyword, field))
+                        ? frame.add(new FieldAccess(base, owner.struct(), field))
                         : elementOf(frame, base, index, take, false);
                 if (count !== null && (owner.block || owner.view)) {
                     const size = frame.add(new Reference(frame.homes.local(count)));
                     const original = source.body.expression(node.source.expression).type;
                     const element = source.program.types.argument(original, 0);
-                    const staged = deliverValue(frame, source, element, source.body.binding(target).type, value);
+                    const staged = deliverValue(frame, source, element, source.body.binding(target).type, value, frame.routine.variables[home].type);
                     const safe = frame.add(new Syntax([cast, " < ", " ? ", " : default"], [index, size, staged]));
                     frame.emit(new NativeDeclare(home, safe, false));
                 } else {

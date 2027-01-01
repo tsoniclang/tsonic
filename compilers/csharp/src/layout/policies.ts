@@ -119,7 +119,12 @@ export class Policies {
         const sites = source.operations(id);
         for (let i: uint32 = 0; i < rowCount(sites.ends); i += 1) {
             const end = rowAt(sites.ends, i);
-            const root = is<EndValue>(end) ? end.value.root : is<EndRange>(end) ? end.source : null;
+            let root: BindingRef | Id<Declaration> | null = null;
+            if (is<EndValue>(end)) {
+                root = end.value.root;
+            } else if (is<EndRange>(end)) {
+                root = end.source;
+            }
             if (root !== null && !is<Id<Declaration>>(root)) {
                 const row = body.binding(root);
                 this.stores(program, source, subject, new Written(row.declared, row.type, 0));

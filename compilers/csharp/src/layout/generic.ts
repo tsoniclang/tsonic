@@ -45,9 +45,15 @@ export class GenericForm {
         this.extras = move(extras);
     }
 
-    // <K, V, KItems, VItems, TWord>
-    parameters(): string {
-        return "<" + parameterNames(this.names, this.extras).join(", ") + ">";
+    // Map<K, V, KItems, VItems>
+    definition(): string {
+        const names = this.list();
+        return names.len() === 0 ? this.stem : this.stem + "<" + names.join(", ") + ">";
+    }
+
+    // K, V, KItems, VItems, TWord
+    list(): string[] {
+        return parameterNames(this.names, this.extras);
     }
 
     extra(field: uint32): string | null {
@@ -127,6 +133,12 @@ export class Generics {
     number(type: TypeId): uint32 | null {
         const at = this.index.at(type.position);
         return at === 0 ? null : at - 1;
+    }
+
+    // The struct that declares a type: its form, or the type itself.
+    product(program: Program, type: TypeId): uint32 {
+        const form = this.number(type);
+        return form === null ? type.position : program.types.count() + form;
     }
 
     count(): uint32 {

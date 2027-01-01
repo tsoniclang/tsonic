@@ -1,4 +1,3 @@
-import { Obligation } from "../../tree/expression.js";
 import type { Definitions, Representatives } from "@program/targets/definitions";
 import { dispatchKey } from "../../layout/view.js";
 import { resultRole } from "@program/targets/selection/suggestions";
@@ -6,6 +5,8 @@ import type { Type } from "../../tree/type.js";
 import { kindNever } from "@types/domains/domains";
 import { sameStruct, tagged } from "../../layout/union.js";
 import { armType } from "../../layout/typing.js";
+import { callArguments, formalSlot } from "../types/signature.js";
+import { optionalForm } from "../values/optional.js";
 import { deliverValue } from "../values/union.js";
 import { type Frame, ArmBinding, loaded, mark } from "../frame/frame.js";
 import type { Source } from "../frame/source.js";
@@ -66,7 +67,7 @@ import { Evaluate, Raise, Declare, Assign, Try, If } from "../../tree/statement.
 import { closePaused } from "../suspension/close.js";
 import { BindingRef, Observe, samePoint, type ExpressionRef, type Point } from "@core/bodies/structure";
 import type { Selection } from "@program/targets/publication/select";
-import { convertedPlace, observe, presentArguments, save } from "./places.js";
+import { observe, presentArguments, save } from "./places.js";
 
 export function handoff(frame: mut<Frame>, source: Source, call: Call<Use, Invocation>, values: mut<uint32[]>): void {
     const bounds = call.bounds;
@@ -92,50 +93,35 @@ export function invoke(
     const signature = call.target.signature;
     // The closed instance can return just the members selected by a proof.
     // Its result must survive the invocation cleanup in its own representation.
+    const target: borrow<Target> = call.target.target;
+    const wanted = frame.type;
+    const formal =
+        is<CallSignature>(signature) && !source.program.types.kind(signature.result).same(kindNever)
+            ? is<Id<InstanceKey>>(target)
+                ? formalSlot(source.layout.shapes, frame.scopes, source.body, id, target, null, signature.result)
+                : armType(source.layout.shapes, signature.result)
+            : null;
     const narrow =
         is<CallSignature>(signature) &&
+        formal !== null &&
         signature.content.owned() &&
         tagged(source.program, destination) &&
-        !sameStruct(source.program, signature.result, destination) &&
-        !source.program.types.kind(signature.result).same(kindNever)
+        (formal.optional !== wanted.optional || !sameStruct(source.program, signature.result, destination))
             ? signature.result
             : null;
     const home = frame.resultHome;
     if (narrow !== null) {
         frame.resultHome = null;
-        frame.type = armType(source.layout.shapes, narrow);
+    }
+    if (formal !== null && (narrow !== null || (optionalForm(formal) && is<Id<InstanceKey>>(target)))) {
+        frame.type = formal;
     }
     const ready = writeInvocation(frame, source, call, values, id);
     frame.resultHome = home;
     if (narrow !== null) {
-        return deliverValue(frame, source, narrow, destination, ready);
+        return deliverValue(frame, source, narrow, destination, ready, wanted);
     }
     return ready;
-}
-
-function openArguments(source: Source, id: ExpressionRef, code: mut<Invoke>): void {
-    const caller = source.body.id;
-    if (
-        is<Id<InstanceKey>>(caller) &&
-        (source.body.definition.owner !== null || rowCount(source.body.definition.actuals) !== 0)
-    ) {
-        const definitions: borrow<Definitions> = source.layout.shapes.table.definitions;
-        const requirement = definitions.requirement(caller, id);
-        if (requirement !== null) {
-            code.requirement = new Obligation(
-                requirement.owner.position,
-                requirement.contract.position,
-                requirement.member.position,
-            );
-            return;
-        }
-        const open = definitions.call(caller, id);
-        if (open !== null) {
-            for (let i: uint32 = 0; i < open.actuals.count; i += 1) {
-                code.openArguments.push(source.program.types.argument(open.actuals, i).position);
-            }
-        }
-    }
 }
 
 function invocationResult(source: Source, target: Target, type: Type, method: uint32): Type {
@@ -183,8 +169,8 @@ function writeInvocation(
             code.scopedWorker = source.layout.shapes.selected.facts.bodies.instance(worker);
         }
     } else if (is<Id<InstanceKey>>(target)) {
-        code.method = source.layout.shapes.selected.facts.bodies.instance(target);
-        openArguments(source, id, code);
+        code.method = source.layout.shapes.table.routines.first(target.position);
+        callArguments(source.layout.shapes, frame.scopes, source.body, id, target, code);
     } else if (is<Id<ClosureKey>>(target)) {
         code.method = source.layout.shapes.selected.facts.bodies.closure(target);
     } else if (is<DispatchSlot>(target)) {
@@ -238,6 +224,10 @@ function writeInvocation(
         const output = invocationResult(source, target, frame.type, code.method);
         if (output.refReturn.isEmpty()) {
             frame.type = output;
+        } else if (output.lentOptional) {
+            frame.type = output;
+            frame.type.address = false;
+            frame.type.refReturn = "";
         }
     }
     const value = frame.add(move(code));

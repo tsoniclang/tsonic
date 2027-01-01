@@ -241,9 +241,27 @@ export function unionLoan(type: Type): Type {
     return result;
 }
 
+// A read loan of `T | null` is a reference to the T, or no reference.
+export function optionalLoan(type: Type): Type {
+    let result = new Type(type.viewItem);
+    result.declared = type.declared;
+    result.closed = type.closed;
+    result.scope = type.scope;
+    result.interior = type.interior;
+    result.itemRelease = type.itemRelease;
+    result.lentOptional = true;
+    return result;
+}
+
 export function resultType(type: Type, read: boolean, ownedResult: boolean, descriptor: boolean): Type {
     if (read && type.union) {
         return unionLoan(type);
+    }
+    if (read && type.optional) {
+        let place = optionalLoan(type);
+        place.address = true;
+        place.refReturn = descriptor ? "" : "ref readonly ";
+        return place;
     }
     let result = type;
     result.writableView = type.view && !read;

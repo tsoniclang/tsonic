@@ -67,11 +67,24 @@ class Root {
     }
 }
 
+// What the parameters of a declaration stand for: an application of a type, or one call of a function.
+class Applied {
+    readonly owner: Written | null;
+    readonly subject: Subject | null;
+    readonly actuals: Written[];
+
+    constructor(owner: Written | null, subject: Subject | null, actuals: owned<Written[]>) {
+        this.owner = owner;
+        this.subject = subject;
+        this.actuals = move(actuals);
+    }
+}
+
 // The scope of a body, and one for each application whose fields it reaches. The field `key: K` of a Row<string, V> is a
 // string there, and its `value: V` has the V of the body.
 export class Scopes {
     private root: Root | null;
-    private rows: Written[];
+    private rows: Applied[];
 
     constructor() {
         this.root = null;
@@ -92,8 +105,8 @@ export class Scopes {
 
     enter(this: mut<Scopes>, application: Written): uint32 {
         for (let i: uint32 = 0; i < this.rows.len(); i += 1) {
-            const row = this.rows[i];
-            if (row.scope === application.scope && row.type.same(application.type)) {
+            const row = this.rows[i].owner;
+            if (row !== null && row.scope === application.scope && row.type.same(application.type)) {
                 const left = row.declared;
                 const right = application.declared;
                 if (left === null ? right === null : right !== null && left.same(right)) {
@@ -101,13 +114,14 @@ export class Scopes {
                 }
             }
         }
-        this.rows.push(application);
+        this.rows.push(new Applied(application, null, []));
         return this.rows.len();
     }
 
-    // The application whose declaration a scope belongs to. Null for the body itself.
-    application(scope: uint32): Written | null {
-        return scope === 0 ? null : this.rows[scope - 1];
+    // The scope of the signature of a function that is called.
+    enterCall(this: mut<Scopes>, subject: Subject, actuals: owned<Written[]>): uint32 {
+        this.rows.push(new Applied(null, subject, move(actuals)));
+        return this.rows.len();
     }
 
     // A parameter of the body that is written. Null if the body depends on its argument, or for any other type.
@@ -143,7 +157,19 @@ export class Scopes {
         if (written.scope === 0) {
             return null;
         }
-        const owner = this.rows[written.scope - 1];
+        const row: borrow<Applied> = this.rows[written.scope - 1];
+        const subject = row.subject;
+        const owner = row.owner;
+        if (subject !== null) {
+            const position = subject.position(program, declared);
+            if (position === null) {
+                throw new Error("A parameter outside the signature of its function");
+            }
+            return row.actuals[position];
+        }
+        if (owner === null) {
+            throw new Error("Missing an application");
+        }
         const source = program.types.at(owner.type).shape;
         if (is<ClassType>(source)) {
             return argumentAt(program, owner, shape.position);

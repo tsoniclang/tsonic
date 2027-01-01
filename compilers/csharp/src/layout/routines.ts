@@ -20,7 +20,7 @@ import type { Definitions, Representatives } from "@program/targets/definitions"
 import { instanceTarget } from "@program/targets/parameters/dependence";
 import { routineSubject } from "@program/targets/parameters/subject";
 import type { Selection } from "@program/targets/publication/select";
-import { type Generics, spellable, typed } from "./generic.js";
+import { spellable, typed } from "./generic.js";
 import { Written } from "./scopes.js";
 
 export class Routines {
@@ -74,6 +74,12 @@ export class Routines {
 
     open(number: uint32): boolean {
         return number < this.closed.count() && this.closed.at(number) === 0;
+    }
+
+    // Whether the body is for one application only, although its function or its class has parameters.
+    applied(body: SelectedBody): boolean {
+        const generic = rowCount(body.definition.actuals) !== 0 || body.definition.owner !== null;
+        return generic && body.number < this.closed.count() && this.closed.at(body.number) !== 0;
     }
 
     // A body for one application of a generic class stands beside its struct.
@@ -210,20 +216,4 @@ function callsClosed(
         }
     }
     return false;
-}
-
-// The type arguments that a call gives to the own parameters of a function.
-export class CallArguments {
-    owner: string[];
-    own: string[];
-
-    constructor() {
-        this.owner = [];
-        this.own = [];
-    }
-}
-
-export function policyAt(generics: Generics, program: Program, callee: Id<InstanceKey>, position: uint32): boolean {
-    const declaration = program.rows.generic(callee);
-    return declaration !== null && generics.policies.has(declaration.position, position);
 }

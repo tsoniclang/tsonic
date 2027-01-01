@@ -1,5 +1,5 @@
 import { resultType, scalarInput, storedInput } from "../../layout/loan.js";
-import { armType } from "../../layout/shape.js";
+import { armType } from "../../layout/typing.js";
 import { Host } from "@program/targets/control/bodies";
 import { Id } from "@base/identity/id";
 import type { DeliveryKey } from "@core/storage/key";
@@ -51,7 +51,7 @@ export function delivery(
         row.receivers.push(new Receiver(tag, concrete, mode(first.content, concrete.interior)));
         const method = choices.selected.facts.bodies.instance(id);
         row.targets.push(method);
-        const body = choices.selected.body(method, new Host());
+        const body = layout.shapes.body(method);
         const receiver = body.signature.receiver;
         if (receiver !== null && storedInput(layout.shapes, body, receiver, armType(layout.shapes, item.concrete))) {
             row.receiversKept.insert(method);

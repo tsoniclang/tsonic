@@ -6,7 +6,7 @@ import { Id } from "@base/identity/id";
 import type { TypeRow } from "@types/rows/type-rows";
 import type { Program } from "@program/rows/program";
 import type { Layout } from "../../layout/layout.js";
-import { armType } from "../../layout/shape.js";
+import { armType } from "../../layout/typing.js";
 import { Member, Reference } from "../../tree/expression.js";
 import { Routine } from "../../tree/routine.js";
 import type { Tree } from "../../tree/tree.js";

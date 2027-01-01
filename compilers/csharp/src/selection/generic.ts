@@ -13,7 +13,8 @@ import {
     kindList,
     kindUInt32,
 } from "@types/domains/domains";
-import { backedElement, wide, sequenceType } from "../layout/shape.js";
+import { backedElement, wide } from "../layout/shape.js";
+import { sequenceType } from "../layout/typing.js";
 import type { Layout } from "../layout/layout.js";
 import { Transport } from "../tree/binding.js";
 import type { Type } from "../tree/type.js";

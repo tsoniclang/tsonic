@@ -1,0 +1,127 @@
+// The forms of `T | null`: uint? and string? in a slot of a known type, Maybe<T> for every other T and for a type
+// argument, and for a read loan a reference to the T that can be absent.
+import type { Program } from "@program/rows/program";
+import { optionalPayload } from "@program/types/type-contents";
+import type { TypeId } from "@types/rows/type-rows";
+import { optionalLoan } from "../../layout/loan.js";
+import { absence, armTag, tagged } from "../../layout/union.js";
+import {
+    Aggregate,
+    Child,
+    DefaultValue,
+    type Expression,
+    Literal,
+    placeStep,
+    Reference,
+    Syntax,
+} from "../../tree/expression.js";
+import type { Type } from "../../tree/type.js";
+import { discard, type Frame } from "../frame/frame.js";
+
+export function optionalForm(type: Type): boolean {
+    return type.optional || type.lentOptional || type.nullable();
+}
+
+// The same value in the form that its destination has.
+export function adapt(frame: mut<Frame>, value: uint32, wanted: Type): uint32 {
+    const actual = frame.routine.expressionTypes[value];
+    if (!optionalForm(actual) || !optionalForm(wanted)) {
+        return value;
+    }
+    if (wanted.optional === actual.optional && wanted.lentOptional === actual.lentOptional) {
+        return value;
+    }
+    const outer = frame.type;
+    frame.type = wanted;
+    frame.type.address = false;
+    frame.type.refReturn = "";
+    let source = value;
+    if (wanted.lentOptional || actual.lentOptional) {
+        const row: borrow<Expression> = frame.routine.expressions[value];
+        if (is<Aggregate | DefaultValue | Literal>(row)) {
+            source = frame.keep(value);
+        }
+    }
+    let result: uint32;
+    if (wanted.lentOptional) {
+        const method = actual.optional ? "Maybe.Place" : "Absent.Place";
+        result = frame.add(new Syntax([`ref global::Tsonic.Runtime.${method}(in `, ")"], [source]));
+    } else if (wanted.optional) {
+        result = actual.lentOptional
+            ? frame.add(new Syntax([`global::Tsonic.Runtime.${wanted.itemRelease}.Read(in `, ")"], [source]))
+            : frame.add(new Syntax(["global::Tsonic.Runtime.Maybe.From(", ")"], [source]));
+    } else if (actual.lentOptional) {
+        const method = wanted.nullableReference ? "Reference" : "Read";
+        result = frame.add(new Syntax([`global::Tsonic.Runtime.Absent.${method}(in `, ")"], [source]));
+    } else {
+        result = frame.add(new Syntax(["", wanted.nullableReference ? ".Reference()" : ".Nullable()"], [source]));
+    }
+    frame.type = outer;
+    return result;
+}
+
+function absent(frame: mut<Frame>, wanted: Type): uint32 {
+    if (wanted.lentOptional) {
+        return frame.add(new Syntax([`ref global::Tsonic.Runtime.Absent.Of<${wanted.keyword}>()`], []));
+    }
+    let value = new DefaultValue();
+    value.keyword = wanted.keyword;
+    return frame.add(value);
+}
+
+// Null if the value is a larger union, which has a tag of its own.
+export function deliverOptional(
+    frame: mut<Frame>,
+    program: Program,
+    from: TypeId,
+    to: TypeId,
+    value: uint32,
+    wanted: Type,
+): uint32 | null {
+    const actual = frame.routine.expressionTypes[value];
+    if (optionalForm(actual)) {
+        return adapt(frame, value, wanted);
+    }
+    const outer = frame.type;
+    frame.type = wanted;
+    frame.type.address = false;
+    frame.type.refReturn = "";
+    let result: uint32 | null = null;
+    if (actual.keyword === "global::Tsonic.Runtime.UnionLoan") {
+        result = fromLoan(frame, program, to, value, wanted);
+    } else if (absence(program, from)) {
+        const item: borrow<Expression> = frame.routine.expressions[value];
+        if (!is<Literal | Reference | DefaultValue>(item)) {
+            discard(frame, value);
+        }
+        result = absent(frame, wanted);
+    } else if (actual.variable || !tagged(program, from)) {
+        if (wanted.lentOptional) {
+            result = frame.add(placeStep(["", ""], [value]));
+        } else {
+            const part = optionalPayload(program, to);
+            let aggregate = new Aggregate(wanted);
+            aggregate.armIndex = armTag(program, part ?? from);
+            aggregate.items.push(new Child(value));
+            result = frame.add(move(aggregate));
+        }
+    }
+    frame.type = outer;
+    return result;
+}
+
+function fromLoan(frame: mut<Frame>, program: Program, to: TypeId, value: uint32, wanted: Type): uint32 {
+    const inside = wanted.optional ? optionalLoan(wanted).keyword : wanted.keyword.split("?")[0];
+    const held = frame.keep(value);
+    if (wanted.lentOptional) {
+        const none = `.Tag == 0U ? ref global::Tsonic.Runtime.Absent.Of<${inside}>() : ref `;
+        return frame.add(new Syntax(["ref (", none, `.As<${inside}>())`], [held, held]));
+    }
+    const wrap = wanted.optional ? `new ${wanted.keyword}(` : "(";
+    return frame.add(
+        new Syntax(
+            ["(", `.Tag == 0U ? default(${wanted.keyword}) : ${wrap}`, `.Read<${inside}>()))`],
+            [held, held],
+        ),
+    );
+}

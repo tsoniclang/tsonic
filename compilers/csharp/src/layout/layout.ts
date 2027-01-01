@@ -17,7 +17,7 @@ import { argumentsOf } from "./application.js";
 import { typed } from "./generic.js";
 import { payloadOf } from "./policies.js";
 import { Written } from "./scopes.js";
-import { blockKind, nativeBlock, selectedPlain, wide } from "./shape.js";
+import { blockKind, nativeBlock, wide } from "./shape.js";
 import {
     aggregateType,
     armType,
@@ -140,19 +140,13 @@ export class Layout {
             return null;
         }
         const recursive = this.releasing.group(type) !== null;
-        const scalar = selectedPlain(this.shapes, type);
-        if (scalar !== null) {
-            if (scalar.nullable()) {
-                const payload = nullablePayload(program, type);
-                if (payload === null || this.physical(program, payload) === null) {
-                    return null;
-                }
-            }
-            return scalar;
-        }
         const inside = payloadOf(program, new Written(null, type, 0));
         if (inside !== null) {
             return this.physical(program, inside.type) === null ? null : armType(this.shapes, type);
+        }
+        const scalar = plainBinding(this.shapes, type);
+        if (scalar !== null) {
+            return scalar;
         }
         const task = taskType(this.shapes, type);
         if (task !== null) {

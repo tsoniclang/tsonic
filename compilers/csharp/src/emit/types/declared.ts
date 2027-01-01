@@ -8,10 +8,10 @@ import type { Definitions } from "@program/targets/definitions";
 import type { TypeId, TypeRow } from "@types/rows/type-rows";
 import { openArm, openField } from "../../layout/application.js";
 import { fieldRun } from "../../layout/class.js";
-import { unionLoan, wholeUnion } from "../../layout/loan.js";
+import { optionalLoan, unionLoan, wholeUnion } from "../../layout/loan.js";
 import { Scopes, Written } from "../../layout/scopes.js";
 import type { Shapes } from "../../layout/size.js";
-import { slotType } from "../../layout/typing.js";
+import { itemType, slotType } from "../../layout/typing.js";
 import { tagged } from "../../layout/union.js";
 import type { Type } from "../../tree/type.js";
 
@@ -47,7 +47,7 @@ export function writtenOf(type: Type, closed: TypeId): Written {
 // An alternative of a union, as the alias of the union writes it.
 export function armSlot(shapes: Shapes, scopes: mut<Scopes>, union: Written, arm: TypeId): Type {
     const program: borrow<Program> = shapes.program;
-    if (!union.open(program)) {
+    if (shapes.table.generics.form(union.type) === null) {
         return slotType(shapes, scopes, union.closed(arm));
     }
     const definitions: borrow<Definitions> = shapes.table.definitions;
@@ -63,7 +63,7 @@ export function armSlot(shapes: Shapes, scopes: mut<Scopes>, union: Written, arm
 export function fieldSlot(shapes: Shapes, scopes: mut<Scopes>, owner: Written, position: uint32): Type {
     const program: borrow<Program> = shapes.program;
     const field = program.field(program.at(fieldRun(program, owner.type), position));
-    if (!owner.open(program)) {
+    if (shapes.table.generics.form(owner.type) === null) {
         return storedField(shapes, slotType(shapes, scopes, owner.closed(field.type)), owner.type, position);
     }
     const open = openField(program, shapes.table.definitions, owner.type, position);
@@ -77,8 +77,9 @@ export function storedField(shapes: Shapes, type: Type, owner: TypeId, position:
     const id = program.at(fieldRun(program, owner), position);
     const field = program.field(id);
     const descriptor =
-        field.content.read() && tagged(program, field.type) && !wholeUnion(shapes.selected.unions.field(id));
-    let value = descriptor ? unionLoan(type) : type;
+        !type.optional && !type.nullable() && field.content.read() && tagged(program, field.type) && !wholeUnion(shapes.selected.unions.field(id));
+    const absent = type.optional && field.content.read();
+    let value = absent ? optionalLoan(type) : descriptor ? unionLoan(type) : type;
     value.borrowed = field.content.read() && value.keyword === "global::Tsonic.Runtime.Binding";
     value.address = !value.borrowed && !descriptor && !value.view && !field.content.owned();
     value.cell = shapes.table.loanCells.contains(id.position);
@@ -91,10 +92,10 @@ export function itemSlot(shapes: Shapes, scopes: Scopes, container: Type, elemen
     const owner = container.closed;
     const declared = container.declared;
     if (owner === null || declared === null) {
-        return slotType(shapes, scopes, new Written(null, element, container.scope));
+        return itemType(shapes, scopes, new Written(null, element, container.scope));
     }
     const open = new Id<TypeRow>(declared);
     const carrier = program.types.carrier(open);
     const part = carrier === null ? program.types.argument(open, 0) : carrier.element;
-    return slotType(shapes, scopes, new Written(part, element, container.scope));
+    return itemType(shapes, scopes, new Written(part, element, container.scope));
 }

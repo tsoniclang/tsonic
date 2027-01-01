@@ -81,13 +81,13 @@ export function operand(symbols: Symbols, row: Routine | null, value: Operand): 
 function aggregateCode(symbols: Symbols, row: Routine | null, value: Aggregate): string {
     const extent = value.extent;
     if (extent !== null) {
-        const block = value.parameter.isEmpty() ? value.type.keyword : value.parameter;
+        const block = value.type.keyword;
         if (denseArray(value, extent)) {
             let elements: string[] = [];
             for (const item of value.items) {
                 elements.push(operand(symbols, row, item));
             }
-            if (value.parameter.isEmpty() && value.type.listForm === "list") {
+            if (value.type.listForm === "list") {
                 return extent === 0 ? "[]" : `[with(capacity: ${extent}), ${elements.join(", ")}]`;
             }
             const method = value.type.inlineStorage.isEmpty() ? "Adopt" : "Create";
@@ -118,7 +118,7 @@ function aggregateCode(symbols: Symbols, row: Routine | null, value: Aggregate):
     let items: string[] = [];
     for (let i: uint32 = 0; i < value.items.len(); i += 1) {
         const field = value.indices.len() === 0 ? i : value.indices[i];
-        items.push(`${symbols.field(value.type.keyword, field)} = ${operand(symbols, row, value.items[i])}`);
+        items.push(`${symbols.field(value.type.struct(), field)} = ${operand(symbols, row, value.items[i])}`);
     }
     return `new ${symbols.spelling(value.type.keyword)} { ${items.join(", ")} }`;
 }
@@ -199,11 +199,11 @@ export function parameterList(head: string, inputs: string[], tail: string, inde
 }
 
 export function construction(symbols: Symbols, value: Invoke): string | null {
-    if (!value.direct || value.native || value.lexical || value.slot !== null || !value.qualifier.isEmpty()) {
+    if (!value.direct || value.native || value.lexical || value.slot !== null || !symbols.constructors.contains(value.method)) {
         return null;
     }
-    const type = symbols.constructors.get(value.method);
-    return type === null || value.constructed.isEmpty() ? type : value.constructed;
+    // new Map<K, V, KItems, VItems>(…)
+    return symbols.structOf(value.method) + symbols.arguments(value.method, value.ownerArguments, []);
 }
 
 export function invocation(symbols: Symbols, row: Routine, value: Invoke, lead: string, indent: string | null): string {
@@ -220,7 +220,7 @@ export function invocation(symbols: Symbols, row: Routine, value: Invoke, lead: 
         args.push(operand(symbols, row, callee));
     }
     const direct = value.direct && !value.native && value.slot === null;
-    const member = direct && value.qualifier.isEmpty() && symbols.members.contains(value.method);
+    const member = direct && symbols.members.contains(value.method);
     const ctor = construction(symbols, value);
     const extension = direct && symbols.extensions.contains(value.method);
     let target = "";
@@ -238,16 +238,14 @@ export function invocation(symbols: Symbols, row: Routine, value: Invoke, lead: 
         args.push(`${symbols.qualified(worker)}`);
     }
     const slot = value.slot;
-    const name = !value.qualifier.isEmpty()
-        ? value.qualifier + "." + symbols.method(value.method)
-        : value.lexical
+    const name = value.lexical
           ? symbols.method(value.method)
           : extension
             ? `${target}.${symbols.method(value.method)}`
             : member
               ? `${operand(symbols, row, value.arguments[0])}.${symbols.method(value.method)}`
               : ctor !== null
-                ? "new " + symbols.spelling(ctor)
+                ? "new " + ctor
                 : slot !== null
                   ? `CompilerServices.I${value.method}_${slot}`
                   : value.native
@@ -255,7 +253,8 @@ export function invocation(symbols: Symbols, row: Routine, value: Invoke, lead: 
                     : !value.direct
                       ? `CompilerServices.D${value.method}`
                       : `${symbols.qualified(value.method)}`;
-    const head = name + symbols.spelling(value.typeArguments);
+    const types = direct && !value.lexical && ctor === null;
+    const head = types ? name + symbols.arguments(value.method, value.ownerArguments, value.ownArguments) : name;
     const tail = value.retainsTask ? `.Retain(${symbols.admission()})` : "";
     const inputs =
         indent === null ? "(" + args.join(", ") + ")" : parameterList(indent + lead + head, args, tail + ";", indent);
@@ -396,7 +395,8 @@ export function childCode(symbols: Symbols, row: Routine, index: uint32): string
             arm !== null &&
             arm !== 0 &&
             !item.type.nullable() &&
-            symbols.constructorsByArm[item.type.keyword][arm].isEmpty()
+            !item.type.optional &&
+            symbols.constructorsByArm[item.type.struct()][arm].isEmpty()
         ) {
             return "(" + aggregateCode(symbols, row, item) + ")";
         }
@@ -405,11 +405,11 @@ export function childCode(symbols: Symbols, row: Routine, index: uint32): string
 }
 
 function syntaxCode(symbols: Symbols, row: Routine, value: Syntax): string {
-    if (value.transfer && !row.transfer.isEmpty()) {
+    if (value.transfer) {
         const source = value.children[0];
         const type = row.expressionTypes[source];
-        if (!type.parameter.isEmpty() && !type.parameter.contains("<")) {
-            return `${row.transfer}(ref ${childCode(symbols, row, source)})`;
+        if (type.variable || type.optional) {
+            return `${symbols.support("Transfer")}.Take(ref ${childCode(symbols, row, source)})`;
         }
     }
     let text = value.parts[0];
@@ -502,8 +502,7 @@ export function expression(symbols: Symbols, row: Routine, value: Expression, si
         return aggregateCode(symbols, row, value);
     }
     if (is<Allocate>(value)) {
-        const name = value.type.keyword;
-        return `${symbols.support("Owner")}.Create<${name}>()`;
+        return `${symbols.support("Owner")}.Create<${symbols.spelling(value.type.keyword)}>()`;
     }
     if (is<NumericCall>(value)) {
         return numericCall(symbols, row, value, site);
@@ -568,7 +567,7 @@ function rounded(symbols: Symbols, type: Type, input: string): string {
 export function tagged(symbols: Symbols, type: Type, armIndex: uint32, value: string): string {
     const name = symbols.spelling(type.keyword);
     if (armIndex === 0) {
-        return !type.nullable() && symbols.absent.contains(type.keyword)
+        return !type.nullable() && !type.optional && symbols.absent.contains(type.struct())
             ? symbols.qualifier(type.keyword) + ".Absent"
             : `default(${name})`;
     }
@@ -580,7 +579,10 @@ function presentArm(symbols: Symbols, type: Type, arm: uint32, value: string, co
     if (type.nullable()) {
         return contextual ? value : "(" + name + ")(" + value + ")";
     }
-    const factory = symbols.constructorsByArm[type.keyword][arm];
+    if (type.optional) {
+        return "new " + name + "(" + value + ")";
+    }
+    const factory = symbols.constructorsByArm[type.struct()][arm];
     if (!factory.isEmpty()) {
         return symbols.qualifier(type.keyword) + "." + factory + "(" + value + ")";
     }

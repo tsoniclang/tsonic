@@ -17,11 +17,21 @@ export class Type implements ImplicitlyCopyable {
     scope: uint32;
     // The struct that declares it, shared by all its applications.
     product: uint32 | null;
+    // The number of the struct whose fields a value of this type has.
+    struct(): uint32 {
+        const number = this.product;
+        if (number === null) {
+            throw new Error("Expected a type with a struct of its own");
+        }
+        return number;
+    }
     // A parameter of the declaration that is written. Its values are taken, copied and ended through its policy.
     variable: boolean;
     itemRelease: string;
     // Maybe<T>.
     optional: boolean;
+    // A read loan of `T | null`: a reference to the T that can be absent. The keyword is that of the T.
+    lentOptional: boolean;
     runner: string;
     item: string;
     itemPolicy: string;
@@ -121,6 +131,7 @@ export class Type implements ImplicitlyCopyable {
         this.variable = false;
         this.itemRelease = "";
         this.optional = false;
+        this.lentOptional = false;
         this.runner = "";
         this.item = "";
         this.itemPolicy = "";

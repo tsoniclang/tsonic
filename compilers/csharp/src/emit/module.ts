@@ -3,10 +3,12 @@ import { replace } from "lang:storage";
 import type { Facts } from "@program/targets/selection/facts";
 import { rowAt, rowCount } from "@platform/list";
 import { Id } from "@base/identity/id";
-import type { DeliveryKey } from "@core/storage/key";
+import type { DeliveryKey, InstanceKey } from "@core/storage/key";
 import type { CSharpOptions } from "../selection/options.js";
 import { Alternatives, dispatchKey } from "../layout/view.js";
-import { armType } from "../layout/shape.js";
+import { armType } from "../layout/typing.js";
+import { Scopes } from "../layout/scopes.js";
+import { application } from "./types/signature.js";
 import { storedInput } from "../layout/loan.js";
 import { Host } from "@program/targets/control/bodies";
 import { writeBody } from "./body.js";
@@ -35,11 +37,24 @@ export function reserveModule(
         if (i < facts.bodies.count && !facts.index.body(i)) {
             continue;
         }
+        if (layout.shapes.table.routines.first(i) !== i) {
+            represented(program, layout, i);
+            continue;
+        }
         const row = writeBody(program, choices, layout, i, options);
         if (is<Refusal>(row)) {
             return row;
         }
         tree.methods.push(move(row));
+    }
+    for (let i: uint32 = 0; i < program.instances(); i += 1) {
+        if (facts.index.body(i)) {
+            const applied = application(layout.shapes, new Scopes(), new Id<InstanceKey>(i), null);
+            for (const policy of applied.policies) {
+                layout.policies.insert(policy);
+            }
+            tree.applied.set(i, move(applied));
+        }
     }
     tree.environments = replace(layout.environments, []);
     const badData = constants(program, selected, layout, tree);
@@ -47,6 +62,20 @@ export function reserveModule(
         return badData;
     }
     return move(tree);
+}
+
+// The shared body stands for this one. Its closed types still need their structs and policies.
+function represented(program: Program, layout: mut<Layout>, number: uint32): void {
+    const body = layout.shapes.selected.body(number, new Host());
+    for (let i: uint32 = 0; i < rowCount(body.bindings); i += 1) {
+        layout.select(program, rowAt(body.bindings, i).type);
+    }
+    for (let i: uint32 = 0; i < body.expressionCount(); i += 1) {
+        const row = body.expression(body.expressionRef(i));
+        if (row.reachable) {
+            layout.select(program, row.type);
+        }
+    }
 }
 
 export function emitModule(

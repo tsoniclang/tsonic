@@ -1,3 +1,4 @@
+import { copied, ended, taken } from "../values/transfer.js";
 import { indexRole } from "@program/targets/selection/suggestions";
 import { type Frame, retainLocal } from "../frame/frame.js";
 import type { Source } from "../frame/source.js";
@@ -23,7 +24,7 @@ import { completeAt } from "../cleanup/entries.js";
 import { type List, rowCount, rowAt } from "@platform/list";
 import { signalExhausted, type Storage, signalLeft } from "@program/targets/control/bodies";
 import { depart } from "./exits.js";
-import { armType } from "../../layout/shape.js";
+import { armType } from "../../layout/typing.js";
 import { retainedLoan } from "../../layout/loan.js";
 import { indexCast, elementOf, extentOf, enumerate } from "../values/array.js";
 import { Variable } from "../../tree/routine.js";
@@ -128,7 +129,7 @@ export function close(
     } else if (is<Producer>(loop.protocol)) {
         const finish =
             loop.waiting === null
-                ? frame.add(new Syntax(["", frame.routine.expressionTypes[value].operation("End")], [value]))
+                ? ended(frame, frame.routine.expressionTypes[value], value)
                 : frame.add(new Syntax(["await ", ".DisposeAsync()"], [value]));
         frame.emit(new Evaluate(finish));
     }
@@ -327,15 +328,14 @@ export function cursorItem(
     }
     const payload = armOf(frame, source, result, item.type);
     const access = loop.deliver.access;
-    let suffix = "";
+    let value = payload;
     if (type.storage()) {
         if (is<MoveValue>(access)) {
-            suffix = type.operation("Take");
+            value = taken(frame, type, payload);
         } else if (is<CopyValue>(access) && type.copyMethod()) {
-            suffix = type.operation("Copy");
+            value = copied(frame, type, payload);
         }
     }
-    const value = suffix.isEmpty() ? payload : frame.add(new Syntax(["", suffix], [payload]));
     frame.type = previous;
     return value;
 }

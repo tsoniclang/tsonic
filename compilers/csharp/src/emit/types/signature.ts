@@ -1,0 +1,162 @@
+// The parameters of a function and what a call gives for them: first those of the class, then those of the function.
+import { Id } from "@base/identity/id";
+import type { BindingRef, ExpressionRef } from "@core/bodies/structure";
+import type { InstanceKey } from "@core/storage/key";
+import type { Program } from "@program/rows/program";
+import type { SelectedBody } from "@program/targets/control/bodies";
+import { type Subject, routineSubject } from "@program/targets/parameters/subject";
+import { constraints, type GenericForm, typed } from "../../layout/generic.js";
+import { type NativeParameter, type Scopes, Written } from "../../layout/scopes.js";
+import type { Shapes, ShapeTable } from "../../layout/size.js";
+import { argumentTypes, itemPolicy, itemType, slotName, slotType } from "../../layout/typing.js";
+import type { Invoke } from "../../tree/expression.js";
+import type { Routine } from "../../tree/routine.js";
+import { Applied } from "../../tree/tree.js";
+import type { Type } from "../../tree/type.js";
+import type { TypeId } from "@types/rows/type-rows";
+import { openBody } from "./declared.js";
+
+// Opens the scope of a body and gives its function the parameters.
+export function openParameters(
+    shapes: Shapes,
+    body: SelectedBody,
+    scopes: mut<Scopes>,
+    row: mut<Routine>,
+    style: boolean,
+): void {
+    const program: borrow<Program> = shapes.program;
+    const id = openBody(shapes, body);
+    if (id === null) {
+        return;
+    }
+    const table: borrow<ShapeTable> = shapes.table;
+    const subject = routineSubject(program, shapes.selected, id);
+    let taken = new Set<string>();
+    const names = table.generics.routine(program, shapes.selected, table.definitions, id, taken, style);
+    for (const name of taken) {
+        row.taken.insert(name);
+    }
+    const owner = subject.owner;
+    const form: borrow<GenericForm | null> = owner === null ? null : table.generics.form(owner);
+    if (form !== null) {
+        for (const name of form.list()) {
+            row.ownerParameters.push(name);
+        }
+        row.ownerConstraints = constraints(form.names);
+    }
+    let own: NativeParameter[] = [];
+    for (let i = subject.offset; i < subject.count; i += 1) {
+        if (subject.alias(program, i) === null && !names[i].name.isEmpty()) {
+            own.push(names[i]);
+        }
+    }
+    for (const name of own) {
+        row.ownParameters.push(name.name);
+    }
+    for (const name of own) {
+        if (!name.policy.isEmpty()) {
+            row.ownParameters.push(name.policy);
+        }
+    }
+    row.ownConstraints = constraints(own);
+    scopes.open(subject, move(names));
+}
+
+export function callArguments(
+    shapes: Shapes,
+    scopes: Scopes,
+    body: SelectedBody,
+    id: ExpressionRef,
+    target: Id<InstanceKey>,
+    code: mut<Invoke>,
+): void {
+    const caller = openBody(shapes, body);
+    const key = caller === null ? null : shapes.table.definitions.call(caller, id);
+    const applied = application(shapes, scopes, target, key);
+    code.ownerArguments = applied.owner;
+    code.ownArguments = applied.own;
+}
+
+// The type of an input or of the result, as the called function declares it: Maybe<uint> for the `V | null` of a Map.
+export function formalSlot(
+    shapes: Shapes,
+    scopes: mut<Scopes>,
+    body: SelectedBody,
+    id: ExpressionRef,
+    target: Id<InstanceKey>,
+    input: BindingRef | null,
+    closed: TypeId,
+): Type {
+    const program: borrow<Program> = shapes.program;
+    const table: borrow<ShapeTable> = shapes.table;
+    if (!table.routines.open(target.position)) {
+        return slotType(shapes, scopes, new Written(null, closed, 0));
+    }
+    const caller = openBody(shapes, body);
+    const key = caller === null ? null : table.definitions.call(caller, id);
+    const owner = key === null ? null : key.owner;
+    const subject: Subject = routineSubject(program, shapes.selected, target);
+    let actuals: Written[] = [];
+    for (let i: uint32 = 0; i < subject.count; i += 1) {
+        const open =
+            i < subject.offset
+                ? owner === null
+                    ? null
+                    : program.types.argument(owner, i)
+                : key === null
+                  ? null
+                  : program.types.argument(key.actuals, i - subject.offset);
+        actuals.push(new Written(open, subject.actual(program, i), 0));
+    }
+    const declared =
+        input === null ? table.definitions.result(target) : table.definitions.binding(target, input);
+    return slotType(shapes, scopes, new Written(declared, closed, scopes.enterCall(subject, move(actuals))));
+}
+
+// One application of a function. A call from outside a body, such as a function value, gives the closed types.
+export function application(
+    shapes: Shapes,
+    scopes: Scopes,
+    target: Id<InstanceKey>,
+    key: InstanceKey | null,
+): Applied {
+    const program: borrow<Program> = shapes.program;
+    const table: borrow<ShapeTable> = shapes.table;
+    let result = new Applied(table.routines.first(target.position));
+    if (!table.routines.open(target.position)) {
+        return move(result);
+    }
+    const subject: Subject = routineSubject(program, shapes.selected, target);
+    const owner = subject.owner;
+    if (owner !== null && table.generics.form(owner) !== null) {
+        const declared = key === null ? null : key.owner;
+        result.owner = argumentTypes(shapes, scopes, new Written(declared, owner, 0));
+    }
+    const declaration = program.rows.generic(target);
+    if (declaration === null) {
+        return move(result);
+    }
+    let names: string[] = [];
+    let policies: string[] = [];
+    for (let i = subject.offset; i < subject.count; i += 1) {
+        const actual = subject.actual(program, i);
+        if (subject.alias(program, i) !== null || !typed(program, actual)) {
+            continue;
+        }
+        const at = i - subject.offset;
+        const open = key === null ? null : program.types.argument(key.actuals, at);
+        const item = itemType(shapes, scopes, new Written(open, actual, 0));
+        if (item.policy !== null) {
+            result.policies.push(item.policy);
+        }
+        names.push(slotName(item));
+        if (table.generics.policies.has(declaration.position, at)) {
+            policies.push(itemPolicy(shapes, item));
+        }
+    }
+    for (const name of policies) {
+        names.push(name);
+    }
+    result.own = move(names);
+    return move(result);
+}

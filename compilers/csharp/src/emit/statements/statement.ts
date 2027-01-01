@@ -1,3 +1,4 @@
+import { taken } from "../values/transfer.js";
 import { indexRole } from "@program/targets/selection/suggestions";
 import { replace } from "lang:storage";
 import { Notes } from "../../tree/item.js";
@@ -79,7 +80,7 @@ import { checkBound, protectedValue, finishValue } from "../expressions/calls.js
 import { deliverValue, presence, unionRead } from "../values/union.js";
 import { sliceOf, extentOf, enumerate } from "../values/array.js";
 import { writeTest, labels, testArm, appendArm } from "./choices.js";
-import { armType } from "../../layout/shape.js";
+import { armType } from "../../layout/typing.js";
 import { addressable, convertedPlace, observe, absentInput } from "../expressions/places.js";
 import type { ConstantId } from "@core/storage/constant";
 import { constantOperand } from "../values/constant.js";
@@ -293,7 +294,7 @@ export function writeDeclare(frame: mut<Frame>, source: Source, id: StatementRef
             if (type.keyword === "global::Tsonic.Runtime.UnionLoan") {
                 value = writeUnionLoan(frame, source, initial);
             } else {
-                value = writeInto(frame, source, initial, binding.type);
+                value = writeInto(frame, source, initial, binding.type, type);
             }
         } else if (
             binding.mode.owned() &&
@@ -354,11 +355,11 @@ export function writePatternCheck(frame: mut<Frame>, source: Source, id: Stateme
         const origin = frame.add(new Reference(staged));
         const value =
             type.storage() && source.body.binding(delivery.staged).mode.owned()
-                ? frame.add(new Syntax(["", type.operation("Take")], [origin]))
+                ? taken(frame, type, origin)
                 : origin;
         const stored = source.body.binding(delivery.staged).type;
         const target = source.body.binding(delivery.binding).type;
-        const result = deliverValue(frame, source, stored, target, value);
+        const result = deliverValue(frame, source, stored, target, value, frame.routine.variables[binding].type);
         frame.emit(new NativeDeclare(binding, result, false));
         frame.type = previous;
         completeAt(frame, source, delivery.acquire);
@@ -397,7 +398,7 @@ export function writeStore(frame: mut<Frame>, source: Source, id: StatementRef, 
         ? writeStoredLoan(frame, source, node.value)
         : native.keyword === "global::Tsonic.Runtime.UnionLoan"
           ? writeUnionLoan(frame, source, node.value)
-          : writeInto(frame, source, node.value, source.body.expression(node.place.expression).type);
+          : writeInto(frame, source, node.value, source.body.expression(node.place.expression).type, native);
     frame.growing = outer;
     if (eventAt(source.body, node.replace).reachable) {
         replaceValue(frame, source, node, target, value);
@@ -753,7 +754,7 @@ export function writeReturnValue(frame: mut<Frame>, source: Source, id: Statemen
                 const saved = pending.payload;
                 evaluated =
                     saved !== null && is<ReturnResult>(pending.reason) && pending.mode.owned()
-                        ? writeInto(frame, source, value, source.body.binding(saved).type)
+                        ? writeInto(frame, source, value, source.body.binding(saved).type, frame.routine.variables[frame.homes.local(saved)].type)
                         : writeUse(frame, source, value);
             } else {
                 evaluated = writeUse(frame, source, value);
@@ -763,7 +764,7 @@ export function writeReturnValue(frame: mut<Frame>, source: Source, id: Statemen
         } else if (frame.routine.result.address && frame.routine.result.refReturn.isEmpty()) {
             evaluated = writeStoredLoan(frame, source, value);
         } else {
-            evaluated = writeInto(frame, source, value, target);
+            evaluated = writeInto(frame, source, value, target, is<Task>(source.body.form) ? frame.routine.outcome : frame.routine.result);
         }
         branched = direct && frame.returnPlace === null;
         frame.returnPlace = null;
@@ -845,7 +846,10 @@ export function writeCloseBody(frame: mut<Frame>, source: Source, id: StatementR
 
 export function writeOffer(frame: mut<Frame>, source: Source, id: StatementRef, node: Offer<Use, Suspension>): void {
     const target = source.program.types.argument(source.body.signature.result.type, 0);
-    const value = writeInto(frame, source, node.value, target);
+    const declared = frame.routine.result.declared;
+    const open = declared === null ? null : source.program.types.argument(new Id<TypeRow>(declared), 0);
+    const wanted = itemType(source.layout.shapes, frame.scopes, new Written(open, target, 0));
+    const value = writeInto(frame, source, node.value, target, wanted);
     completeAt(frame, source, node.transfer);
     emitOffer(frame, source, node.waiting, value);
     completeAt(frame, source, node.waiting.point);

@@ -62,14 +62,14 @@ export class Data {
 }
 
 export class RootRights implements ImplicitlyCopyable {
-    readonly name: string;
+    readonly type: Type;
     readonly stop: uint32;
     readonly cancel: uint32;
     readonly wake: uint32;
     readonly notify: uint32;
 
-    constructor(name: string, stop: uint32, cancel: uint32, wake: uint32, notify: uint32) {
-        this.name = name;
+    constructor(type: Type, stop: uint32, cancel: uint32, wake: uint32, notify: uint32) {
+        this.type = type;
         this.stop = stop;
         this.cancel = cancel;
         this.wake = wake;
@@ -95,21 +95,25 @@ export class RootCalls implements ImplicitlyCopyable {
     }
 }
 
-export class Contract {
-    readonly name: string;
-    exact: boolean;
-    members: Map<uint32, uint32>;
-    witnesses: Map<uint32, uint32>;
-    constructor(name: string) {
-        this.name = name;
-        this.exact = false;
-        this.members = new Map<uint32, uint32>();
-        this.witnesses = new Map<uint32, uint32>();
+// The written body behind one application of a function, and what the application gives for its parameters.
+export class Applied {
+    readonly body: uint32;
+    owner: string[];
+    own: string[];
+    policies: uint32[];
+
+    constructor(body: uint32) {
+        this.body = body;
+        this.owner = [];
+        this.own = [];
+        this.policies = [];
     }
 }
 
 export class Tree {
-    contracts: Map<uint32, Contract>;
+    applied: Map<uint32, Applied>;
+    // Every closed type that has a struct, with its spelling.
+    structs: Map<uint32, Type>;
     root: RootCalls | null;
     hosts: Map<uint32, Transport>;
     adapters: Adapter[];
@@ -121,7 +125,8 @@ export class Tree {
     methods: Routine[];
     dispatches: Dispatch[];
     constructor() {
-        this.contracts = new Map<uint32, Contract>();
+        this.applied = new Map<uint32, Applied>();
+        this.structs = new Map<uint32, Type>();
         this.root = null;
         this.hosts = new Map<uint32, Transport>();
         this.adapters = [];
@@ -140,6 +145,7 @@ export class SourceFiles {
     spaces: Map<uint32, string>;
     declared: Map<string, string>;
     products: Map<string, string>;
+    // The generic structs by their name without parameters. C# has no alias for one of them.
     families: Map<string, string>;
     owners: Map<uint32, string>;
     readonly homes: Map<uint32, uint32>;

@@ -23,11 +23,14 @@ import {
     type Suspension,
 } from "@program/targets/control/events";
 import { BindingRef } from "@core/bodies/structure";
+import { copied, taken } from "../values/transfer.js";
+import { adapt, optionalForm } from "../values/optional.js";
+import { expressionType } from "../types/declared.js";
 import { rowCount, rowAt } from "@platform/list";
 import { projection, armOf, partLoan } from "../values/place.js";
 import type { TypeId } from "@types/rows/type-rows";
 import { tagged, absence } from "../../layout/union.js";
-import { armType } from "../../layout/shape.js";
+import { armType } from "../../layout/typing.js";
 import {
     type Operand,
     Child,
@@ -341,7 +344,7 @@ export function inputPlace(frame: mut<Frame>, source: Source, use: Use, type: Ty
     const native = frame.routine.expressionTypes[value];
     if (
         use.mode.read() &&
-        (native.union || native.nullable() || native.keyword === "global::Tsonic.Runtime.UnionLoan")
+        (native.union || optionalForm(native) || native.keyword === "global::Tsonic.Runtime.UnionLoan")
     ) {
         const outer = frame.type;
         const arm = armOf(frame, source, value, type);
@@ -372,7 +375,7 @@ export function observe(frame: mut<Frame>, source: Source, use: Use, value: uint
     const type = frame.routine.expressionTypes[item];
     if (type.keyword === "global::Tsonic.Runtime.UnionLoan" && is<CopyValue>(use.access)) {
         const supplied = source.body.expression(use.expression).type;
-        const owner = armType(source.layout.shapes, supplied);
+        const owner = expressionType(source.layout.shapes, frame.scopes, source.body, use.expression);
         if (!owner.union) {
             return armOf(frame, source, item, supplied);
         }
@@ -382,13 +385,18 @@ export function observe(frame: mut<Frame>, source: Source, use: Use, value: uint
     if (use.sourceUnchanged && use.mode.read()) {
         return item;
     }
+    if (type.lentOptional && is<CopyValue>(use.access)) {
+        return adapt(
+            frame,
+            item,
+            expressionType(source.layout.shapes, frame.scopes, source.body, use.expression),
+        );
+    }
     if (type.storage() && is<CopyValue>(use.access) && type.copyMethod()) {
-        return frame.add(new Syntax(["", type.operation("Copy")], [item]));
+        return copied(frame, type, item);
     }
     if (type.storage() && is<MoveValue>(use.access) && source.body.place(use) !== null) {
-        let transfer = new Syntax(["", type.operation("Take")], [item]);
-        transfer.transfer = true;
-        return frame.add(move(transfer));
+        return taken(frame, type, item);
     }
     return item;
 }
@@ -499,9 +507,9 @@ export function save(frame: mut<Frame>, source: Source, use: Use, value: uint32)
     const target = frame.routine.variables[index].type;
     if (target.keyword === "global::Tsonic.Runtime.UnionLoan") {
         initial = unionRead(frame, source, use, value);
-    } else if (target.nullable() || (target.union && destination.mode.owned())) {
+    } else if (optionalForm(target) || (target.union && destination.mode.owned())) {
         const original = source.body.expression(use.expression).type;
-        initial = deliverValue(frame, source, original, destination.type, value);
+        initial = deliverValue(frame, source, original, destination.type, value, target);
     }
     const delivered: borrow<Expression> = frame.routine.expressions[initial];
     if (
@@ -661,40 +669,17 @@ export function sameLayout(frame: Frame, first: uint32, second: uint32): boolean
     );
 }
 
-export function convertedPlace(source: Source, use: Use): boolean {
-    const node: borrow<ExpressionKind<Use, Invocation, Suspension>> = source.body.expression(use.expression).kind;
-    if (is<Projection<Use>>(node) && is<ArmValue>(node.part)) {
-        const product = source.layout.shapes.table.products.get(node.part.type.position);
-        if (product !== null && product.storedIn.contains(source.body.expression(node.base.expression).type.position)) {
-            return true;
-        }
-    }
-    const place: borrow<Location | null> = source.body.place(use);
-    if (place === null || rowCount(place.path) === 0) {
-        return false;
-    }
-    const origin = place.root;
-    let owner = is<BindingRef>(origin) ? source.body.binding(origin).type : source.program.constant(origin).type;
-    for (let i: uint32 = 0; i < rowCount(place.path); i += 1) {
-        const part = rowAt(place.path, i);
-        if (is<FieldPath | ArmPath>(part)) {
-            const product = source.layout.shapes.table.products.get(part.type.position);
-            if (product !== null && product.storedIn.contains(owner.position)) {
-                return true;
-            }
-        }
-        owner = part.type;
-    }
-    return false;
-}
-
 export function addressable(frame: Frame, source: Source, use: Use, value: uint32): boolean {
-    if (!is<Lend | SelectOnly>(use.access) || convertedPlace(source, use)) {
+    if (!is<Lend | SelectOnly>(use.access)) {
         return false;
     }
     const node: borrow<ExpressionKind<Use, Invocation, Suspension>> = source.body.expression(use.expression).kind;
     if (is<Call<Use, Invocation>>(node)) {
         const signature = node.target.signature;
+        const native = frame.routine.expressionTypes[value];
+        if (native.lentOptional || native.variable) {
+            return is<CallSignature>(signature) && !signature.content.owned();
+        }
         return (
             is<CallSignature>(signature) &&
             !signature.content.owned() &&

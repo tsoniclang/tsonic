@@ -154,23 +154,10 @@ export class View implements ImplicitlyCopyable {
     }
 }
 
-export class Obligation implements ImplicitlyCopyable {
-    readonly owner: uint32;
-    readonly contract: uint32;
-    readonly member: uint32;
-    constructor(owner: uint32, contract: uint32, member: uint32) {
-        this.owner = owner;
-        this.contract = contract;
-        this.member = member;
-    }
-}
-
 export class Invoke {
-    constructed: string;
-    requirement: Obligation | null;
-    qualifier: string;
-    openArguments: uint32[];
-    typeArguments: string;
+    // What stands for the parameters of the class and for those of the function itself.
+    ownerArguments: string[];
+    ownArguments: string[];
     readonly requiresExecutor: boolean;
     scopedWorker: uint32 | null;
     lexical: boolean;
@@ -184,11 +171,8 @@ export class Invoke {
     modes: string[];
     callOnly: boolean;
     constructor(method: uint32, requiresExecutor: boolean) {
-        this.constructed = "";
-        this.requirement = null;
-        this.qualifier = "";
-        this.openArguments = [];
-        this.typeArguments = "";
+        this.ownerArguments = [];
+        this.ownArguments = [];
         this.requiresExecutor = requiresExecutor;
         this.scopedWorker = null;
         this.retainsTask = false;
@@ -288,10 +272,11 @@ export function placeStep(parts: owned<string[]>, children: owned<uint32[]>): Sy
 
 export class FieldAccess {
     readonly receiver: uint32;
-    readonly owner: string;
+    // The number of the struct that declares the field.
+    readonly owner: uint32;
     readonly field: uint32;
     physical: boolean;
-    constructor(receiver: uint32, owner: string, field: uint32) {
+    constructor(receiver: uint32, owner: uint32, field: uint32) {
         this.physical = false;
         this.receiver = receiver;
         this.owner = owner;

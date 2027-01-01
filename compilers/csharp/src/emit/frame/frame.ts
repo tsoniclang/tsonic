@@ -411,7 +411,7 @@ export function loaded(frame: mut<Frame>, value: uint32): uint32 {
     frame.type = type;
     frame.type.address = false;
     frame.type.cell = false;
-    const result = frame.add(placeStep(["", type.cell ? ".value" : ".Value"], [value]));
+    const result = frame.add(placeStep(["", type.lentOptional ? ".OrAbsent()" : type.cell ? ".value" : ".Value"], [value]));
     frame.type = outer;
     return result;
 }

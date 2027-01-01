@@ -71,8 +71,7 @@ export function stableAliases(row: Routine): Map<uint32, uint32> {
             local.type.cell ||
             local.type.address ||
             !local.backing.isEmpty() ||
-            local.type.keyword !== slot.type.keyword ||
-            local.type.parameter !== slot.type.parameter
+            local.type.keyword !== slot.type.keyword
         ) {
             continue;
         }
@@ -137,12 +136,13 @@ export class Routine {
     notes: Notes;
     inputNotes: Map<uint32, Notes>;
     statementNotes: Map<uint32, Notes>;
+    // The name of a body for one application: getString.
     application: string;
-    representative: uint32;
-    parameters: string;
-    constraints: string;
-    transfer: string;
-    constructorName: string;
+    // The parameters of the class, which a static function repeats, and those of the function itself.
+    ownerParameters: string[];
+    ownerConstraints: string;
+    ownParameters: string[];
+    ownConstraints: string;
     caller: string;
     receiver: uint32 | null;
     returnsReceiver: boolean;
@@ -235,11 +235,10 @@ export class Routine {
         this.executor = "";
         this.authored = "";
         this.application = "";
-        this.representative = method;
-        this.parameters = "";
-        this.constraints = "";
-        this.transfer = "";
-        this.constructorName = "";
+        this.ownerParameters = [];
+        this.ownerConstraints = "";
+        this.ownParameters = [];
+        this.ownConstraints = "";
         this.caller = "executor";
         this.lexical = false;
         this.flow = "";
@@ -345,14 +344,13 @@ export function nativeSignature(row: Routine): string {
     if (
         receiver === null ||
         row.explicitReceiver ||
-        row.representative !== row.method ||
         row.constructs ||
         !row.executor.isEmpty() ||
         !is<Direct>(row.execution) ||
         !row.result.refReturn.isEmpty() ||
         row.result.address ||
         row.result.indirect ||
-        !row.parameters.isEmpty() ||
+        row.ownParameters.len() !== 0 ||
         row.attributes.len() !== 0 ||
         row.captures.len() !== 0
     ) {
@@ -360,7 +358,6 @@ export function nativeSignature(row: Routine): string {
     }
     const self = row.variables[receiver];
     if (
-        !self.type.parameter.isEmpty() ||
         self.type.stackOnly ||
         self.type.separate ||
         (self.mode !== "in " && self.mode !== "ref ")
@@ -371,7 +368,7 @@ export function nativeSignature(row: Routine): string {
     for (const slot of row.inputs) {
         if (slot !== receiver) {
             const input = row.variables[slot];
-            if (input.type.address || input.type.indirect || !input.type.parameter.isEmpty()) {
+            if (input.type.address || input.type.indirect ) {
                 return "";
             }
             parts.push((input.scoped ? "scoped " : "") + input.mode + input.type.keyword);

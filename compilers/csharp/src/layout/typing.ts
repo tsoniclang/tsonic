@@ -105,7 +105,11 @@ export function armType(shapes: Shapes, type: TypeId): Type {
 }
 
 export function slotType(shapes: Shapes, scopes: Scopes | null, written: Written): Type {
-    let type = spelled(shapes, scopes, written);
+    return placed(shapes, spelled(shapes, scopes, written), written);
+}
+
+function placed(shapes: Shapes, spelling: Type, written: Written): Type {
+    let type = spelling;
     const declared = written.declared;
     if (declared !== null && shapes.program.types.open(declared)) {
         type.declared = declared.position;
@@ -128,7 +132,7 @@ function spelled(shapes: Shapes, scopes: Scopes | null, written: Written): Type 
         }
         const actual = scopes.actual(program, shapes.table.definitions, written);
         if (actual !== null) {
-            return slotType(shapes, scopes, actual);
+            return itemType(shapes, scopes, actual);
         }
         if (written.scope === 0 && scopes.fixed(program, written)) {
             return slotType(shapes, scopes, written.closed(written.type));
@@ -138,7 +142,7 @@ function spelled(shapes: Shapes, scopes: Scopes | null, written: Written): Type 
     if (platformOwner(program, type)) {
         return foreignWritten(shapes, scopes, written);
     }
-    const optional = optionalType(shapes, scopes, written);
+    const optional = optionalType(shapes, scopes, written, false);
     if (optional !== null) {
         return optional;
     }
@@ -163,7 +167,7 @@ function spelled(shapes: Shapes, scopes: Scopes | null, written: Written): Type 
 
 // Use the selected closed payloads for function and interface values.
 // An imported delegate without a closed construction can still own a target.
-function plainBinding(shapes: Shapes, type: TypeId): Type | null {
+export function plainBinding(shapes: Shapes, type: TypeId): Type | null {
     let value = plainType(shapes.program.types.storageKind(type));
     if (value !== null && value.keyword === "global::Tsonic.Runtime.Binding") {
         value.retained = nativeBlock(shapes, type);
@@ -172,14 +176,14 @@ function plainBinding(shapes: Shapes, type: TypeId): Type | null {
 }
 
 // A number, a string and a handle have a nullable form of C#. Every other `T | null` is Maybe<T>, and so is that of a
-// parameter.
-function optionalType(shapes: Shapes, scopes: Scopes | null, written: Written): Type | null {
+// parameter and of every type argument, so that List<Maybe<V>> is the same type inside and outside of its class.
+function optionalType(shapes: Shapes, scopes: Scopes | null, written: Written, argument: boolean): Type | null {
     const program: borrow<Program> = shapes.program;
     const payload = payloadOf(program, written);
     if (payload === null) {
         return null;
     }
-    const nullable = written.open(program) ? null : nullablePayload(program, written.type);
+    const nullable = argument || written.open(program) ? null : nullablePayload(program, written.type);
     const inside = itemType(shapes, scopes, payload);
     const name = slotName(inside);
     if (nullable !== null) {
@@ -365,6 +369,10 @@ export function itemType(shapes: Shapes, scopes: Scopes | null, written: Written
         return new Type("byte");
     }
     let item = slotType(shapes, scopes, written);
+    if (item.nullable()) {
+        const optional = optionalType(shapes, scopes, written, true);
+        return optional === null ? item : placed(shapes, optional, written);
+    }
     if (item.variable || item.optional || item.product !== null) {
         return item;
     }
@@ -522,6 +530,7 @@ function aggregateWritten(shapes: Shapes, scopes: Scopes | null, written: Writte
     }
     const args = "<" + argumentTypes(shapes, scopes, written).join(", ") + ">";
     let result = row.named(form.stem + args);
+    result.product = shapes.table.generics.product(shapes.program, written.type);
     if (result.indirect) {
         result.itemRelease = `CompilerServices.Release${form.stem}${args}`;
     } else {

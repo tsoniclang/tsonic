@@ -20,14 +20,25 @@ import {
     Widening,
 } from "../../tree/expression.js";
 import type { TypeId } from "@types/rows/type-rows";
-import { armType } from "../../layout/shape.js";
+import { writtenOf } from "../types/declared.js";
+import { deliverOptional, optionalForm } from "./optional.js";
+import { Written } from "../../layout/scopes.js";
+import { slotType } from "../../layout/typing.js";
+import { unionLoan } from "../../layout/loan.js";
 import { optionalPayload } from "@program/types/type-contents";
 import { kindNever } from "@types/domains/domains";
 import { armOf } from "./place.js";
 import { Type } from "../../tree/type.js";
 
 export function presence(frame: mut<Frame>, value: uint32, present: boolean): uint32 {
-    const nullable = frame.routine.expressionTypes[value].nullable();
+    const native = frame.routine.expressionTypes[value];
+    if (native.lentOptional) {
+        return frame.add(new Syntax([`${present ? "!" : ""}global::Tsonic.Runtime.Absent.Is(in `, ")"], [value]));
+    }
+    if (native.optional) {
+        return frame.add(new Syntax([present ? "" : "!", ".HasValue"], [value]));
+    }
+    const nullable = native.nullable();
     const check = nullable ? (present ? " is not null" : " is null") : present ? ".Tag != 0U" : ".Tag == 0U";
     return frame.add(new Syntax(["", check], [value]));
 }
@@ -66,7 +77,7 @@ export function test(frame: mut<Frame>, source: Source, node: TypeTest<Use>, val
         }
         return frame.add(localLiteral(new Type("bool"), 0, match ? 1 : 0));
     }
-    if (frame.routine.expressionTypes[value].nullable()) {
+    if (optionalForm(frame.routine.expressionTypes[value])) {
         let empty = false;
         let present = false;
         for (let i: uint32 = 0; i < rowCount(node.types); i += 1) {
@@ -105,35 +116,36 @@ export function widenValue(frame: mut<Frame>, source: Source, node: Cast<Use>, v
     if (original.position !== target.position && sameStruct(source.program, original, target)) {
         return value;
     }
-    return deliverValue(frame, source, original, target, value);
+    return deliverValue(frame, source, original, target, value, frame.type);
 }
 
-export function deliverValue(frame: mut<Frame>, source: Source, from: TypeId, to: TypeId, value: uint32): uint32 {
-    const actual = frame.routine.expressionTypes[value];
-    const payload = nullablePayload(source.program, to);
-    if (payload !== null && actual.keyword === "global::Tsonic.Runtime.UnionLoan") {
-        const previous = frame.type;
-        frame.type = armType(source.layout.shapes, to);
-        const optional = frame.type.keyword;
-        const item = armType(source.layout.shapes, payload);
-        const method = item.scalar ? "Read" : "As";
-        const held = frame.keep(value);
-        const result = frame.add(
-            new Syntax(
-                ["(", ".Tag == 0U ? default(" + optional + ") : ", "." + method + "<" + item.keyword + ">())"],
-                [held, held],
-            ),
-        );
-        frame.type = previous;
-        return result;
+// The destination has its own form: Maybe<V> for the field of a Map, uint? for a local beside it.
+export function deliverValue(
+    frame: mut<Frame>,
+    source: Source,
+    from: TypeId,
+    to: TypeId,
+    value: uint32,
+    wanted: Type,
+): uint32 {
+    if (optionalForm(wanted)) {
+        const optional = deliverOptional(frame, source.program, from, to, value, wanted);
+        if (optional !== null) {
+            return optional;
+        }
     }
+    const type =
+        wanted.keyword === "global::Tsonic.Runtime.UnionLoan"
+            ? slotType(source.layout.shapes, frame.scopes, writtenOf(wanted, to))
+            : wanted;
+    const actual = frame.routine.expressionTypes[value];
     if (
         actual.keyword === "global::Tsonic.Runtime.UnionLoan" &&
         tagged(source.program, to) &&
         (!tagged(source.program, from) || sameStruct(source.program, from, to))
     ) {
         const previous = frame.type;
-        frame.type = armType(source.layout.shapes, to);
+        frame.type = type;
         frame.variants.push(to);
         const loaded = frame.add(readUnion(frame.type.keyword, value));
         frame.type = previous;
@@ -143,7 +155,6 @@ export function deliverValue(frame: mut<Frame>, source: Source, from: TypeId, to
         return value;
     }
     const outer = frame.type;
-    const type = armType(source.layout.shapes, to);
     if (!tagged(source.program, to)) {
         if (!tagged(source.program, from)) {
             return value;
@@ -155,7 +166,7 @@ export function deliverValue(frame: mut<Frame>, source: Source, from: TypeId, to
     frame.type = type;
     let result: uint32;
     if (tagged(source.program, from)) {
-        result = deliverArms(frame, source, from, to, value);
+        result = deliverArms(frame, source, from, to, value, type);
     } else {
         if (absence(source.program, from)) {
             const item: borrow<Expression> = frame.routine.expressions[value];
@@ -180,12 +191,34 @@ export function unionRead(frame: mut<Frame>, source: Source, use: Use, value: ui
     }
     const saved = use.save;
     const id =
-        saved !== null && (native.union || native.nullable())
+        saved !== null && (native.union || optionalForm(native))
             ? source.body.binding(saved).type
             : source.body.expression(use.expression).type;
     const outer = frame.type;
-    frame.type = new Type("global::Tsonic.Runtime.UnionLoan");
+    frame.type = unionLoan(native);
     frame.requests.runtime.addresses = true;
+    if (native.optional || native.lentOptional) {
+        const part = optionalPayload(source.program, id);
+        if (part === null) {
+            throw new Error("Missing payload of an optional input");
+        }
+        const held = frame.keep(value);
+        const inside = native.lentOptional ? "" : ".Value";
+        const test = native.lentOptional ? "!global::Tsonic.Runtime.Absent.Is(in " : "(";
+        const result = frame.add(
+            new Syntax(
+                [
+                    "(" + test,
+                    (native.lentOptional ? ")" : ".HasValue)") +
+                        ` ? global::Tsonic.Runtime.UnionLoan.Of(${armTag(source.program, part)}U, global::Tsonic.Runtime.Loan.Snapshot(`,
+                    inside + ")) : default(global::Tsonic.Runtime.UnionLoan))",
+                ],
+                [held, held],
+            ),
+        );
+        frame.type = outer;
+        return result;
+    }
     if (native.nullable()) {
         const part = optionalPayload(source.program, id);
         if (part === null) {
@@ -193,7 +226,7 @@ export function unionRead(frame: mut<Frame>, source: Source, use: Use, value: ui
         }
         const held = frame.keep(value);
         const tag = armTag(source.program, part);
-        const scalar = armType(source.layout.shapes, part).scalar;
+        const scalar = slotType(source.layout.shapes, frame.scopes, new Written(null, part, 0)).scalar;
         const method = scalar ? "Scalar" : "Of";
         const begin = scalar ? "" : "global::Tsonic.Runtime.Loan.Snapshot(";
         const extract = native.nullableReference ? "!" : ".GetValueOrDefault()";
@@ -258,15 +291,21 @@ export function unionRead(frame: mut<Frame>, source: Source, use: Use, value: ui
     return result;
 }
 
-function deliverArms(frame: mut<Frame>, source: Source, selected: TypeId, target: TypeId, value: uint32): uint32 {
+function deliverArms(
+    frame: mut<Frame>,
+    source: Source,
+    selected: TypeId,
+    target: TypeId,
+    value: uint32,
+    type: Type,
+): uint32 {
     const outer = frame.type;
-    const type = armType(source.layout.shapes, target);
     frame.type = type;
     frame.variants.push(target);
     let input = value;
     if (frame.routine.expressionTypes[value].keyword === "global::Tsonic.Runtime.UnionLoan") {
         frame.variants.push(selected);
-        frame.type = armType(source.layout.shapes, selected);
+        frame.type = slotType(source.layout.shapes, frame.scopes, writtenOf(frame.routine.expressionTypes[value], selected));
         input = frame.add(readUnion(frame.type.keyword, value));
         frame.type = type;
     }

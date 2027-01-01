@@ -1,3 +1,5 @@
+import { copied } from "./values/transfer.js";
+import { optionalForm } from "./values/optional.js";
 import { comments } from "./comments.js";
 import { Declare, Label, Raise, Yield } from "../tree/statement.js";
 import { Syntax, Reference } from "../tree/expression.js";
@@ -10,9 +12,6 @@ import type { InstanceKey } from "@core/storage/key";
 import { Id } from "@base/identity/id";
 import type { ModuleKey } from "@source/project";
 import type { TypeRow } from "@types/rows/type-rows";
-import type { SelectedBody } from "@program/targets/control/bodies";
-import type { Shapes } from "../layout/size.js";
-import { routineSubject } from "@program/targets/parameters/subject";
 import { kindVoid, kindNever } from "@types/domains/domains";
 import { ConstructorBody, Task, SequenceBody, AsyncSequence } from "@program/targets/control/bodies";
 import { internal } from "../selection/diagnostic.js";
@@ -28,11 +27,11 @@ import { writeStatement } from "./statements/statement.js";
 import { execution } from "./suspension/resume.js";
 import { closeUnopened } from "./suspension/close.js";
 import type { Program } from "@program/rows/program";
-import { Host } from "@program/targets/control/bodies";
 import type { Alternatives } from "../layout/view.js";
 import { Scopes, Written } from "../layout/scopes.js";
 import { slotType } from "../layout/typing.js";
-import { openBody, resultOf } from "./types/declared.js";
+import { resultOf } from "./types/declared.js";
+import { openParameters } from "./types/signature.js";
 import { environmentEnd } from "./cleanup/stepped.js";
 import type { CSharpOptions } from "../selection/options.js";
 import { methodAttributes } from "../selection/attributes.js";
@@ -53,20 +52,21 @@ export function writeBody(
     const body = layout.shapes.body(number);
     const signature: borrow<Signature> = body.signature;
     let scopes = new Scopes();
-    openScope(program, layout.shapes, body, scopes, options.styleNames);
+    let routine = new Routine(number, new Type("void"));
+    openParameters(layout.shapes, body, scopes, routine, options.styleNames);
     const result = resultOf(layout.shapes, scopes, body);
     if (layout.select(program, signature.result.type) === null) {
         return internal("selected return type", body.definition.site);
     }
     const supply = selected.unions.result(number);
     const output = selectedResult(layout.shapes.table.routines.groups, result, signature.result, supply);
-    let routine = new Routine(number, output);
+    routine.result = output;
     routine.styleNames = options.styleNames;
     const name = body.definition.name;
     const identity = body.id;
     if (name !== null && !name.isEmpty()) {
         routine.authored = valueName(title(name, options.styleNames));
-        if (is<Id<InstanceKey>>(identity) && rowCount(body.definition.actuals) !== 0) {
+        if (is<Id<InstanceKey>>(identity) && layout.shapes.table.routines.applied(body)) {
             routine.application = valueName(title(selected.facts.names.instance(identity), options.styleNames));
         }
     } else if (is<Id<InstanceKey>>(identity)) {
@@ -91,7 +91,7 @@ export function writeBody(
             }
             const declared = result.declared === null ? null : new Id<TypeRow>(result.declared);
             const open = declared === null ? null : program.types.argument(declared, 0);
-            routine.outcome = slotType(layout.shapes, scopes, new Written(open, payload, 0));
+            routine.outcome = itemType(layout.shapes, scopes, new Written(open, payload, 0));
         }
     } else if (is<SequenceBody | AsyncSequence>(body.form)) {
         routine.outcome = new Type("global::Tsonic.Runtime.Unit");
@@ -165,18 +165,6 @@ export function writeBody(
     return move(frame).finish(layout, program);
 }
 
-// The parameters that the body can name: those of its class and its own.
-function openScope(program: Program, shapes: Shapes, body: SelectedBody, scopes: mut<Scopes>, style: boolean): void {
-    const id = openBody(shapes, body);
-    if (id === null) {
-        return;
-    }
-    let taken = new Set<string>();
-    const table = shapes.table;
-    const names = table.generics.routine(program, shapes.selected, table.definitions, id, taken, style);
-    scopes.open(routineSubject(program, shapes.selected, id), move(names));
-}
-
 function initializeInputs(frame: mut<Frame>, source: Source, signature: Signature): void {
     const previous = frame.type;
     for (let i: uint32 = 0; i < rowCount(signature.homes); i += 1) {
@@ -187,10 +175,11 @@ function initializeInputs(frame: mut<Frame>, source: Source, signature: Signatur
         frame.type = frame.routine.variables[input].type;
         const place = frame.add(new Reference(input));
         const id = source.body.binding(pair.home).type;
-        const value = type.union ? deliverValue(frame, source, id, id, place) : loaded(frame, place);
+        const held = loaded(frame, place);
+        const value = type.union || optionalForm(type) ? deliverValue(frame, source, id, id, held, type) : held;
         frame.type = type;
         const initial =
-            type.storage() && type.copyMethod() ? frame.add(new Syntax(["", type.operation("Copy")], [value])) : value;
+            type.storage() && type.copyMethod() ? copied(frame, type, value) : value;
         frame.emit(new Declare(home, initial, false));
     }
     frame.type = previous;

@@ -19,7 +19,8 @@ import { indexedMethod, machineMethod } from "../../selection/machine.js";
 import { armTag, tagged } from "../../layout/union.js";
 import { outsideHolder } from "./places.js";
 import { spanType } from "../frame/bindings.js";
-import { carrierValue, storage } from "../../layout/shape.js";
+import { storage } from "../../layout/shape.js";
+import { carrierValue } from "../../layout/typing.js";
 import { kindBoolean } from "@types/domains/domains";
 import { rolePointer } from "@source/facts";
 

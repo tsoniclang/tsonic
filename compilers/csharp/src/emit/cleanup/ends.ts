@@ -13,7 +13,9 @@ import { Id } from "@base/identity/id";
 import type { ExternalKey } from "@core/storage/key";
 import { Host } from "@program/targets/control/bodies";
 import { storedInput } from "../../layout/loan.js";
-import { armType } from "../../layout/shape.js";
+import { armType } from "../../layout/typing.js";
+import { itemSlot } from "../types/declared.js";
+import { ended } from "../values/transfer.js";
 import { eventAt } from "../frame/events.js";
 import type { Fault } from "@types/domains/operators";
 import { kindCallable, kindInterface } from "@types/domains/domains";
@@ -42,6 +44,11 @@ export function writeEnd(frame: mut<Frame>, source: Source, end: End): void {
             return;
         }
         const value = location(frame, source, end.value);
+        const native = frame.routine.expressionTypes[value];
+        if (native.variable || native.optional) {
+            frame.emit(new Evaluate(ended(frame, native, value)));
+            return;
+        }
         if (carrier !== null && carrierBlock.same(carrier.kind)) {
             const free = frame.add(new Syntax(["", ".Free()"], [value]));
             frame.emit(new Evaluate(free));
@@ -100,7 +107,7 @@ export function writeEnd(frame: mut<Frame>, source: Source, end: End): void {
             return;
         }
         // A struct whose parts own nothing has no End.
-        const owner = armType(source.layout.shapes, end.type);
+        const owner = native;
         if (!owner.storage()) {
             return;
         }
@@ -119,6 +126,12 @@ export function writeEnd(frame: mut<Frame>, source: Source, end: End): void {
     const index = frame.homes.local(owner);
     const type = source.body.binding(owner).type;
     const carrier = source.program.types.carrier(type);
+    const home = frame.routine.variables[index].type;
+    if (home.variable || home.optional) {
+        const held = frame.add(new Reference(index));
+        frame.emit(new Evaluate(ended(frame, home, held)));
+        return;
+    }
     const release =
         carrier !== null && carrierBlock.same(carrier.kind)
             ? ".Free()"
@@ -144,8 +157,16 @@ function endRange(frame: mut<Frame>, source: Source, end: EndRange): void {
     const more = frame.add(new Syntax(["", " > ", ""], [index, low]));
     const block = frame.routine.child();
     frame.routine.enter(block);
-    const type = armType(source.layout.shapes, end.element);
-    const call = frame.add(typedSyntax("", type.keyword, [".End(ref ", "[(int)--", "])"], [value, index]));
+    const type = itemSlot(source.layout.shapes, frame.scopes, frame.routine.variables[list].type, end.element);
+    const call =
+        type.variable || type.optional
+            ? frame.add(
+                  new Syntax(
+                      [`global::Tsonic.Runtime.Transfer.End<${type.keyword}, ${type.itemRelease}>(ref `, "[(int)--", "])"],
+                      [value, index],
+                  ),
+              )
+            : frame.add(typedSyntax("", type.keyword, [".End(ref ", "[(int)--", "])"], [value, index]));
     frame.emit(new Evaluate(call));
     frame.routine.leave();
     frame.emit(new While(more, block, false));

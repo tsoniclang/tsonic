@@ -26,55 +26,6 @@ export function printLayouts(widths: Set<uint32>, rawAddress: boolean, views: st
     return lines.len() === 0 ? "" : lines.join("\n") + "\n";
 }
 
-// Loading the generic type in method signatures is safe. Only its
-// appearance in a physical field makes the loader visit the row again.
-export function printStored(item: Struct, symbols: Symbols): string {
-    const name = item.storageName;
-    const logical = symbols.spelling(item.type.keyword);
-    let lines: string[] = [];
-    lines.push(`internal readonly struct ${name}(${logical} value)`);
-    lines.push("{");
-    for (let i: uint32 = 0; i < item.fields.len(); i += 1) {
-        const field = item.names[i];
-        const type = symbols.spelling(typeName(item.fields[i]));
-        lines.push(`    private readonly ${type} ${field} = value.${field};`);
-    }
-    lines.push("");
-    lines.push(`    public static implicit operator ${name}(${logical} item) => new(item);`);
-    lines.push(`    public static implicit operator ${logical}(${name} item)`);
-    lines.push("    {");
-    lines.push(`        ${logical} result = default;`);
-    for (const field of item.names) {
-        lines.push(`        result.${field} = item.${field};`);
-    }
-    lines.push("        return result;");
-    lines.push("    }");
-    lines.push("}");
-    return lines.join("\n");
-}
-
-// The property preserves nominal member lookup and generic argument
-// inference. Its field is the only physical occurrence on this edge.
-function storedField(item: Struct, index: uint32, symbols: Symbols, indent: string, prefix: string): string {
-    const name = item.names[index];
-    const type = symbols.spelling(typeName(item.fields[index]));
-    const storage = symbols.spelling(item.storedFields[index]);
-    let taken = new Set<string>();
-    for (const field of item.names) {
-        taken.insert(field);
-    }
-    for (let i: uint32 = 0; i < index; i += 1) {
-        if (item.storedFields.containsKey(i)) {
-            distinct(item.names[i] + "Storage", taken);
-        }
-    }
-    const backing = distinct(name + "Storage", taken);
-    return (
-        `${indent}private ${storage} ${backing};\n` +
-        `${prefix}internal ${type} ${name} { readonly get => ${backing}; set => ${backing} = value; }`
-    );
-}
-
 export function printType(item: Struct, members: string[] | null, symbols: Symbols): string {
     let lines: string[] = [];
     leading(lines, item.notes, "", true);
@@ -87,17 +38,17 @@ export function printType(item: Struct, members: string[] | null, symbols: Symbo
     }
     const stored = item.type.retained && item.type.copyMethod();
     const policy = stored
-        ? ` : StoredValue<${symbols.spelling(item.definition)}>`
+        ? ` : StoredValue<${symbols.spelling(item.definition())}>`
         : item.unionPattern
           ? " : global::System.Runtime.CompilerServices.IUnion"
           : "";
-    const interfaces: borrow<string[] | null> = symbols.interfaces.get(item.definition);
+    const interfaces: borrow<string[] | null> = symbols.interfaces.get(item.stem);
     const bases = interfaces === null ? policy : policy + (policy.isEmpty() ? " : " : ", ") + interfaces.join(", ");
     if (item.unionPattern) {
         lines.push("[global::System.Runtime.CompilerServices.Union]");
     }
     lines.push(
-        `${attributes(item.attributes, null)}internal struct ${symbols.spelling(item.definition)}${bases}${item.constraints}${trailing(item.notes, "")}`,
+        `${attributes(item.attributes, null)}internal struct ${symbols.spelling(item.definition())}${bases}${item.constraints}${trailing(item.notes, "")}`,
     );
     lines.push("{");
     if (placement !== null) {
@@ -110,9 +61,7 @@ export function printType(item: Struct, members: string[] | null, symbols: Symbo
         for (let i: uint32 = 0; i < item.fields.len(); i += 1) {
             const after = fieldComment(lines, item, i);
             const prefix = "    " + attributes(item.attributes, i);
-            if (item.storedFields.containsKey(i)) {
-                lines.push(storedField(item, i, symbols, "    ", prefix) + after);
-            } else if (item.fields[i].cell) {
+            if (item.fields[i].cell) {
                 lines.push(
                     `${prefix}internal global::Tsonic.Runtime.Cell<${symbols.spelling(item.fields[i].keyword)}> ${item.names[i]};${after}`,
                 );
@@ -130,7 +79,7 @@ export function printType(item: Struct, members: string[] | null, symbols: Symbo
         lines.push(`    private ${width} alignment;`);
     }
     if (stored) {
-        const name = symbols.spelling(item.definition);
+        const name = symbols.spelling(item.definition());
         lines.push(
             `    static ${name} StoredValue<${name}>.Duplicate(${name} value) => value${item.type.operation("Copy")};`,
         );
@@ -188,7 +137,7 @@ function variant(lines: mut<string[]>, item: Struct, symbols: Symbols): void {
     const access = " { readonly get; set; }";
     lines.push("    internal uint Tag" + (copyable ? ";" : access));
     lines.push("    internal Payload Data" + (!copyable && item.type.separate ? access : ";"));
-    if (symbols.absent.contains(item.type.keyword)) {
+    if (symbols.absent.contains(item.type.struct())) {
         lines.push(`    internal static ${symbols.spelling(item.type.keyword)} Absent => default;`);
     }
     lines.push(item.type.separate ? "    internal abstract class Payload" : "    internal struct Payload");
@@ -196,9 +145,7 @@ function variant(lines: mut<string[]>, item: Struct, symbols: Symbols): void {
     for (let i: uint32 = 0; i < item.fields.len(); i += 1) {
         const tag = item.tags[i];
         const field = symbols.spelling(typeName(item.fields[i]));
-        if (item.storedFields.containsKey(i)) {
-            lines.push(storedField(item, i, symbols, "        ", "        "));
-        } else if (item.type.separate) {
+        if (item.type.separate) {
             const required = field === "string" ? "required " : "";
             lines.push(`        internal sealed class Case${tag} : Payload { internal ${required}${field} Item; }`);
             lines.push(`        internal ref ${field} ${item.names[i]} => ref ((Case${tag})this).Item;`);
@@ -234,10 +181,10 @@ function variant(lines: mut<string[]>, item: Struct, symbols: Symbols): void {
 }
 
 function armConstructors(lines: mut<string[]>, item: Struct, symbols: Symbols): void {
-    const name = symbols.spelling(item.definition);
+    const name = symbols.spelling(item.definition());
     for (let i: uint32 = 0; i < item.tags.len(); i += 1) {
         const arm = item.tags[i];
-        const factory = symbols.constructorsByArm[item.type.keyword][arm];
+        const factory = symbols.constructorsByArm[item.type.struct()][arm];
         const field = symbols.spelling(typeName(item.fields[i]));
         const declaration = factory.isEmpty()
             ? "public static implicit operator " + name
@@ -328,7 +275,7 @@ function endCondition(item: Struct): string {
 }
 
 function recordStorage(lines: mut<string[]>, item: Struct, symbols: Symbols): void {
-    const name = symbols.spelling(item.definition);
+    const name = symbols.spelling(item.definition());
     lines.push(
         `    internal ${name} Take${item.type.storageSuffix}() { var value = this; this = default; return value; }`,
     );
@@ -446,9 +393,7 @@ function lend(lines: mut<string[]>, item: Struct, space: string, snapshot: boole
     for (let i: uint32 = 0; i < item.tags.len(); i += 1) {
         const tag = symbols.tag(item.tags[i]);
         const field = item.names[i];
-        const place = item.storedFields.containsKey(i)
-            ? `Loan.Snapshot(${snapshot ? "source" : "source.Value"}.Data.${field})`
-            : !snapshot
+        const place = !snapshot
               ? `Loan.Field(source, static p => ref p.Value.Data.${field})`
               : item.type.separate
                 ? `Loan.From(source.Data, static p => ref p.${field})`

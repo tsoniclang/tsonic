@@ -1,7 +1,7 @@
 import { leading, trailing } from "./comments.js";
 import type { Notes } from "../tree/item.js";
 import type { Struct } from "../tree/item.js";
-import { printStored, printType } from "./struct.js";
+import { printType } from "./struct.js";
 import type { Execution } from "../tree/routine.js";
 import { frameMethod } from "./runtime/frame.js";
 import { withCaller } from "./runtime/executor.js";
@@ -14,7 +14,7 @@ import { operand, parameterList } from "./code.js";
 import { type Routine, Direct, ReadyTask, IteratorBody, GatedBody } from "../tree/routine.js";
 import { Symbols, typeName } from "./types.js";
 import { adapter } from "./native.js";
-import type { Contract, Dispatch, Receiver, Tree } from "../tree/tree.js";
+import type { Dispatch, Receiver, Tree } from "../tree/tree.js";
 import { control, unopened } from "./control.js";
 
 function constructorStorage(
@@ -39,7 +39,7 @@ function constructorStorage(
                 : `        var ${cell} = ${symbols.support("Loan")}.Of(new ${symbols.support("Cell")}<${type}>(${initial}));`,
         );
     }
-    const owner = row.variables[receiver].type.keyword;
+    const owner = row.variables[receiver].type.struct();
     const cells: borrow<Set<uint32> | null> = symbols.cellFields.get(owner);
     if (cells !== null) {
         for (const field of cells) {
@@ -103,18 +103,18 @@ function method(symbols: mut<Symbols>, lines: mut<string[]>, row: Routine, tree:
     }
     const type = symbols.spelling(typeName(row.result));
     const ctor = member && row.constructs;
+    const parameters = symbols.arguments(row.method, row.ownerParameters, row.ownParameters);
+    const where = (member ? "" : row.ownerConstraints) + row.ownConstraints;
     const modifiers = methodModifiers(symbols, row);
     const signature =
         ctor && receiver !== null
             ? (args.len() === 0 ? "public " : "internal ") +
-              (row.constructorName.isEmpty()
-                  ? symbols.spelling(row.variables[receiver].type.keyword)
-                  : row.constructorName)
-            : `${modifiers}${type} ${symbols.method(row.method)}${row.parameters}`;
+              symbols.structOf(row.method)
+            : `${modifiers}${type} ${symbols.method(row.method)}${parameters}`;
     const backing = ctor && receiver !== null && row.variables[receiver].type.separate ? " : this()" : "";
     methodAttributes(lines, row);
     const head = "    " + signature;
-    const tail = backing + row.constraints + trailing(row.notes, "    ");
+    const tail = backing + where + trailing(row.notes, "    ");
     lines.push(methodHeader(head, args, tail));
     lines.push("    {");
     const form: borrow<Execution> = row.execution;
@@ -169,24 +169,11 @@ function method(symbols: mut<Symbols>, lines: mut<string[]>, row: Routine, tree:
     if (row.constructs && receiver !== null) {
         constructorStorage(symbols, lines, row, receiver, type);
     }
-    transferHelper(lines, row);
     control(symbols, lines, row, "        ", tree);
     if (row.constructs && row.explicitReceiver && receiver !== null && !row.blocks[0].departs) {
         lines.push(`        return ${symbols.slots[receiver]};`);
     }
     lines.push("    }");
-}
-
-function transferHelper(lines: mut<string[]>, row: Routine): void {
-    if (!row.transfer.isEmpty()) {
-        lines.push(`        static V ${row.transfer}<V>(ref V home)`);
-        lines.push("        {");
-        lines.push("            var value = home;");
-        lines.push("            home = default!;");
-        lines.push("            return value;");
-        lines.push("        }");
-        lines.push("");
-    }
 }
 
 export function programScope(runtime: boolean): string {
@@ -268,11 +255,10 @@ export function printModule(symbols: mut<Symbols>, tree: Tree, types: Struct[]):
         }
     }
     symbols.active = null;
-    contracts(symbols, parts[shared], tree);
     helpers(symbols, parts, shared, tree);
     const root = symbols.sourceRoot;
     for (const row of tree.methods) {
-        if (row.lexical || row.representative !== row.method) {
+        if (row.lexical) {
             continue;
         }
         const position = positions[row.sourceModule];
@@ -295,8 +281,7 @@ export function printModule(symbols: mut<Symbols>, tree: Tree, types: Struct[]):
             }
             append(parts, position, lines);
         } else {
-            const receiverType = row.variables[receiver].type;
-            const owner = receiverType.parameter.isEmpty() ? receiverType.keyword : receiverType.parameter;
+            const owner = symbols.structOf(row.method);
             if (!symbols.bodies.containsKey(owner)) {
                 let methods: string[] = [];
                 symbols.bodies.set(owner, move(methods));
@@ -305,15 +290,10 @@ export function printModule(symbols: mut<Symbols>, tree: Tree, types: Struct[]):
         }
     }
     for (const item of types) {
-        const storage = item.storageHome;
-        if (storage !== null) {
-            symbols.active = storage;
-            parts[positions[storage]].members.push(printStored(item, symbols));
-        }
         const home = symbols.modules.homes.get(item.id);
-        if (home !== null && !item.duplicate) {
+        if (home !== null) {
             symbols.active = home;
-            const members: borrow<string[] | null> = symbols.bodies.get(item.definition);
+            const members: borrow<string[] | null> = symbols.bodies.get(item.stem);
             parts[positions[home]].members.push(printType(item, members, symbols));
         }
     }
@@ -321,77 +301,6 @@ export function printModule(symbols: mut<Symbols>, tree: Tree, types: Struct[]):
     symbols.host = "";
     symbols.sourceRoot = root;
     return move(parts);
-}
-
-function requirementMember(symbols: Symbols, row: Routine, owner: string, contract: string): string {
-    const receiver = row.receiver;
-    if (receiver === null) {
-        throw new Error("Missing selected C# interface receiver");
-    }
-    const self = row.variables[receiver];
-    const exact = self.mode === "in ";
-    const declaration = owner.isEmpty();
-    let inputs: string[] = [];
-    let args: string[] = [];
-    if (exact) {
-        inputs.push((self.scoped ? "scoped " : "") + "in " + (declaration ? "TSelf" : owner) + " " + self.name);
-    }
-    for (const id of row.inputs) {
-        if (id !== receiver) {
-            const input = row.variables[id];
-            inputs.push((input.scoped ? "scoped " : "") + input.mode + typeName(input.type) + " " + input.name);
-            args.push(input.mode + input.name);
-        }
-    }
-    const name = symbols.method(row.method);
-    const modifier = declaration ? (exact ? "static abstract " : "") : "static ";
-    const target = declaration ? name : contract + "." + name;
-    const head = "    " + modifier + typeName(row.result) + " " + target;
-    const tail = declaration ? ";" : " => " + self.name + "." + name + "(" + args.join(", ") + ");";
-    return methodHeader(head, inputs, tail);
-}
-
-function contracts(symbols: mut<Symbols>, shared: mut<Part>, tree: Tree): void {
-    for (const entry of tree.contracts) {
-        const contract: borrow<Contract> = entry.value;
-        const name = contract.name;
-        const declaration = contract.exact ? name + "<TSelf> where TSelf : struct, " + name + "<TSelf>" : name;
-        let lines: string[] = ["internal interface " + declaration, "{"];
-        for (const member of contract.members) {
-            const sample: borrow<Routine> = tree.methods[symbols.rows[member.value]];
-            lines.push(requirementMember(symbols, sample, "", ""));
-        }
-        lines.push("}");
-        shared.members.push(lines.join("\n"));
-        let owners = new Set<string>();
-        for (const witness of contract.witnesses) {
-            const row: borrow<Routine> = tree.methods[symbols.rows[witness.key]];
-            const receiver = row.receiver;
-            if (receiver === null) {
-                throw new Error("Missing selected C# interface receiver");
-            }
-            const owner = row.variables[receiver].type.keyword;
-            const declared = symbols.modules.declared.get(owner) ?? owner;
-            const applied = contract.exact ? name + "<" + declared + ">" : name;
-            if (owners.insert(owner)) {
-                if (!symbols.interfaces.containsKey(owner)) {
-                    let bases: string[] = [];
-                    symbols.interfaces.set(owner, move(bases));
-                }
-                symbols.interfaces[owner].push(applied);
-            }
-            if (row.variables[receiver].mode === "in ") {
-                if (!symbols.bodies.containsKey(owner)) {
-                    let body: string[] = [];
-                    symbols.bodies.set(owner, move(body));
-                }
-                const forward = requirementMember(symbols, row, declared, applied);
-                symbols.bodies[owner].push(forward);
-            } else {
-                symbols.implementations.insert(row.method);
-            }
-        }
-    }
 }
 
 function helpers(symbols: mut<Symbols>, parts: mut<Part[]>, initial: uint32, tree: Tree): void {
@@ -522,7 +431,7 @@ function dispatch(symbols: Symbols, lines: mut<string[]>, row: Dispatch, tree: T
             }
         }
         // Dispatch uses the location directly only in arms whose formal holds it.
-        const routine: borrow<Routine> = tree.methods[symbols.rows[method]];
+        const routine: borrow<Routine> = tree.methods[symbols.rows[symbols.body(method)]];
         const offset = routine.inputs.len() - row.inputs.len();
         let args: string[] = [];
         for (let j: uint32 = 0; j < row.inputs.len(); j += 1) {
@@ -539,7 +448,7 @@ function dispatch(symbols: Symbols, lines: mut<string[]>, row: Dispatch, tree: T
             symbols.executor.methods.contains(method),
             prefix + args.join(", "),
         );
-        const call = `${symbols.qualified(method)}(${passed});`;
+        const call = `${symbols.applied(method)}(${passed});`;
         const prefixResult = row.result.refReturn.isEmpty() ? "return " : "return ref ";
         const action = output === "void" ? call + " return;" : prefixResult + call;
         lines.push(single ? `        ${action}` : `            case ${armIndex}U: ${action}`);

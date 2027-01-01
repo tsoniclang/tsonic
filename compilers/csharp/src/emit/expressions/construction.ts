@@ -134,7 +134,7 @@ export function groupValue(
         const owner = source.body.binding(receiver).type;
         const field = fieldAt(source.program, owner, item.position);
         if (field.content.owned()) {
-            expression = deliverValue(frame, source, source.body.binding(saved).type, field.type, expression);
+            expression = deliverValue(frame, source, source.body.binding(saved).type, field.type, expression, fieldSlot(source.layout.shapes, frame.scopes, writtenOf(frame.routine.variables[frame.homes.local(receiver)].type, owner), item.position));
         }
         frame.type = outer;
         return expression;

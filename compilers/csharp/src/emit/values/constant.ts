@@ -1,6 +1,6 @@
 import { valueName, title } from "../../layout/platform.js";
 import { replace } from "lang:storage";
-import { armType } from "../../layout/shape.js";
+import { armType, sequenceType } from "../../layout/typing.js";
 import { activeType } from "@program/types/type-contents";
 import { rowAt, rowCount } from "@platform/list";
 import { internal } from "../../selection/diagnostic.js";
@@ -25,7 +25,7 @@ import type { TypeId } from "@types/rows/type-rows";
 import type { Layout } from "../../layout/layout.js";
 import { identity, ownStruct } from "../../layout/class.js";
 import { armTag, tagged } from "../../layout/union.js";
-import { scalarLiteral, sequenceType } from "../../layout/shape.js";
+import { scalarLiteral } from "../../layout/shape.js";
 import { TextLiteral, Aggregate, localLiteral, type Operand } from "../../tree/expression.js";
 import { Data, type Tree } from "../../tree/tree.js";
 import { Type } from "../../tree/type.js";
