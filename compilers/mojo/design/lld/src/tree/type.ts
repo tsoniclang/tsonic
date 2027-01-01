@@ -55,6 +55,11 @@ export function readOrigin(position: uint32): OriginName {
     design();
 }
 
+/** [lld] The origin of a particular change loan in a struct. */
+export function changeOrigin(name: string): OriginName {
+    design();
+}
+
 export const originChange = new OriginName("origin_m", "MutOrigin");
 
 export class ComputedName implements ImplicitlyCopyable {

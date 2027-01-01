@@ -1,3 +1,4 @@
+import { headerChanges } from "../frame/origins.js";
 import { copyValue } from "../values/arm.js";
 import { intrinsicBool } from "../../tree/intrinsic.js";
 
@@ -23,7 +24,6 @@ import {
     type Parameter,
     InteriorOrigin,
     readOrigin,
-    originChange,
     Type,
 } from "../../tree/type.js";
 import { runtimeCall } from "../adapters/apply.js";
@@ -270,6 +270,13 @@ function query(link: mut<Link>, type: TypeId, arm: TypeId, test: boolean): Metho
     return method(link, name, false, result, body);
 }
 
+function appendChanges(link: mut<Link>, type: TypeId, origins: mut<IdList<Type>>): void {
+    const row = headerChanges(link, type);
+    for (let i: uint32 = 0; row !== null && i < row.count; i += 1) {
+        origins.append(link.tree.types.item(row, i));
+    }
+}
+
 function writeFields(link: mut<Link>, type: TypeId, binding: Id<Binding>, companion: Id<Binding>, read: boolean): void {
     let fields = new IdList<StructField>();
     const native = read || recordChoice(link, type);
@@ -312,7 +319,7 @@ function writeFields(link: mut<Link>, type: TypeId, binding: Id<Binding>, compan
                     origins.append(link.plain(new InteriorOrigin(name, boxed, scheduled, null, span)));
                 }
                 if (count === 0 && changes) {
-                    origins.append(link.plain(originChange));
+                    appendChanges(link, type, origins);
                 }
             }
             count += 1;
@@ -346,7 +353,7 @@ function writeFields(link: mut<Link>, type: TypeId, binding: Id<Binding>, compan
         const from = own ? link.plain(readOrigin(0)) : link.plain(intrinsicRead);
         origins.append(from);
         if (changes) {
-            origins.append(link.plain(originChange));
+            appendChanges(link, type, origins);
         }
     }
     const params = link.tree.types.run(origins);
@@ -361,7 +368,9 @@ function writeFields(link: mut<Link>, type: TypeId, binding: Id<Binding>, compan
         methods.append(link.tree.methods.add(conversion));
     }
     const copies = link.program.implicit(type) ? copyWritten : copyNever;
-    let form = read ? new StructForm(true, changes, copySilent, null, null) : structForm(link, type, copies);
+    let form = read
+        ? new StructForm(true, headerChanges(link, type), copySilent, null, null)
+        : structForm(link, type, copies);
     if (read && count > 1) {
         form.readOrigins = count;
     }

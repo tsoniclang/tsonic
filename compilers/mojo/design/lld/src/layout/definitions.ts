@@ -1,3 +1,4 @@
+import type { Changes } from "./changes.js";
 /** [lld] The native definitions of generic classes, records, unions and routines. A class has one struct. Records, unions and optional values are structural and keep a comparison of their payloads. A routine stands in the struct if its text is the same for all applications, otherwise beside it. */
 import type { IdList } from "@base/identity/list";
 import type { InstanceKey } from "@core/storage/key";
@@ -20,6 +21,8 @@ export class Families {
     readonly contracts: Contracts;
     readonly source: origins<Definitions, program | layout>;
     readonly groups: Representatives;
+    /** [lld] Allocate field positions from the open definitions once for this whole selection. */
+    readonly changes: origins<Changes, program | layout>;
     readonly generics: Generics;
 
     constructor(

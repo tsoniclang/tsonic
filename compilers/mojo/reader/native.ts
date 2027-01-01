@@ -149,6 +149,16 @@ function same(
     if (found.name !== wanted.name) {
         return false;
     }
+    // The placeholder in a nested pointer is printed as "origin" by Mojo doc.
+    if (
+        !match.result &&
+        found.name === "Pointer" &&
+        found.inputs.len() === 2 &&
+        wanted.inputs[1].name === "_" &&
+        found.inputs[1].text() === "origin"
+    ) {
+        return same(found.inputs[0], wanted.inputs[0], parameters, match, [...path, 0]);
+    }
     // Mojo gives a pointer that can write to an input that only reads.
     if (found.name === "Pointer" && path.len() === 0 && !match.result && found.inputs.len() === 2) {
         const reading = found.inputs[1].text() === "ImmUntrackedOrigin";

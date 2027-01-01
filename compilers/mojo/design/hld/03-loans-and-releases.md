@@ -94,7 +94,7 @@ For suspension or a loan returned by a producer keep the actual owner and select
 | --- | --- |
 | loan for an optional input | The input is `var member: Optional[Pointer[Name, _]]`, and the call writes `Optional(lend(name))`. |
 | read of one union as another | One function in a module for each source, each set of arms that are still possible and each target takes the view: `selection_read(apply.target.lent())`. The caller keeps no view and repeats no origin. In a shared definition and in device code the conversion stays in the expression, because a function at module scope has no variables of the class and no device variant. |
-| local object that holds a loan, or a local reference into another local, in a body with an erased origin | The owner stands in a `Keep` if it moves after that local is declared: `total(rows.take())`. A reference counts up to the end of its scope, also `ref item = item_at(items, 0)[]` that one call reads. The variable `rows` stays, so that each way through the body is right without a mark. Shared names the owners behind each local (`Storage.support`). A body has an erased origin if it holds a type with two loans for change, or a `Keep` of any type with a loan for change: the `Keep` is declared before its value, so its type cannot name the owner. |
+
 
 **A joined loan names only filled places.** `origin_of(first, second)` counts as a use of both. An owner that only one branch fills stands in a `Keep` that the surrounding block declares. After `var visit, path = project^.unpack()` the origin names `visit.id` and no longer `project.visit.id`.
 
@@ -102,9 +102,9 @@ For suspension or a loan returned by a producer keep the actual owner and select
 
 **Structs that contain loans.** Parameterize a struct by the origins its stored fields need. Supply the proven read and change origins at construction, use and release. For example,
 
-    struct Env[origin_r: ImmOrigin, origin_m: MutOrigin]:
+    struct Env[origin_r: ImmOrigin, count_origin: MutOrigin]:
         var view: View[Self.origin_r]
-        var count: Pointer[Int32, Self.origin_m]
+        var count: Pointer[Int32, Self.count_origin]
 
     def run[r: ImmOrigin, m: MutOrigin](mut env: Env[r, m]) -> …
 

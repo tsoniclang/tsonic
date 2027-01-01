@@ -44,11 +44,6 @@ export function readSubject(link: mut<Link>, count: uint32, number: uint32, conc
     design();
 }
 
-/** [lld] The object behind an interface value as a function takes it. One with several loans for change gets the erased origin. */
-export function erasedSubject(link: mut<Link>, concrete: TypeId, value: ExpressionId): ExpressionId {
-    design();
-}
-
 /** [lld] Construct the selected layout with the supplied code. A tag-only function needs no payload. A capture-free value entering a layout with an environment uses the empty object. Carry an existing slice count when present. */
 export function descriptor(
     link: mut<Link>,

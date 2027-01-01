@@ -1,3 +1,4 @@
+import { storedOrigin, inputOrigins, objectOrigins } from "./frame/origins.js";
 import { loanForm, loanMaybe } from "../layout/loan.js";
 import { kindUnion } from "@types/domains/domains";
 import type { PassingMode, TypeId } from "@types/rows/type-rows";
@@ -46,7 +47,6 @@ import {
     storedContent,
     storedInput,
     storedView,
-    storesErased,
     textInput,
 } from "./types/carried.js";
 import { loopParameter } from "./frame/arguments.js";
@@ -66,7 +66,6 @@ import {
     ownReads,
     readFrom,
     readLoan,
-    readsLoans,
     resultPointer,
     resultType,
     viewOrigins,
@@ -355,17 +354,17 @@ function carriedResult(link: mut<Link>, body: SelectedBody, inputs: Run<Paramete
     const key = body.id;
     const method = is<Id<InstanceKey>>(key) && link.names.methods.name(key) !== null;
     let read = link.plain(originRead);
-    let change = link.plain(originChange);
+    let receiver: Id<Type> | null = null;
     if (position !== null || !method) {
         const first = inputs.count - rowCount(signature.parameters);
         const name = inputName(link, inputs, position === null ? first - 1 : first + position);
         const record = link.plain(name);
         read = link.plain(new Associated(record, originRead.name));
-        change = link.plain(new Associated(record, originChange.name));
+        receiver = record;
     }
     const reads = ownReads(link, owner) ? read : null;
-    const changes = ownChanges(link, owner) ? change : null;
-    return readFrom(link, type, reads, changes);
+    const value = readFrom(link, type, reads, null);
+    return ownChanges(link, owner) ? objectOrigins(link, owner, value, receiver) : value;
 }
 
 export function sourceRoutine(
@@ -433,17 +432,13 @@ export function sourceRoutine(
 function retained(frame: mut<Frame>, id: BindingRef): Id<Type> | null {
     const change = storedAccess(frame.link, frame.body, id);
     const row = frame.body.binding(id);
-    if (
-        change === null ||
-        cellInput(frame.link, row.type, row.mode) ||
-        (change && storesErased(frame.link, frame.body))
-    ) {
+    if (change === null || cellInput(frame.link, row.type, row.mode)) {
         return null;
     }
-    return frame.link.plain(change ? originChange : originRead);
+    return change ? storedOrigin(frame.link, frame.body, id) : frame.link.plain(originRead);
 }
 
-// A stored record shares its origins with the object: headers: Headers[Self.origin_r, Self.origin_m].
+// A stored record shares its origins with the object: headers: Headers[Self.origin_r, Self.headers_index_origin].
 function recordInput(frame: mut<Frame>, id: BindingRef, change: boolean): Id<Type> {
     const row = frame.body.binding(id);
     const read = leadsReads(frame.link, frame.body, id);
@@ -453,8 +448,8 @@ function recordInput(frame: mut<Frame>, id: BindingRef, change: boolean): Id<Typ
     }
     const closed = declaredType(frame.link, row.declared, row.type);
     const reads = read ? frame.link.plain(originRead) : null;
-    const changes = stores ? frame.link.plain(originChange) : null;
-    return readFrom(frame.link, closed, reads, changes);
+    const value = readFrom(frame.link, closed, reads, null);
+    return inputOrigins(frame.link, frame.body, id, value);
 }
 
 // key: ReadOf[Self.K, origin_key]. A constructor that stores the loan names the origin of its object.
@@ -512,7 +507,7 @@ function parameter(
         : whole
           ? new SignatureInput(conventionRead, declaredType(frame.link, row.declared, row.type))
           : carried
-            ? storedInput(frame.link, reading.body, row)
+            ? storedInput(frame.link, reading.body, id)
             : declaredInput(frame.link, row.declared, row.type, row.mode);
     const local = rowAt(frame.storage, id.position).field === null;
     const kept = local && row.mode.owned() && frame.kept(id);

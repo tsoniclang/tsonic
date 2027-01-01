@@ -1,3 +1,4 @@
+import { objectOrigins } from "../frame/origins.js";
 import type { Contracts } from "../../layout/contracts.js";
 import { associations, conformances } from "./contracts.js";
 import { attach } from "../frame/comments.js";
@@ -32,7 +33,6 @@ import {
     conventionMake,
     conventionOwn,
     conventionRead,
-    originChange,
     originRead,
 } from "../../tree/type.js";
 import { releaseName } from "../../layout/view.js";
@@ -54,7 +54,7 @@ import { pendingFields } from "../releases/pending.js";
 import { movedOut } from "../slots/moved.js";
 import { writeBody } from "../body.js";
 import { loopParameter } from "../frame/arguments.js";
-import { contentType, fieldType, readFrom, separatePart, separateParts, valueType, whichType } from "./typing.js";
+import { fieldType, readFrom, separatePart, separateParts, valueType, whichType } from "./typing.js";
 
 // Pointer comparison needs nonempty, addressable storage for every owner.
 function emptyReference(link: Link, type: TypeId): boolean {
@@ -182,11 +182,10 @@ function closedMaking(link: mut<Link>, program: Program, layout: Layout, id: Ins
     link.genericOwner = null;
     // The object keeps its own origins: out self: Row[String, StringSpan[Self.origin_r], Self.origin_r].
     const reading = link.names.families.generics.reads(program, built);
-    const changing = link.names.families.generics.changes(program, built);
     const reads = reading ? link.plain(originRead) : null;
-    const changes = changing ? link.plain(originChange) : null;
     const closed = valueType(link, built);
-    const self = readFrom(link, closed, reads, changes);
+    const viewed = readFrom(link, closed, reads, null);
+    const self = objectOrigins(link, built, viewed, null);
     link.memberRoutine = id;
     const routine = writeBody(link, program, layout.selected, layout.bodies.instance(id), new Host());
     link.memberRoutine = null;

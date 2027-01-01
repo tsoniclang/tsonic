@@ -134,6 +134,7 @@ The [file disposition](writer.md#file-disposition) lists the transitions. This i
           held.ts                The forms in which a place holds a value, a loan or a change
           kernel.ts              Output names for selected device instances and launch adapters
           link.ts                Module bindings, native dependency requests and source locations
+          origins.ts             Names of declared origins and field positions from layout/changes.ts
           signals.ts             The outcomes of an event that the written code handles
           source.ts              The body read for both host and device code
         operations/           operations of the checked body
@@ -536,7 +537,7 @@ The target folders are ordered `tree`, `runtime`, `printer`, `layout`, `selectio
 | `src/emit/expressions` | `expression.ts`, `growth.ts`, `joins.ts`, `origins.ts`, `places.ts` |
 | `src/emit/statements` | `exits.ts`, `statement.ts` |
 | `src/emit/suspension` | `resume.ts` |
-| `src/emit/frame` | `arguments.ts`, `bindings.ts`, `comments.ts`, `ends.ts`, `events.ts`, `expression.ts`, `frame.ts`, `held.ts`, `kernel.ts`, `link.ts`, `returning.ts`, `signals.ts`, `source.ts` |
+| `src/emit/frame` | `arguments.ts`, `bindings.ts`, `comments.ts`, `ends.ts`, `events.ts`, `expression.ts`, `frame.ts`, `held.ts`, `kernel.ts`, `link.ts`, `origins.ts`, `returning.ts`, `signals.ts`, `source.ts` |
 | `src/emit/operations` | `invoke.ts` |
 | `src/emit/releases` | `ending.ts`, `pending.ts`, `step.ts`, `stepped.ts` |
 | `src/emit/slots` | `moved.ts`, `parts.ts`, `split.ts` |
@@ -842,3 +843,5 @@ The [shared rules for generated code](../../../shared/design/hld/output.md) gove
 |---|---|---|
 | 41, 45 | A borrowed union view cannot outlive the owner evaluated on the chosen edge. Keep the conditional owner in one initialized home until the view ends, as described in [part 3](03-loans-and-releases.md). | One extra owner home in the coalescing regression. This count is specific to that program. |
 | 20, 29 | Mojo reserves the program entry named `main` and does not accept the selected typed failure there. The entry adapter calls the source routine under its selected name. | One adapter per executable, none for a library. |
+
+`emit/frame/origins.ts` names the positions declared by a type. `emit/expressions/origins.ts` selects the origin of a value at its use.

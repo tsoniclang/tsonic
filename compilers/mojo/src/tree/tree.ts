@@ -57,7 +57,6 @@ export class Tree {
     private forms: List<NativeForm>;
     private texts: PairIndex;
     private lent: PairIndex;
-    private erased: PairIndex;
     private views: PairIndex;
     private exact: PairIndex;
     // The Keep behind an expression that shows its content.
@@ -93,7 +92,6 @@ export class Tree {
         this.forms = createList<NativeForm>();
         this.texts = new PairIndex();
         this.lent = new PairIndex();
-        this.erased = new PairIndex();
         this.views = new PairIndex();
         this.exact = new PairIndex();
         this.keeps = new PairIndex();
@@ -122,19 +120,12 @@ export class Tree {
     markLent(this: mut<Tree>, binding: Id<Binding>): void {
         this.lent.insert(binding.position, 0, 1);
     }
-    markErased(this: mut<Tree>, binding: Id<Binding>): void {
-        this.erased.insert(binding.position, 0, 1);
-    }
     markView(this: mut<Tree>, binding: Id<Binding>, count: uint32): void {
         this.views.insert(binding.position, 0, count);
     }
     // How many origins for reading the view of a union has. Zero for any other struct.
     viewOrigins(binding: Id<Binding>): uint32 {
         return this.views.lookup(binding.position, 0) ?? 0;
-    }
-    // Whether the struct always gets MutUnsafeAnyOrigin for its loans for change.
-    erasesChanges(binding: Id<Binding>): boolean {
-        return this.erased.lookup(binding.position, 0) !== null;
     }
     // The declared type of a variable that Mojo does not convert other origins to.
     markExact(this: mut<Tree>, binding: Id<Binding>, type: Id<Type>): void {

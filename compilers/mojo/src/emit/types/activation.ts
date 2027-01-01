@@ -1,3 +1,4 @@
+import { protocolChanges } from "../frame/origins.js";
 import type { ClosureKey } from "@core/storage/key";
 import type { Frame, Home } from "../frame/frame.js";
 import { concreteField, flagField, heldChange, heldOf, holding } from "../frame/held.js";
@@ -139,9 +140,10 @@ export function activation(
         const input = frameInput(link, looped).type;
         trait = new ElementTrait(bindingTrait, input, "StepInput", owner);
     }
+    const mutableLoans = link.names.frames.origins.changing(body.number, false);
     const form = new StructForm(
         link.names.frames.origins.reading(body.number, false),
-        link.names.frames.origins.changing(body.number, false),
+        protocolChanges(link, mutableLoans),
         copyNever,
         null,
         trait,

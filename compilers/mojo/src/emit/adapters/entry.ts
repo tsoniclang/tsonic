@@ -1,3 +1,4 @@
+import { protocolChanges } from "../frame/origins.js";
 import { Id } from "@base/identity/id";
 import { IdList } from "@base/identity/list";
 import type { ExternalId } from "@core/storage/key";
@@ -64,7 +65,14 @@ function entryType(link: mut<Link>, id: ExternalId, operation: TypeId): Id<Bindi
     link.inside = true;
     const value = valueType(link, operation);
     link.inside = false;
-    const form = new StructForm(readsLoans(link, operation), changesLoans(link, operation), copyNever, null, trait);
+    const mutableLoans = changesLoans(link, operation);
+    const form = new StructForm(
+        readsLoans(link, operation),
+        protocolChanges(link, mutableLoans),
+        copyNever,
+        null,
+        trait,
+    );
     let fields = new IdList<StructField>();
     fields.append(link.tree.fields.add(new StructField("operation", value)));
     let methods = new IdList<Method>();

@@ -74,3 +74,233 @@ test("all applications of a class with a type function share one struct", () => 
     assert.match(code, /^struct Tag\[ItemStorage: /m);
     assert.equal(runOutput(files, "type-function"), "");
 });
+
+const counters = `
+    class Count {
+        n: int32;
+        constructor(n: int32) { this.n = n; }
+    }
+    function advance(left: mut<Count>, right: mut<Count>): void {
+        left.n += 1;
+        right.n += 2;
+    }
+    class Pair {
+        left: mut<Count, left>;
+        right: mut<Count, right>;
+        constructor(left: mut<Count>, right: mut<Count>) {
+            this.left = left;
+            this.right = right;
+        }
+        apply(this: mut<Pair>): void { advance(this.left, this.right); }
+    }
+`;
+
+function changeParameters(code, type) {
+    const header = code.split("\n").find(line => line.startsWith("struct " + type + "["));
+    assert.ok(header, "Missing " + type + " in " + code);
+    return [...header.matchAll(/(\w+): MutOrigin\b/g)].map(match => match[1]);
+}
+
+test("nested copies of the same field layout keep four independent origins", () => {
+    const source =
+        counters +
+        `
+        class Both {
+            first: origins<Pair, first>;
+            second: origins<Pair, second>;
+            constructor(first: owned<Pair>, second: owned<Pair>) {
+                this.first = move(first);
+                this.second = move(second);
+            }
+            apply(this: mut<Both>): void {
+                advance(this.first.left, this.second.left);
+                advance(this.first.right, this.second.right);
+            }
+        }
+        export function main(): void {
+            let a = new Count(0); let b = new Count(1);
+            let c = new Count(2); let d = new Count(3);
+            {
+                let both = new Both(new Pair(a,b), new Pair(c,d));
+                both.apply();
+            }
+            if (a.n !== 1 || b.n !== 2 || c.n !== 4 || d.n !== 5) throw new Error("nested");
+        }
+    `;
+    const { files, code } = fileOf(source);
+    assert.deepEqual(changeParameters(code, "Pair"), ["left_origin", "right_origin"]);
+    assert.deepEqual(changeParameters(code, "Both"), [
+        "first_left_origin",
+        "first_right_origin",
+        "second_left_origin",
+        "second_right_origin",
+    ]);
+    assert.match(code, /var first: Pair\[Self\.first_left_origin, Self\.first_right_origin\]/);
+    assert.match(code, /var second: Pair\[Self\.second_left_origin, Self\.second_right_origin\]/);
+    assert.equal(runOutput(files, "nested-mutable-origins"), "");
+});
+
+test("the shorter alternative reuses the first position of a union", () => {
+    const source =
+        counters +
+        `
+        class One {
+            value: mut<Count, value>;
+            constructor(value: mut<Count>) { this.value = value; }
+        }
+        type Either = One | Pair;
+        function read(value: Either): int32 {
+            if (is<One>(value)) return value.value.n;
+            return value.left.n + value.right.n;
+        }
+        export function main(): void {
+            let a = new Count(1); let b = new Count(3);
+            { const one: Either = new One(a); if (read(one) !== 1) throw new Error("one"); }
+            { const pair: Either = new Pair(a,b); if (read(pair) !== 4) throw new Error("pair"); }
+        }
+    `;
+    const { files, code } = fileOf(source);
+    assert.equal(changeParameters(code, "Either").length, 2);
+    assert.equal(runOutput(files, "unequal-mutable-origins"), "");
+});
+
+test("recursive storage reuses the finite origins of the component", () => {
+    const source =
+        counters +
+        `
+        class Chain {
+            left: mut<Count, left>;
+            right: mut<Count, right>;
+            next: origins<Chain[], next>;
+            constructor(left: mut<Count>, right: mut<Count>, next: owned<Chain[]>) {
+                this.left = left; this.right = right; this.next = move(next);
+            }
+            apply(this: mut<Chain>): void { advance(this.left, this.right); }
+        }
+        export function main(): void {
+            let a = new Count(1); let b = new Count(2);
+            { let node = new Chain(a,b,[]); node.apply(); }
+            if (a.n !== 2 || b.n !== 4) throw new Error("chain");
+        }
+    `;
+    const { files, code } = fileOf(source);
+    assert.deepEqual(changeParameters(code, "Chain"), ["left_origin", "right_origin"]);
+    assert.equal(runOutput(files, "recursive-mutable-origins"), "");
+});
+
+test("one application keeps the record and function parameters", () => {
+    const source = `
+        type Envelope<T> = { payload: T, stamp: uint32 };
+        function wrap<T>(value: owned<T>): origins<Envelope<T>, value> {
+            return { payload: move(value), stamp: 5 };
+        }
+        export function main(): void {
+            const entry = wrap<string>("letter");
+            if (entry.payload !== "letter" || entry.stamp !== 5) throw new Error("record");
+        }`;
+    const { files, code } = fileOf(source);
+    assert.equal(code.match(/^struct Envelope\w*\[/gm)?.length, 1);
+    assert.match(code, /var payload: Self\.T\b/);
+    assert.match(code, /def wrap\[T: [^\n]+\].*-> Envelope\w*\[T\]/);
+    assert.equal(runOutput(files, "one-envelope"), "");
+});
+
+test("ReadOf crosses an input, a result and a field for a number, a text and an object", () => {
+    const source = `
+        class Point { readonly x: int32; constructor(x: int32) { this.x = x; } }
+        type View<T> = { item: borrow<T> };
+        function observe<T>(value: T): borrow<T, value> { return value; }
+        function view<T>(value: T): origins<View<T>, value> { return { item: value }; }
+        export function main(): void {
+            const value: int32 = 7;
+            const tag: string = "key";
+            const point = new Point(11);
+            const a = view<int32>(value);
+            const b = view<string>(tag);
+            const c = view<Point>(point);
+            if (observe<int32>(a.item) !== 7 || observe<string>(b.item) !== "key" || observe<Point>(c.item).x !== 11)
+                throw new Error("view");
+        }`;
+    const { files, code } = fileOf(source);
+    assert.equal(code.match(/^struct View\w*\[/gm)?.length, 1);
+    assert.equal(code.match(/^def observe\w*\[/gm)?.length, 1);
+    assert.match(code, /var item: ReadOf\[Self\.T, Self\.origin_r\]/);
+    assert.match(code, /def observe\[T: .*\]\(value: ReadOf\[T, (\w+)\]\) -> ReadOf\[T, \1\]/);
+    assert.equal(runOutput(files, "record-reads"), "");
+});
+
+test("a method parameter supplied by its receiver aliases the class parameter", () => {
+    const source = `
+        import { NonNull } from "lang:capabilities";
+        class Shelf<T> {
+            item: origins<T, item>;
+            constructor(item: owned<T>) { this.item = move(item); }
+            peek<U extends NonNull>(this: Shelf<U>): borrow<U, this> { return this.item; }
+        }
+        export function main(): void {
+            const a = new Shelf<int32>(17);
+            const b = new Shelf<string>("b");
+            if (a.peek() !== 17 || b.peek() !== "b") throw new Error("alias");
+        }`;
+    const { files, code } = fileOf(source);
+    assert.equal(code.match(/^struct Shelf\w*\[/gm)?.length, 1);
+    assert.equal(code.match(/def peek\b/g)?.length, 1);
+    assert.match(code, /def peek\(self\) -> ReadOf\[Self\.T, origin_of\(self\)\]/);
+    assert.equal(runOutput(files, "method-alias"), "");
+});
+
+test("an owned method input requires a deinit condition on only its applications", () => {
+    const source = `
+        import { drop } from "lang:classes";
+        import { record, notes } from "./boundary";
+        class Ticket {
+            @drop close(this: mut<Ticket>): void { record(5); }
+        }
+        class Bin<T> {
+            item: origins<T, item>;
+            constructor(item: owned<T>) { this.item = move(item); }
+            replace(this: mut<Bin<T>>, item: owned<T>): void { this.item = move(item); }
+        }
+        function exercise(): void {
+            let a = new Bin<string>("old");
+            const b = new Bin<Ticket>(new Ticket());
+            a.replace("new");
+            if (a.item !== "new") throw new Error("replace");
+        }
+        export function main(): void {
+            exercise();
+            const log = notes();
+            if (log.len() !== 1 || log[0] !== 5) throw new Error("release");
+        }`;
+    const { files } = projectsOf({ source, boundary: true }).projects[0];
+    const code = files.map(file => file.text).join("\n");
+    assert.equal(code.match(/^struct Bin\w*\[/gm)?.length, 1);
+    assert.match(code, /def replace\(mut self, [^\n]*where conforms_to\(Self\.T, Deinitable\)/);
+    assert.equal(runOutput(files, "method-condition"), "");
+});
+
+test("a choice function selects the matching overload at compile time in one method", () => {
+    const source = `
+        import { base } from "lang:comptime";
+        type Key = base<string | boolean>;
+        function weight(n: string): int32 { return n === "abc" ? 3 : 2; }
+        function weight(n: boolean): int32 { return n ? 7 : 8; }
+        function score<K extends Key>(key: K): int32 { return weight(base(key)); }
+        class Rated<K extends Key> {
+            key: K;
+            constructor(key: owned<K>) { this.key = move(key); }
+            value(): int32 { return score<K>(this.key); }
+        }
+        export function main(): void {
+            const a = new Rated<boolean>(true);
+            const b = new Rated<string>("abc");
+            if (a.value() + b.value() !== 10) throw new Error("score");
+        }`;
+    const { files, code } = fileOf(source);
+    assert.equal(code.match(/^struct Rated\w*\[/gm)?.length, 1);
+    assert.equal(code.match(/def value\(self\)/g)?.length, 1);
+    assert.match(code, /comptime if \w+ == (Bool|String):/);
+    assert.match(code, /rebind\[StringSpan\[/);
+    assert.match(code, /rebind\[Bool\]/);
+    assert.equal(runOutput(files, "method-choice"), "");
+});

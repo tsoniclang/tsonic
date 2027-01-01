@@ -22,7 +22,7 @@ import { kindCallable, kindInterface, kindUnion } from "@types/domains/domains";
 import { type TypeId, type TypeRow, Variable } from "@types/rows/type-rows";
 import { concat, decimal } from "../platform/format.js";
 import { fieldAt, fieldRun, ownStruct } from "./class.js";
-import { openField } from "./generic.js";
+import { open, openField } from "./generic.js";
 import { NativeOrigins } from "./loan.js";
 import { tagged } from "./union.js";
 
@@ -50,8 +50,8 @@ class Needs {
     // The declared type is beside the closed one. It is null inside a type that no class parameter reaches.
     add(this: mut<Needs>, source: Definitions, declared: TypeId | null, type: TypeId): void {
         const program: borrow<Program> = this.program;
-        const open = declared !== null && program.types.at(declared).open ? declared : null;
-        if (open !== null && is<Variable>(program.types.at(open).shape)) {
+        const pattern = declared !== null && program.types.at(declared).open ? declared : null;
+        if (pattern !== null && is<Variable>(program.types.at(pattern).shape)) {
             return;
         }
         const kind = program.types.kind(type);
@@ -69,18 +69,27 @@ class Needs {
         }
         const shape = own ? (source.record(type) ?? source.union(type)) : null;
         if (shape !== null) {
-            this.shaped(source, shape, open, type);
+            this.shaped(source, shape, pattern, type);
             return;
         }
         if (own && program.classLayout(type) === null) {
             return;
         }
         const union = kind.same(kindUnion);
+        if (!union && !open(kind)) {
+            return;
+        }
         const count: uint32 = union ? program.types.memberCount(type) : program.types.argumentCount(type);
         const counted: uint32 =
-            open === null ? 0 : union ? program.types.memberCount(open) : program.types.argumentCount(open);
+            pattern === null
+                ? 0
+                : union
+                  ? program.types.memberCount(pattern)
+                  : open(program.types.kind(pattern))
+                    ? program.types.argumentCount(pattern)
+                    : 0;
         for (let i: uint32 = 0; i < count; i += 1) {
-            const inner = open === null || counted !== count ? null : inside(this.program, open, union, i);
+            const inner = pattern === null || counted !== count ? null : inside(this.program, pattern, union, i);
             const actual = inside(this.program, type, union, i);
             this.add(source, inner, actual);
         }
@@ -158,7 +167,11 @@ export class Changes {
         for (let i: uint32 = 0; i < count; i += 1) {
             const type = new Id<TypeRow>(i);
             fields.append(starts.count());
-            if (program.types.at(type).open || !ownStruct(program, type)) {
+            if (
+                program.types.at(type).open ||
+                !ownStruct(program, type) ||
+                (!tagged(program, type) && program.fieldsOf(type) === null)
+            ) {
                 continue;
             }
             const first = needs.parts.count();
@@ -190,8 +203,18 @@ export class Changes {
             for (let i: uint32 = 0; i < count; i += 1) {
                 let own: uint32 = 0;
                 const group = this.circles.of(i);
-                for (let at = this.first(i); at < this.first(i + 1); at += 1) {
-                    own += this.size(group, this.needs.parts.at(at));
+                const until = this.fields.at(i + 1);
+                const alternatives = this.fields.at(i) !== until && tagged(this.needs.program, new Id<TypeRow>(i));
+                for (let field = this.fields.at(i); field < until; field += 1) {
+                    let width: uint32 = 0;
+                    for (let at = this.starts.at(field); at < this.starts.at(field + 1); at += 1) {
+                        width += this.size(group, this.needs.parts.at(at));
+                    }
+                    if (!alternatives) {
+                        own += width;
+                    } else if (width > own) {
+                        own = width;
+                    }
                 }
                 this.owned.replace(i, own);
                 if (group !== null) {
@@ -247,13 +270,25 @@ export class Changes {
         return this.totals.at(type.position);
     }
 
+    field(type: TypeId, step: uint32): uint32 | null {
+        const count = this.fields.at(type.position + 1) - this.fields.at(type.position);
+        for (let i: uint32 = 0; i < count; i += 1) {
+            if (fieldAt(this.needs.program, type, i).step.position === step) {
+                return i;
+            }
+        }
+        return null;
+    }
+
     // The position in the struct of a position in the type of one of its fields.
     inField(type: TypeId, field: uint32, position: uint32): uint32 {
         const group = this.circles.of(type.position);
         const row = this.fields.at(type.position) + field;
         let base = this.before(type);
-        for (let at = this.first(type.position); at < this.starts.at(row); at += 1) {
-            base += this.size(group, this.needs.parts.at(at));
+        if (!tagged(this.needs.program, type)) {
+            for (let at = this.first(type.position); at < this.starts.at(row); at += 1) {
+                base += this.size(group, this.needs.parts.at(at));
+            }
         }
         let rest = position;
         for (let at = this.starts.at(row); at < this.starts.at(row + 1); at += 1) {
@@ -271,7 +306,9 @@ export class Changes {
     private find(type: TypeId, position: uint32): Found {
         const group = this.circles.of(type.position);
         let rest = position;
-        for (let i: uint32 = 0; i < this.totals.count(); i += 1) {
+        const start: uint32 = group === null ? type.position : 0;
+        const end: uint32 = group === null ? type.position + 1 : this.totals.count();
+        for (let i = start; i < end; i += 1) {
             const here = i === type.position || this.within(group, i);
             if (!here) {
                 continue;
@@ -280,7 +317,12 @@ export class Changes {
                 rest -= this.owned.at(i);
                 continue;
             }
+            const alternatives = tagged(this.needs.program, new Id<TypeRow>(i));
+            const index = rest;
             for (let row = this.fields.at(i); row < this.fields.at(i + 1); row += 1) {
+                if (alternatives) {
+                    rest = index;
+                }
                 for (let at = this.starts.at(row); at < this.starts.at(row + 1); at += 1) {
                     const part = this.needs.parts.at(at);
                     const size = this.size(group, part);

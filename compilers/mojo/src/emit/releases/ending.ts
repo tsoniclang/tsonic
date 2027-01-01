@@ -1,3 +1,4 @@
+import { headerChanges } from "../frame/origins.js";
 import type { Id } from "@base/identity/id";
 import { IdList } from "@base/identity/list";
 import { Uint32Vector } from "@base/identity/uint32-vector";
@@ -33,7 +34,7 @@ import type { ExpressionId } from "../frame/expression.js";
 import type { Link } from "../frame/link.js";
 import { movedOut, still } from "../slots/moved.js";
 import { frameArgument } from "../frame/arguments.js";
-import { changesLoans, ownChanges, ownReads, readsLoans, valueType } from "../types/typing.js";
+import { changesLoans, ownReads, readsLoans, valueType } from "../types/typing.js";
 import { genericClass, openField } from "../../layout/generic.js";
 import { releaseName } from "../../layout/view.js";
 import { fieldRun, ownStruct } from "../../layout/class.js";
@@ -542,9 +543,9 @@ export function structForm(link: mut<Link>, type: TypeId, copies: CopyForm): Str
     }
     // A sequence has only the address of its frame.
     if (link.program.types.kind(type).same(kindSequence)) {
-        return new StructForm(false, false, copying, end, null);
+        return new StructForm(false, null, copying, end, null);
     }
-    let form = new StructForm(ownReads(link, type), ownChanges(link, type), copying, end, null);
+    let form = new StructForm(ownReads(link, type), headerChanges(link, type), copying, end, null);
     form.copied = copied;
     return form;
 }

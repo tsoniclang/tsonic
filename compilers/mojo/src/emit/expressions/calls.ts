@@ -6,11 +6,9 @@ import { runtimeLendany } from "../../runtime/catalog.js";
 import { declaredUse } from "./declared.js";
 import { parameterType } from "../types/parameters.js";
 import { loanForm } from "../../layout/loan.js";
-import { intrinsicRebind } from "../../tree/intrinsic.js";
-import type { Tree } from "../../tree/tree.js";
 import { received, sameTag, inspectOperand, deliverOperand, wholeOperand } from "./use.js";
 import { fieldChoice } from "../values/fields.js";
-import { copiedRead, deliveredType, earlier, readInput, readsOriginal, splitRead, deliveredRead } from "./places.js";
+import { copiedRead, deliveredType, earlier, readInput, readsOriginal, splitRead } from "./places.js";
 import { typedInput, convertRead } from "../values/union.js";
 import { movedOut, followed } from "../slots/moved.js";
 import type { Expression as SelectedExpression } from "@program/targets/control/bodies";
@@ -37,9 +35,9 @@ import { adoptArrow } from "../frame/bindings.js";
 import { member, reference, typeValue } from "../frame/expression.js";
 import type { ExpressionId } from "../frame/expression.js";
 import type { Frame } from "../frame/frame.js";
-import { exposed, heldAs, heldOf, heldRead, heldValue, holding, rebound } from "../frame/held.js";
+import { exposed, heldAs, heldOf, heldRead, heldValue, holding } from "../frame/held.js";
 import type { Reading } from "../frame/source.js";
-import { infersOrigins, namesChange, parameterInput, textInput } from "../types/carried.js";
+import { infersOrigins, parameterInput, textInput } from "../types/carried.js";
 import {
     inferredArgument,
     inferredObject,
@@ -48,13 +46,12 @@ import {
     declaredType,
     directBody,
     inferredType,
-    readFrom,
     spanArm,
     wholeInput,
 } from "../types/typing.js";
 import { temporary } from "../../tree/binding.js";
-import { Member, Receiver, Specialize, type Expression, Reference, Load } from "../../tree/expression.js";
-import { type Type, originRead, Associated } from "../../tree/type.js";
+import { Specialize, type Expression } from "../../tree/expression.js";
+import { type Type } from "../../tree/type.js";
 import { Variable } from "../../tree/statement.js";
 
 // The type and the access that a call wants for one input.
@@ -559,58 +556,9 @@ export function callInput(
     if (cellInput(frame.link, type, input.mode)) {
         return holding(frame.link, value, heldRead);
     }
-    return input.mode.owned() ? value : changedPart(reading, frame, input, type, value);
+    return value;
 }
 
-// Inside a struct, a part of `self` and of an input that a constructor stores has the origins of the struct. A function
-// takes an object with several loans for change with the erased origin.
-function changedPart(reading: Reading, frame: mut<Frame>, input: Use, type: TypeId, value: ExpressionId): ExpressionId {
-    if (!frame.link.layout.erasesChanges(type)) {
-        return value;
-    }
-    const read = ownOrigin(frame, input, value);
-    if (read === null) {
-        return value;
-    }
-    const id = input.expression;
-    const caller = frame.body.id;
-    const source =
-        frame.link.variables !== null && is<Id<InstanceKey>>(caller)
-            ? frame.link.names.families.source.expression(caller, id)
-            : null;
-    // A union goes on as the view that the object holds.
-    const view = loanForm(frame.link.program, type, false).whole && deliveredRead(reading, frame, input);
-    const closed = view ? contentType(frame.link, type, input.mode) : declaredType(frame.link, source, type);
-    const form = readFrom(frame.link, closed, read, null);
-    return rebound(frame.link, intrinsicRebind, form, value);
-}
-
-// The origin for reading of a place whose type names an origin of the struct. Null for every other place.
-function ownOrigin(frame: mut<Frame>, input: Use, value: ExpressionId): Id<Type> | null {
-    const root = rootOf(frame.link.tree, value);
-    if (is<Receiver>(root)) {
-        return frame.link.plain(originRead);
-    }
-    const place: borrow<Location | null> = frame.body.place(input);
-    if (!is<Reference>(root) || place === null || !is<BindingRef>(place.root)) {
-        return null;
-    }
-    if (!namesChange(frame.link, frame.body, place.root)) {
-        return null;
-    }
-    const owner = frame.link.plain(root.binding);
-    return frame.link.plain(new Associated(owner, originRead.name));
-}
-
-function rootOf(tree: Tree, value: ExpressionId): Expression {
-    const row = tree.expressions.at(value);
-    if (is<Member>(row)) {
-        return rootOf(tree, row.value);
-    }
-    return is<Load>(row) ? rootOf(tree, row.pointer) : row;
-}
-
-// The fixed text that a device feature or a device failure names.
 export function deviceText(reading: Reading, call: Call<Use, Invocation>): string | null {
     const target: borrow<Target> = call.target.target;
     if (!is<Device>(call.target.domain) || !is<Id<ExternalKey>>(target)) {

@@ -1,3 +1,4 @@
+import { fieldOrigins } from "../frame/origins.js";
 import { declaredAt } from "../expressions/declared.js";
 import { IdList } from "@base/identity/list";
 import { zeros } from "@base/identity/uint32-vector";
@@ -33,7 +34,7 @@ import type { Reading } from "../frame/source.js";
 import { followed, movable, movedOut } from "../slots/moved.js";
 import { leaveParts, ownedParts } from "../slots/parts.js";
 import { partHome } from "../slots/split.js";
-import { carriedInput, storedAccess, storedContent, storedView, storesErased } from "../types/carried.js";
+import { carriedInput, storedAccess, storedContent, storedView } from "../types/carried.js";
 import { changesLoans, readsLoans } from "../types/typing.js";
 import { grant } from "../expressions/origins.js";
 import { loanForm, loanValue } from "../../layout/loan.js";
@@ -339,7 +340,7 @@ function storedExactly(reading: Reading, frame: Frame, use: Use, type: TypeId, h
     if (!is<Read>(kind) || !is<BindingRef>(kind.root)) {
         return false;
     }
-    const inferred = readsLoans(frame.link, type) || storesErased(frame.link, reading.body);
+    const inferred = readsLoans(frame.link, type);
     if (carriedInput(frame.link, reading.body, kind.root)) {
         return held.same(heldValue) || !inferred;
     }
@@ -378,11 +379,13 @@ function storedLoan(
         return value;
     }
     if (!nested && !held.same(heldValue)) {
-        const origin = frame.link.plain(held.same(heldChange) ? originChange : originRead);
+        const plain = frame.link.plain(held.same(heldChange) ? originChange : originRead);
+        const origin = fieldOrigins(frame.link, built, position, plain);
         return grant(frame.link, origin, given, held);
     }
     const stored = storedContent(frame.link, declared, type, use.mode);
-    return rebound(frame.link, use.mode.owned() ? intrinsicRebindVar : intrinsicRebind, stored, value);
+    const exact = fieldOrigins(frame.link, built, position, stored);
+    return rebound(frame.link, use.mode.owned() ? intrinsicRebindVar : intrinsicRebind, exact, value);
 }
 
 // The source keeps a part that is not moved out of it, so an owned name gets a copy.

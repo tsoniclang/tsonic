@@ -80,8 +80,8 @@ export function received(
     if (
         saved === null &&
         !use.mode.owned() &&
-        (is<CopyValue>(use.access) || is<MoveValue>(use.access)) &&
-        use.wholeBacking !== null
+        (((is<CopyValue>(use.access) || is<MoveValue>(use.access)) && use.wholeBacking !== null) ||
+            (is<Lend>(use.access) && use.mode.read() && use.convert !== null && demand !== wholeOperand))
     ) {
         result = readsOriginal(reading, frame, use)
             ? originalRead(reading, frame, use, observed, demand === wholeOperand)

@@ -1,3 +1,4 @@
+/** [lld] Print the ordered names and bounds in the form, preserving the order of view origins around them. */
 /** [lld] An associated type is a comptime requirement in the trait, and a comptime definition in the struct. Print each once before the other members. */
 /** [lld] Append static conformances as ordinary entries in the struct head. */
 import type { TypeParameter } from "../tree/type.js";

@@ -58,6 +58,10 @@ export function readOrigin(position: uint32): OriginName {
     return new OriginName(concat(originRead.name, decimal(position)), originRead.bound);
 }
 
+export function changeOrigin(name: string): OriginName {
+    return new OriginName(name, "MutOrigin");
+}
+
 export const originChange = new OriginName("origin_m", "MutOrigin");
 
 // A function that is computed from types when the program is built, such as the number of words of a union.

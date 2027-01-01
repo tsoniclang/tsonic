@@ -69,7 +69,7 @@ export class Code {
     }
 
     variables(this: mut<Code>, run: Run<TypeParameter> | null, form: StructForm | null): void {
-        const parameters = form !== null && (form.readOrigins !== 0 || form.changes);
+        const parameters = form !== null && (form.readOrigins !== 0 || form.changes !== null);
         if ((run === null || run.count === 0) && !parameters) {
             return;
         }

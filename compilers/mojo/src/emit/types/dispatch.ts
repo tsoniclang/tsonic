@@ -1,3 +1,4 @@
+import { protocolChanges } from "../frame/origins.js";
 import { Id } from "@base/identity/id";
 import { IdList } from "@base/identity/list";
 import { Uint32Vector } from "@base/identity/uint32-vector";
@@ -51,7 +52,7 @@ import {
     keepsAddress,
     capturedArgument,
 } from "./environment.js";
-import { erasedSubject, receiverFields, readSubject } from "./receiver.js";
+import { receiverFields, readSubject } from "./receiver.js";
 import { loopInput, loopParameter } from "../frame/arguments.js";
 import {
     changesLoans,
@@ -566,7 +567,7 @@ function requiring(link: mut<Link>, type: TypeId, position: uint32, signature: C
         const method = dispatch.link.names.methods.name(id);
         let name: ExpressionId;
         if (method === null) {
-            inputs.append(count === 0 ? receiver : erasedSubject(dispatch.link, concrete, receiver));
+            inputs.append(receiver);
             const callee = dispatch.link.instance(id);
             name = reference(dispatch.link.tree, callee);
         } else {
@@ -713,7 +714,14 @@ function writeEdge(link: mut<Link>, type: TypeId, edge: Edge): void {
     const end = edge.owned ? new StructEnd(null, null, null) : null;
     const holds = holdsExecutor(link, type, edge.owned);
     const borrowed = holds && !edge.owned;
-    const form = new StructForm(borrowed || readsLoans(link, type), changesLoans(link, type), copyNever, end, trait);
+    const mutableLoans = changesLoans(link, type);
+    const form = new StructForm(
+        borrowed || readsLoans(link, type),
+        protocolChanges(link, mutableLoans),
+        copyNever,
+        end,
+        trait,
+    );
     let fields = new IdList<StructField>();
     link.inside = true;
     const value = valueType(link, type);
@@ -812,12 +820,13 @@ export function writeDispatch(link: mut<Link>, type: TypeId): void {
         nativeRecord(link, type, methods);
     }
     // A read view owns no object. Mojo may discard the view itself after a call.
+    const mutableLoans = changesLoans(link, type);
     const form =
         receivers === 0
             ? structForm(link, type, copyBits)
             : new StructForm(
                   readsLoans(link, type),
-                  changesLoans(link, type),
+                  protocolChanges(link, mutableLoans),
                   receivers > 1 ? copySilent : copyBits,
                   null,
                   null,

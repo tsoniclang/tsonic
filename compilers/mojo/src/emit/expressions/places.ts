@@ -700,7 +700,10 @@ export function reserveHome(frame: mut<Frame>, root: BindingRef): void {
 export function loanBacking(reading: Reading, frame: mut<Frame>, use: Use, value: ExpressionId): ExpressionId {
     const owner = backingOwner(reading, use);
     if (owner === null) {
-        return use.save === null ? value : frame.temporary(value, false);
+        const source = reading.body.expression(use.expression).type;
+        const address =
+            is<Lend>(use.access) && owned(frame.link, value) && !loanForm(reading.program, source, false).whole;
+        return use.save === null && !address ? value : frame.temporary(value, false);
     }
     const type = reading.body.expression(use.expression).type;
     const target = reading.body.binding(owner).type;

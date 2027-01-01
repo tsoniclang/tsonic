@@ -1,4 +1,6 @@
-/** [lld] A saved constant may become a view only for a read-view destination. Supply a whole destination with a copy of the selected payload, keeping the static source in place. Choose the saved form once at the observation. */
+/** [lld] A saved constant may become a view only for a read-view destination. Supply a whole destination with a copy of the selected payload, keeping the static source in place. Choose the saved form once at the observation.
+ * At the observation of an unsaved rvalue lent to a wider read view, give its arm native storage before conversion. Existing source places stay in place.
+ */
 /** [lld] An operand may be inspected without handoff, delivered in its ordinary form, or delivered to a parameter that reads a whole union. The last case rules out using a view for a stable conversion. Complete all the same events for the three uses. */
 /** [lld] A whole read returned by a call may be a place despite the expression having no local source place. Preserve its backing when an owning conversion takes the checked copy. */
 import type { BindingRef } from "@core/bodies/structure";

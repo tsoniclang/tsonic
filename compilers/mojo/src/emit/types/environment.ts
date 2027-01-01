@@ -1,3 +1,4 @@
+import { protocolChanges } from "../frame/origins.js";
 import { needsFrame } from "../../selection/frames.js";
 import { Host } from "@program/targets/control/bodies";
 import { holding } from "../frame/held.js";
@@ -149,9 +150,10 @@ export function writeEnvironment(link: mut<Link>, id: ClosureId): void {
         const method = releasing(link, id);
         methods.append(link.tree.methods.add(method));
     }
+    const mutableLoans = lends(link, id, true);
     const form = new StructForm(
         lends(link, id, false),
-        lends(link, id, true),
+        protocolChanges(link, mutableLoans),
         copyNever,
         planned ? new StructEnd(null, null, null) : null,
         null,

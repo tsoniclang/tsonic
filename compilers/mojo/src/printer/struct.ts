@@ -1,8 +1,8 @@
-import { is, type mut, type uint32 } from "@platform/core";
+import { Error, is, type mut, type uint32 } from "@platform/core";
 import type { Run } from "../tree/run.js";
 import { identifier } from "./words.js";
 import { ElementTrait, type StructField, type StructForm } from "../tree/item.js";
-import { originChange, type OriginName, originRead, readOrigin, type TypeParameter } from "../tree/type.js";
+import { OriginName, originRead, readOrigin, type TypeParameter } from "../tree/type.js";
 import type { TypePrinter } from "./types.js";
 
 function parameter(text: mut<TypePrinter>, origin: OriginName): void {
@@ -15,11 +15,16 @@ export function originParameters(text: mut<TypePrinter>, form: StructForm): void
     if (form.readOrigins !== 0) {
         parameter(text, originRead);
     }
-    if (form.readOrigins !== 0 && form.changes) {
-        text.out.text(", ");
-    }
-    if (form.changes) {
-        parameter(text, originChange);
+    const changes = form.changes;
+    for (let i: uint32 = 0; changes !== null && i < changes.count; i += 1) {
+        const name = text.tree.types.at(text.tree.types.item(changes, i)).name;
+        if (!is<OriginName>(name)) {
+            throw new Error("A change parameter requires a declared origin");
+        }
+        if (form.readOrigins !== 0 || i !== 0) {
+            text.out.text(", ");
+        }
+        parameter(text, name);
     }
     for (let i: uint32 = 1; i < form.readOrigins; i += 1) {
         text.out.text(", ");

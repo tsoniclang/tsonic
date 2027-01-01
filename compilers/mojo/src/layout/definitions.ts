@@ -1,3 +1,4 @@
+import { Changes } from "./changes.js";
 import { IdList } from "@base/identity/list";
 import { Contracts, available } from "./contracts.js";
 
@@ -252,7 +253,7 @@ function layoutKey(
         }
     }
     let key = paths.step(0, layout.reads(type) ? 1 : 2);
-    key = paths.step(key, layout.erasesChanges(type) ? 3 : layout.changes(type) ? 1 : 2);
+    key = paths.step(key, layout.changes(type) ? 1 : 2);
     key = paths.step(key, layout.releaseLooped(type) ? 1 : 2);
     for (let i: uint32 = 0; i < rowCount(family.parameters); i += 1) {
         const actual = family.argument(type, i);
@@ -579,6 +580,7 @@ export class Families {
     private opened: Uint32Vector;
     // The next application of the same routine, plus one. The representative comes first.
     private readonly following: Uint32Vector;
+    readonly changes: origins<Changes, program | layout>;
     readonly generics: Generics;
     // By instance: one if its body stands in the one struct of its class.
     private readonly members: Uint32Vector;
@@ -696,6 +698,7 @@ export class Families {
         this.bounds = move(bounds);
         this.exposures = move(exposures);
         this.members = move(inside);
+        this.changes = new Changes(program, layout.selected, source);
         this.generics = move(generics);
         this.opened = zeros(bodies);
         for (let i: uint32 = 0; i < bodies; i += 1) {

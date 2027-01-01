@@ -1,3 +1,4 @@
+import { fieldOrigins } from "../frame/origins.js";
 import { parameterIndex, parameterType, variablePosition } from "./parameters.js";
 import { genericClass, type Generics, openField } from "../../layout/generic.js";
 import type { InstanceKey, ClosureKey } from "@core/storage/key";
@@ -69,7 +70,6 @@ import {
     TruthName,
     originChange,
     originRead,
-    type OriginName,
     SignatureInput,
     VariableName,
     Associated,
@@ -130,7 +130,6 @@ export function usesOrigin(link: Link, type: Id<Type>, change: boolean): boolean
 }
 
 // The type with other origins. Mojo also infers whether a pointer changes its value, so a pointer for a change keeps its own.
-// A struct with several loans for change keeps the erased origin that it was made with.
 function withInferred(link: mut<Link>, type: Id<Type>, infer: boolean): Id<Type> {
     const name = link.tree.types.at(type).name;
     const from = link.tree.types.at(type).inputs;
@@ -140,7 +139,7 @@ function withInferred(link: mut<Link>, type: Id<Type>, infer: boolean): Id<Type>
         }
         return name.name === intrinsicRead.name || name.name === intrinsicChange.name ? link.plain(intrinsicAny) : type;
     }
-    const fixed = is<Intrinsic>(name) || (is<Id<Binding>>(name) && link.tree.erasesChanges(name));
+    const fixed = is<Intrinsic>(name);
     let inputs = new IdList<Type>();
     let changed = false;
     for (let i: uint32 = 0; i < from.count; i += 1) {
@@ -183,24 +182,6 @@ export function readFrom(link: mut<Link>, type: Id<Type>, read: Id<Type> | null,
     }
     const run = link.tree.types.run(inputs);
     return link.tree.types.add(new Type(name, run));
-}
-
-// The type with an open origin for change in place of the parameter of the struct.
-export function openChange(link: mut<Link>, type: Id<Type>): Id<Type> {
-    const row = link.tree.types.at(type);
-    const name = row.name;
-    if (is<OriginName>(name) && name.name === originChange.name) {
-        return link.plain(intrinsicAny);
-    }
-    const from = row.inputs;
-    let inputs = new IdList<Type>();
-    for (let i: uint32 = 0; i < from.count; i += 1) {
-        const old = link.tree.types.item(from, i);
-        const next = openChange(link, old);
-        inputs.append(next);
-    }
-    const run = link.tree.types.run(inputs);
-    return from.count === 0 ? type : link.tree.types.add(new Type(name, run));
 }
 
 // List[Pointer[T, _]]: the caller supplies the origins of an input.
@@ -316,7 +297,8 @@ export function fieldType(link: mut<Link>, type: TypeId, position: uint32): Id<T
         }
     }
     const declared = openField(link.program, link.names.families.source, type, position);
-    return declaredContent(link, declared, field.type, field.content);
+    const stored = declaredContent(link, declared, field.type, field.content);
+    return link.inside ? fieldOrigins(link, type, position, stored) : stored;
 }
 
 function argumentType(link: mut<Link>, source: TypeId | null, type: TypeId): Id<Type> {
@@ -397,9 +379,19 @@ export function unionInputs(link: mut<Link>, type: TypeId, source: TypeId | null
 
 export function payloadType(link: mut<Link>, union: TypeId, arm: TypeId): Id<Type> {
     const owner = link.genericOwner;
-    if (owner === null || !owner.same(union)) {
-        return valueType(link, arm);
+    const value = owner !== null && owner.same(union) ? declaredPayload(link, union, arm) : valueType(link, arm);
+    if (link.inside && link.names.families.changes.count(union) !== 0) {
+        for (let i: uint32 = 0; i < link.program.types.memberCount(union); i += 1) {
+            if (link.program.types.member(union, i).same(arm)) {
+                return fieldOrigins(link, union, i, value);
+            }
+        }
+        throw new Error("A union payload needs a declared arm");
     }
+    return value;
+}
+
+function declaredPayload(link: mut<Link>, union: TypeId, arm: TypeId): Id<Type> {
     const family = link.names.families.source.union(union);
     const source = family === null ? null : link.names.families.source.arm(family.pattern, arm);
     if (source === null) {
@@ -444,11 +436,6 @@ export function inferredView(link: mut<Link>, type: TypeId, source: TypeId | nul
 export function inferredType(link: mut<Link>, source: TypeId | null, type: TypeId): Id<Type> {
     if (!loanRecord(link, type)) {
         return declaredType(link, source, type);
-    }
-    if (link.layout.erasesChanges(type)) {
-        // Resolver[_, MutUnsafeAnyOrigin]
-        const closed = declaredType(link, source, type);
-        return openInput(link, closed);
     }
     if (source !== null && link.program.types.at(source).open) {
         if (parameterIndex(link, source) !== null) {
@@ -592,11 +579,11 @@ export function declaredType(link: mut<Link>, source: TypeId | null, type: TypeI
         const element = declaredType(link, open.element, carrier.element);
         return carrierType(link, carrier, element);
     }
-    if (link.names.families.applied(type)) {
-        return specialized(link, source, type);
-    }
     if (foreignClassName(link.program, type) !== null) {
         return libraryType(link, source, type, false);
+    }
+    if (link.names.families.applied(type)) {
+        return specialized(link, source, type);
     }
     return valueType(link, type);
 }
@@ -685,11 +672,13 @@ function withOrigins(link: mut<Link>, binding: Id<Binding>, type: TypeId, inputs
     if (ownReads(link, type)) {
         inputs.append(origin(link, false));
     }
-    if (ownChanges(link, type)) {
+    const count: uint32 = ownStruct(link.program, type)
+        ? link.names.families.changes.count(type)
+        : ownChanges(link, type)
+          ? 1
+          : 0;
+    for (let i: uint32 = 0; i < count; i += 1) {
         inputs.append(origin(link, true));
-        if (link.layout.erasesChanges(type)) {
-            link.tree.markErased(binding);
-        }
     }
     const run = link.tree.types.run(inputs);
     return link.tree.types.add(new Type(binding, run));
@@ -869,7 +858,8 @@ export function lent(link: mut<Link>, type: TypeId, change: boolean, bound: Id<T
             link.tree.markView(binding, count);
             let inputs = unionInputs(link, type, null);
             inputs.append(from);
-            if (changesLoans(link, type)) {
+            const width = link.names.families.changes.count(type);
+            for (let i: uint32 = 0; i < width; i += 1) {
                 inputs.append(origin(link, true));
             }
             const run = link.tree.types.run(inputs);

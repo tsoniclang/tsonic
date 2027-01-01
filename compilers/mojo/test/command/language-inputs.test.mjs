@@ -45,16 +45,21 @@ export declare function marked(text: string): string;
 });
 
 test("an atomic word cannot contain a raw pointer", () => {
-    const at = placed("pointer-word", "test/command/hello", [], "src/main.ts", () =>
-        [
-            'import { Word, init } from "lang:atomic";',
-            'import { Pointer, freeBlock, heapAllocate } from "platform:pointers";',
-            "export function main(): void {",
-            "    const at = heapAllocate<int32>(1);",
-            "    const word: Word<Pointer<int32>> = init<Pointer<int32>>(at);",
-            "    freeBlock(at);",
-            "}",
-        ].join("\n"),
+    const at = placed(
+        "pointer-word",
+        "test/command/hello",
+        [{ tsonic: "../../libs/platform/mojo" }],
+        "src/main.ts",
+        () =>
+            [
+                'import { Word, init } from "lang:atomic";',
+                'import { Pointer, freeBlock, heapAllocate } from "platform:pointers";',
+                "export function main(): void {",
+                "    const at = heapAllocate<int32>(1);",
+                "    const word: Word<Pointer<int32>> = init<Pointer<int32>>(at);",
+                "    freeBlock(at);",
+                "}",
+            ].join("\n"),
     );
     const result = run(at, "build");
     assert.equal(result.code, 1);

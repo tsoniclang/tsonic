@@ -131,7 +131,7 @@ export function deviceForm(link: mut<Link>, type: TypeId): Id<Type> {
         return host;
     }
     const binding = link.tree.bindings.add(new Binding("DeviceValue"));
-    const form = new StructForm(false, false, packed ? copyWritten : copyBits, null, null);
+    const form = new StructForm(false, null, packed ? copyWritten : copyBits, null, null);
     const parts = link.tree.fields.run(fields);
     const methods = link.tree.methods.run(new IdList<Method>());
     link.item(new StructItem(binding, form, parts, methods, null));

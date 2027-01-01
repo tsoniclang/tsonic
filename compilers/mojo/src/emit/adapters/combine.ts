@@ -70,7 +70,7 @@ export function combine(frame: mut<Frame>, call: Invocation, input: uint32, valu
     const position = frame.link.plain(at);
     const environment = fixedForm(frame.link, child);
     const copies = frame.link.gpu.needsPacking(environment.position) ? copyWritten : copyBits;
-    const form = new StructForm(false, false, copies, null, associated);
+    const form = new StructForm(false, null, copies, null, associated);
     let fields = new IdList<StructField>();
     fields.append(frame.link.tree.fields.add(new StructField("at", position)));
     fields.append(frame.link.tree.fields.add(new StructField("environment", environment)));

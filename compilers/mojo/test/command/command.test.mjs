@@ -545,6 +545,33 @@ export async function main(): Task<void> {
     assert.equal(code, 0, errors);
 });
 
+const typeApplications = `import { Box } from "./box";
+import { Camera } from "./model";
+export function main(): void {
+    let box = new Box<int32>();
+    const count = box.echo<int32>(9);
+    const item = box.echo<Camera>(new Camera(4));
+    if (count !== 9 || item.n !== 4) throw new Error("native method parameter");
+}
+`;
+
+test("two types on the same native method keep its own parameter independent of the receiver", () => {
+    const at = placed("own-parameter", "test/command/types", []);
+    writeFileSync(join(at, "src/main.ts"), typeApplications);
+    const { code, errors } = builtBy(at);
+    assert.equal(code, 0, errors);
+});
+
+test("a native method cannot specialize a result to the first application", () => {
+    const at = placed("fixed-result", "test/command/types", [], "src/box.mojo", text =>
+        text.replace("-> V:\n        return value^", "-> Int32:\n        return 9"),
+    );
+    writeFileSync(join(at, "src/main.ts"), typeApplications);
+    const { code, errors } = run(at, "build");
+    assert.notEqual(code, 0);
+    assert.match(errors, /MOJO_LINK .*echo/);
+});
+
 test("a native generic class accepts an argument with its own documented trait", () => {
     const at = placed("native-trait", "test/command/types", [], "src/box.mojo", text =>
         text.replace("Movable & Deinitable", "Movable & Deinitable & ImplicitlyCopyable"),
