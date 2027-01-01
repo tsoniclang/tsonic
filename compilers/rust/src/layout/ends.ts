@@ -4,7 +4,7 @@ import { type Uint32Vector, zeros } from "@base/identity/uint32-vector";
 import { Cleanup } from "@core/storage/layout";
 import { type borrow, is, move, type mut, type origins, type uint32 } from "@platform/core";
 import type { Program } from "@program/rows/program";
-import type { Selection } from "@program/targets/control/select";
+import type { Selection } from "@program/targets/publication/select";
 import { Releasing } from "@program/targets/releasing";
 import { optionalPayload, type TypeContents } from "@program/types/type-contents";
 import {

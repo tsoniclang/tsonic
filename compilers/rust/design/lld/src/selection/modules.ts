@@ -28,7 +28,7 @@ import {
 import { type borrow, type mut, type owned, type uint32 } from "@platform/core";
 import { type List } from "@platform/list";
 import type { Program } from "@program/rows/program";
-import type { Selection } from "@program/targets/control/select";
+import type { Selection } from "@program/targets/publication/select";
 import type { ModuleId } from "@source/project";
 import type { Families } from "../layout/definitions.js";
 import type { TypeId } from "@types/rows/type-rows";

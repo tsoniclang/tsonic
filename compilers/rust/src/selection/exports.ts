@@ -5,7 +5,7 @@ import { is, move, type mut, type owned } from "@platform/core";
 import type { Program } from "@program/rows/program";
 import { Refusal } from "@program/targets/refusal";
 
-import { select, type Selection, SelectionIssue } from "@program/targets/control/select";
+import { select, type Selection, SelectionIssue } from "@program/targets/publication/select";
 import { concat, decimal } from "../platform/format.js";
 import { pendingKernel, Providers } from "./links.js";
 import type { RustOptions } from "./options.js";

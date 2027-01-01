@@ -1,4 +1,4 @@
-import type { SelectedKernels } from "@program/targets/control/select";
+import type { SelectedKernels } from "@program/targets/publication/select";
 import { numberedName } from "@base/text/digits";
 import { TextIndex } from "@base/text/text-index";
 import { Id } from "@base/identity/id";
@@ -8,7 +8,7 @@ import { attrClass, attrDeprecated, attrField, attrRecord } from "@program/rows/
 import { IdList } from "@base/identity/list";
 import type { InstanceKey, ModuleConstantKey } from "@core/storage/key";
 import { Host } from "@program/targets/control/bodies";
-import type { Selection } from "@program/targets/control/select";
+import type { Selection } from "@program/targets/publication/select";
 import type { Program } from "@program/rows/program";
 import type { ModuleId, ModuleKey } from "@source/project";
 import { type borrow, Error, is, type uint32 } from "@platform/core";

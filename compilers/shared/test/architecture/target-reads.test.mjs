@@ -24,7 +24,7 @@ test("writers can split a definition family without reading its proof rows", () 
     check(`
         import { Definitions, type Representatives } from "@program/targets/definitions";
         import type { Program } from "@program/rows/program";
-        import type { Selection } from "@program/targets/control/select";
+        import type { Selection } from "@program/targets/publication/select";
         import { Variable } from "@types/rows/type-rows";
         import { is } from "@platform/core";
         import type { RequirementKey } from "@core/storage/key";
@@ -126,7 +126,7 @@ test("part 24 accepts only installed native files for static relative dependenci
 test("a writer can query one selection and use the four reads of its selected body", () => {
     check(`
         import { Host } from "@program/targets/control/bodies";
-        import type { Selection } from "@program/targets/control/select";
+        import type { Selection } from "@program/targets/publication/select";
         import type { BindingRef, ExpressionRef } from "@core/bodies/structure";
         function read(selection: Selection, binding: BindingRef, expression: ExpressionRef, retained) {
             const local = { rows: 0 };
@@ -143,7 +143,7 @@ test("a writer can query one selection and use the four reads of its selected bo
 test("the closure identity supplies its environment without a body number", () => {
     check(`
         import type { ClosureId } from "@core/storage/key";
-        import type { Selection } from "@program/targets/control/select";
+        import type { Selection } from "@program/targets/publication/select";
         function fields(selection: Selection, id: ClosureId) {
             return selection.environment(id);
         }
@@ -199,7 +199,7 @@ test("only the writer record permits marking handled signals", () => {
 
 test("selection answers calls and release work without a second derivation", () => {
     const reader = `
-        import type { Selection } from "@program/targets/control/select";
+        import type { Selection } from "@program/targets/publication/select";
         import type { TypeId } from "@types/rows/type-rows";
         function use(s: Selection, t: TypeId) { return s.facts.indirectCaller(0) && s.facts.endWork(t); }
     `;
@@ -214,7 +214,7 @@ test("selection answers calls and release work without a second derivation", () 
 test("callable suppliers and widening pairs keep the dispatch node numbers private", () => {
     const reader = `
         import type { Dispatch, CallableLink } from "@program/targets/selection/dispatch";
-        import type { Selection } from "@program/targets/control/select";
+        import type { Selection } from "@program/targets/publication/select";
         function use(s: Selection) {
             const d: Dispatch = s.facts.dispatch;
             const link: CallableLink | null = d.callable(0);
@@ -295,7 +295,7 @@ test("an invocation supplies the chosen target and task obligations without proo
 test("the writer reads provider bounds, exact suppliers and closed placement without constructing compiler facts", () => {
     const reader = `
         import type { Program } from "@program/rows/program";
-        import type { Selection } from "@program/targets/control/select";
+        import type { Selection } from "@program/targets/publication/select";
         import type { Invocation } from "@program/targets/control/bodies";
         import { boundReceiver, type ParameterRule } from "@source/external";
         import type { TypeId } from "@types/rows/type-rows";
@@ -629,7 +629,7 @@ test("writers compare selected points and locate a provider issue through the ex
     const read = `
         import {sameNode, samePoint, type Point} from "@core/bodies/structure";
         import type {Program} from "@program/rows/program";
-        import type {Demand, Selection} from "@program/targets/control/select";
+        import type {Demand, Selection} from "@program/targets/publication/select";
         function issue(s:Selection, program:Program, demand:Demand, a:Point, b:Point) {
             if (samePoint(a,b) || sameNode(a.node,b.node)) return s.facts.providerIssue(program,demand,"unavailable");
             return null;
@@ -679,7 +679,7 @@ test("the body answers where a use lies without granting an operand reader", () 
 });
 
 test("kernel identities are closed and a writer cannot address a loan node", () => {
-    const imports = 'import type {Selection,SelectedKernels} from "@program/targets/control/select";';
+    const imports = 'import type {Selection,SelectedKernels} from "@program/targets/publication/select";';
     const reader = body => check(imports + "function read(s:Selection){" + body + "}");
     reader(
         "const k=s.facts.kernels;return [k.hosts,k.devices,k.launches,k.hostNumber(0),k.hostInstance(0),k.deviceNumber(0)];",
@@ -687,7 +687,7 @@ test("kernel identities are closed and a writer cannot address a loan node", () 
     check(
         imports +
             `
-        import type {DeviceEnvironment,DeviceCapture,DeviceSupplier} from "@program/targets/control/select";
+        import type {DeviceEnvironment,DeviceCapture,DeviceSupplier} from "@program/targets/publication/select";
         function layout(s:Selection,p:DeviceSupplier) {
             const row:DeviceEnvironment=s.facts.kernels.environments[p.layout];
             const field:DeviceCapture=row.fields[0];
@@ -773,7 +773,7 @@ test("a target reads the physical kind without changing it or constructing refin
 
 test("part 24 exposes the checked origin of each entry for reading only", () => {
     const imports =
-        'import type { Program } from "@program/rows/program"; import type { Entry } from "@program/targets/control/select";';
+        'import type { Program } from "@program/rows/program"; import type { Entry } from "@program/targets/publication/select";';
     check(imports + "function read(p: Program, e: Entry) {return [p.site(e.origin), p.site(p.entry(0).origin)];}");
     assert.throws(
         () => check(imports + "function write(p: Program, e: Entry) {e.origin = p.entry(0).origin;}"),
@@ -783,7 +783,7 @@ test("part 24 exposes the checked origin of each entry for reading only", () => 
 
 test("a writer reads the source coordinates and selected report without changing either", () => {
     const imports =
-        'import type { SourceSite } from "@program/targets/refusal"; import type { Selection } from "@program/targets/control/select";';
+        'import type { SourceSite } from "@program/targets/refusal"; import type { Selection } from "@program/targets/publication/select";';
     check(
         imports +
             "function read(s: SourceSite, t: Selection) { return [s.source, s.instance, s.start, t.facts.driver.report]; }",
@@ -794,7 +794,7 @@ test("a writer reads the source coordinates and selected report without changing
 
 test("a target reads the selected duty without recomputing it from shared seeds", () => {
     const imports =
-        'import type { Selection } from "@program/targets/control/select"; import type { TypeId } from "@types/rows/type-rows";';
+        'import type { Selection } from "@program/targets/publication/select"; import type { TypeId } from "@types/rows/type-rows";';
     check(imports + "function read(s: Selection, t: TypeId) {return s.facts.hasDuty(t);}");
     assert.throws(
         () => check(imports + "function f(s: Selection, t: TypeId) {return s.facts.contents.directDuty(t);}"),
@@ -831,7 +831,7 @@ test("the binding exposes list requirements independently of lasting backing", (
 
 test("targets read outside crossings from the selection and cannot construct another analysis", () => {
     const imports = `
-        import type { Selection } from "@program/targets/control/select";
+        import type { Selection } from "@program/targets/publication/select";
         import type { Program } from "@program/rows/program";
         import type { TypeId } from "@types/rows/type-rows";
         import { Outside as Boundary } from "@program/types/outside";

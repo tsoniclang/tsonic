@@ -472,7 +472,7 @@ requests a runtime file.
 
 ## 8. Selection
 
-1. Call `select(assembly, choices)` once under [the selection contract](../../../shared/design/lld/program/targets/control/select.ts).
+1. Call `select(assembly, choices)` once under [the selection contract](../../../shared/design/lld/program/targets/publication/select.ts).
    Pass no choices for an application. Keep library requests in order.
    Report the first SelectionIssue with its supplied position or whole request.
    Preserve ApplicationChoices, NoLibraryEntry, InvalidId, InvalidRoot,

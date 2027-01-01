@@ -20,7 +20,7 @@ import type { Families } from "./definitions.js";
 
 import { design } from "../../design.js";
 import { type Requirement } from "@core/storage/layout";
-import type { Selection, UnionSupply } from "@program/targets/control/select";
+import type { Selection, UnionSupply } from "@program/targets/publication/select";
 import type { ClosureId, ExternalId, InstanceId } from "@core/storage/key";
 import { pointer, viewAddress } from "./loan.js";
 import { Boxes } from "./box.js";

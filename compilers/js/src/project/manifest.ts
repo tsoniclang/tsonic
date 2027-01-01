@@ -5,7 +5,7 @@ import { appendRow, createList, type List, rowAt, rowCount } from "@platform/lis
 import type { Entry } from "@program/rows/boundary";
 import type { Program } from "@program/rows/program";
 import { Error, type ImplicitlyCopyable, move, type owned, type uint32 } from "@platform/core";
-import type { Selection } from "@program/targets/control/select";
+import type { Selection } from "@program/targets/publication/select";
 import type { Refusal } from "@program/targets/refusal";
 import type { Layout } from "../layout/layout.js";
 import { Receivers, type TakeBack } from "../selection/entries.js";

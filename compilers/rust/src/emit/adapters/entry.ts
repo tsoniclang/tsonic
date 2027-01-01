@@ -1,4 +1,4 @@
-import type { Selection } from "@program/targets/control/select";
+import type { Selection } from "@program/targets/publication/select";
 import { bodyExecutor, executorReference } from "../../layout/driver.js";
 import { internal } from "../../selection/diagnostic.js";
 import { optionalLoan } from "./conversion.js";

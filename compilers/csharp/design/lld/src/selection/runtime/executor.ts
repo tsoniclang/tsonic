@@ -1,6 +1,6 @@
 import { design } from "../../../design.js";
 import type { Program } from "@program/rows/program";
-import type { Selection } from "@program/targets/control/select";
+import type { Selection } from "@program/targets/publication/select";
 import type { Publication } from "../../tree/publication.js";
 import type { Dispatch } from "../../tree/tree.js";
 import type { Adapter } from "../../tree/binding.js";

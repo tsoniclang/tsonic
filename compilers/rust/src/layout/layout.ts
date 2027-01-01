@@ -1,7 +1,7 @@
 import type { Witness } from "./bounds.js";
 import type { Families } from "./definitions.js";
 import { type Requirement } from "@core/storage/layout";
-import type { Selection, UnionSupply } from "@program/targets/control/select";
+import type { Selection, UnionSupply } from "@program/targets/publication/select";
 import type { ClosureId, DeliveryKey, ExternalId, InstanceId, InstanceKey } from "@core/storage/key";
 import { FieldPart, optionalPayload, TypeContents } from "@program/types/type-contents";
 import { pointer, smallValue, wholeRead } from "./loan.js";

@@ -18,7 +18,7 @@ import {
 } from "@core/storage/constant";
 import type { InstanceKey, ModuleConstantKey } from "@core/storage/key";
 import type { Program } from "@program/rows/program";
-import type { Selection } from "@program/targets/control/select";
+import type { Selection } from "@program/targets/publication/select";
 import { siteOf, type Refusal } from "@program/targets/refusal";
 import { kindArray, kindList } from "@types/domains/domains";
 import type { TypeId } from "@types/rows/type-rows";

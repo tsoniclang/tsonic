@@ -1,6 +1,6 @@
 import { design } from "../../design.js";
 import type { Program } from "@program/rows/program";
-import type { Selection } from "@program/targets/control/select";
+import type { Selection } from "@program/targets/publication/select";
 
 /** [lld] Collect native inline layout constraints for the selected raw operations and external types. */
 export class Addressed {

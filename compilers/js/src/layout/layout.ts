@@ -4,7 +4,7 @@ import { type Uint32Vector, zeros } from "@base/identity/uint32-vector";
 import { libraryError } from "@names/declarations/standard";
 import { type borrow, is, move, type origins, type uint32 } from "@platform/core";
 import type { Outside } from "@program/types/outside";
-import type { Selection } from "@program/targets/control/select";
+import type { Selection } from "@program/targets/publication/select";
 import type { Program } from "@program/rows/program";
 import { Releasing } from "@program/targets/releasing";
 import type { TypeRow } from "@types/rows/type-rows";

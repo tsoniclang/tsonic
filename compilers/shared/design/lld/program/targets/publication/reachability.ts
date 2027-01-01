@@ -12,9 +12,9 @@ import type { mut, uint32 } from "../../../platform/core.js";
 import type { Outline } from "../../rows/outline.js";
 import type { Occurrence, Point, StatementRef } from "../../../core/bodies/structure.js";
 import type { List } from "../../../platform/list.js";
-import type { Actions } from "./exits.js";
-import type { Landings } from "./signals.js";
-import type { Observations } from "./observations.js";
+import type { Actions } from "../control/exits.js";
+import type { Landings } from "../control/signals.js";
+import type { Observations } from "../control/observations.js";
 
 /** [lld]
  * Index entry once per selected body. A reached operation witnesses

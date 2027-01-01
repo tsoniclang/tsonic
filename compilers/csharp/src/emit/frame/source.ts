@@ -1,4 +1,4 @@
-import type { Selection } from "@program/targets/control/select";
+import type { Selection } from "@program/targets/publication/select";
 import type { Domain, SelectedBody } from "@program/targets/control/bodies";
 import type { Cleanup } from "@program/targets/control/cleanup";
 import type { Program } from "@program/rows/program";

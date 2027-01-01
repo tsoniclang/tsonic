@@ -1,5 +1,5 @@
 import { design } from "../../../design.js";
-import { type Selection } from "@program/targets/control/select";
+import { type Selection } from "@program/targets/publication/select";
 import type { Assembly, Program } from "@program/rows/program";
 import { Refusal } from "@program/targets/refusal";
 import type { CSharpOptions } from "../options.js";

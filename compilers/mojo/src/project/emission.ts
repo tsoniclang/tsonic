@@ -1,6 +1,6 @@
 import { Host, Ordinary } from "@program/targets/control/bodies";
 import type { Assembly, Program } from "@program/rows/program";
-import { SelectionIssue, type Selection } from "@program/targets/control/select";
+import { SelectionIssue, type Selection } from "@program/targets/publication/select";
 import { exportIssue, OutputOrder, selectExports } from "../selection/exports.js";
 import { kindVoid, kindCallable, kindTask, kindUnion, labelOf } from "@types/domains/domains";
 import { applicationEntry } from "../emit/adapters/driver.js";

@@ -1,7 +1,7 @@
 import { design } from "../../design.js";
 import { type borrow, type origins } from "@platform/core";
 import type { Outside } from "@program/types/outside";
-import type { Selection } from "@program/targets/control/select";
+import type { Selection } from "@program/targets/publication/select";
 import type { Program } from "@program/rows/program";
 import { Releasing } from "@program/targets/releasing";
 import { Classes } from "./classes.js";

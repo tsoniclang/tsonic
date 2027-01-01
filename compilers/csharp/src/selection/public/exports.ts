@@ -1,7 +1,7 @@
 import { appendRow } from "@platform/list";
 import { Id } from "@base/identity/id";
 import type { ModuleKey } from "@source/project";
-import { ByName, select, SelectionIssue, type Selection, type Choice } from "@program/targets/control/select";
+import { ByName, select, SelectionIssue, type Selection, type Choice } from "@program/targets/publication/select";
 import type { Assembly, Program } from "@program/rows/program";
 import { Refusal } from "@program/targets/refusal";
 import type { CSharpOptions } from "../options.js";

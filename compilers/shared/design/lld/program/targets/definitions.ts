@@ -32,7 +32,7 @@ import type { BindingRef, ExpressionRef } from "../../core/bodies/structure.js";
 import type { InstanceId, InstanceKey, RequirementKey } from "../../core/storage/key.js";
 import type { borrow, origins, owned } from "../../platform/core.js";
 import type { Program, StaticContract } from "../rows/program.js";
-import type { Selection } from "./control/select.js";
+import type { Selection } from "./publication/select.js";
 
 import type { SharedShape } from "./families.js";
 export type { Representatives };

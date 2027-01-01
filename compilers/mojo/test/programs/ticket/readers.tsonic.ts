@@ -12,7 +12,7 @@ import {
     type Use,
     type Suspension,
 } from "@program/targets/control/events";
-import { SelectionIssue } from "@program/targets/control/select";
+import { SelectionIssue } from "@program/targets/publication/select";
 import { createList, rowAt, rowCount } from "@platform/list";
 import { type borrow, is, type mut, type uint32 } from "@platform/core";
 import { OutputOrder, selectExports } from "../../../src/selection/exports.js";

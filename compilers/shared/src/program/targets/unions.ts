@@ -13,7 +13,7 @@ import { Host } from "./control/bodies.js";
 import { pascalCase } from "../../base/text/name-style.js";
 import { compareScalars } from "../../base/text/text-order.js";
 import { appendText, createText, finishText } from "../../platform/unicode.js";
-import type { Selection } from "./control/select.js";
+import type { Selection } from "./publication/select.js";
 
 class PlaceName implements ImplicitlyCopyable {
     readonly site: SourceSite;

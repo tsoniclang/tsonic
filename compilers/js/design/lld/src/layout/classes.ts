@@ -4,7 +4,7 @@ import type { Releasing } from "@program/targets/releasing";
 import type { DeliveryId, InstanceId } from "@core/storage/key";
 import { type uint32 } from "@platform/core";
 import type { Program } from "@program/rows/program";
-import type { Selection } from "@program/targets/control/select";
+import type { Selection } from "@program/targets/publication/select";
 import type { TypeId } from "@types/rows/type-rows";
 
 export class Classes {

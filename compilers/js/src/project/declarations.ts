@@ -5,7 +5,7 @@ import { appendRow, createList, type List, rowAt, rowCount } from "@platform/lis
 import { TextIndex } from "@base/text/text-index";
 import { numberedName } from "@base/text/digits";
 import type { Entry } from "@program/rows/boundary";
-import type { Selection } from "@program/targets/control/select";
+import type { Selection } from "@program/targets/publication/select";
 import type { Program } from "@program/rows/program";
 import type { Layout } from "../layout/layout.js";
 import { concat } from "../platform/format.js";

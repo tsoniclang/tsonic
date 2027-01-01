@@ -5,7 +5,7 @@ import type { External } from "@program/rows/boundary";
 import type { Assembly, Program } from "@program/rows/program";
 import type { LibraryExport } from "./selection/library.js";
 import type { NativeSlots } from "@source/facts";
-import type { SelectionIssue } from "@program/targets/control/select";
+import type { SelectionIssue } from "@program/targets/publication/select";
 import { JavaScriptChoices, type JavaScriptRequest } from "./selection/request.js";
 import { plain } from "./layout/model/shape.js";
 import { type JavaScriptEmission } from "./project/emission.js";

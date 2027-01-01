@@ -3,7 +3,7 @@
 import { design } from "../../../design.js";
 import type { uint32 } from "../../../platform/core.js";
 import type { Departures } from "./departures.js";
-import type { CleanupPlan } from "./projection.js";
+import type { CleanupPlan } from "../control/projection.js";
 
 /** [lld]
  * Project FirstStore, Occupied or the existing conditional guard for each installation.

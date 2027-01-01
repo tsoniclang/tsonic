@@ -109,7 +109,7 @@ import type { TypeId } from "@types/rows/type-rows";
 import { MachineTarget } from "@core/operations/machine";
 import { CallSignature } from "@core/storage/signature";
 import type { Representatives } from "@program/targets/definitions";
-import type { Selection } from "@program/targets/control/select";
+import type { Selection } from "@program/targets/publication/select";
 import { listHome, bindingSlot } from "../frame/bindings.js";
 import { Id } from "@base/identity/id";
 import type { InstanceKey } from "@core/storage/key";

@@ -1,6 +1,6 @@
 # Interface for the four writers
 
-[Typed bodies](bodies.md) · [Internal Program rows](../lld/program/rows/program.ts) · [Queries and selection](../lld/program/targets/control/select.ts) · [Source contracts](../../test/cases/public-contracts.test.mjs)
+[Typed bodies](bodies.md) · [Internal Program rows](../lld/program/rows/program.ts) · [Queries and selection](../lld/program/targets/publication/select.ts) · [Source contracts](../../test/cases/public-contracts.test.mjs)
 
 ## Boundary between shared and a writer
 

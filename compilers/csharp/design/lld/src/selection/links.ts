@@ -1,7 +1,7 @@
 import { design } from "../../design.js";
 import type { Shapes } from "../layout/size.js";
 import type { Program } from "@program/rows/program";
-import type { Selection } from "@program/targets/control/select";
+import type { Selection } from "@program/targets/publication/select";
 import { Refusal } from "@program/targets/refusal";
 import { Link, type OutputNames } from "./names.js";
 import type { Layout } from "../layout/layout.js";

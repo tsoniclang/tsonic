@@ -28,7 +28,7 @@ import { BindingRef, Enter, type Point, ScopeRef, StatementRef } from "../../../
 import { ClosingBody, Raising } from "../../../core/bodies/ways.js";
 import type { OperationId } from "../../../core/operations/operation.js";
 import { Cleanup as Duty } from "../../../core/storage/layout.js";
-import { bit, frameOccupancy, lexical, rangeElement } from "./exits.js";
+import { bit, frameOccupancy, lexical, rangeElement } from "../control/exits.js";
 import { Write as Store } from "../../../core/operations/transfer.js";
 import { CaptureSlot, InputSlot, Slot, type SlotId } from "../../../core/storage/slot.js";
 import {
@@ -68,12 +68,12 @@ import {
     type Step,
     StepRef,
     type Work,
-} from "./cleanup.js";
+} from "../control/cleanup.js";
 import type { Departures } from "./departures.js";
-import { Change, type Component, EntryKey, Guard, Location } from "./events.js";
-import type { Observations } from "./uses/observations.js";
-import { endedSlot } from "./storage.js";
-import { CleanupPlan } from "./projection.js";
+import { Change, type Component, EntryKey, Guard, Location } from "../control/events.js";
+import type { Observations } from "./observations.js";
+import { endedSlot } from "../control/storage.js";
+import { CleanupPlan } from "../control/projection.js";
 
 function before(exits: Departures, id: ActionId | StartId): List<Change> {
     let rows = createList<Change>();

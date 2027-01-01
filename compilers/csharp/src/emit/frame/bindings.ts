@@ -33,7 +33,7 @@ import { type Use, type Suspension, type ItemDelivery, Lend } from "@program/tar
 import { type ExpressionKind, FunctionValue, Read } from "@core/bodies/expressions";
 import { Id } from "@base/identity/id";
 import type { ClosureKey, InstanceKey } from "@core/storage/key";
-import type { Selection } from "@program/targets/control/select";
+import type { Selection } from "@program/targets/publication/select";
 
 export function binding(body: SelectedBody, id: BindingRef): borrow<Binding, body> {
     return body.binding(id);

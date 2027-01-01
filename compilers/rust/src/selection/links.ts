@@ -7,7 +7,7 @@ import { rustParts, rustStarts } from "./identifiers.js";
 import { kindTask } from "@types/domains/domains";
 import type { Program } from "@program/rows/program";
 import type { External } from "@program/rows/boundary";
-import type { Selection } from "@program/targets/control/select";
+import type { Selection } from "@program/targets/publication/select";
 import type { TypeId, TypeRow } from "@types/rows/type-rows";
 import { internal } from "./diagnostic.js";
 import { Supply } from "@program/targets/supply";

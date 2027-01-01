@@ -1,6 +1,6 @@
 import { numberedName } from "@base/text/digits";
 import { IdList } from "@base/identity/list";
-import type { Selection } from "@program/targets/control/select";
+import type { Selection } from "@program/targets/publication/select";
 import { appendRow, createList, type List, rowAt, rowCount } from "@platform/list";
 import type { Types } from "@types/formation/formation";
 import { TextIndex } from "@base/text/text-index";

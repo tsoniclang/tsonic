@@ -5,7 +5,7 @@ import { rowAt } from "@platform/list";
 import { Id } from "@base/identity/id";
 import type { InstanceId, InstanceKey } from "@core/storage/key";
 import type { BindingRef } from "@core/bodies/structure";
-import type { Selection } from "@program/targets/control/select";
+import type { Selection } from "@program/targets/publication/select";
 import {
     type Shapes,
     ArrayShape,

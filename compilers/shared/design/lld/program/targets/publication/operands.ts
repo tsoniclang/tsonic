@@ -4,16 +4,16 @@
  * saving.ts. This file combines them and adds the order between operands.
  */
 
-import { design } from "../../../../design.js";
-import type { Uint32Vector } from "../../../../base/identity/uint32-vector.js";
-import type { Child } from "../../../../core/bodies/links.js";
-import type { BindingRef, Point } from "../../../../core/bodies/structure.js";
-import type { mut, uint32 } from "../../../../platform/core.js";
-import type { List } from "../../../../platform/list.js";
-import type { PassingMode } from "../../../../types/rows/type-rows.js";
-import type { Program } from "../../../rows/program.js";
-import type { InputHome, Invocation } from "../bodies.js";
-import type { ItemDelivery, Use } from "../events.js";
+import { design } from "../../../design.js";
+import type { Uint32Vector } from "../../../base/identity/uint32-vector.js";
+import type { Child } from "../../../core/bodies/links.js";
+import type { BindingRef, Point } from "../../../core/bodies/structure.js";
+import type { mut, uint32 } from "../../../platform/core.js";
+import type { List } from "../../../platform/list.js";
+import type { PassingMode } from "../../../types/rows/type-rows.js";
+import type { Program } from "../../rows/program.js";
+import type { InputHome, Invocation } from "../control/bodies.js";
+import type { ItemDelivery, Use } from "../control/events.js";
 import type { Observations } from "./observations.js";
 
 /** [lld]

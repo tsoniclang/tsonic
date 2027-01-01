@@ -13,7 +13,7 @@ import { is, move, type mut, type owned, type borrow, type uint32 } from "@platf
 import { type List, rowAt, rowCount } from "@platform/list";
 import type { Program } from "@program/rows/program";
 import type { Domain, SelectedBody } from "@program/targets/control/bodies";
-import type { Selection } from "@program/targets/control/select";
+import type { Selection } from "@program/targets/publication/select";
 import type { Layout } from "../../layout/layout.js";
 
 export function selectedBody(selection: Selection, number: uint32, domain: Domain): borrow<SelectedBody, selection> {

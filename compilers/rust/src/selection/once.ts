@@ -1,4 +1,4 @@
-import type { Selection } from "@program/targets/control/select";
+import type { Selection } from "@program/targets/publication/select";
 import type { External } from "@program/rows/boundary";
 import { valueExecutor } from "../layout/driver.js";
 import { boundReceiver, boundFresh } from "@source/external";

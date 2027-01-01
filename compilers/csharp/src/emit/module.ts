@@ -15,7 +15,7 @@ import { dispatch } from "./types/dispatch.js";
 import { stepped } from "./cleanup/stepped.js";
 import type { Program } from "@program/rows/program";
 import { Refusal } from "@program/targets/refusal";
-import type { Selection } from "@program/targets/control/select";
+import type { Selection } from "@program/targets/publication/select";
 import type { Layout } from "../layout/layout.js";
 import { Tree } from "../tree/tree.js";
 

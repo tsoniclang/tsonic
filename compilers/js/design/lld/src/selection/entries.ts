@@ -4,7 +4,7 @@ import { type ImplicitlyCopyable, type mut, type uint32 } from "@platform/core";
 import type { Entry } from "@program/rows/boundary";
 import { Refusal } from "@program/targets/refusal";
 import type { Program } from "@program/rows/program";
-import type { Selection } from "@program/targets/control/select";
+import type { Selection } from "@program/targets/publication/select";
 import type { Layout } from "../layout/layout.js";
 import { ObjectShape } from "../layout/model/shape.js";
 

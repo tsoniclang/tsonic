@@ -1,4 +1,4 @@
-import type { Selection } from "@program/targets/control/select";
+import type { Selection } from "@program/targets/publication/select";
 import type { Dispatch } from "@program/targets/selection/dispatch";
 import { type Uint32Vector, zeros } from "@base/identity/uint32-vector";
 import type { borrow, uint32 } from "@platform/core";

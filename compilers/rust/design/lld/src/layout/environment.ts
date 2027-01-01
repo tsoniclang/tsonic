@@ -10,7 +10,7 @@ import { design } from "../../design.js";
 import type { ClosureId, ClosureKey } from "@core/storage/key";
 import type { Id } from "@base/identity/id";
 import { PairIndex } from "@base/identity/pair-index";
-import type { Selection } from "@program/targets/control/select";
+import type { Selection } from "@program/targets/publication/select";
 import type { TypeId } from "@types/rows/type-rows";
 import type { Program } from "@program/rows/program";
 import type { Graph } from "@base/order/graph";

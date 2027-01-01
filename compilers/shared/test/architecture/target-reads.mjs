@@ -253,7 +253,7 @@ allow("program/rows/program", "Assembly Program SourceSite StaticContract Static
 allow("program/rows/body-list", "BodyList");
 allow("program/rows/kernel-checks", "KernelPlan FeatureUse FeatureGuard KernelAccess FeatureTest CaptureField");
 allow(
-    "program/targets/control/select",
+    "program/targets/publication/select",
     "select selectWithFrameStorage Selection FieldExtraction UnionSuppliers UnionSupply SelectionIssue Choice ById ByName Demand Subject Source Entry SelectedKernels DeviceCapture DeviceEnvironment DeviceSupplier",
 );
 allow("program/targets/selection/loan-suppliers", "fieldSuppliers FieldSuppliers WholeSupplier LentSlot");

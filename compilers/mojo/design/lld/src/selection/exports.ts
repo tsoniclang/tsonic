@@ -13,7 +13,7 @@ import type { Origin } from "@core/storage/origin";
 import type { borrow, mut } from "@platform/core";
 import type { List } from "@platform/list";
 import type { Assembly, Program } from "@program/rows/program";
-import type { Choice, Selection, SelectionIssue } from "@program/targets/control/select";
+import type { Choice, Selection, SelectionIssue } from "@program/targets/publication/select";
 import type { ModuleKey } from "@source/project";
 import type { Refusal } from "@program/targets/refusal";
 

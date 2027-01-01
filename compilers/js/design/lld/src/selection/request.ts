@@ -5,7 +5,7 @@ import type { ExternalKey } from "@core/storage/key";
 import { type borrow, type mut, type origins, type owned, type uint32 } from "@platform/core";
 import { type List } from "@platform/list";
 import type { Assembly, Program } from "@program/rows/program";
-import { type Choice, type Selection, type SelectionIssue } from "@program/targets/control/select";
+import { type Choice, type Selection, type SelectionIssue } from "@program/targets/publication/select";
 
 export class JavaScriptChoices {
     rows: List<Choice>;

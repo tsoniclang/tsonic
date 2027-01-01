@@ -1,5 +1,5 @@
 import { Host } from "@program/targets/control/bodies";
-import type { Selection } from "@program/targets/control/select";
+import type { Selection } from "@program/targets/publication/select";
 import type { Input } from "@core/storage/signature";
 import { rowAt, rowCount } from "@platform/list";
 import { job } from "../releases/work.js";

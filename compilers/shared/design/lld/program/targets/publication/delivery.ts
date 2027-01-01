@@ -1,11 +1,11 @@
 /** [lld] Project actual delivery and ordinary loss of owned payloads in the original context. */
 import { design } from "../../../design.js";
 import type { TaskFields } from "../selection/task-fields.js";
-import type { TaskLoss } from "./bodies.js";
+import type { TaskLoss } from "../control/bodies.js";
 import type { StartId } from "../../../core/bodies/release.js";
 import type { Point } from "../../../core/bodies/structure.js";
 import type { TypeId } from "../../../types/rows/type-rows.js";
-import type { Observations } from "./observations.js";
+import type { Observations } from "../control/observations.js";
 
 /** [lld] Index delivered payloads by their original starts in a single body. */
 export class Deliveries {

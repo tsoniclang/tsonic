@@ -32,11 +32,11 @@ import { appendText, createText, finishText } from "../../src/platform/unicode.j
 import type { Entry } from "../../src/program/rows/boundary.js";
 import type { Assembly, Program } from "../../src/program/rows/program.js";
 import { Host, Device, Forward, Submissions, type TaskLoss } from "../../src/program/targets/control/bodies.js";
-import { invocation } from "../../src/program/targets/control/invocations.js";
-import { Deliveries, taskLoss } from "../../src/program/targets/control/delivery.js";
-import { Observations } from "../../src/program/targets/control/uses/observations.js";
-import { useOf } from "../../src/program/targets/control/uses/operands.js";
-import { select as publish, ById, type Choice, SelectionIssue } from "../../src/program/targets/control/select.js";
+import { invocation } from "../../src/program/targets/publication/invocations.js";
+import { Deliveries, taskLoss } from "../../src/program/targets/publication/delivery.js";
+import { Observations } from "../../src/program/targets/publication/observations.js";
+import { useOf } from "../../src/program/targets/publication/operands.js";
+import { select as publish, ById, type Choice, SelectionIssue } from "../../src/program/targets/publication/select.js";
 import type { Slot } from "../../src/core/storage/slot.js";
 import { Facts } from "../../src/program/targets/selection/facts.js";
 import { Suppliers } from "../../src/program/targets/selection/suppliers.js";

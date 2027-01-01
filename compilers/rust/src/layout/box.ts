@@ -1,5 +1,5 @@
 import { roleSimdPacked } from "@source/facts";
-import type { Selection } from "@program/targets/control/select";
+import type { Selection } from "@program/targets/publication/select";
 import { rowAt, rowCount } from "@platform/list";
 import type { TypeContents } from "@program/types/type-contents";
 import { Circles } from "@base/order/circles";

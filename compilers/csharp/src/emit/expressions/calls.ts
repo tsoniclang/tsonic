@@ -65,7 +65,7 @@ import { ContentCall } from "../cleanup/general.js";
 import { Evaluate, Raise, Declare, Assign, Try, If } from "../../tree/statement.js";
 import { closePaused } from "../suspension/close.js";
 import { BindingRef, Observe, samePoint, type ExpressionRef, type Point } from "@core/bodies/structure";
-import type { Selection } from "@program/targets/control/select";
+import type { Selection } from "@program/targets/publication/select";
 import { convertedPlace, observe, presentArguments, save } from "./places.js";
 
 export function handoff(frame: mut<Frame>, source: Source, call: Call<Use, Invocation>, values: mut<uint32[]>): void {

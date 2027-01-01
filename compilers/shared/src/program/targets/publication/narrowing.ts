@@ -31,8 +31,8 @@ import { appendRow, createList, type List, popRow, rowAt, rowCount } from "../..
 import { kindAbsence, kindUnion } from "../../../types/domains/domains.js";
 import { relationEqual, relationNotEqual } from "../../../types/domains/operators.js";
 import type { TypeId } from "../../../types/rows/type-rows.js";
-import { Narrowing } from "./bodies.js";
-import type { Observations } from "./uses/observations.js";
+import { Narrowing } from "../control/bodies.js";
+import type { Observations } from "./observations.js";
 
 // A view of fewer alternatives can appear inside the second test of a chain.
 // It still tests the same place. Never cross a conversion or a delivery.

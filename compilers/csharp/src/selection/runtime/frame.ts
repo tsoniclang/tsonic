@@ -1,6 +1,6 @@
 // Part 5 §5. Only selection can authorize an independent root.
 import type { Program } from "@program/rows/program";
-import type { Selection } from "@program/targets/control/select";
+import type { Selection } from "@program/targets/publication/select";
 import type { Refusal } from "@program/targets/refusal";
 import { optionalPayload } from "@program/types/type-contents";
 import type { Layout } from "../../layout/layout.js";

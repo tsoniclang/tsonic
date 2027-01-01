@@ -35,8 +35,8 @@ import {
     Invocation,
     Result,
     type Target,
-} from "./bodies.js";
-import type { Observations } from "./uses/observations.js";
+} from "../control/bodies.js";
+import type { Observations } from "./observations.js";
 
 function input(
     view: Observations,

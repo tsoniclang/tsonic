@@ -1,5 +1,5 @@
-import { Id } from "../../../../base/identity/id.js";
-import type { Uint32Vector } from "../../../../base/identity/uint32-vector.js";
+import { Id } from "../../../base/identity/id.js";
+import type { Uint32Vector } from "../../../base/identity/uint32-vector.js";
 import {
     Element as AtIndex,
     Cast,
@@ -9,27 +9,27 @@ import {
     Projection,
     Read,
     TypeTest,
-} from "../../../../core/bodies/expressions.js";
-import { filled, wholeSlot } from "../../../../core/bodies/fillers.js";
-import type { Child, OpenQuotation, OpenScalar, Pause } from "../../../../core/bodies/links.js";
-import { Choose, Cursor, type StatementKind, Traversal } from "../../../../core/bodies/statements.js";
-import { Acquire, BindingRef, Check, ExpressionRef, Point, StatementRef } from "../../../../core/bodies/structure.js";
-import type { Use, Verified } from "../../../../core/bodies/verified.js";
-import { Call, type Target } from "../../../../core/operations/call.js";
-import { Arithmetic, Bound, Compare, Not, Test, Unary } from "../../../../core/operations/compute.js";
-import type { OperationId, OperationRow } from "../../../../core/operations/operation.js";
-import { Copy, Write } from "../../../../core/operations/transfer.js";
-import type { ConstantId } from "../../../../core/storage/constant.js";
-import type { Place } from "../../../../core/storage/place.js";
-import { CaptureSlot, type Slot, type SlotId, isTemporary } from "../../../../core/storage/slot.js";
-import { Error, type borrow, is, type uint32 } from "../../../../platform/core.js";
-import { rowAt, rowCount } from "../../../../platform/list.js";
-import { CopyValue, Lend, SelectOnly, StableInput } from "../events.js";
-import { immediateInput } from "../homes.js";
-import { borrowedCopy, crossed, plainFields, producedBacking, wholeBacking } from "../storage.js";
+} from "../../../core/bodies/expressions.js";
+import { filled, wholeSlot } from "../../../core/bodies/fillers.js";
+import type { Child, OpenQuotation, OpenScalar, Pause } from "../../../core/bodies/links.js";
+import { Choose, Cursor, type StatementKind, Traversal } from "../../../core/bodies/statements.js";
+import { Acquire, BindingRef, Check, ExpressionRef, Point, StatementRef } from "../../../core/bodies/structure.js";
+import type { Use, Verified } from "../../../core/bodies/verified.js";
+import { Call, type Target } from "../../../core/operations/call.js";
+import { Arithmetic, Bound, Compare, Not, Test, Unary } from "../../../core/operations/compute.js";
+import type { OperationId, OperationRow } from "../../../core/operations/operation.js";
+import { Copy, Write } from "../../../core/operations/transfer.js";
+import type { ConstantId } from "../../../core/storage/constant.js";
+import type { Place } from "../../../core/storage/place.js";
+import { CaptureSlot, type Slot, type SlotId, isTemporary } from "../../../core/storage/slot.js";
+import { Error, type borrow, is, type uint32 } from "../../../platform/core.js";
+import { rowAt, rowCount } from "../../../platform/list.js";
+import { CopyValue, Lend, SelectOnly, StableInput } from "../control/events.js";
+import { immediateInput } from "../control/homes.js";
+import { borrowedCopy, crossed, plainFields, producedBacking, wholeBacking } from "../control/storage.js";
 import { held, settled } from "./held.js";
 import { insertion, type Observations } from "./observations.js";
-import { kindBoolean, kindChar } from "../../../../types/domains/domains.js";
+import { kindBoolean, kindChar } from "../../../types/domains/domains.js";
 
 // Two questions about one observed value. In which slot would it wait for its use? Does it have to wait there?
 

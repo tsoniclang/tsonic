@@ -28,8 +28,8 @@ import type { ReadyTasks } from "../selection/ready.js";
 import type { Suppliers } from "../selection/suppliers.js";
 import type { TaskFields } from "../selection/task-fields.js";
 import type { SelectionIssue } from "../selection/facts.js";
-import type { SelectedBody } from "./bodies.js";
-import type { Observations } from "./observations.js";
+import type { SelectedBody } from "../control/bodies.js";
+import type { Observations } from "../control/observations.js";
 
 /** [lld]
  * Before exposing a body, reject any lost or multiply assigned observable

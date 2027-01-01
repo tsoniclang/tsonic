@@ -26,7 +26,7 @@ import { whole } from "@types/domains/integers";
 import { numeric, floating } from "@types/domains/domains";
 import type { Scalar } from "@types/domains/value";
 import { Literal } from "../tree/expression.js";
-import type { Selection } from "@program/targets/control/select";
+import type { Selection } from "@program/targets/publication/select";
 import { Cleanup } from "@core/storage/layout";
 import { zeros } from "@base/identity/uint32-vector";
 import { Id } from "@base/identity/id";

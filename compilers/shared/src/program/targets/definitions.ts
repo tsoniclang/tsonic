@@ -17,7 +17,7 @@ import type { End } from "./control/cleanup.js";
 import type { Use } from "./control/events.js";
 import { Host, type Invocation, Result, type SelectedBody, type Storage } from "./control/bodies.js";
 import { familyLoans, RequirementFailures } from "./family-loans.js";
-import type { Selection } from "./control/select.js";
+import type { Selection } from "./publication/select.js";
 import { arm, SharedShape } from "./families.js";
 import { UnionNames } from "./unions.js";
 import { Comparison, DefinitionScope } from "./comparison.js";

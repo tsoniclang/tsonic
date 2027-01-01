@@ -16,7 +16,7 @@ import { type Uint32Vector, zeros } from "@base/identity/uint32-vector";
 import type { DeliveryKey } from "@core/storage/key";
 import { is, type borrow, type mut, type uint32 } from "@platform/core";
 import type { Program } from "@program/rows/program";
-import type { Selection } from "@program/targets/control/select";
+import type { Selection } from "@program/targets/publication/select";
 import { tagged } from "../layout/union.js";
 import {
     kindInterface,

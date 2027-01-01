@@ -1,7 +1,7 @@
 import { TextIndex } from "@base/text/text-index";
 import { design } from "../../design.js";
 import { IdList } from "@base/identity/list";
-import type { Selection } from "@program/targets/control/select";
+import type { Selection } from "@program/targets/publication/select";
 import type { OutputModules } from "../selection/modules.js";
 import { type Uint32Vector } from "@base/identity/uint32-vector";
 import { type borrow, type mut, type uint32 } from "@platform/core";

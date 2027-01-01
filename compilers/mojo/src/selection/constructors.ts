@@ -2,7 +2,7 @@ import { Representatives } from "@program/targets/definitions";
 import { Cleanup } from "@core/storage/layout";
 import { AggregateConstant } from "@core/storage/constant";
 import { appendRow, createList, type List, rowAt, rowCount } from "@platform/list";
-import type { Selection } from "@program/targets/control/select";
+import type { Selection } from "@program/targets/publication/select";
 import { kindArray } from "@types/domains/domains";
 import { type Order, orderOf } from "./order.js";
 import { ConstructorBody, Host, Device, type SelectedBody } from "@program/targets/control/bodies";

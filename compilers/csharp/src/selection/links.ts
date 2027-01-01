@@ -16,7 +16,7 @@ import type { External } from "@program/rows/boundary";
 import { metadata, displayScalar, transport } from "./arguments.js";
 import { Mismatch } from "./assembly.js";
 import type { Program } from "@program/rows/program";
-import type { Selection } from "@program/targets/control/select";
+import type { Selection } from "@program/targets/publication/select";
 import { Supply } from "@program/targets/supply";
 import { Refusal, siteOf } from "@program/targets/refusal";
 import { Link, type OutputNames, type Supplier } from "./names.js";

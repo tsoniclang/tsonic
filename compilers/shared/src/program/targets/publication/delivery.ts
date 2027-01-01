@@ -33,8 +33,8 @@ import { kindTask } from "../../../types/domains/domains.js";
 import type { TypeId } from "../../../types/rows/type-rows.js";
 import { siteOf, type Program, type SourceSite } from "../../rows/program.js";
 import type { TaskFields } from "../selection/task-fields.js";
-import { TaskLoss } from "./bodies.js";
-import type { Observations } from "./uses/observations.js";
+import { TaskLoss } from "../control/bodies.js";
+import type { Observations } from "./observations.js";
 
 // A saved continuation exists even when every path through the finalizer
 // replaces it. Only a possible ResumeWaiting makes that continuation usable.

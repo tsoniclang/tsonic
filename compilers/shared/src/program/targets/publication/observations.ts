@@ -1,20 +1,20 @@
 import { heldReads } from "./held.js";
-import type { TemplateTypes } from "../../../../core/bodies/body.js";
-import { BodyNames, Suggestion } from "../../selection/suggestions.js";
-import { Transfers } from "../../selection/transfers.js";
-import type { StorageUses } from "../../selection/storage.js";
-import { Id } from "../../../../base/identity/id.js";
-import { Uint32Vector, zeros } from "../../../../base/identity/uint32-vector.js";
+import type { TemplateTypes } from "../../../core/bodies/body.js";
+import { BodyNames, Suggestion } from "../selection/suggestions.js";
+import { Transfers } from "../selection/transfers.js";
+import type { StorageUses } from "../selection/storage.js";
+import { Id } from "../../../base/identity/id.js";
+import { Uint32Vector, zeros } from "../../../base/identity/uint32-vector.js";
 import {
     Call as Invoke,
     Element as AtIndex,
     Member,
     Projection,
     SharedField,
-} from "../../../../core/bodies/expressions.js";
-import { Fillers, wholeSlot } from "../../../../core/bodies/fillers.js";
-import { type Child } from "../../../../core/bodies/links.js";
-import { Install, type Frame, type Support as ProofSupport } from "../../../../core/bodies/release.js";
+} from "../../../core/bodies/expressions.js";
+import { Fillers, wholeSlot } from "../../../core/bodies/fillers.js";
+import { type Child } from "../../../core/bodies/links.js";
+import { Install, type Frame, type Support as ProofSupport } from "../../../core/bodies/release.js";
 import {
     BindingRef,
     type BodyStamp,
@@ -22,14 +22,14 @@ import {
     Point,
     ScopeRef,
     StatementRef,
-} from "../../../../core/bodies/structure.js";
-import { PointUses } from "../../../../core/bodies/uses.js";
-import { slotOf, type Verified } from "../../../../core/bodies/verified.js";
-import { Call, type Target } from "../../../../core/operations/call.js";
-import { ListAction, MachineTarget, listInsert, listLen } from "../../../../core/operations/machine.js";
-import type { OperationRow } from "../../../../core/operations/operation.js";
-import type { ConstantId } from "../../../../core/storage/constant.js";
-import type { BodyId, ClosureKey } from "../../../../core/storage/key.js";
+} from "../../../core/bodies/structure.js";
+import { PointUses } from "../../../core/bodies/uses.js";
+import { slotOf, type Verified } from "../../../core/bodies/verified.js";
+import { Call, type Target } from "../../../core/operations/call.js";
+import { ListAction, MachineTarget, listInsert, listLen } from "../../../core/operations/machine.js";
+import type { OperationRow } from "../../../core/operations/operation.js";
+import type { ConstantId } from "../../../core/storage/constant.js";
+import type { BodyId, ClosureKey } from "../../../core/storage/key.js";
 import {
     ArmStep,
     ElementStep,
@@ -38,16 +38,16 @@ import {
     type PlaceId,
     SharedStep,
     type Step,
-} from "../../../../core/storage/place.js";
-import { InputSlot, Slot, type SlotId, SlotUse, constantSlot } from "../../../../core/storage/slot.js";
-import { type borrow, Error, is, move, type mut, type origins, type uint32 } from "../../../../platform/core.js";
-import { appendRow, createList, type List, rowAt, rowCount } from "../../../../platform/list.js";
-import { DeclarationSite, Homes } from "../homes.js";
-import { readPassing } from "../../../../types/rows/type-rows.js";
-import { type Program, siteOf } from "../../../rows/program.js";
-import type { Facts } from "../../selection/facts.js";
-import type { KernelLinks } from "../../selection/kernel-links.js";
-import { Binding, Device, type Domain, Lifetime, Occupancy, Sharing, Storage } from "../bodies.js";
+} from "../../../core/storage/place.js";
+import { InputSlot, Slot, type SlotId, SlotUse, constantSlot } from "../../../core/storage/slot.js";
+import { type borrow, Error, is, move, type mut, type origins, type uint32 } from "../../../platform/core.js";
+import { appendRow, createList, type List, rowAt, rowCount } from "../../../platform/list.js";
+import { DeclarationSite, Homes } from "../control/homes.js";
+import { readPassing } from "../../../types/rows/type-rows.js";
+import { type Program, siteOf } from "../../rows/program.js";
+import type { Facts } from "../selection/facts.js";
+import type { KernelLinks } from "../selection/kernel-links.js";
+import { Binding, Device, type Domain, Lifetime, Occupancy, Sharing, Storage } from "../control/bodies.js";
 import {
     type Access,
     ArmPath,
@@ -61,9 +61,9 @@ import {
     Resumption,
     SavedIndex,
     Support,
-} from "../events.js";
-import { frameDeliveries } from "../frames.js";
-import { directSubjects, modeOf } from "../storage.js";
+} from "../control/events.js";
+import { frameDeliveries } from "../control/frames.js";
+import { directSubjects, modeOf } from "../control/storage.js";
 
 function component(view: Observations, id: Id<Step>): Component {
     const step = view.code.body.step(id);

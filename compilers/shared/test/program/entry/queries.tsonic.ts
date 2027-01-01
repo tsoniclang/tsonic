@@ -46,7 +46,7 @@ import {
     select,
     Selection,
     SelectionIssue,
-} from "../../../src/program/targets/control/select.js";
+} from "../../../src/program/targets/publication/select.js";
 import { Actions, ActionScope, type Retained } from "../../../src/program/targets/control/exits.js";
 import { Releasing } from "../../../src/program/targets/releasing.js";
 import { Callers } from "../../../src/program/targets/callers.js";

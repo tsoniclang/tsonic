@@ -10,7 +10,7 @@ import type { Releasing } from "./release.js";
 import type { Uint32Vector } from "@base/identity/uint32-vector";
 import type { ClosureId } from "@core/storage/key";
 import type { Outside } from "@program/types/outside";
-import type { Selection } from "@program/targets/control/select";
+import type { Selection } from "@program/targets/publication/select";
 import type { TypeId } from "@types/rows/type-rows";
 
 /** [lld] Native origin parameters and release convention of one selected closure. A borrowed member can introduce origins but never an owned end. */

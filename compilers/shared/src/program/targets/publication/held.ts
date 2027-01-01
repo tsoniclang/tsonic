@@ -1,30 +1,23 @@
-import { Id } from "../../../../base/identity/id.js";
-import { type Uint32Vector, zeros } from "../../../../base/identity/uint32-vector.js";
-import { expressionInputs } from "../../../../core/bodies/children.js";
-import {
-    Compare as Comparison,
-    Literal,
-    Negate,
-    Projection,
-    Read,
-    Scalar,
-} from "../../../../core/bodies/expressions.js";
-import { type Fillers, wholeSlot } from "../../../../core/bodies/fillers.js";
-import type { Child } from "../../../../core/bodies/links.js";
-import { ExpressionRef, Point, sameNode } from "../../../../core/bodies/structure.js";
-import type { PointUses } from "../../../../core/bodies/uses.js";
-import { type Use, type Verified, slotOf, useRead, useTake } from "../../../../core/bodies/verified.js";
-import type { Support } from "../../../../core/bodies/release.js";
-import { Call } from "../../../../core/operations/call.js";
-import { Arithmetic, Compare, Not, Unary } from "../../../../core/operations/compute.js";
-import type { OperationId, OperationRow } from "../../../../core/operations/operation.js";
-import { Borrow, Copy } from "../../../../core/operations/transfer.js";
-import { FieldStep, type Place, SharedStep, TargetStep } from "../../../../core/storage/place.js";
-import { InputSlot, type Slot, isLocal, isTemporary } from "../../../../core/storage/slot.js";
-import { is, move, type uint32 } from "../../../../platform/core.js";
-import { type List, appendRow, createList, popRow, rowAt, rowCount } from "../../../../platform/list.js";
-import type { Homes } from "../homes.js";
-import { crossed, plainFields } from "../storage.js";
+import { Id } from "../../../base/identity/id.js";
+import { type Uint32Vector, zeros } from "../../../base/identity/uint32-vector.js";
+import { expressionInputs } from "../../../core/bodies/children.js";
+import { Compare as Comparison, Literal, Negate, Projection, Read, Scalar } from "../../../core/bodies/expressions.js";
+import { type Fillers, wholeSlot } from "../../../core/bodies/fillers.js";
+import type { Child } from "../../../core/bodies/links.js";
+import { ExpressionRef, Point, sameNode } from "../../../core/bodies/structure.js";
+import type { PointUses } from "../../../core/bodies/uses.js";
+import { type Use, type Verified, slotOf, useRead, useTake } from "../../../core/bodies/verified.js";
+import type { Support } from "../../../core/bodies/release.js";
+import { Call } from "../../../core/operations/call.js";
+import { Arithmetic, Compare, Not, Unary } from "../../../core/operations/compute.js";
+import type { OperationId, OperationRow } from "../../../core/operations/operation.js";
+import { Borrow, Copy } from "../../../core/operations/transfer.js";
+import { FieldStep, type Place, SharedStep, TargetStep } from "../../../core/storage/place.js";
+import { InputSlot, type Slot, isLocal, isTemporary } from "../../../core/storage/slot.js";
+import { is, move, type uint32 } from "../../../platform/core.js";
+import { type List, appendRow, createList, popRow, rowAt, rowCount } from "../../../platform/list.js";
+import type { Homes } from "../control/homes.js";
+import { crossed, plainFields } from "../control/storage.js";
 
 // The verifier can record the same grant at acquisition and at use.
 // These rows do not create a second consumer of the loan temporary.

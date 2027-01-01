@@ -27,7 +27,7 @@ import type { mut, uint32 } from "../../platform/core.js";
 import type { PairIndex } from "../../base/identity/pair-index.js";
 import type { Uint32Vector } from "../../base/identity/uint32-vector.js";
 import type { Program } from "../rows/program.js";
-import type { Selection } from "./control/select.js";
+import type { Selection } from "./publication/select.js";
 
 /** [lld]
  * The open declaration and the call within one solved family have

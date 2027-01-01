@@ -3,10 +3,10 @@
  * value is decided here by the role of the child. Whether it has to wait is decided in held.ts.
  */
 
-import { design } from "../../../../design.js";
-import type { Child } from "../../../../core/bodies/links.js";
-import type { SlotId } from "../../../../core/storage/slot.js";
-import type { StableInput } from "../events.js";
+import { design } from "../../../design.js";
+import type { Child } from "../../../core/bodies/links.js";
+import type { SlotId } from "../../../core/storage/slot.js";
+import type { StableInput } from "../control/events.js";
 import type { Observations } from "./observations.js";
 
 /** [lld]

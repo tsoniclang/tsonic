@@ -1,7 +1,7 @@
 import { internal } from "./diagnostic.js";
 import { rowAt, rowCount } from "@platform/list";
 import type { Assembly, Program } from "@program/rows/program";
-import type { Selection } from "@program/targets/control/select";
+import type { Selection } from "@program/targets/publication/select";
 import { Refusal, siteOf } from "@program/targets/refusal";
 import { kindVoid } from "@types/domains/domains";
 import type { CSharpOptions } from "./options.js";

@@ -17,7 +17,7 @@ import {
     Submissions,
 } from "../../../src/program/targets/control/bodies.js";
 import type { Use } from "../../../src/program/targets/control/events.js";
-import type { Selection } from "../../../src/program/targets/control/select.js";
+import type { Selection } from "../../../src/program/targets/publication/select.js";
 import type { Facts } from "../../../src/program/targets/selection/facts.js";
 
 // A selection number denotes an execution in one domain. The proof can be

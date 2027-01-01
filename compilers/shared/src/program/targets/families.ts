@@ -21,7 +21,7 @@ import { kindAbsence, kindUnion, kindNominal, kindRecord, kindVariable } from ".
 import type { Types } from "../../types/formation/formation.js";
 import type { TypeId, TypeRow, AliasUse } from "../../types/rows/type-rows.js";
 import { type Program } from "../rows/program.js";
-import type { Selection } from "./control/select.js";
+import type { Selection } from "./publication/select.js";
 
 // A union is sorted anew at each substitution. Only a unique nominal
 // declaration identifies a varying tagged arm. In T | null the other

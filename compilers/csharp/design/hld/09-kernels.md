@@ -1,7 +1,7 @@
 # 9. GPU support
 
 The device contract rejects GPU package imports during resolution. For published
-programs apply [the selection contract](../../../shared/design/lld/program/targets/control/select.ts).
+programs apply [the selection contract](../../../shared/design/lld/program/targets/publication/select.ts).
 C# has no device provider. Before Supply refuse the first selected demand
 for Placement, DeviceCode or Device with CSHARP_LINK at its origin. For
 `gpu.each(n,step)` this is the host launch. Return no project. Only a

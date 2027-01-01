@@ -4,7 +4,7 @@
  * Excludes: Constructing a second assembly or issuing body identities in the target.
  */
 
-import type { Selection } from "@program/targets/control/select";
+import type { Selection } from "@program/targets/publication/select";
 import { design } from "../../design.js";
 import type { mut, owned } from "@platform/core";
 import type { List } from "@platform/list";

@@ -2,7 +2,7 @@ import { design } from "../../../design.js";
 import type { Shapes } from "../../layout/size.js";
 import { type ConstantId } from "@core/storage/constant";
 import type { Program } from "@program/rows/program";
-import type { Selection } from "@program/targets/control/select";
+import type { Selection } from "@program/targets/publication/select";
 import { type Refusal } from "@program/targets/refusal";
 import type { TypeId } from "@types/rows/type-rows";
 import type { Layout } from "../../layout/layout.js";

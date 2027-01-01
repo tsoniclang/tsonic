@@ -1,4 +1,4 @@
-import type { Demand } from "@program/targets/control/select";
+import type { Demand } from "@program/targets/publication/select";
 import { Id } from "@base/identity/id";
 import type { ExternalKey } from "@core/storage/key";
 import { type borrow, is, type uint32 } from "@platform/core";
@@ -8,7 +8,7 @@ import { rolePointerAddress } from "@source/facts";
 import type { ExternalId } from "@core/storage/key";
 import type { Program } from "@program/rows/program";
 import { Refusal, siteOf } from "@program/targets/refusal";
-import type { Selection } from "@program/targets/control/select";
+import type { Selection } from "@program/targets/publication/select";
 import { kindVoid } from "@types/domains/domains";
 import { codeProvider, codeTask } from "./diagnostic.js";
 

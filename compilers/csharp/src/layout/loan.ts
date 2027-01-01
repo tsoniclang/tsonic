@@ -1,7 +1,7 @@
 import type { Representatives } from "@program/targets/definitions";
 import { attrAlign } from "@program/rows/attributes";
 import type { ImplicitlyCopyable } from "@platform/core";
-import type { UnionSupply } from "@program/targets/control/select";
+import type { UnionSupply } from "@program/targets/publication/select";
 import { Id } from "@base/identity/id";
 import type { Field } from "@core/storage/layout";
 import { LentField } from "@program/loans/place";

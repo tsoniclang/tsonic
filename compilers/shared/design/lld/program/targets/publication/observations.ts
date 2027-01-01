@@ -9,25 +9,25 @@
  * The working indices die when publication finishes.
  */
 
-import type { Uint32Vector } from "../../../../base/identity/uint32-vector.js";
-import type { BodyNames } from "../../selection/suggestions.js";
-import type { Homes } from "../homes.js";
-import { design } from "../../../../design.js";
-import type { KernelLinks } from "../../selection/kernel-links.js";
-import type { StorageUses } from "../../selection/storage.js";
-import type { Frame, Install } from "../../../../core/bodies/release.js";
-import type { BindingRef, BodyStamp, ExpressionRef, Point } from "../../../../core/bodies/structure.js";
-import type { PointUses } from "../../../../core/bodies/uses.js";
-import type { Verified } from "../../../../core/bodies/verified.js";
-import type { ConstantId } from "../../../../core/storage/constant.js";
-import type { PlaceId } from "../../../../core/storage/place.js";
-import type { SlotId } from "../../../../core/storage/slot.js";
-import type { borrow, origins, uint32 } from "../../../../platform/core.js";
-import type { List } from "../../../../platform/list.js";
-import type { Program } from "../../../rows/program.js";
-import type { Facts } from "../../selection/facts.js";
-import type { Binding, Domain } from "../bodies.js";
-import type { Access, Location, MeasuredLength, Resumption } from "../events.js";
+import type { Uint32Vector } from "../../../base/identity/uint32-vector.js";
+import type { BodyNames } from "../selection/suggestions.js";
+import type { Homes } from "../control/homes.js";
+import { design } from "../../../design.js";
+import type { KernelLinks } from "../selection/kernel-links.js";
+import type { StorageUses } from "../selection/storage.js";
+import type { Frame, Install } from "../../../core/bodies/release.js";
+import type { BindingRef, BodyStamp, ExpressionRef, Point } from "../../../core/bodies/structure.js";
+import type { PointUses } from "../../../core/bodies/uses.js";
+import type { Verified } from "../../../core/bodies/verified.js";
+import type { ConstantId } from "../../../core/storage/constant.js";
+import type { PlaceId } from "../../../core/storage/place.js";
+import type { SlotId } from "../../../core/storage/slot.js";
+import type { borrow, origins, uint32 } from "../../../platform/core.js";
+import type { List } from "../../../platform/list.js";
+import type { Program } from "../../rows/program.js";
+import type { Facts } from "../selection/facts.js";
+import type { Binding, Domain } from "../control/bodies.js";
+import type { Access, Location, MeasuredLength, Resumption } from "../control/events.js";
 
 /** [lld]
  * Establish transfer and home requirements before publishing any child access.

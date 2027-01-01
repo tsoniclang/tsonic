@@ -1,5 +1,5 @@
 import type { ModuleKey } from "@source/project";
-import { ById, ByName, type Choice } from "@program/targets/control/select";
+import { ById, ByName, type Choice } from "@program/targets/publication/select";
 import { appendRow } from "@platform/list";
 import type { ExternalKey } from "@core/storage/key";
 import type { ClassLayout } from "@core/storage/layout";

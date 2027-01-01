@@ -1,6 +1,6 @@
-import { Id } from "../../../../base/identity/id.js";
-import { type Uint32Vector, zeros } from "../../../../base/identity/uint32-vector.js";
-import { expressionInputs } from "../../../../core/bodies/children.js";
+import { Id } from "../../../base/identity/id.js";
+import { type Uint32Vector, zeros } from "../../../base/identity/uint32-vector.js";
+import { expressionInputs } from "../../../core/bodies/children.js";
 import {
     type ExpressionKind,
     Call as Invoke,
@@ -8,10 +8,10 @@ import {
     Prefix,
     Projection,
     Read,
-} from "../../../../core/bodies/expressions.js";
-import { filled, wholeSlot } from "../../../../core/bodies/fillers.js";
-import type { Child, OpenQuotation, OpenScalar, Pause } from "../../../../core/bodies/links.js";
-import { Cursor, Evaluate, type StatementKind, Traversal } from "../../../../core/bodies/statements.js";
+} from "../../../core/bodies/expressions.js";
+import { filled, wholeSlot } from "../../../core/bodies/fillers.js";
+import type { Child, OpenQuotation, OpenScalar, Pause } from "../../../core/bodies/links.js";
+import { Cursor, Evaluate, type StatementKind, Traversal } from "../../../core/bodies/statements.js";
 import {
     BindingRef,
     ExpressionRef,
@@ -19,20 +19,20 @@ import {
     Point,
     StatementRef,
     sameNode,
-} from "../../../../core/bodies/structure.js";
-import type { PointUses } from "../../../../core/bodies/uses.js";
-import { type Use as ProofUse, type Verified, slotOf, useTake } from "../../../../core/bodies/verified.js";
-import { Call, type Target } from "../../../../core/operations/call.js";
-import { Advance, Element, Scalar } from "../../../../core/operations/control.js";
-import { MachineTarget } from "../../../../core/operations/machine.js";
-import type { OperationRow } from "../../../../core/operations/operation.js";
-import { Copy, Write } from "../../../../core/operations/transfer.js";
-import { CallSignature } from "../../../../core/storage/signature.js";
-import { type Slot, type SlotId, isTemporary } from "../../../../core/storage/slot.js";
-import { Error, type borrow, is, move, type mut, type uint32 } from "../../../../platform/core.js";
-import { type List, appendRow, createList, popRow, rowAt, rowCount } from "../../../../platform/list.js";
-import type { Program } from "../../../rows/program.js";
-import type { InputHome, Invocation } from "../bodies.js";
+} from "../../../core/bodies/structure.js";
+import type { PointUses } from "../../../core/bodies/uses.js";
+import { type Use as ProofUse, type Verified, slotOf, useTake } from "../../../core/bodies/verified.js";
+import { Call, type Target } from "../../../core/operations/call.js";
+import { Advance, Element, Scalar } from "../../../core/operations/control.js";
+import { MachineTarget } from "../../../core/operations/machine.js";
+import type { OperationRow } from "../../../core/operations/operation.js";
+import { Copy, Write } from "../../../core/operations/transfer.js";
+import { CallSignature } from "../../../core/storage/signature.js";
+import { type Slot, type SlotId, isTemporary } from "../../../core/storage/slot.js";
+import { Error, type borrow, is, move, type mut, type uint32 } from "../../../platform/core.js";
+import { type List, appendRow, createList, popRow, rowAt, rowCount } from "../../../platform/list.js";
+import type { Program } from "../../rows/program.js";
+import type { InputHome, Invocation } from "../control/bodies.js";
 import {
     type Access,
     type Activation,
@@ -51,12 +51,19 @@ import {
     type Support,
     Use,
     UsePoints,
-} from "../events.js";
-import { crossed, jointActivation, separated, unchangedElements, unchangedSource, wholeBacking } from "../storage.js";
+} from "../control/events.js";
+import {
+    crossed,
+    jointActivation,
+    separated,
+    unchangedElements,
+    unchangedSource,
+    wholeBacking,
+} from "../control/storage.js";
 import { type Observations, translated } from "./observations.js";
 import { savedIn } from "./saving.js";
-import { choiceSource } from "../../selection/sources.js";
-import { type PassingMode, readPassing } from "../../../../types/rows/type-rows.js";
+import { choiceSource } from "../selection/sources.js";
+import { type PassingMode, readPassing } from "../../../types/rows/type-rows.js";
 
 // One published use of a value: how it is taken, from where, when, and in which home it waits.
 

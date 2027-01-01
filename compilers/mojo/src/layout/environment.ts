@@ -9,7 +9,7 @@ import { PairIndex } from "@base/identity/pair-index";
 import type { Uint32Vector } from "@base/identity/uint32-vector";
 import type { ClosureId } from "@core/storage/key";
 import type { Outside } from "@program/types/outside";
-import type { Selection } from "@program/targets/control/select";
+import type { Selection } from "@program/targets/publication/select";
 import type { TypeId } from "@types/rows/type-rows";
 
 export class CaptureConvention implements ImplicitlyCopyable {

@@ -3,7 +3,7 @@ import { widthOf } from "@types/domains/numbers";
 import { type PassingMode, type TypeId, mutablePassing, ownedPassing, readPassing } from "@types/rows/type-rows";
 import type { ResultMode } from "@types/rows/origins";
 import { absence } from "./union.js";
-import type { UnionSupply } from "@program/targets/control/select";
+import type { UnionSupply } from "@program/targets/publication/select";
 import type { Program } from "@program/rows/program";
 import {
     kindAbsence,

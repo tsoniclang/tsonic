@@ -10,7 +10,7 @@ import type { InstanceKey } from "@core/storage/key";
 import { rowAt, rowCount } from "@platform/list";
 import type { Program } from "@program/rows/program";
 import { Host } from "@program/targets/control/bodies";
-import type { Selection } from "@program/targets/control/select";
+import type { Selection } from "@program/targets/publication/select";
 import { kindList, kindRecord } from "@types/domains/domains";
 import { InterfaceType, ClassType, Variable, type TypeId, type TypeRow } from "@types/rows/type-rows";
 import { copiedInput, retainedLoan } from "../layout/loan.js";

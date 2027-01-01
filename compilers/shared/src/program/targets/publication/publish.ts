@@ -139,11 +139,11 @@ import {
     Signature,
     Statement,
     Task,
-} from "./bodies.js";
+} from "../control/bodies.js";
 import { Departures } from "./departures.js";
-import type { ItemDelivery, Suspension, Use } from "./events.js";
+import type { ItemDelivery, Suspension, Use } from "../control/events.js";
 import { Counting, type CountedLoop } from "../selection/counting.js";
-import type { Observations } from "./uses/observations.js";
+import type { Observations } from "./observations.js";
 import { deviceText, invocation } from "./invocations.js";
 import {
     formalMode,
@@ -154,7 +154,7 @@ import {
     savesWithin,
     strictOperands,
     useOf,
-} from "./uses/operands.js";
+} from "./operands.js";
 
 type SourceExpression = ExpressionKind<Child, ProofTarget, Pause> | OpenScalar | OpenQuotation;
 type ClosedExpression = ExpressionKind<Use, Invocation, Suspension>;

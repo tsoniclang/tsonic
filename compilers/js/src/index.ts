@@ -14,7 +14,7 @@ import { appendRow, createList, type List } from "@platform/list";
 import type { External, Module } from "@program/rows/boundary";
 import type { Assembly, Program } from "@program/rows/program";
 import type { NativeSlots } from "@source/facts";
-import { SelectionIssue } from "@program/targets/control/select";
+import { SelectionIssue } from "@program/targets/publication/select";
 import { JavaScriptChoices, type JavaScriptRequest, prepare } from "./selection/request.js";
 import { locations, plain } from "./layout/model/shape.js";
 import { emitProject, type JavaScriptEmission } from "./project/emission.js";

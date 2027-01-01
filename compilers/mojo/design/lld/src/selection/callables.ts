@@ -9,7 +9,7 @@ import type { ClosureId, DeliveryId, ExternalId, InstanceId } from "@core/storag
 import type { ImplicitlyCopyable, uint32 } from "@platform/core";
 import type { List } from "@platform/list";
 import type { Program } from "@program/rows/program";
-import type { SelectedKernels } from "@program/targets/control/select";
+import type { SelectedKernels } from "@program/targets/publication/select";
 import type { OutputOrder } from "./exports.js";
 import type { TypeId } from "@types/rows/type-rows";
 

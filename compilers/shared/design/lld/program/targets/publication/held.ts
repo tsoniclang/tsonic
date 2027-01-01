@@ -3,13 +3,13 @@
  * points, on both ways through a failure. No target asks this again: it reads Use.save.
  */
 
-import { design } from "../../../../design.js";
-import type { Uint32Vector } from "../../../../base/identity/uint32-vector.js";
-import type { Fillers } from "../../../../core/bodies/fillers.js";
-import type { PointUses } from "../../../../core/bodies/uses.js";
-import type { Use, Verified } from "../../../../core/bodies/verified.js";
-import type { OperationId } from "../../../../core/operations/operation.js";
-import type { Homes } from "../homes.js";
+import { design } from "../../../design.js";
+import type { Uint32Vector } from "../../../base/identity/uint32-vector.js";
+import type { Fillers } from "../../../core/bodies/fillers.js";
+import type { PointUses } from "../../../core/bodies/uses.js";
+import type { Use, Verified } from "../../../core/bodies/verified.js";
+import type { OperationId } from "../../../core/operations/operation.js";
+import type { Homes } from "../control/homes.js";
 
 /** [lld]
  * Whether something between the observation and the use can change what the use would read, or ends with a failure

@@ -17,7 +17,7 @@ import { arch, platform } from "node:process";
 import { readdirSync } from "node:fs";
 import { join as joinPath } from "node:path";
 import { createOptions, selectName } from "../src/index";
-import { SelectionIssue } from "@program/targets/control/select";
+import { SelectionIssue } from "@program/targets/publication/select";
 import { emitSelected, MojoProject } from "../src/project/emission";
 import { OutputOrder, selectExports, exportIssue } from "../src/selection/exports";
 import { MojoOptions } from "../src/project/options";

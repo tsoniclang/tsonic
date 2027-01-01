@@ -7,7 +7,7 @@ import { Refusal, siteOf } from "@program/targets/refusal";
 import { TextIndex } from "@base/text/text-index";
 import { PairIndex } from "@base/identity/pair-index";
 import type { Spelling } from "./spelling.js";
-import type { SelectedKernels } from "@program/targets/control/select";
+import type { SelectedKernels } from "@program/targets/publication/select";
 import { exchangeRow, appendRow, createList, type List, rowAt, rowCount } from "@platform/list";
 import { Host } from "@program/targets/control/bodies";
 import { IdList } from "@base/identity/list";
