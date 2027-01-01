@@ -44,6 +44,7 @@ export function selectedPlain(shapes: Shapes, type: TypeId): Type | null {
 // Consider only class definitions for product applications, even when other kinds share layouts.
 /** [lld] Reserve family names in their declaration scope before applying the closed names. Put anonymous layouts last so they cannot capture an authored stem. */
 /** [lld] Form member and dependent layout groups before examining CLR load dependencies. Repartition all surviving uses after excluding applications that must remain closed. Retain a representative and its policies only while the family is genuinely shared. */
+/** [lld] Reserve each cycle storage name once beside its argument row. Prefer a visible applicationAlias, otherwise combine the row and generic class stems. */
 export function prepareShapes(
     program: Program,
     selected: Selection,

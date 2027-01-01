@@ -4,7 +4,7 @@ import { tagged } from "./code.js";
 import { addressType } from "./machine/pointer.js";
 import { attributes, inlineHint } from "./attribute.js";
 import { typeName, type Symbols } from "./types.js";
-import type { Placement, Struct } from "../tree/item.js";
+import { distinct, type Placement, type Struct } from "../tree/item.js";
 
 export function printLayouts(widths: Set<uint32>, rawAddress: boolean, views: string, compare: boolean): string {
     let lines: string[] = [];
@@ -24,6 +24,55 @@ export function printLayouts(widths: Set<uint32>, rawAddress: boolean, views: st
         }
     }
     return lines.len() === 0 ? "" : lines.join("\n") + "\n";
+}
+
+// Loading the generic type in method signatures is safe. Only its
+// appearance in a physical field makes the loader visit the row again.
+export function printStored(item: Struct, symbols: Symbols): string {
+    const name = item.storageName;
+    const logical = symbols.spelling(item.type.keyword);
+    let lines: string[] = [];
+    lines.push(`internal readonly struct ${name}(${logical} value)`);
+    lines.push("{");
+    for (let i: uint32 = 0; i < item.fields.len(); i += 1) {
+        const field = item.names[i];
+        const type = symbols.spelling(typeName(item.fields[i]));
+        lines.push(`    private readonly ${type} ${field} = value.${field};`);
+    }
+    lines.push("");
+    lines.push(`    public static implicit operator ${name}(${logical} item) => new(item);`);
+    lines.push(`    public static implicit operator ${logical}(${name} item)`);
+    lines.push("    {");
+    lines.push(`        ${logical} result = default;`);
+    for (const field of item.names) {
+        lines.push(`        result.${field} = item.${field};`);
+    }
+    lines.push("        return result;");
+    lines.push("    }");
+    lines.push("}");
+    return lines.join("\n");
+}
+
+// The property preserves nominal member lookup and generic argument
+// inference. Its field is the only physical occurrence on this edge.
+function storedField(item: Struct, index: uint32, symbols: Symbols, indent: string, prefix: string): string {
+    const name = item.names[index];
+    const type = symbols.spelling(typeName(item.fields[index]));
+    const storage = symbols.spelling(item.storedFields[index]);
+    let taken = new Set<string>();
+    for (const field of item.names) {
+        taken.insert(field);
+    }
+    for (let i: uint32 = 0; i < index; i += 1) {
+        if (item.storedFields.containsKey(i)) {
+            distinct(item.names[i] + "Storage", taken);
+        }
+    }
+    const backing = distinct(name + "Storage", taken);
+    return (
+        `${indent}private ${storage} ${backing};\n` +
+        `${prefix}internal ${type} ${name} { readonly get => ${backing}; set => ${backing} = value; }`
+    );
 }
 
 export function printType(item: Struct, members: string[] | null, symbols: Symbols): string {
@@ -61,7 +110,9 @@ export function printType(item: Struct, members: string[] | null, symbols: Symbo
         for (let i: uint32 = 0; i < item.fields.len(); i += 1) {
             const after = fieldComment(lines, item, i);
             const prefix = "    " + attributes(item.attributes, i);
-            if (item.fields[i].cell) {
+            if (item.storedFields.containsKey(i)) {
+                lines.push(storedField(item, i, symbols, "    ", prefix) + after);
+            } else if (item.fields[i].cell) {
                 lines.push(
                     `${prefix}internal global::Tsonic.Runtime.Cell<${symbols.spelling(item.fields[i].keyword)}> ${item.names[i]};${after}`,
                 );
@@ -145,7 +196,9 @@ function variant(lines: mut<string[]>, item: Struct, symbols: Symbols): void {
     for (let i: uint32 = 0; i < item.fields.len(); i += 1) {
         const tag = item.tags[i];
         const field = symbols.spelling(typeName(item.fields[i]));
-        if (item.type.separate) {
+        if (item.storedFields.containsKey(i)) {
+            lines.push(storedField(item, i, symbols, "        ", "        "));
+        } else if (item.type.separate) {
             lines.push(`        internal sealed class Case${tag} : Payload { internal ${field} Item; }`);
             lines.push(`        internal ref ${field} ${item.names[i]} => ref ((Case${tag})this).Item;`);
         } else {

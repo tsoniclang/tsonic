@@ -8,6 +8,9 @@ import type { Program } from "@program/rows/program";
 import { ClassType, Variable, type TypeId } from "@types/rows/type-rows";
 
 export class Product {
+    storedIn: Set<uint32>;
+    storageName: string;
+    storageHome: uint32 | null;
     primary: uint32;
     fixed: Set<uint32>;
     links: Map<uint32, TypeId>;
@@ -18,6 +21,9 @@ export class Product {
     policies: Set<uint32>;
 
     constructor(primary: uint32, owner: uint32) {
+        this.storedIn = new Set<uint32>();
+        this.storageName = "";
+        this.storageHome = null;
         this.primary = primary;
         this.fixed = new Set<uint32>();
         this.links = new Map<uint32, TypeId>();
@@ -328,6 +334,33 @@ export function fixArguments(program: Program, families: mut<Map<uint32, Product
                 families[owner].fixed.insert(i);
             }
         }
+    }
+}
+
+export function nameStored(
+    program: Program,
+    naming: TypeNames,
+    products: mut<Map<uint32, Product>>,
+    used: mut<Set<string>>,
+    style: boolean,
+): void {
+    let keys: uint32[] = [];
+    for (const entry of products) {
+        if (entry.value.storedIn.len() !== 0) {
+            keys.push(entry.key);
+        }
+    }
+    for (const key of keys) {
+        const type = new Id<TypeRow>(key);
+        const row = program.types.argument(type, 0);
+        const home = naming.home(row);
+        if (home === null) {
+            throw new Error("Missing row module for a stored application");
+        }
+        const alias = naming.applicationAlias(type, home);
+        const stem = alias === null ? title(naming.plainType(row), style) + products[key].stem : title(alias, style);
+        products[key].storageName = productName(stem, used);
+        products[key].storageHome = home.position;
     }
 }
 

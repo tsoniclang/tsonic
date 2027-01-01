@@ -4,6 +4,7 @@ import {
     Product,
     fixArguments,
     linkPolicies,
+    nameStored,
     productName,
     qualifiedProduct,
     reservedProduct,
@@ -283,6 +284,7 @@ export function prepareShapes(
         aggregates.push(calculate(shapes, type, productName(name, used)));
         indices.replace(type.position, aggregates.len());
     }
+    nameStored(program, selected.facts.names, families, used, styleNames);
     for (const stem of stems) {
         used.insert(stem);
     }

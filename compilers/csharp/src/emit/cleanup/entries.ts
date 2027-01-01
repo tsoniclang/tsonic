@@ -430,9 +430,14 @@ export function combineFailures(frame: mut<Frame>, source: Source): void {
         if (size < 2) {
             continue;
         }
+        const advance = frame.routine.blocks[i].advanceAt;
         let written: uint32 = 0;
         let prior: uint32 | null = null;
         for (let j: uint32 = 0; j < size; j += 1) {
+            if (advance !== null && j === advance) {
+                frame.routine.blocks[i].advanceAt = written;
+                prior = null;
+            }
             const id = frame.routine.blocks[i].nodes[j];
             const current: borrow<Statement> = frame.routine.statements[id];
             const start = prior;
@@ -501,6 +506,9 @@ export function combineFailures(frame: mut<Frame>, source: Source): void {
                 }
                 written += 1;
             }
+        }
+        if (advance !== null && advance === size) {
+            frame.routine.blocks[i].advanceAt = written;
         }
         while (frame.routine.blocks[i].nodes.len() > written) {
             frame.routine.blocks[i].nodes.pop();

@@ -6,6 +6,10 @@ import type { TypeId } from "@types/rows/type-rows";
 /** [lld] An inline product application and its CLR declaration. Positions are the nominal declaration's type parameters, never the actual type ids. */
 export class Product {
     /** [lld] Native layout refinement can split an enclosing family when a field has different selected declarations. */
+    /** [lld] Only the inline owners that close a load cycle store this application in its closed scalar form. */
+    storedIn: Set<uint32>;
+    storageName: string;
+    storageHome: uint32 | null;
     primary: uint32;
     /** [lld] Positions constant in this final family. Their types and any item policies are concrete throughout the declaration. */
     fixed: Set<uint32>;
@@ -77,6 +81,17 @@ export function fixArguments(program: Program, families: mut<Map<uint32, Product
 }
 
 /** [lld] Use the shared application name when distinct. For a reserved name or a homonym, try its file and containing directories from nearest to farthest, leaving authored names free even when their declarations come later. Return the last choice to the common allocator on a remaining tie. */
+/** [lld] Assign a distinct storage name in the argument module from the visible application alias or the nominal stems. */
+export function nameStored(
+    program: Program,
+    naming: TypeNames,
+    products: mut<Map<uint32, Product>>,
+    used: mut<Set<string>>,
+    style: boolean,
+): void {
+    design();
+}
+
 export function qualifiedProduct(
     naming: TypeNames,
     type: TypeId,

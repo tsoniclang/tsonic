@@ -128,3 +128,66 @@ export function main(): void {
     assert.match(code, /new Stamp<bool>\(true\)/);
     assert.doesNotMatch(code, /Stamp<Row,/);
 });
+
+test("a cyclic two-field key uses its source alias without running the constructor again", () => {
+    const code = run(`class Ticket<Row> {
+    line: uint32;
+    column: uint32;
+    constructor(line: uint32, column: uint32) {
+        this.line = line + 1;
+        this.column = column + 2;
+    }
+    position(): uint32 { return this.line * 10 + this.column; }
+}
+type Site = Ticket<Node>;
+class Link {
+    source: Site;
+    constructor(site: Site) { this.source = site; }
+}
+class Node {
+    link: Link;
+    constructor(site: Site) { this.link = new Link(site); }
+}
+class Plain {
+    source: Site;
+    constructor(site: Site) { this.source = site; }
+}
+export function main(): void {
+    const row = new Node(new Ticket<Node>(2, 3));
+    const plain = new Plain(row.link.source);
+    const other = new Ticket<boolean>(5, 0);
+    if (row.link.source.position() !== 35 || plain.source.position() !== 35 || other.position() !== 62)
+        throw new Error("reconstructed ticket");
+}`);
+    assert.match(code, /readonly struct Site\(Ticket<Node> value\)/);
+    assert.match(code, /implicit operator Ticket<Node>\(Site item\)/);
+    assert.equal(code.match(/private Site _sourceStorage;/g)?.length, 1);
+    assert.match(code, /internal Ticket<Node> _source;/);
+    assert.doesNotMatch(code, /new Ticket<Node>\(item\./);
+});
+
+test("a writable subprojection keeps just that cyclic application concrete", () => {
+    const code = run(`class Key<Row> {
+    index: uint32;
+    constructor(n: uint32) { this.index = n; }
+}
+class Edge {
+    next: Key<Row>;
+    constructor() { this.next = new Key<Row>(5); }
+}
+class Row {
+    edge: Edge;
+    constructor() { this.edge = new Edge(); }
+}
+function bump(key: mut<Key<Row>>): void { key.index += 1; }
+export function main(): void {
+    let row = new Row();
+    bump(row.edge.next);
+    const first = new Key<boolean>(11);
+    const second = new Key<int32>(13);
+    if (row.edge.next.index + first.index + second.index !== 30) throw new Error("key address");
+}`);
+    assert.match(code, /struct Key<T>/);
+    assert.doesNotMatch(code, /Key<Row>/);
+    assert.match(code, /Bump\(ref row\._edge\._next\)/);
+});

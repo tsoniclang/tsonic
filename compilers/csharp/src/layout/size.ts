@@ -17,7 +17,7 @@ import { type Declarations, title, valueName } from "./platform.js";
 import type { Field } from "@core/storage/layout";
 import type { Program } from "@program/rows/program";
 import type { TypeId } from "@types/rows/type-rows";
-import { kindUnion, kindArray } from "@types/domains/domains";
+import { kindUnion, kindArray, kindChar, kindBoolean } from "@types/domains/domains";
 import { identity, fieldAt, ownStruct, platformOwner } from "./class.js";
 
 // All product fields and union data arms coexist. A managed link cuts
@@ -189,7 +189,7 @@ function joinNullable(
 
 // The CLR also loads the actuals of a generic value, including phantom
 // parameters. A cycle here is a constraint on the declaration, not its size.
-export function circularApplications(shapes: Shapes, candidates: Map<uint32, Product>): Set<uint32> {
+function loading(shapes: Shapes, candidates: Map<uint32, Product>): Circles {
     const program: borrow<Program> = shapes.program;
     let links = new Graph(program.types.count());
     // A layout with no source name can still close the loading path.
@@ -206,7 +206,11 @@ export function circularApplications(shapes: Shapes, candidates: Map<uint32, Pro
         while (value.next < value.count) {
             const child = value.child(program);
             if (child !== null) {
-                links.connect(type.position, program.types.withoutAbsence(child).position);
+                const target = program.types.withoutAbsence(child);
+                const product = candidates.get(target.position);
+                if (product === null || !product.storedIn.contains(i)) {
+                    links.connect(i, target.position);
+                }
             }
             value.next += 1;
         }
@@ -221,7 +225,10 @@ export function circularApplications(shapes: Shapes, candidates: Map<uint32, Pro
             }
         }
     }
-    const cycles = new Circles(links);
+    return new Circles(links);
+}
+
+function cycleKeys(program: Program, candidates: Map<uint32, Product>, cycles: Circles): Set<uint32> {
     let closed = new Set<uint32>();
     for (const candidate of candidates) {
         const group = cycles.of(candidate.key);
@@ -242,6 +249,110 @@ export function circularApplications(shapes: Shapes, candidates: Map<uint32, Pro
         }
     }
     return move(closed);
+}
+
+// A closed field can stand for a constructed value only when stripping
+// the argument list changes neither the bits nor the lifetime of a field.
+function fixedRecord(shapes: Shapes, type: TypeId): boolean {
+    const program: borrow<Program> = shapes.program;
+    const fields = program.fieldsOf(type);
+    if (
+        fields === null ||
+        fields.count === 0 ||
+        program.packed(type) !== null ||
+        shapes.table.addressed.inline.contains(type.position) ||
+        shapes.selected.facts.hasDuty(type) ||
+        shapes.selected.facts.contents.hasExplicitHook(type)
+    ) {
+        return false;
+    }
+    for (let i: uint32 = 0; i < fields.count; i += 1) {
+        const field = fieldAt(program, type, i);
+        const declared = field.declared;
+        const kind = program.types.kind(field.type);
+        if (
+            !field.content.owned() ||
+            (declared !== null && program.types.open(declared)) ||
+            !(kind.numeric() || kind.same(kindChar) || kind.same(kindBoolean))
+        ) {
+            return false;
+        }
+    }
+    return true;
+}
+
+function convertible(shapes: Shapes, owner: TypeId, field: uint32, member: TypeId): boolean {
+    const program: borrow<Program> = shapes.program;
+    if (program.types.kind(owner).same(kindUnion)) {
+        return !shapes.selected.armNeedsPlace(owner, member);
+    }
+    const declared = fieldAt(program, owner, field).declared;
+    return (declared === null || !program.types.open(declared)) && !shapes.selected.fieldNeedsPlace(owner, field);
+}
+
+function storedOwners(
+    shapes: Shapes,
+    candidates: mut<Map<uint32, Product>>,
+    cycles: Circles,
+    keys: Set<uint32>,
+): boolean {
+    const program: borrow<Program> = shapes.program;
+    let eligible = new Set<uint32>();
+    for (const key of keys) {
+        const type = new Id<TypeRow>(key);
+        if (fixedRecord(shapes, type) && shapes.selected.facts.names.home(program.types.argument(type, 0)) !== null) {
+            eligible.insert(key);
+        }
+    }
+    if (eligible.len() === 0) {
+        return false;
+    }
+    let changed = false;
+    for (let i: uint32 = 0; i < program.types.count(); i += 1) {
+        const group = cycles.of(i);
+        const owner = new Id<TypeRow>(i);
+        if (
+            group === null ||
+            program.packed(owner) !== null ||
+            shapes.table.addressed.inline.contains(i) ||
+            (!program.types.kind(owner).same(kindUnion) && !ownStruct(program, owner))
+        ) {
+            continue;
+        }
+        // All occurrences of one physical type in this owner must be
+        // substitutable. A single addressable sibling keeps the edge.
+        let possible = new Set<uint32>();
+        let pinned = new Set<uint32>();
+        let row = new Measure(program, owner);
+        while (row.next < row.count) {
+            const child = row.child(program);
+            if (child !== null && eligible.contains(child.position) && cycles.of(child.position) === group) {
+                if (convertible(shapes, owner, row.next, child)) {
+                    possible.insert(child.position);
+                } else {
+                    pinned.insert(child.position);
+                }
+            }
+            row.next += 1;
+        }
+        for (const key of possible) {
+            if (!pinned.contains(key)) {
+                candidates[key].storedIn.insert(i);
+                changed = true;
+            }
+        }
+    }
+    return changed;
+}
+
+export function circularApplications(shapes: Shapes, candidates: mut<Map<uint32, Product>>): Set<uint32> {
+    const cycles = loading(shapes, candidates);
+    let closed = cycleKeys(shapes.program, candidates, cycles);
+    if (!storedOwners(shapes, candidates, cycles, closed)) {
+        return move(closed);
+    }
+    const remaining = loading(shapes, candidates);
+    return cycleKeys(shapes.program, candidates, remaining);
 }
 
 export class ShapeTable {

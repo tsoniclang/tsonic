@@ -85,6 +85,7 @@ function savedInstallation(frame: mut<Frame>, source: Source, event: Event, row:
 }
 
 /** [lld] Within one native block combine adjacent protected calls that have the same residual according to shared. Only an uninitialized direct result declaration may intervene. Keep result storage outside the interval and retain the first handler and call order. Stop on any possible owner or handler change, branch or source note. */
+/** [lld] Stop before a loop step, preserving its incoming continues. Rebase its block position by the number of nodes retained before it, including a step at the end. */
 export function combineFailures(frame: mut<Frame>, source: Source): void {
     design();
 }
