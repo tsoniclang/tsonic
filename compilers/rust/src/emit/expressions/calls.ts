@@ -555,7 +555,8 @@ function optionalInput(frame: mut<Frame>, page: Source, use: Use, value: Express
     }
     const row = page.body.binding(saved);
     const storage = rowAt(frame.storage, saved.position);
-    const source = frame.tree.expressionAt(supplied);
+    const item = frame.tree.expressionAt(supplied);
+    const source = is<Address>(item) ? frame.tree.expressionAt(item.place) : item;
     if (
         !is<Variable>(source) ||
         !source.name.same(frame.name(saved)) ||
@@ -579,6 +580,28 @@ function optionalInput(frame: mut<Frame>, page: Source, use: Use, value: Express
         return value;
     }
     const inner = frame.tree.expressionAt(held);
+    if (is<Address>(item)) {
+        const origin = page.body.expression(use.expression);
+        if (
+            view ||
+            item.mutable ||
+            !item.reference ||
+            !row.mode.owned() ||
+            !row.type.same(origin.type) ||
+            !is<Call<Use, Invocation>>(origin.kind) ||
+            page.layout.ends(row.type) ||
+            page.layout.carriesLoan(row.type) ||
+            page.layout.families.groups.storedLoan(row.storage)
+        ) {
+            return value;
+        }
+        const input = frame.unhold(source.name, true);
+        if (input === null) {
+            return value;
+        }
+        const reference = sharedReference(frame, input);
+        return frame.expression(new Optional(reference));
+    }
     if (view) {
         if (
             !is<Optional>(inner) ||
@@ -596,8 +619,8 @@ function optionalInput(frame: mut<Frame>, page: Source, use: Use, value: Express
         if (frame.unhold(source.name, true) === null) {
             return value;
         }
-        const item = payload === null ? null : sharedReference(frame, payload);
-        return frame.expression(new Optional(item));
+        const reference = payload === null ? null : sharedReference(frame, payload);
+        return frame.expression(new Optional(reference));
     }
     if (
         is<Optional>(argument) &&

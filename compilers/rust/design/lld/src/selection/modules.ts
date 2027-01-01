@@ -1,4 +1,5 @@
 /** [lld]
+ * Include the module of a selected unique application alias in addition to the nominal declaration.
  * Register and emit a generic definition in its declaring module, independently of closed aliases.
  * Owns: Which module becomes which file, and its name in the crate.
  * Use the checked path for the physical file and the root instance for its

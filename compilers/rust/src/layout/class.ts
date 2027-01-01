@@ -16,6 +16,7 @@ export class StructNames {
     unions: UnionNames;
     contracts: List<string>;
     private positions: Uint32Vector;
+    private applications: Uint32Vector;
     private words: List<string>;
     private sources: List<string>;
     private modules: List<string>;
@@ -24,6 +25,7 @@ export class StructNames {
         this.contracts = createList<string>();
         this.unions = new UnionNames();
         this.positions = zeros(count);
+        this.applications = zeros(count);
         this.words = createList<string>();
         this.sources = createList<string>();
         this.modules = createList<string>();
@@ -39,6 +41,23 @@ export class StructNames {
         appendRow(this.sources, source);
         this.positions.replace(type.position, rowCount(this.words) + 1);
         appendRow(this.words, word);
+    }
+
+    apply(this: mut<StructNames>, id: TypeId, scope: string, word: string): void {
+        appendRow(this.modules, scope);
+        appendRow(this.words, word);
+        appendRow(this.sources, word);
+        this.applications.replace(id.position, rowCount(this.words));
+    }
+
+    application(id: TypeId, qualified: boolean): string | null {
+        const slot = this.applications.at(id.position);
+        if (slot === 0) {
+            return null;
+        }
+        const word = rowAt(this.words, slot - 1);
+        const scope = rowAt(this.modules, slot - 1);
+        return qualified ? concat("crate::", concat(scope, concat("::", word))) : word;
     }
 
     /** Stem of the selected closed type, before Rust keyword escaping and scope collisions. */

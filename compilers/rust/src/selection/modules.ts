@@ -275,6 +275,14 @@ export class OutputModules {
             if (home !== null) {
                 this.include(home, selection);
             }
+            const alias = selection.facts.names.home(type);
+            if (
+                alias !== null &&
+                families.applied(type) &&
+                selection.facts.names.applicationAlias(type, alias) !== null
+            ) {
+                this.include(alias, selection);
+            }
         }
         let folders = new Folders(options.styleNames);
         const root = entryPackage(program, selection);

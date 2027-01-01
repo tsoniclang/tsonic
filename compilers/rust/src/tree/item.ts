@@ -234,12 +234,15 @@ export class StaticValue implements ImplicitlyCopyable {
 }
 
 export class NativeAlias implements ImplicitlyCopyable {
+    // For a closed application use the same lifetime parameters as the nominal declaration.
+    applicationLifetimes: uint32 | null;
     lifetime: boolean;
     scoped: boolean;
     readonly name: string;
     readonly path: string;
     readonly args: Run<Type>;
     constructor(name: string, path: string, args: Run<Type>) {
+        this.applicationLifetimes = null;
         this.scoped = false;
         this.lifetime = false;
         this.name = name;

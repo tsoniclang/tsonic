@@ -97,6 +97,8 @@ export class Tree {
     initializers: Rows<Initializer>;
     queues: Queues;
     types: Rows<Type>;
+    // File context of the routine type cache. Detached declarations use nominal paths.
+    sourceModule: uint32 | null;
     typeIndex: PairIndex;
     parameters: Rows<Parameter>;
     items: Rows<Item>;

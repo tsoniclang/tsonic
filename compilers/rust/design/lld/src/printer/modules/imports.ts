@@ -2,6 +2,8 @@ import type { List } from "@platform/list";
 import type { Authored } from "../files.js";
 import type { owned } from "@platform/core";
 /** [lld]
+ * Order complete use paths and group members by Rust identifier order, comparing runs of digits by value. Pack wrapped imports up to 100 columns including their commas. Advance the source line map by the actual number of lines. Use the same width for measured groups.
+ * Keep the alias paths actually referenced by this draft for declaration demand before final import resolution.
  * An operator chain uses the ordinary measured group. A null break on a delimiter only adjusts the continuation depth. Break before the operator, which stays with its following operand.
  * Owns: Typed path positions and one import decision per spelling in a file.
  * Resolve every path once for printing. Measure a group against the resulting pieces. Keep the expanded form at the marked delimiters only. Record final one-based lines at the authored positions of both streams during rendering.
@@ -28,6 +30,7 @@ export interface ImportNames {
 }
 
 export class Parts {
+    applications: List<string>;
     constructor() {
         design();
     }

@@ -5,10 +5,19 @@ import type { Binding } from "../../tree/binding.js";
 import { Parts, type ImportNames } from "./imports.js";
 import { Authored, RustFile, RustVariant } from "../files.js";
 import { Error, is, move, type mut, type owned, type uint32 } from "@platform/core";
-import { arrowType, generics, inputType, printType, published, renderType } from "../types.js";
+import {
+    argumentsOf,
+    typeParameters,
+    arrowType,
+    generics,
+    inputType,
+    printType,
+    published,
+    renderType,
+} from "../types.js";
 import { queues } from "../release/work.js";
 import { driverModule } from "../driver.js";
-import { binding, declarationSite } from "../names.js";
+import { binding, declarationSite, lifetimePrefix } from "../names.js";
 import { TextIndex } from "@base/text/text-index";
 import { type List, appendRow, createList, rowAt, rowCount } from "@platform/list";
 import { findUnits, scalarAt, sliceUnits, startsAt, unitLength } from "@platform/strings";
@@ -149,6 +158,9 @@ export function definitions(
         } else if (is<SliceView>(row)) {
             sliceView(out, tree, row);
         } else {
+            if (row.applicationLifetimes !== null && !tree.usage.names(concat(prefix, row.name))) {
+                continue;
+            }
             out.bind(row.name);
             nativeAlias(out, tree, row);
         }
@@ -354,6 +366,15 @@ function boundary(out: mut<Writer>, tree: Tree, native: boolean, routines: Routi
 function nativeAlias(out: mut<Writer>, tree: Tree, item: NativeAlias): void {
     out.text("pub type ");
     out.text(item.name);
+    const count = item.applicationLifetimes;
+    if (count !== null) {
+        const prefix = lifetimePrefix(count, null);
+        out.text(typeParameters(tree, null, prefix, true));
+        out.text(" = ");
+        out.path(item.path);
+        argumentsOf(out, tree, item.args, prefix);
+        return out.text(";");
+    }
     const lifetime = item.scoped ? "'scope, 'env" : item.lifetime ? "'a" : "";
     if (lifetime !== "") {
         out.text(concat("<", concat(lifetime, ">")));

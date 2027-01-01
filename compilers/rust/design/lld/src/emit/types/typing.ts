@@ -1,4 +1,5 @@
 /** [lld]
+ * For a routine module use the selected visible unique alias of a complete application. Keep the underlying nominal path and arguments available to generic substitution and public exposure.
  * Apply a tagged type in the exact binder order of the shared union.
  * Supply the concrete family arguments in both the owning and borrowed forms of a tagged type.
  * Retain the lifetime count of an applied struct independently of its type arguments.

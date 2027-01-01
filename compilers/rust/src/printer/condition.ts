@@ -115,8 +115,13 @@ function consecutive(tree: Tree, first: CheckedPayload, next: CheckedPayload): b
     if (first.byReference !== next.byReference || tree.reference(first.name) !== tree.reference(next.name)) {
         return false;
     }
-    const left = tree.expressionAt(first.value);
-    const right = tree.expressionAt(next.value);
+    const leftInput = tree.expressionAt(first.value);
+    const rightInput = tree.expressionAt(next.value);
+    const left = is<Load>(leftInput) && leftInput.safe ? tree.expressionAt(leftInput.pointer) : leftInput;
+    const right = is<Load>(rightInput) && rightInput.safe ? tree.expressionAt(rightInput.pointer) : rightInput;
+    if (is<Load>(leftInput) !== is<Load>(rightInput)) {
+        return false;
+    }
     if (
         !is<Variable>(left) ||
         !is<Variable>(right) ||

@@ -1,3 +1,4 @@
+import { appendRow } from "@platform/list";
 import type { Run } from "../tree/run.js";
 import {
     endCall,
@@ -219,6 +220,16 @@ function render(out: mut<Writer>, tree: Tree, type: Type, names: Names): void {
     }
     const name = type.name === "borrowed-local" ? "tsonic_runtime::Borrowed" : type.name;
     if (out.surface && sequenceAlias(out, tree, type)) {
+        return;
+    }
+    const application = type.application;
+    if (!out.surface && application !== null) {
+        appendRow(out.parts.applications, application);
+        out.path(application);
+        const parameters = namedArguments(tree, type, names);
+        if (parameters !== "") {
+            out.text(concat(parameters, ">"));
+        }
         return;
     }
     const spelling = out.surface ? published(tree, name) : name;

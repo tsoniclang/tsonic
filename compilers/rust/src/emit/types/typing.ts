@@ -1,3 +1,4 @@
+import type { ModuleKey } from "@source/project";
 import { IdList } from "@base/identity/list";
 import { type Carrier, carrierWord } from "@types/rows/carrier";
 import { optionalPayload } from "@program/types/type-contents";
@@ -205,6 +206,13 @@ function buildValue(tree: mut<Tree>, forms: Forms, id: TypeId): Type | null {
         if (forms.layout.families.applied(id)) {
             let applied = new Type(path, null, null, null);
             applied.lifetimes = forms.layout.lifetimeCount(id);
+            const from = tree.sourceModule;
+            if (
+                from !== null &&
+                forms.layout.selection.facts.names.applicationAlias(id, new Id<ModuleKey>(from)) !== null
+            ) {
+                applied.application = forms.layout.structs.application(id, true);
+            }
             return appliedType(tree, forms, id, applied);
         }
         let item = new Type(path, null, null, null);

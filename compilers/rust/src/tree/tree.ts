@@ -130,6 +130,8 @@ export class Tree {
     initializers: Rows<Initializer>;
     queues: Queues;
     types: Rows<Type>;
+    // File context of the routine type cache. Detached declarations use nominal paths.
+    sourceModule: uint32 | null;
     typeIndex: PairIndex;
     parameters: Rows<Parameter>;
     private statements: Rows<Statement>;
@@ -520,6 +522,7 @@ export class Tree {
         this.expressions = new Rows<Expression>();
         this.queues = new Queues();
         this.types = new Rows<Type>();
+        this.sourceModule = null;
         this.typeIndex = new PairIndex();
         this.parameters = new Rows<Parameter>();
         this.statements = new Rows<Statement>();

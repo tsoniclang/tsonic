@@ -1,7 +1,8 @@
+import { unitWidth } from "@platform/text";
 import { Authored } from "../files.js";
 import { TextIndex } from "@base/text/text-index";
 import { type borrow, type mut, type owned, is, move, type uint32, Error } from "@platform/core";
-import { type List, appendRow, createList, editRow, popRow, rowAt, rowCount } from "@platform/list";
+import { type List, appendRow, createList, editRow, popRow, rowAt, rowCount, swapRows } from "@platform/list";
 import { findUnits, scalarAt, sliceUnits, startsAt, unitLength } from "@platform/strings";
 import { type TextPieces, appendText, createText, finishText } from "@platform/unicode";
 import { concat } from "../../platform/format.js";
@@ -113,6 +114,65 @@ function simple(path: string): string | null {
     return sliceUnits(path, start, unitLength(path));
 }
 
+// Compare decimal runs without converting an arbitrary identifier suffix
+// to a machine integer. A leading zero breaks ties only at equal value.
+function digits(text: string, start: uint32): uint32 {
+    let end = start;
+    while (end < unitLength(text)) {
+        const scalar = scalarAt(text, end);
+        if (scalar === null || scalar < 48 || scalar > 57) {
+            break;
+        }
+        end += 1;
+    }
+    return end;
+}
+
+function before(left: string, right: string): boolean {
+    let a: uint32 = 0;
+    let b: uint32 = 0;
+    const x = unitLength(left);
+    const y = unitLength(right);
+    while (a < x && b < y) {
+        const l = scalarAt(left, a) ?? 0;
+        const r = scalarAt(right, b) ?? 0;
+        if (l >= 48 && l <= 57 && r >= 48 && r <= 57) {
+            const endA = digits(left, a);
+            const endB = digits(right, b);
+            const widthA = endA - a;
+            const widthB = endB - b;
+            while (a + 1 < endA && (scalarAt(left, a) ?? 0) === 48) {
+                a += 1;
+            }
+            while (b + 1 < endB && (scalarAt(right, b) ?? 0) === 48) {
+                b += 1;
+            }
+            if (endA - a !== endB - b) {
+                return endA - a < endB - b;
+            }
+            while (a < endA) {
+                const digitA = scalarAt(left, a) ?? 0;
+                const digitB = scalarAt(right, b) ?? 0;
+                if (digitA !== digitB) {
+                    return digitA < digitB;
+                }
+                a += 1;
+                b += 1;
+            }
+            if (widthA !== widthB) {
+                return widthA > widthB;
+            }
+        } else {
+            if (l !== r) {
+                return l < r;
+            }
+            a += unitWidth(l);
+            b += unitWidth(r);
+        }
+    }
+    return a === x && b < y;
+}
+
 class Group {
     readonly parent: string;
     names: List<string>;
@@ -127,6 +187,12 @@ class Group {
     add(this: mut<Group>, name: string): void {
         this.width += unitLength(name) + 2;
         appendRow(this.names, name);
+        for (let i = rowCount(this.names) - 1; i > 0; i -= 1) {
+            if (!before(name, rowAt(this.names, i - 1))) {
+                break;
+            }
+            swapRows(this.names, i, i - 1);
+        }
     }
 
     write(out: mut<TextPieces>): uint32 {
@@ -141,19 +207,28 @@ class Group {
         }
         const wrap = this.width > 100;
         appendText(out, "::{");
+        let column: uint32 = 0;
+        let lines: uint32 = 1;
         for (let i: uint32 = 0; i < count; i += 1) {
-            if (wrap) {
+            const word = rowAt(this.names, i);
+            const length = unitLength(word);
+            if (wrap && (i === 0 || column + length + 2 > 100)) {
                 appendText(out, "\n    ");
+                lines += 1;
+                column = 4;
             } else if (i !== 0) {
-                appendText(out, ", ");
+                appendText(out, " ");
+                column += 1;
             }
-            appendText(out, rowAt(this.names, i));
-            if (wrap) {
+            appendText(out, word);
+            column += length;
+            if (wrap || i + 1 < count) {
                 appendText(out, ",");
+                column += 1;
             }
         }
         appendText(out, wrap ? "\n};\n" : "};\n");
-        return wrap ? count + 2 : 1;
+        return wrap ? lines + 1 : lines;
     }
 }
 
@@ -308,6 +383,14 @@ class Imports {
             }
             editRow(groups, key).add(name === choice.source ? name : concat(choice.source, concat(" as ", name)));
         }
+        for (let i: uint32 = 1; i < rowCount(groups); i += 1) {
+            for (let j = i; j > 0; j -= 1) {
+                if (!before(rowAt(groups, j).parent, rowAt(groups, j - 1).parent)) {
+                    break;
+                }
+                swapRows(groups, j, j - 1);
+            }
+        }
         for (let i: uint32 = 0; i < rowCount(groups); i += 1) {
             this.lines += rowAt(groups, i).write(out);
         }
@@ -348,13 +431,13 @@ function fits(entries: List<Part>, values: List<string>, tail: string, position:
     const last = rowAt(entries, position).last;
     let width = column + unitLength(rowAt(values, position));
     for (let i = position + 1; i <= rowCount(entries); i += 1) {
-        if (width > 120) {
+        if (width > 100) {
             return false;
         }
         const text = i === rowCount(entries) ? tail : rowAt(entries, i).before;
         const newline = findUnits(text, "\n", 0);
         if (newline !== null) {
-            return i > last && width + newline <= 120;
+            return i > last && width + newline <= 100;
         }
         width += unitLength(text);
         if (i === rowCount(entries)) {
@@ -362,11 +445,11 @@ function fits(entries: List<Part>, values: List<string>, tail: string, position:
         }
         const edge: borrow<Boundary | null> = rowAt(entries, i).boundary;
         if (i > last && edge !== null && (is<BetweenItems>(edge.edge) || is<CloseGroup>(edge.edge))) {
-            return width + 1 <= 120;
+            return width + 1 <= 100;
         }
         width += unitLength(rowAt(values, i));
     }
-    return width <= 120;
+    return width <= 100;
 }
 
 class Lines {
@@ -435,6 +518,7 @@ class Lines {
 }
 
 export class Parts {
+    applications: List<string>;
     private nesting: List<uint32>;
     private textRun: TextPieces;
     private entries: List<Part>;
@@ -442,6 +526,7 @@ export class Parts {
     private shadows: List<string>;
 
     constructor() {
+        this.applications = createList<string>();
         this.nesting = createList<uint32>();
         this.textRun = createText();
         this.entries = createList<Part>();

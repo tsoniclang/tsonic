@@ -304,8 +304,35 @@ export function structNames(
         if (!first.same(type) && !tagged(program, type)) {
             names.alias(type, first);
         }
+
+        const home = stems.home(type);
+        if (home === null || !families.applied(type) || program.classLayout(type) === null) {
+            continue;
+        }
+        const alias = stems.applicationAlias(type, home);
+        if (alias !== null) {
+            const scope = modules.name(home);
+            names.apply(type, scope, words.claim(scope, typeWord(alias, style)));
+        }
     }
     names.unions = nameUnions(program, selected, style, words, families);
+    contractNames(program, families, names, words, style);
+    for (let i: uint32 = 0; i < selected.structs.types.count(); i += 1) {
+        const type = selected.structs.types.at(i);
+        if (tagged(program, type) && families.applied(type)) {
+            aliasUnion(program, families, names.unions, type);
+        }
+    }
+    return move(names);
+}
+
+function contractNames(
+    program: Program,
+    families: Families,
+    names: mut<StructNames>,
+    words: mut<RustNames>,
+    style: boolean,
+): void {
     for (let i: uint32 = 0; i < rowCount(families.bounds.witnesses); i += 1) {
         const first = families.bounds.group(i);
         if (first !== i) {
@@ -316,13 +343,6 @@ export function structNames(
         const word = contractWord(program, families, i, style);
         appendRow(names.contracts, words.claim("tsonic_types", word));
     }
-    for (let i: uint32 = 0; i < selected.structs.types.count(); i += 1) {
-        const type = selected.structs.types.at(i);
-        if (tagged(program, type) && families.applied(type)) {
-            aliasUnion(program, families, names.unions, type);
-        }
-    }
-    return move(names);
 }
 
 function owner(program: Program, instance: Instance, structs: StructNames): string | null {

@@ -1,4 +1,5 @@
 /** [lld]
+ * Allocate a separate Rust name for an application alias at its own module. This never redirects a position used for an open declaration.
  * Store the claimed names of static contracts in their selection order.
  * Owns: The struct of a class or a record: fields, what is derived.
  * Allow multiple type positions to name the same generic declaration.
@@ -26,6 +27,15 @@ export class StructNames {
     }
 
     add(this: mut<StructNames>, type: TypeId, module: string, source: string, word: string): void {
+        design();
+    }
+
+    /** [lld] Allocate an application alias without changing the family path. */
+    apply(this: mut<StructNames>, id: TypeId, scope: string, word: string): void {
+        design();
+    }
+    /** [lld] Return the application name or its qualified path when it exists. */
+    application(id: TypeId, qualified: boolean): string | null {
         design();
     }
 

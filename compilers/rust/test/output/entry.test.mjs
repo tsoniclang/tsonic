@@ -816,6 +816,88 @@ test("aliases in a consumer leave an open generic in its declaring module", () =
         ["project/base/identity.rs"],
     );
     assert.match(definitions[0].text, /\bstruct Id</);
+    const above = project.files.find(file => file.path === "project/above.rs").text;
+    assert.match(above, /pub type TextId = Id<(?:Text|tsonic_runtime::Text)>;/);
+    assert.match(above, /pub type CountId = Id<i32>;/);
+    assert.match(above, /fn add\(a: &?TextId, b: &?CountId\)/);
+    const folder = application(project);
+    const result = execute(folder, build(folder, false), []);
+    assert.equal(result.status, 0, result.stderr);
+});
+
+test("one private alias stays in its module and duplicate applications keep the nominal path", () => {
+    const input = sourceProject(true);
+    const modules = {
+        "key.ts": "export class Key<T> { readonly n:int32; constructor(n:int32){this.n=n;} }",
+        "local.ts": [
+            'import { Key } from "./key";',
+            "type Label = Key<string>;",
+            "type Count = Key<int32>;",
+            "type Amount = Key<int32>;",
+            "export function score(label: Label, count: Count, amount: Amount):int32 {",
+            "    return label.n+count.n+amount.n;",
+            "}",
+        ].join("\n"),
+        "main.ts": [
+            'import { Key } from "./key";',
+            'import { score } from "./local";',
+            "function total(label: Key<string>):int32 {return score(label,new Key<int32>(1),new Key<int32>(2));}",
+            'export function main():void { if(total(new Key<string>(39))!==42) throw new Error("total"); }',
+        ].join("\n"),
+    };
+    for (const [path, text] of Object.entries(modules)) {
+        api.addModule(input, "project", path, Buffer.from(text));
+    }
+    api.addRoot(input, "project", "main.ts");
+    const checked = api.checkSource(input);
+    assert.ok(checked.assembly, JSON.stringify(checked.diagnostics));
+    const { project, diagnostic } = api.emitRust(checked.assembly, api.createOptions());
+    assert.equal(diagnostic, null);
+    const local = project.files.find(file => file.path === "project/local.rs").text;
+    const main = project.files.find(file => file.path === "project/main.rs").text;
+    assert.match(local, /pub type Label = Key<Text>;/);
+    assert.match(local, /label: &?Label/);
+    assert.match(local, /count: &?Key<i32>/);
+    assert.match(local, /amount: &?Key<i32>/);
+    assert.doesNotMatch(local, /\b(?:Count|Amount)\b/);
+    assert.match(main, /label: &?Key<Text>/);
+    assert.doesNotMatch(main, /\bLabel\b/);
+    const folder = application(project);
+    const result = execute(folder, build(folder, false), []);
+    assert.equal(result.status, 0, result.stderr);
+});
+
+test("version sorted imports wrap packed members within the source line width", () => {
+    const input = sourceProject(true);
+    const names = [
+        "counter10",
+        "counter2",
+        "counter1",
+        "totalForTheFirstCase",
+        "totalForTheSecondCase",
+        "totalForTheThirdCase",
+        "totalForTheFourthCase",
+    ];
+    const helpers = names.map(name => "export function " + name + "():int32 {return 1;}").join("\n");
+    api.addModule(input, "project", "helpers.ts", Buffer.from(helpers));
+    const main = [
+        "import { " + names.join(", ") + ' } from "./helpers";',
+        "export function main():void {",
+        "    if (" + names.map(name => name + "()").join(" + ") + ' !== 7) throw new Error("total");',
+        "}",
+    ].join("\n");
+    api.addModule(input, "project", "main.ts", Buffer.from(main));
+    api.addRoot(input, "project", "main.ts");
+    const checked = api.checkSource(input);
+    assert.ok(checked.assembly, JSON.stringify(checked.diagnostics));
+    const { project, diagnostic } = api.emitRust(checked.assembly, api.createOptions());
+    assert.equal(diagnostic, null);
+    const text = project.files.find(file => file.path === "project/main.rs").text;
+    const group = /use crate::helpers::\{([^}]+)\};/.exec(text)?.[1];
+    assert.ok(group, text);
+    assert.match(group, /^\n    counter_?1, counter_?2, counter_?10, /);
+    assert.ok(group.trimEnd().endsWith(","));
+    assert.ok(group.split("\n").every(line => line.length <= 100));
     const folder = application(project);
     const result = execute(folder, build(folder, false), []);
     assert.equal(result.status, 0, result.stderr);

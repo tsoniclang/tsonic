@@ -50,6 +50,8 @@ export class ArrowForm implements ImplicitlyCopyable {
 
 export class Type implements ImplicitlyCopyable {
     bounds: Run<Type> | null;
+    // A closed spelling in this file, never a replacement for the actual arguments.
+    application: string | null;
     actuals: Run<Type> | null;
     requirement: string | null;
     // How many lifetimes the named type has.
@@ -76,6 +78,7 @@ export class Type implements ImplicitlyCopyable {
     readonly second: Id<Type> | null;
 
     constructor(name: string, inner: Id<Type> | null, extent: uint32 | null, second: Id<Type> | null) {
+        this.application = null;
         this.actuals = null;
         this.bounds = null;
         this.requirement = null;

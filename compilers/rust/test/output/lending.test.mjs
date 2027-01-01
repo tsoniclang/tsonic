@@ -485,7 +485,7 @@ test("a narrowed absence widens to a reading input with a different payload", as
     const [row] = await readCases(["loans/choices/null-loans:lend-the-absent-member-of-another-optional"]);
     const { project, diagnostic } = emit(row.content.source);
     assert.equal(diagnostic, null);
-    assert.match(project.files.map(file => file.text).join("\n"), / = None;/);
+    assert.match(project.files.map(file => file.text).join("\n"), /\bread\(None\)/);
 });
 
 test("two shared input fields reach a synchronous reader as references", () => {

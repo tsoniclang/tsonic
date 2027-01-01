@@ -12,6 +12,7 @@ import { routine } from "./body.js";
 
 export function emitModule(program: Program, file: OutputModule, layout: Layout): Tree | Refusal {
     let tree = new Tree();
+    tree.sourceModule = file.id.position;
     for (let i: uint32 = 0; i < rowCount(file.declarations); i += 1) {
         const row = rowAt(file.declarations, i);
         if (is<StaticValue>(row)) {

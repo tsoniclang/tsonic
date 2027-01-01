@@ -220,7 +220,11 @@ function addModules(
         const parent = file.parent;
         const relative = file.relative;
         appendRow(manifest.files, path);
-        appendRow(files, printModule(tree, null, path, concat(file.name, "::"), root));
+        const draft = printModule(tree, null, path, concat(file.name, "::"), root);
+        for (let j: uint32 = 0; j < rowCount(draft.body.applications); j += 1) {
+            root.usage.name(rowAt(draft.body.applications, j));
+        }
+        appendRow(files, move(draft));
         if (parent === null || relative === null) {
             root.items.add(new Module(file.name, path));
         } else if (boundary) {

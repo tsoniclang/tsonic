@@ -321,6 +321,7 @@ export function wrapped(tree: mut<Tree>, storage: Type, value: Type): Type {
     if (storage.actuals !== null && value.actuals !== null) {
         let applied = storage;
         applied.actuals = value.actuals;
+        applied.application = value.application;
         return applied;
     }
     return storage.name === "&" || storage.name === "&mut"

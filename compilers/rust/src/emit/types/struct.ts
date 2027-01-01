@@ -30,7 +30,7 @@ import { staticTraits, trait } from "./interface.js";
 import { kindCallable, kindInterface, kindList, kindRecord } from "@types/domains/domains";
 import { tagged } from "../../layout/union.js";
 import { variant } from "./variant.js";
-import { Forms, fieldType, nativeArgument, rustPath } from "./typing.js";
+import { Forms, fieldType, nativeArgument, rustPath, valueType } from "./typing.js";
 import { threadPromises } from "./promise.js";
 
 export function emitTypes(
@@ -114,6 +114,21 @@ function declarations(
             alias.lifetime = !alias.scoped && forms.lifetime(type);
             place(tree, modules, typesOf, type, alias);
             continue;
+        }
+        const aliasName = forms.structs.application(type, false);
+        const aliasModule = forms.selection.facts.names.home(type);
+        if (aliasName !== null && aliasModule !== null) {
+            const application = valueType(tree, typesOf, type);
+            if (application === null) {
+                return internal("closed application alias", site);
+            }
+            const args = application.actuals;
+            if (args === null) {
+                return internal("missing alias arguments", site);
+            }
+            let alias = new NativeAlias(aliasName, application.name, args);
+            alias.applicationLifetimes = application.lifetimes;
+            modules.declare(aliasModule, alias);
         }
         const problem = structure(tree, typesOf, type, i < structs.exposed, modules);
         if (problem !== null) {
