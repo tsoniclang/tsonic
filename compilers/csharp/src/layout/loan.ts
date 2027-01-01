@@ -241,6 +241,11 @@ export function unionLoan(type: Type): Type {
     return result;
 }
 
+// A binding is a loan itself, so an optional one is a value.
+export function lendsOptional(type: Type): boolean {
+    return type.optional && type.viewItem !== "global::Tsonic.Runtime.Binding";
+}
+
 // A read loan of `T | null` is a reference to the T, or no reference.
 export function optionalLoan(type: Type): Type {
     let result = new Type(type.viewItem);
@@ -250,12 +255,16 @@ export function optionalLoan(type: Type): Type {
     result.interior = type.interior;
     result.itemRelease = type.itemRelease;
     result.lentOptional = true;
+    result.nestedOptional = type.nestedOptional;
     return result;
 }
 
 export function resultType(type: Type, read: boolean, ownedResult: boolean, descriptor: boolean): Type {
     if (read && type.union) {
         return unionLoan(type);
+    }
+    if (read && type.optional && !lendsOptional(type)) {
+        return type;
     }
     if (read && type.optional) {
         let place = optionalLoan(type);

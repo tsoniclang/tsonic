@@ -129,6 +129,7 @@ function spelled(shapes: Shapes, scopes: Scopes | null, written: Written): Type 
             type.itemRelease = parameter.policy;
             // No body ends or copies the values of a parameter without a policy.
             type.retained = !parameter.policy.isEmpty();
+            type.interior = shapes.table.interiors.lookup(parameter.declaration, parameter.position) !== null;
             return type;
         }
         const actual = scopes.actual(program, shapes.table.definitions, written);
@@ -197,6 +198,7 @@ function optionalType(shapes: Shapes, scopes: Scopes | null, written: Written, a
     }
     let result = new Type(`global::Tsonic.Runtime.Maybe<${name}>`);
     result.optional = true;
+    result.nestedOptional = inside.optional || inside.union;
     result.retained = inside.storage();
     result.moveOnly = !inside.copyMethod();
     result.interior = inside.interior;
@@ -543,7 +545,8 @@ function aggregateWritten(shapes: Shapes, scopes: Scopes | null, written: Writte
     if (form === null) {
         return row;
     }
-    const args = "<" + argumentTypes(shapes, scopes, written).join(", ") + ">";
+    const names = argumentTypes(shapes, scopes, written);
+    const args = names.len() === 0 ? "" : "<" + names.join(", ") + ">";
     let result = row.named(form.stem + args);
     result.product = shapes.table.generics.product(shapes.program, written.type);
     if (result.storage()) {

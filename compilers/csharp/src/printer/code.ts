@@ -954,22 +954,23 @@ function optionalElement(symbols: Symbols, value: OptionalElement): string {
     const index = value.index;
     if ((symbols.lists.get(value.source) ?? "") === "list" && index === null) {
         const item = `${symbols.support("ListOps")}.Pop(${source})`;
-        const arm = !value.type.union
-            ? item
-            : value.tags.len() === 0
-              ? tagged(symbols, value.type, value.armIndex, item)
-              : convert(symbols, item, value, null);
+        const arm = presentElement(symbols, value, item);
         return `(${source}.Count > 0 ? ${arm} : default(${symbols.spelling(value.type.keyword)}))`;
     }
     const at = index === null ? `${source}.Count() - 1U` : `${index}U`;
     const name = index === null ? "RemoveKnown" : "TakeAt";
     const item = `${source}.${name}(${at})`;
-    const present = !value.type.union
-        ? item
-        : value.tags.len() === 0
-          ? tagged(symbols, value.type, value.armIndex, item)
-          : convert(symbols, item, value, null);
+    const present = presentElement(symbols, value, item);
     return `(${source}.Count() > ${index ?? 0}U ? ${present} : default(${symbols.spelling(value.type.keyword)}))`;
+}
+
+// The element in the form of the result. An element that has a null of its own is that form.
+function presentElement(symbols: Symbols, value: OptionalElement, item: string): string {
+    if (value.type.union && value.tags.len() !== 0) {
+        return convert(symbols, item, value, null);
+    }
+    const wrapped = (value.type.union || value.type.optional) && value.tags.len() === 0;
+    return wrapped ? tagged(symbols, value.type, value.armIndex, item) : item;
 }
 
 function negation(symbols: Symbols, row: Routine, input: Operand, grouped: boolean): string {

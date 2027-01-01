@@ -102,6 +102,9 @@ export class Runtime {
         if (type.keyword.startsWith("global::Tsonic.Runtime.Word<")) {
             this.words = true;
         }
+        if (type.optional || type.lentOptional || type.keyword.contains("global::Tsonic.Runtime.Maybe<")) {
+            this.policies = true;
+        }
         if (type.keyword === "global::Tsonic.Runtime.ErrorValue") {
             this.message = true;
         }

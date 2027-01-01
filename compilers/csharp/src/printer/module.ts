@@ -281,7 +281,7 @@ export function printModule(symbols: mut<Symbols>, tree: Tree, types: Struct[]):
             }
             append(parts, position, lines);
         } else {
-            const owner = symbols.structOf(row.method);
+            const owner = symbols.holder(row.method);
             if (!symbols.bodies.containsKey(owner)) {
                 let methods: string[] = [];
                 symbols.bodies.set(owner, move(methods));

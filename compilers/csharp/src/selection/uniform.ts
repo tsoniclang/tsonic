@@ -20,8 +20,8 @@ export function uniformAdapter(shapes: Shapes, row: External, id: uint32, closed
     const names = parameters(program, owner);
     let scopes = new Scopes();
     let given: NativeParameter[] = [];
-    for (const name of names) {
-        given.push(new NativeParameter(name, "", ""));
+    for (let i: uint32 = 0; i < names.len(); i += 1) {
+        given.push(new NativeParameter(names[i], "", "", program.types.nominalOwner(owner).position, i));
     }
     scopes.open(classSubject(program, owner), move(given));
     const home = closedName(slotType(shapes, null, new Written(null, owner, 0)).keyword) + "<" + names.join(", ") + ">";

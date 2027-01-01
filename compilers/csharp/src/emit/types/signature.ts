@@ -1,3 +1,4 @@
+import { optionalPayload } from "@program/types/type-contents";
 import { type Use } from "@program/targets/control/events";
 import { type Call } from "@core/bodies/expressions";
 import { type ImplicitlyCopyable } from "@platform/core";
@@ -191,7 +192,27 @@ export function formalSlot(
     const written = new Id<InstanceKey>(table.routines.first(target.position));
     const declared = input === null ? table.definitions.result(written) : table.definitions.binding(written, input);
     const scope = scopes.enterCall(subject, move(actuals));
-    return slotType(shapes, scopes, new Written(declared, closed, scope));
+    let type = slotType(shapes, scopes, new Written(declared, closed, scope));
+    type.interior = type.interior || interiorFormal(shapes, subject, target, declared);
+    return type;
+}
+
+// Whether the function reads the value of this parameter through `ref`, since another application needs it.
+function interiorFormal(shapes: Shapes, subject: Subject, target: Id<InstanceKey>, declared: TypeId | null): boolean {
+    const program: borrow<Program> = shapes.program;
+    const value = declared === null ? null : (optionalPayload(program, declared) ?? declared);
+    const position = value === null ? null : subject.position(program, value);
+    if (position === null) {
+        return false;
+    }
+    const owner = subject.owner;
+    if (position < subject.offset && owner !== null) {
+        return shapes.table.interiors.lookup(program.types.nominalOwner(owner).position, position) !== null;
+    }
+    const declaration = program.rows.generic(target);
+    return (
+        declaration !== null && shapes.table.interiors.lookup(declaration.position, position - subject.offset) !== null
+    );
 }
 
 // One application of a function. A call from outside a body, such as a function value, gives the closed types.

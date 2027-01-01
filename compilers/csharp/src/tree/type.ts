@@ -50,6 +50,8 @@ export class Type implements ImplicitlyCopyable {
     optional: boolean;
     // A read loan of `T | null`: a reference to the T that can be absent. The keyword is that of the T.
     lentOptional: boolean;
+    // One of the two, and the T has a null or a tag for null of its own.
+    nestedOptional: boolean;
     runner: string;
     item: string;
     itemPolicy: string;
@@ -150,6 +152,7 @@ export class Type implements ImplicitlyCopyable {
         this.itemRelease = "";
         this.optional = false;
         this.lentOptional = false;
+        this.nestedOptional = false;
         this.runner = "";
         this.item = "";
         this.itemPolicy = "";

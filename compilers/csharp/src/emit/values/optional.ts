@@ -65,7 +65,7 @@ export function adapt(frame: mut<Frame>, value: uint32, wanted: Type): uint32 {
     return result;
 }
 
-function absent(frame: mut<Frame>, wanted: Type): uint32 {
+export function absent(frame: mut<Frame>, wanted: Type): uint32 {
     if (wanted.lentOptional) {
         return frame.add(placeStep([`global::Tsonic.Runtime.Absent.Of<${wanted.keyword}>()`], []));
     }

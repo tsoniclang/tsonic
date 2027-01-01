@@ -11,12 +11,12 @@ import type { Definitions } from "@program/targets/definitions";
 import { routineSubject } from "@program/targets/parameters/subject";
 import type { Selection } from "@program/targets/publication/select";
 import { optionalPayload } from "@program/types/type-contents";
-import { kindArray } from "@types/domains/domains";
+import { kindArray, kindUnion } from "@types/domains/domains";
 import { ClassType, ConstructorType, StaticValue, Variable, type TypeId, type TypeRow } from "@types/rows/type-rows";
 import { carrierBlock, carrierUnsafeCell } from "@types/rows/carrier";
 import { distinct } from "../tree/item.js";
 import { argumentsOf, formKey, generic, openField } from "./application.js";
-import { fieldRun, ownStruct } from "./class.js";
+import { applied, fieldRun, inlineCount, ownStruct } from "./class.js";
 import { title } from "./platform.js";
 import { payloadOf, Policies } from "./policies.js";
 import { NativeParameter, shapeOf, Written } from "./scopes.js";
@@ -213,13 +213,13 @@ export class Generics {
             }
             const source = rowAt(formals, at).name;
             if (!typed(program, subject.actual(program, i))) {
-                names.push(new NativeParameter("", "", ""));
+                names.push(new NativeParameter("", "", "", declaration.position, at));
                 continue;
             }
             const name = distinct(title(source ?? `T${at + 1}`, style), taken);
             const policy = this.policies.has(declaration.position, at) ? distinct(name + "Items", taken) : "";
             const bounds = this.bounds(this.policies.bounds(declaration.position, at), name);
-            names.push(new NativeParameter(name, policy, bounds));
+            names.push(new NativeParameter(name, policy, bounds, declaration.position, at));
         }
         return move(names);
     }
@@ -245,13 +245,14 @@ export class Generics {
         }
         for (let i: uint32 = 0; i < sources.len(); i += 1) {
             const native = typed(program, use[i].actual.type) ? distinct(title(sources[i], style), taken) : "";
-            names.push(new NativeParameter(native, "", ""));
+            names.push(new NativeParameter(native, "", "", use[i].declaration, use[i].position));
         }
         for (let i: uint32 = 0; i < names.len(); i += 1) {
             const name = names[i].name;
             if (!name.isEmpty() && this.policies.has(use[i].declaration, use[i].position)) {
                 const bounds = this.bounds(this.policies.bounds(use[i].declaration, use[i].position), name);
-                names[i] = new NativeParameter(name, distinct(name + "Items", taken), bounds);
+                const policy = distinct(name + "Items", taken);
+                names[i] = new NativeParameter(name, policy, bounds, use[i].declaration, use[i].position);
             }
         }
         let extras: ExtraParameter[] = [];
@@ -320,6 +321,10 @@ export function spellable(program: Program, source: Definitions, written: Writte
     if (kind.same(kindArray) || !kind.same(program.types.kind(written.type))) {
         return false;
     }
+    // V17<sbyte> has its width in the name.
+    if (inlineCount(program, written.type) !== null && program.types.open(program.types.argument(declared, 1))) {
+        return false;
+    }
     const use = argumentsOf(program, source, written);
     if (use.len() !== 0) {
         if (is<ClassType>(program.types.at(written.type).shape) && !is<ClassType>(program.types.at(declared).shape)) {
@@ -334,6 +339,10 @@ export function spellable(program: Program, source: Definitions, written: Writte
     }
     if (optionalPayload(program, written.type) !== null) {
         return false;
+    }
+    // The alternatives of an open union without a name of its own are part of its name. A function value has one form.
+    if (!applied(program, declared)) {
+        return !kind.same(kindUnion);
     }
     for (let i: uint32 = 0; i < program.types.argumentCount(declared); i += 1) {
         const part = program.types.argument(declared, i);

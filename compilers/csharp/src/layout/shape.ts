@@ -1,3 +1,8 @@
+import { type InstanceKey } from "@core/storage/key";
+import { type Facts } from "@program/targets/selection/facts";
+import { typed } from "./generic.js";
+import { argumentsOf } from "./application.js";
+import { routineSubject } from "@program/targets/parameters/subject";
 import { PairIndex } from "@base/identity/pair-index";
 import { Id } from "@base/identity/id";
 import { type Uint32Vector, zeros } from "@base/identity/uint32-vector";
@@ -30,9 +35,9 @@ import { fieldAt, fieldRun, identity, inlineCount, ownStruct, platformOwner } fr
 import { loanCells } from "./loan.js";
 import { productName, qualifiedProduct, reservedProduct } from "./naming.js";
 import { className, type Declarations, title } from "./platform.js";
-import { shapeOf } from "./scopes.js";
+import { shapeOf, Written } from "./scopes.js";
 import { fits, nameStorage, separate, Shapes, ShapeTable } from "./size.js";
-import { aggregateType, armType, plainType } from "./typing.js";
+import { aggregateType, armType, plainType, itemType } from "./typing.js";
 import { carrierName, nullablePayload, payloadNames } from "./union.js";
 
 export function scalarLiteral(value: Scalar): Literal | null {
@@ -176,6 +181,8 @@ export function prepareShapes(
     table.indices = move(indices);
     table.aggregates = move(aggregates);
     nameStorage(program, selected, table);
+    let interiors = interiorParameters(new Shapes(program, table, selected, owners, declarations));
+    table.interiors = move(interiors);
     return move(table);
 }
 
@@ -235,6 +242,47 @@ function joinCells(program: Program, table: ShapeTable, cells: Set<uint32>): Set
         }
     }
     return move(result);
+}
+
+// An argument with an atomic word or an interior cell. Its parameter is read through `ref` in every application.
+function interiorParameters(shapes: Shapes): PairIndex {
+    const program: borrow<Program> = shapes.program;
+    const table: borrow<ShapeTable> = shapes.table;
+    let result = new PairIndex();
+    for (let i: uint32 = 0; i < program.types.count(); i += 1) {
+        const type = new Id<TypeRow>(i);
+        if (program.types.open(type)) {
+            continue;
+        }
+        for (const use of argumentsOf(program, table.definitions, new Written(null, type, 0))) {
+            if (interiorValue(shapes, use.actual.type)) {
+                result.insert(use.declaration, use.position, 1);
+            }
+        }
+    }
+    const facts: borrow<Facts> = shapes.selected.facts;
+    for (let i: uint32 = 0; i < facts.bodies.count; i += 1) {
+        const id = new Id<InstanceKey>(i);
+        const declaration = facts.index.body(i) ? program.rows.generic(id) : null;
+        if (declaration === null) {
+            continue;
+        }
+        const subject = routineSubject(program, shapes.selected, id);
+        for (let j = subject.offset; j < subject.count; j += 1) {
+            if (interiorValue(shapes, subject.actual(program, j))) {
+                result.insert(declaration.position, j - subject.offset, 1);
+            }
+        }
+    }
+    return move(result);
+}
+
+function interiorValue(shapes: Shapes, type: TypeId): boolean {
+    return (
+        typed(shapes.program, type) &&
+        !shapes.program.types.open(type) &&
+        itemType(shapes, null, new Written(null, type, 0)).interior
+    );
 }
 
 // What one application needs, the struct has for all of them.

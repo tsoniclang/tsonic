@@ -17,7 +17,15 @@ import {
 import { BindingRef } from "@core/bodies/structure";
 import type { Layout } from "../../layout/layout.js";
 import { Type } from "../../tree/type.js";
-import { retainedLoan, storedInput, copiedInput, unionInput, optionalLoan, unionLoan } from "../../layout/loan.js";
+import {
+    retainedLoan,
+    storedInput,
+    copiedInput,
+    unionInput,
+    optionalLoan,
+    unionLoan,
+    lendsOptional,
+} from "../../layout/loan.js";
 import type { Shapes } from "../../layout/size.js";
 import type { Scopes } from "../../layout/scopes.js";
 import { bindingType } from "../types/declared.js";
@@ -365,7 +373,7 @@ export function parameter(type: Type, access: PassingMode, scope: uint32, bits: 
     if (type.union && access.read()) {
         return new Variable(unionLoan(type), "", scope);
     }
-    if (type.optional && access.read()) {
+    if (lendsOptional(type) && access.read()) {
         return new Variable(optionalLoan(type), mode(access, type.interior), scope);
     }
     let slot = type;

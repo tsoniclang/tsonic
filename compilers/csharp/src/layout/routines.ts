@@ -228,7 +228,7 @@ function shared(
             !spellable(program, source, new Written(source.expression(id, ref), row.type, 0)) ||
             source.requirement(id, ref) !== null ||
             computes(program, source, body, id, row.kind) ||
-            !callable(program, source, body, id, row.kind, operations)
+            !callable(program, source, ref, id, row.kind, operations)
         ) {
             return false;
         }
@@ -293,7 +293,7 @@ function plainEquality(program: Program, type: TypeId): boolean {
 function callable(
     program: Program,
     source: Definitions,
-    body: SelectedBody,
+    ref: ExpressionRef,
     id: Id<InstanceKey>,
     kind: ExpressionKind<Use, Invocation, Suspension>,
     operations: Operations,
@@ -310,6 +310,9 @@ function callable(
     }
     if (is<Id<ExternalKey>>(target) && operations.first(target) !== null) {
         return true;
+    }
+    if (dependent(program, source, id, ref)) {
+        return false;
     }
     const callee: borrow<Use | null> = kind.callee;
     const receiver: borrow<Use | null> = kind.receiver;

@@ -677,7 +677,11 @@ A read loan of `T | null` is a read loan of `T` that can be absent. It is `ref r
     internal ref readonly V Get(in K key)                       ref readonly Row row = ref rows.Get(key);
     return ref Unsafe.NullRef<V>();                             if (!Absent.Is(in row)) { total += row.Count; }
 
-Closed code reads a number, a string or a handle from such a result with `Absent.Read(in result)`, which gives `uint?` or `string?`. If `T` is itself a union, the absent loan is the address of a static empty union, whose tag is zero. `UnionLoan` is left for a loan of two or more alternatives that do not lie in one union.
+Closed code reads a number, a string or a handle from such a result with `Absent.Read(in result)`, which gives `uint?` or `string?`. If the argument for `T` is itself a union or has a null of its own, the class keeps its form, and the closed caller removes the second level at the call, because source `null` is one state:
+
+    Int32OrString old = table.Replace(1, 42).Item;      // Maybe<Int32OrString>: an absent one holds the union with tag zero
+
+In the other direction, a union with tag zero becomes the absent `Maybe<T>` or the absent loan. `UnionLoan` is left for a loan of two or more alternatives that do not lie in one union.
 
 **Order of the work.** Names and policies of every generic declaration, then the closed layouts, then the bodies. Policies are a fixpoint over the declarations: a parameter has one if a field stores the value in a block, if a written body ends, copies or compares a value of it, or if it is handed to a declaration that has one at that position. Every step reads the selected bodies and never the emitted text.
 
@@ -746,7 +750,7 @@ A native class that keeps the values of its parameters, such as `Allocation<H, T
         return ref a0.value();
     }
 
-So a body with parameters can call it, for example `N5<Counts<LocalCount>, T>(this._address)` in `Ticket<T>`. The values cross as they lie in their slots, without a conversion. A bridge that converts a closed type, such as a text or a range, keeps one form for each application.
+So a body with parameters can call it, for example `N5(in this._claim._address)` in `Ticket<T>`. C# infers the parameters. The values cross as they lie in their slots, without a conversion. A bridge that converts a closed type, such as a text or a range, keeps one form for each application.
 
 ### What a policy adds for its type
 

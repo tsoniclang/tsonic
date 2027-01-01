@@ -1,3 +1,4 @@
+import { PairIndex } from "@base/identity/pair-index";
 import type { SelectedBody } from "@program/targets/control/bodies";
 import { Generics } from "./generic.js";
 import { Routines } from "./routines.js";
@@ -209,6 +210,9 @@ export class ShapeTable {
     loanCells: Set<uint32>;
     endNames: Map<uint32, string>;
     generics: Generics;
+    // The parameters that stand for a value with an atomic word or an interior cell in one of the applications, by
+    // declaration and position. Such a value is read through `ref`.
+    interiors: PairIndex;
     readonly routines: origins<Routines, program | selected>;
     readonly definitions: origins<Definitions, program | selected>;
     styleNames: boolean;
@@ -268,6 +272,7 @@ export class ShapeTable {
         joinNullable(program, this.addressed, flags, sizes);
         joinForms(program, generics, flags, sizes);
         this.generics = move(generics);
+        this.interiors = new PairIndex();
         selected.facts.contents.owned().spread(platform);
         let released = zeros(program.types.count());
         for (let i: uint32 = 0; i < program.types.count(); i += 1) {

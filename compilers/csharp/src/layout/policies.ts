@@ -18,7 +18,7 @@ import type { Selection } from "@program/targets/publication/select";
 import { kindArray, kindList, kindUnion } from "@types/domains/domains";
 import { Variable, type TypeId, type TypeRow } from "@types/rows/type-rows";
 import { argumentsOf, openArm, openField } from "./application.js";
-import { fieldRun, ownStruct } from "./class.js";
+import { fieldRun, ownStruct, applied } from "./class.js";
 import { Written } from "./scopes.js";
 
 // Which parameters of a declaration have a policy: Map<K, V, KItems, VItems>. A parameter has one if a field stores its
@@ -345,6 +345,9 @@ export class Policies {
                     this.names(program, source, subject, argument.actual);
                 }
             }
+            return;
+        }
+        if (!applied(program, declared)) {
             return;
         }
         const kind = program.types.kind(declared);

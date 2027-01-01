@@ -561,11 +561,16 @@ export class Symbols {
 
     // The name of the struct that a constructor or a member stands in.
     structOf(id: uint32): string {
+        return this.spelling(this.holder(id));
+    }
+
+    // Its name before a file shortens it.
+    holder(id: uint32): string {
         const row = this.holders.get(id);
         if (row === null) {
             throw new Error("Missing the struct of a member");
         }
-        return this.spelling(row);
+        return row;
     }
 
     body(id: uint32): uint32 {
@@ -938,6 +943,9 @@ function supportDirectives(modules: SourceFiles): string {
     let hosts = new Set<string>();
     for (const host of modules.owners) {
         hosts.insert(identifierKey(host.value));
+    }
+    for (const family of modules.families) {
+        support.usingNames.insert(family.value);
     }
     for (const product of modules.products) {
         support.usingNames.insert(product.value);

@@ -1,3 +1,5 @@
+import { type Program } from "@program/rows/program";
+import { flatten } from "./nested.js";
 import { type Frame, discard, stableHome } from "../frame/frame.js";
 import type { Source } from "../frame/source.js";
 import type { TypeTest, Cast } from "@core/bodies/expressions";
@@ -5,6 +7,8 @@ import type { Use } from "@program/targets/control/events";
 import { tagged, armTag, absence, sameStruct, nullablePayload } from "../../layout/union.js";
 import { rowCount, rowAt } from "@platform/list";
 import {
+    Conditional,
+    placeStep,
     type Expression,
     Reference,
     Syntax,
@@ -21,10 +25,10 @@ import {
 } from "../../tree/expression.js";
 import type { TypeId } from "@types/rows/type-rows";
 import { writtenOf } from "../types/declared.js";
-import { deliverOptional, optionalForm } from "./optional.js";
+import { absent, deliverOptional, optionalForm } from "./optional.js";
 import { Written } from "../../layout/scopes.js";
-import { slotType } from "../../layout/typing.js";
-import { unionLoan } from "../../layout/loan.js";
+import { itemType, slotType } from "../../layout/typing.js";
+import { optionalLoan, unionLoan } from "../../layout/loan.js";
 import { optionalPayload } from "@program/types/type-contents";
 import { kindNever } from "@types/domains/domains";
 import { armOf } from "./place.js";
@@ -62,8 +66,9 @@ export function tagSource(frame: Frame, value: uint32): uint32 {
     return subject;
 }
 
-export function test(frame: mut<Frame>, source: Source, node: TypeTest<Use>, value: uint32): uint32 {
+export function test(frame: mut<Frame>, source: Source, node: TypeTest<Use>, input: uint32): uint32 {
     const id = source.body.expression(node.value.expression).type;
+    const value = flatten(frame, source, id, input);
     if (!tagged(source.program, id)) {
         let match = false;
         for (let i: uint32 = 0; i < rowCount(node.types); i += 1) {
@@ -125,9 +130,14 @@ export function deliverValue(
     source: Source,
     from: TypeId,
     to: TypeId,
-    value: uint32,
+    input: uint32,
     wanted: Type,
 ): uint32 {
+    const nested = frame.routine.expressionTypes[input].nestedOptional;
+    if (wanted.nestedOptional && !nested) {
+        return nest(frame, source, from, to, input, wanted);
+    }
+    const value = nested && !wanted.nestedOptional ? flatten(frame, source, from, input) : input;
     if (optionalForm(wanted)) {
         const optional = deliverOptional(frame, source.program, from, to, value, wanted);
         if (optional !== null) {
@@ -166,7 +176,10 @@ export function deliverValue(
     frame.type = type;
     let result: uint32;
     if (tagged(source.program, from)) {
-        result = deliverArms(frame, source, from, to, value, type);
+        result =
+            actual.optional || actual.lentOptional
+                ? liftOptional(frame, source, from, to, value, type)
+                : deliverArms(frame, source, from, to, value, type);
     } else {
         if (absence(source.program, from)) {
             const item: borrow<Expression> = frame.routine.expressions[value];
@@ -184,7 +197,8 @@ export function deliverValue(
     return result;
 }
 
-export function unionRead(frame: mut<Frame>, source: Source, use: Use, value: uint32): uint32 {
+export function unionRead(frame: mut<Frame>, source: Source, use: Use, input: uint32): uint32 {
+    const value = flatten(frame, source, source.body.expression(use.expression).type, input);
     const native = frame.routine.expressionTypes[value];
     if (native.keyword === "global::Tsonic.Runtime.UnionLoan") {
         return value;
@@ -291,6 +305,50 @@ export function unionRead(frame: mut<Frame>, source: Source, use: Use, value: ui
     return result;
 }
 
+// The alternative of an optional value as the alternative of a union, and its absence as tag zero.
+function liftOptional(
+    frame: mut<Frame>,
+    source: Source,
+    selected: TypeId,
+    target: TypeId,
+    value: uint32,
+    type: Type,
+): uint32 {
+    const program: borrow<Program> = source.program;
+    const part = optionalPayload(program, selected);
+    if (part === null) {
+        throw new Error("Missing payload of an optional value");
+    }
+    const held = frame.keep(value);
+    const native = frame.routine.expressionTypes[held];
+    const outer = frame.type;
+    frame.type = native.lentOptional
+        ? slotType(source.layout.shapes, frame.scopes, new Written(null, part, 0))
+        : optionalLoan(native);
+    frame.type.lentOptional = false;
+    const inside = native.lentOptional ? held : frame.add(new Syntax(["", ".Item"], [held]));
+    frame.variants.push(target);
+    frame.type = type;
+    let aggregate = new Aggregate(type);
+    aggregate.armIndex = armTag(program, part);
+    aggregate.items.push(new Child(inside));
+    let result = frame.add(move(aggregate));
+    if (
+        optionalPayload(program, target) !== null ||
+        program.types.withoutAbsence(target).position !== target.position
+    ) {
+        frame.type = new Type("bool");
+        const test = presence(frame, held, true);
+        frame.type = type;
+        let none = new DefaultValue();
+        none.keyword = type.keyword;
+        const empty = frame.add(move(none));
+        result = frame.add(new Conditional(test, result, empty));
+    }
+    frame.type = outer;
+    return result;
+}
+
 function deliverArms(
     frame: mut<Frame>,
     source: Source,
@@ -325,6 +383,39 @@ function deliverArms(
         }
     }
     const result = frame.add(move(arms));
+    frame.type = outer;
+    return result;
+}
+
+// The same value with a second level of null, as an argument of such a class.
+function nest(frame: mut<Frame>, source: Source, from: TypeId, to: TypeId, value: uint32, wanted: Type): uint32 {
+    const outer = frame.type;
+    let result: uint32;
+    if (absence(source.program, from)) {
+        const item: borrow<Expression> = frame.routine.expressions[value];
+        if (!is<Literal | Reference | DefaultValue>(item)) {
+            discard(frame, value);
+        }
+        frame.type = wanted;
+        result = absent(frame, wanted);
+    } else {
+        const inside = itemType(source.layout.shapes, null, new Written(null, to, 0));
+        frame.type = inside;
+        const inner = deliverValue(frame, source, from, to, value, inside);
+        const held = frame.keep(inner);
+        frame.type = new Type("bool");
+        const test = presence(frame, held, true);
+        frame.type = wanted;
+        frame.type.address = false;
+        frame.type.refReturn = "";
+        if (wanted.lentOptional) {
+            const none = ` : ref global::Tsonic.Runtime.Absent.Of<${wanted.keyword}>())`;
+            result = frame.add(placeStep(["(", " ? ref ", none], [test, held]));
+        } else {
+            const none = `) : default(${wanted.keyword}))`;
+            result = frame.add(new Syntax(["(", ` ? new ${wanted.keyword}(`, none], [test, held]));
+        }
+    }
     frame.type = outer;
     return result;
 }

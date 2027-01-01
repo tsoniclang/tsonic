@@ -8,7 +8,7 @@ import type { Definitions } from "@program/targets/definitions";
 import type { TypeId, TypeRow } from "@types/rows/type-rows";
 import { openArm, openField } from "../../layout/application.js";
 import { fieldRun } from "../../layout/class.js";
-import { optionalLoan, unionLoan, wholeUnion } from "../../layout/loan.js";
+import { optionalLoan, unionLoan, wholeUnion, lendsOptional } from "../../layout/loan.js";
 import { Scopes, Written } from "../../layout/scopes.js";
 import type { Shapes } from "../../layout/size.js";
 import { itemType, slotType } from "../../layout/typing.js";
@@ -83,7 +83,7 @@ export function storedField(shapes: Shapes, type: Type, owner: TypeId, position:
         field.content.read() &&
         tagged(program, field.type) &&
         !wholeUnion(shapes.selected.unions.field(id));
-    const absent = type.optional && field.content.read();
+    const absent = lendsOptional(type) && field.content.read();
     let value = absent ? optionalLoan(type) : descriptor ? unionLoan(type) : type;
     value.borrowed = field.content.read() && value.keyword === "global::Tsonic.Runtime.Binding";
     value.address = !value.borrowed && !descriptor && !value.view && !field.content.owned();

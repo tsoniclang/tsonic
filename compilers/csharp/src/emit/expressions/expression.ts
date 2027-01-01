@@ -74,7 +74,7 @@ import {
     argumentBody,
     dispatchLocation,
 } from "./calls.js";
-import { retainedLoan, storedInput, unionInput, optionalLoan } from "../../layout/loan.js";
+import { retainedLoan, storedInput, unionInput, optionalLoan, lendsOptional } from "../../layout/loan.js";
 import { constantOperand } from "../values/constant.js";
 import { fieldAt } from "../../layout/class.js";
 import { fieldOf, sharedField, armOf } from "../values/place.js";
@@ -319,7 +319,7 @@ export function writeCast(frame: mut<Frame>, source: Source, id: ExpressionRef, 
         !expressionType(source.layout.shapes, frame.scopes, source.body, node.value.expression).view;
     const value = loan ? writeStoredLoan(frame, source, node.value) : writeUse(frame, source, node.value);
     // `T` as `T | null`: a value that is only read stays in its place.
-    if (frame.type.optional && node.value.mode.read() && source.body.place(node.value) !== null) {
+    if (lendsOptional(frame.type) && node.value.mode.read() && source.body.place(node.value) !== null) {
         frame.type = optionalLoan(frame.type);
     }
     let result: uint32;
@@ -376,7 +376,7 @@ export function writeConditional(
     const condition = writeUse(frame, source, node.test);
     const stored = frame.storedResult !== null && !node.yes.mode.owned() && !node.no.mode.owned();
     const target = stored ? null : source.body.expression(id).type;
-    if (!stored && !writable && frame.type.optional && lentChoice(source, node.yes, node.no)) {
+    if (!stored && !writable && lendsOptional(frame.type) && lentChoice(source, node.yes, node.no)) {
         frame.type = optionalLoan(frame.type);
     }
     const statement = frame.type.keyword === "void";
@@ -805,6 +805,7 @@ export function writeArgument(
         ? source.program.input(source.program.at(signature.inputs, receives && !listed ? index + 1 : index)).type
         : source.program.types.parameterType(signature, index);
     const number = argumentBody(source, node);
+    let interior = false;
     if (number !== null) {
         const body = source.layout.shapes.body(number);
         const receiver = body.signature.receiver;
@@ -817,10 +818,11 @@ export function writeArgument(
             ? formalSlot(source.layout.shapes, frame.scopes, source.body, id, target, formalInput, type)
             : armType(source.layout.shapes, type);
         const formal = listHome(source.layout, input, slot);
+        interior = formal.interior;
         if (storedInput(source.layout.shapes, body, formalInput, formal)) {
             return writeStoredLoan(frame, source, use);
         }
-        if (formal.optional && input.mode.read()) {
+        if (lendsOptional(formal) && input.mode.read()) {
             return writeInto(frame, source, use, type, optionalLoan(formal));
         }
         if (use.mode.owned()) {
@@ -848,7 +850,11 @@ export function writeArgument(
         return use.mode.owned() ? (directInput(frame, source, use, value) ?? value) : value;
     }
     const value = writeUse(frame, source, use);
-    return inputPlace(frame, source, use, type, value);
+    const placed = inputPlace(frame, source, use, type, value);
+    if (interior) {
+        frame.routine.expressionTypes[placed].interior = true;
+    }
+    return placed;
 }
 
 export function writeStoredLoan(frame: mut<Frame>, source: Source, use: Use): uint32 {

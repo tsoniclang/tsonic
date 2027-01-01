@@ -35,11 +35,16 @@ export class NativeParameter implements ImplicitlyCopyable {
     readonly name: string;
     readonly policy: string;
     readonly bounds: string;
+    // Its declaration, and its position there.
+    readonly declaration: uint32;
+    readonly position: uint32;
 
-    constructor(name: string, policy: string, bounds: string) {
+    constructor(name: string, policy: string, bounds: string, declaration: uint32, position: uint32) {
         this.name = name;
         this.policy = policy;
         this.bounds = bounds;
+        this.declaration = declaration;
+        this.position = position;
     }
 }
 
