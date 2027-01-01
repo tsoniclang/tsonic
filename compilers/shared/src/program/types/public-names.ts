@@ -338,7 +338,7 @@ class Stem {
         this.write("_");
         this.write(value);
     }
-    result(): string {
+    result(this: mut<Stem>): string {
         return finishText(this.text);
     }
 }

@@ -33,7 +33,7 @@ export class Writer {
         design();
     }
 
-    finish(): string {
+    finish(this: mut<Writer>): string {
         design();
     }
     paths(): List<string> | null {

@@ -113,7 +113,6 @@ export class Mapping {
         }
         if (!this.usedHome && this.source === 0) {
             this.head = finishText(this.out);
-            this.out = createText();
         } else {
             const delta = difference(this.source, next);
             this.write(delta);

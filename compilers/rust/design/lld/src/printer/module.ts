@@ -25,7 +25,7 @@ export class Draft {
     }
 
     /** [lld] Render once, shifting authored declaration and write lines by the use count. */
-    finish(this: owned<Draft>, tail: Parts | null): RustFile {
+    finish(this: owned<Draft>, tail: owned<Parts | null>): RustFile {
         design();
     }
 }

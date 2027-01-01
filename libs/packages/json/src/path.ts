@@ -1,4 +1,7 @@
 import { slice, start } from "common:text";
+import type { Output } from "./output";
+import type { Sink } from "./sink";
+
 export const maxDepth: uint32 = 1000;
 export const depthMessage: string = "nested more than 1000 deep";
 
@@ -14,43 +17,59 @@ function escaped(c: uint32): boolean {
     return c < 32 || c === 34 || c === 92;
 }
 
-function appendEscape(text: mut<string>, c: uint32): void {
+// The short texts of code generation. The compiler evaluates them, so they use no native builder.
+class Quoted implements Output {
+    text: string;
+
+    constructor() {
+        this.text = "";
+    }
+
+    add(this: mut<Quoted>, part: string): void {
+        this.text += part;
+    }
+}
+
+function appendEscape<T extends Output>(text: mut<T>, c: uint32): void {
     if (c === 34) {
-        text += '\\"';
+        text.add('\\"');
     } else if (c === 92) {
-        text += "\\\\";
+        text.add("\\\\");
     } else if (c === 10) {
-        text += "\\n";
+        text.add("\\n");
     } else if (c === 13) {
-        text += "\\r";
+        text.add("\\r");
     } else if (c === 9) {
-        text += "\\t";
+        text.add("\\t");
     } else if (c === 8) {
-        text += "\\b";
+        text.add("\\b");
     } else if (c === 12) {
-        text += "\\f";
+        text.add("\\f");
     } else {
-        text += "\\u00" + hex(c / 16) + hex(c % 16);
+        text.add("\\u00");
+        text.add(hex(c / 16));
+        text.add(hex(c % 16));
     }
 }
 
 // Code generation can iterate scalars without calling a native position provider.
 export function quote(s: string): string {
-    let text = '"';
+    let text = new Quoted();
+    text.add('"');
     for (const scalar of s) {
         if (escaped(scalar.code)) {
             appendEscape(text, scalar.code);
         } else {
-            text += `${scalar}`;
+            text.add(`${scalar}`);
         }
     }
-    text += '"';
-    return text;
+    text.add('"');
+    return text.text;
 }
 
 // Copy the writer's unchanged spans together.
-export function appendEscaped(text: mut<string>, s: string): void {
-    text += '"';
+export function appendEscaped(text: mut<Sink>, s: string): void {
+    text.add('"');
     let from = s.start();
     let at = from;
     while (true) {
@@ -61,7 +80,7 @@ export function appendEscaped(text: mut<string>, s: string): void {
         }
         if (escaped(c)) {
             if (from.compare(at) !== 0) {
-                text += s.slice(from, at);
+                text.add(s.slice(from, at));
             }
             appendEscape(text, c);
             from = next;
@@ -69,9 +88,9 @@ export function appendEscaped(text: mut<string>, s: string): void {
         at = next;
     }
     if (from.compare(at) !== 0) {
-        text += s.slice(from, at);
+        text.add(s.slice(from, at));
     }
-    text += '"';
+    text.add('"');
 }
 
 export function field(name: string): string {

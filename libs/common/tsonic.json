@@ -148,6 +148,7 @@
         "text/tables",
         "text/units",
         "text/utf16",
+        "text/whole",
         "text/width",
         "threads/channel",
         "threads/inbox",

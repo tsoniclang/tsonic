@@ -35,7 +35,7 @@ export class TypeWriter<S extends TypeSource> {
         design();
     }
 
-    result(): string {
+    result(this: mut<TypeWriter<S>>): string {
         design();
     }
 

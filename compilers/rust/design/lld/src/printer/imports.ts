@@ -41,12 +41,12 @@ export class Parts {
     }
 
     /** [lld] A standalone fragment retains the original qualified paths. */
-    full(): string {
+    full(this: mut<Parts>): string {
         design();
     }
 
     /** [lld] Put use lines after the header. Render both streams with the same choices. */
-    render(prefix: string, header: string, definitions: Parts | null): Rendered {
+    render(this: mut<Parts>, prefix: string, header: string, definitions: owned<Parts | null>): Rendered {
         design();
     }
 }
