@@ -4,7 +4,7 @@ import { IdList } from "../../base/identity/list.js";
 import { zeros, type Uint32Vector } from "../../base/identity/uint32-vector.js";
 import { PairIndex } from "../../base/identity/pair-index.js";
 import { filled } from "../../core/bodies/fillers.js";
-import { orderedUses } from "../../core/bodies/uses.js";
+import { orderedUses } from "../../core/bodies/accesses.js";
 import { FieldCut, usePut } from "../../core/bodies/verified.js";
 import type { OperationId, OperationRow } from "../../core/operations/operation.js";
 import { FieldStep, Place } from "../../core/storage/place.js";

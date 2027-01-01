@@ -56,7 +56,7 @@ The last column names the test folder relative to `test`.
 | typing/bodies | Drives checking of a whole body and publishes its result | check forwarding fragment | program/typing |
 | core/storage | Defines the storage and identities referenced by core operations | block constant delivery key layout marks origin packed place pool run signature slot | program |
 | core/operations | Defines the closed union of operations, including control exits and transfers | build call compute control machine operation parts split transfer | program |
-| core/bodies | Builds and traverses the control structure of a verified body | body builder children edge expressions fillers function inputs links release statements structure uses verified walk ways | program |
+| core/bodies | Builds and traverses the control structure of a verified body | accesses body builder children edge expressions fillers function inputs links release statements structure uses verified walk ways | program |
 | lowering/frame | Maintains the state of the body being lowered and emits its initial and exceptional operations | construction errors frame invocation occurrences required | program |
 | lowering/values | Produces the operand or result of a built-in expression | conditions operators values | program/typing |
 | lowering/places | Identifies storage and transfers ownership or access to it | clones pins places transfers unions | program/ownership |
@@ -69,7 +69,7 @@ The last column names the test folder relative to `test`.
 | verify/obligations | Determines which values must remain available or be discharged on a path | arrival blame closing fallible holdings installing known parts quiet threads unfinished | verify |
 | verify/releases | Determines how control edges discharge the obligations of a scope | handover publish release retention routes standing suspension | verify |
 | verify/checks | Runs the verification rules over a body and commits the resulting facts | coverage occupancy scan verify ways | verify |
-| instances | Specializes a verified template and normalizes its closed operations | checks keys part question relocate shared-fields substitute template tidy witnesses | program |
+| instances | Specializes a verified template and normalizes its closed operations | checks keys occurrences part question relocate shared-fields substitute template tidy witnesses | program |
 | instances/retention | Keeps the operations, occurrences and storage of a specialized body and renumbers their references | kept renumber retained uses | instances |
 | evaluate/state | Maintains the state and resource consumption of a running evaluation | account activity constants frame location machine memory outcome source value | evaluate/client |
 | evaluate/operations | Computes an operation result from the values held by the interpreter | atomics build compute computed describe interior lists parts scalars storage transfer | evaluate |
@@ -77,7 +77,7 @@ The last column names the test folder relative to `test`.
 | program/rows | Defines the data of a closed program and how its bodies are addressed | attributes body-list boundary comments demand driver externals function-source intact kernel-checks kernels made operands order outline packed program | program/entry |
 | program/projection | Interprets a choice in a template under a particular application | answers applications decisions deliveries | program |
 | program/types | Calculates layouts and type contents used by the closed program | contents declarations layouts outside placement public-names type-contents type-text | program |
-| program/targets | Determines which operations and storage a target must retain | callers definitions families family-loans refusal releasing reliances suppliers supply unions | program/ownership |
+| program/targets | Determines which operations and storage a target must retain | callers definitions families family-loans refusal releasing reliances suppliers supply type-keys unions | program/ownership |
 | program/targets/parameters | Determines which type parameters a body depends on and how it uses their values | dependence subject uses | program/ownership |
 | program/targets/selection | Select entries, close their demands and prove which values stay within an activation | counting cycles demand dispatch ends facts initializers invocations jobs kernel-links ready sources stays storage suggestions suppliers task-fields transfers | program/ownership |
 | program/targets/control | Describes the selected bodies that a target receives, and the evidence about storage, scopes and exits behind them | bodies cleanup events exits frames growth homes projection signals storage | program/ownership |

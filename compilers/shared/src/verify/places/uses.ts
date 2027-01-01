@@ -1,5 +1,5 @@
 import { Id } from "../../base/identity/id.js";
-import { type OperandUse, orderedUses } from "../../core/bodies/uses.js";
+import { type OperandUse, orderedUses } from "../../core/bodies/accesses.js";
 import { useLend, usePut } from "../../core/bodies/verified.js";
 import { Place, type PlaceId } from "../../core/storage/place.js";
 import { Slot, type SlotId } from "../../core/storage/slot.js";

@@ -27,6 +27,7 @@ export const sources = [
     "core/bodies/operands.ts",
     "core/bodies/statements.ts",
     "core/bodies/structure.ts",
+    "core/bodies/accesses.ts",
     "core/bodies/uses.ts",
     "core/storage/block.ts",
     "core/bodies/body.ts",

@@ -5,6 +5,7 @@ import ts from "typescript";
 import { loadReaders, moduleName, namesOf, owners, sharedPath, specifierOf } from "./target-reads.mjs";
 
 const hidden = new Set([
+    "core/bodies/accesses",
     "core/bodies/body",
     "core/bodies/builder",
     "core/bodies/consumers",

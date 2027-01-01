@@ -15,7 +15,7 @@ import { PairIndex } from "../../../base/identity/pair-index.js";
 import type { Body } from "../../../core/bodies/body.js";
 import type { Application } from "../../../core/bodies/function.js";
 import type { Action } from "../../../core/bodies/release.js";
-import { endType } from "../../../core/bodies/uses.js";
+import { endType } from "../../../core/bodies/accesses.js";
 import { ClosureBuild, InterfaceBuild } from "../../../core/operations/build.js";
 import { bodyOfTarget, Call, externalOfTarget, openTarget, releasedElement } from "../../../core/operations/call.js";
 import { Background, Yield } from "../../../core/operations/control.js";

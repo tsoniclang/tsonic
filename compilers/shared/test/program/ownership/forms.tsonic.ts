@@ -4,7 +4,7 @@ import { ResourceCall } from "../../../src/typing/rows/expressions.js";
 import { OrderChoice, relaxed } from "../../../src/types/builtins/orders.js";
 import { rowAt, rowCount } from "../../../src/platform/list.js";
 import type { Action } from "../../../src/core/bodies/release.js";
-import { orderedActionUses, orderedUses } from "../../../src/core/bodies/uses.js";
+import { orderedActionUses, orderedUses } from "../../../src/core/bodies/accesses.js";
 import { Callee, None, type Verified, useEnd, usePut, useRead, useTake } from "../../../src/core/bodies/verified.js";
 import { Fillers, wholeSlot } from "../../../src/core/bodies/fillers.js";
 import { written } from "../../../src/program/rows/order.js";

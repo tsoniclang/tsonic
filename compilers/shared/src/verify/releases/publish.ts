@@ -60,7 +60,7 @@ import {
     Use,
     UseDetails,
 } from "../../core/bodies/verified.js";
-import { endUses, type OperandUse, orderedActionUses, orderedUses } from "../../core/bodies/uses.js";
+import { endUses, type OperandUse, orderedActionUses, orderedUses } from "../../core/bodies/accesses.js";
 import { ClosingBody, Raising, Value, NoSuchOutcome, ResolvedEffect } from "../../core/bodies/ways.js";
 import { Advance, Await, Start as Initial, Yield } from "../../core/operations/control.js";
 import { type OperationId, OperationRow } from "../../core/operations/operation.js";
