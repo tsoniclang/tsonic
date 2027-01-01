@@ -18,7 +18,7 @@ import {
     StatementRef,
     ExpressionRef,
     type BodyStamp,
-    Enter,
+    type Enter,
     type Point,
     samePoint,
     type ScopeRef,
@@ -28,12 +28,6 @@ import { InstanceKey, type InstanceId, type ExternalId } from "../../../core/sto
 import { sameTypeId, type TypeId } from "../../../types/rows/type-rows.js";
 import type { SourceSite } from "../../rows/program.js";
 import {
-    BreakTo,
-    CatchAt,
-    ContinueAt,
-    Finish,
-    Normal,
-    ReturnResult,
     ArmPath,
     type Change,
     type Component,
@@ -50,6 +44,12 @@ import {
     type Location,
     type Outcome,
     Outcomes,
+    BreakTo,
+    CatchAt,
+    ContinueAt,
+    Finish,
+    Normal,
+    ReturnResult,
     Raise,
     SavedIndex,
     sameContinuation,
@@ -894,71 +894,147 @@ export function location(a: Location | null, b: Location | null): boolean {
     return a === null ? b === null : b !== null && sameLocation(a, b, true);
 }
 
-export function sameDeparture(x: Departure, y: Departure): boolean {
-    if (
-        x.entry.position !== y.entry.position ||
-        rowCount(x.crossed) !== rowCount(y.crossed) ||
-        rowCount(x.continuation) !== 0 ||
-        rowCount(y.continuation) !== 0 ||
-        rowCount(x.context.waiting) !== 0 ||
-        rowCount(y.context.waiting) !== 0 ||
-        rowCount(x.context.closing) !== 0 ||
-        rowCount(y.context.closing) !== 0
-    ) {
-        return false;
-    }
-    for (let i: uint32 = 0; i < rowCount(x.crossed); i += 1) {
-        if (rowAt(x.crossed, i).position !== rowAt(y.crossed, i).position) {
-            return false;
-        }
-    }
-    const u = x.pending.reason;
-    const v = y.pending.reason;
-    const end = x.arrival;
-    const other = y.arrival;
+function propagates(entry: Entry, scope: uint32, last: boolean): boolean {
+    const next = entry.success;
     return (
-        ((is<Normal>(u) && is<Normal>(v)) ||
-            (is<ReturnResult>(u) && is<ReturnResult>(v)) ||
-            (is<Raise>(u) && is<Raise>(v)) ||
-            (is<BreakTo>(u) && is<BreakTo>(v) && u.loop.position === v.loop.position) ||
-            (is<ContinueAt>(u) && is<ContinueAt>(v) && u.loop.position === v.loop.position)) &&
-        binding(x.pending.payload, y.pending.payload) &&
-        x.pending.mode.same(y.pending.mode) &&
-        ((is<Finish>(end) && is<Finish>(other)) ||
-            (is<CatchAt>(end) &&
-                is<CatchAt>(other) &&
-                end.handler.position === other.handler.position &&
-                binding(end.error, other.error)) ||
-            (is<Point>(end) && is<Point>(other) && points(end, other)))
+        entry.scope !== null &&
+        entry.scope.position === scope &&
+        is<NoWork>(entry.start) &&
+        is<PassOn>(entry.failure) &&
+        rowCount(entry.sample) === 0 &&
+        rowCount(entry.changes) === 0 &&
+        entry.install === null &&
+        entry.onFailure === null &&
+        (last ? is<Arrive>(next) : !is<Arrive>(next) && next.position === entry.key.position + 1)
     );
 }
 
-// Compare the unprojected plan. Installation can be the only work of a
-// constructor. A bound failure with no work still has a failure destination.
-function active(a: Enter | Point | null, b: Enter | Point | null): boolean {
-    if (is<Enter>(a) || is<Enter>(b)) {
-        return is<Enter>(a) && is<Enter>(b);
-    }
-    return points(a, b);
-}
+export class EntryOrder {
+    private scopes: PairIndex;
+    private ends: PairIndex;
+    private pairs: PairIndex;
 
-export function sameOrdered(a: Ordered, b: Ordered): boolean {
-    if (rowCount(a.ends) !== rowCount(b.ends)) {
-        return false;
+    constructor() {
+        this.scopes = new PairIndex();
+        this.ends = new PairIndex();
+        this.pairs = new PairIndex();
     }
-    for (let i: uint32 = 0; i < rowCount(a.ends); i += 1) {
-        const x = rowAt(a.ends, i);
-        const y = rowAt(b.ends, i);
+
+    omit(this: mut<EntryOrder>, side: uint32, transfer: Departure): boolean {
+        const count = rowCount(transfer.crossed);
         if (
-            x.fails !== y.fails ||
-            !sameSite(x.site, y.site) ||
-            !active(x.activeFrom, y.activeFrom) ||
-            !sameGuard(x.condition, y.condition) ||
-            !sameChanges(x.before, y.before) ||
-            !sameWork(x.work, y.work, true)
+            count === 0 ||
+            !is<Raise>(transfer.pending.reason) ||
+            transfer.pending.payload === null ||
+            !transfer.pending.mode.owned() ||
+            !is<Finish>(transfer.arrival) ||
+            rowCount(transfer.continuation) !== 0 ||
+            rowCount(transfer.context.waiting) !== 0 ||
+            rowCount(transfer.context.closing) !== 0
         ) {
             return false;
         }
+        const start = transfer.entry.position;
+        for (let i: uint32 = 0; i < count; i += 1) {
+            if (this.scopes.insert(side, start + i, rowAt(transfer.crossed, i).position) !== null) {
+                return false;
+            }
+        }
+        this.ends.insert(side, start + count - 1, 1);
+        return true;
     }
-    return true;
+
+    right(left: uint32): uint32 | null {
+        return this.scopes.count() === 0 ? left : this.pairs.lookup(left, 0);
+    }
+
+    same(left: EntryKey, right: EntryKey): boolean {
+        const match = this.right(left.position);
+        return match !== null && match === right.position;
+    }
+
+    propagates(side: uint32, entry: EntryKey): boolean {
+        const position = entry.position;
+        return (
+            this.scopes.lookup(side, position) !== null &&
+            (position === 0 ||
+                this.scopes.lookup(side, position - 1) === null ||
+                this.ends.lookup(side, position - 1) !== null)
+        );
+    }
+
+    align(this: mut<EntryOrder>, a: Cleanup, b: Cleanup): boolean {
+        const left = rowCount(a.entries);
+        const right = rowCount(b.entries);
+        if (this.scopes.count() === 0) {
+            return left === right;
+        }
+        let i: uint32 = 0;
+        let j: uint32 = 0;
+        let skipped: uint32 = 0;
+        while (i < left || j < right) {
+            const x = this.scopes.lookup(0, i);
+            const y = this.scopes.lookup(1, j);
+            if (x !== null) {
+                if (i === left || !propagates(rowAt(a.entries, i), x, this.ends.lookup(0, i) !== null)) {
+                    return false;
+                }
+                i += 1;
+                skipped += 1;
+            } else if (y !== null) {
+                if (j === right || !propagates(rowAt(b.entries, j), y, this.ends.lookup(1, j) !== null)) {
+                    return false;
+                }
+                j += 1;
+                skipped += 1;
+            } else {
+                if (i === left || j === right) {
+                    return false;
+                }
+                this.pairs.insert(i, 0, j);
+                i += 1;
+                j += 1;
+            }
+        }
+        return skipped === this.scopes.count();
+    }
+
+    sameDeparture(x: Departure, y: Departure): boolean {
+        if (
+            !this.same(x.entry, y.entry) ||
+            rowCount(x.crossed) !== rowCount(y.crossed) ||
+            rowCount(x.continuation) !== 0 ||
+            rowCount(y.continuation) !== 0 ||
+            rowCount(x.context.waiting) !== 0 ||
+            rowCount(y.context.waiting) !== 0 ||
+            rowCount(x.context.closing) !== 0 ||
+            rowCount(y.context.closing) !== 0
+        ) {
+            return false;
+        }
+        for (let i: uint32 = 0; i < rowCount(x.crossed); i += 1) {
+            if (rowAt(x.crossed, i).position !== rowAt(y.crossed, i).position) {
+                return false;
+            }
+        }
+        const u = x.pending.reason;
+        const v = y.pending.reason;
+        const end = x.arrival;
+        const other = y.arrival;
+        return (
+            ((is<Normal>(u) && is<Normal>(v)) ||
+                (is<ReturnResult>(u) && is<ReturnResult>(v)) ||
+                (is<Raise>(u) && is<Raise>(v)) ||
+                (is<BreakTo>(u) && is<BreakTo>(v) && u.loop.position === v.loop.position) ||
+                (is<ContinueAt>(u) && is<ContinueAt>(v) && u.loop.position === v.loop.position)) &&
+            binding(x.pending.payload, y.pending.payload) &&
+            x.pending.mode.same(y.pending.mode) &&
+            ((is<Finish>(end) && is<Finish>(other)) ||
+                (is<CatchAt>(end) &&
+                    is<CatchAt>(other) &&
+                    end.handler.position === other.handler.position &&
+                    binding(end.error, other.error)) ||
+                (is<Point>(end) && is<Point>(other) && points(end, other)))
+        );
+    }
 }

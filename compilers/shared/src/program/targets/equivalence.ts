@@ -24,7 +24,7 @@ import { is, type borrow, type uint32 } from "../../platform/core.js";
 import { rowAt, rowCount, type List } from "../../platform/list.js";
 import type { Fault, NumericOperation } from "../../types/domains/operators.js";
 import { sameTypeId, type TypeId } from "../../types/rows/type-rows.js";
-import { sameDeparture, sameSite, points, location, components, binding } from "./control/cleanup.js";
+import { type EntryOrder, sameSite, points, location, components, binding } from "./control/cleanup.js";
 import type { SourceSite } from "../rows/program.js";
 import {
     type Access,
@@ -162,7 +162,7 @@ function site(a: SourceSite | null, b: SourceSite | null): boolean {
     return sameSite(a, b);
 }
 
-function outcome(a: Outcome | null, b: Outcome | null): boolean {
+function outcome(a: Outcome | null, b: Outcome | null, order: EntryOrder): boolean {
     if (a === null || b === null) {
         return a === null && b === null;
     }
@@ -175,10 +175,20 @@ function outcome(a: Outcome | null, b: Outcome | null): boolean {
     if (!is<Path>(b) || !site(a.fault, b.fault)) {
         return false;
     }
-    return sameDeparture(a.transfer, b.transfer);
+    return order.sameDeparture(a.transfer, b.transfer);
 }
 
-function outcomes(a: Outcomes, b: Outcomes, first: TypeId | null, second: TypeId | null): boolean {
+function failure(a: Outcome | null, b: Outcome | null, order: EntryOrder): boolean {
+    if (is<Path>(a) && b === null) {
+        return order.propagates(0, a.transfer.entry);
+    }
+    if (is<Path>(b) && a === null) {
+        return order.propagates(1, b.transfer.entry);
+    }
+    return outcome(a, b, order);
+}
+
+function outcomes(a: Outcomes, b: Outcomes, first: TypeId | null, second: TypeId | null, order: EntryOrder): boolean {
     // Only a return can deliver its checked result in this subset. The caller
     // has already compared both result types with their parameters restored.
     if (a.delivered !== null || b.delivered !== null) {
@@ -205,14 +215,14 @@ function outcomes(a: Outcomes, b: Outcomes, first: TypeId | null, second: TypeId
         a.conditionalReceiver === b.conditionalReceiver &&
         (a.replacement === null
             ? b.replacement === null
-            : b.replacement !== null && a.replacement.position === b.replacement.position) &&
-        outcome(a.completed, b.completed) &&
-        outcome(a.failed, b.failed) &&
-        outcome(a.left, b.left) &&
-        outcome(a.yes, b.yes) &&
-        outcome(a.no, b.no) &&
-        outcome(a.exhausted, b.exhausted) &&
-        outcome(a.closed, b.closed)
+            : b.replacement !== null && order.same(a.replacement, b.replacement)) &&
+        outcome(a.completed, b.completed, order) &&
+        failure(a.failed, b.failed, order) &&
+        outcome(a.left, b.left, order) &&
+        outcome(a.yes, b.yes, order) &&
+        outcome(a.no, b.no, order) &&
+        outcome(a.exhausted, b.exhausted, order) &&
+        outcome(a.closed, b.closed, order)
     );
 }
 
@@ -274,7 +284,13 @@ function phase(a: Phase, b: Phase): boolean {
     );
 }
 
-export function events(a: List<Event>, b: List<Event>, first: TypeId | null, second: TypeId | null): boolean {
+export function events(
+    a: List<Event>,
+    b: List<Event>,
+    first: TypeId | null,
+    second: TypeId | null,
+    order: EntryOrder,
+): boolean {
     if (rowCount(a) !== rowCount(b)) {
         return false;
     }
@@ -300,7 +316,7 @@ export function events(a: List<Event>, b: List<Event>, first: TypeId | null, sec
             y.giveTo !== null ||
             !is<Outcomes>(u) ||
             !is<Outcomes>(v) ||
-            !outcomes(u, v, first, second)
+            !outcomes(u, v, first, second, order)
         ) {
             return false;
         }

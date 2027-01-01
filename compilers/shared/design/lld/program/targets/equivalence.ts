@@ -5,8 +5,12 @@
  * Preserve every support path, activation, saved value and failure continuation.
  * Match loop destinations and handler entries by local position, including pending
  * payload and error binding. Refuse an unpaired finalizer context or suspension.
+ * A failed arm may differ only at a direct propagation already checked
+ * in the entry correspondence. Retain every other outcome and compare
+ * all replacement and departure keys through that same correspondence.
  * Compare numeric operations by operator, domain and arithmetic policy.
  */
+import type { EntryOrder } from "./control/cleanup.js";
 import type { TypeId } from "../../types/rows/type-rows.js";
 import { design } from "../../design.js";
 import type { List } from "../../platform/list.js";
@@ -28,6 +32,12 @@ export function support(a: List<Support>, b: List<Support>): boolean {
 export function uses(a: Use | null, b: Use | null): boolean {
     design();
 }
-export function events(a: List<Event>, b: List<Event>, first: TypeId | null, second: TypeId | null): boolean {
+export function events(
+    a: List<Event>,
+    b: List<Event>,
+    first: TypeId | null,
+    second: TypeId | null,
+    order: EntryOrder,
+): boolean {
     design();
 }
