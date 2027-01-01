@@ -365,6 +365,10 @@ test("generic text loans keep the element address and a self-reading call finish
     const { files } = projectsOf({ source }).projects[0];
     const code = files.map(file => file.text).join("\n");
     assert.doesNotMatch(code, /\btext = both\([^\n]*\btext\b/);
+    assert.match(code, /def first_message\(rows: List\[Message\]\).* -> Pointer\[Message, origin_of\(rows\)\]/);
+    assert.match(code, /def first_string\(rows: List\[String\]\).* -> StringSpan\[origin_of\(rows\)\]/);
+    assert.match(code, /return within\(rows, rows\[/);
+    assert.match(code, /return withintext\(rows, rows\[/);
     assert.equal(runOutput(files, "generic-text-loan"), "");
 });
 
@@ -565,4 +569,66 @@ test("generic declaration home precedes the aliases of individual applications",
         1,
     );
     assert.equal(runOutput(files, "generic-home"), "");
+});
+
+test("an interior read keeps the receiver live and a choice preserves both input origins", () => {
+    const source = `
+        class Message {
+            readonly text: string;
+            constructor(text: string) { this.text = text; }
+        }
+        class Table {
+            readonly rows: Message[];
+            constructor(rows: owned<Message[]>) { this.rows = move(rows); }
+            row(i: uint32): borrow<Message, this> { return this.rows[i]; }
+            first(): borrow<Message, this> { return this.row(0); }
+        }
+        function pick(first: boolean, a: Message, b: Message): borrow<Message, a | b> {
+            if (first) return a;
+            return b;
+        }
+        function same(text: string): boolean { return text === "a heap backed message that needs a live owner"; }
+        export function main(): void {
+            const table = new Table([new Message("a heap backed message that needs a live owner")]);
+            const other = new Message("different heap backed message that needs a live owner");
+            if (!same(pick(true, table.first(), other).text)) throw new Error("first");
+            if (!same(pick(false, other, table.row(0)).text)) throw new Error("second");
+        }
+    `;
+    const { files } = projectsOf({ source }).projects[0];
+    const code = files.map(file => file.text).join("\n");
+    assert.match(code, /def row\(self, .* -> Pointer\[Message, origin_of\(self\)\]/);
+    assert.match(code, /return within\(self, self\.rows\[/);
+    assert.match(code, /def pick\(.* -> Pointer\[Message, origin_of\(a, b\)\]/);
+    assert.equal(runOutput(files, "origin-choice"), "");
+});
+
+test("a changed list projection keeps the originating mutable input", () => {
+    const source = `
+        class Counter {
+            n: int32;
+            constructor(n: int32) { this.n = n; }
+        }
+        function first(rows: mut<Counter[]>): mut<Counter, rows> { return rows[0]; }
+        export function main(): void {
+            let rows: Counter[] = [new Counter(3)];
+            first(rows).n = 11;
+            if (rows[0].n !== 11) throw new Error("update");
+        }
+    `;
+    const { files } = projectsOf({ source }).projects[0];
+    const code = files.map(file => file.text).join("\n");
+    assert.match(code, /def first\(mut rows: .* -> Pointer\[Counter, origin_of\(rows\)\]/);
+    assert.match(code, /return withinmut\[origin_of\(rows\)\]\(rows\[/);
+    assert.equal(runOutput(files, "mutable-origin"), "");
+});
+
+test("the typed result cannot shorten an unrelated input or local to its named owner", () => {
+    for (const wrong of ["return other;", "const local = new Row(other.text); return local;"]) {
+        const source = `
+            class Row { readonly text: string; constructor(text: string) { this.text = text; } }
+            export function select(input: Row, other: Row): borrow<Row, input> { ${wrong} }
+        `;
+        assert.throws(() => projectsOf({ source, library: true }), /The case is refused/);
+    }
 });

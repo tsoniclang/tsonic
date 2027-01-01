@@ -1,3 +1,4 @@
+/** [lld] Record the single signature origin and the current return expression while writing it. Only a local that joins this expression uses the signature origin. */
 /** [lld] A binding can keep its default representation, expose a view of an owned declaration, or refer directly to a borrowed whole union. */
 /** [lld] The advance of a local continue is the already selected simple assignment, or null when the loop header handles the transfer. */
 /** [lld] Field homes live on the block stack. Distinguish roots by source binding from nested parents by their actual native field expression. Reuse the same home for every subsequent projection within that scope. */
@@ -15,7 +16,7 @@ import type { IdList } from "@base/identity/list";
 import { PairIndex } from "@base/identity/pair-index";
 import { Uint32Vector } from "@base/identity/uint32-vector";
 import { StatementRef } from "@core/bodies/structure";
-import type { ScopeRef, BindingRef, Point } from "@core/bodies/structure";
+import type { ExpressionRef, ScopeRef, BindingRef, Point } from "@core/bodies/structure";
 import type { ConstantId } from "@core/storage/constant";
 import type { ClosureId } from "@core/storage/key";
 import type { ImplicitlyCopyable, mut, uint32, borrow, owned } from "@platform/core";
@@ -129,6 +130,8 @@ export class Frame {
     /** [lld] The number of places written so far that can raise in Mojo. A `try` compares it before and after its body. A native function without `raises` does not count. */
     loud: uint32;
     /** [lld] Native executor supplied by the selected signature. */
+    resultOrigin: Id<Type> | null;
+    returning: ExpressionRef | null;
     loop: ExpressionId | null;
     /** [lld] Native scalar destination during a synchronous protected suite that ends with a return. Clear before rendering its finalizer so a replacing error or suspension supersedes the pending return. A return, break or continue cannot leave the finalizer. */
     pendingReturn: ReturnSlot | null;

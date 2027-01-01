@@ -114,6 +114,7 @@ export const runtimeSteplist = new RuntimeName(blockFile, "steplist", false);
 export const runtimeSteparray = new RuntimeName(blockFile, "steparray", false);
 
 export const runtimeWithinmut = new RuntimeName(placeFile, "withinmut", false);
+export const runtimeWithintext = new RuntimeName(placeFile, "withintext", false);
 export const runtimeWithin = new RuntimeName(placeFile, "within", false);
 export const runtimeLend = new RuntimeName(placeFile, "lend", false);
 export const runtimeLendmut = new RuntimeName(placeFile, "lendmut", false);

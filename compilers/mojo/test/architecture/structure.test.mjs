@@ -233,17 +233,59 @@ test("only the owners of loans make them, and no output casts one", async () => 
     assert.doesNotMatch(await readFile("src/tree/intrinsic.ts", "utf8"), /cast/);
 });
 
+function interiorHelper(line) {
+    return /\bruntimeWithin(?:mut|text)?\b|["']within(?:mut|text)?["']/.test(line);
+}
+
+test("a second caller or direct runtime name cannot escape the interior loan inventory", () => {
+    assert.ok(interiorHelper("return applied(link, runtimeWithinmut, other, field)"));
+    assert.ok(interiorHelper('new RuntimeName(file, "withinmut", false)'));
+    assert.ok(interiorHelper("return runtimeCall2(link, runtimeWithin, other, field)"));
+    assert.ok(!interiorHelper("runtimeLendmut"));
+});
+
+test("only the checked return writer can request the interior loan helper", async () => {
+    const uses = [];
+    for (const path of (await filesOf("src")).filter(file => file.endsWith(".ts")).sort()) {
+        for (const line of (await readFile(path, "utf8")).split("\n")) {
+            if (interiorHelper(line)) {
+                uses.push([path, line.trim()]);
+            }
+        }
+    }
+    assert.deepEqual(uses, [
+        [
+            "src/emit/frame/returning.ts",
+            'import { runtimeWithin, runtimeWithinmut, runtimeWithintext } from "../../runtime/catalog.js";',
+        ],
+        ["src/emit/frame/returning.ts", "return applied(frame.link, runtimeWithinmut, origin, given);"],
+        ["src/emit/frame/returning.ts", "const text = runtimeCall2(frame.link, runtimeWithintext, home, given);"],
+        ["src/emit/frame/returning.ts", "return runtimeCall2(frame.link, runtimeWithin, home, given);"],
+        ["src/runtime/catalog.ts", 'export const runtimeWithinmut = new RuntimeName(placeFile, "withinmut", false);'],
+        ["src/runtime/catalog.ts", 'export const runtimeWithintext = new RuntimeName(placeFile, "withintext", false);'],
+        ["src/runtime/catalog.ts", 'export const runtimeWithin = new RuntimeName(placeFile, "within", false);'],
+    ]);
+});
+
 test("only the present optional can widen a read in the native runtime", async () => {
     const uses = [];
     for (const path of (await filesOf("runtime")).filter(file => file.endsWith(".mojo"))) {
         for (const line of (await readFile(path, "utf8")).split("\n")) {
-            if (/\bwithin\b/.test(line)) {
+            if (/\bwithin(?:mut|text)?\b/.test(line)) {
                 uses.push([path, line.trim()]);
             }
         }
     }
     assert.deepEqual(uses, [
         ["runtime/storage/place.mojo", "def within[Owner: AnyType, T: AnyType, O: ImmOrigin, P: ImmOrigin, //]("],
+        [
+            "runtime/storage/place.mojo",
+            "def withinmut[O: MutOrigin, T: AnyType, P: MutOrigin](ref[P] place: T) -> Pointer[T, O]:",
+        ],
+        [
+            "runtime/storage/place.mojo",
+            "def withintext[Owner: AnyType, O: ImmOrigin, //](ref[O] owner: Owner, text: StringSpan) -> StringSpan[O]:",
+        ],
         ["runtime/storage/place.mojo", "return within(place, place.value())"],
     ]);
 });

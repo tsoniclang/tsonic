@@ -6,7 +6,7 @@ import { IdList } from "@base/identity/list";
 import { PairIndex } from "@base/identity/pair-index";
 import { Uint32Vector, zeros } from "@base/identity/uint32-vector";
 import { samePoint, StatementRef, BindingRef } from "@core/bodies/structure";
-import type { ScopeRef, Point } from "@core/bodies/structure";
+import type { ExpressionRef, ScopeRef, Point } from "@core/bodies/structure";
 import type { ConstantId } from "@core/storage/constant";
 import type { ClosureId } from "@core/storage/key";
 import { Error, is, move } from "@platform/core";
@@ -142,6 +142,8 @@ export class Frame {
     raises: boolean;
     // The number of places so far that can raise in Mojo.
     loud: uint32;
+    resultOrigin: Id<Type> | null;
+    returning: ExpressionRef | null;
     loop: ExpressionId | null;
     pendingReturn: ReturnSlot | null;
     aliasesUsed: Uint32Vector;
@@ -398,6 +400,8 @@ export class Frame {
         this.raises = false;
         this.loud = 0;
         this.failureRead = false;
+        this.resultOrigin = null;
+        this.returning = null;
         this.loop = null;
         this.environment = null;
         this.pendingReturn = null;

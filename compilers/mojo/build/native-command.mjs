@@ -22,7 +22,7 @@ function ran(folder, command, words, env = process.env) {
 }
 
 // Threads of Mojo at the same time. Each of them needs memory.
-const threads = "4";
+export const threads = "1";
 
 export async function nativeCommand(folder, output, [command, ...words], javascript = null) {
     const line = ran(folder, command, [...words, "build"])

@@ -14,7 +14,8 @@ import { type Frame } from "../frame/frame.js";
 import { heldAs, holding } from "../frame/held.js";
 import { method0, reference, take, type ExpressionId, invoke0, method1, typeValue } from "../frame/expression.js";
 import type { Reading } from "../frame/source.js";
-import { contentType, runtime1 } from "../types/typing.js";
+import { returned, returning } from "../frame/returning.js";
+import { boundContent, contentType, runtime1 } from "../types/typing.js";
 import { typedInput } from "../values/union.js";
 import { deliveredType, readInput } from "./places.js";
 import { ArmValue, Cast, Read } from "@core/bodies/expressions";
@@ -41,7 +42,9 @@ export function joinPlace(
     if (kind.same(kindVoid) || kind.same(kindNever)) {
         return null;
     }
-    const form = contentType(frame.link, type, access);
+    const from = returning(frame, id) ? frame.resultOrigin : null;
+    const form =
+        from === null ? contentType(frame.link, type, access) : boundContent(frame.link, null, type, access, from);
     const row = reading.body.expression(id);
     const name = frame.proposed(row.names);
     if (pauses(frame, id)) {
@@ -111,7 +114,9 @@ export function joined(reading: Reading, frame: mut<Frame>, join: Join, use: Use
     const loan = !join.access.owned() && !join.access.mutable();
     const operand = loan ? readInput(reading, frame, use, value) : value;
     const given = typedInput(frame, source, result, join.access.owned(), operand);
-    const selected = holding(frame.link, given, mode);
+    const selected = returning(frame, join.expression)
+        ? returned(reading, frame, use, given, mode)
+        : holding(frame.link, given, mode);
     join.give(frame, selected);
 }
 

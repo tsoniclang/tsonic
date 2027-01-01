@@ -1,3 +1,4 @@
+/** [lld] Apply the return projection also to a present coalescing branch. Do not change either branch evaluation or its cleanup. */
 /** [lld] Use the native form of the selected result for conditional and coalescing reads. Extract a present borrowed optional through the common arm projection and convert a text span to an owner only for a selected copy. */
 /** [lld] Use the original type of each construction expression for all forms of list construction, including a prefix before a spread. The receiver supplies the type only if there is no expression template. */
 /** [lld] Pass the consumer's demand into observation before constructing a stable loan. Evaluate once and retain the original operand order. */

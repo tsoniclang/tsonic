@@ -115,6 +115,7 @@ import { binary, reference, member, method0, negated, invoke as invokeNative, li
 import type { ExpressionId } from "../frame/expression.js";
 import { Growing } from "../frame/frame.js";
 import type { Frame } from "../frame/frame.js";
+import { returned, returning } from "../frame/returning.js";
 import { exposed, heldAs, holding } from "../frame/held.js";
 import { decide } from "../frame/signals.js";
 import type { Reading } from "../frame/source.js";
@@ -577,7 +578,9 @@ function writeCoalesce(
         complete(reading, frame, node.acquire);
     }
     if (result !== null) {
-        const selected = holding(frame.link, inner, mode);
+        const selected = returning(frame, id)
+            ? returned(reading, frame, node.left, inner, mode)
+            : holding(frame.link, inner, mode);
         join.give(frame, selected);
     }
     if (node.installs.yes !== null) {

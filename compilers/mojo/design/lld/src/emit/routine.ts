@@ -15,7 +15,8 @@ import type { SelectedBody, Signature } from "@program/targets/control/bodies";
 import type { Block } from "../tree/block.js";
 import type { Routine } from "../tree/routine.js";
 import type { Run } from "../tree/run.js";
-import type { Parameter } from "../tree/type.js";
+import type { Id } from "@base/identity/id";
+import type { Type, Parameter } from "../tree/type.js";
 import type { Frame } from "./frame/frame.js";
 import type { Link } from "./frame/link.js";
 
@@ -25,7 +26,13 @@ export function bindInputs(reading: Reading, frame: mut<Frame>): Run<Parameter> 
 }
 
 /** [lld] Use signature.result and fails, or the selected task result convention. Attach definition.site and the cost hint without changing identity. */
-export function sourceRoutine(link: mut<Link>, body: SelectedBody, inputs: Run<Parameter>, code: Block): Routine {
+export function sourceRoutine(
+    link: mut<Link>,
+    body: SelectedBody,
+    inputs: Run<Parameter>,
+    code: Block,
+    from: Id<Type> | null,
+): Routine {
     design();
 }
 

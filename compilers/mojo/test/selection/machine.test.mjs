@@ -660,6 +660,7 @@ test("two modules can declare and lend constants of the same name", () => {
                 import { second } from "./right";
                 export function main(): void {
                     const text = "local";
+                    if(first(text,true) !== text || second(text,true) !== text) throw new Error("input");
                     if(first(text,false) !== "first is longer than a short string" ||
                        second(text,false) !== "second is longer than a short string") throw new Error("same key");
                 }`,
@@ -674,6 +675,9 @@ test("two modules can declare and lend constants of the same name", () => {
     );
     assert.equal(keys.length, 2);
     assert.equal(new Set(keys).size, 2);
+    const written = files.map(file => file.text).join("\n");
+    assert.match(written, /StringSpan\[origin_of\(s\)\]/);
+    assert.match(written, /withintext\(s, fallback\(\)\)/);
     assert.equal(runOutput(files, "constant-modules"), "");
 });
 

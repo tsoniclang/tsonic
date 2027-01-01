@@ -1,3 +1,4 @@
+/** [lld] Use the exact signature origin for the local that joins alternatives of a returned read. Apply the same result projection on each branch as on a direct return. */
 /** [lld] The join uses the standard storage form, so a borrowed text selects a descriptor on either branch, including a suspended branch. Do not extract an address from a span. */
 import type { Variable } from "../../tree/statement.js";
 /** [lld] The selected order supplies the waits of a branch. */

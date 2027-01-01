@@ -77,7 +77,9 @@ export function writeBody(
         frame.begin();
         frame.statement(new Protect(code, new Handler(failure, caught), null));
         const wrapped = frame.end();
-        return sourceRoutine(frame.link, body, inputs, wrapped);
+        const from = frame.resultOrigin;
+        return sourceRoutine(frame.link, body, inputs, wrapped, from);
     }
-    return sourceRoutine(frame.link, body, inputs, code);
+    const from = frame.resultOrigin;
+    return sourceRoutine(frame.link, body, inputs, code, from);
 }

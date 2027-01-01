@@ -1,3 +1,4 @@
+/** [lld] The parameter bindings determine the result origin before entering the body. Pass that same type node to the signature. */
 /** [lld] Use the selected order of this body and domain for storage, splits and the frame. */
 /** [lld]
  * Owns: One visit to the closed body in its selected execution domain.

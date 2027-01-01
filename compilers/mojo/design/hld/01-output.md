@@ -61,6 +61,7 @@ The [file disposition](writer.md#file-disposition) lists the transitions. This i
           events.ts              Direct phase and context reads in the current activation
           expression.ts         short names for making rows of the tree
           frame.ts               The native routine, current block and named joins under construction
+          returning.ts           Check result owners for direct returns and their alternatives
           held.ts                The forms in which a place holds a value, a loan or a change
           kernel.ts              Output names for selected device instances and launch adapters
           link.ts                Module bindings, native dependency requests and source locations
@@ -395,7 +396,7 @@ The target folders are ordered `tree`, `runtime`, `printer`, `layout`, `selectio
 | `src/emit/expressions` | `expression.ts`, `growth.ts`, `joins.ts`, `places.ts` |
 | `src/emit/statements` | `exits.ts`, `statement.ts` |
 | `src/emit/suspension` | `resume.ts` |
-| `src/emit/frame` | `bindings.ts`, `comments.ts`, `ends.ts`, `events.ts`, `expression.ts`, `frame.ts`, `held.ts`, `kernel.ts`, `link.ts`, `signals.ts`, `source.ts` |
+| `src/emit/frame` | `bindings.ts`, `comments.ts`, `ends.ts`, `events.ts`, `expression.ts`, `frame.ts`, `held.ts`, `kernel.ts`, `link.ts`, `returning.ts`, `signals.ts`, `source.ts` |
 | `src/emit/operations` | `invoke.ts` |
 | `src/emit/releases` | `ending.ts`, `pending.ts`, `step.ts`, `stepped.ts` |
 | `src/emit/slots` | `moved.ts`, `parts.ts`, `split.ts` |

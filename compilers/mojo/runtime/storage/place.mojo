@@ -31,6 +31,12 @@ def withinmut[O: MutOrigin, T: AnyType, P: MutOrigin](ref[P] place: T) -> Pointe
     return Pointer(to=place).unsafe_origin_cast[O]()
 
 
+@always_inline
+def withintext[Owner: AnyType, O: ImmOrigin, //](ref[O] owner: Owner, text: StringSpan) -> StringSpan[O]:
+    """Only the same valid UTF-8 bytes kept stable by the proven owner for O may use this read origin."""
+    return StringSpan(unsafe_from_utf8=text.as_bytes().unsafe_origin_cast[O]())
+
+
 def _makeconstant[T: Movable, make: def() thin -> T]() -> Optional[Pointer[NoneType, MutUntrackedOrigin]]:
     var owner = OwnedPointer[T](init_with=lambda (): make())
     return owner^.unsafe_take_allocation().unsafe_leak().unsafe_bitcast[NoneType]()

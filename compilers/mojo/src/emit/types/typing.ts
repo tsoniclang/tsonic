@@ -365,19 +365,33 @@ export function declaredType(link: mut<Link>, source: TypeId | null, type: TypeI
 }
 
 export function declaredContent(link: mut<Link>, source: TypeId | null, type: TypeId, content: PassingMode): Id<Type> {
+    return boundContent(link, source, type, content, null);
+}
+
+export function boundContent(
+    link: mut<Link>,
+    source: TypeId | null,
+    type: TypeId,
+    content: PassingMode,
+    from: Id<Type> | null,
+): Id<Type> {
     if (
         (link.variables === null && link.genericContract === null) ||
         source === null ||
         !link.program.types.at(source).open
     ) {
-        return contentType(link, type, content);
+        return from === null || content.owned()
+            ? contentType(link, type, content)
+            : lent(link, type, content.mutable(), from);
     }
     if (
         content.read() &&
         spanArm(link, type) &&
         variableIndex(link, source, link.genericOwner, link.genericRoutine) === null
     ) {
-        return contentType(link, type, content);
+        return from === null || content.owned()
+            ? contentType(link, type, content)
+            : lent(link, type, content.mutable(), from);
     }
     const form = loanForm(link.program, type, content.mutable());
     if (!content.owned() && form.same(loanMaybe)) {
@@ -387,13 +401,16 @@ export function declaredContent(link: mut<Link>, source: TypeId | null, type: Ty
             throw new Error("Missing optional loan substitution");
         }
         if (spanArm(link, actual)) {
-            return loanType(link, type, false);
+            return from === null ? loanType(link, type, false) : lent(link, type, false, from);
         }
-        const inside = declaredContent(link, arm, actual, content);
+        const inside = boundContent(link, arm, actual, content, from);
         return link.typeOf1(intrinsicOptional, inside);
     }
     const value = declaredType(link, source, type);
-    return content.owned() || form.same(loanValue) ? value : pointerTo(link, value, content.mutable());
+    if (content.owned() || form.same(loanValue)) {
+        return value;
+    }
+    return from === null ? pointerTo(link, value, content.mutable()) : link.typeOf2(intrinsicPointer, value, from);
 }
 
 export function declaredInput(
@@ -562,23 +579,23 @@ export function spanArm(link: Link, type: TypeId): boolean {
 export function loanType(link: mut<Link>, type: TypeId, change: boolean): Id<Type> {
     // A device pointer targets the projected value. Do not share its type with a loan from the host.
     if (link.inDevice() && link.gpu.forms.lookup(type.position, 0) !== null) {
-        return lent(link, type, change);
+        return lent(link, type, change, null);
     }
     const known = link.knownType(type, change ? formChange : formRead);
     if (known !== null) {
         return known;
     }
-    const result = lent(link, type, change);
+    const result = lent(link, type, change, null);
     link.setType(type, change ? formChange : formRead, result);
     return result;
 }
 
-function lent(link: mut<Link>, type: TypeId, change: boolean): Id<Type> {
+function lent(link: mut<Link>, type: TypeId, change: boolean, bound: Id<Type> | null): Id<Type> {
     const form = loanForm(link.program, type, change);
     if (form.same(loanValue)) {
         return valueType(link, type);
     }
-    const from = origin(link, change);
+    const from = bound === null ? origin(link, change) : bound;
     if (!change && spanArm(link, type)) {
         return link.typeOf1(intrinsicStringSpan, from);
     }
@@ -589,7 +606,7 @@ function lent(link: mut<Link>, type: TypeId, change: boolean): Id<Type> {
     }
     const arm = onlyArm(link.program, type);
     if (form.same(loanMaybe) && arm !== null) {
-        const inside = loanType(link, arm, false);
+        const inside = bound === null ? loanType(link, arm, false) : lent(link, arm, false, bound);
         return link.typeOf1(intrinsicOptional, inside);
     }
     if (form.same(loanUnion) || form.same(loanWide)) {

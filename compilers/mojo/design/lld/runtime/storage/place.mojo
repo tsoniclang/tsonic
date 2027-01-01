@@ -17,6 +17,10 @@ def withinmut[O: MutOrigin, T: AnyType, P: MutOrigin](ref[P] place: T) -> Pointe
     """At a change return only, pass the origin of the exact root of this stable mutable projection."""
     ...
 
+def withintext[Owner: AnyType, O: ImmOrigin, //](ref[O] owner: Owner, text: StringSpan) -> StringSpan[O]:
+    """At a return, the same already valid bytes remain stable in owner throughout O."""
+    ...
+
 def constantplace[T: Movable, name: StaticString, make: def() thin -> T]() -> Pointer[T, ImmStaticOrigin]:
     """The published allocation keeps the same address throughout the process."""
     ...

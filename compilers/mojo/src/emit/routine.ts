@@ -1,4 +1,4 @@
-import { intrinsicStringSpan } from "../tree/intrinsic.js";
+import { intrinsicPointer, intrinsicStringSpan, intrinsicStaticOrigin } from "../tree/intrinsic.js";
 import { settle } from "./expressions/places.js";
 import { movedOut } from "./slots/moved.js";
 import { type Frame } from "./frame/frame.js";
@@ -8,6 +8,7 @@ import {
     type Signature,
     Device,
     Host,
+    Ordinary,
     Executor,
     ConstructorBody,
     type SelectedBody,
@@ -16,14 +17,25 @@ import { type borrow, Error, is, type uint32, type mut } from "@platform/core";
 import { fixedCapture } from "./types/fixed.js";
 import type { ClosureKey, InstanceKey } from "@core/storage/key";
 import { Binding } from "../tree/binding.js";
-import { conventionOwn, conventionRead, SignatureInput, Outcome, Parameter } from "../tree/type.js";
+import {
+    type Type,
+    OriginOf,
+    originRead,
+    originChange,
+    Associated,
+    conventionOwn,
+    conventionRead,
+    SignatureInput,
+    Outcome,
+    Parameter,
+} from "../tree/type.js";
 import { load, member, reference, type ExpressionId } from "./frame/expression.js";
 import { capturedInput, capturedName, captureName } from "./types/environment.js";
 import { needsFrame } from "../selection/frames.js";
 import {
     whichType,
     cellInput,
-    declaredContent,
+    boundContent,
     declaredInput,
     spanInput,
     declaredType,
@@ -132,7 +144,10 @@ export function bindInputs(reading: Reading, frame: mut<Frame>): Run<Parameter> 
     for (let i: uint32 = 0; i < rowCount(sig.parameters); i += 1) {
         parameter(reading, frame, rowAt(sig.parameters, i), inputs, object === null ? i : i + 1);
     }
-    return frame.link.tree.parameters.run(inputs);
+    const parameters = frame.link.tree.parameters.run(inputs);
+    const from = resultOrigin(frame.link, reading.body, parameters);
+    frame.resultOrigin = from;
+    return parameters;
 }
 
 // Whether a suspended body reads a capture that has no field of its own in the frame. The frame then keeps the environment.
@@ -156,18 +171,95 @@ function framedEnvironment(frame: mut<Frame>): ExpressionId {
     return load(frame.link.tree, field, true);
 }
 
-export function sourceRoutine(link: mut<Link>, body: SelectedBody, inputs: Run<Parameter>, code: Block): Routine {
+// Source parameters are the suffix after any generated environment, loop or constructor selector.
+function inputName(link: Link, inputs: Run<Parameter>, at: uint32): Id<Binding> {
+    const id = link.tree.parameters.item(inputs, at);
+    return link.tree.parameters.at(id).binding;
+}
+
+function listed(names: IdList<Binding>, binding: Id<Binding>): boolean {
+    for (let index: uint32 = 0; index < names.count(); index += 1) {
+        if (names.at(index).same(binding)) {
+            return true;
+        }
+    }
+    return false;
+}
+
+function resultOrigin(link: mut<Link>, body: SelectedBody, inputs: Run<Parameter>): Id<Type> | null {
+    const signature: borrow<Signature> = body.signature;
+    const result = signature.result;
+    if (result.mode.owned() || !is<Host>(body.domain) || !is<Ordinary>(body.form)) {
+        return null;
+    }
+    const key = body.id;
+    const method = is<Id<InstanceKey>>(key) && link.names.methods.name(key) !== null;
+    const first = inputs.count - rowCount(signature.parameters);
+    let receiver = false;
+    let mutable = false;
+    let names = new IdList<Binding>();
+    const origins = link.program.types.binding(result.origins);
+    for (let i: uint32 = 0; i < origins.count(); i += 1) {
+        const row = origins.at(i);
+        const position = row.parameter;
+        const source = position === null ? signature.receiver : rowAt(signature.parameters, position);
+        if (source === null) {
+            throw new Error("Result origin has no receiver");
+        }
+        const self = position === null && method;
+        mutable = mutable || body.binding(source).mode.mutable();
+        if (row.carried && origins.count() === 1) {
+            if (self) {
+                return link.plain(result.mode.mutable() ? originChange : originRead);
+            }
+            const name = inputName(link, inputs, position === null ? first - 1 : first + position);
+            const owner = link.plain(name);
+            return link.plain(new Associated(owner, "origin"));
+        }
+        if (self) {
+            receiver = true;
+        } else {
+            const name = inputName(link, inputs, position === null ? first - 1 : first + position);
+            if (!listed(names, name)) {
+                names.append(name);
+            }
+        }
+    }
+    if (!receiver && names.count() === 0) {
+        return link.plain(intrinsicStaticOrigin);
+    }
+    const run = link.tree.bindings.run(names);
+    return link.plain(new OriginOf(receiver, run, mutable && result.mode.read()));
+}
+
+export function sourceRoutine(
+    link: mut<Link>,
+    body: SelectedBody,
+    inputs: Run<Parameter>,
+    code: Block,
+    from: Id<Type> | null,
+): Routine {
     const result = body.signature.result;
     const key = body.id;
     const declared =
         link.variables !== null && is<Id<InstanceKey>>(key) ? link.names.families.source.result(key) : null;
-    const output = is<ConstructorBody>(body.form)
-        ? null
-        : declared !== null && link.program.types.at(declared).open
-          ? declaredContent(link, declared, result.type, result.mode)
-          : wholeResult(link, body.number, result.type, result.mode)
-            ? resultPointer(link, result.type)
-            : resultType(link, result.type, result.mode.owned(), result.mode.mutable());
+    let output: Id<Type> | null = null;
+    if (!is<ConstructorBody>(body.form)) {
+        if (declared !== null && link.program.types.at(declared).open) {
+            output = boundContent(link, declared, result.type, result.mode, from);
+        } else if (wholeResult(link, body.number, result.type, result.mode)) {
+            if (from === null) {
+                output = resultPointer(link, result.type);
+            } else {
+                const value = declaredType(link, null, result.type);
+                output = link.typeOf2(intrinsicPointer, value, from);
+            }
+        } else if (from !== null) {
+            output = boundContent(link, null, result.type, result.mode, from);
+        } else {
+            output = resultType(link, result.type, result.mode.owned(), result.mode.mutable());
+        }
+    }
     const error = body.signature.fails && is<Host>(body.domain) ? link.runtimeType(runtimeFailure) : null;
     const outcome = new Outcome(output, error);
     if (!is<Id<InstanceKey>>(key) || link.program.attributes.count() === 0) {
