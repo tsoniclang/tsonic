@@ -244,7 +244,7 @@ export function run(): boolean {
     for (const name of ["gather", "save"]) {
         const fn = body.match(new RegExp("fn " + name + "\\([^]*?\\n\\}"))?.[0];
         assert.ok(fn, body);
-        assert.doesNotMatch(fn, /\b(?:value|line|part)\.(?:to_owned|clone)\(\)/);
+        assert.doesNotMatch(fn, /\.to_owned\(\)|\.clone\(\)/);
     }
     checkClient(project, "assert!(library::run()?);");
 });
