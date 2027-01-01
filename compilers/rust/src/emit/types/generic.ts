@@ -1,3 +1,4 @@
+import { Cleanup } from "@core/storage/layout";
 import type { Term } from "../../layout/bounds.js";
 import type { Layout } from "../../layout/layout.js";
 import { nullable } from "../../layout/union.js";
@@ -46,11 +47,14 @@ function endBound(layout: Layout, type: TypeId, ordered: boolean): string | null
 
 export function releaseParameters(tree: mut<Tree>, forms: Forms, owner: TypeId): Run<Type> | null {
     const count = forms.layout.families.arity(forms.program, owner);
+    const cleanup = forms.program.cleanup(owner);
+    const hook = is<Cleanup>(cleanup) && !forms.layout.nativeEnd(owner) ? cleanup.hook : null;
     let slots = new IdList<Type>();
     for (let i: uint32 = 0; i < count; i += 1) {
         let slot = parameter(i);
         const ordered = forms.layout.families.orderedStorage(forms.program, owner, i);
-        if (ordered || forms.program.types.kind(owner).same(kindUnion)) {
+        const called = hook !== null && forms.layout.families.varying(hook, i);
+        if (ordered || called || forms.program.types.kind(owner).same(kindUnion)) {
             const argument = forms.layout.families.argument(forms.program, owner, owner, i);
             slot.requirement = endBound(forms.layout, argument, ordered);
         }

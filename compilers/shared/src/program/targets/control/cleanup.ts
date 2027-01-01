@@ -928,8 +928,12 @@ export class EntryOrder {
     }
 
     same(left: EntryKey, right: EntryKey): boolean {
-        const match = this.right(left.position);
-        return match !== null && match === right.position;
+        return this.pair(left.position, right.position);
+    }
+
+    private pair(left: uint32, right: uint32): boolean {
+        const match = this.right(left);
+        return match !== null && match === right;
     }
 
     propagates(side: uint32, entry: EntryKey): boolean {
@@ -979,14 +983,27 @@ export class EntryOrder {
     }
 
     // A finally block that the transfer runs before it goes on.
-    private sameWaiting(a: Waiting, b: Waiting, x: BodyStamp, y: BodyStamp): boolean {
+    private sameWaiting(a: Waiting, b: Waiting): boolean {
         return (
             points(a.protect, b.protect) &&
-            this.same(new EntryKey(x, a.entry), new EntryKey(y, b.entry)) &&
+            this.pair(a.entry, b.entry) &&
             samePending(a.pending, b.pending) &&
             sameArrivals(a.resume, b.resume) &&
             samePoints(a.closing, b.closing)
         );
+    }
+
+    // The finally blocks that still wait, and the closing points, where two bodies reach the same place.
+    sameContext(a: Context, b: Context): boolean {
+        if (!samePoints(a.closing, b.closing) || rowCount(a.waiting) !== rowCount(b.waiting)) {
+            return false;
+        }
+        for (let i: uint32 = 0; i < rowCount(a.waiting); i += 1) {
+            if (!this.sameWaiting(rowAt(a.waiting, i), rowAt(b.waiting, i))) {
+                return false;
+            }
+        }
+        return true;
     }
 
     sameDeparture(x: Departure, y: Departure): boolean {
@@ -994,19 +1011,12 @@ export class EntryOrder {
             !this.same(x.entry, y.entry) ||
             rowCount(x.crossed) !== rowCount(y.crossed) ||
             !sameArrivals(x.continuation, y.continuation) ||
-            !samePoints(x.context.closing, y.context.closing) ||
-            rowCount(x.context.waiting) !== rowCount(y.context.waiting)
+            !this.sameContext(x.context, y.context)
         ) {
             return false;
         }
         for (let i: uint32 = 0; i < rowCount(x.crossed); i += 1) {
             if (rowAt(x.crossed, i).position !== rowAt(y.crossed, i).position) {
-                return false;
-            }
-        }
-        for (let i: uint32 = 0; i < rowCount(x.context.waiting); i += 1) {
-            const left = rowAt(x.context.waiting, i);
-            if (!this.sameWaiting(left, rowAt(y.context.waiting, i), x.entry.owner, y.entry.owner)) {
                 return false;
             }
         }

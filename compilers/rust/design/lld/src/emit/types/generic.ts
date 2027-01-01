@@ -99,7 +99,7 @@ export function wrapped(tree: mut<Tree>, storage: Type, value: Type): Type {
     design();
 }
 
-/** [lld] Bind the end traits on the implementation independently of the arguments on the declaration. */
+/** [lld] Bind the end traits on the implementation independently of the arguments on the declaration. An explicit release that calls a generic cleanup hook must satisfy the same bound as that method on each varying receiver parameter, including an element ended by the hook inside raw storage. Native Drop requires no additional bound. */
 export function releaseParameters(tree: mut<Tree>, forms: Forms, owner: TypeId): Run<Type> | null {
     design();
 }

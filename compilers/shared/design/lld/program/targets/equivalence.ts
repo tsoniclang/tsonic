@@ -4,7 +4,9 @@
  * so read local positions and phases inside the established correspondence.
  * Preserve every support path, activation, saved value and failure continuation.
  * Match loop destinations and handler entries by local position, including pending
- * payload and error binding. Refuse an unpaired finalizer context or suspension.
+ * payload and error binding. A place inside a finally block has one row of outcomes
+ * for each way into the block. Pair these rows in their order and compare the context
+ * of each through the entry correspondence. Refuse a suspension.
  * A failed arm may differ only at a direct propagation already checked
  * in the entry correspondence. Retain every other outcome and compare
  * all replacement and departure keys through that same correspondence.

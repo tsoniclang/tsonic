@@ -282,6 +282,7 @@ Each folder holds at most 20 units directly, preferably 15. A source, native imp
         owner-boundaries.test.mjs   thread promises with safe sibling modules
         places.test.mjs       direct places from part 3 and ordered tests from part 4
         projections.test.mjs  checked element access and payload bindings across both outcomes
+        ownership.test.mjs    input order, owner transfer and generic cleanup
         entry.test.mjs        ordered calls and a single borrowed result per projection
         offsets.test.mjs      scalar boundaries through ordinary text library calls
         generators.test.mjs   producer delivery, claim and close

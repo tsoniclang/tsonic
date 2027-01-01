@@ -189,7 +189,41 @@ function failure(a: Outcome | null, b: Outcome | null, order: EntryOrder): boole
     return outcome(a, b, order);
 }
 
-function outcomes(a: Outcomes, b: Outcomes, first: TypeId | null, second: TypeId | null, order: EntryOrder): boolean {
+// What the result of both bodies is, and the correspondence of their cleanup.
+class Pairing {
+    readonly first: TypeId | null;
+    readonly second: TypeId | null;
+    readonly order: borrow<EntryOrder, order>;
+
+    constructor(first: TypeId | null, second: TypeId | null, order: EntryOrder) {
+        this.first = first;
+        this.second = second;
+        this.order = order;
+    }
+}
+
+// A place inside a finally block has one row of outcomes for each way into the block.
+function everyOutcome(a: Event, b: Event, pairing: Pairing): boolean {
+    const u: borrow<Outcomes | List<Outcomes>> = a.outcomes;
+    const v: borrow<Outcomes | List<Outcomes>> = b.outcomes;
+    if (is<Outcomes>(u)) {
+        return is<Outcomes>(v) && outcomes(u, v, pairing);
+    }
+    if (is<Outcomes>(v) || rowCount(u) !== rowCount(v)) {
+        return false;
+    }
+    for (let i: uint32 = 0; i < rowCount(u); i += 1) {
+        if (!outcomes(rowAt(u, i), rowAt(v, i), pairing)) {
+            return false;
+        }
+    }
+    return true;
+}
+
+function outcomes(a: Outcomes, b: Outcomes, pairing: Pairing): boolean {
+    const first = pairing.first;
+    const second = pairing.second;
+    const order: borrow<EntryOrder> = pairing.order;
     // Only a return can deliver its checked result in this subset. The caller
     // has already compared both result types with their parameters restored.
     if (a.delivered !== null || b.delivered !== null) {
@@ -208,10 +242,7 @@ function outcomes(a: Outcomes, b: Outcomes, first: TypeId | null, second: TypeId
         }
     }
     return (
-        rowCount(a.context.waiting) === 0 &&
-        rowCount(b.context.waiting) === 0 &&
-        rowCount(a.context.closing) === 0 &&
-        rowCount(b.context.closing) === 0 &&
+        order.sameContext(a.context, b.context) &&
         a.completesReceiver === b.completesReceiver &&
         a.conditionalReceiver === b.conditionalReceiver &&
         (a.replacement === null
@@ -295,11 +326,10 @@ export function events(
     if (rowCount(a) !== rowCount(b)) {
         return false;
     }
+    const pairing = new Pairing(first, second, order);
     for (let i: uint32 = 0; i < rowCount(a); i += 1) {
         const x = rowAt(a, i);
         const y = rowAt(b, i);
-        const u: borrow<Outcomes | List<Outcomes>> = x.outcomes;
-        const v: borrow<Outcomes | List<Outcomes>> = y.outcomes;
         if (
             x.reachable !== y.reachable ||
             x.priorWrite !== y.priorWrite ||
@@ -308,16 +338,13 @@ export function events(
             !points(x.point, y.point) ||
             x.frameOccupancy !== null ||
             y.frameOccupancy !== null ||
-            x.resumesWaiting ||
-            y.resumesWaiting ||
+            x.resumesWaiting !== y.resumesWaiting ||
             rowCount(x.separations) !== 0 ||
             rowCount(y.separations) !== 0 ||
             x.releaseFrom !== y.releaseFrom ||
             x.giveTo !== null ||
             y.giveTo !== null ||
-            !is<Outcomes>(u) ||
-            !is<Outcomes>(v) ||
-            !outcomes(u, v, first, second, order)
+            !everyOutcome(x, y, pairing)
         ) {
             return false;
         }

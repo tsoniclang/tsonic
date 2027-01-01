@@ -455,3 +455,94 @@ export function main():void {work();}`;
     );
     assert.deepEqual(result, { code: 0, output: "last\nfirst\n", errors: "" });
 });
+
+test("map storage shares fallible ends and clears every live row once after a failure", () => {
+    const { project, diagnostic } = emit(`
+import { Map } from "common:collections";
+class Left {
+    readonly job: Task<int32>;
+    constructor(job: owned<Task<int32>>) { this.job = move(job); }
+}
+class Right {
+    readonly job: Task<int32>;
+    constructor(job: owned<Task<int32>>) { this.job = move(job); }
+}
+export function run(a: owned<Task<int32>>, b: owned<Task<int32>>, c: owned<Task<int32>>, d: owned<Task<int32>>): boolean {
+    let left = new Map<int32, Left>();
+    let right = new Map<string, Right>();
+    left.set(1, new Left(move(a)));
+    left.set(2, new Left(move(b)));
+    right.set("first", new Right(move(c)));
+    right.set("second", new Right(move(d)));
+    let caught: int32 = 0;
+    try { left.clear(); } catch (e) { caught += 1; }
+    try { right.clear(); } catch (e) { caught += 1; }
+    return left.len() === 0 && right.len() === 0 && caught === 2;
+}`);
+    assert.equal(diagnostic, null, JSON.stringify(diagnostic));
+    const code = project.files.map(file => file.text).join("\n");
+    assert.equal(code.match(/pub struct Rows\w*[<{ ]/g)?.length, 1);
+    assert.match(code, /struct Row<T, U>/);
+    assert.match(code, /\bTryRelease\b/);
+    runClient(
+        project,
+        pending +
+            `
+fn main() {
+    library::case_driver::finish(async {
+        let ends = Rc::new(RefCell::new(Vec::new()));
+        let result = library::run(pending(&ends,0,false),pending(&ends,1,true),pending(&ends,2,true),pending(&ends,3,false));
+        assert!(result?);
+        assert_eq!(*ends.borrow(), [1,0,3,2]);
+        Ok(())
+    }).unwrap();
+}`,
+    );
+});
+
+test("an open element end in a release hook carries the method bound into the release implementation", () => {
+    const { project, diagnostic } = emit(`
+import { Block, allocate, put, end } from "lang:storage";
+import { unsafe } from "lang:unsafe";
+import { drop } from "lang:classes";
+class First {
+    readonly job: Task<int32>;
+    constructor(job: owned<Task<int32>>) { this.job = move(job); }
+}
+class Second {
+    readonly job: Task<int32>;
+    constructor(job: owned<Task<int32>>) { this.job = move(job); }
+}
+class Cell<T> {
+    private data: Block<T>;
+    constructor(value: owned<T>) {
+        this.data = allocate<T>(1);
+        unsafe(() => put(this.data, 0, move(value)));
+    }
+    @drop close(this: mut<Cell<T>>): void {
+        unsafe(() => end(this.data, 0));
+    }
+}
+export function run(left: owned<Task<int32>>, right: owned<Task<int32>>): void {
+    const first = new Cell<First>(new First(move(left)));
+    const second = new Cell<Second>(new Second(move(right)));
+}`);
+    assert.equal(diagnostic, null, JSON.stringify(diagnostic));
+    const code = project.files.map(file => file.text).join("\n");
+    assert.match(code, /struct Cell<T>/);
+    assert.match(code, /impl<T: (?:tsonic_runtime::)?TryRelease> TryRelease for Cell<T>/);
+    runClient(
+        project,
+        pending +
+            `
+fn main() {
+    library::case_driver::finish(async {
+        let ends = Rc::new(RefCell::new(Vec::new()));
+        let result = library::run(pending(&ends, 0, false), pending(&ends, 1, true));
+        assert_eq!(result.unwrap_err().place(), "other");
+        assert_eq!(*ends.borrow(), [1, 0]);
+        Ok(())
+    }).unwrap();
+}`,
+    );
+});
