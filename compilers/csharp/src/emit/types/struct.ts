@@ -171,5 +171,11 @@ function declaredField(
     const open = form === null ? null : openField(program, shapes.table.definitions, owner, position);
     const type = slotType(shapes, scopes, new Written(open, field.type, 0));
     const extra = form === null ? null : form.extra(position);
-    return storedField(shapes, extra === null ? type : type.named(extra), owner, position);
+    if (extra === null) {
+        return storedField(shapes, type, owner, position);
+    }
+    let own = type.named(extra.name);
+    own.variable = !extra.policy.isEmpty();
+    own.itemRelease = extra.policy;
+    return storedField(shapes, own, owner, position);
 }

@@ -123,9 +123,9 @@ export function main(): void {
     const other = new Stamp<Row, boolean>(true);
     if (row.tag.value !== 23 || !other.value) throw new Error("phantom");
 }`);
-    assert.match(code, /struct Stamp<T2>/);
-    assert.match(code, /Stamp<uint> _tag;/);
-    assert.match(code, /new Stamp<bool>\(true\)/);
+    assert.match(code, /struct Stamp<T, TItems>/);
+    assert.match(code, /Stamp<uint, PlainItems<uint>> _tag;/);
+    assert.match(code, /new Stamp<bool, PlainItems<bool>>\(true\)/);
     assert.doesNotMatch(code, /Stamp<Row,/);
 });
 
@@ -283,7 +283,7 @@ export function main(): void {
     const other = new Key<boolean>(7);
     if (twice(first.key) + twice(end.key) + other.position !== 24) throw new Error("narrowed key");
 }`);
-    assert.match(code, /readonly struct EntryKey\(Key<Entry> value\)/);
+    assert.match(code, /internal Maybe<Key> _key;/);
     assert.doesNotMatch(code, /ref readonly Key<Entry> \w+ = ref \w+\.Data\./);
 });
 
@@ -364,7 +364,7 @@ export function main(): void {
     for (const c of word.value) { if (c.code !== 0) n += 1; }
     if (n !== check.value || word.value !== "x🌙" || extend("x", true) !== "x") throw new Error("result");
 }`);
-    assert.match(code, /Pocket<string>/);
+    assert.match(code, /Pocket<string, PlainItems<string>>/);
     assert.match(code, /string Extend\(string value, bool fail\)/);
     assert.match(code, /string\.Concat\(/);
     assert.match(code, /StringScalars\.TryNextScalar\(/);

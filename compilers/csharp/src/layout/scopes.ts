@@ -5,7 +5,7 @@ import type { Definitions } from "@program/targets/definitions";
 import type { SharedShape } from "@program/targets/families";
 import type { Subject } from "@program/targets/parameters/subject";
 import { kindRecord } from "@types/domains/domains";
-import { ClassType, Variable, type TypeId } from "@types/rows/type-rows";
+import { Application, ClassType, Variable, type TypeId } from "@types/rows/type-rows";
 
 // A type as its declaration writes it and as it is in the body to write. The scope names the parameters of the declaration.
 export class Written implements ImplicitlyCopyable {
@@ -217,7 +217,10 @@ export function shapeOf(
 
 export function argumentAt(program: Program, owner: Written, position: uint32): Written {
     const declared = owner.declared;
-    const open = declared === null || !program.types.open(declared) ? null : program.types.argument(declared, position);
+    // F<T> does not say how the arguments of Pair<string, int32> come from F and T.
+    const written =
+        declared !== null && program.types.open(declared) && !is<Application>(program.types.at(declared).shape);
+    const open = written && declared !== null ? program.types.argument(declared, position) : null;
     return new Written(open, program.types.argument(owner.type, position), owner.scope);
 }
 

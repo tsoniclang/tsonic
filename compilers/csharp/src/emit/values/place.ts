@@ -1,3 +1,4 @@
+import { reachable } from "./optional.js";
 import { Declare, type Statement } from "../../tree/statement.js";
 import { armSlot, fieldSlot, itemSlot, writtenOf } from "../types/declared.js";
 import type { ImplicitlyCopyable } from "@platform/core";
@@ -318,7 +319,7 @@ function rebased(frame: mut<Frame>, value: uint32, origin: Origin): uint32 {
     const prefix = row.typePrefix;
     let parts: string[] = [];
     for (let i: uint32 = 0; i < row.parts.len(); i += 1) {
-        parts.push(row.parts[i]);
+        parts.push(reachable(row.parts[i]));
     }
     let sources: uint32[] = [];
     for (let i: uint32 = 0; i < row.children.len(); i += 1) {
@@ -334,8 +335,21 @@ function rebased(frame: mut<Frame>, value: uint32, origin: Origin): uint32 {
     return frame.add(move(step));
 }
 
+// The value of a lent optional stands at the same place, so a step to it writes nothing.
+function withoutSteps(frame: Frame, place: uint32): uint32 {
+    let at = place;
+    while (true) {
+        const row: borrow<Expression> = frame.routine.expressions[at];
+        if (!is<Syntax>(row) || !row.projection || row.children.len() !== 1 || !row.parts.join("").isEmpty()) {
+            return at;
+        }
+        at = row.children[0];
+    }
+}
+
 // A static lambda gets the owner of the place as its argument, so the loan costs one object and no environment.
-export function partLoan(frame: mut<Frame>, value: uint32): uint32 | null {
+export function partLoan(frame: mut<Frame>, place: uint32): uint32 | null {
+    const value = withoutSteps(frame, place);
     const outer = frame.type;
     const type = frame.routine.expressionTypes[value];
     if (type.address && type.cell) {

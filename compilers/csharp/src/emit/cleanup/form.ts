@@ -218,6 +218,12 @@ function part(
     if (!active) {
         return;
     }
+    if (slot.variable && slot.declared === null) {
+        release.slot = slot;
+        release.collect = end.collecting && fails;
+        end.add(move(release), line);
+        return;
+    }
     if (slot.declared === null) {
         stepRelease(steps, types[0], release.place, end, null);
         return;

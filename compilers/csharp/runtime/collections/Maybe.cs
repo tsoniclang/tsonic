@@ -35,6 +35,13 @@ internal static class Maybe
         if (value.HasValue) return ref value.Item;
         return ref Absent.Of<T>();
     }
+
+    // The same place for a loan, which can write.
+    internal static ref T Reach<T>(ref Maybe<T> value)
+    {
+        if (value.HasValue) return ref value.Value;
+        return ref Unsafe.NullRef<T>();
+    }
 }
 
 internal readonly struct MaybeItems<T, Policy> : Items<Maybe<T>> where Policy : struct, Items<T>

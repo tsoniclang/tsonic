@@ -1,7 +1,7 @@
 import { comparedValue } from "../values/transfer.js";
 import { formalSlot, operationSlot } from "../types/signature.js";
 import { type Shapes } from "../../layout/size.js";
-import { optionalForm } from "../values/optional.js";
+import { optionalForm, presentLoan } from "../values/optional.js";
 import { branchRole, errorRole } from "@program/targets/selection/suggestions";
 import { type Frame, StoredResult, chosen, callOnly, discard, finishNever, loaded, mark } from "../frame/frame.js";
 import type { Source } from "../frame/source.js";
@@ -820,7 +820,7 @@ export function writeArgument(
         const formal = listHome(source.layout, input, slot);
         interior = formal.interior;
         if (storedInput(source.layout.shapes, body, formalInput, formal)) {
-            return writeStoredLoan(frame, source, use);
+            return storedLoan(frame, source, use, formal.argument);
         }
         if (lendsOptional(formal) && input.mode.read()) {
             return writeInto(frame, source, use, type, optionalLoan(formal));
@@ -858,8 +858,14 @@ export function writeArgument(
 }
 
 export function writeStoredLoan(frame: mut<Frame>, source: Source, use: Use): uint32 {
+    return storedLoan(frame, source, use, false);
+}
+
+// `whole` is for an input whose declared type is a parameter.
+function storedLoan(frame: mut<Frame>, source: Source, use: Use, whole: boolean): uint32 {
     const value = writeReceiver(frame, source, use, use.mode.mutable(), new StoredResult(false));
-    return storedLocation(frame, source, use, value);
+    const loan = storedLocation(frame, source, use, value);
+    return whole || !use.mode.read() ? loan : presentLoan(frame, loan);
 }
 
 function callReceiver(frame: mut<Frame>, source: Source, node: Call<Use, Invocation>, use: Use): uint32 {

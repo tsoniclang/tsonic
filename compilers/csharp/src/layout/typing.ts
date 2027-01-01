@@ -134,7 +134,9 @@ function spelled(shapes: Shapes, scopes: Scopes | null, written: Written): Type 
         }
         const actual = scopes.actual(program, shapes.table.definitions, written);
         if (actual !== null) {
-            return itemType(shapes, scopes, actual);
+            let type = itemType(shapes, scopes, actual);
+            type.argument = true;
+            return type;
         }
         if (written.scope === 0 && scopes.fixed(program, written)) {
             return slotType(shapes, scopes, written.closed(written.type));
@@ -567,6 +569,7 @@ export function argumentTypes(shapes: Shapes, scopes: Scopes | null, written: Wr
     const form: borrow<GenericForm | null> = shapes.table.generics.form(written.type);
     let names: string[] = [];
     let policies: string[] = [];
+    let ends: string[] = [];
     const use = argumentsOf(program, definitions, written);
     for (let i: uint32 = 0; i < use.len(); i += 1) {
         if (!typed(program, use[i].actual.type) || (form !== null && form.names[i].name.isEmpty())) {
@@ -587,7 +590,14 @@ export function argumentTypes(shapes: Shapes, scopes: Scopes | null, written: Wr
     if (form !== null) {
         for (const extra of form.extras) {
             const field = program.field(program.at(fieldRun(program, written.type), extra.field));
-            names.push(slotName(armType(shapes, field.type)));
+            const item = armType(shapes, field.type);
+            names.push(slotName(item));
+            if (!extra.policy.isEmpty()) {
+                ends.push(itemPolicy(shapes, item));
+            }
+        }
+        for (const name of ends) {
+            names.push(name);
         }
         if (!form.hook.isEmpty()) {
             names.push(hookName(shapes, written.type));

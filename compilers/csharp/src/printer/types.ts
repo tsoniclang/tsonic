@@ -584,7 +584,11 @@ export class Symbols {
     }
 
     given(row: Applied | null): string {
-        return row === null ? "" : this.arguments(row.body, row.owner, row.own);
+        // C# reads the arguments of a struct from the receiver of an extension method.
+        if (row === null || (row.own.len() === 0 && this.extensions.contains(row.body))) {
+            return "";
+        }
+        return this.arguments(row.body, row.owner, row.own);
     }
 
     // A member has the parameters of its struct already. A static function repeats them.

@@ -14,9 +14,33 @@ import {
     placeStep,
     Reference,
     Syntax,
+    runtimeCall,
 } from "../../tree/expression.js";
 import type { Type } from "../../tree/type.js";
 import { discard, type Frame } from "../frame/frame.js";
+
+const readPlace = "global::Tsonic.Runtime.Maybe.Place(in ";
+const reachPlace = "global::Tsonic.Runtime.Maybe.Reach(ref ";
+
+// A lambda returns the place of an optional value as `ref`.
+export function reachable(start: string): string {
+    return start === readPlace ? reachPlace : start;
+}
+
+// Loan<Maybe<T>> as the Loan<T> of a function that takes `T | null`.
+export function presentLoan(frame: mut<Frame>, value: uint32): uint32 {
+    const actual = frame.routine.expressionTypes[value];
+    if (!actual.address || !actual.refReturn.isEmpty() || !actual.optional) {
+        return value;
+    }
+    const outer = frame.type;
+    frame.type = optionalLoan(actual);
+    frame.type.address = true;
+    const path = `, static place => ref ${reachPlace}place.Value))`;
+    const result = frame.add(runtimeCall("Loan", [".Field(", path], [value]));
+    frame.type = outer;
+    return result;
+}
 
 export function optionalForm(type: Type): boolean {
     return type.optional || type.lentOptional || type.nullable();
@@ -49,8 +73,8 @@ export function adapt(frame: mut<Frame>, value: uint32, wanted: Type): uint32 {
     }
     let result: uint32;
     if (wanted.lentOptional) {
-        const method = actual.optional ? "Maybe.Place" : "Absent.Place";
-        result = frame.add(placeStep([`global::Tsonic.Runtime.${method}(in `, ")"], [source]));
+        const start = actual.optional ? readPlace : "global::Tsonic.Runtime.Absent.Place(in ";
+        result = frame.add(placeStep([start, ")"], [source]));
     } else if (wanted.optional) {
         result = actual.lentOptional
             ? frame.add(new Syntax([`global::Tsonic.Runtime.${wanted.itemRelease}.Read(in `, ")"], [source]))

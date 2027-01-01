@@ -45,6 +45,8 @@ export class Type implements ImplicitlyCopyable {
         }
         return number;
     }
+    // The type that an application gives to a parameter. The declaration lends it as a whole: Loan<Maybe<T>>.
+    argument: boolean;
     // A parameter of the declaration that is written. Its values are taken, copied and ended through its policy.
     variable: boolean;
     itemRelease: string;
@@ -152,6 +154,7 @@ export class Type implements ImplicitlyCopyable {
         this.product = null;
         this.variable = false;
         this.itemRelease = "";
+        this.argument = false;
         this.optional = false;
         this.lentOptional = false;
         this.nestedOptional = false;

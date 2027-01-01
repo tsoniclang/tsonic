@@ -24,14 +24,16 @@ import { payloadOf, Policies } from "./policies.js";
 import { NativeParameter, shapeOf, Written } from "./scopes.js";
 
 // A field whose native form the parameters of its class cannot write: an atomic word, a fixed array or F<T>. Its type
-// parameter stands after the policies under the name of the field.
+// parameter stands after the policies under the name of the field. F<T> can have something to end, so it has a policy too.
 export class ExtraParameter implements ImplicitlyCopyable {
     readonly field: uint32;
     readonly name: string;
+    readonly policy: string;
 
-    constructor(field: uint32, name: string) {
+    constructor(field: uint32, name: string, policy: string) {
         this.field = field;
         this.name = name;
+        this.policy = policy;
     }
 }
 
@@ -69,14 +71,22 @@ export class GenericForm {
     }
 
     constraints(): string {
-        const end = this.hook.isEmpty() ? "" : ` where ${this.hook} : struct, EndHook<${this.definition()}>`;
-        return constraints(this.names) + end;
+        let text = constraints(this.names);
+        for (const row of this.extras) {
+            if (!row.policy.isEmpty()) {
+                text += ` where ${row.policy} : struct, Items<${row.name}>`;
+            }
+        }
+        if (!this.hook.isEmpty()) {
+            text += ` where ${this.hook} : struct, EndHook<${this.definition()}>`;
+        }
+        return text;
     }
 
-    extra(field: uint32): string | null {
+    extra(field: uint32): ExtraParameter | null {
         for (const row of this.extras) {
             if (row.field === field) {
-                return row.name;
+                return row;
             }
         }
         return null;
@@ -97,6 +107,11 @@ function parameterNames(names: NativeParameter[], extras: ExtraParameter[]): str
     }
     for (const row of extras) {
         result.push(row.name);
+    }
+    for (const row of extras) {
+        if (!row.policy.isEmpty()) {
+            result.push(row.policy);
+        }
     }
     return move(result);
 }
@@ -287,7 +302,8 @@ export class Generics {
                 const written = new Written(openField(program, source, type, i), field.type, 0);
                 if (!spellable(program, source, routines.limits, written)) {
                     const name = distinct("T" + title(field.name, true), taken);
-                    extras.push(new ExtraParameter(i, name));
+                    const ends = program.types.carrier(field.type) === null;
+                    extras.push(new ExtraParameter(i, name, ends ? distinct(name + "Items", taken) : ""));
                 }
             }
         }

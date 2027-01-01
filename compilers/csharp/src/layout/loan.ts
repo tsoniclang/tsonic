@@ -244,11 +244,11 @@ export function unionLoan(type: Type): Type {
 // A binding is a loan itself, so it is a value, and so is an optional one.
 export function bindingLoan(type: Type): boolean {
     const binding = "global::Tsonic.Runtime.Binding";
-    return type.keyword === binding || (type.optional && type.viewItem === binding);
+    return !type.argument && (type.keyword === binding || (type.optional && type.viewItem === binding));
 }
 
 export function lendsOptional(type: Type): boolean {
-    return type.optional && !bindingLoan(type);
+    return type.optional && !type.argument && !bindingLoan(type);
 }
 
 // A read loan of `T | null` is a reference to the T, or no reference.
