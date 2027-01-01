@@ -17,12 +17,20 @@ import type { Selected } from "./exports.js";
 import { RustNames, moduleWord } from "./names.js";
 import { concat } from "../platform/format.js";
 
-import { Module, type NativeAlias, type StaticValue, type Struct, type Trait, type SliceView } from "../tree/item.js";
+import {
+    Module,
+    type NativeAlias,
+    type StaticValue,
+    type Struct,
+    type StructEnd,
+    type Trait,
+    type SliceView,
+} from "../tree/item.js";
 import { TextIndex } from "@base/text/text-index";
 
 export class OutputModule {
     readonly id: ModuleId;
-    declarations: List<Struct | NativeAlias | Trait | SliceView | StaticValue>;
+    declarations: List<Struct | StructEnd | NativeAlias | Trait | SliceView | StaticValue>;
     path: string;
     name: string;
     parent: uint32 | null;
@@ -32,7 +40,7 @@ export class OutputModule {
     arrows: IdList<ClosureKey>;
 
     constructor(id: ModuleId, name: owned<string>, path: owned<string>) {
-        this.declarations = createList<Struct | NativeAlias | Trait | SliceView | StaticValue>();
+        this.declarations = createList<Struct | StructEnd | NativeAlias | Trait | SliceView | StaticValue>();
         this.parent = null;
         this.relative = null;
         this.children = createList<Module>();
@@ -332,7 +340,11 @@ export class OutputModules {
         this.positions.replace(id.position, rowCount(this.files));
     }
 
-    declare(this: mut<OutputModules>, id: ModuleId, row: Struct | NativeAlias | Trait | SliceView | StaticValue): void {
+    declare(
+        this: mut<OutputModules>,
+        id: ModuleId,
+        row: Struct | StructEnd | NativeAlias | Trait | SliceView | StaticValue,
+    ): void {
         const position = this.positions.at(id.position) - 1;
         appendRow(editRow(this.files, position).declarations, row);
     }

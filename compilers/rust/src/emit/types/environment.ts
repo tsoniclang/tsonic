@@ -12,7 +12,7 @@ import type { borrow, mut, uint32 } from "@platform/core";
 import { concat, decimal } from "../../platform/format.js";
 import { environmentName } from "../../layout/environment.js";
 import { Field, Receiver } from "../../tree/expression.js";
-import { Cleanup, CopyForm, FieldWord, Struct, StructForm } from "../../tree/item.js";
+import { Cleanup, CopyForm, FieldWord, Struct, StructEnd, StructForm } from "../../tree/item.js";
 import { Attempt, Defer, Destroy, type Statement } from "../../tree/statement.js";
 import type { Tree } from "../../tree/tree.js";
 import { Type } from "../../tree/type.js";
@@ -124,6 +124,8 @@ export function environment(tree: mut<Tree>, forms: Forms, id: ClosureId): boole
     end.certain = forms.layout.ends(arrow) && !forms.layout.releasing.throws(arrow);
     const name = environmentName(id);
     tree.usage.name(concat("crate::tsonic_types::", name));
-    tree.items.add(new Struct(name, run, form, end, null));
+    const row = new Struct(name, run, form, null);
+    tree.items.add(row);
+    tree.items.add(new StructEnd(row, end));
     return true;
 }

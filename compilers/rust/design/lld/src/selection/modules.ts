@@ -11,6 +11,7 @@
  * Use a distinguishing suffix for unrelated stems with a common spelling.
  * Apply Rust keyword escaping after the module prefix and punctuation rules.
  * Store the full scoped name on OutputModule so call sites use the same plan.
+ * Keep each struct end with its declaration. The list can contain several ends for a parametric declaration.
  * Excludes: Rediscovering selection, reachability or effects.
  */
 
@@ -22,6 +23,7 @@ import {
     type NativeAlias,
     type StaticValue,
     type Struct,
+    type StructEnd,
     type Trait,
     type SliceView,
 } from "../tree/item.js";
@@ -40,7 +42,7 @@ import { RustNames } from "./names.js";
 
 export class OutputModule {
     readonly id: ModuleId;
-    declarations: List<Struct | NativeAlias | Trait | SliceView | StaticValue>;
+    declarations: List<Struct | StructEnd | NativeAlias | Trait | SliceView | StaticValue>;
     path: string;
     name: string;
     parent: uint32 | null;
@@ -68,7 +70,11 @@ export class OutputModules {
     }
 
     /** [lld] Keep only the declaration in its home. Fields, bodies and usage belong to the single type tree. */
-    declare(this: mut<OutputModules>, id: ModuleId, row: Struct | NativeAlias | Trait | SliceView | StaticValue): void {
+    declare(
+        this: mut<OutputModules>,
+        id: ModuleId,
+        row: Struct | StructEnd | NativeAlias | Trait | SliceView | StaticValue,
+    ): void {
         design();
     }
 

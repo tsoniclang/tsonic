@@ -2,12 +2,13 @@
  * Only a structure whose selected cleanup changes it receives mut self in the step implementation.
  * When the owner is a generic application print the selected release binders after impl. The argument list beside the owner has no bounds.
  * Owns: Shared release signatures, calls and executor arguments.
+ * A queued step carries the end implementation that owns the applied receiver.
  * Excludes: Choosing ownership, control flow or evaluation order.
  */
 
 import { design } from "../../../design.js";
 import { type owned, type ImplicitlyCopyable, type mut, type uint32 } from "@platform/core";
-import type { Struct, Enumeration } from "../../tree/item.js";
+import type { StructEnd, Enumeration } from "../../tree/item.js";
 import type { Tree } from "../../tree/tree.js";
 import type { Writer } from "../writer.js";
 
@@ -58,7 +59,7 @@ export function queueName(group: uint32 | null): string {
  * the owner names the same for each of its own: `impl<'a> Step<EndGroup0<'a>> for Left<'a, 'a>`.
  */
 export class StepOwner implements ImplicitlyCopyable {
-    declaration: Struct | Enumeration | null;
+    declaration: StructEnd | Enumeration | null;
     readonly name: string;
     readonly lifetimes: uint32;
     readonly tied: boolean;

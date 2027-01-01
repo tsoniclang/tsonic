@@ -19,7 +19,10 @@ export function invocationEffect(forms: Forms, body: SelectedBody): TaskStart | 
         return false;
     }
     if (!is<Task>(form)) {
-        return body.signature.fails;
+        const id = body.id;
+        return is<Id<InstanceKey>>(id)
+            ? forms.layout.families.groups.written(forms.layout.selection, id).signature.fails
+            : body.signature.fails;
     }
     const output = forms.program.types.argument(body.signature.result.type, 0);
     return new TaskStart(forms.layout.releasePolicy(output), bodyExecutor(forms.layout.selection, body.number));

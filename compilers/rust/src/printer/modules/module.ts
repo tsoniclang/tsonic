@@ -39,12 +39,13 @@ import {
     Start,
     StaticValue,
     Struct,
+    StructEnd,
     ThreadImplementation,
     Trait,
 } from "../../tree/item.js";
 import { Routine } from "../../tree/routine.js";
 import type { Tree } from "../../tree/tree.js";
-import { sliceView, structure, threadImplementation, trait } from "../struct.js";
+import { releaseImpl, sliceView, structure, threadImplementation, trait } from "../struct.js";
 import { Statements } from "../statement.js";
 import { NestedBlocks, Writer } from "../writer.js";
 import type { Type } from "../../tree/type.js";
@@ -119,7 +120,7 @@ export class Draft {
 export function definitions(
     draft: owned<Draft>,
     tree: Tree,
-    rows: List<Struct | NativeAlias | Trait | SliceView | StaticValue>,
+    rows: List<Struct | StructEnd | NativeAlias | Trait | SliceView | StaticValue>,
     scopes: ImportNames,
     children: List<Module>,
 ): RustFile {
@@ -144,6 +145,10 @@ export function definitions(
             out.line();
             out.bind(row.name);
             structure(out, tree, row);
+        } else if (is<StructEnd>(row)) {
+            if (tree.usage.names(concat(prefix, row.name))) {
+                releaseImpl(out, tree, row);
+            }
         } else if (is<StaticValue>(row)) {
             if (!tree.usage.names(concat(prefix, row.name))) {
                 continue;
@@ -288,6 +293,10 @@ export function printModule(tree: Tree, publicTypes: Tree | null, path: string, 
             }
             out.bind(item.name);
             structure(out, tree, item);
+        } else if (is<StructEnd>(item)) {
+            if (tree.usage.names(concat("crate::", concat(prefix, item.name)))) {
+                releaseImpl(out, tree, item);
+            }
         } else if (is<Module>(item)) {
             if (modulesWritten) {
                 continue;

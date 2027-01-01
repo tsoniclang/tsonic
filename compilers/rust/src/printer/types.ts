@@ -28,23 +28,28 @@ import {
 import { concat, decimal } from "../platform/format.js";
 import { type Captured, type ClosureCase, type FunctionValue, type JobValue, TaskStart } from "../tree/expression.js";
 import type { ArrowForm, Parameter, Type } from "../tree/type.js";
-import { type Arrow, type Enumeration, Struct } from "../tree/item.js";
+import { type Arrow, type Enumeration, StructEnd } from "../tree/item.js";
 import { type ImplicitlyCopyable, is, type mut, type uint32 } from "@platform/core";
 import type { Tree } from "../tree/tree.js";
 import type { Writer } from "./writer.js";
 
-export function releaseApplication(out: mut<Writer>, tree: Tree, row: Struct | Enumeration, form: ReleaseForm): void {
+export function releaseApplication(
+    out: mut<Writer>,
+    tree: Tree,
+    row: StructEnd | Enumeration,
+    form: ReleaseForm,
+): void {
     releaseTrait(out, form);
     appliedOwner(out, tree, row, "'_");
     releaseSignature(out, form);
 }
 
-function appliedOwner(out: mut<Writer>, tree: Tree, row: Struct | Enumeration, lifetime: string): void {
-    out.text(is<Struct>(row) ? row.name : row.name);
-    const prefix = lifetimePrefix(is<Struct>(row) ? row.form.lifetimes : row.lifetime ? 1 : 0, lifetime);
-    const actuals = is<Struct>(row) ? row.releaseArguments : row.releaseArguments;
+function appliedOwner(out: mut<Writer>, tree: Tree, row: StructEnd | Enumeration, lifetime: string): void {
+    out.text(is<StructEnd>(row) ? row.name : row.name);
+    const prefix = lifetimePrefix(is<StructEnd>(row) ? row.lifetimes : row.lifetime ? 1 : 0, lifetime);
+    const actuals = is<StructEnd>(row) ? row.releaseArguments : row.releaseArguments;
     if (actuals === null) {
-        const parameters = is<Struct>(row) ? row.parameters : row.parameters;
+        const parameters = is<StructEnd>(row) ? row.parameters : row.parameters;
         out.text(typeParameters(tree, parameters, prefix, false));
     } else {
         argumentsOf(out, tree, actuals, prefix);
@@ -60,7 +65,7 @@ export function stepHeader(
 ): void {
     const row = owner.declaration;
     const queue = owner.tied ? concat(queueName(group), "<'a>") : queueName(group);
-    const parameters = row === null ? null : is<Struct>(row) ? row.releaseParameters : row.releaseParameters;
+    const parameters = row === null ? null : is<StructEnd>(row) ? row.releaseParameters : row.releaseParameters;
     if (row === null) {
         releaseHeader(out, concat(owner.name, lifetimeArguments(owner.lifetimes, "'_")), form);
     } else {

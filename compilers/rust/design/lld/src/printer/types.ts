@@ -11,13 +11,14 @@ import type { Run } from "../tree/run.js";
  * The parameter preceding a local rebinding is immutable. The local takes the writes.
  * Owns: Types.
  * Print applied types from their ordered type rows.
+ * Use the selected struct end or enumeration to spell its receiver. Do not recover receiver arguments from a storage declaration.
  * Excludes: Choosing ownership, control flow or evaluation order.
  */
 
 import { design } from "../../design.js";
 import { type Captured, type FunctionValue, type JobValue, TaskStart } from "../tree/expression.js";
 import type { ArrowForm, Parameter, Type } from "../tree/type.js";
-import type { Arrow, Enumeration, Struct } from "../tree/item.js";
+import type { Arrow, Enumeration, StructEnd } from "../tree/item.js";
 import type { ReleaseForm, StepOwner } from "./release/header.js";
 
 import { type mut, type uint32 } from "@platform/core";
@@ -37,7 +38,12 @@ export function stepHeader(
 }
 
 /** [lld] Print the release trait for the selected receiver with ordinary Rust type arguments, retaining each fixed argument and declaring only the actual binders. */
-export function releaseApplication(out: mut<Writer>, tree: Tree, row: Struct | Enumeration, form: ReleaseForm): void {
+export function releaseApplication(
+    out: mut<Writer>,
+    tree: Tree,
+    row: StructEnd | Enumeration,
+    form: ReleaseForm,
+): void {
     design();
 }
 

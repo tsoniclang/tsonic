@@ -196,8 +196,6 @@ export class Packing implements ImplicitlyCopyable {
 }
 
 export class Struct implements ImplicitlyCopyable {
-    releaseArguments: Run<Type> | null;
-    releaseParameters: Run<Type> | null;
     parameters: Run<Type> | null;
     marker: string | null;
     phantoms: Run<Type> | null;
@@ -206,26 +204,33 @@ export class Struct implements ImplicitlyCopyable {
     readonly fields: Run<Type>;
     readonly attributes: Run<Mark> | null;
     readonly form: StructForm;
-    readonly release: Cleanup | NativeDrop | Descent | null;
 
-    constructor(
-        name: owned<string>,
-        fields: Run<Type>,
-        form: StructForm,
-        release: Cleanup | NativeDrop | Descent | null,
-        attributes: Run<Mark> | null,
-    ) {
-        this.releaseArguments = null;
-        this.releaseParameters = null;
+    constructor(name: owned<string>, fields: Run<Type>, form: StructForm, attributes: Run<Mark> | null) {
         this.parameters = null;
         this.marker = null;
         this.phantoms = null;
         this.packing = null;
         this.attributes = attributes;
-        this.release = release;
         this.name = name;
         this.fields = fields;
         this.form = form;
+    }
+}
+
+export class StructEnd implements ImplicitlyCopyable {
+    readonly name: string;
+    readonly lifetimes: uint32;
+    readonly parameters: Run<Type> | null;
+    readonly release: Cleanup | NativeDrop | Descent;
+    releaseArguments: Run<Type> | null;
+    releaseParameters: Run<Type> | null;
+    constructor(row: Struct, release: Cleanup | NativeDrop | Descent) {
+        this.name = row.name;
+        this.lifetimes = row.form.lifetimes;
+        this.parameters = row.parameters;
+        this.release = release;
+        this.releaseArguments = null;
+        this.releaseParameters = null;
     }
 }
 
@@ -322,6 +327,7 @@ export type Item =
     | Arrow
     | Enumeration
     | Struct
+    | StructEnd
     | Module
     | Routine
     | Start

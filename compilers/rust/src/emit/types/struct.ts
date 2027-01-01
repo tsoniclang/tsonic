@@ -2,6 +2,7 @@ import { structParameters, fieldStorage, releaseArguments, releaseParameters } f
 import { definitionHome, type OutputModules } from "../../selection/modules.js";
 import { rowCount } from "@platform/list";
 import { environment } from "./environment.js";
+import { PairIndex } from "@base/identity/pair-index";
 import { Id } from "@base/identity/id";
 import type { ClosureKey } from "@core/storage/key";
 import { bodyExecutor, callerArgument } from "../../layout/driver.js";
@@ -12,7 +13,17 @@ import { IdList } from "@base/identity/list";
 import { type ClassLayout, Cleanup as CleanupRow } from "@core/storage/layout";
 import type { TypeId } from "@types/rows/type-rows";
 import type { Layout } from "../../layout/layout.js";
-import { Cleanup, CopyForm, Descent, FieldWord, NativeAlias, NativeDrop, Struct, StructForm } from "../../tree/item.js";
+import {
+    Cleanup,
+    CopyForm,
+    Descent,
+    FieldWord,
+    NativeAlias,
+    NativeDrop,
+    Struct,
+    StructEnd,
+    StructForm,
+} from "../../tree/item.js";
 import { Address, type Expression, Invoke, Receiver } from "../../tree/expression.js";
 import { Attempt, Evaluate, type Statement } from "../../tree/statement.js";
 import { type borrow, is, move, type mut, type uint32 } from "@platform/core";
@@ -67,6 +78,7 @@ function declarations(
     modules: mut<OutputModules>,
 ): Refusal | null {
     const typesOf = new Forms(program, forms);
+    let releases = new PairIndex();
     if (!staticTraits(tree, typesOf)) {
         return internal("static interface requirement", null);
     }
@@ -135,9 +147,37 @@ function declarations(
             alias.applicationLifetimes = application.lifetimes;
             modules.declare(aliasModule, alias);
         }
-        const problem = structure(tree, typesOf, type, i < structs.exposed, modules);
-        if (problem !== null) {
-            return problem;
+        const row = structure(tree, typesOf, type, i < structs.exposed);
+        if (is<Refusal>(row)) {
+            return row;
+        }
+        const owner = forms.families.groups.layout(type);
+        if (owner.same(type)) {
+            place(tree, modules, typesOf, type, row);
+            if (!threadPromises(tree, typesOf, type, row.form.lifetimes)) {
+                return internal("condition of a promise", site);
+            }
+        }
+        if (!forms.ends(type)) {
+            continue;
+        }
+        const cleanup = program.cleanup(type);
+        const hook = is<CleanupRow>(cleanup) && !forms.nativeEnd(type) ? cleanup.hook : null;
+        const receiver: uint32 = hook === null ? 0 : 1 + forms.families.groups.routine(hook).position;
+        if (releases.insert(owner.position, receiver, 1) !== null) {
+            continue;
+        }
+        const method = releaseMethod(tree, program, forms, type);
+        if (is<Refusal>(method)) {
+            return method;
+        }
+        if (method !== null) {
+            let end = new StructEnd(row, method);
+            if (row.parameters !== null) {
+                end.releaseArguments = releaseArguments(tree, typesOf, type);
+                end.releaseParameters = releaseParameters(tree, typesOf, type);
+            }
+            place(tree, modules, typesOf, owner, end);
         }
     }
     for (let i: uint32 = 0; i < program.closures(); i += 1) {
@@ -158,7 +198,7 @@ function place(
     modules: mut<OutputModules>,
     typesOf: Forms,
     type: TypeId,
-    row: Struct | NativeAlias,
+    row: Struct | StructEnd | NativeAlias,
 ): void {
     const home = definitionHome(typesOf.program, typesOf.layout.selection, typesOf.layout.families, type);
     if (home === null) {
@@ -168,21 +208,11 @@ function place(
     }
 }
 
-function structure(
-    tree: mut<Tree>,
-    typesOf: Forms,
-    type: TypeId,
-    exposed: boolean,
-    modules: mut<OutputModules>,
-): Refusal | null {
+function structure(tree: mut<Tree>, typesOf: Forms, type: TypeId, exposed: boolean): Struct | Refusal {
     const program: borrow<Program> = typesOf.program;
     const forms: borrow<Layout> = typesOf.layout;
     const layout: borrow<ClassLayout | null> = program.classLayout(type);
     const site = layout === null ? null : siteOf(program, layout.origin);
-    const method = releaseMethod(tree, program, forms, type);
-    if (is<Refusal>(method)) {
-        return method;
-    }
     const fields = program.fieldsOf(type);
     if (fields === null) {
         return internal("aggregate layout", site);
@@ -217,14 +247,10 @@ function structure(
     );
     form.authored = true;
     form.lifetimes = forms.lifetimeCount(type);
-    let row = new Struct(forms.structs.name(type), run, form, method, attributes);
+    let row = new Struct(forms.structs.name(type), run, form, attributes);
     if (forms.families.applied(type)) {
         const parameters = structParameters(tree, forms.families.width(program, type));
         row.parameters = parameters;
-        if (method !== null) {
-            row.releaseArguments = releaseArguments(tree, typesOf, type);
-            row.releaseParameters = releaseParameters(tree, typesOf, type);
-        }
         const marker = forms.families.marker(program, forms.fields, type);
         if (marker !== null && parameters !== null) {
             let absent = new IdList<Type>();
@@ -241,11 +267,7 @@ function structure(
     if (problem !== null) {
         return problem;
     }
-    if (!forms.families.groups.layout(type).same(type)) {
-        return null;
-    }
-    place(tree, modules, typesOf, type, row);
-    return threadPromises(tree, typesOf, type, row.form.lifetimes) ? null : internal("condition of a promise", site);
+    return row;
 }
 
 // Cleanup order belongs to Program. Only the representation of each call is target-specific.

@@ -2,14 +2,14 @@ import { enqueue } from "./work.js";
 import { stepHeader } from "../types.js";
 import { endStep, ReleaseForm, releaseHeader, stepOwner } from "./header.js";
 import { Error, is, type mut, type uint32 } from "@platform/core";
-import type { Cleanup, Descent, Enumeration, Struct } from "../../tree/item.js";
+import type { Cleanup, Descent, Enumeration, StructEnd } from "../../tree/item.js";
 import { Attempt } from "../../tree/statement.js";
 import type { Tree } from "../../tree/tree.js";
 import { sequence } from "../statement.js";
 import type { Writer } from "../writer.js";
 
-export function structureStep(out: mut<Writer>, tree: Tree, row: Struct, cleanup: Cleanup): void {
-    let owner = stepOwner(tree, row.name, row.form.lifetimes, cleanup.group, cleanup.changes);
+export function structureStep(out: mut<Writer>, tree: Tree, row: StructEnd, cleanup: Cleanup): void {
+    let owner = stepOwner(tree, row.name, row.lifetimes, cleanup.group, cleanup.changes);
     owner.declaration = row;
     stepHeader(out, tree, owner, new ReleaseForm(cleanup.fails, cleanup.executor, false, false), cleanup.group);
     cleanupBody(out, tree, cleanup);

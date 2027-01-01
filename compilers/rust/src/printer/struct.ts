@@ -17,6 +17,7 @@ import {
     NativeDrop,
     type SliceView,
     type Struct,
+    type StructEnd,
     type ThreadImplementation,
     type Trait,
     type TraitEnd,
@@ -110,7 +111,6 @@ export function structure(out: mut<Writer>, tree: Tree, row: Struct): void {
     if (access !== null) {
         record(out, tree, row, access);
     }
-    releaseImpl(out, tree, row);
 }
 
 function fieldWord(tree: Tree, row: Struct, index: uint32): string {
@@ -318,16 +318,10 @@ function indexWord(name: string): boolean {
     );
 }
 
-function releaseImpl(out: mut<Writer>, tree: Tree, row: Struct): void {
+export function releaseImpl(out: mut<Writer>, tree: Tree, row: StructEnd): void {
     const release = row.release;
-    const name = concat(
-        row.name,
-        typeParameters(tree, row.parameters, lifetimePrefix(row.form.lifetimes, "'_"), false),
-    );
+    const name = concat(row.name, typeParameters(tree, row.parameters, lifetimePrefix(row.lifetimes, "'_"), false));
     const binders = typeParameters(tree, row.releaseParameters, "", true);
-    if (release === null) {
-        return;
-    }
     if (is<NativeDrop>(release)) {
         out.line();
         out.text("impl");
@@ -407,7 +401,7 @@ function releaseImpl(out: mut<Writer>, tree: Tree, row: Struct): void {
 function certainRelease(
     out: mut<Writer>,
     tree: Tree,
-    row: Struct,
+    row: StructEnd,
     executor: string | null,
     binders: owned<string>,
 ): void {
