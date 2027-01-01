@@ -14,7 +14,7 @@ import { Uint32Vector } from "../../base/identity/uint32-vector.js";
 import { appendRow, createList, type List, editRow, popRow, rowAt, rowCount } from "../../platform/list.js";
 import { Id } from "../../base/identity/id.js";
 import { Arena } from "../../base/identity/arena.js";
-import { IdList } from "../../base/identity/list.js";
+import type { IdList } from "../../base/identity/list.js";
 import {
     type borrow,
     Error,
@@ -30,7 +30,7 @@ import type { Capture } from "../operations/build.js";
 import { type LoopMark, rootScope, type ScopeId, type ScopeMark } from "../storage/marks.js";
 import type { OperationId, OperationRow } from "../operations/operation.js";
 import type { NamedElement } from "../operations/parts.js";
-import { type MemberField, type Place, type Step, type Taken, stepType } from "../storage/place.js";
+import type { MemberField, Place, Step, Taken } from "../storage/place.js";
 import { Pool } from "../storage/pool.js";
 import { Run, type BodyPool } from "../storage/run.js";
 import type { InstanceKey, RequirementKey } from "../storage/key.js";
@@ -110,41 +110,22 @@ export class TemplateTypes {
     readonly expressions: IdList<TypeRow>;
     readonly result: TypeId | null;
 
-    constructor(source: Body, choices: List<Branch>) {
-        let branches = createList<Branch>();
-        for (let i: uint32 = 0; i < rowCount(choices); i += 1) {
-            appendRow(branches, rowAt(choices, i));
-        }
-        this.choices = move(branches);
+    constructor(
+        source: Body,
+        choices: owned<List<Branch>>,
+        steps: owned<IdList<TypeRow>>,
+        slots: owned<IdList<TypeRow>>,
+        expressions: owned<IdList<TypeRow>>,
+    ) {
         const open: borrow<TemplateTypes | null> = source.rows.template;
-        let steps = new IdList<TypeRow>();
-        for (let i: uint32 = 0; i < source.rows.steps.count(); i += 1) {
-            steps.append(
-                open === null || i >= open.steps.count() ? stepType(source.step(new Id<Step>(i))) : open.steps.at(i),
-            );
-        }
-        this.steps = move(steps);
-        this.owner = open === null ? source.rows.owner : open.owner;
-        let calls = createList<InstanceKey | RequirementKey | null>();
-        if (open !== null) {
-            for (let i: uint32 = 0; i < rowCount(open.calls); i += 1) {
-                appendRow<InstanceKey | RequirementKey | null>(calls, rowAt(open.calls, i));
-            }
-        }
-        this.calls = move(calls);
         const result = source.result;
+        this.owner = open === null ? source.rows.owner : open.owner;
         this.result = open === null ? (result === null ? null : result.type) : open.result;
-        let slots = new IdList<TypeRow>();
-        for (let i: uint32 = 0; i < source.rows.slots.count(); i += 1) {
-            slots.append(open === null ? source.rows.slots.at(new Id<Slot>(i)).type : open.slots.at(i));
-        }
+        this.choices = move(choices);
+        this.steps = move(steps);
         this.slots = move(slots);
-        const tree = source.structure();
-        let expressions = new IdList<TypeRow>();
-        for (let i: uint32 = 0; i < rowCount(tree.expressions); i += 1) {
-            expressions.append(open === null ? rowAt(tree.expressions, i).type : open.expressions.at(i));
-        }
         this.expressions = move(expressions);
+        this.calls = createList<InstanceKey | RequirementKey | null>();
     }
 }
 

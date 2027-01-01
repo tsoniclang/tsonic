@@ -1,7 +1,7 @@
 import { Arena } from "../../src/base/identity/arena.js";
 import { Id } from "../../src/base/identity/id.js";
 import { IdList } from "../../src/base/identity/list.js";
-import type { BodyRows } from "../../src/core/bodies/body.js";
+import type { BodyRows, Branch as TemplateBranch } from "../../src/core/bodies/body.js";
 import { Builder } from "../../src/core/bodies/builder.js";
 import { type ExpressionKind, FunctionValue, Literal, Read } from "../../src/core/bodies/expressions.js";
 import { Child, type Pause, type OpenScalar, type OpenQuotation } from "../../src/core/bodies/links.js";
@@ -147,7 +147,7 @@ function outer(stamps: mut<BodyStamps>, flag: ConstantId): Code {
     let ways = new Ways();
     ways.add(false, true, 0);
     const block = builder.rows.block(operations);
-    return new Code(move(builder).finish(block, null), move(ways));
+    return new Code(move(builder).finish(block, null), move(ways), createList<TemplateBranch>());
 }
 
 function arrow(stamps: mut<BodyStamps>, id: ConstantId): Code {
@@ -164,7 +164,7 @@ function arrow(stamps: mut<BodyStamps>, id: ConstantId): Code {
     appendRow(children, statement);
     const end = builder.point(new Complete());
     builder.endStatement(root, new Sequence(scope, move(children), start, end));
-    return new Code(move(builder).finish(new Block(0, 0), null), new Ways());
+    return new Code(move(builder).finish(new Block(0, 0), null), new Ways(), createList<TemplateBranch>());
 }
 
 // All sites have the same origin. Both arms have empty proof blocks.
@@ -234,7 +234,12 @@ function protectedCode(stamps: mut<BodyStamps>, cleanup: boolean): Code {
     const last = cleanup ? new Finalizer(builder.temporary(type, parent), none) : null;
     let ids = new IdList<OperationRow>();
     builder.append(ids, at(), new Protect(none, new Catch(exception, none), last), after);
-    const parts = new ProtectedParts(body, new Handler(error, handler), finalizer);
+    const parts = new ProtectedParts(
+        body,
+        new Handler(error, handler),
+        finalizer,
+        last === null ? null : builder.binding(last.pending),
+    );
     builder.endStatement(guard, new Protected(parts, new ProtectedOffers(false, false), after));
     let children = createList<StatementRef>();
     appendRow(children, guard);
@@ -243,7 +248,7 @@ function protectedCode(stamps: mut<BodyStamps>, cleanup: boolean): Code {
     const block = builder.rows.block(ids);
     let ways = new Ways();
     ways.add(false, true, 0);
-    return new Code(move(builder).finish(block, null), move(ways));
+    return new Code(move(builder).finish(block, null), move(ways), createList<TemplateBranch>());
 }
 
 export function quiet(cleanup: boolean): boolean {
@@ -363,7 +368,7 @@ function labels(
     const end = builder.point(new Complete());
     builder.endStatement(root, new Sequence(scope, move(children), start, end));
     const block = builder.rows.block(operations);
-    return new Code(move(builder).finish(block, null), move(ways));
+    return new Code(move(builder).finish(block, null), move(ways), createList<TemplateBranch>());
 }
 
 export function labelConstants(effect: boolean): boolean {
@@ -536,7 +541,7 @@ function guardedStore(stamps: mut<BodyStamps>, presence: boolean, when: boolean)
     const end = builder.point(new Complete());
     builder.endStatement(root, new Sequence(scope, move(children), start, end));
     const block = builder.rows.block(operations);
-    return new Code(move(builder).finish(block, null), new Ways());
+    return new Code(move(builder).finish(block, null), new Ways(), createList<TemplateBranch>());
 }
 
 function recorded(code: Code, when: boolean, answer: boolean | null): Kept {

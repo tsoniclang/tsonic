@@ -1,10 +1,12 @@
+import { Specialization as BodySpecialization } from "../../instances/occurrences.js";
+import { type Step, stepType } from "../../core/storage/place.js";
 import type { Slot } from "../../core/storage/slot.js";
 import type { BodyStamps } from "../../core/bodies/structure.js";
 import { CallableHeader } from "../../signatures/types/publication.js";
 import { Ways } from "../../core/bodies/ways.js";
 import { Projected } from "./pending.js";
 import { answerKey } from "../projection/answers.js";
-import type { IdList } from "../../base/identity/list.js";
+import { IdList } from "../../base/identity/list.js";
 import { Arena } from "../../base/identity/arena.js";
 import { Id } from "../../base/identity/id.js";
 import { PairIndex } from "../../base/identity/pair-index.js";
@@ -12,7 +14,7 @@ import { Table } from "../../base/identity/table.js";
 import { Call as InvocationNode, type ExpressionKind } from "../../core/bodies/expressions.js";
 import type { Child, ExpressionRow, Pause, OpenScalar, OpenQuotation } from "../../core/bodies/links.js";
 import { Call, type Target, type EvaluationTarget, RequirementTarget } from "../../core/operations/call.js";
-import type { Body, TemplateTypes } from "../../core/bodies/body.js";
+import { type Body, type Branch, TemplateTypes } from "../../core/bodies/body.js";
 import {
     AbsentConstant,
     CallableConstant,
@@ -42,7 +44,7 @@ import { ProjectedCall, Relocation } from "../../instances/relocate.js";
 import { type ProjectedWitness, type SelectedWitness, witness } from "../../instances/witnesses.js";
 import { SharedFields, type Shapes } from "../../instances/shared-fields.js";
 import { substitute } from "../../instances/substitute.js";
-import type { CallSite, DeclaredUse, CopyUse, Part, References, RequirementUse } from "../../instances/part.js";
+import type { Code, CallSite, DeclaredUse, CopyUse, Part, References, RequirementUse } from "../../instances/part.js";
 import { Conversion, type Template } from "../../instances/template.js";
 import { Arrows } from "../../lowering/expressions/closures.js";
 import type { Quotation } from "../../types/formation/quotations.js";
@@ -536,13 +538,25 @@ class Filling {
         this.answers(application.key, demand, map, output.constants);
     }
 
-    private origins(source: Body, closed: mut<Body>): void {
-        const expressions: borrow<List<ExpressionRow>> = source.structure().expressions;
-        let template: mut<TemplateTypes | null> = closed.rows.template;
-        if (template === null) {
-            return;
+    private origins(code: Code): TemplateTypes {
+        const body: borrow<Body> = code.body;
+        let choices = createList<Branch>();
+        for (let i: uint32 = 0; i < rowCount(code.choices); i += 1) {
+            appendRow(choices, rowAt(code.choices, i));
         }
+        let steps = new IdList<TypeRow>();
+        for (let i: uint32 = 0; i < body.rows.steps.count(); i += 1) {
+            steps.append(stepType(body.step(new Id<Step>(i))));
+        }
+        let slots = new IdList<TypeRow>();
+        for (let i: uint32 = 0; i < body.rows.slots.count(); i += 1) {
+            slots.append(body.rows.slots.at(new Id<Slot>(i)).type);
+        }
+        let declared = new IdList<TypeRow>();
+        let calls = createList<InstanceKey | RequirementKey | null>();
+        const expressions: borrow<List<ExpressionRow>> = body.structure().expressions;
         for (let i: uint32 = 0; i < rowCount(expressions); i += 1) {
+            declared.append(rowAt(expressions, i).type);
             const kind: borrow<ExpressionKind<Child, Target, Pause> | OpenScalar | OpenQuotation> = rowAt(
                 expressions,
                 i,
@@ -552,17 +566,20 @@ class Filling {
                 const head = key.head;
                 if (is<Id<TypeRow>>(head)) {
                     appendRow<InstanceKey | RequirementKey | null>(
-                        template.calls,
+                        calls,
                         new RequirementKey(key.owner, head, key.requirement, key.actuals, key.signature),
                     );
                     continue;
                 }
             }
             appendRow<InstanceKey | RequirementKey | null>(
-                template.calls,
+                calls,
                 is<Id<InstanceKey>>(key) ? this.shared.applications.at(key) : null,
             );
         }
+        let template = new TemplateTypes(body, move(choices), move(steps), move(slots), move(declared));
+        template.calls = move(calls);
+        return move(template);
     }
 
     // Null after a finding or if the work is refused.
@@ -589,9 +606,9 @@ class Filling {
                 const shapes = new ClosedShapes(demand.bindings, headers);
                 let selected = new Ways();
                 const fields = new SharedFields(headers.types(), shapes);
-                let closed = substitute(fields, this.part.code(i), map, selected, stamps);
-                this.origins(body, closed);
-                appendRow(bodies, move(closed));
+                const code = this.part.code(i);
+                const change = new BodySpecialization(fields, map);
+                appendRow(bodies, substitute(change, code, this.origins(code), selected, stamps));
                 appendRow(ways, move(selected));
             } else {
                 valid = false;

@@ -1,13 +1,14 @@
 import { IdList } from "../base/identity/list.js";
 import type { BodyStamps } from "../core/bodies/structure.js";
 import type { Code } from "./part.js";
-import { Occurrences, Specialization } from "./occurrences.js";
+import { Occurrences, type Specialization } from "./occurrences.js";
 import { sealStructure } from "./structure.js";
 import { StringJoin } from "./witnesses.js";
 import { arithmeticFails } from "../types/builtins/faults.js";
 import { Id } from "../base/identity/id.js";
 import type { Ways } from "../core/bodies/ways.js";
-import { Body, BodyRows, Result, TemplateTypes } from "../core/bodies/body.js";
+import { withoutIdleRows } from "./tidy.js";
+import { Body, BodyRows, Result, type TemplateTypes } from "../core/bodies/body.js";
 import { wholeSlot } from "../core/bodies/fillers.js";
 import {
     ArrayBuild,
@@ -43,7 +44,7 @@ import { ModuleConstantKey } from "../core/storage/key.js";
 import { isResult, isTemporary, Slot, type SlotId } from "../core/storage/slot.js";
 import { Split } from "../core/operations/split.js";
 import { Borrow, Copy, Move, Write } from "../core/operations/transfer.js";
-import { Error, is, move, type borrow, type mut, type uint32 } from "../platform/core.js";
+import { Error, is, move, type borrow, type mut, type owned, type uint32 } from "../platform/core.js";
 import { kindNever, kindTask, kindVoid, kindUnion } from "../types/domains/domains.js";
 import type { TypeId } from "../types/rows/type-rows.js";
 import { NumericConversion, NumericOperation } from "../types/domains/operators.js";
@@ -52,7 +53,6 @@ import { closed } from "./numbers.js";
 import { build, place, test, widen } from "./normalize.js";
 import type { Relocation } from "./relocate.js";
 import type { SharedFields } from "./shared-fields.js";
-import { withoutIdleRows } from "./tidy.js";
 
 function step(map: Relocation, row: Step): Step {
     if (is<FieldStep>(row)) {
@@ -282,16 +282,18 @@ function operation(
 
 // Keep local ids through substitution. Tidy numbers the remaining rows before verification.
 export function substitute(
-    fields: SharedFields,
+    change: Specialization,
     code: Code,
-    map: Relocation,
+    template: owned<TemplateTypes | null>,
     selected: mut<Ways>,
     stamps: mut<BodyStamps>,
 ): Body {
     const body: borrow<Body> = code.body;
     const rows: borrow<BodyRows> = body.rows;
     let result = new BodyRows(stamps.next());
-    const change = new Specialization(fields, map);
+    const fields: borrow<SharedFields> = change.fields;
+    const map: borrow<Relocation> = change.map;
+    let kept = allOf(body);
     const ids = new Occurrences(body, result, change);
     let corresponding = map.quotes.count() === 0;
     result.pool = rows.pool.copy();
@@ -324,7 +326,6 @@ export function substitute(
     for (let i: uint32 = 0; i < rows.elements.count(); i += 1) {
         result.elements.add(rows.elements.at(new Id<NamedElement>(i)));
     }
-    let kept = allOf(body);
     for (let i: uint32 = 0; i < rows.operations.count(); i += 1) {
         const id = new Id<OperationRow>(i);
         const row = rows.operations.at(id);
@@ -373,7 +374,7 @@ export function substitute(
     const value = given === null || type === null || absent(fields, type) ? null : new Result(type, given.content);
     kept.project(code.ways, selected);
     if (corresponding) {
-        result.template = new TemplateTypes(body, code.choices);
+        result.template = move(template);
     }
     sealStructure(ids, result);
     return withoutIdleRows(new Body(move(result), body.inputs, body.captures, value, body.root), kept, stamps);

@@ -29,6 +29,31 @@ function templateExportTests(client, check, accepted) {
         assert.equal(check(files, { instances: 4 }).limit.dimension, "instances");
     });
 
+    test("discarded generic calls keep their declaration after non-task background work is removed", () => {
+        const program = accepted(
+            check({
+                "entry.ts": `
+                function pass<T>(value: owned<T>): T { return move(value); }
+                function tail<T>(): int32 { return 1; }
+                function discard<T>(value: owned<T>): int32 { pass<T>(move(value)); return tail<T>(); }
+                export function run(task: owned<Task<void>>): void {
+                    discard<int32>(1);
+                    discard<Task<void>>(move(task));
+                }
+            `,
+            }),
+        );
+        const bodies = Array.from({ length: client().instanceCount(program) }, (_, i) =>
+            client().declaredCalls(program, i),
+        ).filter(row => row.length > 0);
+        assert.equal(bodies.length, 2);
+        const [left, right] = bodies;
+        assert.equal(Math.abs(left[0] - right[0]), 1);
+        assert.deepEqual(left.slice(1), right.slice(1));
+        const calls = left.filter((value, i) => i >= 3 && (i - 3) % 3 === 0 && value !== 0);
+        assert.equal(new Set(calls).size, 2);
+    });
+
     test("recursive templates use symbolic calls in the proof and bounded closed calls in the program", () => {
         const main = "export function run(): void { again<int32>(); }";
         const same = "function again<T>(): void { again<T>(); }";

@@ -1,7 +1,8 @@
 /** [lld]
- * Preserve the unsubstituted application of each direct call at its expression position. A call projected to a different application has no correspondence. A compacted body has no positional proof.
+ * Preserve the unsubstituted application of each direct call at its expression position. A call projected to a different application has no correspondence. Record the call keys before compaction. Project the exits and compact the body with the same selection returned by substitution.
  * Owns: Reserve the projected calls of a template, and in a second step materialize its closed rows
  * Use the inferred environment of the selected static operation for its instance arguments.
+ * Build the declared step and slot prefixes and the paired expression type and call columns from the same selected source. Pass them to substitution before retention changes any position.
  * Excludes: Typing its syntax
  * At each original invocation retain either its direct application or the
  * typed interface requirement from its open target. Scalar families and

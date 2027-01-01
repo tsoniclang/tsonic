@@ -3,7 +3,7 @@ import { kindString, kindInt32 } from "../../src/types/domains/domains.js";
 import type { InstanceId, InstanceKey } from "../../src/core/storage/key.js";
 import { Id } from "../../src/base/identity/id.js";
 import { IdList } from "../../src/base/identity/list.js";
-import { type Body, BodyRows } from "../../src/core/bodies/body.js";
+import { type Body, BodyRows, type Branch as TemplateBranch } from "../../src/core/bodies/body.js";
 import { LocalDeclaration, Builder } from "../../src/core/bodies/builder.js";
 import { Call as InvokeProof, type Target } from "../../src/core/operations/call.js";
 import {
@@ -54,7 +54,7 @@ import { Block } from "../../src/core/storage/block.js";
 import { Origin, roleWritten } from "../../src/core/storage/origin.js";
 import { SlotName } from "../../src/core/storage/slot.js";
 import { allOf, Kept } from "../../src/instances/retention/kept.js";
-import { Occurrences } from "../../src/instances/occurrences.js";
+import { Occurrences, Specialization } from "../../src/instances/occurrences.js";
 import { Code } from "../../src/instances/part.js";
 import { Relocation } from "../../src/instances/relocate.js";
 import { Renumbering } from "../../src/instances/retention/renumber.js";
@@ -153,7 +153,8 @@ function projected(body: Body): boolean {
     if (decision === null || !is<BindingRef>(local)) {
         return false;
     }
-    const name = rowAt(tree.bindings, local.position).name;
+    const spelling = body.rows.slots.at(rowAt(tree.bindings, local.position).slot).name;
+    const name = spelling === null ? null : spelling.text;
     return (
         local.owner.serial === owner &&
         name !== null &&
@@ -178,7 +179,7 @@ export function repeated(): boolean {
     let stamps = new BodyStamps();
     let ways = new Ways();
     ways.add(false, true, 0);
-    const code = new Code(branches(stamps, false, false), move(ways));
+    const code = new Code(branches(stamps, false, false), move(ways), createList<TemplateBranch>());
     const types = new Types();
     const shapes = new NoFields();
     const fields = new SharedFields(types, shapes);
@@ -186,8 +187,8 @@ export function repeated(): boolean {
     map.types.insert(1, 0, 3);
     let first = new Ways();
     let second = new Ways();
-    const a = substitute(fields, code, map, first, stamps);
-    const b = substitute(fields, code, map, second, stamps);
+    const a = substitute(new Specialization(fields, map), code, null, first, stamps);
+    const b = substitute(new Specialization(fields, map), code, null, second, stamps);
     const before = code.body.structure().owner.serial;
     return (
         a.structure().owner.serial > before &&
@@ -377,7 +378,8 @@ function declarationSurvives(result: Body, mode: uint32): boolean {
     }
     const survivor = rowAt(tree.bindings, 0);
     const origin = survivor.declaration;
-    const name = survivor.name;
+    const spelling = result.rows.slots.at(survivor.slot).name;
+    const name = spelling === null ? null : spelling.text;
     const expected: uint32 = mode === 1 || mode === 4 ? 1 : 0;
     if (origin === null || name === null || !is<Declare<Child>>(declaration)) {
         return false;
@@ -454,7 +456,7 @@ export function compact(split: boolean): boolean {
         added.point.phase === 1 &&
         rowCount(tree.links) === 3 &&
         rowCount(tree.bindings) === 4 &&
-        rowAt(tree.bindings, 3).name === null &&
+        result.rows.slots.at(rowAt(tree.bindings, 3).slot).name === null &&
         is<Widen>(result.rows.operations.at(id).operation)
     );
 }
@@ -560,7 +562,7 @@ export function generated(): boolean {
             ways.add(false, true, 0);
         }
     }
-    const code = new Code(move(generated), move(ways));
+    const code = new Code(move(generated), move(ways), createList<TemplateBranch>());
     let types = new Types();
     const record = types.primitive(kindString);
     const field = types.primitive(kindInt32);
@@ -573,7 +575,7 @@ export function generated(): boolean {
     }
     map.targets.insert(0, 0, 11);
     let selected = new Ways();
-    const applied = substitute(fields, code, map, selected, stamps);
+    const applied = substitute(new Specialization(fields, map), code, null, selected, stamps);
     const kept = allOf(applied);
     const uses = new Uses(applied, kept);
     const closed = tidy(applied, kept, uses, stamps, null);
@@ -611,7 +613,7 @@ export function forms(): boolean {
     }
     const done = builder.point(new Complete());
     builder.endStatement(root, new Sequence(scope, move(children), enter, done));
-    const code = new Code(move(builder).finish(new Block(0, 0), null), new Ways());
+    const code = new Code(move(builder).finish(new Block(0, 0), null), new Ways(), createList<TemplateBranch>());
     let map = new Relocation();
     map.types.insert(1, 0, 3);
     map.quotes.append(new Id<Quotation>(7));
@@ -621,7 +623,7 @@ export function forms(): boolean {
     const shapes = new NoFields();
     const fields = new SharedFields(types, shapes);
     let ways = new Ways();
-    const applied = substitute(fields, code, map, ways, stamps);
+    const applied = substitute(new Specialization(fields, map), code, null, ways, stamps);
     const kept = allOf(applied);
     const uses = new Uses(applied, kept);
     const closed = tidy(applied, kept, uses, stamps, null);

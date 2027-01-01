@@ -26,25 +26,26 @@
 import { design } from "../design.js";
 import type { BodyStamps } from "../core/bodies/structure.js";
 import type { Ways } from "../core/bodies/ways.js";
-import { Body } from "../core/bodies/body.js";
-import { type mut } from "../platform/core.js";
+import { Body, type TemplateTypes } from "../core/bodies/body.js";
+import { type mut, type owned } from "../platform/core.js";
 import type { Code } from "./part.js";
-import type { Relocation } from "./relocate.js";
-import type { SharedFields } from "./shared-fields.js";
+import type { Specialization } from "./occurrences.js";
 
 /**
  * [lld] Create BodyRows(stamps.next()) and plan Occurrences from code.body with the same
  * Specialization(fields, map) before appending.
  * Close each operation once at its original id. Pass the result and link(id, 0) together to BodyRows.record.
  * Resolve the typed operator, test, target or conversion from that same decision through its recorded link.
- * Call sealStructure before constructing the Body. Project path positions from code.ways.
- * Hand the same Kept to withoutIdleRows for dropped writes, erased background work and inserted union conversions.
- * Each further compaction consumes another owner. The returned body still requires the closed verifier.
+ * Seal the body at its original positions. Attach the declaration and call columns supplied by the
+ * application owner before compaction. A synthetic body without a declaration has no columns.
+ * Quotations, projected calls and substituted views still exclude correspondence. Project code.ways
+ * with the same Kept that compacts erased writes, background operations and union conversions.
+ * Only the compacted body can enter closed verification.
  */
 export function substitute(
-    fields: SharedFields,
+    change: Specialization,
     code: Code,
-    map: Relocation,
+    template: owned<TemplateTypes | null>,
     selected: mut<Ways>,
     stamps: mut<BodyStamps>,
 ): Body {

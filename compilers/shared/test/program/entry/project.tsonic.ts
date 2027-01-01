@@ -1,12 +1,15 @@
 import { Id } from "../../../src/base/identity/id.js";
-import type { Body } from "../../../src/core/bodies/body.js";
+import type { Body, TemplateTypes } from "../../../src/core/bodies/body.js";
+import { Start } from "../../../src/core/bodies/expressions.js";
+import type { Child } from "../../../src/core/bodies/links.js";
 import { BlockWalk } from "../../../src/core/bodies/walk.js";
 import { Call } from "../../../src/core/operations/call.js";
 import { Leave, ReturnExit } from "../../../src/core/operations/control.js";
 import { Pin, Unpin } from "../../../src/core/operations/transfer.js";
 import { type Constant, ScalarConstant } from "../../../src/core/storage/constant.js";
 import { is, move, type borrow, type uint32 } from "../../../src/platform/core.js";
-import { appendRow, createList, type List } from "../../../src/platform/list.js";
+import { appendRow, createList, type List, rowCount, rowAt } from "../../../src/platform/list.js";
+import { InstanceKey } from "../../../src/core/storage/key.js";
 import type { Program } from "../../../src/program/rows/program.js";
 import { listAppend, listAppendOwned, ListAction, MachineTarget } from "../../../src/core/operations/machine.js";
 import { typeName } from "../../../src/types/rows/type-names.js";
@@ -19,6 +22,40 @@ export function constantCount(program: Program): uint32 {
 }
 export function moduleConstantCount(program: Program): uint32 {
     return program.rows.moduleConstants.count();
+}
+
+export function declaredCalls(program: Program, index: uint32): List<uint32> {
+    let result = createList<uint32>();
+    const instance = program.rows.instances.at(new Id<InstanceKey>(index));
+    if (instance.name !== "discard") {
+        return move(result);
+    }
+    const body: borrow<Body> = instance.code.body;
+    const open: borrow<TemplateTypes | null> = body.rows.template;
+    if (
+        open === null ||
+        rowCount(open.calls) !== rowCount(body.structure().expressions) ||
+        open.expressions.count() !== rowCount(open.calls)
+    ) {
+        return move(result);
+    }
+    appendRow(result, body.operationCount());
+    appendRow(result, open.owner.serial);
+    const missing: uint32 = 0;
+    for (let i: uint32 = 0; i < open.expressions.count(); i += 1) {
+        const key = rowAt(open.calls, i);
+        const expression = rowAt(body.structure().expressions, i);
+        if (is<Start<Child>>(expression.kind) && expression.kind.background) {
+            if (key !== null || !open.expressions.at(i).same(expression.type)) {
+                return createList<uint32>();
+            }
+            continue;
+        }
+        appendRow(result, open.expressions.at(i).position);
+        appendRow<uint32>(result, is<InstanceKey>(key) ? key.declaration().position + 1 : missing);
+        appendRow<uint32>(result, is<InstanceKey>(key) ? key.actuals.start : missing);
+    }
+    return move(result);
 }
 
 export function returnPosition(program: Program): uint32 | null {
