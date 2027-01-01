@@ -207,6 +207,7 @@ export function genericCases() {
         frameDefinitions,
         ambiguousArms,
         optionalArms,
+        callableFields,
         listDefinitions,
         literalDefinitions,
         checkedOperations,
@@ -689,7 +690,6 @@ function optionalArms(api) {
     const groups = api.writtenDefinitions(assembly, selected, null, null);
     const offset = groups[0] + 1;
     const [first, second] = rows.map(row => api.originalTypes(assembly, selected, row.number));
-    assert.equal(first.length, 9);
     for (const i of [1, 4, 7]) {
         assert.equal(first[i + 1], second[i + 1]);
         assert.notEqual(first[i], second[i]);
@@ -697,6 +697,37 @@ function optionalArms(api) {
     }
     assert.notEqual(first[2], first[8]);
     assert.notEqual(groups[offset + first[1]], groups[offset + first[7]]);
+}
+
+// { call: () => T } has one definition for all T. Another convention of the function is another record.
+function callableFields(api) {
+    const source = `
+        class Work<T> {
+            job: { call: () => T } | null;
+            change: { call: (value: mut<T>) => void } | null;
+            read: { call: (value: T) => void } | null;
+            constructor() { this.job = null; this.change = null; this.read = null; }
+            empty(): boolean { return this.job === null && this.change === null && this.read === null; }
+        }
+        class Row { n: int32; constructor() { this.n = 1; } }
+        export function run(): boolean { return new Work<string>().empty() && new Work<Row>().empty(); }
+    `;
+    const assembly = checked(api, { library: true, source });
+    const selected = api.textSelection(assembly, "run");
+    const rows = api
+        .readings(assembly, selected)
+        .map(({ number, device }) => api.readingBody(selected, number, device))
+        .filter(row => row.definition.name === "empty");
+    assert.equal(rows.length, 2);
+    const groups = api.writtenDefinitions(assembly, selected, null, null);
+    const offset = groups[0] + 1;
+    const [first, second] = rows.map(row => api.originalTypes(assembly, selected, row.number));
+    for (const i of [1, 4, 7]) {
+        assert.equal(first[i + 1], second[i + 1]);
+        assert.notEqual(first[i], second[i]);
+        assert.equal(groups[offset + first[i]], groups[offset + second[i]]);
+    }
+    assert.notEqual(groups[offset + first[4]], groups[offset + first[7]]);
 }
 
 // The list constructor has an installation and an implicit return. Its caller

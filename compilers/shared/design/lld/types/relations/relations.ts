@@ -51,6 +51,12 @@ export function grantsTransfer(offered: TransferCapability | null, required: Tra
     design();
 }
 
+// Equal qualifiers of two function types, equal access of their inputs and equal origins of their results.
+// The types at these places may differ.
+export function sameConvention(types: Types, first: TypeId, other: TypeId): boolean {
+    design();
+}
+
 export function contractConversion(types: Types, expected: TypeId, actual: TypeId): boolean {
     design();
 }

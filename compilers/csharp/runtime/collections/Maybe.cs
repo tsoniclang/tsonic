@@ -8,7 +8,7 @@ namespace Tsonic.Runtime;
 internal struct Maybe<T>
 {
     private T item;
-    internal readonly bool HasValue;
+    internal bool HasValue { get; private set; }
 
     internal Maybe(T value)
     {
@@ -21,6 +21,14 @@ internal struct Maybe<T>
 
     [UnscopedRef]
     internal readonly ref readonly T Item => ref item;
+
+    // The place of a value that ends now. It is absent from here on, so nothing ends it a second time.
+    [UnscopedRef]
+    internal ref T Leave()
+    {
+        HasValue = false;
+        return ref item;
+    }
 }
 
 internal static class Maybe
@@ -52,7 +60,7 @@ internal readonly struct MaybeItems<T, Policy> : Items<Maybe<T>> where Policy : 
 
     public void Release(ref Maybe<T> value)
     {
-        if (value.HasValue) default(Policy).Release(ref value.Value);
+        if (value.HasValue) default(Policy).Release(ref value.Leave());
         value = default;
     }
 }

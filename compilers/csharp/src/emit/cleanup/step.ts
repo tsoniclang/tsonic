@@ -56,12 +56,13 @@ function arm(steps: EndStack, type: TypeId, place: Reference, routine: mut<Routi
     routine.add(new If(at, yes, null), site);
 }
 
-// The value inside a Maybe<T> ends where it stands, if there is one.
+// The value inside a Maybe<T> ends where it stands, if there is one. It leaves before, so that the end of the storage
+// around it cannot end it again, also after a failure.
 function present(steps: EndStack, type: TypeId, place: Reference, routine: mut<Routine>, group: uint32 | null): void {
     const yes = routine.child();
     routine.enter(yes);
     let child = location(place);
-    child.fields.push(new Member("Value", null));
+    child.fields.push(new Member("Leave()", null));
     stepRelease(steps, type, child, routine, group);
     routine.leave();
     if (routine.blocks[yes].nodes.len() === 0) {

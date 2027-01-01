@@ -10,6 +10,7 @@ import {
     Child,
     DefaultValue,
     type Expression,
+    Invoke,
     Literal,
     placeStep,
     Reference,
@@ -20,7 +21,12 @@ import type { Type } from "../../tree/type.js";
 import { discard, type Frame } from "../frame/frame.js";
 
 const readPlace = "global::Tsonic.Runtime.Maybe.Place(in ";
+const absentPlace = "global::Tsonic.Runtime.Absent.Place(";
 const reachPlace = "global::Tsonic.Runtime.Maybe.Reach(ref ";
+
+function valuePlace(actual: Type): string {
+    return actual.optional ? "global::Tsonic.Runtime.Maybe.Place(" : absentPlace;
+}
 
 // A lambda returns the place of an optional value as `ref`.
 export function reachable(start: string): string {
@@ -73,7 +79,9 @@ export function adapt(frame: mut<Frame>, value: uint32, wanted: Type): uint32 {
     }
     let result: uint32;
     if (wanted.lentOptional) {
-        const start = actual.optional ? readPlace : "global::Tsonic.Runtime.Absent.Place(in ";
+        // The result of a call is a value. C# gives it a place for this statement if no `in` asks for one.
+        const made = is<Invoke>(frame.routine.expressions[source]) && actual.refReturn.isEmpty();
+        const start = made ? valuePlace(actual) : actual.optional ? readPlace : absentPlace + "in ";
         result = frame.add(placeStep([start, ")"], [source]));
     } else if (wanted.optional) {
         result = actual.lentOptional

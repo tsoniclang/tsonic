@@ -236,7 +236,7 @@ function part(
             return;
         }
         let inside = location(release.place);
-        inside.fields.push(new Member("Value", null));
+        inside.fields.push(new Member("Leave()", null));
         let held = location(release.place);
         held.fields.push(new Member("HasValue", null));
         release = new ReleaseValue(move(inside), null, "");

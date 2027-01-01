@@ -786,7 +786,14 @@ export function writeInto(frame: mut<Frame>, source: Source, use: Use, target: T
 }
 
 // What an operation stores into a container has the form of its elements.
-function storedSlot(frame: mut<Frame>, source: Source, node: Call<Use, Invocation>, use: Use, type: TypeId): Type {
+function storedSlot(
+    frame: mut<Frame>,
+    source: Source,
+    id: ExpressionRef,
+    node: Call<Use, Invocation>,
+    use: Use,
+    type: TypeId,
+): Type {
     const shapes: borrow<Shapes> = source.layout.shapes;
     const receiver: borrow<Use | null> = node.receiver;
     if (receiver !== null) {
@@ -799,7 +806,13 @@ function storedSlot(frame: mut<Frame>, source: Source, node: Call<Use, Invocatio
         }
     }
     const own = expressionType(shapes, frame.scopes, source.body, use.expression);
-    return source.body.expression(use.expression).type.same(type) ? own : armType(shapes, type);
+    if (source.body.expression(use.expression).type.same(type)) {
+        return own;
+    }
+    // An exchange hands out the value that was there, so its result has the type of the place.
+    return source.body.expression(id).type.same(type)
+        ? expressionType(shapes, frame.scopes, source.body, id)
+        : armType(shapes, type);
 }
 
 export function writeArgument(
@@ -817,7 +830,7 @@ export function writeArgument(
         if (destination === null) {
             return writeUse(frame, source, use);
         }
-        const wanted = storedSlot(frame, source, node, use, destination);
+        const wanted = storedSlot(frame, source, id, node, use, destination);
         return writeInto(frame, source, use, destination, wanted);
     }
     // A function with a receiver can take it as its first ordinary input. The body names it apart from its parameters.

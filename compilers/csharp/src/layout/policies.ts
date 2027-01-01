@@ -1,3 +1,4 @@
+import { carrierUnsafeCell } from "@types/rows/carrier";
 import { type Routines } from "./routines.js";
 import { Id } from "@base/identity/id";
 import { PairIndex } from "@base/identity/pair-index";
@@ -354,7 +355,9 @@ export class Policies {
         if (kind.same(kindUnion) || !kind.same(program.types.kind(written.type))) {
             return;
         }
-        const keeps = kind.same(kindList) || kind.same(kindArray);
+        const carrier = program.types.carrier(written.type);
+        const cell = carrier !== null && carrierUnsafeCell.same(carrier.kind);
+        const keeps = cell || kind.same(kindList) || kind.same(kindArray);
         for (let i: uint32 = 0; i < program.types.argumentCount(declared); i += 1) {
             const open = program.types.argument(declared, i);
             const part = new Written(open, program.types.argument(written.type, i), 0);

@@ -17,8 +17,16 @@ import {
     type uint32,
 } from "../../platform/core.js";
 import { appendRow, createList, rowAt, rowCount, type List } from "../../platform/list.js";
-import { kindAbsence, kindUnion, kindNominal, kindRecord, kindVariable } from "../../types/domains/domains.js";
+import {
+    kindAbsence,
+    kindCallable,
+    kindUnion,
+    kindNominal,
+    kindRecord,
+    kindVariable,
+} from "../../types/domains/domains.js";
 import type { Types } from "../../types/formation/formation.js";
+import { sameConvention } from "../../types/relations/relations.js";
 import type { TypeId, TypeRow, AliasUse } from "../../types/rows/type-rows.js";
 import { type Program } from "../rows/program.js";
 import type { Selection } from "./publication/select.js";
@@ -83,6 +91,19 @@ class Images {
         }
         if (kind.same(kindUnion)) {
             this.include(source, closed);
+            return;
+        }
+        if (kind.same(kindCallable)) {
+            if (sameConvention(this.types, source, closed)) {
+                for (let i: uint32 = 0; i < this.types.parameterCount(source); i += 1) {
+                    const left = this.types.parameterType(source, i);
+                    const right = this.types.parameterType(closed, i);
+                    this.add(left, right);
+                }
+                const left = this.types.resultType(source);
+                const right = this.types.resultType(closed);
+                this.add(left, right);
+            }
             return;
         }
         if (kind.same(kindRecord)) {
@@ -249,6 +270,17 @@ function argumentsOf(types: Types, pattern: TypeId, image: TypeId, matches: mut<
             }
         }
         return true;
+    }
+    if (kind.same(kindCallable)) {
+        if (!sameConvention(types, pattern, image)) {
+            return false;
+        }
+        for (let i: uint32 = 0; i < types.parameterCount(pattern); i += 1) {
+            if (!argumentsOf(types, types.parameterType(pattern, i), types.parameterType(image, i), matches)) {
+                return false;
+            }
+        }
+        return argumentsOf(types, types.resultType(pattern), types.resultType(image), matches);
     }
     if (kind.same(kindNominal)) {
         if (!types.nominalOwner(pattern).same(types.nominalOwner(image))) {

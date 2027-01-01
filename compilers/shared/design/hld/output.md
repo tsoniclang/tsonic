@@ -200,7 +200,9 @@ callback invocation or a call returning a loan cannot discard its supplier oblig
 
 An open field can contain a union. Match its alternatives by identity or unique nominal declaration,
 including the arguments of each applied arm. A closed type number orders one union only. Never assume
-that two such orders agree. Record a collapsed arm at the affected site. A different selection may
+that two such orders agree. A field can also contain a function type. Match its inputs and its result by
+position when qualifiers, access and origins are equal: `{ finish: () => T }` is one record for every `T`.
+Record a collapsed arm at the affected site. A different selection may
 separate methods. It never grants permission to split the owning class.
 
 A call through a static interface constraint retains the open receiver, bound, member, signature and

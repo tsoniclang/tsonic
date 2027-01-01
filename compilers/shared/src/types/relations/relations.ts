@@ -55,6 +55,26 @@ export function grantsTransfer(offered: TransferCapability | null, required: Tra
     return offered !== null && (offered.implicit() || offered.same(required));
 }
 
+// Equal qualifiers of two function types, equal access of their inputs and equal origins of their results.
+// The types at these places may differ.
+export function sameConvention(types: Types, first: TypeId, other: TypeId): boolean {
+    const left = types.at(first).contract;
+    const right = types.at(other).contract;
+    if (left === null ? right !== null : right === null || left.key() !== right.key()) {
+        return false;
+    }
+    const count = types.parameterCount(first);
+    if (!types.resultBindingId(first).same(types.resultBindingId(other)) || count !== types.parameterCount(other)) {
+        return false;
+    }
+    for (let i: uint32 = 0; i < count; i += 1) {
+        if (!types.parameterAccess(first, i).same(types.parameterAccess(other, i))) {
+            return false;
+        }
+    }
+    return true;
+}
+
 // A checked loss of guarantees changes the allowed uses, preserving the original supplier.
 export function contractConversion(types: Types, expected: TypeId, actual: TypeId): boolean {
     if (expected.same(actual) || !types.baseType(expected).same(types.baseType(actual))) {

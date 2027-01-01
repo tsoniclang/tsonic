@@ -143,3 +143,24 @@ export function main(): void {
 }`);
     assert.equal(structs(code, "Map"), 1);
 });
+
+test("a value inside of an optional field ends once", () => {
+    run(`import { Rc } from "common:rc";
+import { Cell } from "common:cell";
+import { drop } from "lang:classes";
+import { move } from "lang:ownership";
+class Owned {
+    next: Rc<Owned> | null; ends: Rc<Cell<int32>>;
+    constructor(next: owned<Rc<Owned> | null>, ends: owned<Rc<Cell<int32>>>) { this.next = move(next); this.ends = move(ends); }
+    @drop end(this: mut<Owned>): void { this.ends.value.set(this.ends.value.get() + 1); }
+}
+export function main(): void {
+    const ends = new Rc<Cell<int32>>(new Cell<int32>(0));
+    {
+        let owner = new Rc<Owned>(new Owned(null, ends.clone()));
+        for (let i: int32 = 0; i < 20; i += 1) owner = new Rc<Owned>(new Owned(move(owner), ends.clone()));
+        const other = owner.clone();
+    }
+    if (ends.value.get() !== 21) throw new Error(\`ends \${ends.value.get()}\`);
+}`);
+});

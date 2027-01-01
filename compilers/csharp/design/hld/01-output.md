@@ -673,7 +673,7 @@ So one function spells both, and a generic body and its closed callers agree wit
 
 **Open unions.** A union type with a parameter follows the record: `definitions.union` gives its pattern and arguments, and it has one generic struct. An arm of a parameter type has a named factory, because C# cannot convert implicitly if two arguments are the same type.
 
-**One value or null.** `T | null` has the same form for every `T` that C# cannot make nullable itself: the runtime struct `Maybe<T>`. There is no generated struct for it, and a block of such values has the policy `MaybeItems<T, TItems>`. A number, a string and a handle keep `uint?` and `string?` in closed code. Only there a closed caller converts at the call:
+**One value or null.** `T | null` has the same form for every `T` that C# cannot make nullable itself: the runtime struct `Maybe<T>`. There is no generated struct for it, and a block of such values has the policy `MaybeItems<T, TItems>`. A number, a string and a handle keep `uint?` and `string?` in closed code. Only there a closed caller converts at the call: An end takes the value out with `Leave()` first. So it cannot end twice, also if its own end fails and the storage around it ends afterwards.
 
     uint? count = counts.Remove("a").Nullable();
 

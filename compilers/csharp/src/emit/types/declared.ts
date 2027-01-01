@@ -9,6 +9,7 @@ import type { TypeId, TypeRow } from "@types/rows/type-rows";
 import { openArm, openField } from "../../layout/application.js";
 import { fieldRun } from "../../layout/class.js";
 import { optionalLoan, unionLoan, wholeUnion, lendsOptional, bindingLoan } from "../../layout/loan.js";
+import { payloadOf } from "../../layout/policies.js";
 import { Scopes, Written } from "../../layout/scopes.js";
 import type { Shapes } from "../../layout/size.js";
 import { itemType, slotType } from "../../layout/typing.js";
@@ -48,6 +49,10 @@ export function writtenOf(type: Type, closed: TypeId): Written {
 export function armSlot(shapes: Shapes, scopes: mut<Scopes>, receiver: Written, arm: TypeId): Type {
     const program: borrow<Program> = shapes.program;
     const union = scopes.resolved(program, shapes.table.definitions, receiver);
+    const payload = payloadOf(program, union);
+    if (payload !== null && payload.type.same(arm)) {
+        return slotType(shapes, scopes, payload);
+    }
     if (shapes.table.generics.form(union.type) === null) {
         return slotType(shapes, scopes, union.closed(arm));
     }
