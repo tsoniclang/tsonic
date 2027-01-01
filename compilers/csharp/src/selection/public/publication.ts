@@ -30,7 +30,7 @@ import {
 } from "@types/domains/domains";
 import { Transport } from "../../tree/binding.js";
 import { Type } from "../../tree/type.js";
-import { armType, errorType, aggregateType, sequenceType, taskType } from "../../layout/typing.js";
+import { armType, errorType, aggregateType, sequenceType, taskType, sequenceBlock } from "../../layout/typing.js";
 import { armTag, tagged, absence } from "../../layout/union.js";
 import type { TypeId } from "@types/rows/type-rows";
 import { Publication, Projection, PublicRoot } from "../../tree/publication.js";

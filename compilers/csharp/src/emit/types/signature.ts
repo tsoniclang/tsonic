@@ -1,3 +1,4 @@
+import { Applied } from "../../tree/applied.js";
 // The parameters of a function and what a call gives for them: first those of the class, then those of the function.
 import { Id } from "@base/identity/id";
 import type { BindingRef, ExpressionRef } from "@core/bodies/structure";
@@ -11,7 +12,6 @@ import type { Shapes, ShapeTable } from "../../layout/size.js";
 import { argumentTypes, itemPolicy, itemType, slotName, slotType } from "../../layout/typing.js";
 import type { Invoke } from "../../tree/expression.js";
 import type { Routine } from "../../tree/routine.js";
-import { Applied } from "../../tree/tree.js";
 import type { Type } from "../../tree/type.js";
 import type { TypeId } from "@types/rows/type-rows";
 import { openBody } from "./declared.js";
@@ -72,9 +72,8 @@ export function callArguments(
 ): void {
     const caller = openBody(shapes, body);
     const key = caller === null ? null : shapes.table.definitions.call(caller, id);
-    const applied = application(shapes, scopes, target, key);
-    code.ownerArguments = applied.owner;
-    code.ownArguments = applied.own;
+    let applied = application(shapes, scopes, target, key);
+    code.applied = move(applied);
 }
 
 // The type of an input or of the result, as the called function declares it: Maybe<uint> for the `V | null` of a Map.
@@ -108,18 +107,13 @@ export function formalSlot(
                   : program.types.argument(key.actuals, i - subject.offset);
         actuals.push(new Written(open, subject.actual(program, i), 0));
     }
-    const declared =
-        input === null ? table.definitions.result(target) : table.definitions.binding(target, input);
-    return slotType(shapes, scopes, new Written(declared, closed, scopes.enterCall(subject, move(actuals))));
+    const declared = input === null ? table.definitions.result(target) : table.definitions.binding(target, input);
+    const scope = scopes.enterCall(subject, move(actuals));
+    return slotType(shapes, scopes, new Written(declared, closed, scope));
 }
 
 // One application of a function. A call from outside a body, such as a function value, gives the closed types.
-export function application(
-    shapes: Shapes,
-    scopes: Scopes,
-    target: Id<InstanceKey>,
-    key: InstanceKey | null,
-): Applied {
+export function application(shapes: Shapes, scopes: Scopes, target: Id<InstanceKey>, key: InstanceKey | null): Applied {
     const program: borrow<Program> = shapes.program;
     const table: borrow<ShapeTable> = shapes.table;
     let result = new Applied(table.routines.first(target.position));

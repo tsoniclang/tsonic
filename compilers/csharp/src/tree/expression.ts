@@ -1,3 +1,4 @@
+import { type Applied } from "./applied.js";
 import type { MachineMethod, IndexedMethod } from "./operator.js";
 import { NumericBits } from "@platform/bits";
 import type { ImplicitlyCopyable } from "@platform/core";
@@ -156,8 +157,8 @@ export class View implements ImplicitlyCopyable {
 
 export class Invoke {
     // What stands for the parameters of the class and for those of the function itself.
-    ownerArguments: string[];
-    ownArguments: string[];
+    // What the call gives for the parameters of the function. Null for a function without any.
+    applied: Applied | null;
     readonly requiresExecutor: boolean;
     scopedWorker: uint32 | null;
     lexical: boolean;
@@ -171,8 +172,7 @@ export class Invoke {
     modes: string[];
     callOnly: boolean;
     constructor(method: uint32, requiresExecutor: boolean) {
-        this.ownerArguments = [];
-        this.ownArguments = [];
+        this.applied = null;
         this.requiresExecutor = requiresExecutor;
         this.scopedWorker = null;
         this.retainsTask = false;

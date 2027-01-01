@@ -2,7 +2,7 @@ import { Id } from "@base/identity/id";
 import { PairIndex } from "@base/identity/pair-index";
 import type { InstanceKey } from "@core/storage/key";
 import { Compare, type ExpressionKind } from "@core/bodies/expressions";
-import type { ExpressionRef } from "@core/bodies/structure";
+import { type ExpressionRef, type BindingRef } from "@core/bodies/structure";
 import type { Declaration } from "@names/declarations/declaration";
 import { rowAt, rowCount } from "@platform/list";
 import type { Program } from "@program/rows/program";
@@ -119,13 +119,14 @@ export class Policies {
         const sites = source.operations(id);
         for (let i: uint32 = 0; i < rowCount(sites.ends); i += 1) {
             const end = rowAt(sites.ends, i);
-            let root: BindingRef | Id<Declaration> | null = null;
+            let root: BindingRef | null = null;
             if (is<EndValue>(end)) {
-                root = end.value.root;
+                const start = end.value.root;
+                root = is<BindingRef>(start) ? start : null;
             } else if (is<EndRange>(end)) {
                 root = end.source;
             }
-            if (root !== null && !is<Id<Declaration>>(root)) {
+            if (root !== null) {
                 const row = body.binding(root);
                 this.stores(program, source, subject, new Written(row.declared, row.type, 0));
             }

@@ -1,3 +1,5 @@
+import { Id } from "@base/identity/id";
+import { type TypeRow } from "@types/rows/type-rows";
 import type { PackedPlacement } from "@core/storage/packed";
 import type { Program } from "@program/rows/program";
 import { Refusal, siteOf } from "@program/targets/refusal";
@@ -60,7 +62,7 @@ function project(plan: PackedPlacement, item: mut<Struct>): string | null {
 
 export function packedTypes(program: Program, layout: Layout, types: mut<Struct[]>): Refusal | null {
     for (let i: uint32 = 0; i < layout.structs.len(); i += 1) {
-        const type = layout.structs[i];
+        const type = new Id<TypeRow>(types[i].id);
         const plan: borrow<PackedPlacement | null> = program.packed(type);
         if (plan === null) {
             continue;

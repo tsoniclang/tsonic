@@ -28,6 +28,7 @@ import {
     sequenceType,
     taskType,
     workType,
+    plainBinding,
 } from "./typing.js";
 
 // An inline type is installed only after the layouts of all its fields.

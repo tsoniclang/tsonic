@@ -1,3 +1,4 @@
+import { Applied } from "./applied.js";
 import type { ImplicitlyCopyable } from "@platform/core";
 import type { Adapter, Transport } from "./binding.js";
 import type { Deprecation } from "./attribute.js";
@@ -92,21 +93,6 @@ export class RootCalls implements ImplicitlyCopyable {
         this.present = present;
         this.rights = rights;
         this.report = null;
-    }
-}
-
-// The written body behind one application of a function, and what the application gives for its parameters.
-export class Applied {
-    readonly body: uint32;
-    owner: string[];
-    own: string[];
-    policies: uint32[];
-
-    constructor(body: uint32) {
-        this.body = body;
-        this.owner = [];
-        this.own = [];
-        this.policies = [];
     }
 }
 

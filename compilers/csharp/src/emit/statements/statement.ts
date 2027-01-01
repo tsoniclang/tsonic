@@ -1,3 +1,6 @@
+import { Id } from "@base/identity/id";
+import { Written } from "../../layout/scopes.js";
+import { type TypeRow } from "@types/rows/type-rows";
 import { taken } from "../values/transfer.js";
 import { indexRole } from "@program/targets/selection/suggestions";
 import { replace } from "lang:storage";
@@ -80,8 +83,8 @@ import { checkBound, protectedValue, finishValue } from "../expressions/calls.js
 import { deliverValue, presence, unionRead } from "../values/union.js";
 import { sliceOf, extentOf, enumerate } from "../values/array.js";
 import { writeTest, labels, testArm, appendArm } from "./choices.js";
-import { armType } from "../../layout/typing.js";
-import { addressable, convertedPlace, observe, absentInput } from "../expressions/places.js";
+import { armType, itemType } from "../../layout/typing.js";
+import { addressable, observe, absentInput } from "../expressions/places.js";
 import type { ConstantId } from "@core/storage/constant";
 import { constantOperand } from "../values/constant.js";
 import {
@@ -318,8 +321,7 @@ export function writeDeclare(frame: mut<Frame>, source: Source, id: StatementRef
                 binding.lendInitial &&
                 initial !== null &&
                 initial.save === null &&
-                source.body.expression(initial.expression).type.position === binding.type.position &&
-                !convertedPlace(source, initial);
+                source.body.expression(initial.expression).type.position === binding.type.position;
             if (initial !== null && value !== null && frame.routine.variables[home].mode === "in ") {
                 declaration.materialized = initial.save === null && !addressable(frame, source, initial, value);
             }
@@ -354,9 +356,7 @@ export function writePatternCheck(frame: mut<Frame>, source: Source, id: Stateme
         frame.type = type;
         const origin = frame.add(new Reference(staged));
         const value =
-            type.storage() && source.body.binding(delivery.staged).mode.owned()
-                ? taken(frame, type, origin)
-                : origin;
+            type.storage() && source.body.binding(delivery.staged).mode.owned() ? taken(frame, type, origin) : origin;
         const stored = source.body.binding(delivery.staged).type;
         const target = source.body.binding(delivery.binding).type;
         const result = deliverValue(frame, source, stored, target, value, frame.routine.variables[binding].type);
@@ -754,7 +754,13 @@ export function writeReturnValue(frame: mut<Frame>, source: Source, id: Statemen
                 const saved = pending.payload;
                 evaluated =
                     saved !== null && is<ReturnResult>(pending.reason) && pending.mode.owned()
-                        ? writeInto(frame, source, value, source.body.binding(saved).type, frame.routine.variables[frame.homes.local(saved)].type)
+                        ? writeInto(
+                              frame,
+                              source,
+                              value,
+                              source.body.binding(saved).type,
+                              frame.routine.variables[frame.homes.local(saved)].type,
+                          )
                         : writeUse(frame, source, value);
             } else {
                 evaluated = writeUse(frame, source, value);
@@ -764,7 +770,13 @@ export function writeReturnValue(frame: mut<Frame>, source: Source, id: Statemen
         } else if (frame.routine.result.address && frame.routine.result.refReturn.isEmpty()) {
             evaluated = writeStoredLoan(frame, source, value);
         } else {
-            evaluated = writeInto(frame, source, value, target, is<Task>(source.body.form) ? frame.routine.outcome : frame.routine.result);
+            evaluated = writeInto(
+                frame,
+                source,
+                value,
+                target,
+                is<Task>(source.body.form) ? frame.routine.outcome : frame.routine.result,
+            );
         }
         branched = direct && frame.returnPlace === null;
         frame.returnPlace = null;

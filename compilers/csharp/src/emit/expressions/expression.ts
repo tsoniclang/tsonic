@@ -1,3 +1,5 @@
+import { formalSlot } from "../types/signature.js";
+import { type Shapes } from "../../layout/size.js";
 import { optionalForm } from "../values/optional.js";
 import { branchRole, errorRole } from "@program/targets/selection/suggestions";
 import { type Frame, StoredResult, chosen, callOnly, discard, finishNever, loaded, mark } from "../frame/frame.js";
@@ -20,7 +22,7 @@ import {
 import { kindNever } from "@types/domains/domains";
 import { Type } from "../../tree/type.js";
 import { armType } from "../../layout/typing.js";
-import { expressionType, fieldSlot, writtenOf } from "../types/declared.js";
+import { expressionType, fieldSlot, writtenOf, itemSlot } from "../types/declared.js";
 import {
     type ExpressionKind,
     Literal,
@@ -71,7 +73,7 @@ import {
     argumentBody,
     dispatchLocation,
 } from "./calls.js";
-import { retainedLoan, storedInput, unionInput } from "../../layout/loan.js";
+import { retainedLoan, storedInput, unionInput, optionalLoan } from "../../layout/loan.js";
 import { constantOperand } from "../values/constant.js";
 import { fieldAt } from "../../layout/class.js";
 import { fieldOf, sharedField, armOf } from "../values/place.js";
@@ -777,7 +779,11 @@ export function writeArgument(
     const target: borrow<Target> = node.target.target;
     if (is<MachineTarget>(target)) {
         const destination = target.storedInput(source.program.types, index);
-        return destination === null ? writeUse(frame, source, use) : writeInto(frame, source, use, destination, storedSlot(frame, source, node, use, destination));
+        if (destination === null) {
+            return writeUse(frame, source, use);
+        }
+        const wanted = storedSlot(frame, source, node, use, destination);
+        return writeInto(frame, source, use, destination, wanted);
     }
     // A function with a receiver can take it as its first ordinary input. The body names it apart from its parameters.
     const receives = is<CallSignature>(signature) && signature.receiver;

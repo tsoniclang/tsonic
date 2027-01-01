@@ -138,7 +138,7 @@ function variant(lines: mut<string[]>, item: Struct, symbols: Symbols): void {
     lines.push("    internal uint Tag" + (copyable ? ";" : access));
     lines.push("    internal Payload Data" + (!copyable && item.type.separate ? access : ";"));
     if (symbols.absent.contains(item.type.struct())) {
-        lines.push(`    internal static ${symbols.spelling(item.type.keyword)} Absent => default;`);
+        lines.push(`    internal static ${symbols.spelling(item.definition())} Absent => default;`);
     }
     lines.push(item.type.separate ? "    internal abstract class Payload" : "    internal struct Payload");
     lines.push("    {");
@@ -166,12 +166,12 @@ function variant(lines: mut<string[]>, item: Struct, symbols: Symbols): void {
         for (const tag of item.tags) {
             tags.push(symbols.tag(tag));
         }
-        unionMembers(lines, symbols.spelling(item.type.keyword), tags, item.names, types);
+        unionMembers(lines, symbols.spelling(item.definition()), tags, item.names, types);
     }
     armConstructors(lines, item, symbols);
     materialize(lines, item, true, symbols);
     if (item.fields.len() === 1) {
-        const name = symbols.spelling(item.type.keyword);
+        const name = symbols.spelling(item.definition());
         const armIndex = item.tags[0];
         const field = symbols.spelling(typeName(item.fields[0]));
         lines.push("    " + inlineHint());
@@ -210,7 +210,7 @@ function armConstructors(lines: mut<string[]>, item: Struct, symbols: Symbols): 
 }
 
 function variantStorage(lines: mut<string[]>, item: Struct, symbols: Symbols): void {
-    const name = symbols.spelling(item.type.keyword);
+    const name = symbols.spelling(item.definition());
     lines.push(
         `    internal ${name} Take${item.type.storageSuffix}() { var value = this; this = default; return value; }`,
     );
@@ -224,7 +224,7 @@ function variantStorage(lines: mut<string[]>, item: Struct, symbols: Symbols): v
         const armIndex = item.tags[i];
         if (item.fields[i].storage()) {
             lines.push(
-                `            case ${symbols.tag(armIndex)}: Data.${item.names[i]}${item.fields[i].operation("End")}; break;`,
+                `            case ${symbols.tag(armIndex)}: ${symbols.spelling(item.fields[i].endOf("Data." + item.names[i]))}; break;`,
             );
         }
     }
@@ -243,7 +243,7 @@ function backing(lines: mut<string[]>, item: Struct, symbols: Symbols): void {
     }
     lines.push("    }");
     lines.push("    private global::System.Runtime.CompilerServices.StrongBox<Storage> data;");
-    lines.push(`    public ${symbols.spelling(item.type.keyword)}() { data = new(); }`);
+    lines.push(`    public ${symbols.spelling(item.definition())}() { data = new(); }`);
     for (let i: uint32 = 0; i < item.fields.len(); i += 1) {
         const type = symbols.spelling(typeName(item.fields[i]));
         const after = fieldComment(lines, item, i);
@@ -287,8 +287,9 @@ function recordStorage(lines: mut<string[]>, item: Struct, symbols: Symbols): vo
         }
         lines.push(`        var value = new ${name}();`);
         for (let i: uint32 = 0; i < item.fields.len(); i += 1) {
-            const copy = item.fields[i].storage() ? item.fields[i].operation("Copy") : "";
-            lines.push(`        value.${item.names[i]} = this.${item.names[i]}${copy};`);
+            const part = "this." + item.names[i];
+            const copy = item.fields[i].storage() ? symbols.spelling(item.fields[i].copyOf(part)) : part;
+            lines.push(`        value.${item.names[i]} = ${copy};`);
         }
         lines.push("        return value;");
         lines.push("    }");
@@ -310,8 +311,8 @@ function recordStorage(lines: mut<string[]>, item: Struct, symbols: Symbols): vo
             const field = item.names[n];
             lines.push(
                 item.fields[n].cell
-                    ? `        if (${field} != null) ${field}.value${item.fields[n].operation("End")};`
-                    : `        ${field}${item.fields[n].operation("End")};`,
+                    ? `        if (${field} != null) ${symbols.spelling(item.fields[n].endOf(field + ".value"))};`
+                    : `        ${symbols.spelling(item.fields[n].endOf(field))};`,
             );
         }
     }
@@ -322,7 +323,7 @@ function recordStorage(lines: mut<string[]>, item: Struct, symbols: Symbols): vo
 // Write only the chosen field. Constructing a Payload and then a union
 // makes NativeAOT move the largest alternative twice, even for a byte.
 function materialize(lines: mut<string[]>, item: Struct, loan: boolean, symbols: Symbols): void {
-    const name = symbols.spelling(item.type.keyword);
+    const name = symbols.spelling(item.definition());
     const tag = loan ? "loan.Tag" : "Tag";
     if (loan) {
         lines.push(`    internal static ${name} Read(global::Tsonic.Runtime.UnionLoan loan)`);
@@ -347,10 +348,10 @@ function materialize(lines: mut<string[]>, item: Struct, loan: boolean, symbols:
                 ? `loan.Read<${symbols.spelling(typeName(part))}>()`
                 : `loan.As<${symbols.spelling(typeName(part))}>()`
             : `Data.${item.names[i]}`;
-        const copy = part.storage() ? part.operation("Copy") : "";
+        const copy = part.storage() ? symbols.spelling(part.copyOf(source)) : source;
         const store = item.type.separate
-            ? `result.Data = new Payload.Case${arm} { Item = ${source}${copy} }`
-            : `result.Data.${item.names[i]} = ${source}${copy}`;
+            ? `result.Data = new Payload.Case${arm} { Item = ${copy} }`
+            : `result.Data.${item.names[i]} = ${copy}`;
         lines.push(`            case ${symbols.tag(arm)}: ${store}; break;`);
     }
     const error = loan ? "System.InvalidOperationException" : "System.Diagnostics.UnreachableException";
@@ -394,10 +395,10 @@ function lend(lines: mut<string[]>, item: Struct, space: string, snapshot: boole
         const tag = symbols.tag(item.tags[i]);
         const field = item.names[i];
         const place = !snapshot
-              ? `Loan.Field(source, static p => ref p.Value.Data.${field})`
-              : item.type.separate
-                ? `Loan.From(source.Data, static p => ref p.${field})`
-                : `Loan.Snapshot(source.Data.${field})`;
+            ? `Loan.Field(source, static p => ref p.Value.Data.${field})`
+            : item.type.separate
+              ? `Loan.From(source.Data, static p => ref p.${field})`
+              : `Loan.Snapshot(source.Data.${field})`;
         lines.push(`        ${tag} => Of(${tag}, ${place}),`);
     }
     lines.push("        _ => throw new global::System.InvalidOperationException()");

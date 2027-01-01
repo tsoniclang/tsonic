@@ -61,7 +61,7 @@ export function selectFrame(
         parameter,
         carrier,
         armTag(program, flag),
-        new RootRights(rights.keyword, stop, cancel.position, wake, program.types.argument(result, wake).position),
+        new RootRights(rights, stop, cancel.position, wake, program.types.argument(result, wake).position),
     );
     const report = driver.report;
     if (report !== null) {

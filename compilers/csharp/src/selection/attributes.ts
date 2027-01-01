@@ -1,3 +1,4 @@
+import { type TypeRow } from "@types/rows/type-rows";
 import { carrierWord } from "@types/rows/carrier";
 import { Aggregate } from "../tree/expression.js";
 import { Host, Ordinary } from "@program/targets/control/bodies";
@@ -224,7 +225,7 @@ function declarations(
     types: mut<Struct[]>,
 ): boolean {
     for (let i: uint32 = 0; i < layout.structs.len(); i += 1) {
-        const type = layout.structs[i];
+        const type = new Id<TypeRow>(types[i].id);
         const source: borrow<ClassLayout | null> = program.classLayout(type);
         if (source === null) {
             continue;
@@ -316,11 +317,11 @@ function argumentProperties(layout: Layout, tree: Tree, types: mut<Struct[]>): v
         direct.insert(constant.type.keyword);
     }
     for (let i: uint32 = 0; i < types.len(); i += 1) {
-        const type = layout.structs[i];
         const item: borrow<Struct> = types[i];
+        const type = new Id<TypeRow>(item.id);
         if (
             direct.contains(item.type.keyword) ||
-            item.definition !== item.type.keyword ||
+            item.parameters.len() !== 0 ||
             item.tags.len() !== 0 ||
             item.attributes.len() !== 0 ||
             item.alignment > 1 ||

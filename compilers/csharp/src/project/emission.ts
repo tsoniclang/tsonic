@@ -1,3 +1,4 @@
+import { type Applied } from "../tree/applied.js";
 import { Id } from "@base/identity/id";
 import type { TypeRow } from "@types/rows/type-rows";
 import type { ModuleKey } from "@source/project";
@@ -37,6 +38,7 @@ import { Refusal, siteOf } from "@program/targets/refusal";
 import { Shapes } from "../layout/size.js";
 import { Layout } from "../layout/layout.js";
 import { printType, printLayouts, unionLoans } from "../printer/struct.js";
+import { aggregateType } from "../layout/typing.js";
 import { emitTypes } from "../emit/types/struct.js";
 import { prepareShapes } from "../layout/shape.js";
 import { publications } from "../selection/public/publication.js";
@@ -156,6 +158,7 @@ export function emitProject(program: Program, options: CSharpOptions, selection:
     }
     const handles = preparePublications(exports, layout, tree);
     let support = replace(layout.requests.runtime, new Runtime());
+    const written = layout.structs.len();
     let types = emitTypes(program, layout, support);
     layout.requests.runtime = move(support);
     const missing = emitModule(program, choices, layout, tree);
@@ -164,8 +167,11 @@ export function emitProject(program: Program, options: CSharpOptions, selection:
     }
     const root = tree.root;
     executorInputs(selected, executor, root !== null && !root.executor.isEmpty(), exports);
-    if (types.len() !== layout.structs.len()) {
+    if (written !== layout.structs.len()) {
         return refused(internal("late aggregate layout", null));
+    }
+    for (const id of layout.structs) {
+        tree.structs.set(id.position, aggregateType(layout.shapes, id));
     }
     const issue = applyAttributes(program, options, layout, tree, types);
     if (issue !== null) {
@@ -189,7 +195,8 @@ export function emitProject(program: Program, options: CSharpOptions, selection:
         exports.len() === 0 ? "" : space,
         options.styleNames,
     );
-    let symbols = new Symbols(tree, types, project.runtime.len() !== 0, move(modules));
+    const applied = replace(tree.applied, new Map<uint32, Applied>());
+    let symbols = new Symbols(tree, types, project.runtime.len() !== 0, move(modules), move(applied));
     symbols.collect(tree, types);
     planImports(program, symbols, types, options.styleNames);
     symbols.sourceRoot = symbols.locations ? options.sourceRoot : "";

@@ -46,7 +46,8 @@ export function writeEnd(frame: mut<Frame>, source: Source, end: End): void {
         const value = location(frame, source, end.value);
         const native = frame.routine.expressionTypes[value];
         if (native.variable || native.optional) {
-            frame.emit(new Evaluate(ended(frame, native, value)));
+            const call = ended(frame, native, value);
+            frame.emit(new Evaluate(call));
             return;
         }
         if (carrier !== null && carrierBlock.same(carrier.kind)) {
@@ -129,7 +130,8 @@ export function writeEnd(frame: mut<Frame>, source: Source, end: End): void {
     const home = frame.routine.variables[index].type;
     if (home.variable || home.optional) {
         const held = frame.add(new Reference(index));
-        frame.emit(new Evaluate(ended(frame, home, held)));
+        const call = ended(frame, home, held);
+        frame.emit(new Evaluate(call));
         return;
     }
     const release =
@@ -162,7 +164,11 @@ function endRange(frame: mut<Frame>, source: Source, end: EndRange): void {
         type.variable || type.optional
             ? frame.add(
                   new Syntax(
-                      [`global::Tsonic.Runtime.Transfer.End<${type.keyword}, ${type.itemRelease}>(ref `, "[(int)--", "])"],
+                      [
+                          `global::Tsonic.Runtime.Transfer.End<${type.keyword}, ${type.itemRelease}>(ref `,
+                          "[(int)--",
+                          "])",
+                      ],
                       [value, index],
                   ),
               )

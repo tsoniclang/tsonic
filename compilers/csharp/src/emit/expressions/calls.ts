@@ -470,7 +470,7 @@ function narrowedRead(frame: mut<Frame>, source: Source, use: Use, value: uint32
         }
     }
     const local = frame.routine.variables.len();
-    const snapshot = (descriptor && frame.type.scalar) || convertedPlace(source, use);
+    const snapshot = descriptor && frame.type.scalar;
     const result = frame.hold(value, snapshot ? "" : "in ", entry.names);
     frame.narrowed.push(new ArmBinding(proof.decision, proof.taken, subject, arm, local));
     return result;
@@ -488,8 +488,7 @@ export function finishObservation(frame: mut<Frame>, source: Source, use: Use, v
     const through =
         place !== null && rowCount(place.path) !== 0 && is<Deref>(rowAt(place.path, rowCount(place.path) - 1));
     const held =
-        saved !== null &&
-        retainedLoan(source.layout.shapes.table.routines.groups, source.body.binding(saved).storage);
+        saved !== null && retainedLoan(source.layout.shapes.table.routines.groups, source.body.binding(saved).storage);
     // A selected place can be the loan itself, so that a store gives it another location.
     const loads = !stored && (through || (!held && !is<SelectOnly>(use.access)));
     let operand = loads ? loaded(frame, value) : value;

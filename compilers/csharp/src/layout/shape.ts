@@ -93,8 +93,14 @@ export function prepareShapes(
     let aggregates: Type[] = [];
     const cells = loanCells(new Shapes(program, table, selected, owners, declarations));
     table.loanCells = joinCells(program, table, cells);
-    const shapes = new Shapes(program, table, selected, owners, declarations);
     let used = new Set<string>();
+    // One struct stands for all applications, so its name has none of the arguments.
+    for (let i: uint32 = 0; i < table.generics.count(); i += 1) {
+        const first = table.generics.at(i).type;
+        const stem = productName(title(formStem(program, selected, table.definitions, first), styleNames), used);
+        table.generics.name(i, stem);
+    }
+    const shapes = new Shapes(program, table, selected, owners, declarations);
     let products: TypeId[] = [];
     let anonymous: TypeId[] = [];
     let applied: TypeId[] = [];
@@ -128,12 +134,6 @@ export function prepareShapes(
             repeated.insert(stem);
         }
         products.push(type);
-    }
-    // One struct stands for all applications, so its name has none of the arguments.
-    for (let i: uint32 = 0; i < table.generics.count(); i += 1) {
-        const first = table.generics.at(i).type;
-        const stem = productName(title(formStem(program, selected, table.definitions, first), styleNames), used);
-        table.generics.name(i, stem);
     }
     for (const type of applied) {
         aggregates.push(calculate(shapes, type, ""));

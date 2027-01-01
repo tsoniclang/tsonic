@@ -56,7 +56,8 @@ export function armSlot(shapes: Shapes, scopes: mut<Scopes>, union: Written, arm
         return slotType(shapes, scopes, new Written(declared, arm, union.scope));
     }
     const open = openArm(program, definitions, union.type, arm);
-    return slotType(shapes, scopes, new Written(open, arm, scopes.enter(union)));
+    const scope = scopes.enter(union);
+    return slotType(shapes, scopes, new Written(open, arm, scope));
 }
 
 // A field of an application has the type that its declaration gives it, in the scope of that application.
@@ -77,7 +78,11 @@ export function storedField(shapes: Shapes, type: Type, owner: TypeId, position:
     const id = program.at(fieldRun(program, owner), position);
     const field = program.field(id);
     const descriptor =
-        !type.optional && !type.nullable() && field.content.read() && tagged(program, field.type) && !wholeUnion(shapes.selected.unions.field(id));
+        !type.optional &&
+        !type.nullable() &&
+        field.content.read() &&
+        tagged(program, field.type) &&
+        !wholeUnion(shapes.selected.unions.field(id));
     const absent = type.optional && field.content.read();
     let value = absent ? optionalLoan(type) : descriptor ? unionLoan(type) : type;
     value.borrowed = field.content.read() && value.keyword === "global::Tsonic.Runtime.Binding";

@@ -1,4 +1,4 @@
-import type { Applied } from "../tree/tree.js";
+import { type Applied } from "../tree/applied.js";
 import { receiverLoan, stableAliases } from "../tree/routine.js";
 import { Invoke, Reference, Aggregate, Syntax, type Operand } from "../tree/expression.js";
 import { Imports } from "../tree/names.js";
@@ -40,6 +40,8 @@ export class Symbols {
     constructorsByArm: Map<uint32, Map<uint32, string>>;
     overloaded: Set<uint32>;
     products: Map<uint32, uint32>;
+    // Map<string, uint, …> for the number of that closed type.
+    spellings: Map<uint32, string>;
     fields: Map<uint32, string[]>;
     bodies: Map<string, string[]>;
     interfaces: Map<string, string[]>;
@@ -73,13 +75,19 @@ export class Symbols {
     constantOwners: Map<uint32, string>;
     supportImports: string;
 
-    readonly applications: borrow<Map<uint32, Applied>, tree>;
+    readonly applications: Map<uint32, Applied>;
 
-    constructor(tree: Tree, types: Struct[], runtime: boolean, modules: owned<SourceFiles>) {
+    constructor(
+        tree: Tree,
+        types: Struct[],
+        runtime: boolean,
+        modules: owned<SourceFiles>,
+        applications: owned<Map<uint32, Applied>>,
+    ) {
         let scopes = memberScopes(modules);
         this.modules = move(modules);
         this.active = null;
-        this.applications = tree.applied;
+        this.applications = move(applications);
         this.host = "";
         this.imports = new Map<uint32, Imports>();
         this.executor = new ExecutorInputs(tree);
@@ -93,6 +101,7 @@ export class Symbols {
         this.cellFields = new Map<uint32, Set<uint32>>();
         this.indirectFields = new Map<uint32, Set<uint32>>();
         this.products = new Map<uint32, uint32>();
+        this.spellings = new Map<uint32, string>();
         this.payloads = payloadFields(types);
         this.tags = tagNames(this.payloads);
         this.fields = new Map<uint32, string[]>();
@@ -189,6 +198,10 @@ export class Symbols {
         this.overloaded = overloads(tree);
         this.constructorsByArm = new Map<uint32, Map<uint32, string>>();
         this.defineConstants(tree, scopes);
+        for (const type of tree.structs) {
+            this.products.set(type.key, type.value.struct());
+            this.spellings.set(type.key, type.value.keyword);
+        }
         this.installTypes(types);
         this.positions(tree);
     }
@@ -211,7 +224,6 @@ export class Symbols {
             if (backed.len() !== 0) {
                 this.cellFields.set(type.type.struct(), move(backed));
             }
-            this.products.set(type.id, type.type.struct());
             if (type.tags.len() !== 0) {
                 let factories = new Map<uint32, string>();
                 let reserved = new Set<string>();
@@ -338,6 +350,14 @@ export class Symbols {
         return result;
     }
 
+    closed(id: uint32): string {
+        const name = this.spellings.get(id);
+        if (name === null) {
+            throw new Error("Missing the spelling of a closed type");
+        }
+        return name;
+    }
+
     product(id: uint32): uint32 {
         const name = this.products.get(id);
         if (name === null) {
@@ -437,11 +457,14 @@ export class Symbols {
                     }
                 }
                 if (is<Invoke>(expression)) {
-                    for (const type of expression.ownerArguments) {
-                        importType(files[id], this.modules, type);
-                    }
-                    for (const type of expression.ownArguments) {
-                        importType(files[id], this.modules, type);
+                    const applied: borrow<Applied | null> = expression.applied;
+                    if (applied !== null) {
+                        for (const type of applied.owner) {
+                            importType(files[id], this.modules, type);
+                        }
+                        for (const type of applied.own) {
+                            importType(files[id], this.modules, type);
+                        }
                     }
                     for (let i: uint32 = 0; i < expression.arguments.len(); i += 1) {
                         const arg: borrow<Operand> = expression.arguments[i];
@@ -545,6 +568,15 @@ export class Symbols {
     body(id: uint32): uint32 {
         const row: borrow<Applied | null> = this.applications.get(id);
         return row === null ? id : row.body;
+    }
+
+    // Map<string, uint, …> behind `new Map`.
+    ownerOf(row: Applied | null): string {
+        return row === null || row.owner.len() === 0 ? "" : "<" + this.spelling(row.owner.join(", ")) + ">";
+    }
+
+    given(row: Applied | null): string {
+        return row === null ? "" : this.arguments(row.body, row.owner, row.own);
     }
 
     // A member has the parameters of its struct already. A static function repeats them.

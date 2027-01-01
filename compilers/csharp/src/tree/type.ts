@@ -7,6 +7,24 @@ export class Type implements ImplicitlyCopyable {
         return this.keyword.endsWith("?");
     }
     nullableReference: boolean;
+    // The policy of a parameter knows how its values are copied and ended.
+    private throughPolicy(): boolean {
+        return this.variable || this.optional;
+    }
+    // KItems.Copy(key), or key.Copy().
+    copyOf(place: string): string {
+        return this.throughPolicy() ? `${this.itemRelease}.Copy(${place})` : place + this.operation("Copy");
+    }
+    takeOf(place: string): string {
+        return this.throughPolicy()
+            ? `global::Tsonic.Runtime.Transfer.Take(ref ${place})`
+            : place + this.operation("Take");
+    }
+    endOf(place: string): string {
+        return this.throughPolicy()
+            ? `global::Tsonic.Runtime.Transfer.End<${this.keyword}, ${this.itemRelease}>(ref ${place})`
+            : place + this.operation("End");
+    }
     operation(name: string): string {
         return "." + name + this.storageSuffix + "()";
     }

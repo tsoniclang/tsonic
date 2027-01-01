@@ -192,6 +192,7 @@ export class Intervals {
 function inert(source: Source, root: TypeId): boolean {
     let todo: TypeId[] = [root];
     let seen = new Set<uint32>();
+    let scopes = new Scopes();
     for (let i: uint32 = 0; i < todo.len(); i += 1) {
         const id = todo[i];
         if (!seen.insert(id.position)) {
@@ -216,7 +217,7 @@ function inert(source: Source, root: TypeId): boolean {
         }
         const fields = fieldRun(source.program, id);
         for (let f: uint32 = 0; f < fields.count; f += 1) {
-            const field = fieldSlot(source.layout.shapes, new Scopes(), written, f);
+            const field = fieldSlot(source.layout.shapes, scopes, written, f);
             if (field.storage() && !field.cell) {
                 todo.push(fieldAt(source.program, id, f).type);
             }

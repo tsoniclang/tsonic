@@ -29,7 +29,7 @@ import { closeUnopened } from "./suspension/close.js";
 import type { Program } from "@program/rows/program";
 import type { Alternatives } from "../layout/view.js";
 import { Scopes, Written } from "../layout/scopes.js";
-import { slotType } from "../layout/typing.js";
+import { itemType } from "../layout/typing.js";
 import { resultOf } from "./types/declared.js";
 import { openParameters } from "./types/signature.js";
 import { environmentEnd } from "./cleanup/stepped.js";
@@ -127,7 +127,14 @@ export function writeBody(
     const requests = replace(layout.requests, new Requirements());
     const cleanup = projectCleanup(body, homes);
     const source = new Source(program, body, layout, move(cleanup));
-    let frame = new Frame(move(routine), move(homes), move(requests), move(scopes), site, body.emission(source.cleanup));
+    let frame = new Frame(
+        move(routine),
+        move(homes),
+        move(requests),
+        move(scopes),
+        site,
+        body.emission(source.cleanup),
+    );
     reserveGuards(frame, source);
     initializeInputs(frame, source, signature);
     const initial: borrow<Suspension | null> = body.initial;
@@ -178,8 +185,7 @@ function initializeInputs(frame: mut<Frame>, source: Source, signature: Signatur
         const held = loaded(frame, place);
         const value = type.union || optionalForm(type) ? deliverValue(frame, source, id, id, held, type) : held;
         frame.type = type;
-        const initial =
-            type.storage() && type.copyMethod() ? copied(frame, type, value) : value;
+        const initial = type.storage() && type.copyMethod() ? copied(frame, type, value) : value;
         frame.emit(new Declare(home, initial, false));
     }
     frame.type = previous;

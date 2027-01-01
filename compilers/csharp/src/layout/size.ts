@@ -208,7 +208,7 @@ function joinForms(program: Program, generics: Generics, flags: mut<Uint32Vector
 export class ShapeTable {
     loanCells: Set<uint32>;
     endNames: Map<uint32, string>;
-    readonly generics: Generics;
+    generics: Generics;
     readonly routines: origins<Routines, program | selected>;
     readonly definitions: origins<Definitions, program | selected>;
     styleNames: boolean;

@@ -199,11 +199,17 @@ export function parameterList(head: string, inputs: string[], tail: string, inde
 }
 
 export function construction(symbols: Symbols, value: Invoke): string | null {
-    if (!value.direct || value.native || value.lexical || value.slot !== null || !symbols.constructors.contains(value.method)) {
+    if (
+        !value.direct ||
+        value.native ||
+        value.lexical ||
+        value.slot !== null ||
+        !symbols.constructors.contains(value.method)
+    ) {
         return null;
     }
     // new Map<K, V, KItems, VItems>(…)
-    return symbols.structOf(value.method) + symbols.arguments(value.method, value.ownerArguments, []);
+    return symbols.structOf(value.method) + symbols.ownerOf(value.applied);
 }
 
 export function invocation(symbols: Symbols, row: Routine, value: Invoke, lead: string, indent: string | null): string {
@@ -239,22 +245,22 @@ export function invocation(symbols: Symbols, row: Routine, value: Invoke, lead: 
     }
     const slot = value.slot;
     const name = value.lexical
-          ? symbols.method(value.method)
-          : extension
-            ? `${target}.${symbols.method(value.method)}`
-            : member
-              ? `${operand(symbols, row, value.arguments[0])}.${symbols.method(value.method)}`
-              : ctor !== null
-                ? "new " + ctor
-                : slot !== null
-                  ? `CompilerServices.I${value.method}_${slot}`
-                  : value.native
-                    ? `CompilerServices.N${value.method}`
-                    : !value.direct
-                      ? `CompilerServices.D${value.method}`
-                      : `${symbols.qualified(value.method)}`;
+        ? symbols.method(value.method)
+        : extension
+          ? `${target}.${symbols.method(value.method)}`
+          : member
+            ? `${operand(symbols, row, value.arguments[0])}.${symbols.method(value.method)}`
+            : ctor !== null
+              ? "new " + ctor
+              : slot !== null
+                ? `CompilerServices.I${value.method}_${slot}`
+                : value.native
+                  ? `CompilerServices.N${value.method}`
+                  : !value.direct
+                    ? `CompilerServices.D${value.method}`
+                    : `${symbols.qualified(value.method)}`;
     const types = direct && !value.lexical && ctor === null;
-    const head = types ? name + symbols.arguments(value.method, value.ownerArguments, value.ownArguments) : name;
+    const head = types ? name + symbols.given(value.applied) : name;
     const tail = value.retainsTask ? `.Retain(${symbols.admission()})` : "";
     const inputs =
         indent === null ? "(" + args.join(", ") + ")" : parameterList(indent + lead + head, args, tail + ";", indent);
@@ -938,7 +944,7 @@ function viewBinding(symbols: Symbols, value: View): string {
     if (!value.own) {
         return `${symbols.support("Binding")}.Borrow(${value.armIndex}U, ${source})`;
     }
-    const argument = value.type.storage() ? source + value.type.operation("Take") : source;
+    const argument = value.type.storage() ? value.type.takeOf(source) : source;
     const types = `${symbols.spelling(typeName(value.type))}, CompilerServices.Unwind${symbols.executor.endNames[value.concrete]}`;
     return `${symbols.support("Binding")}.Box<${types}>(${value.armIndex}U, ${argument})`;
 }
