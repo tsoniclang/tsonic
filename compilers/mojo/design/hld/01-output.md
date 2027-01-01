@@ -263,6 +263,7 @@ The [file disposition](writer.md#file-disposition) lists the transitions. This i
       storage/              addresses and representation
         arm.mojo              typed alternatives and origins
         object.mojo           typed environment and receiver storage
+        end.mojo              the end, the read loan and the copy of a value of a parameter type
         place.mojo            the functions that make a loan
         packed.mojo           native lane operations
         slots.mojo            typed Block and interior access

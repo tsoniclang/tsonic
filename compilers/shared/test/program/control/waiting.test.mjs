@@ -95,3 +95,15 @@ for (const [name, text, expected] of [
 ]) {
     test(name, () => assert.equal(bodyOf(text).named("update")[0].value.saved !== null, expected));
 }
+
+// Evaluated only at the use, after the wait or the second call.
+for (const [name, text, expected] of [
+    ["the last read of a number", "function run(n: int32): int32 { return pair(n, next()); }", [false, false]],
+    [
+        "the last read of an object",
+        "function run(): int32 { const a = new Name('x'); return both(a, next()); } class Name { text: string; constructor(t: string) { this.text = t; } } function both(a: Name, b: int32): int32 { return b; }",
+        [false, false],
+    ],
+]) {
+    test(name, () => assert.deepEqual(inputs(text, expected.length), expected));
+}

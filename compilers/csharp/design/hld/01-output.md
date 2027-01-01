@@ -711,18 +711,26 @@ Complete the walk over the stored fields before selecting declarations that only
     struct Node { Arena<Edge> edges; }
     struct Edge { Arena<Node> nodes; }          TypeLoadException
 
-It accepts a struct that only reaches itself this way, such as `struct Node { Arena<Node> children; }`. Find the cycles through two or more declarations once, in the order of the program, and cut each at its first field. The cut field is stored in the field struct of its class. This struct has the same fields in the same order with every reference as `object`, no parameter and no method, and exists once for each class that is cut anywhere:
+It accepts a struct that only reaches itself this way, such as `struct Node { Arena<Node> children; }`. Find the cycles through two or more declarations once, in the order of the program, and cut each at its first field whose class is generic and whose storage needs no parameter that lies on the cycle.
 
-    internal struct ArenaFields { internal object _block; internal uint _count; }
+A class that is cut anywhere keeps its fields in one storage struct and nothing beside it. The storage struct has the references to values of a parameter type as `object`, and only the parameters that a field stores inline. A cycle that only consists of values stored inline would be a struct that contains itself, and the language refuses it. So every cycle has a field that can be cut. In `Node → Arena<Edge> → Edge → Maybe<Arena<Node>>` the last field stores its arena inline and stays as it is, and `Arena<Edge>` is cut.
+
+    internal struct ArenaStorage { internal object _block; internal uint _count; }
+
+    internal struct Arena<T, TItems> where TItems : struct, Items<T>
+    {
+        private ArenaStorage _storage;
+        private ListBlock<T, TItems> Block => Unsafe.As<ListBlock<T, TItems>>(_storage._block);
+    }
 
     internal struct Node
     {
-        private ArenaFields _edges;
+        private ArenaStorage _edges;
         [UnscopedRef]
-        internal ref Arena<Edge> Edges => ref Unsafe.As<ArenaFields, Arena<Edge>>(ref _edges);
+        internal ref Arena<Edge, PlainItems<Edge>> Edges => ref Unsafe.As<ArenaStorage, Arena<Edge, PlainItems<Edge>>>(ref _edges);
     }
 
-The class stays one declaration, and everything outside this field uses it as usual. The access is safe because the two structs have the same fields, and only this property writes the bytes. A test for each cut class compares the sizes and reads every field through both forms. A class with a field of a parameter type cannot have a field struct. Then cut the next field of the cycle.
+Two facts carry this, and neither compares two layouts. A struct whose only field is another struct has that struct at offset zero, with the same size, alignment and reference map. And `_block` only ever receives a block of exactly this type, because the constructor and the methods of `Arena` are its only writers. The returned reference lives as long as the reference to the node, which `UnscopedRef` states to the compiler. A test for each cut class compares size and alignment, and runs a collection between a write through one form and a read through the other.
 
 ### Authored methods and storage operations
 
