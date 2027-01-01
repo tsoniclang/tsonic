@@ -216,17 +216,15 @@ class Suffixes {
 }
 
 // A surviving test keeps its snapshot and each condition required to
-// compute it. Independent flags with no cleanup test keep their writes.
+// compute it. A flag that no surviving test reads goes with its writes.
 class Guards {
     private keys: PairIndex;
     private used: Uint32Vector;
-    private tested: Uint32Vector;
     private links: Graph;
 
     constructor() {
         this.keys = new PairIndex();
         this.used = new Uint32Vector(0xffff_ffff);
-        this.tested = new Uint32Vector(0xffff_ffff);
         this.links = new Graph(0);
     }
 
@@ -238,16 +236,12 @@ class Guards {
         }
         this.links.addNode();
         this.used.append(0);
-        this.tested.append(0);
         return position;
     }
 
-    test(this: mut<Guards>, guard: Guard, active: boolean): void {
+    test(this: mut<Guards>, guard: Guard): void {
         const at = this.index(guard);
-        this.tested.replace(at, 1);
-        if (active) {
-            this.used.replace(at, 1);
-        }
+        this.used.replace(at, 1);
     }
 
     dependencies(this: mut<Guards>, changes: List<Change>): void {
@@ -257,24 +251,18 @@ class Guards {
             if (unless !== null) {
                 const from = this.index(change.guard);
                 const to = this.index(unless);
-                this.tested.replace(to, 1);
                 this.links.connect(from, to);
             }
         }
     }
 
     close(this: mut<Guards>): void {
-        for (let i: uint32 = 0; i < this.tested.count(); i += 1) {
-            if (this.tested.at(i) === 0) {
-                this.used.replace(i, 1);
-            }
-        }
         this.links.spread(this.used);
     }
 
     has(guard: Guard): boolean {
         const position = this.keys.lookup(guard.scope.position, guard.position);
-        return position === null || this.used.at(position) !== 0;
+        return position !== null && this.used.at(position) !== 0;
     }
 
     changes(input: List<Change>): List<Change> {
@@ -532,9 +520,12 @@ function required(all: Cleanup, plans: List<Layout>, keep: Retention | null): Gu
         const layout = rowAt(plans, i);
         for (let j: uint32 = 0; j < rowCount(plan.steps); j += 1) {
             const step = rowAt(plan.steps, j);
+            if (!layout.suffix.present(j)) {
+                continue;
+            }
             if (is<Guarded>(step)) {
-                guards.test(step.sample, layout.suffix.present(j));
-            } else if (layout.suffix.present(j)) {
+                guards.test(step.sample);
+            } else {
                 guards.dependencies(step.before);
             }
         }
@@ -544,10 +535,10 @@ function required(all: Cleanup, plans: List<Layout>, keep: Retention | null): Gu
         guards.dependencies(entry.changes);
         const install: borrow<InstallValue | null> = entry.install;
         if (install !== null && is<Guard>(install.occupied)) {
-            guards.test(install.occupied, true);
+            guards.test(install.occupied);
         }
         if (install !== null && is<Guard>(install.frameOccupancy)) {
-            guards.test(install.frameOccupancy, true);
+            guards.test(install.frameOccupancy);
         }
     }
     for (let i: uint32 = 0; i < rowCount(all.regions); i += 1) {
@@ -557,14 +548,14 @@ function required(all: Cleanup, plans: List<Layout>, keep: Retention | null): Gu
         }
         for (let j: uint32 = 0; j < rowCount(region.form.ends); j += 1) {
             const item = rowAt(region.form.ends, j);
-            const live = retained(item.work, keep);
+            if (!retained(item.work, keep)) {
+                continue;
+            }
             const condition = item.condition;
             if (condition !== null) {
-                guards.test(condition, live);
+                guards.test(condition);
             }
-            if (live) {
-                guards.dependencies(item.before);
-            }
+            guards.dependencies(item.before);
         }
     }
     guards.close();

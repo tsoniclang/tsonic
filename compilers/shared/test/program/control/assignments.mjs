@@ -295,7 +295,7 @@ export function stagedBindings(compile, client) {
         assert.equal(stages.size, 2);
     });
 
-    test("lending a new value saves the owned backing at its construction, including an immediate mutable capture", () => {
+    test("a new function that the callee changes has a home, and a new value that it only reads has none", () => {
         const api = client();
         const closure = compile(`
         function change(k: mut<() => void>): void { k(); }
@@ -323,13 +323,15 @@ export function stagedBindings(compile, client) {
         assert.equal(inputs[0].save, null);
         for (const use of inputs.slice(1)) {
             assert.equal(api.variantAccess(use.access), "Lend");
-            assert.deepEqual(use.save, use.wholeBacking.root.value);
-            assert.deepEqual(use.save, values.place(use).root.value);
+            // The call reads the new value at once, so it needs no home of its own.
+            assert.equal(use.save, null);
+            assert.deepEqual(use.wholeBacking.root.value, values.place(use).root.value);
         }
     });
 }
 
-function checkMeasurement(api, body, event, base, selector) {
+// The index waits in a home of its own, or it is the variable that `kept` names.
+function checkMeasurement(api, body, event, base, selector, kept = null) {
     assert.equal(api.variantCheck(event.check), "BoundCheck");
     const bound = event.check.value;
     assert.equal(api.variantLimit(bound.length), "MeasuredLength");
@@ -342,8 +344,14 @@ function checkMeasurement(api, body, event, base, selector) {
     assert.equal(api.bindingAt(body.sample, measured.binding).names.stem, "count");
     assert.equal(api.variantLimit(bound.index), "Location");
     assert.deepEqual(bound.index.value.path, []);
-    assert.deepEqual(bound.index.value.root.value, selector.save);
-    assert.notDeepEqual(measured.binding, selector.save);
+    const index = bound.index.value.root.value;
+    if (kept === null) {
+        assert.deepEqual(index, selector.save);
+    } else {
+        assert.equal(selector.save, null);
+        assert.equal(api.bindingAt(body.sample, index).name, kept);
+    }
+    assert.notDeepEqual(measured.binding, index);
     assert.deepEqual(selector.observe.node.value, selector.expression);
 }
 
@@ -385,7 +393,7 @@ export function run(xs: int32[], i: uint32): int32 { return get(xs[i]); }`)();
         assert.equal(body.expression(element.selector).name, "read");
         const check = body.event(element.bounds);
         assert.ok(check.check);
-        checkMeasurement(api, body, check, projection.value.base, element.selector);
+        checkMeasurement(api, body, check, projection.value.base, element.selector, "i");
         assert.ok(api.hasFailure(check));
         assert.equal(projection.events.filter(event => event.check !== null).length, 1);
         assert.ok(input.selectors.length > 0 || body.place(input)?.path.length > 0);
