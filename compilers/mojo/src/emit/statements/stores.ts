@@ -24,7 +24,7 @@ import { inGroup, Installation } from "../cleanup/route.js";
 import { required } from "../expressions/expression.js";
 import { readInput, deliveredType, projectField, settle } from "../expressions/places.js";
 import { eventAt, outcomesAt } from "../frame/events.js";
-import { binary, integer, list, method0, method1 } from "../frame/expression.js";
+import { binary, integer, invoke1, named as namedInput, list, method0, method1 } from "../frame/expression.js";
 import type { ExpressionId } from "../frame/expression.js";
 import { ActiveRow } from "../frame/frame.js";
 import type { Frame } from "../frame/frame.js";
@@ -40,7 +40,7 @@ import { grant } from "../expressions/origins.js";
 import { loanForm, loanValue } from "../../layout/loan.js";
 import { AbsentLiteral } from "../../tree/literal.js";
 import { originChange, originRead } from "../../tree/type.js";
-import { intrinsicRebind, intrinsicRebindVar } from "../../tree/intrinsic.js";
+import { intrinsicPointer, intrinsicRebind, intrinsicRebindVar } from "../../tree/intrinsic.js";
 import { maybeValue } from "../values/arm.js";
 import { typedInput } from "../values/union.js";
 import { fieldAt, ownStruct } from "../../layout/class.js";
@@ -369,6 +369,16 @@ function storedLoan(
     const declared = openField(reading.program, frame.link.names.families.source, built, position);
     const held = heldOf(frame.link, declared, type, use.mode);
     const nested = readsLoans(frame.link, type) || changesLoans(frame.link, type);
+    if (
+        held.same(heldChange) &&
+        !frame.link.inDevice() &&
+        storedExactly(reading, frame, use, type, held) &&
+        !frame.link.joinsChanges()
+    ) {
+        const pointer = frame.link.tree.addExpression(intrinsicPointer);
+        const address = namedInput(frame.link.tree, "to", given);
+        return invoke1(frame.link.tree, pointer, address);
+    }
     const value = holding(frame.link, given, held);
     if (
         frame.link.inDevice() ||

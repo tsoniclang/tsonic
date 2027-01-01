@@ -1,3 +1,4 @@
+import { concat } from "../../platform/format.js";
 import { rowCount } from "@platform/list";
 import { is, type mut } from "@platform/core";
 import { Block } from "../../tree/block.js";
@@ -63,4 +64,12 @@ export function writeCounter(
         frame.statement(initial);
     }
     frame.statement(new While(test, body));
+}
+
+// The last row is the native loop itself, before any exit dispatch or cleanup.
+export function loopLabel(frame: mut<Frame>, label: string | null): void {
+    if (label !== null) {
+        const loop = frame.writtenId(frame.written() - 1);
+        frame.link.tree.remarks.add(loop, false, concat(label, ":"));
+    }
 }

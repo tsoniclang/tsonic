@@ -1,3 +1,4 @@
+/** [lld] A writable record input without a retained origin requires mutable origins for its change positions, including nested ones. Retained inputs keep their exact relationship to the output. */
 /** [lld] For a read optional bind its payload origin as an inferred input parameter. */
 /** [lld] Keep immediate read view origin parameters inferred when receiving a whole view rather than the owner. */
 /** [lld] Read the selected constructor result binding. Project retained union views and retained formal places onto the class origins and stored text views to StringSpan of that origin. */

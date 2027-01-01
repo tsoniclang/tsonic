@@ -25,3 +25,8 @@ export function writeCounter(
 ): void {
     design();
 }
+
+/** [lld] Give the last emitted native loop a leading source label when present. */
+export function loopLabel(frame: mut<Frame>, label: string | null): void {
+    design();
+}

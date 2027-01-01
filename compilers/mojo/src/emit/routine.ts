@@ -1,4 +1,4 @@
-import { returnedField, storedOrigin, inputOrigins, objectOrigins } from "./frame/origins.js";
+import { argumentOrigins, returnedField, storedOrigin, inputOrigins, objectOrigins } from "./frame/origins.js";
 import { loanForm, loanMaybe } from "../layout/loan.js";
 import { kindUnion } from "@types/domains/domains";
 import type { PassingMode, TypeId } from "@types/rows/type-rows";
@@ -458,6 +458,10 @@ function recordInput(frame: mut<Frame>, id: BindingRef, change: boolean): Id<Typ
     const read = leadsReads(frame.link, frame.body, id);
     const stores = change && changesLoans(frame.link, frame.body.signature.result.type);
     if (!read && (!stores || !changesLoans(frame.link, row.type))) {
+        if (!row.mode.read() && frame.link.names.families.changes.count(row.type) !== 0) {
+            const value = declaredType(frame.link, row.declared, row.type);
+            return argumentOrigins(frame.link, row.type, value, null);
+        }
         return inferredType(frame.link, row.declared, row.type);
     }
     const closed = declaredType(frame.link, row.declared, row.type);

@@ -1,5 +1,4 @@
 import { UnionBase } from "../values/unions.js";
-import { concat } from "../../platform/format.js";
 import { attach } from "../frame/comments.js";
 import { Evaluate } from "@core/bodies/statements";
 import type { Id } from "@base/identity/id";
@@ -80,8 +79,8 @@ import {
     writeCloseBody,
 } from "./leaving.js";
 import { answers, continued, catchBoundary, oneWay, receiveError, comes } from "./protected.js";
-import { counted, localAdvance, writeCounter } from "./counted.js";
-import { writeDeclare, writeEvaluate, writeOffer } from "./single.js";
+import { counted, loopLabel, localAdvance, writeCounter } from "./counted.js";
+import { keepsBlock, writeDeclare, writeEvaluate, writeOffer } from "./single.js";
 import { writeDestructure, writePatternCheck, writeStore, writeUpdate, writeSplit } from "./updates.js";
 import {
     advanceStep,
@@ -215,7 +214,13 @@ function writeSequence(reading: Reading, frame: mut<Frame>, id: StatementRef, no
     complete(reading, frame, node.enter);
     for (let i: uint32 = 0; i < rowCount(node.children); i += 1) {
         const child = rowAt(node.children, i);
-        writeStatement(reading, frame, child);
+        if (keepsBlock(reading, frame, child)) {
+            const test = truth(frame.link.tree, true);
+            const suite = inside(reading, frame, child);
+            frame.statement(new If(test, suite, null));
+        } else {
+            writeStatement(reading, frame, child);
+        }
         if (remaining !== 0) {
             remaining = beginIntervals(reading, frame, node.scope, remaining, child);
         }
@@ -413,14 +418,6 @@ function runtimeChain(reading: Reading, frame: mut<Frame>, node: Choose<Use>, su
     }
     if (decision !== null) {
         complete(reading, frame, decision);
-    }
-}
-
-// The last row is the native loop itself, before any exit dispatch or cleanup.
-function loopLabel(frame: mut<Frame>, label: string | null): void {
-    if (label !== null) {
-        const loop = frame.writtenId(frame.written() - 1);
-        frame.link.tree.remarks.add(loop, false, concat(label, ":"));
     }
 }
 

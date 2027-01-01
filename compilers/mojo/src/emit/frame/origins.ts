@@ -156,6 +156,40 @@ class Projection {
     }
 }
 
+// A record's own change positions are the trailing arguments. Preserve all type arguments.
+export function argumentOrigins(link: mut<Link>, type: TypeId, value: Id<Type>, source: Id<Type> | null): Id<Type> {
+    const changes = headerChanges(link, type);
+    if (changes === null) {
+        return value;
+    }
+    const name = link.tree.types.at(value).name;
+    const from = link.tree.types.at(value).inputs;
+    if (from.count < changes.count) {
+        throw new Error("A record input needs all of its change positions");
+    }
+    let args = new IdList<Type>();
+    for (let i: uint32 = 0; i < from.count - changes.count; i += 1) {
+        args.append(link.tree.types.item(from, i));
+    }
+    for (let i: uint32 = 0; i < changes.count; i += 1) {
+        if (source === null) {
+            args.append(link.writableOrigin(i));
+        } else {
+            const slot = link.tree.types.at(link.tree.types.item(changes, i)).name;
+            if (!is<OriginName>(slot)) {
+                throw new Error("A record read needs a named origin");
+            }
+            const member = slot.name;
+            let places = new IdList<Type>();
+            places.append(link.plain(new Associated(source, member)));
+            const run = link.tree.types.run(places);
+            args.append(link.plain(new OriginOfPlaces(run, true)));
+        }
+    }
+    const run = link.tree.types.run(args);
+    return link.tree.types.add(new Type(name, run));
+}
+
 export function objectOrigins(link: mut<Link>, type: TypeId, value: Id<Type>, record: Id<Type> | null): Id<Type> {
     let offset = new Projection(type, null, false);
     offset.whole = true;

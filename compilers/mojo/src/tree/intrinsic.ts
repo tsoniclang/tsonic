@@ -142,6 +142,7 @@ export function intrinsicName(name: string): boolean {
         name === "ImmUntrackedOrigin" ||
         name === "ImmOrigin" ||
         name === "MutOrigin" ||
+        name === "Origin" ||
         name === "Movable" ||
         name === "Copyable" ||
         name === "ImplicitlyCopyable" ||

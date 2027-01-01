@@ -55,7 +55,7 @@ export function readOrigin(position: uint32): OriginName {
     design();
 }
 
-/** [lld] The origin of a particular change loan in a struct. */
+/** [lld] A field with a mutable loan accepts its actual Origin in an owner and the immutable form of that origin in a shared view. Opaque mutable protocols retain MutOrigin. */
 export function changeOrigin(name: string): OriginName {
     design();
 }

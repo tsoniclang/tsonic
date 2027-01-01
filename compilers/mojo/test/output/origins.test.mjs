@@ -98,7 +98,7 @@ const counters = `
 function changeParameters(code, type) {
     const header = code.split("\n").find(line => line.startsWith("struct " + type + "["));
     assert.ok(header, "Missing " + type + " in " + code);
-    return [...header.matchAll(/(\w+): MutOrigin\b/g)].map(match => match[1]);
+    return [...header.matchAll(/(\w+): Origin\b/g)].map(match => match[1]);
 }
 
 test("nested copies of the same field layout keep four independent origins", () => {
@@ -533,4 +533,117 @@ test("a nested constructor follows actual inputs and joins both when reachable s
     assert.match(code, /ref\[Self\.pair_right_origin\] a: Cell, ref\[Self\.pair_left_origin\] b: Cell/);
     assert.match(code, /origin_of\(origin_change_0, origin_change_\d+\)/);
     assert.equal(runOutput(files, "nested-origins"), "");
+});
+
+test("timeout releases each guard within its own source block on success and failure", () => {
+    const source = `
+        import { drop } from "lang:classes";
+        import { record, notes } from "./boundary";
+        class Guard {
+            readonly id: int32;
+            constructor(id: int32) { this.id = id; }
+            read(stage: int32): int32 {
+                if (this.id === stage) throw new Error("timeout");
+                return this.id;
+            }
+            @drop end(this: mut<Guard>): void { record(this.id); }
+        }
+        function timeout(stage: int32): int32 {
+            let revision: int32 = 0;
+            {
+                const guard = new Guard(1);
+                revision = guard.read(stage);
+            }
+            { const step = revision + 1; record(step); }
+            {
+                const guard = new Guard(3);
+                if (stage === 4) return 0;
+                return guard.read(stage);
+            }
+        }
+        function run(stage: int32): int32 {
+            try { return timeout(stage); } catch { return -1; }
+        }
+        export function main(): void {
+            if (run(0) !== 3 || run(1) !== -1 || run(3) !== -1 || run(4) !== 0) throw new Error("answer");
+            const log = notes();
+            if (log.len() !== 10 || log[0] !== 1 || log[1] !== 2 || log[2] !== 3 || log[3] !== 1 ||
+                log[4] !== 1 || log[5] !== 2 || log[6] !== 3 || log[7] !== 1 || log[8] !== 2 || log[9] !== 3)
+                throw new Error("ends");
+        }`;
+    const { files } = projectsOf({ source, boundary: true }).projects[0];
+    const code = files.map(file => file.text).join("\n");
+    assert.equal(code.match(/^    if True:/gm)?.length, 2);
+    assert.equal(runOutput(files, "two-guards"), "");
+});
+
+test("a nested read shares one view with a loan of the same field and cannot write", () => {
+    const source =
+        counters +
+        `
+        class Positions {
+            headers: mut<Pair, headers>;
+            reports: mut<Count, reports>;
+            constructor(headers: mut<Pair>, reports: mut<Count>) {
+                this.headers = headers;
+                this.reports = reports;
+            }
+        }
+        function more(at: mut<Positions>): void { at.headers.right.n += 2; }
+        function rules(headers: Pair): borrow<Count, headers> { return headers.right; }
+        function warn(at: Positions, found: Count): int32 { return at.reports.n + found.n; }
+        function external(at: Positions): int32 {
+            const found: borrow<Count> = rules(at.headers);
+            return warn(at, found) + warn(at, found);
+        }
+        export function main(): void {
+            let left = new Count(1);
+            let right = new Count(1);
+            let reports = new Count(1);
+            let headers = new Pair(left, right);
+            let at = new Positions(headers, reports);
+            more(at);
+            if (external(at) !== 8) throw new Error("read");
+        }`;
+    const { files, code } = fileOf(source);
+    assert.match(code, /def more\[.*MutOrigin.*\]\(mut at: Positions\[/);
+    assert.equal(code.match(/ref atRead = rebind\[Positions\[/g)?.length, 1);
+    assert.equal(code.match(/warn\(atRead, found\)/g)?.length, 2);
+    assert.doesNotMatch(code, /UnsafeAnyOrigin|unsafe_mut_cast/);
+    assert.equal(runOutput(files, "shared-positions"), "");
+    const broken = files.map(file => ({
+        ...file,
+        text: file.text.replace(
+            /^(    ref atRead = rebind\[Positions\[.*)$/m,
+            "$1\n    atRead.headers[].right[].n += 2",
+        ),
+    }));
+    assert.throws(() => runOutput(broken, "write-shared-positions"), /must be mutable|immutable (value|reference)/);
+});
+
+test("a generic record keeps its element argument when read through a shared view", () => {
+    const source =
+        counters +
+        `
+        class Slot<T> {
+            readonly value: T;
+            here: mut<Count, here>;
+            constructor(value: owned<T>, here: mut<Count>) {
+                this.value = move(value);
+                this.here = here;
+            }
+        }
+        function total<T>(slot: Slot<T>, found: Count): int32 { return slot.here.n + found.n; }
+        function check<T>(slot: Slot<T>): int32 { return total<T>(slot, slot.here); }
+        export function main(): void {
+            let a = new Count(3);
+            let b = new Count(4);
+            const first = new Slot<string>("hello", a);
+            const second = new Slot<int32>(5, b);
+            if (check<string>(first) !== 6 || check<int32>(second) !== 8) throw new Error("slot");
+        }`;
+    const { files, code } = fileOf(source);
+    assert.equal(code.match(/^struct Slot\[/gm)?.length, 1);
+    assert.match(code, /ref slotRead = rebind\[Slot\[\w+, ImmOrigin\(origin_of\(slot\.here_origin\)\)/);
+    assert.equal(runOutput(files, "shared-slot"), "");
 });

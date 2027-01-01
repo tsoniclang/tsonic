@@ -1,3 +1,4 @@
+/** [lld] For a shared record input with mutable loan positions, evaluate the place once. Name an immutable reborrow at its first read in this suite and reuse it only for a stable shared binding. Keep type arguments and existing immutable positions. Preserve other inputs and calling conventions. */
 /** [lld] An ordinary constructor keeps the generic arguments and infers the retained origins from the actual inputs. */
 /** [lld] Read-only arm conversion accepts the span directly. Materialize an owned String only for the consumption of the text itself. */
 /** [lld] At a direct text input use the same binding and receiver offset as the declaration. Forward a span unchanged through compatible inputs. Form a String only for a full text boundary. */

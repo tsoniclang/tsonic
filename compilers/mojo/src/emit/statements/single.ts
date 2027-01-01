@@ -1,11 +1,11 @@
 import { Literal } from "@core/bodies/expressions";
-import { Evaluate, Declare, Offer } from "@core/bodies/statements";
+import { Evaluate, Declare, Offer, Sequence, type StatementKind } from "@core/bodies/statements";
 import { samePoint } from "@core/bodies/structure";
 import type { StatementRef } from "@core/bodies/structure";
 import { is } from "@platform/core";
-import type { borrow, mut } from "@platform/core";
-import { rowAt } from "@platform/list";
-import type { Suspension, Use } from "@program/targets/control/events";
+import type { borrow, mut, uint32 } from "@platform/core";
+import { rowAt, rowCount } from "@platform/list";
+import type { Suspension, Use, ItemDelivery } from "@program/targets/control/events";
 import { kindNever } from "@types/domains/domains";
 import { complete } from "../cleanup/entries.js";
 import { required, initialValue, writeExpression, writeUse } from "../expressions/expression.js";
@@ -18,6 +18,24 @@ import { declareArrow } from "./arrows.js";
 import { offer } from "../suspension/resume.js";
 import { typedInput } from "../values/union.js";
 import { Evaluate as Discard, Variable } from "../../tree/statement.js";
+
+export function keepsBlock(reading: Reading, frame: Frame, id: StatementRef): boolean {
+    const block: borrow<StatementKind<Use, Suspension, ItemDelivery>> = reading.body.statement(id).kind;
+    if (!is<Sequence>(block) || !reading.body.statement(id).reachable) {
+        return false;
+    }
+    for (let i: uint32 = 0; i < rowCount(block.children); i += 1) {
+        const child = rowAt(block.children, i);
+        const kind: borrow<StatementKind<Use, Suspension, ItemDelivery>> = reading.body.statement(child).kind;
+        if (is<Declare<Use>>(kind) && reading.body.statement(child).reachable) {
+            const local = reading.body.binding(kind.binding);
+            if (local.mode.owned() && frame.link.layout.releasing.requiresPlan(local.type)) {
+                return true;
+            }
+        }
+    }
+    return false;
+}
 
 export function writeDeclare(reading: Reading, frame: mut<Frame>, id: StatementRef, node: Declare<Use>): void {
     const initial: borrow<Use | null> = node.initial;

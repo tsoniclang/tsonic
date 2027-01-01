@@ -77,6 +77,22 @@ For `Pair(owner, fail())`, if MoveValue precedes fail the prepared owner follows
 
 **A loan leaving a block.** In `(when ? name.split("/")[0] : name).split(".")` give the first list a typed optional home in the scope of the full expression. Evaluate the branch once. In the first arm fill that home and check the element once. Keep the selected place with its actual read origin through the second split. The other arm borrows `name` directly. End only an occupied list on success or failure. [Part 3 §12](03-loans-and-releases.md#12-typed-homes-and-remaining-operations) governs the home and its release.
 
+### Standalone blocks with planned releases
+
+A source block directly inside another sequence keeps its own scope when it declares an owner with a planned release. Mojo has no plain block. Use `if True:` for this case. A branch or loop already provides a suite. A block containing only ordinary locals needs no wrapper.
+
+For example, the executor takes a lock, reads the questions, releases the guard, polls the questions and takes the lock again. The first read and the last timeout can each fail. Flattening both blocks makes Mojo report an abandoned guard even with the releases in place.
+
+    if True:
+        var first = lock(state)
+        # Read the questions and release first on each exit.
+    poll()
+    if True:
+        var second = lock(state)
+        # Read the timeout and release second on each exit.
+
+The suite sets the limit of the local name. The selected cleanup still determines the actions, exits and order.
+
 ## 5. Calls and results
 
 | Input | Declared | At the call |

@@ -274,6 +274,14 @@ export class Link {
         return this.plain(binding);
     }
 
+    writableOrigin(this: mut<Link>, position: uint32): Id<Type> {
+        const name = concat("origin_write_", decimal(position));
+        const binding = this.tree.bindings.add(new Binding(name));
+        const bound = this.plain(intrinsicChangeOrigin);
+        this.origins.append(this.tree.typeParameters.add(new TypeParameter(binding, bound, null)));
+        return this.plain(binding);
+    }
+
     changeInput(this: mut<Link>, input: uint32, position: uint32): Id<Type> {
         const count = rowCount(this.changeInputs);
         for (let i: uint32 = 0; i < count; i += 1) {

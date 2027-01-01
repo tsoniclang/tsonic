@@ -103,6 +103,11 @@ export class Link {
         design();
     }
 
+    /** [lld] Require a separate MutOrigin parameter of the routine without joining the origin to any result. */
+    writableOrigin(this: mut<Link>, position: uint32): Id<Type> {
+        design();
+    }
+
     /** [lld] Give each constructor input its own mutable origin at a shared position of a recursive object. Reuse it on every spelling of the same input. */
     changeInput(this: mut<Link>, input: uint32, position: uint32): Id<Type> {
         design();

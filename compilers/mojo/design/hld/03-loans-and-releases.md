@@ -76,11 +76,24 @@ For suspension or a loan returned by a producer keep the actual owner and select
 
 **A struct with two or more loans for change.** Mojo treats two inputs with one mutable origin as one place and refuses them in one call. So each stored loan for change has an origin parameter of its own. They stand in the order of the fields: first the origin of the loan itself, then those of the type behind it. Each takes the name of its field, `table_origin`, with the names of the enclosing fields in front if two would be equal.
 
-    struct Facts[origin_r: ImmOrigin, table_origin: MutOrigin, index_origin: MutOrigin]:
+    struct Facts[origin_r: ImmOrigin, table_origin: Origin, index_origin: Origin]:
         var table: Pointer[Table, Self.table_origin]
         var index: Pointer[Index, Self.index_origin]
 
 `layout/changes.ts` owns their number, their names and the position that each field and union arm has in them. Two origins are joined only where the values meet: the elements of a list, the same position of the arms of a union, and a recursive group, which repeats its finite positions once. A function value has one. Loans for reading stay joined in `origin_r`. An input leaves the parameters open, `facts: Facts[...]`, and Mojo infers them. A part of `self` passes on as it is, without `rebind`. An erased origin stays in three places: the word of an opaque interface value, the captures of a function value, and a frame that outlives its call.
+
+**Reading an object that contains mutable loans.** A record with such a field, even inside another field, admits either mutability for that position (`Origin`). The constructor takes the address at its actual origin with `Pointer(to=place)`. An input that can write through these positions requires `MutOrigin` for each. A shared input takes a reference to the same record with the same arguments and lifetimes, with mutable positions viewed as immutable. For example, `Positions` holds mutable loans of a header and a report, and the header itself holds a loan of the names.
+
+    def more[h: MutOrigin, n: MutOrigin, r: MutOrigin](mut at: Positions[h, n, r]):
+        at.headers[].names[].count += 1
+
+    ref found = rules(at.headers[])[]
+    ref atRead = rebind[Positions[ImmOrigin(origin_of(at.headers_origin)),
+                                  ImmOrigin(origin_of(at.headers_names_origin)),
+                                  ImmOrigin(origin_of(at.reports_origin))]](at)
+    return warn(atRead, found)
+
+The loans of the names can overlap for reading. Mojo refuses a write through `atRead`. Bind a repeated read of one stable argument once in its suite. Evaluate a nontrivial argument just once at its original position. Never reuse the reference across a replacement of the owner. A type without mutable loans passes unchanged. A read preserves existing immutable origins. Neither a copy of the record nor a cast to an unknown origin is needed.
 
 **Constructing a union.** A union with two or more alternatives that carry a mutable origin has a constructor for each alternative taking just its payload and the existing `Which[tag]` argument. Mojo counts even an empty optional as lending the origins of its type at a call. Initialize absent fields to `None` inside the constructor. Other field unions retain their fieldwise constructor.
 

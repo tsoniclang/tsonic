@@ -59,7 +59,7 @@ export function readOrigin(position: uint32): OriginName {
 }
 
 export function changeOrigin(name: string): OriginName {
-    return new OriginName(name, "MutOrigin");
+    return new OriginName(name, "Origin");
 }
 
 export const originChange = new OriginName("origin_m", "MutOrigin");

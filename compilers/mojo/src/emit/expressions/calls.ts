@@ -1,3 +1,5 @@
+import { argumentOrigins } from "../frame/origins.js";
+import { intrinsicRebind, intrinsicReceiver } from "../../tree/intrinsic.js";
 import { calledRoutine } from "../types/chooser.js";
 import { calledSource } from "../operations/invoke.js";
 import { type Link } from "../frame/link.js";
@@ -35,10 +37,13 @@ import { adoptArrow } from "../frame/bindings.js";
 import { member, reference, typeValue } from "../frame/expression.js";
 import type { ExpressionId } from "../frame/expression.js";
 import type { Frame } from "../frame/frame.js";
-import { exposed, heldAs, heldOf, heldRead, heldValue, holding } from "../frame/held.js";
+import { rebound, exposed, heldAs, heldOf, heldRead, heldValue, holding } from "../frame/held.js";
 import type { Reading } from "../frame/source.js";
 import { infersOrigins, parameterInput, textInput } from "../types/carried.js";
 import {
+    ownReads,
+    readFrom,
+    usesOrigin,
     inferredObject,
     cellInput,
     contentType,
@@ -49,8 +54,8 @@ import {
     wholeInput,
 } from "../types/typing.js";
 import { temporary } from "../../tree/binding.js";
-import { Specialize, type Expression } from "../../tree/expression.js";
-import { type Type } from "../../tree/type.js";
+import { Reference, Receiver, Specialize, type Expression } from "../../tree/expression.js";
+import { Associated, originRead, type Type } from "../../tree/type.js";
 import { Variable } from "../../tree/statement.js";
 
 // The type and the access that a call wants for one input.
@@ -501,7 +506,49 @@ export function callInput(
     if (cellInput(frame.link, type, input.mode)) {
         return holding(frame.link, value, heldRead);
     }
+    if (
+        input.mode.read() &&
+        reading.program.classLayout(type) !== null &&
+        frame.link.names.families.changes.count(type) !== 0
+    ) {
+        return sharedRecord(reading, frame, input, type, value);
+    }
     return value;
+}
+
+function sharedRecord(
+    reading: Reading,
+    frame: mut<Frame>,
+    input: Use,
+    type: TypeId,
+    value: ExpressionId,
+): ExpressionId {
+    const kind: borrow<ExpressionKind<Use, Invocation, Suspension>> = reading.body.expression(input.expression).kind;
+    const root = is<Read>(kind) && is<BindingRef>(kind.root) ? kind.root : null;
+    const declared = root === null ? null : reading.body.binding(root).declared;
+    const form = declaredType(frame.link, declared, type);
+    if (!usesOrigin(frame.link, form, true)) {
+        return value;
+    }
+    const place = frame.temporary(value, true);
+    const row = frame.link.tree.expressions.at(place);
+    const stable = root !== null && reading.body.binding(root).mode.read();
+    const binding = stable && is<Reference>(row) ? row.binding : null;
+    if (binding !== null) {
+        const old = frame.previousRead(binding);
+        if (old !== null) {
+            return old;
+        }
+    }
+    if (!is<Reference>(row) && !is<Receiver>(row)) {
+        throw new Error("Missing the place of a shared argument");
+    }
+    const source = is<Reference>(row) ? frame.link.plain(row.binding) : frame.link.plain(intrinsicReceiver);
+    const read = ownReads(frame.link, type) ? frame.link.plain(new Associated(source, originRead.name)) : null;
+    const exact = readFrom(frame.link, form, read, null);
+    const shared = argumentOrigins(frame.link, type, exact, source);
+    const view = rebound(frame.link, intrinsicRebind, shared, place);
+    return frame.nameRead(binding, view);
 }
 
 export function deviceText(reading: Reading, call: Call<Use, Invocation>): string | null {

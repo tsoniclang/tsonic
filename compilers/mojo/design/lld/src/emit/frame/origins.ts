@@ -22,6 +22,11 @@ export function headerChanges(link: mut<Link>, type: TypeId): Run<Type> | null {
     design();
 }
 
+/** [lld] Use the same projection order as for fields. A shared argument uses the immutable form of each actual member of source. A writable formal has a mutable parameter per position. */
+export function argumentOrigins(link: mut<Link>, type: TypeId, value: Id<Type>, source: Id<Type> | null): Id<Type> {
+    design();
+}
+
 /** [lld] Project each change position of the whole type onto Self, or onto a named input when the caller supplies it. */
 export function objectOrigins(link: mut<Link>, type: TypeId, value: Id<Type>, record: Id<Type> | null): Id<Type> {
     design();
