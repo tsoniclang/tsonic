@@ -2,8 +2,8 @@ import { Mutex } from "../mutex";
 import { executor, slot } from "../threads";
 import { Copy } from "lang:capabilities";
 
-import { type Endpoint, close, waitReady } from "platform:io";
-import { ready } from "../executor/broker";
+import { type Endpoint, waitReady } from "platform:io";
+import { close, ready } from "../executor/broker";
 import { uncaught } from "../tasks";
 import { read, write, wouldBlock } from "../io";
 import {

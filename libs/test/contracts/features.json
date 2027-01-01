@@ -253,6 +253,12 @@
         "timeoutMs": 30000
     },
     {
+        "entry": "common/close-waits.ts",
+        "expect": "pass",
+        "timeoutMs": 15000,
+        "js": "JS_PROVIDER"
+    },
+    {
         "entry": "common/thread-jobs.ts",
         "expect": "pass",
         "timeoutMs": 15000,
