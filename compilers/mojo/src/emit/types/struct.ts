@@ -1,4 +1,5 @@
-import { conformances } from "./contracts.js";
+import type { Contracts } from "../../layout/contracts.js";
+import { associations, conformances } from "./contracts.js";
 import { attach } from "../frame/comments.js";
 import { siteOf } from "@program/targets/refusal";
 import { Host } from "@program/targets/control/bodies";
@@ -247,7 +248,13 @@ function unpacking(link: mut<Link>, type: TypeId, name: string): Method {
 }
 
 // The struct of a class or a record, with its constructors and its release.
-export function writeStruct(link: mut<Link>, program: Program, layout: Layout, type: TypeId): void {
+export function writeStruct(
+    link: mut<Link>,
+    program: Program,
+    layout: Layout,
+    type: TypeId,
+    layoutContracts: Contracts,
+): void {
     const binding = link.struct(type);
     const generic = link.names.families.applied(type);
     if (generic) {
@@ -261,6 +268,7 @@ export function writeStruct(link: mut<Link>, program: Program, layout: Layout, t
     const copies = link.layout.copyable(link.program, type) ? copyWritten : copyNever;
     let form = structForm(link, type, copies);
     form.contracts = conformances(link, type);
+    form.associated = associations(link, layoutContracts, type);
     let notes = new IdList<Deprecation>();
     const rows = fields(link, type, notes);
     let methods = new IdList<Method>();

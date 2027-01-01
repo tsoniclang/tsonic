@@ -1,19 +1,19 @@
 import { Id } from "@base/identity/id";
-
+import { TextIndex } from "@base/text/text-index";
 import { IdList } from "@base/identity/list";
 import { PairIndex } from "@base/identity/pair-index";
-import type { Uint32Vector } from "@base/identity/uint32-vector";
+import { Uint32Vector } from "@base/identity/uint32-vector";
 import { Call, type ExpressionKind } from "@core/bodies/expressions";
 import type { ExpressionRef } from "@core/bodies/structure";
 import type { InstanceKey, InstanceId, RequirementKey } from "@core/storage/key";
-import { Error, is, move, type borrow, type mut, type uint32 } from "@platform/core";
+import { Error, is, move, type ImplicitlyCopyable, type borrow, type mut, type uint32 } from "@platform/core";
 import { createList, rowCount, rowAt, appendRow, editRow, type List } from "@platform/list";
 import type { Program } from "@program/rows/program";
 import { Host, type Target, type Invocation, type SelectedBody } from "@program/targets/control/bodies";
 import type { Use, Suspension } from "@program/targets/control/events";
 import type { Definitions, Representatives } from "@program/targets/definitions";
 import { kindVoid } from "@types/domains/domains";
-import { Variable, type TypeId } from "@types/rows/type-rows";
+import { ClassType, Variable, type TypeId, type TypeRow } from "@types/rows/type-rows";
 
 import type { Layout } from "./layout.js";
 import { scalar } from "./union.js";
@@ -54,7 +54,6 @@ function direct(program: Program, source: Definitions, key: RequirementKey, targ
         contract === null ||
         type === null ||
         program.types.argumentCount(type) !== 0 ||
-        program.types.argumentCount(key.contract) !== 0 ||
         key.actuals.count !== 0 ||
         instance.application.actuals.count !== 0 ||
         !signature.content.owned()
@@ -115,18 +114,30 @@ export function available(
             return false;
         }
         const method = layout.selected.body(target.position, new Host());
-        if (
-            method.canSuspend ||
-            rowCount(method.signature.implicit) !== 0 ||
-            (source.groups.requirementFails(key) && !source.groups.requirementCallFails(body, ref))
-        ) {
+        if (method.canSuspend || rowCount(method.signature.implicit) !== 0) {
             return false;
         }
     }
     return true;
 }
 
+export class Association implements ImplicitlyCopyable {
+    readonly source: TypeId;
+    readonly actual: TypeId;
+    readonly position: uint32;
+    readonly receiver: uint32;
+    readonly name: string;
+    constructor(source: TypeId, actual: TypeId, position: uint32, receiver: uint32, name: string) {
+        this.source = source;
+        this.actual = actual;
+        this.position = position;
+        this.receiver = receiver;
+        this.name = name;
+    }
+}
+
 export class Projection {
+    associated: List<Association>;
     readonly contract: TypeId;
     readonly owner: TypeId;
     keys: List<RequirementKey>;
@@ -136,6 +147,7 @@ export class Projection {
     constructor(key: RequirementKey) {
         this.contract = key.contract;
         this.owner = key.owner;
+        this.associated = createList<Association>();
         this.keys = createList<RequirementKey>();
         this.methods = new IdList<InstanceKey>();
         this.bounds = new PairIndex();
@@ -149,12 +161,38 @@ export class Projection {
         appendRow(this.keys, key);
         this.methods.append(method);
     }
-    same(other: Projection): boolean {
-        if (!this.contract.same(other.contract) || rowCount(this.keys) !== rowCount(other.keys)) {
+    same(program: Program, source: Definitions, groups: Representatives, other: Projection): boolean {
+        if (rowCount(this.associated) !== rowCount(other.associated)) {
             return false;
         }
+        for (let i: uint32 = 0; i < rowCount(this.associated); i += 1) {
+            const left = rowAt(this.associated, i);
+            const right = rowAt(other.associated, i);
+            if (left.name !== right.name) {
+                return false;
+            }
+        }
+        if (rowCount(this.keys) !== rowCount(other.keys)) {
+            return false;
+        }
+        if (!this.contract.same(other.contract)) {
+            const left = source.contract(this.contract);
+            const right = source.contract(other.contract);
+            if (left === null || right === null || !left.type.same(right.type)) {
+                return false;
+            }
+            for (let i: uint32 = 0; i < program.types.argumentCount(this.contract); i += 1) {
+                const a = program.types.argument(this.contract, i);
+                const b = program.types.argument(other.contract, i);
+                if (!a.same(b) && (!program.types.at(a).open || !program.types.at(b).open)) {
+                    return false;
+                }
+            }
+        }
         for (let i: uint32 = 0; i < rowCount(this.keys); i += 1) {
-            if (!rowAt(this.keys, i).member.same(rowAt(other.keys, i).member)) {
+            const a = rowAt(this.keys, i);
+            const b = rowAt(other.keys, i);
+            if (!a.member.same(b.member) || groups.requirementFails(a) !== groups.requirementFails(b)) {
                 return false;
             }
         }
@@ -174,11 +212,96 @@ function demand(rows: mut<List<Projection>>, key: RequirementKey): uint32 {
     return index;
 }
 
+// Positions are absolute across the enclosing owner and function parameter lists.
+// Compare the open declaration, never two substituted types.
+function slot(
+    program: Program,
+    source: Definitions,
+    id: InstanceId,
+    original: TypeId,
+    variable: Variable,
+): uint32 | null {
+    const key = program.instance(id).application;
+    const owner = key.owner;
+    if (variable.asked) {
+        return null;
+    }
+    if (owner !== null) {
+        const shape = program.types.at(owner).shape;
+        if (is<ClassType>(shape) && shape.declaration.same(variable.declaration)) {
+            return variable.position;
+        }
+    }
+    const formals = source.formals(id);
+    if (variable.position >= rowCount(formals) || !rowAt(formals, variable.position).type.same(original)) {
+        return null;
+    }
+    const offset: uint32 = owner === null ? 0 : program.types.argumentCount(owner);
+    return offset + variable.position;
+}
+
+function argumentsOf(
+    program: Program,
+    source: Definitions,
+    id: InstanceId,
+    key: RequirementKey,
+): List<Association> | null {
+    let result = createList<Association>();
+    const count = program.types.argumentCount(key.contract);
+    if (count === 0) {
+        return move(result);
+    }
+    const declaration = source.contract(key.contract);
+    if (declaration === null) {
+        return null;
+    }
+    const formals = source.formals(declaration.type);
+    const application = program.instance(id).application;
+    const owner = application.owner;
+    const offset: uint32 = owner === null ? 0 : program.types.argumentCount(owner);
+    const receiver = program.types.at(key.owner).shape;
+    if (!is<Variable>(receiver) || count !== rowCount(formals)) {
+        return null;
+    }
+    for (let i: uint32 = 0; i < count; i += 1) {
+        const original = program.types.argument(key.contract, i);
+        if (!program.types.at(original).open) {
+            continue;
+        }
+        const variable = program.types.at(original).shape;
+        const formal = rowAt(formals, i);
+        const name = formal.name;
+        if (!is<Variable>(variable) || name === null) {
+            return null;
+        }
+        const at = slot(program, source, id, original, variable);
+        if (at === null || at === offset + receiver.position || original.same(key.owner)) {
+            return null;
+        }
+        const actual =
+            owner !== null && at < offset
+                ? program.types.argument(owner, at)
+                : program.at(application.actuals, at - offset);
+        appendRow(result, new Association(original, actual, at, offset + receiver.position, name));
+    }
+    return move(result);
+}
+
 export class Contracts {
+    private mappings: PairIndex;
+    private resolvedTypes: PairIndex;
+    private labels: TextIndex;
+    private related: List<Association>;
+    private conflicts: IdList<InstanceKey>;
     traits: List<Projection>;
 
     private conformances: PairIndex;
     constructor(program: Program, layout: Layout, source: Definitions, groups: Representatives, positions: PairIndex) {
+        this.mappings = new PairIndex();
+        this.labels = new TextIndex(0xffff_fff0);
+        this.resolvedTypes = new PairIndex();
+        this.related = createList<Association>();
+        this.conflicts = new IdList<InstanceKey>();
         this.traits = createList<Projection>();
         this.conformances = new PairIndex();
         for (let i: uint32 = 0; i < program.instances(); i += 1) {
@@ -204,6 +327,10 @@ export class Contracts {
                 if (!is<Variable>(formal) || positions.lookup(first.position, offset + formal.position) === null) {
                     continue;
                 }
+                if (groups.requirementFails(key) && !groups.requirementCallFails(body, ref)) {
+                    this.conflicts.append(id);
+                    continue;
+                }
                 const method = witness(body, ref);
                 if (method === null) {
                     throw new Error("Missing native constraint witness");
@@ -212,7 +339,7 @@ export class Contracts {
                 editRow(demands, at).add(key, method);
             }
             for (let j: uint32 = 0; j < rowCount(demands); j += 1) {
-                const row = rowAt(demands, j);
+                let row = editRow(demands, j);
                 const target = program.instance(row.methods.at(0)).application.owner;
                 if (target === null) {
                     throw new Error("Missing native receiver");
@@ -221,15 +348,87 @@ export class Contracts {
                 if (!is<Variable>(formal)) {
                     throw new Error("Expected a static receiver parameter");
                 }
-                const trait = this.intern(row);
+                const args = argumentsOf(program, source, id, rowAt(row.keys, 0));
+                if (args === null) {
+                    this.conflicts.append(id);
+                    continue;
+                }
+                for (let k: uint32 = 0; k < rowCount(args); k += 1) {
+                    const entry = rowAt(args, k);
+                    if (
+                        positions.lookup(first.position, entry.position) === null ||
+                        !scalar(program.types.kind(entry.actual)) ||
+                        !this.connect(first, target, entry)
+                    ) {
+                        this.conflicts.append(id);
+                        continue;
+                    }
+                    appendRow(row.associated, entry);
+                }
+                const trait = this.intern(program, source, groups, row);
                 editRow(this.traits, trait).bounds.insert(first.position, formal.position, 1);
                 this.conformances.insert(target.position, trait, 1);
             }
         }
     }
-    private intern(this: mut<Contracts>, row: Projection): uint32 {
+    private connect(this: mut<Contracts>, first: InstanceId, type: TypeId, part: Association): boolean {
+        const index = this.mappings.insert(first.position, part.position, rowCount(this.related));
+        if (index === null) {
+            appendRow(this.related, part);
+        } else {
+            const existing = rowAt(this.related, index);
+            if (existing.name !== part.name || existing.receiver !== part.receiver) {
+                return false;
+            }
+        }
+        const field = this.labels.intern(part.name);
+        if (field === null) {
+            throw new Error("Too many associated types");
+        }
+        const previous = this.resolvedTypes.insert(type.position, field, part.actual.position);
+        return previous === null || previous === part.actual.position;
+    }
+
+    association(first: InstanceId, position: uint32): Association | null {
+        const index = this.mappings.lookup(first.position, position);
+        return index === null ? null : rowAt(this.related, index);
+    }
+
+    resolved(type: TypeId, name: string): TypeId {
+        const field = this.labels.lookup(name);
+        const position = field === null ? null : this.resolvedTypes.lookup(type.position, field);
+        if (position === null) {
+            throw new Error("Missing associated type of a static witness");
+        }
+        return new Id<TypeRow>(position);
+    }
+
+    refine(this: mut<Contracts>, groups: Representatives, keys: mut<Uint32Vector>): boolean {
+        if (this.conflicts.count() === 0) {
+            return false;
+        }
+        let excluded = new PairIndex();
+        for (let i: uint32 = 0; i < this.conflicts.count(); i += 1) {
+            excluded.insert(groups.routine(this.conflicts.at(i)).position, 0, 1);
+        }
+        for (let i: uint32 = 0; i < keys.count(); i += 1) {
+            const first = groups.routine(new Id<InstanceKey>(i));
+            if (excluded.lookup(first.position, 0) !== null) {
+                keys.replace(i, i + 1);
+            }
+        }
+        return true;
+    }
+
+    private intern(
+        this: mut<Contracts>,
+        program: Program,
+        source: Definitions,
+        groups: Representatives,
+        row: Projection,
+    ): uint32 {
         for (let i: uint32 = 0; i < rowCount(this.traits); i += 1) {
-            if (rowAt(this.traits, i).same(row)) {
+            if (rowAt(this.traits, i).same(program, source, groups, row)) {
                 return i;
             }
         }
@@ -237,6 +436,9 @@ export class Contracts {
         let copy = new Projection(rowAt(row.keys, 0));
         for (let i: uint32 = 0; i < rowCount(row.keys); i += 1) {
             copy.add(rowAt(row.keys, i), row.methods.at(i));
+        }
+        for (let i: uint32 = 0; i < rowCount(row.associated); i += 1) {
+            appendRow(copy.associated, rowAt(row.associated, i));
         }
         appendRow(this.traits, move(copy));
         return index;

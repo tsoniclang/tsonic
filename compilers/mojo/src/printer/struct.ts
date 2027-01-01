@@ -1,5 +1,7 @@
 import { is, type mut, type uint32 } from "@platform/core";
-import { ElementTrait, type StructForm } from "../tree/item.js";
+import type { Run } from "../tree/run.js";
+import { identifier } from "./words.js";
+import { ElementTrait, type StructField, type StructForm } from "../tree/item.js";
 import { originChange, type OriginName, originRead, readOrigin } from "../tree/type.js";
 import type { TypePrinter } from "./types.js";
 
@@ -28,6 +30,17 @@ export function originParameters(text: mut<TypePrinter>, form: StructForm): void
 }
 
 // A planned release has its error as the first line.
+export function associatedTypes(text: mut<TypePrinter>, entries: Run<StructField>, declaration: boolean): void {
+    for (let i: uint32 = 0; i < entries.count; i += 1) {
+        const row = text.tree.fields.at(text.tree.fields.item(entries, i));
+        text.out.line();
+        text.out.text("comptime ");
+        identifier(text.out, row.name);
+        text.out.text(declaration ? ": " : " = ");
+        text.type(row.type);
+    }
+}
+
 export function structHead(text: mut<TypePrinter>, form: StructForm): void {
     text.out.text("(");
     const end = form.end;
@@ -62,6 +75,12 @@ export function structHead(text: mut<TypePrinter>, form: StructForm): void {
         text.out.text(' else "a defect of the compiler: a value that is not released"');
     }
     text.out.text("):");
+    const definitions = form.associated;
+    if (definitions !== null) {
+        text.out.depth += 1;
+        associatedTypes(text, definitions, false);
+        text.out.depth -= 1;
+    }
     if (is<ElementTrait>(trait)) {
         text.out.depth += 1;
         text.out.line();

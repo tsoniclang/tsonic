@@ -1,3 +1,5 @@
+/** [lld] Compare interface declaration identity, fixed arguments, associated names and projected native member effects across distinct enclosing binders. Do not require an identical source variable across unrelated routines. */
+/** [lld] Project the declared contract parameters at the open requirement, each matched to the enclosing formal before substitution. A varying argument obtains one associated name on its receiver. Keep positions, witnesses and types in separate maps. Preserve the identity of a fixed argument even if another position sometimes equals it. Check incompatible projections before accepting a common caller. Share a trait only under identical member and associated constraints. */
 /** [lld] Match each retained requirement by its declaration in Definitions.contract and the receiver in Definitions.formals. Check the actual selected call, available receiver, parameter and result representation, executor and failure route before sharing. Closed signatures use their selected passing modes. A method available only through dispatch or a different spelling keeps a separate caller. */
 /** [lld] Project requirements by final caller, formal and contract. Reuse a projection with the same member identities and effects. Add conformance once per actual receiver. A fixed receiver needs no new bound. */
 import { design } from "../../design.js";
@@ -11,7 +13,7 @@ import type { Layout } from "./layout.js";
 
 import type { InstanceId, InstanceKey, RequirementKey } from "@core/storage/key";
 import type { TypeId } from "@types/rows/type-rows";
-import type { uint32 } from "@platform/core";
+import type { uint32, mut, ImplicitlyCopyable } from "@platform/core";
 export function available(
     program: Program,
     layout: Layout,
@@ -22,7 +24,19 @@ export function available(
     design();
 }
 
+export class Association implements ImplicitlyCopyable {
+    readonly source: TypeId;
+    readonly actual: TypeId;
+    readonly position: uint32;
+    readonly receiver: uint32;
+    readonly name: string;
+    constructor(source: TypeId, actual: TypeId, position: uint32, receiver: uint32, name: string) {
+        design();
+    }
+}
+
 export class Projection {
+    associated: List<Association>;
     readonly contract: TypeId;
     readonly owner: TypeId;
     keys: List<RequirementKey>;
@@ -31,7 +45,7 @@ export class Projection {
     constructor(key: RequirementKey) {
         design();
     }
-    same(other: Projection): boolean {
+    same(program: Program, source: Definitions, groups: Representatives, other: Projection): boolean {
         design();
     }
 }
@@ -42,6 +56,15 @@ export class Contracts {
         design();
     }
 
+    association(first: InstanceId, position: uint32): Association | null {
+        design();
+    }
+    resolved(type: TypeId, name: string): TypeId {
+        design();
+    }
+    refine(this: mut<Contracts>, groups: Representatives, keys: mut<Uint32Vector>): boolean {
+        design();
+    }
     required(routine: InstanceId, position: uint32, trait: uint32): boolean {
         design();
     }

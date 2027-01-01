@@ -9,6 +9,7 @@ import { AliasItem, ConstantItem, FunctionItem, Import, StructItem, TraitItem, t
 import { Deprecation } from "../tree/routine.js";
 import { choiceStrength } from "../tree/precedence.js";
 import type { Tree } from "../tree/tree.js";
+import { associatedTypes } from "./struct.js";
 import { Code } from "./code.js";
 import { identifier } from "./words.js";
 import { Writer } from "./writer.js";
@@ -119,6 +120,7 @@ function printItem(code: mut<Code>, tree: Tree, item: Item): void {
         code.name(item.binding);
         code.text.out.text(":");
         code.text.out.depth += 1;
+        associatedTypes(code.text, item.associated, true);
         for (let i: uint32 = 0; i < item.methods.count; i += 1) {
             const method = tree.methods.at(tree.methods.item(item.methods, i));
             code.text.out.line();

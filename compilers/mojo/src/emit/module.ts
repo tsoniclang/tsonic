@@ -123,7 +123,7 @@ function writeStructs(
         } else if (kind.same(kindChar)) {
             writeScalarArm(link, row.type);
         } else {
-            writeStruct(link, program, layout, row.type);
+            writeStruct(link, program, layout, row.type, names.families.contracts);
         }
         for (let i: uint32 = 0; i < rowCount(row.aliases); i += 1) {
             const alias = link.companion(row.type, rowAt(row.aliases, i));

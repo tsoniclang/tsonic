@@ -110,9 +110,21 @@ function closedName(codes: TypeNames, type: TypeId): string {
     return typeName(prefix, codes.type(type));
 }
 
+function definitionHome(program: Program, codes: TypeNames, families: Families, type: TypeId): ModuleId | null {
+    const declaration = program.classLayout(type);
+    if (declaration !== null && families.applied(type)) {
+        return program.site(declaration.origin).module;
+    }
+    return codes.home(type);
+}
+
 function preferredName(program: Program, codes: TypeNames, families: Families, type: TypeId): string {
     if (tagged(program, type)) {
         return families.source.unionName(type);
+    }
+    const declaration = program.classLayout(type);
+    if (declaration !== null && families.applied(type)) {
+        return declaration.name;
     }
     return codes.home(type) === null ? typeName("", codes.plainType(type)) : codes.plainType(type);
 }
@@ -149,11 +161,13 @@ export class OutputStructs {
         for (let position: uint32 = 0; position < this.used.count(); position += 1) {
             const type = new Id<TypeRow>(position);
             if (emitted(program, order, type) && families.groups.layout(type).same(type)) {
-                const module = codes.home(type);
+                const module = definitionHome(program, codes, families, type);
                 const source = preferredName(program, codes, families, type);
                 const plain = order.spelling.type(source);
                 const full =
-                    module === null && tagged(program, type) ? plain : order.spelling.type(closedName(codes, type));
+                    families.applied(type) || (module === null && tagged(program, type))
+                        ? plain
+                        : order.spelling.type(closedName(codes, type));
                 stems.request(module === null ? common : module.position, plain, full, source);
             }
         }
@@ -168,12 +182,14 @@ export class OutputStructs {
                 this.positions.replace(position, row);
                 continue;
             }
-            const module = codes.home(type);
+            const module = definitionHome(program, codes, families, type);
             const group = module === null ? common : module.position;
             const source = preferredName(program, codes, families, type);
             const plain = order.spelling.type(source);
             const full =
-                module === null && tagged(program, type) ? plain : order.spelling.type(closedName(codes, type));
+                families.applied(type) || (module === null && tagged(program, type))
+                    ? plain
+                    : order.spelling.type(closedName(codes, type));
             const name = stems.choose(names, group, plain, full, source);
             const alias = codes.alias(type);
             const origin = declared(program, type) ?? (alias === null ? null : alias.origin);

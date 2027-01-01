@@ -76,6 +76,7 @@ export class Link {
     variables: Run<TypeParameter> | null;
     genericOwner: TypeId | null;
     genericRoutine: InstanceId | null;
+    genericContract: uint32 | null;
     inside: boolean;
     // The first field that leaves a hole in storage that Mojo does not follow.
     hole: SourceSite | null;
@@ -128,6 +129,7 @@ export class Link {
         this.variables = null;
         this.genericOwner = null;
         this.genericRoutine = null;
+        this.genericContract = null;
         this.inside = false;
         this.names = names;
         this.module = is<string>(module) ? null : module;
@@ -236,7 +238,7 @@ export class Link {
         return this.tree.typeParameters.add(new TypeParameter(id, constraint));
     }
 
-    private constraint(this: mut<Link>, type: TypeId): Id<Type> {
+    constraint(this: mut<Link>, type: TypeId): Id<Type> {
         if (this.layout.releasing.requiresPlan(type)) {
             return this.runtimeType(runtimePlanned);
         }

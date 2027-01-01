@@ -1,3 +1,4 @@
+/** [lld] A parameter supplied by another parameter is omitted from the native parameter list and from its matching call arguments. Rank only the independent varying positions. Use final shared requirement effects after native splits. */
 import type { Contracts } from "./contracts.js";
 /** [lld] Refine static calls by the availability of the selected native method and its passing and failure proof. A failed proof gives a distinct key. Keep receiver identity by declared parameter. */
 /** [lld] A native optional contributes no type declaration and no independently ranked positions. Project its payload in the enclosing use. For a tagged field verify every open argument by shared projection before using the binder through a containing list or class. */

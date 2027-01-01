@@ -478,3 +478,91 @@ test("static requirements share a native trait and preserve each method's effect
     assert.match(code, /def direct\(n: Int32\) -> Int32:/);
     assert.equal(runOutput(files, "static-requirement"), "");
 });
+
+test("associated arguments belong to the witness in free functions and dependent receivers", () => {
+    const source = `
+        interface Rule<Key> { score(n: Key): int32; }
+        interface Compare<Key> { compare(n: Key): int32; }
+        class Numbers implements Rule<int32>, Compare<int32> {
+            score(n: int32): int32 { return n; }
+            compare(n: int32): int32 { return n + 1; }
+        }
+        class Flags implements Rule<boolean>, Compare<boolean> {
+            score(n: boolean): int32 { return n ? 7 : 9; }
+            compare(n: boolean): int32 { return n ? 11 : 13; }
+        }
+        class Forward<K> {
+            item: origins<K, item>;
+            constructor(item: owned<K>) { this.item = move(item); }
+            run<R extends Rule<K> & Compare<K>>(rule: R): int32 {
+                return rule.score(this.item) + rule.compare(this.item);
+            }
+        }
+        function use<K, R extends Rule<K>>(rule: R, n: K): int32 { return rule.score(n); }
+        export function main(): void {
+            const numbers = new Numbers();
+            const flags = new Flags();
+            const number = new Forward<int32>(3);
+            const flag = new Forward<boolean>(true);
+            if (number.run(numbers) !== 7 || flag.run(flags) !== 18) throw new Error("method");
+            if (use<int32, Numbers>(numbers, 2) !== 2 || use<boolean, Flags>(flags, false) !== 9) throw new Error("free");
+        }
+    `;
+    const { files } = projectsOf({ source }).projects[0];
+    const code = files.map(file => file.text).join("\n");
+    assert.equal((code.match(/trait Rule\b/g) ?? []).length, 1, code);
+    assert.match(code, /def use\[R: .*Rule.*\]\(rule: R, n: R\.Key\)/, code);
+    assert.match(code, /def run\[R: .*\].*Forward\[R\.Key\]/);
+    assert.match(code, /def score\(self, n: Self\.Key\)/);
+    assert.equal((code.match(/comptime Key = /g) ?? []).length, 2);
+    assert.equal(runOutput(files, "associated-requirements"), "");
+});
+
+test("generic declaration home precedes the aliases of individual applications", () => {
+    const moduleOf = (module, text) => ({
+        instance: "app",
+        module,
+        logical: module + ".ts",
+        path: "src/" + module + ".ts",
+        text,
+    });
+    const ids = moduleOf(
+        "identity",
+        `
+        export class Id<Row> {
+            position: uint32;
+            constructor(position: uint32) { this.position = position; }
+            number(): uint32 { return this.position; }
+        }
+    `,
+    );
+    const entry = moduleOf(
+        "entry",
+        `
+        import { Id } from "./identity.js";
+        class A {}
+        class B {}
+        type FirstId = Id<A>;
+        type SecondId = Id<B>;
+        export function main(): void {
+            const a: FirstId = new Id<A>(3);
+            const b: SecondId = new Id<B>(5);
+            if (a.number() + b.number() !== 8) throw new Error("home");
+        }
+    `,
+    );
+    const { files } = projectsOf({ modules: [entry, ids] }).projects[0];
+    const code = files.find(file => file.path.endsWith("/identity.mojo")).text;
+    assert.match(code, /^struct Id\[Row: /m, code);
+    assert.doesNotMatch(code, /import .*entry|struct (?:FirstId|SecondId)/);
+    assert.equal(
+        (
+            files
+                .map(file => file.text)
+                .join("\n")
+                .match(/^struct Id\[/gm) ?? []
+        ).length,
+        1,
+    );
+    assert.equal(runOutput(files, "generic-home"), "");
+});

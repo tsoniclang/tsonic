@@ -1,3 +1,4 @@
+/** [lld] For an applied nominal family use the class declaration and its module for both allocation passes. A local alias can name a closed application only. Leave an exported concrete ABI and its module to shared public names. */
 import type { Families } from "../layout/definitions.js";
 /** [lld] Give each shared class one row and one field-name plan. Resolve nonrepresentative types through this same row. */
 import type { Spelling } from "./spelling.js";

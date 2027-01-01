@@ -1,3 +1,4 @@
+/** [lld] Include associated types before required operations in a native trait. */
 /** [lld] Bind and print native traits at module scope with their own method scope. */
 /** [lld] Pass the routine variables without any struct origins. */
 /** [lld] Open and close a separate name scope for each generic declaration. */

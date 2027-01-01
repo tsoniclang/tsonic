@@ -1,3 +1,4 @@
+/** [lld] Use the same native movement and release bounds on an associated type as on an ordinary parameter. Bind the remaining variables in their original order. */
 /** [lld] Combine the static traits demanded by a routine parameter with the independently selected copy, movement and release constraints at that original formal position. */
 /** [lld] For the two declarations of a shared tagged union bind the same varying parameters from the source alias or open definition, falling back to projected arm names. Place native bounds on each varying parameter in front of the existing origin parameters. */
 /** [lld] Read Definitions.formals separately for the owner and routine. Take a name by original position before projecting varying positions. Style the declared name as a type, and bind every use to the same native parameter. */
@@ -62,6 +63,10 @@ export class Link {
     variables: Run<TypeParameter> | null;
     genericOwner: TypeId | null;
     genericRoutine: InstanceId | null;
+    genericContract: uint32 | null;
+    constraint(this: mut<Link>, type: TypeId): Id<Type> {
+        design();
+    }
     inside: boolean;
     /** [lld] The first field that a move takes out of a Keep whose type Mojo ends by itself. `emitModule` refuses the module there with MOJO_MOVE. */
     hole: SourceSite | null;

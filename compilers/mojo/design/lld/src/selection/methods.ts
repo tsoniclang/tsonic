@@ -1,3 +1,4 @@
+/** [lld] Resolve the module of a selected receiver after the family has a home. Accept a method only in that module. */
 import type { OutputOrder } from "./exports.js";
 import type { borrow } from "@platform/core";
 /** [lld] Classify native receiver eligibility once before grouping. Expose collision-free, directly named methods as possible witnesses to layout. Do not qualify an overloaded spelling or a field as a method. */

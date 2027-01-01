@@ -2,6 +2,7 @@ import type { BindingRef } from "@core/bodies/structure";
 import type { InstanceKey, ClosureKey } from "@core/storage/key";
 import { Host, type Target, type SelectedBody, type Invocation } from "@program/targets/control/bodies";
 import type { UnionSupply } from "@program/targets/control/select";
+import { rowCount, rowAt } from "@platform/list";
 import { ClassType } from "@types/rows/type-rows";
 import { carrierType } from "./carrier.js";
 import { Id } from "@base/identity/id";
@@ -53,6 +54,7 @@ import {
     intrinsicUntracked,
     intrinsicRead,
     intrinsicSpan,
+    intrinsicSelf,
 } from "../../tree/intrinsic.js";
 import {
     Parameter,
@@ -66,6 +68,7 @@ import {
     originRead,
     SignatureInput,
     VariableName,
+    Associated,
     Type,
 } from "../../tree/type.js";
 import { type ExpressionId, invoke0, reference, typeValue } from "../frame/expression.js";
@@ -233,15 +236,12 @@ export function receiverType(link: mut<Link>, type: TypeId): Id<Type> {
 
 // Follow declaration positions. A fixed type may coincide with the first
 // substitution of a type variable, as may two unrelated substitutions.
-function variableIndex(
+function variablePosition(
     link: Link,
     source: TypeId,
     owner: TypeId | null,
     routine: Id<InstanceKey> | null,
 ): uint32 | null {
-    if (owner !== null && tagged(link.program, owner)) {
-        return link.names.families.unionVariable(owner, source);
-    }
     const shape = link.program.types.at(source).shape;
     if (!is<Variable>(shape) || shape.asked) {
         return null;
@@ -256,7 +256,20 @@ function variableIndex(
             position += link.program.types.argumentCount(owner);
         }
     }
-    return link.names.families.variable(owner, routine, position);
+    return position;
+}
+
+function variableIndex(
+    link: Link,
+    source: TypeId,
+    owner: TypeId | null,
+    routine: Id<InstanceKey> | null,
+): uint32 | null {
+    if (owner !== null && tagged(link.program, owner)) {
+        return link.names.families.unionVariable(owner, source);
+    }
+    const position = variablePosition(link, source, owner, routine);
+    return position === null ? null : link.names.families.variable(owner, routine, position);
 }
 
 // The scope here belongs to the callee, even when a concrete caller supplies the text.
@@ -273,13 +286,59 @@ function variableLoan(link: Link, id: Id<InstanceKey>, source: TypeId | null): b
     return link.names.families.routine(id) && variableIndex(link, source, owner, id) !== null;
 }
 
+function projected(link: mut<Link>, source: TypeId): Id<Type> | null {
+    const contract = link.genericContract;
+    if (contract !== null) {
+        const row = rowAt(link.names.families.contracts.traits, contract);
+        for (let i: uint32 = 0; i < rowCount(row.associated); i += 1) {
+            const field = rowAt(row.associated, i);
+            if (field.source.same(source)) {
+                const name = link.names.spelling.type(field.name);
+                const self = link.plain(intrinsicSelf);
+                return link.plain(new Associated(self, name));
+            }
+        }
+        return null;
+    }
+    const id = link.genericRoutine;
+    const scope = link.variables;
+    if (id === null || scope === null) {
+        return null;
+    }
+    const shape = link.program.types.at(source).shape;
+    if (!is<Variable>(shape) || shape.asked) {
+        return null;
+    }
+    const position = variablePosition(link, source, link.genericOwner, id);
+    if (position === null) {
+        return null;
+    }
+    const first = link.names.families.groups.routine(id);
+    const field = link.names.families.contracts.association(first, position);
+    if (field === null || !field.source.same(source)) {
+        return null;
+    }
+    const index = link.names.families.variable(link.genericOwner, id, field.receiver);
+    if (index === null) {
+        throw new Error("A projected argument needs an independent receiver");
+    }
+    const binding = link.tree.typeParameters.at(link.tree.typeParameters.item(scope, index)).binding;
+    const name = link.names.spelling.type(field.name);
+    const owner = link.plain(new VariableName(binding, false));
+    return link.plain(new Associated(owner, name));
+}
+
 export function declaredType(link: mut<Link>, source: TypeId | null, type: TypeId): Id<Type> {
     const scope = link.variables;
-    if (scope === null || source === null || !link.program.types.at(source).open) {
+    if ((scope === null && link.genericContract === null) || source === null || !link.program.types.at(source).open) {
         return valueType(link, type);
     }
+    const projection = projected(link, source);
+    if (projection !== null) {
+        return projection;
+    }
     const index = variableIndex(link, source, link.genericOwner, link.genericRoutine);
-    if (index !== null) {
+    if (index !== null && scope !== null) {
         const binding = link.tree.typeParameters.at(link.tree.typeParameters.item(scope, index)).binding;
         const member = link.genericOwner !== null && link.genericRoutine === null;
         return link.plain(new VariableName(binding, member));
@@ -306,7 +365,11 @@ export function declaredType(link: mut<Link>, source: TypeId | null, type: TypeI
 }
 
 export function declaredContent(link: mut<Link>, source: TypeId | null, type: TypeId, content: PassingMode): Id<Type> {
-    if (link.variables === null || source === null || !link.program.types.at(source).open) {
+    if (
+        (link.variables === null && link.genericContract === null) ||
+        source === null ||
+        !link.program.types.at(source).open
+    ) {
         return contentType(link, type, content);
     }
     if (
@@ -339,7 +402,11 @@ export function declaredInput(
     type: TypeId,
     content: PassingMode,
 ): SignatureInput {
-    if (link.variables === null || source === null || !link.program.types.at(source).open) {
+    if (
+        (link.variables === null && link.genericContract === null) ||
+        source === null ||
+        !link.program.types.at(source).open
+    ) {
         return inputForm(link, type, content);
     }
     if (cellInput(link, type, content) || (content.read() && loanForm(link.program, type, false).same(loanMaybe))) {

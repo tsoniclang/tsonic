@@ -531,15 +531,19 @@ export class Families {
             routines.replace(i, key === 0 ? i + 1 : bodies + key);
         }
         let groups = source.refine(layouts, routines);
-        while (separateMembers(program, layout, groups, layouts)) {
+        let positions = varyingRoutines(program, groups);
+        let contracts = new Contracts(program, layout, source, groups, positions);
+        while (separateMembers(program, layout, groups, layouts) || contracts.refine(groups, routines)) {
             groups = source.refine(layouts, routines);
+            positions = varyingRoutines(program, groups);
+            contracts = new Contracts(program, layout, source, groups, positions);
         }
         this.shapes = layoutCounts(groups, types);
         this.calls = routineCounts(groups, bodies);
         this.layoutsOpen = varyingLayouts(program, groups, source, payloads);
         this.payloads = move(payloads);
-        this.routinesOpen = varyingRoutines(program, groups);
-        this.contracts = new Contracts(program, layout, source, groups, this.routinesOpen);
+        this.routinesOpen = move(positions);
+        this.contracts = move(contracts);
         this.groups = move(groups);
         this.source = move(source);
     }
@@ -584,7 +588,21 @@ export class Families {
 
     variable(owner: TypeId | null, routine: InstanceId | null, position: uint32): uint32 | null {
         if (routine !== null) {
-            return rank(this.routinesOpen, this.groups.routine(routine).position, position);
+            const first = this.groups.routine(routine);
+            if (this.contracts.association(first, position) !== null) {
+                return null;
+            }
+            const raw = rank(this.routinesOpen, first.position, position);
+            if (raw === null) {
+                return null;
+            }
+            let index = raw;
+            for (let i: uint32 = 0; i < position; i += 1) {
+                if (this.contracts.association(first, i) !== null) {
+                    index -= 1;
+                }
+            }
+            return index;
         }
         return owner === null ? null : rank(this.layoutsOpen, this.groups.layout(owner).position, position);
     }

@@ -1,3 +1,4 @@
+/** [lld] TraitItem carries a run of associated requirements in StructField rows. StructForm carries a separate run of associated definitions. Neither run occupies value storage. */
 /** [lld] TraitItem binds a list of required methods. StructForm carries an optional run of static conformances, independent of frame and cleanup traits. */
 /** [lld] Each generic declaration binds one consecutive run of local type parameters. */
 import { design } from "../../design.js";
@@ -98,6 +99,7 @@ export class ElementTrait implements ImplicitlyCopyable {
 
 export class StructForm implements ImplicitlyCopyable {
     contracts: Run<Type> | null;
+    associated: Run<StructField> | null;
     readOrigins: uint32;
     readonly changes: boolean;
     readonly copies: CopyForm;
@@ -156,9 +158,10 @@ export class StructItem implements ImplicitlyCopyable {
 }
 
 export class TraitItem implements ImplicitlyCopyable {
+    readonly associated: Run<StructField>;
     readonly binding: Id<Binding>;
     readonly methods: Run<Method>;
-    constructor(binding: Id<Binding>, methods: Run<Method>) {
+    constructor(binding: Id<Binding>, methods: Run<Method>, associated: Run<StructField>) {
         design();
     }
 }

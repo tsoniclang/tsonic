@@ -1,3 +1,4 @@
+/** [lld] Before selecting a closed type or variable consult the associated position of the enclosing function. Use the declared receiver and member binding. Descend through generic layouts as for ordinary variables. */
 /** [lld] Specialize a tagged owner or companion from the occurrence of the open union. Select each payload by the pattern of the declaring union. A reference to a varying payload inside that declaration uses its own binder and bypasses the cache of closed types. */
 /** [lld] Resolve an open text declaration in the scope of the emitted routine or method. A varying parameter retains its pointer loan at both ends of a return. A fixed position uses the concrete text descriptor, even within an otherwise generic family. */
 /** [lld] A concrete read loan of host text carries the origin of its bytes. Use the same loan type for a result, field, local and optional payload. Preserve type variable, device and mutable address conventions. */

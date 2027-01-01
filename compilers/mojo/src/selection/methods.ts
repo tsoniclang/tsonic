@@ -42,8 +42,7 @@ function subject(program: Program, layout: Layout, id: InstanceId, used: Uint32V
     ) {
         return null;
     }
-    const module = layout.selected.facts.names.home(owner);
-    if (module === null || !module.same(instance.module)) {
+    if (!program.site(origin.origin).module.same(instance.module)) {
         return null;
     }
     const input = program.input(program.at(instance.signature.inputs, 0));
@@ -167,7 +166,8 @@ export class Candidates {
             }
             const id = new Id<InstanceKey>(i);
             const name = order.spelling.value(program.instance(id).name);
-            if (!duplicates.has(owner - 1, name)) {
+            const home = layout.selected.facts.names.home(new Id<TypeRow>(owner - 1));
+            if (home !== null && home.same(program.instance(id).module) && !duplicates.has(owner - 1, name)) {
                 witnesses.replace(i, 1);
             }
         }
@@ -210,6 +210,11 @@ export class Methods {
             const type = candidates.owner(id);
             const independent = program.instance(id).application.actuals.count !== 0 && families.routine(id);
             if (type === null || independent || !families.member(id, type)) {
+                appendRow<string | null>(this.names, null);
+                continue;
+            }
+            const module = structs.at(type).module;
+            if (module === null || !module.same(program.instance(id).module)) {
                 appendRow<string | null>(this.names, null);
                 continue;
             }
