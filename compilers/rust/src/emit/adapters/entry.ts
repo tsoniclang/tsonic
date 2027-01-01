@@ -196,7 +196,7 @@ export function entryPoint(tree: mut<Tree>, forms: Forms, entry: Entry, alias: s
     const caller = bodyExecutor(selection, body);
     // The end of the result can need an executor that the function itself does not take.
     if (caller || release === 3) {
-        const executor = executorReference(tree, forms.layout);
+        const executor = executorReference(tree, forms.layout.executorPath());
         if (executor === null) {
             return internal("public executor type", site);
         }

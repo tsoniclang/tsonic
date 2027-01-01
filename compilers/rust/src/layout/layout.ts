@@ -357,9 +357,13 @@ export class Layout {
         return this.families.ends.ends(type);
     }
 
-    releaseExecutor(type: TypeId): string | null {
+    executorPath(): string | null {
         const id = this.selection.facts.driver.executor;
-        return id !== null && this.families.ends.caller(type) ? this.structs.path(id) : null;
+        return id === null ? null : this.structs.path(id);
+    }
+
+    releaseExecutor(type: TypeId): string | null {
+        return this.families.ends.caller(type) ? this.executorPath() : null;
     }
 
     stepGroup(type: TypeId): uint32 | null {

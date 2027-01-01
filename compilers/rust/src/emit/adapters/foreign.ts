@@ -417,7 +417,7 @@ function argumentsOf(
         argumentsList.append(value);
     }
     if (externalExecutor(program, forms.layout.selection, id)) {
-        const executor = callerParameter(tree, forms.layout, parameters, false);
+        const executor = callerParameter(tree, forms.layout.executorPath(), parameters, false);
         if (executor === null) {
             return internal("missing executor type", site);
         }

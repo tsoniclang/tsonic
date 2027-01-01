@@ -434,8 +434,8 @@ function convention(
         const prior = keys.insert(key, slice ? 2 : address ? 1 : 0, next);
         key = prior === null ? next : prior;
     }
-    const executor = bodyExecutor(selection, body.number);
-    return program.instances() + key * 2 + (executor ? 2 : 1);
+    const executor: uint32 = bodyExecutor(selection, body.number) ? 2 : 1;
+    return program.instances() + key * 2 + executor;
 }
 
 // Only a difference in substitution can turn a native operation at

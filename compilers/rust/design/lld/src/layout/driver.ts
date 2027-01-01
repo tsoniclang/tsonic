@@ -11,7 +11,6 @@ import type { Selection } from "@program/targets/publication/select";
 import type { TypeId } from "@types/rows/type-rows";
 import { type mut, type uint32 } from "@platform/core";
 import type { Program } from "@program/rows/program";
-import type { Layout } from "./layout.js";
 import { Binding } from "../tree/binding.js";
 import { type Expression } from "../tree/expression.js";
 import type { Tree } from "../tree/tree.js";
@@ -36,14 +35,14 @@ export function caller(tree: mut<Tree>): Id<Binding> {
 
 export function callerParameter(
     tree: mut<Tree>,
-    layout: Layout,
+    path: string | null,
     inputs: mut<IdList<Parameter>>,
     held: boolean,
 ): Id<Binding> | null {
     design();
 }
 
-export function executorReference(tree: mut<Tree>, layout: Layout): Type | null {
+export function executorReference(tree: mut<Tree>, path: string | null): Type | null {
     design();
 }
 

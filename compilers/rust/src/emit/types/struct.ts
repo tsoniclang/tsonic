@@ -135,14 +135,10 @@ function declarations(
         const aliasModule = forms.selection.facts.names.home(type);
         if (aliasName !== null && aliasModule !== null) {
             const application = valueType(tree, typesOf, type);
-            if (application === null) {
+            if (application === null || application.actuals === null) {
                 return internal("closed application alias", site);
             }
-            const args = application.actuals;
-            if (args === null) {
-                return internal("missing alias arguments", site);
-            }
-            let alias = new NativeAlias(aliasName, application.name, args);
+            let alias = new NativeAlias(aliasName, application.name, application.actuals);
             alias.applicationLifetimes = application.lifetimes;
             modules.declare(aliasModule, alias);
         }
@@ -164,20 +160,14 @@ function declarations(
             continue;
         }
         const stepOnly = !forms.families.releaseOwner(type).same(type);
-        if (stepOnly && (forms.stepGroup(type) === null || !program.types.kind(type).same(kindRecord))) {
+        if (stepOnly && (forms.stepGroup(type) === null || forms.descendingField(type) !== null)) {
             continue;
         }
-        const method = releaseMethod(tree, program, forms, type);
-        if (is<Refusal>(method)) {
-            return method;
+        const end = structureEnd(tree, typesOf, type, row, stepOnly);
+        if (is<Refusal>(end)) {
+            return end;
         }
-        if (method !== null) {
-            let end = new StructEnd(row, method);
-            end.stepOnly = stepOnly;
-            if (row.parameters !== null) {
-                end.releaseArguments = releaseArguments(tree, typesOf, type);
-                end.releaseParameters = releaseParameters(tree, typesOf, type);
-            }
+        if (end !== null) {
             place(tree, modules, typesOf, owner, end);
         }
     }
@@ -192,6 +182,34 @@ function declarations(
         }
     }
     return null;
+}
+
+function structureEnd(
+    tree: mut<Tree>,
+    forms: Forms,
+    type: TypeId,
+    row: Struct,
+    stepOnly: boolean,
+): StructEnd | Refusal | null {
+    const method = releaseMethod(tree, forms.program, forms.layout, type);
+    if (method === null || is<Refusal>(method)) {
+        return method;
+    }
+    let end = new StructEnd(row, method);
+    end.stepOnly = stepOnly;
+    if (row.parameters !== null) {
+        if (stepOnly) {
+            const application = valueType(tree, forms, type);
+            if (application === null || application.actuals === null) {
+                return internal("queue step application", null);
+            }
+            end.releaseArguments = application.actuals;
+        } else {
+            end.releaseArguments = releaseArguments(tree, forms, type);
+            end.releaseParameters = releaseParameters(tree, forms, type);
+        }
+    }
+    return end;
 }
 
 function supplyEnds(tree: mut<Tree>, modules: mut<OutputModules>, forms: Forms, type: TypeId, row: Struct): boolean {
@@ -210,7 +228,7 @@ function supplyEnds(tree: mut<Tree>, modules: mut<OutputModules>, forms: Forms, 
     if (!plain && row.parameters !== null && application === null) {
         return false;
     }
-    const explicit = forms.layout.ends(type) && !forms.layout.nativeEnd(type);
+    const explicit = families.ends.consumingEnd(type);
     for (let action: uint32 = 0; action < 2; action += 1) {
         const fails = action !== 0;
         if (fails ? !checked : !ordinary) {

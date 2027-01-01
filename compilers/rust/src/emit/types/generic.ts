@@ -118,7 +118,22 @@ function endOfParameter(program: Program, layout: Layout, caller: InstanceId, po
         owner !== null && position < width
             ? families.argument(program, owner, owner, position)
             : program.at(app.actuals, position - width);
-    return endBound(layout, type, layout.nativeEnd(type) && families.orderedElement(program, id, position));
+    const ordered = layout.nativeEnd(type) && families.orderedElement(program, id, position);
+    let result = endBound(layout, type, ordered);
+    const local: uint32 = ordered ? 1 : families.ends.operation(type);
+    for (let action: uint32 = 1; action <= 4; action += 1) {
+        if (action === local) {
+            continue;
+        }
+        const supplied = families.bounds.forwardedEnd(id, position, action);
+        if (supplied !== null) {
+            const name = endBound(layout, supplied, false);
+            if (name !== null) {
+                result = result === null ? name : concat(result, concat(" + ", name));
+            }
+        }
+    }
+    return result;
 }
 
 // Each application in a predicate quantifies its own fresh loans.

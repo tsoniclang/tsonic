@@ -31,6 +31,8 @@ import type { PairIndex } from "@base/identity/pair-index";
  * Use the same parameter requirement for an end hook and the call to its retained routine.
  * An infallible application of a fallible retained hook must still satisfy that routine's bounds.
  * A varying slot unused by a hook contributes no bound merely by being present.
+ * Combine the end required by this body and all different end traits of forwarded parameters.
+ * When the body uses no local end, an actual forwarded trait is still required.
  */
 import { design } from "../../../design.js";
 import type { InstanceId } from "@core/storage/key";

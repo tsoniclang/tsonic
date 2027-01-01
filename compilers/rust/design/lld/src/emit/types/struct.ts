@@ -23,6 +23,9 @@
  * Emit only demanded local end implementations. A native leaf is consumed by value.
  * A fallible view of an infallible end consumes through that end and returns success.
  * Share over a native layout and retain the exact arguments of mixed layouts.
+ * A shared consuming end cannot remove the closed step required by a recursive queue.
+ * Emit that queue's step alone at the concrete argument list of the visited application.
+ * A descent has its own iteration and needs no separate step.
  */
 
 import type { OutputModules } from "../../selection/modules.js";

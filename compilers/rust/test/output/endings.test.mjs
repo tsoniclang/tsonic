@@ -215,6 +215,35 @@ fn main() {
     );
 });
 
+test("a recursive queue keeps its concrete step when a different application supplies the end", () => {
+    const { project, diagnostic } = emit(`
+import { drop } from "lang:classes";
+class Store<T> {
+    readonly items: T[];
+    constructor(items: owned<T[]>) { this.items = move(items); }
+}
+class Leaf { @drop end(this: mut<this>): void {} }
+class Branch {
+    readonly left: Store<Branch>;
+    readonly right: Store<Branch>;
+    constructor(children: owned<Branch[]>) {
+        this.left = new Store<Branch>(move(children));
+        this.right = new Store<Branch>([]);
+    }
+}
+export function go(count: int32): int32 {
+    const single = new Store<Leaf>([new Leaf()]);
+    let top = new Branch([]);
+    for (let i = 1; i < count; i += 1) top = new Branch([move(top)]);
+    return 42;
+}`);
+    assert.equal(diagnostic, null, JSON.stringify(diagnostic));
+    const types = project.files.find(file => file.path === "app/main.rs").text;
+    assert.equal(types.match(/\bstruct Store\w*</g)?.length, 1);
+    assert.match(types, /Step<[^\n]+> for Store<Branch>/);
+    runClient(project, "fn main(){assert_eq!(library::go(20000),42);}");
+});
+
 test("a recursive hook precedes the right subtree and then the left subtree", () => {
     const code = `import { drop } from "lang:classes";
 
@@ -568,7 +597,8 @@ export function run(task: owned<Task<int32>>): int32 {
     const text = project.files.map(file => file.text).join("\n");
     assert.match(text, /impl TryRelease for Plain\b/);
     assert.match(text, /impl TryRelease for Hook\b/);
-    assert.equal(text.match(/\bfn set(?:_\d+)?\b/g)?.length, 1);
+    const methods = project.files.find(file => file.path.endsWith("common/collections.rs")).text;
+    assert.equal(methods.match(/\bfn set(?:_\d+)?\b/g)?.length, 1);
     runClient(
         project,
         pending +

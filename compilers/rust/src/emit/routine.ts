@@ -119,7 +119,7 @@ export function sealRoutine(frame: mut<Frame>, page: Source, block: Block, effec
         const input = rowAt(signature.implicit, i);
         if (is<Executor>(input.purpose)) {
             hasExecutor = true;
-            const key = callerParameter(frame.tree, page.layout, inputs, held);
+            const key = callerParameter(frame.tree, page.layout.executorPath(), inputs, held);
             if (key === null) {
                 return internal("selected executor parameter", body.definition.site);
             }

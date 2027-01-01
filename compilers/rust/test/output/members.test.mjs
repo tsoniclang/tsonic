@@ -903,9 +903,11 @@ export function go(): int32 {
 }`);
     assert.equal(diagnostic, null);
     const code = project.files.find(file => file.path === "app/main.rs").text;
-    assert.match(code, /impl<'a, T> Keys<'a, T> \{[^}]*fn read\(&self, ok: bool\) -> Option<&'a T>/, code);
+    const methods = code.match(/impl<'a, T> Keys<'a, T> \{([\s\S]*?)\n\}/)?.[1];
+    assert.ok(methods, code);
+    assert.match(methods, /fn read\(&self, ok: bool\) -> Option<&'a T>/, code);
     assert.match(code, /\(a\.read\(ok\)\)\.copied\(\)/, code);
-    assert.match(code, /impl<'a, T> Keys<'a, T> \{[^}]*fn direct\(&self\) -> &'a T/, code);
+    assert.match(methods, /fn direct\(&self\) -> &'a T/, code);
     runClient(project, "fn main(){assert_eq!(library::go(),42);}");
 });
 

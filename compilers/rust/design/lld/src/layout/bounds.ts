@@ -17,6 +17,10 @@
  * selected calls. A local type lacking the requested operation can use ordinary drop only for
  * native destruction. A total explicit operation forwards to that operation for a joined result.
  * A family with only native destruction can share the implementation over the whole layout.
+ * Distinguish a native use site from a type with only Drop. A selected consuming end
+ * already supplies its trait. Never substitute native destruction for a missing explicit end.
+ * A forwarding call of a parameter carries its callee's actual selected end, even when
+ * the caller's own witness needs no end. Keep separate operations at the same position.
  */
 import { design } from "../../design.js";
 import type { InstanceId, RequirementKey } from "@core/storage/key";
@@ -91,6 +95,11 @@ export class Bounds {
     }
 
     /** [lld] Group static traits required of the same substituted subject on the same routine. */
+    /** [lld] The retained witness type for a particular end imposed by a call through this parameter. */
+    forwardedEnd(id: InstanceId, position: uint32, operation: uint32): TypeId | null {
+        design();
+    }
+
     /** [lld] Demand in this representative after substituting all reachable calls. */
     requiresEnd(id: InstanceId, position: uint32): boolean {
         design();

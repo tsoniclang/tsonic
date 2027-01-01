@@ -447,7 +447,7 @@ function demand(view: Choices, required: mut<PairIndex>, id: InstanceId, open: T
     }
 }
 
-function releaseDemand(view: Choices, ends: EndPlan, edges: List<Forwarding>): PairIndex {
+function releaseDemand(view: Choices, ends: EndPlan, edges: List<Forwarding>, selected: mut<PairIndex>): PairIndex {
     let required = new PairIndex();
     for (let i: uint32 = 0; i < view.program.instances(); i += 1) {
         const id = new Id<InstanceKey>(i);
@@ -501,8 +501,8 @@ function releaseDemand(view: Choices, ends: EndPlan, edges: List<Forwarding>): P
         }
     }
     let before: uint32 = 0;
-    while (before !== required.count()) {
-        before = required.count();
+    while (before !== required.count() + selected.count()) {
+        before = required.count() + selected.count();
         for (let i: uint32 = 0; i < rowCount(edges); i += 1) {
             const edge = rowAt(edges, i);
             const callee = view.groups.routine(edge.target);
@@ -510,8 +510,23 @@ function releaseDemand(view: Choices, ends: EndPlan, edges: List<Forwarding>): P
             const width: uint32 = owner === null ? 0 : arity(view.program, view.source, owner);
             const count: uint32 = edge.open.actuals.count + width;
             for (let j: uint32 = 0; j < count; j += 1) {
-                if (required.lookup(callee.position, j) !== null) {
-                    demand(view, required, edge.caller, view.forwardedType(edge, j));
+                if (required.lookup(callee.position, j) === null) {
+                    continue;
+                }
+                const open = view.forwardedType(edge, j);
+                demand(view, required, edge.caller, open);
+                const slot = view.slot(edge.caller, open);
+                if (slot === null) {
+                    continue;
+                }
+                // The witnesses with the most demanding ends may differ on the two sides of a call.
+                const actual = view.closed(callee, j);
+                const operation = ends.operation(actual);
+                for (let end: uint32 = 1; end <= 4; end += 1) {
+                    const value = operation === end ? actual.position : selected.lookup(callee.position, j * 4 + end);
+                    if (value !== null) {
+                        selected.insert(edge.caller.position, slot * 4 + end, value);
+                    }
                 }
             }
         }
@@ -538,7 +553,11 @@ function endSuppliers(view: Choices, ends: EndPlan, required: PairIndex): PairIn
             }
             const wanted = ends.operation(view.closed(first, j));
             const type = view.closed(id, j);
-            const actual = ends.operation(type);
+            if (ends.releasing.has(type) && !ends.ends(type)) {
+                continue;
+            }
+            const supplied = ends.consumingEnd(type);
+            const actual: uint32 = supplied && ends.nativeEnd(type) ? 1 : ends.operation(type);
             if ((wanted === 1 || wanted === 2) && actual < wanted) {
                 result.insert(type.position, wanted, 1);
                 if (actual === 0) {
@@ -549,7 +568,7 @@ function endSuppliers(view: Choices, ends: EndPlan, required: PairIndex): PairIn
     }
     for (let i: uint32 = 0; i < view.program.types.count(); i += 1) {
         const type = new Id<TypeRow>(i);
-        if (ends.operation(type) !== 0) {
+        if (ends.consumingEnd(type)) {
             result.insert(view.groups.layout(type).position, 0, 1);
         }
     }
@@ -564,13 +583,16 @@ export class Bounds {
     private readonly implementations: Uint32Vector;
     private readonly releases: PairIndex;
     private readonly suppliers: PairIndex;
+    private readonly forwarded: PairIndex;
     constructor(program: Program, ends: EndPlan, source: Definitions, groups: Representatives, positions: PairIndex) {
         const view = new Choices(program, groups, source, positions);
         let witnesses = createList<Witness>();
         let terms = createList<Term>();
         let direct = createList<Bound>();
         const edges = collect(view, ends.selection, witnesses, terms, direct);
-        const releases = releaseDemand(view, ends, edges);
+        let forwarded = new PairIndex();
+        const releases = releaseDemand(view, ends, edges, forwarded);
+        this.forwarded = move(forwarded);
         this.suppliers = endSuppliers(view, ends, releases);
         this.releases = move(releases);
 
@@ -617,11 +639,17 @@ export class Bounds {
     }
     suppliesEnd(type: TypeId, owner: TypeId, fails: boolean): boolean {
         const offset: uint32 = this.plainLayout(owner) ? 2 : 0;
-        return this.suppliers.lookup(type.position, offset + (fails ? 2 : 1)) !== null;
+        const operation: uint32 = fails ? 2 : 1;
+        return this.suppliers.lookup(type.position, offset + operation) !== null;
     }
 
     plainLayout(owner: TypeId): boolean {
         return this.suppliers.lookup(owner.position, 0) === null;
+    }
+
+    forwardedEnd(id: InstanceId, position: uint32, operation: uint32): TypeId | null {
+        const actual = this.forwarded.lookup(id.position, position * 4 + operation);
+        return actual === null ? null : new Id<TypeRow>(actual);
     }
 
     requiresEnd(id: InstanceId, position: uint32): boolean {
