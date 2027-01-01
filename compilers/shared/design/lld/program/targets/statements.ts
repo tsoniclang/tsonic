@@ -7,10 +7,11 @@
  * close. Keep producer, offer and waiting state separate without a frame correspondence.
  * Require a typed decision on the final alternative of every kind.
  */
+import type { EntryOrder } from "./control/cleanup.js";
 import { design } from "../../design.js";
 import type { TypeId } from "../../types/rows/type-rows.js";
 import type { Statement } from "./control/bodies.js";
 
-export function statement(a: Statement, b: Statement, first: TypeId, second: TypeId): boolean {
+export function statement(a: Statement, b: Statement, first: TypeId, second: TypeId, order: EntryOrder): boolean {
     design();
 }

@@ -478,11 +478,23 @@ export class ResultMode {
     read(): boolean;
     value(): boolean;
 }
+declare class Bookmark {
+    private constructor();
+    private readonly brand: void;
+}
+declare class Following {
+    private constructor();
+    readonly terminal: Terminal;
+}
 export class Scanner {
     private readonly brand: void;
     constructor(key: owned<ModuleKey>, source: owned<SourceText>, cursor: mut<SourceCursor>);
     scan(this: mut<Scanner>, reports: mut<Reports>): boolean;
-    kind(): Terminal;
+    kind(): borrow<Terminal>;
+    spelling(): string;
+    bookmark(): Bookmark;
+    restore(this: mut<Scanner>, saved: Bookmark): void;
+    followingWord(this: mut<Scanner>): Following | null;
     start(): uint32;
     end(): uint32;
     stringValue(): string;

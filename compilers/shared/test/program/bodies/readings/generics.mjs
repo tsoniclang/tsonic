@@ -147,7 +147,9 @@ export function writtenDefinitions(api) {
     cleanupDefinitions(api);
     releaseClasses(api);
     forwardedRule(api);
+    requirementEffects(api);
     appliedRule(api);
+    unionNames(api);
     retainedInputs(api);
     boundDefinitions(api);
     unionDefinitions(api);
@@ -528,6 +530,101 @@ function releaseClasses(api) {
     assert.equal(omitted[0], 0);
     assert.notEqual(omitted[3], omitted[4]);
     assert.notEqual(omitted[6], omitted[7]);
+}
+
+function unionNames(api) {
+    const source = `
+        class Read {}
+        class Write {}
+        class Close {}
+        class Open {}
+        class Release {}
+        class Flush {}
+        class Inspect {}
+        type Largest = Read | Write | Close | Open | Release | Flush;
+        type Operation = Read | Write | Close | Open | Release;
+        type Alternative = Read | Write | Close | Open | Flush;
+        function check(operation: Write | Flush | Open | Inspect):void {}
+        export function run(
+            exact: Operation, near: Read | Write | Close | Open,
+            two: Read | Write | Close, brief: Close | Flush,
+            later: Write | Flush | Open | Inspect,
+            optional: Read | Write | Close | Open | null
+        ):void { check(later); }
+    `;
+    const assembly = checked(api, { library: true, source });
+    const selected = api.textSelection(assembly, "run");
+    const names = name => api.inputNames(assembly, selected, api.textBody(selected, name, null));
+    const [exact, near, two, brief, later, optional] = names("run");
+    assert.equal(exact, "Operation");
+    assert.equal(near, "OperationWithoutRelease");
+    assert.match(two, /^OperationWithout(OpenOrRelease|ReleaseOrOpen)$/);
+    assert.match(brief, /^(CloseOrFlush|FlushOrClose)$/);
+    assert.equal(later, "CheckOperation");
+    assert.equal(optional, near);
+    assert.deepEqual(names("check"), [later]);
+}
+
+function requirementEffects(api) {
+    const source = `
+        interface Rule { score(n:int32):int32; echo(n:int32):int32; }
+        class First implements Rule {
+            score(n:int32):int32 { return n; }
+            echo(n:int32):int32 { return n; }
+        }
+        class Second implements Rule {
+            score(n:int32):int32 { if (n < 0) throw new Error("negative"); return n; }
+            echo(n:int32):int32 { return n; }
+        }
+        function ask<R extends Rule>(r:R,n:int32):int32 {
+            if (n === 123) throw new Error("stop");
+            return r.score(n);
+        }
+        function handle<R extends Rule>(r:R,n:int32):int32 {
+            try { return r.score(n); } catch (error) { return 7; }
+        }
+        function askEcho<R extends Rule>(r:R,n:int32):int32 {
+            if (n === 123) throw new Error("stop");
+            return r.echo(n);
+        }
+        function closed(n:int32):int32 { return new First().score(n); }
+        export function run():int32 {
+            return ask(new First(),1) + ask(new Second(),2)
+                + handle(new First(),3) + handle(new Second(),4)
+                + askEcho(new First(),5) + askEcho(new Second(),6) + closed(7);
+        }
+    `;
+    const assembly = checked(api, { library: true, source });
+    const selected = api.textSelection(assembly, "run");
+    const rows = api
+        .readings(assembly, selected)
+        .map(({ number, device }) => api.readingBody(selected, number, device));
+    assert.equal(api.textBody(selected, "closed", null).signature.fails, false);
+    for (const joined of [true, false]) {
+        const groups = joined
+            ? api.writtenDefinitions(assembly, selected, null, null)
+            : api.exactRoutines(assembly, selected);
+        for (const name of ["ask", "handle", "askEcho"]) {
+            const pair = rows.filter(row => row.definition.name === name);
+            assert.equal(pair.length, 2, name);
+            const observed = pair.map(item => {
+                assert.equal(item.signature.fails, name !== "handle", name);
+                return api.requirementEffects(assembly, selected, item.number, joined);
+            });
+            // Read the member and then its invocation, before and after
+            // refining down to one witness. A local catch keeps its own path.
+            const member = name !== "askEcho";
+            assert.deepEqual(
+                observed.sort(),
+                [
+                    [member, member, name === "ask", false],
+                    [member, member, member, member],
+                ],
+                name,
+            );
+            assert.equal(groups[pair[0].number + 1] === groups[pair[1].number + 1], name !== "handle", name);
+        }
+    }
 }
 
 function forwardedRule(api) {

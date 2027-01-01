@@ -45,6 +45,7 @@ import { issueSYN03, issueSYN05 } from "../../diagnostics/codes.js";
 import { chargeParameter, chargeType } from "../../diagnostics/dimensions.js";
 import { type Expectation, type TypeProduction } from "../../platform/vocabulary.js";
 import {
+    type Terminal,
     tokenAmp,
     tokenArrow,
     tokenAssign,
@@ -437,7 +438,7 @@ class TypeParser {
     }
 
     private atom(this: mut<TypeParser>, depth: uint32, primitive: Atom | null): boolean {
-        const token = this.scanner.kind();
+        const token: Terminal = this.scanner.kind();
         if (token.same(tokenLBrace)) {
             return this.record(depth);
         }
@@ -514,7 +515,7 @@ class TypeParser {
 
     // Keep direct names and integer literals in the same form in types and constructions.
     private simpleExtent(this: mut<TypeParser>): boolean {
-        const kind = this.scanner.kind();
+        const kind: Terminal = this.scanner.kind();
         if (!kind.same(tokenWord) && !kind.same(tokenInteger)) {
             return false;
         }

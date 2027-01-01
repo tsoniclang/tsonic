@@ -6,11 +6,9 @@ import { BindingRef, type Enter, Point, type ScopeRef } from "../../../core/bodi
 import { type borrow, Error, is, move, type mut, type owned, type uint32 } from "../../../platform/core.js";
 import { appendRow, createList, editRow, type List, rowAt, rowCount } from "../../../platform/list.js";
 import {
-    sameDeparture,
     sameChanges,
     sameGuard,
     sameInstallation,
-    sameOrdered,
     sameSite,
     sameWork,
     points,
@@ -20,6 +18,7 @@ import {
     Arrive,
     startsHere,
     Cleanup,
+    type EntryOrder,
     type End,
     EndOffer,
     EndRange,
@@ -58,7 +57,7 @@ import {
     Transfer,
     Waiting,
 } from "./events.js";
-import { commonOrder, type Order } from "./order.js";
+import { commonOrder, sameOrdered, type Order } from "./order.js";
 
 function members(rows: List<Member>): List<Member> {
     let result = createList<Member>();
@@ -855,8 +854,8 @@ export class CleanupPlan {
         this.acquisitions = move(acquisitions);
     }
 
-    equivalent(other: CleanupPlan): boolean {
-        return templateCleanup(this.all, other.all);
+    equivalent(other: CleanupPlan, order: mut<EntryOrder>): boolean {
+        return templateCleanup(this.all, other.all, order);
     }
 
     project(retained: List<BindingRef>, through: Uint32Vector | null): Cleanup {
@@ -885,25 +884,25 @@ export class CleanupPlan {
     }
 }
 
-function failure(a: Failure | null, b: Failure | null): boolean {
+function failure(a: Failure | null, b: Failure | null, order: EntryOrder): boolean {
     if (a === null || b === null) {
         return a === null && b === null;
     }
     if (is<EnterCleanup>(a)) {
-        return is<EnterCleanup>(b) && a.scope.position === b.scope.position && a.entry.position === b.entry.position;
+        return is<EnterCleanup>(b) && a.scope.position === b.scope.position && order.same(a.entry, b.entry);
     }
     return (is<PassOn>(a) && is<PassOn>(b)) || (is<Handler>(a) && is<Handler>(b));
 }
 
-function failed(a: Departure | null, b: Departure | null): boolean {
-    return a === null ? b === null : b !== null && sameDeparture(a, b);
+function failed(a: Departure | null, b: Departure | null, order: EntryOrder): boolean {
+    return a === null ? b === null : b !== null && order.sameDeparture(a, b);
 }
 
 function nextStep(a: StepRef | null, b: StepRef | null): boolean {
     return a === null ? b === null : b !== null && a.plan.position === b.plan.position && a.position === b.position;
 }
 
-function steps(a: Step, b: Step): boolean {
+function steps(a: Step, b: Step, order: EntryOrder): boolean {
     if (is<Guarded>(a)) {
         return (
             is<Guarded>(b) &&
@@ -918,13 +917,13 @@ function steps(a: Step, b: Step): boolean {
         !sameSite(a.site, b.site) ||
         !sameChanges(a.before, b.before) ||
         !nextStep(a.success, b.success) ||
-        !failed(a.failure, b.failure)
+        !failed(a.failure, b.failure, order)
     ) {
         return false;
     }
     const x: borrow<Work> = a.work;
     const y: borrow<Work> = b.work;
-    return is<Install>(x) ? is<Install>(y) && x.entry.position === y.entry.position : sameWork(x, y, true);
+    return is<Install>(x) ? is<Install>(y) && order.same(x.entry, y.entry) : sameWork(x, y, true);
 }
 
 function initial(a: List<InitialFlag>, b: List<InitialFlag>): boolean {
@@ -946,19 +945,19 @@ function initial(a: List<InitialFlag>, b: List<InitialFlag>): boolean {
     return true;
 }
 
-function entry(a: Entry, b: Entry): boolean {
+function entry(a: Entry, b: Entry, order: EntryOrder): boolean {
     const l = a.scope;
     const r = b.scope;
     const left = a.success;
     const right = b.success;
     if (
-        a.key.position !== b.key.position ||
+        !order.same(a.key, b.key) ||
         (l === null ? r !== null : r === null || l.position !== r.position) ||
-        (is<Arrive>(left) ? !is<Arrive>(right) : is<Arrive>(right) || left.position !== right.position) ||
+        (is<Arrive>(left) ? !is<Arrive>(right) : is<Arrive>(right) || !order.same(left, right)) ||
         rowCount(a.sample) !== rowCount(b.sample) ||
         !sameChanges(a.changes, b.changes) ||
-        !failed(a.onFailure, b.onFailure) ||
-        !failure(a.failure, b.failure) ||
+        !failed(a.onFailure, b.onFailure, order) ||
+        !failure(a.failure, b.failure, order) ||
         !sameInstallation(a.install, b.install, true)
     ) {
         return false;
@@ -979,16 +978,17 @@ function entry(a: Entry, b: Entry): boolean {
     return is<StepRef>(y) && nextStep(x, y);
 }
 
-function templateCleanup(a: Cleanup, b: Cleanup): boolean {
+function templateCleanup(a: Cleanup, b: Cleanup, order: mut<EntryOrder>): boolean {
     if (
-        rowCount(a.entries) !== rowCount(b.entries) ||
+        !order.align(a, b) ||
         rowCount(a.regions) !== rowCount(b.regions) ||
         rowCount(a.generals) !== rowCount(b.generals)
     ) {
         return false;
     }
     for (let i: uint32 = 0; i < rowCount(a.entries); i += 1) {
-        if (!entry(rowAt(a.entries, i), rowAt(b.entries, i))) {
+        const j = order.right(i);
+        if (j !== null && !entry(rowAt(a.entries, i), rowAt(b.entries, j), order)) {
             return false;
         }
     }
@@ -1021,7 +1021,7 @@ function templateCleanup(a: Cleanup, b: Cleanup): boolean {
             return false;
         }
         for (let j: uint32 = 0; j < rowCount(x.steps); j += 1) {
-            if (!steps(rowAt(x.steps, j), rowAt(y.steps, j))) {
+            if (!steps(rowAt(x.steps, j), rowAt(y.steps, j), order)) {
                 return false;
             }
         }

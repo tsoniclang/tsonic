@@ -174,6 +174,21 @@ export function unionTests(client) {
         classes(facts.input("read"), "whole", "copied");
     });
 
+    test("a moved arm lent through a temporary contributes only its checked move", () => {
+        const facts = answers(
+            client(),
+            `
+            class Other { n: int32; constructor(n: int32) { this.n = n; } }
+            type Either = int32 | Other;
+            function take(item: Either): int32 { if (is<Other>(item)) return item.n; return item; }
+            function read(item: Either): int32 { if (is<Other>(item)) return item.n; return item; }
+            export function run(): int32 { let v: int32 = 4; return take(move(v)) + read(5); }
+        `,
+        );
+        classes(facts.input("take"), "moved");
+        classes(facts.input("read"), "lent");
+    });
+
     test("a narrower union is distinct from a single payload", () => {
         const facts = answers(
             client(),

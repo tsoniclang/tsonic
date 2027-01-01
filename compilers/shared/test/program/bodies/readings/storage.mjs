@@ -601,6 +601,34 @@ export function narrowedArms(api) {
             }
             return sum;
         }
+        export function guardedTry(x: int32 | null, fail: boolean): int32 {
+            if (x === null) return 0;
+            let sum: int32 = 0;
+            try {
+                if (fail) throw new Error("failed");
+                sum += x;
+            } catch (error) {
+                sum += x;
+            } finally {
+                sum += x;
+            }
+            return sum + x;
+        }
+        export function changedTry(value: int32 | null): int32 {
+            let x: int32 | null = value;
+            if (x === null) return 0;
+            try { return x; } finally { x = 1; }
+        }
+        export function nestedTry(x: int32 | null): int32 {
+            if (x === null) return 0;
+            let sum: int32 = 0;
+            try {
+                for (let i: uint32 = 0; i < 2; i += 1) {
+                    try { sum += x; } finally { sum += 1; }
+                }
+            } finally { sum += 2; }
+            return sum;
+        }
         export function backEdge(input: int32 | null): int32 {
             let x: int32 | null = input;
             if (x === null) return 0;
@@ -624,6 +652,7 @@ export function narrowedArms(api) {
             changedArm(new Envelope(new A(1)));
             changedRoot(new Envelope(new A(1)));
             labels([1, 2]); steps(1); nestedLoops(2, [1, 3]); backEdge(1);
+            guardedTry(4, y); changedTry(1); nestedTry(5);
             return choose(a) + inverted(a) + chain(a) + local(1) + changed(1) + unrelated(1, y ? 1 : null);
         }
     `;
@@ -687,6 +716,9 @@ export function narrowedArms(api) {
     check("steps", "Branch", [false, false, false]);
     check("nestedLoops", "Branch", [true]);
     check("backEdge", "Branch", [null]);
+    check("guardedTry", "Branch", [false, null, null, false]);
+    check("changedTry", "Branch", [null]);
+    check("nestedTry", "Branch", [false]);
 
     // The right test needs the first decision. Both payloads used in
     // the return require the complete conjunction. A write anywhere

@@ -33,7 +33,33 @@ function witness(peers: mut<LoanPeers>, a: SelectedBody, b: SelectedBody): void 
     }
 }
 
-export function familyLoans(program: Program, selected: Selection, routines: Uint32Vector): PairIndex {
+export class RequirementFailures {
+    private members: PairIndex;
+    private calls: PairIndex;
+
+    constructor() {
+        this.members = new PairIndex();
+        this.calls = new PairIndex();
+    }
+    include(this: mut<RequirementFailures>, key: RequirementKey, family: uint32, position: uint32): void {
+        this.members.insert(key.contract.position, key.member.position, 1);
+        this.calls.insert(family, position, 1);
+    }
+    member(key: RequirementKey): boolean {
+        return this.members.lookup(key.contract.position, key.member.position) !== null;
+    }
+    call(family: uint32, position: uint32): boolean {
+        return this.calls.lookup(family, position) !== null;
+    }
+}
+
+export function familyLoans(
+    program: Program,
+    selected: Selection,
+    routines: Uint32Vector,
+    joinLoans: boolean,
+    failures: mut<RequirementFailures>,
+): PairIndex {
     let peers = new LoanPeers();
     let witnesses = new PairIndex();
     for (let i: uint32 = 0; i < program.instances(); i += 1) {
@@ -46,7 +72,7 @@ export function familyLoans(program: Program, selected: Selection, routines: Uin
         }
         const body = selected.body(i, new Host());
         const first = routines.at(i);
-        if (first !== i) {
+        if (joinLoans && first !== i) {
             family(peers, selected.body(first, new Host()), body);
         }
         for (let j: uint32 = 0; j < rowCount(open.calls); j += 1) {
@@ -63,11 +89,17 @@ export function familyLoans(program: Program, selected: Selection, routines: Uin
             if (!is<Id<InstanceKey>>(target) || !selected.facts.index.body(target.position)) {
                 continue;
             }
+            if (call.target.fails) {
+                failures.include(key, first, j);
+            }
+            if (!joinLoans) {
+                continue;
+            }
             const prior = witnesses.insert(key.contract.position, key.member.position, target.position);
             if (prior !== null && prior !== target.position) {
                 witness(peers, selected.body(prior, new Host()), selected.body(target.position, new Host()));
             }
         }
     }
-    return peers.close(selected.facts.storage, selected.facts.loans);
+    return joinLoans ? peers.close(selected.facts.storage, selected.facts.loans) : new PairIndex();
 }
