@@ -2,8 +2,8 @@
 # E is Never where no part of the value can fail. The caller selects it from the joined end requirement of shared.
 comptime Raised = Movable & Deinitable
 
-trait Ending(Movable):
-    """A type whose end depends on its type arguments. List and Optional conform by an extension."""
+trait Planned(Movable):
+    """A type whose end has a moment in the program. List and Optional conform by an extension."""
     @staticmethod
     def works() -> Bool:
         ...
@@ -19,7 +19,7 @@ def raised[Source: Raised, //, E: Raised](var error: Source) -> E:
     ...
 
 def end[T: Movable, //, E: Raised = Never](var value: T) raises E:
-    """Planned, Failing and Ending release themselves. Any other type ends natively."""
+    """A Planned type releases itself. Any other type ends natively."""
     ...
 
 def endmaybe[T: Movable, //, E: Raised = Never](var value: Optional[T]) raises E:

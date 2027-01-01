@@ -1,9 +1,8 @@
 # One generic struct ends, reads and copies values of every kind of type argument.
 from std.sys import exit
 from std.memory import ArcPointer
-from tsonic_runtime.end import Ending, Raised, ReadOf, copyany, end, endworks, lendany
+from tsonic_runtime.end import Planned, Raised, ReadOf, copyany, end, endworks, lendany, raised
 from tsonic_runtime.fault import Failure
-from tsonic_runtime.place import Failing, Planned
 
 
 def check(ok: Bool, what: String):
@@ -23,11 +22,15 @@ struct File(Planned, not Deinitable else "not ended"):
         self.trace = trace
         self.id = id
 
-    def release(deinit self):
+    @staticmethod
+    def works() -> Bool:
+        return True
+
+    def release[E: Raised](deinit self) raises E:
         self.trace[].append(self.id)
 
 
-struct Link(Failing, not Deinitable else "not ended"):
+struct Link(Planned, not Deinitable else "not ended"):
     var trace: Trace
     var id: Int
 
@@ -35,13 +38,17 @@ struct Link(Failing, not Deinitable else "not ended"):
         self.trace = trace
         self.id = id
 
-    def release(deinit self) raises Failure:
+    @staticmethod
+    def works() -> Bool:
+        return True
+
+    def release[E: Raised](deinit self) raises E:
         self.trace[].append(self.id)
         if self.id < 0:
-            raise Failure("link " + String(self.id), "here")
+            raise raised[E](Failure("link " + String(self.id), "here"))
 
 
-struct Pair[A: Movable, B: Movable](Ending, not Deinitable else "not ended"):
+struct Pair[A: Movable, B: Movable](Planned, not Deinitable else "not ended"):
     var a: Self.A
     var b: Self.B
 

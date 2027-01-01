@@ -1,6 +1,6 @@
 /** [lld] Compare interface declaration identity, fixed arguments, associated names and projected native member effects across distinct enclosing binders. Do not require an identical source variable across unrelated routines. */
 /** [lld] Project the declared contract parameters at the open requirement, each matched to the enclosing formal before substitution. A varying argument obtains one associated name on its receiver. Keep positions, witnesses and types in separate maps. Preserve the identity of a fixed argument even if another position sometimes equals it. Check incompatible projections before accepting a common caller. Share a trait only under identical member and associated constraints. */
-/** [lld] Match each retained requirement by its declaration in Definitions.contract and the receiver in Definitions.formals. Check the actual selected call, available receiver, parameter and result representation, executor and failure route before sharing. Closed signatures use their selected passing modes. A method available only through dispatch or a different spelling keeps a separate caller. */
+/** [lld] Every retained requirement has a native trait and method. Its signature comes from the open member, so parameters and results can be of any type: inputs as ReadOf or Pointer, results by value. The name is the one of the declaration, and a class whose method is spelled otherwise conforms by a method that forwards to it. A requirement whose witness needs the executor belongs to limitExecutor. */
 /** [lld] Project requirements by final caller, formal and contract. Reuse a projection with the same member identities and effects. Add conformance once per actual receiver. A fixed receiver needs no new bound. */
 import { design } from "../../design.js";
 import type { PairIndex } from "@base/identity/pair-index";
@@ -14,16 +14,6 @@ import type { Layout } from "./layout.js";
 import type { InstanceId, InstanceKey, RequirementKey } from "@core/storage/key";
 import type { TypeId } from "@types/rows/type-rows";
 import type { uint32, mut, ImplicitlyCopyable } from "@platform/core";
-export function available(
-    program: Program,
-    layout: Layout,
-    source: Definitions,
-    id: InstanceId,
-    witnesses: Uint32Vector,
-): boolean {
-    design();
-}
-
 export class Association implements ImplicitlyCopyable {
     readonly source: TypeId;
     readonly actual: TypeId;
@@ -64,9 +54,6 @@ export class Contracts {
         design();
     }
     resolved(type: TypeId, name: string): TypeId {
-        design();
-    }
-    refine(this: mut<Contracts>, groups: Representatives, keys: mut<Uint32Vector>): boolean {
         design();
     }
     required(routine: InstanceId, position: uint32, trait: uint32): boolean {

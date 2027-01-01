@@ -4,13 +4,13 @@ from std.builtin.rebind import downcast
 from std.os import abort
 
 from .fault import Failure
-from .place import Failing, Planned, forget
+from .place import forget
 
 comptime Raised = Movable & Deinitable
 
 
-trait Ending(Movable):
-    """A type whose end depends on its type arguments. `E` is `Never` where no part of it can fail."""
+trait Planned(Movable):
+    """A type whose end has a moment in the program. `E` is `Never` where no part of it can fail."""
 
     @staticmethod
     def works() -> Bool:
@@ -22,10 +22,10 @@ trait Ending(Movable):
 
 def endworks[T: AnyType]() -> Bool:
     """Whether the end of a value has work in the program."""
-    comptime if conforms_to(T, Ending):
-        return downcast[T, Ending].works()
+    comptime if conforms_to(T, Planned):
+        return downcast[T, Planned].works()
     else:
-        return conforms_to(T, Planned) or conforms_to(T, Failing)
+        return False
 
 
 @always_inline
@@ -40,13 +40,6 @@ def raised[Source: Raised, //, E: Raised](var error: Source) -> E:
 @always_inline
 def end[T: Movable, //, E: Raised = Never](var value: T) raises E:
     comptime if conforms_to(T, Planned):
-        value^.release()
-    elif conforms_to(T, Failing):
-        try:
-            value^.release()
-        except error:
-            raise raised[E](error^)
-    elif conforms_to(T, Ending):
         value^.release[E]()
     else:
         _ = rebind_var[downcast[T, Movable & Deinitable]](value^)
@@ -78,7 +71,7 @@ def endlist[T: Movable, //, E: Raised = Never](var values: List[T]) raises E:
 
 
 # An extension of the standard library knows its element only as AnyType.
-__extension Optional(Ending):
+__extension Optional(Planned):
     @staticmethod
     def works() -> Bool:
         return endworks[Self.T]()
@@ -91,7 +84,7 @@ __extension Optional(Ending):
             abort("a defect of the compiler: an element that cannot move")
 
 
-__extension List(Ending):
+__extension List(Planned):
     @staticmethod
     def works() -> Bool:
         return endworks[Self.T]()

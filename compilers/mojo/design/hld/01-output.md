@@ -27,7 +27,7 @@ Rule 62 holds without an exception: one struct for each generic class, `struct M
 
 `counts.replace(key, 2)` is a total call and `files.replace[Failure](key, file^)` can fail. The caller reads which one from its selected effect. A body that fails for another reason too raises `Failure` and has no `E`. `raised[E](error)` converts a concrete error inside such a method. The case `E = Never` removes that branch at compile time.
 
-**Reading a parameter.** A read loan of a parameter type is `ReadOf[T, o]`: `StringSpan[o]` for a String, the value for a trivial register type, otherwise `Pointer[T, o]`. `lend(place)` forms it. A mutable loan is `Pointer[T, m]` for every T. The form follows the declared type of the input, so closed callers of `get(key: borrow<K>)` use it as well. An optional or a union as argument is lent whole.
+**Reading a parameter.** A read loan of a parameter type is `ReadOf[T, o]`: `StringSpan[o]` for a String, the value for a trivial register type, otherwise `Pointer[T, o]`. `lendany(place)` forms it, and `copyany` makes the copy that a program asks for. A mutable loan is `Pointer[T, m]` for every T. The form follows the declared type of the input, so closed callers of `get(key: borrow<K>)` use it as well. An optional or a union as argument is lent whole.
 
 **Work chosen by a type.** When the calls at one site of the written body go to different method bodies, write one function that chooses at compile time, and call it:
 
@@ -176,7 +176,8 @@ The [file disposition](writer.md#file-disposition) lists the transitions. This i
         constant.ts            Keep scalar constants in registers only for address-independent reads
         environment.ts         Storage of closed environments from supplied captures
         contracts.ts           Static requirement projections for native methods
-        definitions.ts         Shared representatives and Mojo representation splits
+        changes.ts             one origin for each loan for change inside a type (planned)
+        definitions.ts         native parameters of generic definitions and the two limits of Mojo
         layout.ts              Mojo storage and ABI choices using selection.facts.index, contents and outside
         loan.ts                Native pointer, view and independent scalar representation
         pending.ts              storage groups for recursive release traversal
