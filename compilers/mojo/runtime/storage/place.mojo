@@ -177,6 +177,12 @@ def exchangeplace[T: Movable](ref place: T, var value: T) -> T:
 
 
 @always_inline
+def ended[T: Movable & Deinitable](var value: T):
+    """The value ends here, and with it the loans that it holds."""
+    pass
+
+
+@always_inline
 def takeoption[T: Movable](var value: Optional[T]) -> T:
     """The value in an optional that has one. The optional ends."""
     # The selected present arm contains exactly one value.

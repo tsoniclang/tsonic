@@ -302,8 +302,19 @@ function fieldsOf(
     let place = home;
     for (let i = first; i < rowCount(location.path); i += 1) {
         const step = rowAt(location.path, i);
-        if (!is<FieldPath>(step) || frame.unfinished(place, step.index) !== null) {
+        if (!is<FieldPath>(step)) {
             return place;
+        }
+        // The object is taken apart or not finished yet: its fields are variables of their own.
+        const owner = location.root;
+        const part =
+            i === 0 && is<BindingRef>(owner)
+                ? frame.unfinished(owner, step.index)
+                : frame.unfinished(place, step.index);
+        if (part !== null) {
+            place = part;
+            type = step.type;
+            continue;
         }
         const field = projectField(frame, type, step.index, place);
         if (!is<Member>(frame.link.tree.expressions.at(field))) {

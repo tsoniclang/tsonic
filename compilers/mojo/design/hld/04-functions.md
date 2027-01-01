@@ -73,6 +73,8 @@ Mojo passes a variable by reference and reads it when the function or the operat
 
 For `Pair(owner, fail())`, if MoveValue precedes fail the prepared owner follows its failed departure. If the transfer instead belongs to handoff, leave the earlier owner live up to that cut.
 
+**A copy before a transfer.** In `new Named(name, new Subject(move(name)))` the copy of the first operand gets a variable before the statements of the second one. This holds for every owned copy that is no plain number: the source reads it first, and a later operand can change or move its owner.
+
 **A loan leaving a block.** In `(when ? name.split("/")[0] : name).split(".")` give the first list a typed optional home in the scope of the full expression. Evaluate the branch once. In the first arm fill that home and check the element once. Keep the selected place with its actual read origin through the second split. The other arm borrows `name` directly. End only an occupied list on success or failure. [Part 3 §12](03-loans-and-releases.md#12-typed-homes-and-remaining-operations) governs the home and its release.
 
 ## 5. Calls and results

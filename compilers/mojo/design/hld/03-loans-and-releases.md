@@ -82,6 +82,16 @@ For suspension or a loan returned by a producer keep the actual owner and select
 
 **One definition, one form of a union input.** A generic routine takes a whole union only if each of its applications gets a whole union. Otherwise all of them take the view.
 
+**Where a loan ends in the caller.** Mojo keeps every value in scope alive up to the last use of a value with an erased origin (`MutUnsafeAnyOrigin`). A loan in a variable then still counts as used when its owner moves, and Mojo refuses `name^`. So a loan that the program reads only once gets no variable:
+
+| Case | Form |
+| --- | --- |
+| loan for an optional input | The input is `var member: Optional[Pointer[Name, _]]`, and the call writes `Optional(lend(name))`. |
+| read of one union as another | One function for each pair of unions in a module takes the view: `selection_read(apply.target.lent())`. The caller keeps no view and repeats no origin. |
+| local object that holds a loan, in a body with an erased origin | `ended(entries^)` before `rows^`. Shared names the owners behind each local (`Storage.support`). A body without an erased origin needs no such line. |
+
+**A joined loan names only filled places.** `origin_of(first, second)` counts as a use of both. An owner that only one branch fills stands in a `Keep` that the surrounding block declares. After `var visit, path = project^.unpack()` the origin names `visit.id` and no longer `project.visit.id`.
+
 **None has no type.** Mojo infers neither a type nor an origin from `None`. Write the type where a variable or an input starts without a value: `Optional[Facts[ImmStaticOrigin, MutUnsafeAnyOrigin]]()`.
 
 **Structs that contain loans.** Parameterize a struct by the origins its stored fields need. Supply the proven read and change origins at construction, use and release. For example,

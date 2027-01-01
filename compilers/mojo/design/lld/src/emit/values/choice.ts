@@ -68,6 +68,17 @@ export function hasArm(link: Link, union: TypeId, arm: TypeId): boolean {
     design();
 }
 
+/** [lld] The same with a given constructor, for a view whose type names the origin of its loan. */
+export function readWith(
+    link: mut<Link>,
+    union: TypeId,
+    shell: ExpressionId,
+    arm: TypeId,
+    value: ExpressionId,
+): ExpressionId {
+    design();
+}
+
 /** [lld] Supply one typed payload to the specified read constructor. Resolve contextual scalar literals and absence first. */
 export function makeRead(
     link: mut<Link>,

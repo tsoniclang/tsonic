@@ -292,6 +292,13 @@ The [file disposition](writer.md#file-disposition) lists the transitions. This i
         positions.test.mjs    positions across calls, suspension and restoration
         loans.test.mjs        each program in loans/ is emitted, compiled by Mojo and run
         loans/
+          moves/              one program for each form of an owner that moves after a loan
+            after-optional-loan.ts                       an owner that moves after an optional loan of it
+            outer-copy-inner-move.ts                     a copied operand before one that takes its owner
+            owner-after-an-object-with-its-loan.ts       an owner that moves after the object with its loan
+            place-after-taking-apart.ts                  a choice between two parts of an object that is taken apart
+            place-filled-on-one-branch.ts                a joined loan with an owner that only one branch fills
+            view-beside-a-change.ts                      a wider read of a union beside another read of its owner
           objects/            one program for each form of an object that holds loans
             cell-of-shared-owner.ts                      a loan from the cell of a shared owner
             constructor-hands-on-a-changer.ts            a stored object with two loans for change, read by other functions

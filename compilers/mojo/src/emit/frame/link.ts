@@ -56,6 +56,9 @@ export function placeText(program: Program, site: SourceSite): string {
 // One output module while it is written: its tree, and a binding for everything that a body refers to.
 export class Link {
     promotions: PairIndex;
+    // By the union of a view and the arms that are left, and by this pair and the wanted union: the function that converts it.
+    narrowed: PairIndex;
+    readers: PairIndex;
     tree: Tree;
     gpu: KernelOutput;
     variant: DeviceVariant | null;
@@ -121,6 +124,8 @@ export class Link {
     constructor(program: Program, layout: Layout, names: OutputNames, module: ModuleId | string, test: boolean) {
         this.tree = new Tree();
         this.promotions = new PairIndex();
+        this.narrowed = new PairIndex();
+        this.readers = new PairIndex();
         this.gpu = new KernelOutput();
         this.variant = null;
         this.program = program;

@@ -58,7 +58,7 @@ import type { ExpressionId } from "../frame/expression.js";
 import type { Frame } from "../frame/frame.js";
 import { initialized, heldValue, heldSpan, heldAs, holding, exposed, rebound } from "../frame/held.js";
 import type { Reading } from "../frame/source.js";
-import { followed, movedOut, onward, still } from "../slots/moved.js";
+import { endHolders, followed, movedOut, onward, still } from "../slots/moved.js";
 import { copyLoan, copyValue, readLoan } from "../values/arm.js";
 import { constantOperand, declaredPlace } from "../values/constant.js";
 import { relation } from "../values/number.js";
@@ -243,10 +243,13 @@ export function earlier(
     use: Use,
     value: ExpressionId,
 ): ExpressionId {
+    // A later operand can take the owner that this one copies.
+    const copied =
+        use.mode.owned() && is<CopyValue>(use.access) && !still(frame.link.program, deliveredType(reading, use));
     if (
         frame.written() === start ||
         use.save !== null ||
-        use.place !== null ||
+        (use.place !== null && !copied) ||
         frame.link.tree.keptIn(value) !== null
     ) {
         return value;
@@ -598,29 +601,13 @@ export function reserveBackings(reading: Reading, frame: mut<Frame>, use: Use | 
     if (use === null || use.mode.owned() || readsOriginal(reading, frame, use)) {
         return;
     }
-    // An arm-local owner can die before the joined union reads its pointer.
-    const result = reading.body.expression(use.expression).type;
-    const carriesPointers =
-        reading.program.types.kind(result).same(kindUnion) && !loanForm(reading.program, result, false).same(loanValue);
     for (let i: uint32 = 0; i < rowCount(use.support); i += 1) {
         const root = rowAt(use.support, i).backing.root;
         if (!is<BindingRef>(root) || !reading.body.binding(root).mode.owned()) {
             continue;
         }
-        const home = rowAt(frame.storage, root.position);
-        const type = home.type;
-        if (
-            carriesPointers ||
-            frame.body.canSuspend ||
-            rowCount(frame.catching) !== 0 ||
-            home.guarded ||
-            home.explicitEnd
-        ) {
-            reserveHome(frame, root);
-        } else if (type !== null && frame.reserve(root, false)) {
-            const name = frame.name(root);
-            frame.statement(new Variable(name, type, null));
-        }
+        // The joined loan names this owner on every way, so that Mojo wants a value in it on every way.
+        reserveHome(frame, root);
     }
 }
 
@@ -800,7 +787,7 @@ export function reserveHome(frame: mut<Frame>, root: BindingRef): void {
     const type = form.type;
     const guarded = form.guarded;
     const arrow = form.arrow;
-    if (type === null || !frame.reserve(root, true)) {
+    if (type === null || !frame.reserve(root)) {
         return;
     }
     const row = frame.body.binding(root);
@@ -876,6 +863,9 @@ export function takeOwner(reading: Reading, frame: mut<Frame>, use: Use, value: 
     ) {
         // A later write cannot tell whether the old value is still there.
         frame.link.hole = node.site;
+    }
+    if (root !== null && (armed || place === null || rowCount(place.path) === 0)) {
+        endHolders(frame, root);
     }
     return movedOut(frame.link, node.type, value);
 }

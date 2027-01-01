@@ -492,7 +492,10 @@ function parameter(
     const maybe = origin !== null && loanForm(reading.program, row.type, row.mode.mutable()).same(loanMaybe);
     // A record with an own address comes as a pointer to it.
     const record = loanRecord(frame.link, row.type) && !cell && !carried;
-    const view = row.mode.read() && form.convention.same(conventionOwn);
+    const view =
+        row.mode.read() &&
+        form.convention.same(conventionOwn) &&
+        !loanForm(reading.program, row.type, false).same(loanMaybe);
     const object = storedView(frame.link, reading.body, id);
     const type =
         span && origin !== null

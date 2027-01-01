@@ -4,7 +4,9 @@ import type { Program } from "@program/rows/program";
 import type { TypeId } from "@types/rows/type-rows";
 import { Evaluate } from "../../tree/statement.js";
 import type { Tree } from "../../tree/tree.js";
+import { BindingRef } from "@core/bodies/structure";
 import { type ExpressionId } from "../frame/expression.js";
+import type { Frame } from "../frame/frame.js";
 import type { Link } from "../frame/link.js";
 
 export function followed(tree: Tree, value: ExpressionId): boolean {
@@ -21,6 +23,11 @@ export function still(program: Program, type: TypeId): boolean {
 }
 
 export function movedOut(link: mut<Link>, type: TypeId, place: ExpressionId): ExpressionId {
+    design();
+}
+
+/** [lld] `ended(entries^)` before `rows^`, for every local that still holds a loan of the owner. Nothing in a body without an erased origin. See part 3 §3. */
+export function endHolders(frame: mut<Frame>, owner: BindingRef): void {
     design();
 }
 

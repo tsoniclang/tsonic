@@ -114,6 +114,7 @@ export const runtimeTakefrom = new RuntimeName(placeFile, "takefrom", false);
 export const runtimeFillplace = new RuntimeName(placeFile, "fillplace", false);
 export const runtimeExchangeplace = new RuntimeName(placeFile, "exchangeplace", false);
 export const runtimeTakeOption = new RuntimeName(placeFile, "takeoption", false);
+export const runtimeEnded = new RuntimeName(placeFile, "ended", false);
 export const runtimeEndvalue = new RuntimeName(placeFile, "endvalue", false);
 export const runtimeForget = new RuntimeName(placeFile, "forget", false);
 export const runtimeValueas = new RuntimeName(placeFile, "valueas", false);

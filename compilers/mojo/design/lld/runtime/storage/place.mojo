@@ -59,3 +59,8 @@ def copymaybe[T: Copyable, //, O: ImmOrigin](loan: Optional[Pointer[T, O]]) -> O
 def placeas[S: AnyType, O: Origin, //, T: AnyType](ref[O] place: S) -> ref[O] T:
     """Only a layout-equivalent projection of the same live place. Preserve its access and origin."""
     ...
+
+# The value ends here, and with it the loans that it holds.
+@always_inline
+def ended[T: Movable & Deinitable](var value: T):
+    ...

@@ -595,9 +595,10 @@ export function declaredInput(
     ) {
         return inputForm(link, type, content);
     }
-    if (cellInput(link, type, content) || (content.read() && loanForm(link.program, type, false).same(loanMaybe))) {
+    const maybe = content.read() && loanForm(link.program, type, false).same(loanMaybe);
+    if (maybe || cellInput(link, type, content)) {
         const form = declaredContent(link, source, type, content);
-        return new SignatureInput(conventionRead, openInput(link, form));
+        return new SignatureInput(maybe && !link.inDevice() ? conventionOwn : conventionRead, openInput(link, form));
     }
     const declared = declaredType(link, source, type);
     const value = openInput(link, declared);
@@ -882,14 +883,15 @@ export function inputForm(link: mut<Link>, type: TypeId, content: PassingMode): 
     const change = content.mutable();
     const form = loanForm(link.program, type, change);
     if (form.whole || cellInput(link, type, content)) {
-        // §30.4.1. A copy of the view is a read. Its referent stays with the caller.
-        const view =
+        // §30.4.1. A copy of the view is a read. Its referent stays with the caller. An optional loan that stayed
+        // in the caller would count as used until the last use of an erased origin.
+        const given =
             !change &&
-            (form.same(loanUnion) || form.same(loanWide)) &&
             !link.inDevice() &&
-            link.names.structs.at(type).readName !== null;
+            (form.same(loanMaybe) ||
+                ((form.same(loanUnion) || form.same(loanWide)) && link.names.structs.at(type).readName !== null));
         const loan = loanType(link, type, change);
-        return new SignatureInput(view ? conventionOwn : conventionRead, openInput(link, loan));
+        return new SignatureInput(given ? conventionOwn : conventionRead, openInput(link, loan));
     }
     let convention: Convention = change ? conventionChange : conventionRead;
     if (!change && link.layout.loans.keeps(type)) {
