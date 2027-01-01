@@ -90,3 +90,20 @@ export function main(): void {
     assert.match(code, /a\.Read\(\)\.\w+/);
     assert.doesNotMatch(code, /UnscopedRef/);
 });
+
+test("a method colliding with its final generic declaration leaves authored siblings intact", () => {
+    const code = run(`class Sample<T> {
+    n: int32;
+    constructor(n: int32) { this.n = n; }
+    sample(): int32 { return this.n; }
+    sampleFunc(): int32 { return this.n + 1; }
+}
+export function main(): void {
+    const x = new Sample<int32>(5);
+    const y = new Sample<boolean>(7);
+    if (x.sample() + y.sample() + x.sampleFunc() !== 18) throw new Error("name");
+}`);
+    assert.match(code, /struct Sample<T>/);
+    assert.match(code, /int SampleFunc\(\)/);
+    assert.match(code, /int SampleFunc_2\(\)/);
+});

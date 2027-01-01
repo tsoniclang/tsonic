@@ -87,3 +87,8 @@ function planImports(program: Program, symbols: mut<Symbols>, types: Struct[], s
 function scopeReturns(tree: mut<Tree>): void {
     design();
 }
+
+/** [lld] Resolve a member whose spelling collides with the declaring type after the final namespace-local and generic names are known. Reserve the other members before selecting the Func suffix for its overload set. */
+function memberNames(tree: mut<Tree>, modules: SourceFiles): void {
+    design();
+}

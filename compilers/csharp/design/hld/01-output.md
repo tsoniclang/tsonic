@@ -733,6 +733,11 @@ call naturally. A closed total witness needs no synthetic handler.
 
 ### Receiver names and storage members
 
+Check an ordinary member name against the final declaration stem of
+its owner after reducing namespace qualifiers and type applications.
+Reserve unaffected authored names first. Use the source collision rule
+for a conflict and keep all overloads of that member under one name.
+
 Reserve the actual erased signature of a helper. A value method sharing
 only its name remains an ordinary instance method, including a method
 selected by an interface bound. Implement the static storage policy

@@ -190,6 +190,7 @@ export function emitProject(program: Program, options: CSharpOptions, selection:
         exports.len() === 0 ? "" : space,
         options.styleNames,
     );
+    memberNames(tree, modules);
     specialize(program, selected, table, tree);
     let symbols = new Symbols(tree, types, project.runtime.len() !== 0, move(modules));
     symbols.collect(tree, types);
@@ -843,5 +844,38 @@ function scopeReturns(tree: mut<Tree>): void {
         } else if (tree.methods[i].returnsReceiver) {
             tree.methods[i].explicitReceiver = true;
         }
+    }
+}
+
+function memberNames(tree: mut<Tree>, modules: SourceFiles): void {
+    let names = new Map<string, Set<string>>();
+    let owners = new Map<uint32, string>();
+    let stems = new Map<string, string>();
+    for (let i: uint32 = 0; i < tree.methods.len(); i += 1) {
+        const row: borrow<Routine> = tree.methods[i];
+        const receiver = row.receiver;
+        if (receiver === null || row.explicitReceiver || row.constructs || row.authored.isEmpty()) {
+            continue;
+        }
+        const key = row.variables[receiver].type.keyword;
+        const owner = key.split("<")[0];
+        const stem = identifierKey(modules.declared.get(key) ?? owner);
+        if (!names.containsKey(owner)) {
+            names.set(owner, new Set<string>());
+        }
+        if (identifierKey(row.authored) === stem) {
+            stems.set(owner, stem);
+            owners.set(i, owner);
+        } else {
+            names[owner].insert(identifierKey(row.authored));
+        }
+    }
+    let replacements = new Map<string, string>();
+    for (const conflict of owners) {
+        const owner = conflict.value;
+        if (!replacements.containsKey(owner)) {
+            replacements.set(owner, distinct(stems[owner] + "Func", names[owner]));
+        }
+        tree.methods[conflict.key].authored = replacements[owner];
     }
 }

@@ -391,9 +391,6 @@ export function reserveMember(layout: mut<Layout>, row: mut<Routine>, body: Sele
         const self = distinct("self", row.taken);
         row.variables[receiver].name = self;
     }
-    if (!row.constructs && row.authored === type.keyword) {
-        row.authored += "Func";
-    }
     const key = memberKey(row, receiver);
     row.explicitReceiver =
         (row.inputs.len() !== 0 && row.inputs[0] === receiver) ||

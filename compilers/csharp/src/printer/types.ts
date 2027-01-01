@@ -109,10 +109,7 @@ export class Symbols {
             if (formal !== null && row.variables[formal].type.address) {
                 storedReceivers.insert(row.method);
             }
-            if (
-                formal !== null &&
-                (receiverLoan(row) || (row.variables[formal].type.address && extension(row, formal)))
-            ) {
+            if (formal !== null && extension(row, formal)) {
                 extensions.insert(row.method);
             }
             if (formal !== null && !row.explicitReceiver && !row.constructs) {
@@ -1019,8 +1016,12 @@ function importType(file: mut<Imports>, modules: SourceFiles, type: string): voi
 // Only the referent can be replaced. An executor or closure prefix would
 // change the order and a shared indirect owner would erase the receiver.
 function extension(row: Routine, id: uint32): boolean {
+    if (receiverLoan(row)) {
+        return true;
+    }
     const receiver = row.variables[id];
     return (
+        receiver.type.address &&
         row.explicitReceiver &&
         !row.lexical &&
         !row.constructs &&
