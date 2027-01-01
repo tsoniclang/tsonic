@@ -23,6 +23,8 @@ function next(): int32 { return 3; }
 function at(): uint32 { return 1; }
 function failing(x: int32): int32 { if (x > 2) { throw new Error("too large"); } return x; }
 function odd(x: int32): boolean { return x % 2 !== 0; }
+function present(x: string | null): boolean { return x !== null; }
+function count(x: int32 | null): int32 { return x ?? 0; }
 function pin(x: int32): borrow<int32, x> { return x; }
 async function later(x: int32): Task<int32> { return x; }
 `;
@@ -59,6 +61,20 @@ for (const [name, text, expected] of [
     [
         "changed sums",
         "function run(): int32 { let x = new Box(1); return pair(x.count + 1, x.add()); }",
+        [false, false],
+    ],
+    ["an absent value", "function run(): boolean { return present(null); }", [false]],
+    ["a text that becomes an optional one", "function run(): boolean { return present('a'); }", [false]],
+    ["a number that becomes an optional one", "function run(): int32 { return count(5); }", [false]],
+    ["a result that becomes an optional one", "function run(): int32 { return count(next()); }", [false]],
+    [
+        "a converted value whose loan comes back",
+        "function run(): int32 { return back(5) ?? 1; } function back(x: int32 | null): borrow<int32 | null, x> { return x; }",
+        [true],
+    ],
+    [
+        "a converted value and a later operand in order",
+        "function run(): int32 { return two(next(), next()); } function two(x: int32 | null, y: int32): int32 { return (x ?? 0) - y; }",
         [false, false],
     ],
     [

@@ -250,6 +250,7 @@ A steady value never waits in a synchronous body: a literal, a module constant o
 | `const p: mut<T> = a[i]; i = 0; p.add()` | a home for `i`, because the variable changes before the last access with it |
 | `while (i < n) { total += a[i]; i += 1; }` | none for `i`. The change comes after the last access, and the next round reads `i` again |
 | `compare(5)` with a lent constant | none, the reader takes it at once |
+| `present("a")`, and the input is `string \| null` | none, the value becomes optional at the call and the reader takes it at once |
 | `start(5)` whose task keeps the loan | a home for the constant |
 
 A target adds a home only where its own language cannot write the value at the use. It never removes one and never asks again whether the order permits a later evaluation.

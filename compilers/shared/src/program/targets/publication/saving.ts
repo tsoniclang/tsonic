@@ -217,31 +217,39 @@ function standsInCall(view: Observations, child: Child, use: Use, base: SlotId |
     if (child.decision !== null) {
         return false;
     }
-    const conversion = child.convert;
-    if (conversion !== null) {
-        const read = view.readSaves.at(child.expression.position);
-        const slot = read === 0 ? base : new Id<Slot>(read - 1);
-        if (slot === null || view.points.count(conversion) !== 1) {
-            return false;
-        }
-        const step = view.points.operation(conversion, 0);
-        const op = view.code.body.row(step).operation;
-        const loan = use.subject;
-        const maker = view.makers.source(slot);
-        return (
-            maker !== null &&
-            view.code.body.slot(slot).content.owned() &&
-            is<Widen>(op) &&
-            is<Id<Slot>>(loan) &&
-            op.result.same(loan) &&
-            !view.code.fails(step) &&
-            readsTemporary(view, use, maker)
-        );
-    }
     const backing = wholeBacking(view.code, use);
     const slot = backing === null ? null : wholeSlot(view.code.body, backing);
     const maker = slot === null ? null : view.makers.source(slot);
-    return maker !== null && readsTemporary(view, use, maker);
+    const conversion = child.convert;
+    if (conversion === null) {
+        return maker !== null && readsTemporary(view, use, maker);
+    }
+    if (view.points.count(conversion) !== 1) {
+        return false;
+    }
+    const step = view.points.operation(conversion, 0);
+    if (view.code.fails(step)) {
+        return false;
+    }
+    const read = view.readSaves.at(child.expression.position);
+    // The conversion makes a new value, and the call borrows that one: the text of present("x") as a string | null.
+    if (maker !== null && maker.same(step)) {
+        return read === 0 && readsTemporary(view, use, maker);
+    }
+    // The conversion turns the loan of the value into the loan that the call takes.
+    const op = view.code.body.row(step).operation;
+    const loan = use.subject;
+    const value = read === 0 ? base : new Id<Slot>(read - 1);
+    const source = value === null ? null : view.makers.source(value);
+    return (
+        value !== null &&
+        source !== null &&
+        view.code.body.slot(value).content.owned() &&
+        is<Widen>(op) &&
+        is<Id<Slot>>(loan) &&
+        op.result.same(loan) &&
+        readsTemporary(view, use, source)
+    );
 }
 
 // A new value needs an address before it can be lent.
