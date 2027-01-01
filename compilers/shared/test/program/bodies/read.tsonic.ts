@@ -210,6 +210,16 @@ export function ruleDeclaration(assembly: Assembly, selected: Selection, number:
     );
 }
 
+export function inputNames(assembly: Assembly, selected: Selection, body: SelectedBody): List<string> {
+    const definitions = new Definitions(assembly.program, selected, true);
+    let result = createList<string>();
+    for (let i: uint32 = 0; i < rowCount(body.signature.parameters); i += 1) {
+        const input = body.binding(rowAt(body.signature.parameters, i));
+        appendRow(result, definitions.unionName(input.type));
+    }
+    return move(result);
+}
+
 export function frameArguments(assembly: Assembly, selected: Selection, number: uint32): List<uint32> {
     const definitions = new Definitions(assembly.program, selected, true);
     const body = selected.body(number, new Host());
@@ -219,6 +229,7 @@ export function frameArguments(assembly: Assembly, selected: Selection, number: 
     if (
         family === null ||
         !namedParameter(family.name, "Frame") ||
+        definitions.unionName(closed) !== "Frame" ||
         rowCount(family.parameters) !== 2 ||
         !namedParameter(rowAt(family.parameters, 0).name, "K") ||
         !namedParameter(rowAt(family.parameters, 1).name, "V")

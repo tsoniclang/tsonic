@@ -148,6 +148,7 @@ export function writtenDefinitions(api) {
     releaseClasses(api);
     forwardedRule(api);
     appliedRule(api);
+    unionNames(api);
     retainedInputs(api);
     boundDefinitions(api);
     unionDefinitions(api);
@@ -528,6 +529,39 @@ function releaseClasses(api) {
     assert.equal(omitted[0], 0);
     assert.notEqual(omitted[3], omitted[4]);
     assert.notEqual(omitted[6], omitted[7]);
+}
+
+function unionNames(api) {
+    const source = `
+        class Read {}
+        class Write {}
+        class Close {}
+        class Open {}
+        class Release {}
+        class Flush {}
+        class Inspect {}
+        type Largest = Read | Write | Close | Open | Release | Flush;
+        type Operation = Read | Write | Close | Open | Release;
+        type Alternative = Read | Write | Close | Open | Flush;
+        function check(operation: Write | Flush | Open | Inspect):void {}
+        export function run(
+            exact: Operation, near: Read | Write | Close | Open,
+            two: Read | Write | Close, brief: Close | Flush,
+            later: Write | Flush | Open | Inspect,
+            optional: Read | Write | Close | Open | null
+        ):void { check(later); }
+    `;
+    const assembly = checked(api, { library: true, source });
+    const selected = api.textSelection(assembly, "run");
+    const names = name => api.inputNames(assembly, selected, api.textBody(selected, name, null));
+    const [exact, near, two, brief, later, optional] = names("run");
+    assert.equal(exact, "Operation");
+    assert.equal(near, "OperationWithoutRelease");
+    assert.match(two, /^OperationWithout(OpenOrRelease|ReleaseOrOpen)$/);
+    assert.match(brief, /^(CloseOrFlush|FlushOrClose)$/);
+    assert.equal(later, "CheckOperation");
+    assert.equal(optional, near);
+    assert.deepEqual(names("check"), [later]);
 }
 
 function forwardedRule(api) {

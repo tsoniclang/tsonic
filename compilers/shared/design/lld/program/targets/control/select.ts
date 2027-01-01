@@ -41,6 +41,8 @@ export type { DeviceCapture, DeviceEnvironment, DeviceSupplier, SelectedKernels 
  * Use the selected host bodies and the existing loan graph. Match a direct
  * call's receiver and arguments in formal order. Use the checked delivery at
  * the conversion, including a conversion inside a cast or a saved use. A
+ * temporary lent to a reader preserves the operand's move, copy or loan.
+ * Do not add a second delivery from the destination mode. A
  * smaller union stays distinct from a single alternative. An exact union
  * stored by value is a whole source. A forwarded read is not a new source.
  *

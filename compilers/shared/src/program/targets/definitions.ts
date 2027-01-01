@@ -15,7 +15,7 @@ import type { Program, StaticContract } from "../rows/program.js";
 import { Host, Result, type Storage } from "./control/bodies.js";
 import { familyLoans } from "./family-loans.js";
 import type { Selection } from "./control/select.js";
-import { arm, SharedUnion } from "./unions.js";
+import { arm, SharedUnion, UnionNames } from "./unions.js";
 import { releasePaths } from "./releasing.js";
 import { Comparison, DefinitionScope } from "./comparison.js";
 
@@ -233,10 +233,12 @@ function ownerOf(program: Program, subject: InstanceId | TypeId | DeclarationId)
 export class Definitions {
     private readonly scope: origins<DefinitionScope, program | selected>;
     readonly groups: Representatives;
+    private readonly names: UnionNames;
 
     constructor(program: Program, selected: Selection, joinLoans: boolean) {
         const scope = new DefinitionScope(program, selected, joinLoans);
         this.groups = solve(scope, layouts(program, selected, scope.sources), candidates(program, selected));
+        this.names = new UnionNames(program, selected);
         this.scope = move(scope);
     }
 
@@ -294,6 +296,10 @@ export class Definitions {
     union(type: TypeId): origins<SharedUnion | null, this> {
         const source = this.scope.sources.at(type.position);
         return source === 0 ? null : new SharedUnion(this.scope.program, new Id<TypeRow>(source - 1));
+    }
+
+    unionName(type: TypeId): string {
+        return this.names.name(this.scope.program, this.scope.selected, this.scope.sources, type);
     }
 
     arm(union: TypeId, member: TypeId): TypeId | null {
