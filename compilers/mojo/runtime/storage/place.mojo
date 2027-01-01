@@ -6,9 +6,6 @@ from std.memory import MaybeUninit, OwnedPointer
 from std.atomic import Atomic, Ordering
 
 comptime Read = ImmUnsafeAnyOrigin
-comptime Change = MutUnsafeAnyOrigin
-# The wildcard for a place inside something. With an exact origin Mojo refuses to move the owner later while another loan lives.
-comptime Around[mutable: Bool] = UnsafeAnyOrigin[mut=mutable]
 
 
 @always_inline
@@ -62,7 +59,7 @@ def lendmut[T: AnyType, //, O: MutOrigin](ref[O] place: T) -> Pointer[T, O]:
 
 
 @always_inline
-def _lendstate[T: Movable & Deinitable](ref place: Atomic[T]) -> Pointer[Atomic[T], Change]:
+def _lendstate[T: Movable & Deinitable, //, O: Origin](ref[O] place: Atomic[T]) -> type_of(Pointer(to=place).unsafe_mut_cast[True]()):
     # The caller can only use the atomic operations of this cell.
     return Pointer(to=place).unsafe_mut_cast[True]()
 
@@ -77,7 +74,7 @@ struct Interior[T: Movable](Movable, Deinitable where conforms_to(T, Deinitable)
 
 
 @always_inline
-def _lendinterior[T: Movable](ref cell: Interior[T]) -> Pointer[T, Change]:
+def _lendinterior[T: Movable, //, O: Origin](ref[O] cell: Interior[T]) -> type_of(Pointer(to=cell.value).unsafe_mut_cast[True]()):
     # The author of the raw access excludes conflicting grants until the last use.
     return Pointer(to=cell.value).unsafe_mut_cast[True]()
 
@@ -152,8 +149,8 @@ def copymaybe[T: Copyable, //, O: ImmOrigin](loan: Optional[Pointer[T, O]]) -> O
 
 
 @always_inline
-def placeas[S: AnyType, //, T: AnyType](ref place: S) -> ref[Around[origin_of(place).mut]] T:
-    """The same object with the wildcards for its loans, as the functions of the program take it."""
+def placeas[S: AnyType, O: Origin, //, T: AnyType](ref[O] place: S) -> ref[O] T:
+    """The same storage with its selected type, access and origin."""
     # The verifier supplies the same storage layout for both views.
     return Pointer(to=place).unsafe_bitcast[T]()[]
 
@@ -240,7 +237,7 @@ struct Space[T: Movable](Movable):
         self.value^.unsafe_forget()
 
     @always_inline
-    def at(ref self) -> ref[Around[origin_of(self).mut]] Self.T:
+    def at[O: Origin, //](ref[O] self) -> ref[O] Self.T:
         # The current control path has initialized this slot.
         return Pointer(to=self.value.unsafe_assume_init())[]
 

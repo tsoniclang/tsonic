@@ -5,7 +5,7 @@ from std.sys import align_of, size_of
 
 from .block import Releases, addressof, freeblock, makeblock
 from .fault import wrongarm
-from .place import Around, Read, takefrom
+from .place import Read, takefrom
 
 
 # Both the provider's layout and the host word alignment are known at specialization.
@@ -90,13 +90,13 @@ def optionalof[T: Movable](var parts: UnionParts[_], tag: UInt32) -> Optional[T]
 
 
 @always_inline
-def unionarm[count: Int, //, T: AnyType](ref words: Array[UInt64, count]) -> ref[Around[origin_of(words).mut]] T:
+def unionarm[count: Int, O: Origin, //, T: AnyType](ref[O] words: Array[UInt64, count]) -> ref[O] T:
     """The selected arm, with access limited by the loan of the union."""
     comptime assert count >= unionwords[T](), "the payload does not fit the union"
     comptime if separate[T]:
         # A live indirect arm owns exactly one aligned allocation of T.
         var at = Pointer(to=words).unsafe_bitcast[ArmPointer[T]]()[]
-        return at.unsafe_mut_cast[origin_of(words).mut]().unsafe_origin_cast[Around[origin_of(words).mut]]()[]
+        return at.unsafe_mut_cast[O.mut]().unsafe_origin_cast[O]()[]
     else:
         # The tag selects T in storage of the proven size and alignment.
         return Pointer(to=words).unsafe_bitcast[T]()[]

@@ -29,7 +29,7 @@ def lendmut[T: AnyType, //, O: MutOrigin](ref[O] place: T) -> Pointer[T, O]:
     """Require mutable access at the argument and keep its origin."""
     ...
 
-def _lendstate[T: Movable & Deinitable](ref place: Atomic[T]) -> Pointer[Atomic[T], Change]:
+def _lendstate[T: Movable & Deinitable, //, O: Origin](ref[O] place: Atomic[T]) -> type_of(Pointer(to=place).unsafe_mut_cast[True]()):
     """Only the atomic operations and the OS lock over an atomic word can mutate this cell."""
     ...
 
@@ -43,7 +43,7 @@ struct Interior[T: Movable](Movable, Deinitable where conforms_to(T, Deinitable)
         ...
 
 # Inventory | _lendinterior | unsafe_mut_cast[True] | 1 | accesscell alone. The raw author excludes conflicting grants for the lifetime of the loan.
-def _lendinterior[T: Movable](ref cell: Interior[T]) -> Pointer[T, Change]:
+def _lendinterior[T: Movable, //, O: Origin](ref[O] cell: Interior[T]) -> type_of(Pointer(to=cell.value).unsafe_mut_cast[True]()):
     """Grant only the existing occupant of Interior. Keep the address and origin. An ordinary field is not an Interior."""
     ...
 
@@ -53,4 +53,9 @@ def lendmaybe[T: Movable, //, O: ImmOrigin](ref[O] place: Optional[T]) -> Option
 
 def copymaybe[T: Copyable, //, O: ImmOrigin](loan: Optional[Pointer[T, O]]) -> Optional[T]:
     """Copy from the same origin without requiring conversion to a wildcard loan."""
+    ...
+
+
+def placeas[S: AnyType, O: Origin, //, T: AnyType](ref[O] place: S) -> ref[O] T:
+    """Only a layout-equivalent projection of the same live place. Preserve its access and origin."""
     ...

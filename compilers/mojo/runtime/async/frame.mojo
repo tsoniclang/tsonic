@@ -6,7 +6,7 @@ from std.os import abort
 
 from .block import Address, Block, addressof, placeat
 from .fault import Failure
-from .place import Around, Space
+from .place import Space
 from .task import Held
 
 # Keep the caller's possible stack alias visible at call boundaries. Only stored links use Address.
@@ -214,8 +214,9 @@ trait Suspended(Deinitable, Movable):
         pass
 
 
+# The active frame owns this header until its completion step.
 @always_inline
-def headat(at: Address) -> ref[Around[True]] Head:
+def headat(at: Address) -> ref[MutUntrackedOrigin] Head:
     return placeat[Head](at)
 
 

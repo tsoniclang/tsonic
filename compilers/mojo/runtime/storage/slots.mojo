@@ -2,7 +2,7 @@
 from std.memory.alloc import unsafe_alloc
 from std.os import abort
 from std.sys import align_of, is_defined, size_of
-from .place import Change, Interior, Read, _lendinterior, lend, lendmut
+from .place import Interior, _lendinterior, lend, lendmut
 
 comptime _checked = is_defined["TSONIC_CHECK_RAW"]()
 comptime _Live = List[Bool] if _checked else NoneType
@@ -77,19 +77,19 @@ def putslot[T: Movable](mut block: Slots[T], at: UInt32, var item: T):
 
 
 @always_inline
-def readslot[T: Movable](block: Slots[T], at: UInt32) -> Pointer[T, Read]:
+def readslot[T: Movable, //, O: ImmOrigin](ref[O] block: Slots[T], at: UInt32) -> Pointer[T, O]:
     block.check(at, 1)
     block.expect(at, True)
     # The caller retains the owner and the read grant.
-    return block.address(at).unsafe_mut_cast[False]().unsafe_origin_cast[Read]()
+    return block.address(at).unsafe_mut_cast[False]().unsafe_origin_cast[O]()
 
 
 @always_inline
-def editslot[T: Movable](mut block: Slots[T], at: UInt32) -> Pointer[T, Change]:
+def editslot[T: Movable, //, O: MutOrigin](ref[O] block: Slots[T], at: UInt32) -> Pointer[T, O]:
     block.check(at, 1)
     block.expect(at, True)
     # The change grant excludes relocation and other accesses to this element.
-    return block.address(at).unsafe_origin_cast[Change]()
+    return block.address(at).unsafe_origin_cast[O]()
 
 
 @always_inline
@@ -144,15 +144,15 @@ def slideslots[T: Movable](mut block: Slots[T], to: UInt32, start: UInt32, count
 
 
 @always_inline
-def exclusivecell[T: Movable](mut cell: Interior[T]) -> Pointer[T, Change]:
+def exclusivecell[T: Movable, //, O: MutOrigin](ref[O] cell: Interior[T]) -> Pointer[T, O]:
     return lendmut(cell.value)
 
 
 @always_inline
-def accesscell[T: Movable](ref cell: Interior[T]) -> Pointer[T, Change]:
+def accesscell[T: Movable, //, O: Origin](ref[O] cell: Interior[T]) -> type_of(_lendinterior(cell)):
     return _lendinterior(cell)
 
 
 @always_inline
-def inspectcell[T: Movable](ref cell: Interior[T]) -> Pointer[T, Read]:
+def inspectcell[T: Movable, //, O: ImmOrigin](ref[O] cell: Interior[T]) -> Pointer[T, O]:
     return lend(cell.value)

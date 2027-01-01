@@ -5,7 +5,7 @@ from std.sys.info import bit_width_of
 from std.os import abort
 
 from .fault import Failure, bounds
-from .place import Change, Read, endvalue, exchangeplace, forget, takefrom
+from .place import endvalue, exchangeplace, forget, takefrom
 
 
 def numerictable[D: DType](digits: StaticString) -> List[Scalar[D]]:
@@ -73,19 +73,19 @@ def resizelist[T: Copyable & Deinitable](mut list: List[T], count: UInt32, value
 # Appending. `room` is the number of single elements that still come after these.
 
 
-def appendcopied[T: Copyable](mut list: List[T], view: Span[T, Read]):
+def appendcopied[T: Copyable, //, O: ImmOrigin](mut list: List[T], view: Span[T, O]):
     # In-place growth keeps the geometric policy of the native list.
     _ = checkedcount(len(list) + len(view))
     list.extend(view)
 
 
-def appendcopied[T: Copyable](mut list: List[T], room: UInt32, view: Span[T, Read]):
+def appendcopied[T: Copyable, //, O: ImmOrigin](mut list: List[T], room: UInt32, view: Span[T, O]):
     spreadroom(list, room, len(view))
     list.extend(view)
 
 
 @always_inline
-def beginsuffix[T: Copyable](mut suffix: List[T], room: UInt32, prefix: Span[T, Read]):
+def beginsuffix[T: Copyable, //, O: ImmOrigin](mut suffix: List[T], room: UInt32, prefix: Span[T, O]):
     # Check the original spread now. Only the later fills need private storage.
     _ = checkedcount(len(prefix) + Int(room))
     suffix.reserve(Int(room))
@@ -117,13 +117,13 @@ def appendarray[T: Movable, count: Int](mut list: List[T], room: UInt32, var oth
 
 
 @always_inline
-def takeelement[T: Movable](view: Span[T, Change], at: UInt32) -> Optional[T]:
+def takeelement[T: Movable, //, O: MutOrigin](view: Span[T, O], at: UInt32) -> Optional[T]:
     if Int(at) >= len(view):
         return None
     return takefrom(view[Int(at)])
 
 
-def endgap[T: Deinitable & Movable](view: Span[T, Change], first: UInt32, after: UInt32 = 0xffff_ffff):
+def endgap[T: Deinitable & Movable, //, O: MutOrigin](view: Span[T, O], first: UInt32, after: UInt32 = 0xffff_ffff):
     """Only the unclaimed half-open range still contains native values."""
     var i = min(len(view), Int(after))
     while i > Int(first):
@@ -131,7 +131,7 @@ def endgap[T: Deinitable & Movable](view: Span[T, Change], first: UInt32, after:
         endvalue(takefrom(view[i]))
 
 
-def skippedof[T: Movable](view: Span[T, Change], gaps: List[UInt32], tail: Int = 0) -> List[T]:
+def skippedof[T: Movable, //, O: MutOrigin](view: Span[T, O], gaps: List[UInt32], tail: Int = 0) -> List[T]:
     """Take disjoint [first, after) intervals, clipped to the source."""
     var size = tail
     for i in range(0, len(gaps), 2):
@@ -143,7 +143,7 @@ def skippedof[T: Movable](view: Span[T, Change], gaps: List[UInt32], tail: Int =
     return skipped^
 
 
-def skippedfrom[T: Movable](view: Span[T, Change], gaps: List[UInt32], width: UInt32) -> List[T]:
+def skippedfrom[T: Movable, //, O: MutOrigin](view: Span[T, O], gaps: List[UInt32], width: UInt32) -> List[T]:
     """The elements at these positions, and then those from `width` on."""
     var skipped = skippedof(view, gaps, max(len(view) - Int(width), 0))
     for i in range(Int(width), len(view)):
@@ -152,7 +152,7 @@ def skippedfrom[T: Movable](view: Span[T, Change], gaps: List[UInt32], width: UI
     return skipped^
 
 
-def tailof[T: Movable](view: Span[T, Change], width: UInt32) -> List[T]:
+def tailof[T: Movable, //, O: MutOrigin](view: Span[T, O], width: UInt32) -> List[T]:
     """The elements from `width` on."""
     var tail = List[T](capacity=max(len(view) - Int(width), 0))
     for i in range(Int(width), len(view)):
