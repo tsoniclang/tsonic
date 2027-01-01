@@ -112,12 +112,14 @@ export function supplierReads(check) {
         const reader = `
             import { type Selection, FieldExtraction } from "@program/targets/control/select";
             import type { TypeId } from "@types/rows/type-rows";
-            function observed(selection: Selection, type: TypeId) {
+            function observed(selection: Selection, type: TypeId, member: TypeId) {
+                if (selection.fieldNeedsPlace(type, 0) || selection.armNeedsPlace(type, member)) return true;
                 const value = selection.fieldExtraction(type, 0);
                 return value.taken || value.ended || value.unknown;
             }
         `;
         check(reader);
+        assert.throws(() => check(reader.replace("value.taken", "selection.storage.placeFields")), /Selection.storage/);
         assert.throws(() => check(reader.replace("value.taken", "selection.extractions")), /Selection.extractions/);
         assert.throws(
             () => check(reader.replace("value.taken", "new FieldExtraction(false, false, false)")),

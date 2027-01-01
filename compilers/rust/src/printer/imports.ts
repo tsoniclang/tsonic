@@ -1,5 +1,5 @@
 import { TextIndex } from "@base/text/text-index";
-import { type mut, type uint32, Error } from "@platform/core";
+import { type mut, type owned, type uint32, Error } from "@platform/core";
 import { type List, appendRow, createList, editRow, rowAt, rowCount } from "@platform/list";
 import { findUnits, scalarAt, sliceUnits, startsAt, unitLength } from "@platform/strings";
 import { type TextPieces, appendText, createText, finishText } from "@platform/unicode";
@@ -180,7 +180,6 @@ export class Parts {
     private record(this: mut<Parts>, value: string, path: boolean): void {
         const before = finishText(this.textRun);
         appendRow(this.entries, new Part(before, value, path));
-        this.textRun = createText();
     }
 
     path(this: mut<Parts>, path: string): void {
@@ -244,7 +243,7 @@ export class Parts {
         }
     }
 
-    private append(out: mut<TextPieces>, imports: Imports | null): void {
+    private append(this: mut<Parts>, out: mut<TextPieces>, imports: Imports | null): void {
         for (let i: uint32 = 0; i < rowCount(this.entries); i += 1) {
             const part = rowAt(this.entries, i);
             appendText(out, part.before);
@@ -253,7 +252,7 @@ export class Parts {
         appendText(out, finishText(this.textRun));
     }
 
-    full(): string {
+    full(this: mut<Parts>): string {
         if (rowCount(this.entries) === 0) {
             return finishText(this.textRun);
         }
@@ -262,7 +261,7 @@ export class Parts {
         return finishText(out);
     }
 
-    render(prefix: string, header: string, definitions: Parts | null): Rendered {
+    render(this: mut<Parts>, prefix: string, header: string, definitions: owned<Parts | null>): Rendered {
         let imports = new Imports(prefix);
         this.collect(imports);
         if (definitions !== null) {

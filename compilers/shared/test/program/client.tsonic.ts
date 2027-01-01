@@ -341,3 +341,11 @@ export function unionResult(selection: Selection, body: SelectedBody): UnionSupp
 export function fieldExtraction(selection: Selection, binding: Binding, position: uint32): FieldExtraction {
     return selection.fieldExtraction(binding.type, position);
 }
+
+export function fieldNeedsPlace(selection: Selection, owner: Binding, position: uint32): boolean {
+    return selection.fieldNeedsPlace(owner.type, position);
+}
+
+export function armNeedsPlace(selection: Selection, union: Binding, member: Binding): boolean {
+    return selection.armNeedsPlace(union.type, member.type);
+}

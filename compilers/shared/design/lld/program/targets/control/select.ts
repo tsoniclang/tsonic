@@ -136,6 +136,13 @@ export class FieldExtraction implements ImplicitlyCopyable {
  * even if the field is later refilled. Exclude initial installation, cleanup of
  * incomplete construction and whole owner destruction. Under a constructor
  * receiver, a nested assembled owner still has its own fields.
+ * During this same walk, record location-sensitive uses on every enclosing
+ * concrete field and union arm. Expand a shared projection to its possible
+ * arms and member fields. A change or mutable loan, identity comparison,
+ * or loan required beyond a confined read needs the place. Use the selected
+ * loan's lifetime and storage marks, including unknown and foreign uses.
+ * A direct constructor installation and a value read alone add no demand.
+ * Preserve the union type and active member type at each arm step.
  */
 export class StorageObservations {
     /** [lld] Retain the proven independent callable positions alongside the two field indexes. */
@@ -143,7 +150,16 @@ export class StorageObservations {
     readonly taken: PairIndex;
     readonly ended: PairIndex;
 
-    constructor(independent: owned<PairIndex>, taken: owned<PairIndex>, ended: owned<PairIndex>) {
+    readonly placeFields: PairIndex;
+    readonly placeArms: PairIndex;
+
+    constructor(
+        independent: owned<PairIndex>,
+        taken: owned<PairIndex>,
+        ended: owned<PairIndex>,
+        placeFields: owned<PairIndex>,
+        placeArms: owned<PairIndex>,
+    ) {
         design();
     }
 }
@@ -176,6 +192,16 @@ export class Selection {
 
     /** [lld] Add unknown independently if this type crosses the selected program boundary. */
     fieldExtraction(type: TypeId, position: uint32): FieldExtraction {
+        design();
+    }
+
+    /** [lld] Preserve an observed field place or an owner that crosses the boundary. */
+    fieldNeedsPlace(owner: TypeId, position: uint32): boolean {
+        design();
+    }
+
+    /** [lld] Preserve an observed alternative place or a union that crosses the boundary. */
+    armNeedsPlace(union: TypeId, member: TypeId): boolean {
         design();
     }
 

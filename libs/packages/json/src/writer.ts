@@ -1,23 +1,25 @@
 import { end as textEnd, join, start } from "common:text";
-import { depthMessage, maxDepth, appendEscaped } from "./path";
+import { appendEscaped, depthMessage, maxDepth } from "./path";
 import { locate } from "./scan";
+import { Sink } from "./sink";
 import { plainEnd } from "./token";
 
 export class Writer {
-    out: string;
+    out: Sink;
     depth: uint32;
     indent: uint32;
     unit: string;
 
     constructor(indent: uint32) {
-        this.out = "";
+        this.out = new Sink();
         this.depth = 0;
         this.indent = indent;
         this.unit = "";
     }
 
     error(message: string): Error {
-        const here = locate(this.out, this.out.textEnd());
+        const text = this.out.content();
+        const here = locate(text, text.textEnd());
         return new Error(here.path + " — " + message);
     }
 
@@ -32,16 +34,16 @@ export class Writer {
     quoted(this: mut<Writer>, s: string): void {
         const end = plainEnd(s.start());
         if (end.compare(s.textEnd()) === 0) {
-            this.out += '"';
-            this.out += s;
-            this.out += '"';
+            this.out.add('"');
+            this.out.add(s);
+            this.out.add('"');
         } else {
             appendEscaped(this.out, s);
         }
     }
 
     put(this: mut<Writer>, s: string): void {
-        this.out += s;
+        this.out.add(s);
     }
 
     number(this: mut<Writer>, s: string): void {
@@ -55,7 +57,7 @@ export class Writer {
         if (this.indent === 0) {
             return;
         }
-        this.out += "\n";
+        this.out.add("\n");
         if (this.unit === "" && this.depth !== 0) {
             let spaces: string[] = [];
             for (let j: uint32 = 0; j < this.indent; j += 1) {
@@ -64,7 +66,7 @@ export class Writer {
             this.unit = spaces.join("");
         }
         for (let i: uint32 = 0; i < this.depth; i += 1) {
-            this.out += this.unit;
+            this.out.add(this.unit);
         }
     }
 

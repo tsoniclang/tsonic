@@ -4,8 +4,8 @@ import { Rc } from "../rc";
 import { Clone } from "lang:capabilities";
 import { drop } from "lang:classes";
 
-import { close, type Endpoint } from "platform:io";
-import { readyWhile } from "../executor/broker";
+import type { Endpoint } from "platform:io";
+import { close, readyWhile } from "../executor/broker";
 import { uncaught } from "../tasks";
 import { type Watch as Source, watchOpen, watchNext } from "./source";
 import { checkPath } from "./validate";

@@ -61,9 +61,9 @@ const approved = [
     ],
     [
         "platform/csharp/src/native/Text.cs",
-        48,
-        "9da58dfb532eb950110037dee52d14864f9291f9d46e55a4ecac56b440cffce4",
-        "Lena and Noor, 31 December 2026, Lena 012. Search the borrowed UTF-16 suffix using ordinal equality.",
+        54,
+        "1deb6dc40fd654048a51c9247510c02a781b9ed09878bb37a326fab7f64ee54e",
+        "Claude and Ada, 1 January 2027, A-3889. Join a borrowed range of strings and decode checked UTF-8 in one call. Search the borrowed UTF-16 suffix using ordinal equality.",
     ],
     [
         "platform/csharp/src/native/Threads.cs",
@@ -616,6 +616,26 @@ const remaining = [
 
 // LLD 16. Each row names a path, core team decision, measurements and shared tests.
 checkTargetFiles(root, [
+    {
+        path: "common/src/text/whole.csharp.ts",
+        decision: "Claude and Ada, 1 January 2027, A-3889. Selects joined and decode of platform:text.",
+        measurements: "Joining with NativeAOT: one Concat 5.5 ns each piece, += 5,356 ns each piece at 20,000 pieces.",
+        tests: "test/contracts for join and UTF-8",
+    },
+    {
+        path: "common/src/text/builder.csharp.ts",
+        decision: "Jeswin, 1 January 2027. A private builder per target, no public type. Ada, A-3882.",
+        measurements:
+            "20,000 appends of 1 to 22 characters with NativeAOT: 5,356 ns each with +=, 3.4 ns with StringBuilder.",
+        tests: "test/contracts for join, UTF-8 and readline",
+    },
+    {
+        path: "packages/json/src/sink.csharp.ts",
+        decision: "Jeswin, 1 January 2027. A private builder per target, no public type. Ada, A-3882.",
+        measurements:
+            "20,000 appends of 1 to 22 characters with NativeAOT: 5,356 ns each with +=, 3.4 ns with StringBuilder.",
+        tests: "packages/json/test/cases/construct.ts and errors.ts",
+    },
     {
         path: "common/src/collections/buckets.js.ts",
         decision: "Claude and Ada, 29 December 2026, A-2851. Map keys to stable row numbers in the engine.",

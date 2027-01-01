@@ -142,7 +142,7 @@ allow("platform/input", `ByteWidth InputBytes holdBytes requestWidth narrowWidth
 allow("platform/list", `List createList rowCount rowAt editRow appendRow replaceRow exchangeRow swapRows popRow`);
 allow("platform/names", `Names createNames nameCount findName nameAt internName`);
 allow("platform/strings", `validLabel unitLength scalarAt sliceUnits startsAt findUnits lastUnits`);
-allow("platform/unicode", `TextPieces createText appendText appendScalar finishText removePart`);
+allow("platform/unicode", `TextPieces createText appendText appendScalar finishText`);
 allow("platform/utf8", `decodeSource`);
 allow(
     "platform/wide",
@@ -338,7 +338,7 @@ const fields = new Map([
     [
         "Selection",
         words(
-            "facts body environment constantLoanEscapes frameCircle independentField independentInput fieldExtraction unions",
+            "facts body environment constantLoanEscapes frameCircle independentField independentInput fieldExtraction fieldNeedsPlace armNeedsPlace unions",
         ),
     ],
     ["SharedShape", words("name origin parameters pattern argument")],

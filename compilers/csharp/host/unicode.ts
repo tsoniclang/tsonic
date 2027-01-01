@@ -1,9 +1,11 @@
-// Building a text. The last part can be taken away again.
+import { StringBuilder } from "System.Text";
+
+// A text that grows. Only its end gives a string.
 export class TextPieces {
-    parts: string[];
+    text: StringBuilder;
 
     constructor() {
-        this.parts = [];
+        this.text = new StringBuilder();
     }
 }
 
@@ -12,9 +14,7 @@ export function createText(): TextPieces {
 }
 
 export function appendText(output: mut<TextPieces>, part: string): void {
-    if (part !== "") {
-        output.parts.push(part);
-    }
+    output.text.Append(part);
 }
 
 export function appendScalar(output: mut<TextPieces>, scalar: uint32): void {
@@ -22,13 +22,12 @@ export function appendScalar(output: mut<TextPieces>, scalar: uint32): void {
     if (text === null) {
         throw new Error("Expected a Unicode scalar");
     }
-    output.parts.push(text);
+    output.text.Append(text);
 }
 
-export function finishText(output: TextPieces): string {
-    return output.parts.join("");
-}
-
-export function removePart(output: mut<TextPieces>): boolean {
-    return output.parts.pop() !== null;
+// Hands over the text. The builder is empty afterwards.
+export function finishText(output: mut<TextPieces>): string {
+    const text = output.text.ToString();
+    output.text.Clear();
+    return text;
 }

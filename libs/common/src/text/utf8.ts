@@ -1,5 +1,5 @@
 import { utf8Width } from "./width";
-import { scalarText } from "./units";
+import { decode } from "./whole";
 
 // Owns UTF-8: the bytes of a character, and reading bytes that may not be valid.
 
@@ -93,27 +93,8 @@ export function toBytes(this: string): uint8[] {
     return move(bytes);
 }
 
-// Strict UTF-8 accepts a leading BOM as an ordinary scalar.
 export function fromBytes(data: Slice<uint8>): string | null {
-    let state = new Utf8State();
-    let result = "";
-    for (const b of data) {
-        if (state.needed === 0) {
-            if (b < 0x80) {
-                result += scalarText(uint32(b));
-            } else if (!start(state, b)) {
-                return null;
-            }
-        } else {
-            if (!continuation(state, b)) {
-                return null;
-            }
-            if (state.needed === 0) {
-                result += scalarText(state.code);
-            }
-        }
-    }
-    return state.needed === 0 ? result : null;
+    return decode(data);
 }
 
 // Reads the bytes into `out`, which gets UTF-8. A byte that fits nowhere gives U+FFFD, or an error with `fatal`.

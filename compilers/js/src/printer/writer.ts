@@ -57,7 +57,7 @@ export class Writer {
         this.text("}");
     }
 
-    finish(): string {
+    finish(this: mut<Writer>): string {
         return finishText(this.pieces);
     }
     paths(): List<string> | null {

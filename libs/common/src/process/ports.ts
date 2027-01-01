@@ -3,8 +3,8 @@ import { replace } from "../ownership";
 import { Rc } from "../rc";
 import { Clone } from "lang:capabilities";
 
-import { type Endpoint, close, waitReady } from "platform:io";
-import { ready } from "../executor/broker";
+import { type Endpoint, waitReady } from "platform:io";
+import { close, ready } from "../executor/broker";
 import { channelPair } from "platform:worker_threads/native";
 import { Delivery, Envelope, Wire, encode, payloadCopy } from "./frames";
 import { inheritChannel, NativePlan } from "./launch";

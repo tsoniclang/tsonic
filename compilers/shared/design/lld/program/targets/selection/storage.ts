@@ -114,6 +114,11 @@ export class StorageUses {
         design();
     }
 
+    /** [lld] Read the existing lasting mark before its restriction to collection backing, including stored loans and required addresses. */
+    requiresPlace(node: uint32): boolean {
+        design();
+    }
+
     /** [lld] Whether a surviving projection requires this origin to keep its backing. */
     requiresBacking(node: uint32): boolean {
         design();

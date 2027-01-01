@@ -336,7 +336,7 @@ Use [the thread and worker contracts](LLD-tasks.md) for dedicated starts, joinin
 
 ## Shared encodings and URL labels
 
-The two providers import common:text/base64 and common:text/utf8. Use one six-bit alphabet conversion. Standard Base64 accepts ASCII tab, LF, form feed, CR and space, zero to two matching padding characters and omitted padding. The URL alphabet omits padding, accepts no whitespace and requires zero unused bits. Refuse a one-digit tail in either strict input. Buffer's forgiving decoder takes both alphabets, skips unrelated characters and stops at the first equals sign. Use the same UTF-8 state for streamed and complete lossy decoding. The language supplies strict scalar and byte conversions. Keep the existing common:text/join operation.
+The two providers import common:text/base64 and common:text/utf8. Use one six-bit alphabet conversion. Standard Base64 accepts ASCII tab, LF, form feed, CR and space, zero to two matching padding characters and omitted padding. The URL alphabet omits padding, accepts no whitespace and requires zero unused bits. Refuse a one-digit tail in either strict input. Buffer's forgiving decoder takes both alphabets, skips unrelated characters and stops at the first equals sign. Use the same UTF-8 state for streamed and complete lossy decoding. The language supplies strict scalar and byte conversions. Keep the existing common:text/join operation. `text/whole` is internal. It joins texts and decodes complete UTF-8 by adding to a string. `whole.csharp.ts` selects the join and the decoder of .NET, because adding to a string of .NET copies the whole string. `text/builder` is internal as well and collects the scalars of readline. `builder.csharp.ts` uses StringBuilder. Short texts of bounded length stay ordinary strings.
 
 In common:buffer normalize the established aliases once. Byte length defaults to UTF-8 for an unknown label. ASCII and Latin-1 count scalars, UTF-16LE counts two bytes per code unit, hex counts whole pairs of UTF-8 bytes. Compute the Base64 estimate on the byte length less up to two trailing padding characters. Encode ASCII and Latin-1 from the low byte of each scalar. Stop hex at an incomplete or invalid pair. Transcoding admits UTF-8, UTF-16LE, ASCII and Latin-1. Empty input succeeds first. Preserve strict errors between UTF-8 and UTF-16LE, replacement characters for lossy input and question marks for an unrepresentable output scalar. Keep maxLengthNative and stringMaxLengthNative on the platform because storage limits differ.
 
@@ -864,12 +864,32 @@ executor entry points are as follows.
   work one turn each before another immediate poll. Apply the empty
   probe minimum below. Saturate the count and subtract the current
   turn on a zero timeout.
-* cancel(port: Endpoint) runs on the owner when logical close has
-  invalidated new leases. Match identity, including when two endpoints
-  refer to the same number. Fail only those tickets. A foreign close
-  must post this work and wake the owner. No callback under a resource
-  lock. shutdown() ends admission and retires the set after posts
+* close(port: Endpoint) is the one close for an endpoint that a task can
+  wait for. Sockets, stream ports, message ports, child pipes, signal
+  sources and watches use it. A plain file, which has no wait, keeps
+  platform:io close. Close the endpoint first, so no new lease succeeds.
+  Then look through the brokers of the process for waits on the same
+  endpoint. Match identity, including when two endpoints refer to the
+  same number. Post the ticket of each match into that broker's queue and
+  wake its owner. The owner takes the posted numbers after each poll and
+  removes closed and ready tickets in one step. A close decides the
+  result even if the descriptor was ready in the same poll. Closed
+  tickets fail with "Endpoint closed". A post that fails after the close
+  is damage, as for a port. One path serves the owner and every other thread. A
+  close needs no executor and creates no broker. No callback under a
+  resource lock.
+* shutdown() ends admission and retires the set after posts
   and tasks quiesce. No second scheduler, task table or native poll.
+
+Each broker owns one Member with its wake, its queue and the endpoint
+and number of each wait. Members is a process slot with weak links to
+them. A new broker takes the place of an ended one. Publish a wait in
+the Member before registration and then acquire the endpoint once more.
+An earlier close fails that acquisition, and a later close finds the
+published wait. Detach removes it before the lease ends, also after a
+failed registration. Resume actions never leave the owner's book. A
+close reads the waits of each live broker once. That is the same order
+of work as one poll over them.
 
 Reserve an executor slot on the caller's executor, on whichever
 thread owns it. The input contract has `thread: "any"` and
@@ -894,8 +914,10 @@ own original error. Close an unarmed pair once even through failure. Check
 two readers plus a writer, cancellation before and after poll, a
 released number reused with a stale token, timeout and budget, wake
 during sleep, close, registration failure and wait failure. Native
-queue publication, logical close notification and
-checked target binding still require executor integration.
+queue publication and checked target binding still require executor
+integration. Close a listener with two waits, with a wait on another
+endpoint, before registration, from another thread, without any wait and
+with its number in use again.
 
 #### Broker batch ownership
 
