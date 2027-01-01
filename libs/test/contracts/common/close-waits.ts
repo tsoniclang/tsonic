@@ -1,6 +1,15 @@
 import { worker } from "common:executor/driver";
 import { literal } from "common:network/address";
-import { type Port, bindSocket, closeSocket, listenOn, openSocket, waitPort } from "common:network/socket";
+import {
+    type Port,
+    bindSocket,
+    closeSocket,
+    connectTo,
+    listenOn,
+    openSocket,
+    socketName,
+    waitPort,
+} from "common:network/socket";
 import { delay } from "common:network/turns";
 import { channel, receiveAsync, spawn, type Sender } from "common:threads";
 
@@ -52,6 +61,21 @@ async function pendingWaits(): Task<void> {
     if ((await move(kept)) !== "Endpoint closed") {
         throw new Error("other endpoint");
     }
+}
+
+// The connection makes the listener ready before its owner polls again.
+async function readyAndClosed(): Task<void> {
+    const socket = listener();
+    const wait = failure(waitPort(socket, false));
+    const address = socketName(socket, false);
+    const client = openSocket(address.family, false);
+    const connecting = failure(connectTo(client, address));
+    closeSocket(socket);
+    if ((await move(wait)) !== "Endpoint closed") {
+        throw new Error("ready and closed");
+    }
+    await move(connecting);
+    closeSocket(client);
 }
 
 async function closedBefore(): Task<void> {
@@ -107,6 +131,7 @@ function withoutWaits(): void {
 export async function main(): Task<void> {
     withoutWaits();
     await pendingWaits();
+    await readyAndClosed();
     await closedBefore();
     await anotherThread();
 }

@@ -123,7 +123,7 @@ class Book {
 
     // Mark selected members with zero. Finish every change before taking
     // the first callback, so failure can still retire the entire book.
-    mark(this: mut<Book>, set: WaitSet, id: uint64, tokens: Slice<uint64>): uint32 {
+    mark(this: mut<Book>, set: WaitSet, ids: Set<uint64>, tokens: Slice<uint64>): uint32 {
         if (this.tickets.len() === 0) {
             return 0;
         }
@@ -138,7 +138,7 @@ class Book {
         let count: uint32 = 0;
         for (let i: uint32 = 0; i < this.tickets.len(); i += 1) {
             const generation = this.tickets[i].generation;
-            if (this.tickets[i].id !== id && !reported.contains(generation)) {
+            if (!ids.contains(this.tickets[i].id) && !reported.contains(generation)) {
                 continue;
             }
             removed.insert(generation);
@@ -180,11 +180,11 @@ class Book {
 function take(
     guard: owned<MutexGuard<Book>>,
     set: WaitSet,
-    id: uint64,
+    ids: Set<uint64>,
     tokens: Slice<uint64>,
 ): origins<Ticket[], never> {
     let batch: Ticket[] = [];
-    const count = guard.value.mark(set, id, tokens);
+    const count = guard.value.mark(set, ids, tokens);
     batch.reserve(count);
     for (let i = guard.value.tickets.len(); i > 0; i -= 1) {
         if (guard.value.tickets[i - 1].generation === 0) {
@@ -246,17 +246,23 @@ class Member {
     }
 
     closed(port: Endpoint): void {
-        let posted = false;
-        {
-            let guard = this.interests.lock();
-            for (const item of guard.value) {
-                if (same(item.port, port) && this.posts.admit(item.id)) {
-                    posted = true;
+        // The endpoint is closed already. A wait that nobody can reach
+        // would sleep forever, so a failure here ends as in Port.post.
+        try {
+            let posted = false;
+            {
+                let guard = this.interests.lock();
+                for (const item of guard.value) {
+                    if (same(item.port, port) && this.posts.admit(item.id)) {
+                        posted = true;
+                    }
                 }
             }
-        }
-        if (posted) {
-            ring(this.driver);
+            if (posted) {
+                ring(this.driver);
+            }
+        } catch {
+            damaged("Cannot end the waits of a closed endpoint");
         }
     }
 }
@@ -461,7 +467,9 @@ function withdraw(broker: Broker, id: uint64): origins<Ticket[], never> {
             return [];
         }
         const empty: uint64[] = [];
-        return take(move(guard), broker.set(), id, empty.slice(0));
+        let ids = new Set<uint64>();
+        ids.insert(id);
+        return take(move(guard), broker.set(), ids, empty.slice(0));
     } catch (error) {
         retire(broker, new Error(error.message), false);
         throw move(error);
@@ -521,25 +529,36 @@ export function posted(): { queue: PostQueue; writer: Wake; ticket: uint64; task
     return { queue: move(queue), writer: move(writer), ticket, task: move(task) };
 }
 
-function deliverPosts(broker: Broker): uint32 {
+function posts(broker: Broker): Set<uint64> {
+    let found = new Set<uint64>();
     const ids = broker.posts.take();
-    if (ids === null) {
-        return 0;
+    if (ids !== null) {
+        for (const id of ids) {
+            found.insert(id);
+        }
     }
+    return move(found);
+}
+
+// A number without a notification belongs to a closed endpoint or to a
+// wait that has already ended.
+function deliverPosts(broker: Broker, ids: Set<uint64>): uint32 {
     let count: uint32 = 0;
     for (const id of ids) {
         const resume = removePost(broker, id);
         if (resume !== null) {
             count += 1;
             resume(null);
-            continue;
         }
-        // The endpoint of this wait was closed. A late number finds no ticket.
-        const batch = withdraw(broker, id);
-        count += batch.len();
-        deliver(batch, new Error("Endpoint closed"));
     }
     return count;
+}
+
+// A close decides the result even if the descriptor was ready as well.
+function deliverReady(batch: Ticket[], closed: Set<uint64>): void {
+    for (let i = batch.len(); i > 0; i -= 1) {
+        batch[i - 1].resume(closed.contains(batch[i - 1].id) ? new Error("Endpoint closed") : null);
+    }
 }
 
 function active(): boolean {
@@ -597,6 +616,7 @@ export function wait(timeout: int32, readyDepth: uint32): boolean {
     }
     const owner = slot<Broker>(executor, create);
     let batch: Ticket[] = [];
+    let ids = new Set<uint64>();
     let armed = false;
     try {
         {
@@ -614,6 +634,7 @@ export function wait(timeout: int32, readyDepth: uint32): boolean {
         // A late post can predate replacement of a failed wake pair.
         const delay = owner.value.posts.pending() ? 0 : timeout;
         const tokens = set.sleep(delay);
+        ids = posts(owner.value);
         let guard = owner.value.book.lock();
         if (armed && delay !== 0) {
             const delta = set.elapsed();
@@ -623,7 +644,7 @@ export function wait(timeout: int32, readyDepth: uint32): boolean {
                 guard.value.idle = delta > limit - idle ? limit : idle + delta;
             }
         }
-        batch = take(move(guard), set, 0, tokens.slice(0));
+        batch = take(move(guard), set, ids, tokens.slice(0));
     } catch (error) {
         if (armed) {
             retire(owner.value, new Error(error.message), false);
@@ -632,7 +653,7 @@ export function wait(timeout: int32, readyDepth: uint32): boolean {
         retire(owner.value, move(error), false);
         return true;
     }
-    const postedCount = deliverPosts(owner.value);
+    const postedCount = deliverPosts(owner.value, ids);
     {
         let guard = owner.value.book.lock();
         if (guard.value.listening()) {
@@ -641,7 +662,7 @@ export function wait(timeout: int32, readyDepth: uint32): boolean {
             guard.value.budget = remaining(timeout, readyDepth, total);
         }
     }
-    deliver(batch, null);
+    deliverReady(batch, ids);
     return true;
 }
 
