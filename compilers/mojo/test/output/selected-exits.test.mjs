@@ -701,6 +701,46 @@ test("a returned structural record borrows the input inside an optional", () => 
     assert.match(code, /Optional\[Pair\[[^\n]*origin_of\(source\)/);
 });
 
+test("choosing a saved optional read uses its payload origin without reading an empty value", () => {
+    const source = readFileSync(new URL("loans/values/optional-loan-beside-a-local.ts", import.meta.url), "utf8");
+    const code = checkedOwner("saved-optional-read", source);
+    assert.doesNotMatch(code, /Pointer\[State, ImmUnsafeAnyOrigin\]/);
+});
+
+test("an inner constructor and an interface view both lend to the outer record", () => {
+    const code = checkedOwner(
+        "supplied-view",
+        `
+        interface Count { read(): int32; }
+        class NumberRow implements Count {
+            readonly n: int32;
+            constructor(n: int32) { this.n = n; }
+            read(): int32 { return this.n; }
+        }
+        class View {
+            readonly row: borrow<NumberRow, row>;
+            constructor(row: NumberRow) { this.row = row; }
+        }
+        class Table {
+            readonly view: origins<View, view>;
+            readonly count: borrow<Count, count>;
+            constructor(view: owned<View>, count: Count) {
+                this.view = move(view);
+                this.count = count;
+            }
+            sum(): int32 { return this.view.row.n + this.count.read(); }
+        }
+        export function main(): void {
+            const first = new NumberRow(5);
+            const second = new NumberRow(6);
+            const table = new Table(new View(first), second);
+            if (table.sum() !== 11) throw new Error("supplier");
+        }
+    `,
+    );
+    assert.doesNotMatch(code, /(?:Table|View|Count)\[ImmUnsafeAnyOrigin\]/);
+});
+
 test("the native notice borrows two text buffers for one call only", () => {
     const source = `
         export type Notice = (message: string, name: string, code: string | null, detail: string | null) => void;

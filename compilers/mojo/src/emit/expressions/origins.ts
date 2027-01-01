@@ -25,7 +25,7 @@ import {
 } from "../../tree/intrinsic.js";
 import { absent } from "../../tree/literal.js";
 import { Member, Receiver, Reference, type Expression } from "../../tree/expression.js";
-import { Associated, OriginOfPlaces, originRead, type Type } from "../../tree/type.js";
+import { Associated, LoanOrigin, OriginOfPlaces, originRead, type Type } from "../../tree/type.js";
 import type { Tree } from "../../tree/tree.js";
 import { applied } from "../adapters/apply.js";
 import type { ExpressionId } from "../frame/expression.js";
@@ -42,6 +42,7 @@ export class Owners {
     private names: IdList<Expression>;
     // The records with the loans that lead to a place: one for the receiver, or the binding.
     private records: Uint32Vector;
+    private optionals: IdList<Binding>;
     private changing: boolean;
     private known: boolean;
 
@@ -49,6 +50,7 @@ export class Owners {
         this.mode = mode;
         this.names = new IdList<Expression>();
         this.records = new Uint32Vector(0xffff_ffff);
+        this.optionals = new IdList<Binding>();
         this.changing = false;
         this.known = !mode.owned();
     }
@@ -107,6 +109,9 @@ export class Owners {
     // The suppliers of one loan. Shared names them by their place in this body.
     add(this: mut<Owners>, reading: Reading, frame: mut<Frame>, use: Use): void {
         const own: borrow<Location | null> = reading.body.place(use);
+        if (own !== null && this.saved(reading, frame, own)) {
+            return;
+        }
         if (own !== null && ownedPath(reading, own)) {
             this.place(reading, frame, own, false);
             return;
@@ -132,8 +137,70 @@ export class Owners {
         }
     }
 
+    // A read alias already names its owner. For a saved optional, query the type of its payload.
+    private saved(this: mut<Owners>, reading: Reading, frame: mut<Frame>, place: Location): boolean {
+        const root = place.root;
+        if (!this.mode.read() || !is<BindingRef>(root) || !frame.declared(root) || frame.kept(root)) {
+            return false;
+        }
+        const binding = reading.body.binding(root);
+        if (!binding.mode.read() || frame.alias(root) !== 0) {
+            return false;
+        }
+        for (let i: uint32 = 0; i < rowCount(place.path); i += 1) {
+            const step = rowAt(place.path, i);
+            if (!is<FieldPath>(step) && !(i === 0 && is<Deref>(step))) {
+                return false;
+            }
+        }
+        if (frame.references.at(root.position) !== 0 && !isInput(reading.body.signature, root)) {
+            const name = frame.home(root);
+            if (!this.has(frame.link, name)) {
+                this.names.append(name);
+            }
+            return true;
+        }
+        if (!loanForm(reading.program, binding.type, false).same(loanMaybe)) {
+            return false;
+        }
+        const home = frame.home(root);
+        const value = frame.link.tree.expressions.at(home);
+        if (!is<Reference>(value) || frame.link.tree.loanOf(home) !== null) {
+            return false;
+        }
+        for (let i: uint32 = 0; i < this.optionals.count(); i += 1) {
+            if (this.optionals.at(i).same(value.binding)) {
+                return true;
+            }
+        }
+        this.optionals.append(value.binding);
+        return true;
+    }
+
     // The loans that a record brings along: reader.origin_r
     carried(this: mut<Owners>, reading: Reading, frame: mut<Frame>, use: Use): void {
+        const expression = reading.body.expression(use.expression);
+        const node: borrow<ExpressionKind<Use, Invocation, Suspension>> = expression.kind;
+        if (
+            this.mode.read() &&
+            is<Cast<Use>>(node) &&
+            node.delivery !== null &&
+            !node.value.mode.owned() &&
+            frame.link.layout.views.receivers(reading.program.delivery(node.delivery).seen) !== 0
+        ) {
+            this.add(reading, frame, node.value);
+            return;
+        }
+        if (
+            this.mode.read() &&
+            is<Call<Use, Invocation>>(node) &&
+            is<CallSignature>(node.target.signature) &&
+            !changesLoans(frame.link, expression.type) &&
+            reading.program.types.binding(node.target.signature.origins).count() !== 0
+        ) {
+            this.call(reading, frame, node, node.target.signature);
+            return;
+        }
         const place: borrow<Location | null> = reading.body.place(use);
         if (place === null || !is<BindingRef>(place.root) || !frame.declared(place.root)) {
             this.known = false;
@@ -226,12 +293,15 @@ export class Owners {
         if (!this.known) {
             return null;
         }
-        if (this.names.count() === 0 && this.records.count() === 0) {
+        if (this.names.count() === 0 && this.records.count() === 0 && this.optionals.count() === 0) {
             return change ? null : link.plain(intrinsicStaticOrigin);
         }
         let places = new IdList<Type>();
         for (let i: uint32 = 0; i < this.records.count(); i += 1) {
             places.append(carriedRead(link, this.records.at(i)));
+        }
+        for (let i: uint32 = 0; i < this.optionals.count(); i += 1) {
+            places.append(link.plain(new LoanOrigin(this.optionals.at(i), true, null)));
         }
         if (this.names.count() === 0 && places.count() === 1) {
             return places.at(0);

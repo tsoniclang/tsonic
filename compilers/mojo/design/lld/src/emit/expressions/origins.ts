@@ -3,6 +3,7 @@ import type { CallSignature } from "@core/storage/signature";
 /** [lld]
  * Owns: The origin of a loan that several branches can supply, and the one cast to a proven origin.
  * A branch already in optional form can supply a read loan just like its present arm. Use the selected origins of a call or the support of the place. The absent branch supplies no owner.
+ * A saved read through a local reference names the reference. A local optional pointer supplies type_of(local.value()).origin, including on paths where it is empty. This is a type query and never reads an absent payload. Stop at a second indirection and use the declared support instead.
  * Excludes: The owner of a returned loan, which returning.ts selects, and the variable of the choice.
  */
 
@@ -47,7 +48,7 @@ export class Owners {
         design();
     }
 
-    /** [lld] The loans that a record brings along: reader.origin_r. */
+    /** [lld] A saved record supplies reader.origin_r. For a nested call follow its selected result binding. An interface built by lending its receiver takes the origin of that receiver. Never count the temporary of a call as a supplier. */
     carried(this: mut<Owners>, reading: Reading, frame: mut<Frame>, use: Use): void {
         design();
     }
