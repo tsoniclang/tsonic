@@ -117,6 +117,7 @@ import {
     FunctionValue as Arrow,
     Binary,
     Captured,
+    Cloned,
     Excluded,
     type Expression,
     IfValue,
@@ -979,7 +980,8 @@ export function prepareCall(
             through !== null &&
             (!is<Lend>(use.access) || (is<Immediate>(use.activation) && !constantElement(page, use)));
         const literal = !use.literalLoanEscapes && is<Literal>(page.body.expression(use.expression).kind);
-        const waits = laterValue || (holdsOwner && use.place === null && !use.mode.mutable());
+        const copy = i + 1 < rowCount(call.inputs) && is<Cloned>(frame.tree.expressionAt(value));
+        const waits = copy || laterValue || (holdsOwner && use.place === null && !use.mode.mutable());
         if (use.save === null && !literal && waits) {
             const direct = sharedInput(frame, page, use, value) || directInput(frame, call, values, use, value);
             const input = direct && !use.mode.mutable() ? value : heldInput(frame, page, use, value);

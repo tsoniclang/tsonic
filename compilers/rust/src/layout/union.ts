@@ -5,7 +5,7 @@ import { appendRow, createList, type List, rowAt, rowCount } from "@platform/lis
 import { concat } from "../platform/format.js";
 import type { Definitions } from "@program/targets/definitions";
 import type { Program } from "@program/rows/program";
-import { kindAbsence, kindUnion } from "@types/domains/domains";
+import { kindAbsence, kindRecord, kindUnion } from "@types/domains/domains";
 import type { TypeId } from "@types/rows/type-rows";
 
 export function absence(program: Program, type: TypeId): boolean {
@@ -98,10 +98,10 @@ export function arity(program: Program, source: Definitions, type: TypeId): uint
     if (optionalPayload(program, type) !== null) {
         return 1;
     }
-    if (!tagged(program, type)) {
+    if (!tagged(program, type) && !program.types.kind(type).same(kindRecord)) {
         return program.types.applied(type) ? program.types.argumentCount(type) : 0;
     }
-    const binding = source.union(type);
+    const binding = program.types.kind(type).same(kindRecord) ? source.record(type) : source.union(type);
     return binding === null ? 0 : rowCount(binding.parameters);
 }
 
@@ -113,13 +113,13 @@ export function argument(program: Program, source: Definitions, type: TypeId, im
         }
         return payload;
     }
-    if (!tagged(program, type)) {
+    if (!tagged(program, type) && !program.types.kind(type).same(kindRecord)) {
         return program.types.argument(image, index);
     }
-    const binding = source.union(type);
+    const binding = program.types.kind(type).same(kindRecord) ? source.record(type) : source.union(type);
     const actual = binding === null ? null : binding.argument(image, index);
     if (actual === null) {
-        throw new Error("Missing Rust enum argument");
+        throw new Error("Missing Rust family argument");
     }
     return actual;
 }

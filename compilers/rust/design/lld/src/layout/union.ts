@@ -1,4 +1,5 @@
 /** [lld]
+ * Use the parameter list and image substitution of the selected record or union. Preserve the source order even for repeated actuals.
  * Owns: Rust optional forms and the chosen names of each enum, loan and case.
  * Excludes: Inferring source obligations from uses or walking a body.
  */

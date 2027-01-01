@@ -27,6 +27,7 @@ import type { ConstantId } from "../../../core/storage/constant.js";
 import { InstanceKey, type InstanceId, type ExternalId } from "../../../core/storage/key.js";
 import { sameTypeId, type TypeId } from "../../../types/rows/type-rows.js";
 import type { SourceSite } from "../../rows/program.js";
+import { binding, points, sameArrival, sameArrivals, samePending, samePoints } from "./correspondence.js";
 import {
     ArmPath,
     type Change,
@@ -44,16 +45,12 @@ import {
     type Location,
     type Outcome,
     Outcomes,
-    BreakTo,
-    CatchAt,
-    ContinueAt,
     Finish,
-    Normal,
-    ReturnResult,
     Raise,
     SavedIndex,
     sameContinuation,
     sameLocalTransfer,
+    type Waiting,
 } from "./events.js";
 
 export class PassOn implements ImplicitlyCopyable {}
@@ -562,7 +559,8 @@ export function sameWork(a: Work, b: Work, template: boolean): boolean {
             is<EndRange>(b) &&
             a.source.position === b.source.position &&
             (template ? points(a.bounds, b.bounds) : samePoint(a.bounds, b.bounds)) &&
-            a.element.same(b.element)
+            // A template has one open element type, and its source has been compared with it.
+            (template || a.element.same(b.element))
         );
     }
     if (is<EndOffer>(a)) {
@@ -866,25 +864,6 @@ function sameSignals(all: Cleanup, a: Outcomes, b: Outcomes, resumes: boolean): 
     );
 }
 
-export function binding(a: BindingRef | null, b: BindingRef | null): boolean {
-    return a === null ? b === null : b !== null && a.position === b.position;
-}
-
-// Local positions correspond only within a single established template.
-export function points(a: Point | null, b: Point | null): boolean {
-    if (a === null || b === null) {
-        return a === null && b === null;
-    }
-    const l = a.node;
-    const r = b.node;
-    if (a.phase !== b.phase) {
-        return false;
-    }
-    return is<ExpressionRef>(l)
-        ? is<ExpressionRef>(r) && l.position === r.position
-        : !is<ExpressionRef>(r) && l.position === r.position;
-}
-
 // Field indices and selectors derive their types from the corresponding root.
 export function components(a: List<Component>, b: List<Component>): boolean {
     return path(a, b, true);
@@ -999,16 +978,24 @@ export class EntryOrder {
         return skipped === this.scopes.count();
     }
 
+    // A finally block that the transfer runs before it goes on.
+    private sameWaiting(a: Waiting, b: Waiting, x: BodyStamp, y: BodyStamp): boolean {
+        return (
+            points(a.protect, b.protect) &&
+            this.same(new EntryKey(x, a.entry), new EntryKey(y, b.entry)) &&
+            samePending(a.pending, b.pending) &&
+            sameArrivals(a.resume, b.resume) &&
+            samePoints(a.closing, b.closing)
+        );
+    }
+
     sameDeparture(x: Departure, y: Departure): boolean {
         if (
             !this.same(x.entry, y.entry) ||
             rowCount(x.crossed) !== rowCount(y.crossed) ||
-            rowCount(x.continuation) !== 0 ||
-            rowCount(y.continuation) !== 0 ||
-            rowCount(x.context.waiting) !== 0 ||
-            rowCount(y.context.waiting) !== 0 ||
-            rowCount(x.context.closing) !== 0 ||
-            rowCount(y.context.closing) !== 0
+            !sameArrivals(x.continuation, y.continuation) ||
+            !samePoints(x.context.closing, y.context.closing) ||
+            rowCount(x.context.waiting) !== rowCount(y.context.waiting)
         ) {
             return false;
         }
@@ -1017,24 +1004,12 @@ export class EntryOrder {
                 return false;
             }
         }
-        const u = x.pending.reason;
-        const v = y.pending.reason;
-        const end = x.arrival;
-        const other = y.arrival;
-        return (
-            ((is<Normal>(u) && is<Normal>(v)) ||
-                (is<ReturnResult>(u) && is<ReturnResult>(v)) ||
-                (is<Raise>(u) && is<Raise>(v)) ||
-                (is<BreakTo>(u) && is<BreakTo>(v) && u.loop.position === v.loop.position) ||
-                (is<ContinueAt>(u) && is<ContinueAt>(v) && u.loop.position === v.loop.position)) &&
-            binding(x.pending.payload, y.pending.payload) &&
-            x.pending.mode.same(y.pending.mode) &&
-            ((is<Finish>(end) && is<Finish>(other)) ||
-                (is<CatchAt>(end) &&
-                    is<CatchAt>(other) &&
-                    end.handler.position === other.handler.position &&
-                    binding(end.error, other.error)) ||
-                (is<Point>(end) && is<Point>(other) && points(end, other)))
-        );
+        for (let i: uint32 = 0; i < rowCount(x.context.waiting); i += 1) {
+            const left = rowAt(x.context.waiting, i);
+            if (!this.sameWaiting(left, rowAt(y.context.waiting, i), x.entry.owner, y.entry.owner)) {
+                return false;
+            }
+        }
+        return samePending(x.pending, y.pending) && sameArrival(x.arrival, y.arrival);
     }
 }

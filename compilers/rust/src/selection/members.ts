@@ -42,6 +42,13 @@ function definitionStem(program: Program, families: Families, stems: TypeNames, 
         if (nominal !== null) {
             return nominal.name;
         }
+        const record = families.source.record(type);
+        if (record !== null) {
+            const name = record.name;
+            if (name !== null) {
+                return name;
+            }
+        }
         const view = program.interfaceLayout(type);
         if (view !== null) {
             return view.name;

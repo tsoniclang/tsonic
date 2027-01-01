@@ -31,7 +31,7 @@ import type { borrow, origins, owned } from "../../platform/core.js";
 import type { Program, StaticContract } from "../rows/program.js";
 import type { Selection } from "./control/select.js";
 
-import { SharedUnion } from "./unions.js";
+import type { SharedShape } from "./families.js";
 export type { Representatives };
 
 class Representatives {
@@ -138,10 +138,16 @@ export class Definitions {
         design();
     }
 
-    /** [lld] Supply the open source, declaration pattern, binders and application together. Each writer refines union identities by the same layout keys used for classes. */
-    union(type: TypeId): origins<SharedUnion | null, this> {
+    /** [lld] Supply the open source, declaration pattern, binders and application together. Each writer refines union identities by the same layout keys used for classes. Null without a witnessed open form, and for a type that is no union. */
+    union(type: TypeId): origins<SharedShape | null, this> {
         design();
     }
+
+    /** [lld] The open record that this record comes from, such as Row<K, V>. Null without a witnessed open form, and for a type that is no record. */
+    record(type: TypeId): origins<SharedShape | null, this> {
+        design();
+    }
+
     /** [lld] The common payload name for a union, including a closed union with no open source. */
     unionName(type: TypeId): string {
         design();
@@ -153,18 +159,16 @@ export class Definitions {
     }
 
     /** [lld]
-     * Classify the release paths a writer must actually express at a type
-     * parameter. Both vectors have one position per type. Input zero means
-     * native or absent. Equal positive inputs admit the same native operation
-     * and bound. A nonzero output distinguishes different planned paths.
-     * Use these keys only to refine otherwise compatible definitions.
+     * Return a separate refinement of the program groups. Neither the groups nor the keys are changed.
+     * The member with the lowest rank represents its group, then the lowest position. A target ranks a
+     * member by the native bounds that its arguments need, so the representative has the weakest bounds.
      */
-    releasePaths(planned: Uint32Vector): Uint32Vector {
-        design();
-    }
-
-    /** [lld] Return a separate refinement of the program groups. Neither the groups nor the keys are changed. */
-    refine(layoutKeys: Uint32Vector, routineKeys: Uint32Vector): Representatives {
+    refine(
+        layoutKeys: Uint32Vector,
+        routineKeys: Uint32Vector,
+        layoutRanks: Uint32Vector,
+        routineRanks: Uint32Vector,
+    ): Representatives {
         design();
     }
 }

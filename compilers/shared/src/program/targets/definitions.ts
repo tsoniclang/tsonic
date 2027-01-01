@@ -7,7 +7,7 @@ import type { BindingRef, ExpressionRef } from "../../core/bodies/structure.js";
 import { type InstanceId, InstanceKey, RequirementKey } from "../../core/storage/key.js";
 import { Error, is, move, type borrow, type mut, type origins, type owned, type uint32 } from "../../platform/core.js";
 import { appendRow, createList, rowAt, rowCount, type List } from "../../platform/list.js";
-import { kindNominal } from "../../types/domains/domains.js";
+import { kindNominal, kindRecord, kindUnion, type Kind } from "../../types/domains/domains.js";
 import { ClassType, Claim, InterfaceType, SelfType, type TypeId, type TypeRow } from "../../types/rows/type-rows.js";
 import type { Demand } from "../rows/demand.js";
 import type { TemplateTypes } from "../../core/bodies/body.js";
@@ -15,8 +15,8 @@ import type { Program, StaticContract } from "../rows/program.js";
 import { Host, Result, type SelectedBody, type Storage } from "./control/bodies.js";
 import { familyLoans, RequirementFailures } from "./family-loans.js";
 import type { Selection } from "./control/select.js";
-import { arm, SharedUnion, UnionNames } from "./unions.js";
-import { releasePaths } from "./releasing.js";
+import { arm, SharedShape } from "./families.js";
+import { UnionNames } from "./unions.js";
 import { Comparison, DefinitionScope } from "./comparison.js";
 
 // Unselected rows and rows without a correspondence represent themselves.
@@ -315,9 +315,20 @@ export class Definitions {
         return is<RequirementKey>(key) ? key : null;
     }
 
-    union(type: TypeId): origins<SharedUnion | null, this> {
+    private shape(type: TypeId, kind: Kind): origins<SharedShape | null, this> {
         const source = this.scope.sources.at(type.position);
-        return source === 0 ? null : new SharedUnion(this.scope.program, new Id<TypeRow>(source - 1));
+        return source === 0 || !this.scope.program.types.kind(type).same(kind)
+            ? null
+            : new SharedShape(this.scope.program, new Id<TypeRow>(source - 1));
+    }
+
+    union(type: TypeId): origins<SharedShape | null, this> {
+        return this.shape(type, kindUnion);
+    }
+
+    // The open record that this record comes from: Row<K, V> for { key: string, value: uint32 }.
+    record(type: TypeId): origins<SharedShape | null, this> {
+        return this.shape(type, kindRecord);
     }
 
     unionName(type: TypeId): string {
@@ -328,27 +339,41 @@ export class Definitions {
         return arm(this.scope.program.types, union, member);
     }
 
-    releasePaths(planned: Uint32Vector): Uint32Vector {
-        return releasePaths(this.scope.program, this.scope.selected.facts, this.scope.sources, planned);
-    }
-
-    refine(layoutKeys: Uint32Vector, routineKeys: Uint32Vector): Representatives {
+    // The keys separate, they never join. The member with the lowest rank represents its group.
+    refine(
+        layoutKeys: Uint32Vector,
+        routineKeys: Uint32Vector,
+        layoutRanks: Uint32Vector,
+        routineRanks: Uint32Vector,
+    ): Representatives {
+        const types = this.scope.program.types.count();
+        const bodies = this.scope.program.instances();
         if (
-            layoutKeys.count() !== this.scope.program.types.count() ||
-            routineKeys.count() !== this.scope.program.instances()
+            layoutKeys.count() !== types ||
+            layoutRanks.count() !== types ||
+            routineKeys.count() !== bodies ||
+            routineRanks.count() !== bodies
         ) {
-            throw new Error("Expected one refinement key per type and routine");
+            throw new Error("Expected one refinement key and rank per type and routine");
         }
-        let types = new Partition(layoutKeys.count());
-        let bodies = new Partition(routineKeys.count());
+        let layouts = new Partition(types);
+        let routines = new Partition(bodies);
         let fields = new PairIndex();
         let calls = new PairIndex();
-        for (let i: uint32 = 0; i < layoutKeys.count(); i += 1) {
-            types.include(fields, i, this.groups.layout(new Id<TypeRow>(i)).position, layoutKeys.at(i));
+        for (let rank: uint32 = 0; layouts.members.count() < types; rank += 1) {
+            for (let i: uint32 = 0; i < types; i += 1) {
+                if (layoutRanks.at(i) === rank) {
+                    layouts.include(fields, i, this.groups.layout(new Id<TypeRow>(i)).position, layoutKeys.at(i));
+                }
+            }
         }
-        for (let i: uint32 = 0; i < routineKeys.count(); i += 1) {
-            bodies.include(calls, i, this.groups.routine(new Id<InstanceKey>(i)).position, routineKeys.at(i));
+        for (let rank: uint32 = 0; routines.members.count() < bodies; rank += 1) {
+            for (let i: uint32 = 0; i < bodies; i += 1) {
+                if (routineRanks.at(i) === rank) {
+                    routines.include(calls, i, this.groups.routine(new Id<InstanceKey>(i)).position, routineKeys.at(i));
+                }
+            }
         }
-        return solve(this.scope, move(types), move(bodies));
+        return solve(this.scope, move(layouts), move(routines));
     }
 }

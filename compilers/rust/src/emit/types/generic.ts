@@ -15,7 +15,10 @@ import { ExpressionRef, type Point } from "@core/bodies/structure";
 import { Error, is, type mut, type uint32 } from "@platform/core";
 import { sliceUnits } from "@platform/strings";
 import type { Use } from "@program/targets/control/events";
-import { kindArray, kindList, kindNominal, kindString, kindUnion } from "@types/domains/domains";
+import type { borrow } from "@platform/core";
+import type { Definitions } from "@program/targets/definitions";
+import { representation } from "../../layout/carrier.js";
+import { kindArray, kindBlock, kindList, kindNominal, kindRecord, kindString, kindUnion } from "@types/domains/domains";
 import { Variable, InterfaceType, type TypeId } from "@types/rows/type-rows";
 import { concat, decimal } from "../../platform/format.js";
 import type { Tree } from "../../tree/tree.js";
@@ -237,8 +240,10 @@ function parameterSlot(forms: Forms, scope: InstanceId | TypeId | null, shape: V
     if (is<Id<InstanceKey>>(scope)) {
         return forms.layout.families.binder(forms.program, scope, shape);
     }
-    if (forms.program.types.kind(scope).same(kindUnion)) {
-        const family = forms.layout.families.source.union(scope);
+    const record = forms.program.types.kind(scope).same(kindRecord);
+    if (record || forms.program.types.kind(scope).same(kindUnion)) {
+        const source: borrow<Definitions> = forms.layout.families.source;
+        const family = record ? source.record(scope) : source.union(scope);
         if (family !== null) {
             for (let i: uint32 = 0; i < rowCount(family.parameters); i += 1) {
                 if (rowAt(family.parameters, i).type.same(open)) {
@@ -246,7 +251,7 @@ function parameterSlot(forms: Forms, scope: InstanceId | TypeId | null, shape: V
                 }
             }
         }
-        throw new Error("Missing parameter of Rust enum");
+        throw new Error("Missing parameter of Rust family");
     }
     const contract = forms.program.types.at(scope).shape;
     if (is<InterfaceType>(contract)) {
@@ -298,7 +303,18 @@ function argument(
             );
             return new Type("Vec", tree.types.add(child), null, null);
         }
-        if ((kind.same(kindUnion) || kind.same(kindNominal)) && forms.layout.families.applied(id)) {
+        if (kind.same(kindBlock)) {
+            const carrier = forms.program.types.carrier(id);
+            if (carrier !== null) {
+                const child = argument(tree, forms, scope, forms.program.types.argument(open, 0), carrier.element);
+                const block = representation(tree, carrier, forms.program.types.kind(carrier.element), child, false);
+                if (block !== null) {
+                    return block;
+                }
+            }
+            throw new Error("Missing Rust block element");
+        }
+        if ((kind.same(kindUnion) || kind.same(kindRecord) || kind.same(kindNominal)) && forms.layout.families.applied(id)) {
             const actuals = typeArguments(tree, forms, scope, open, id);
             const value = application(tree, forms, id, actuals);
             return kind.same(kindUnion) && nullable(forms.program, id)
@@ -346,11 +362,12 @@ export function fieldStorage(tree: mut<Tree>, forms: Forms, owner: TypeId, index
         return storage;
     }
     const field = forms.program.field(forms.program.at(fields, index));
-    const open = field.declared;
+    const record = forms.layout.families.source.record(owner);
+    const open = record === null ? field.declared : forms.program.types.argument(record.pattern, index);
     if (open === null || !forms.program.types.at(open).open) {
         return storage;
     }
-    const value = argument(tree, forms, null, open, field.type);
+    const value = argument(tree, forms, record === null ? null : owner, open, field.type);
     if (field.content.owned()) {
         return value;
     }
@@ -500,8 +517,8 @@ function constrains(forms: Forms, id: InstanceId, open: TypeId, closed: TypeId, 
         return value !== null && constrains(forms, id, payload, value, slot);
     }
     if (
-        !kind.same(kindList) &&
-        !((kind.same(kindNominal) || kind.same(kindUnion)) && forms.layout.families.applied(closed))
+        !kind.same(kindList) && !kind.same(kindBlock) &&
+        !((kind.same(kindNominal) || kind.same(kindRecord) || kind.same(kindUnion)) && forms.layout.families.applied(closed))
     ) {
         return false;
     }

@@ -1,18 +1,18 @@
 import { PairIndex } from "../../base/identity/pair-index.js";
-import type { TypeId, UnionUse } from "../rows/type-rows.js";
+import type { TypeId, AliasUse } from "../rows/type-rows.js";
 import type { mut } from "../../platform/core.js";
 import { type List, createList, appendRow, rowAt, rowCount } from "../../platform/list.js";
 
-export class UnionAliases {
+export class AliasUses {
     private positions: PairIndex;
-    private uses: List<UnionUse>;
+    private uses: List<AliasUse>;
 
     constructor() {
         this.positions = new PairIndex();
-        this.uses = createList<UnionUse>();
+        this.uses = createList<AliasUse>();
     }
 
-    record(this: mut<UnionAliases>, type: TypeId, usage: UnionUse): void {
+    record(this: mut<AliasUses>, type: TypeId, usage: AliasUse): void {
         const position = this.positions.insert(type.position, 0, rowCount(this.uses));
         if (position === null) {
             appendRow(this.uses, usage);
@@ -24,7 +24,7 @@ export class UnionAliases {
         }
     }
 
-    application(type: TypeId): UnionUse | null {
+    application(type: TypeId): AliasUse | null {
         const index = this.positions.lookup(type.position, 0);
         return index === null || this.positions.lookup(type.position, 1) !== null ? null : rowAt(this.uses, index);
     }

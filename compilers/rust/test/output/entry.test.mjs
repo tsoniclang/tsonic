@@ -902,3 +902,36 @@ test("version sorted imports wrap packed members within the source line width", 
     const result = execute(folder, build(folder, false), []);
     assert.equal(result.status, 0, result.stderr);
 });
+
+test("map storage shares one row family and preserves the key and value roles", () => {
+    const { project, diagnostic } = emit(`import { Map } from "common:collections";
+export function run(key: string, number: int32): boolean {
+    let numbers = new Map<string, int32>();
+    let names = new Map<int32, string>();
+    let words = new Map<string, string>();
+    let pairs = new Map<int32, int32>();
+    numbers.set(key, number);
+    names.set(number, key);
+    words.set(key, "before");
+    pairs.set(number, 37);
+    const previous = words.replace(key, "after");
+    const removed = names.remove(number);
+    if ((previous ?? "") !== "before" || removed === null || removed !== key || names.containsKey(number)) return false;
+    const result = (numbers.get(key) ?? 0) === number && (words.get(key) ?? "") === "after" && (pairs.get(number) ?? 0) === 37;
+    pairs.clear();
+    return result && pairs.len() === 0;
+}`);
+    assert.equal(diagnostic, null, JSON.stringify(diagnostic));
+    const code = project.files.filter(file => file.path.endsWith(".rs")).map(file => file.text).join("\n");
+    for (const name of ["Map", "Order", "Rows"]) {
+        const definitions = [...code.matchAll(new RegExp("pub struct " + name + "\\w*[^\\n{]*", "g"))];
+        assert.deepEqual(definitions.map(match => match[0].trim()), [`pub struct ${name}<T, U>`]);
+    }
+    assert.match(code, /data: Block<(?:\w+::)*Row<T, U>>/);
+    assert.equal(code.match(/pub struct Row<T, U>/g)?.length, 1);
+    assert.match(code, /pub struct Row<T, U> \{[^}]*key: T,[^}]*value: U,/);
+    runClient(project, `fn main() {
+        assert!(library::run("word", 42).unwrap());
+        assert!(library::run("", -4).unwrap());
+    }`);
+});

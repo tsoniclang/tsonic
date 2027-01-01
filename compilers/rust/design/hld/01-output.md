@@ -1028,10 +1028,19 @@ element would have native destruction as a separate local.
 Classify Rust storage before refining definitions. A value with no
 physical release or with ordinary Rust drop on every path contributes
 the native key. Preserve planned calls, including an observable release
-order, failure, an executor input and a recursive queue. Give the physical
-classification to the shared comparison of release paths. Use its keys
-at corresponding type parameter positions in layouts and routines. The
-identity of an application is insufficient to distinguish two paths.
+order, failure, an executor input and a recursive queue. Shared compares the selected fields, calls, endings and continuations.
+Supply physical layout and routine keys to that comparison. Use the
+same Rust type parameter when a bound can express the operation. Keep
+ordinary native drop free of a release bound. Distinguish explicit
+fallible or executor-dependent work when its calling convention differs.
+Keep a concrete queued recursive payload separate. Rank the more general
+representative first within each compatible group. Rank never joins groups.
+
+Use the selected record pattern for an open structural value. Its
+parameter identities, declaration and field roles come from shared,
+including when two arguments have the same closed type. Substitute the
+element of a storage block through that same pattern. Use the ordinary
+Rust block representation, record fields and module naming rules.
 
 One plan owns native destruction, the selected recursive group, the
 representation of each release call and the distinction between a field

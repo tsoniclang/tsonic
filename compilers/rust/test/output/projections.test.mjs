@@ -979,3 +979,30 @@ export function length():uint32 {
     assert.match(text, /text: Option<&str>/);
     checkClient(project, "assert_eq!(library::length(), 3);");
 });
+
+test("a first argument copies its source before a nested argument moves it", () => {
+    const { project, diagnostic } = emit(`
+class Member {
+    readonly name: string;
+    constructor(name: owned<string>) { this.name = name; }
+}
+class Subject {
+    readonly value: Member | null;
+    constructor(value: Member | null) { this.value = value; }
+}
+class Named {
+    readonly name: string;
+    readonly subject: Subject;
+    constructor(name: owned<string>, subject: Subject) { this.name = name; this.subject = subject; }
+}
+export function run(name: owned<string>): boolean {
+    const result = new Named(name, new Subject(new Member(name)));
+    const member = result.subject.value;
+    return member !== null && member.name === result.name;
+}`);
+    assert.equal(diagnostic, null, JSON.stringify(diagnostic));
+    const body = project.files.find(row => row.path === "app/main.rs").text;
+    const copy = body.indexOf("name.to_owned()");
+    assert.ok(copy >= 0 && copy < body.indexOf("Member::new("), body);
+    checkClient(project, 'assert!(library::run(String::from("kept")));');
+});

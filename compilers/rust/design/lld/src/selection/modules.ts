@@ -1,4 +1,5 @@
 /** [lld]
+ * Use the selected alias origin as the home of a retained record family when supplied.
  * Include the module of a selected unique application alias in addition to the nominal declaration.
  * Register and emit a generic definition in its declaring module, independently of closed aliases.
  * Owns: Which module becomes which file, and its name in the crate.

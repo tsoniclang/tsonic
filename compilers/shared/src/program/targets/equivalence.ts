@@ -24,7 +24,8 @@ import { is, type borrow, type uint32 } from "../../platform/core.js";
 import { rowAt, rowCount, type List } from "../../platform/list.js";
 import type { Fault, NumericOperation } from "../../types/domains/operators.js";
 import { sameTypeId, type TypeId } from "../../types/rows/type-rows.js";
-import { type EntryOrder, sameSite, points, location, components, binding } from "./control/cleanup.js";
+import { type EntryOrder, sameSite, location, components } from "./control/cleanup.js";
+import { points, binding } from "./control/correspondence.js";
 import type { SourceSite } from "../rows/program.js";
 import {
     type Access,

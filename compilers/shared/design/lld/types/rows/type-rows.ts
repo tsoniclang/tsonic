@@ -102,7 +102,7 @@ export class Quotes implements ImplicitlyCopyable {
 }
 
 /** [lld] One application of a checked union alias, preserving declared argument order. */
-export class UnionUse implements ImplicitlyCopyable {
+export class AliasUse implements ImplicitlyCopyable {
     readonly declaration: DeclarationId;
     readonly template: TypeId;
     readonly actuals: TypeRange;

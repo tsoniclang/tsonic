@@ -3,9 +3,10 @@ import type { Cloned } from "../../tree/expression.js";
 import type { Expression } from "../../tree/expression.js";
 import type { PairIndex } from "@base/identity/pair-index";
 /** [lld]
+ * Project the fields of a structural record through its shared pattern. Preserve block storage and substitute its open element with the same family operation as elsewhere.
  * Build the routine predicates from substituted subjects and trait arguments. Give each loan in an applied predicate a distinct quantified name beyond the surrounding declaration.
  * A whole borrowed result never introduces a Copy bound solely from the bitwise representation of a particular enum.
- * For a tagged family look up the declared arm in SharedUnion.pattern. Bind each variable by the exact parameter type of that pattern.
+ * For a tagged family look up the declared arm in SharedShape.pattern. Bind each variable by the exact parameter type of that pattern.
  * A planned field operation on a generic container must also have the bound on its stored element.
  * Substitute the referent of a parameter field under its original address and preserve the lifetime of that address, including after other loan fields.
  * Collect a static end bound for a retained argument only when emitting a physical release call. Select ordinary, fallible and executor forms separately. Preserve the Rust type argument order.

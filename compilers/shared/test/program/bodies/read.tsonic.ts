@@ -255,7 +255,9 @@ export function frameArguments(assembly: Assembly, selected: Selection, number: 
 export function exactRoutines(assembly: Assembly, selected: Selection): List<uint32> {
     const program: borrow<Program> = assembly.program;
     const definitions = new Definitions(program, selected, false);
-    const groups = definitions.refine(zeros(program.types.count()), zeros(program.instances()));
+    const types = zeros(program.types.count());
+    const calls = zeros(program.instances());
+    const groups = definitions.refine(types, calls, types, calls);
     return representatives(program, groups);
 }
 
@@ -269,7 +271,8 @@ export function requirementEffects(
     const definitions = new Definitions(program, selected, joined);
     let keys = zeros(program.instances());
     keys.replace(number, 1);
-    const refined = definitions.refine(zeros(program.types.count()), keys);
+    const types = zeros(program.types.count());
+    const refined = definitions.refine(types, keys, types, zeros(program.instances()));
     const body = selected.body(number, new Host());
     const id = new Id<InstanceKey>(number);
     let result = createList<boolean>();
@@ -306,35 +309,6 @@ export function familyRequirements(
     return move(result);
 }
 
-export function releaseClasses(
-    assembly: Assembly,
-    selected: Selection,
-    native: uint32 | null,
-    distinct: uint32 | null,
-): List<uint32> {
-    const program: borrow<Program> = assembly.program;
-    const definitions = new Definitions(program, selected, true);
-    let planned = zeros(program.types.count());
-    for (let i: uint32 = 0; i < program.types.count(); i += 1) {
-        const type = new Id<TypeRow>(i);
-        if (!program.types.open(type) && selected.facts.endWork(type)) {
-            planned.replace(i, 1);
-        }
-    }
-    if (native !== null) {
-        planned.replace(native, 0);
-    }
-    if (distinct !== null) {
-        planned.replace(distinct, 2);
-    }
-    const keys = definitions.releasePaths(planned);
-    let result = createList<uint32>();
-    for (let i: uint32 = 0; i < keys.count(); i += 1) {
-        appendRow(result, keys.at(i));
-    }
-    return move(result);
-}
-
 export function writtenDefinitions(
     assembly: Assembly,
     selected: Selection,
@@ -354,7 +328,19 @@ export function writtenDefinitions(
     if (routine !== null) {
         calls.replace(routine, 1);
     }
-    const refined = definitions.refine(fields, calls);
+    const refined = definitions.refine(fields, calls, zeros(fields.count()), zeros(calls.count()));
+    return representatives(program, refined);
+}
+
+// The same definitions when one routine must not represent its group.
+export function rankedDefinitions(assembly: Assembly, selected: Selection, routine: uint32): List<uint32> {
+    const program: borrow<Program> = assembly.program;
+    const definitions = new Definitions(program, selected, true);
+    const fields = zeros(program.types.count());
+    const calls = zeros(program.instances());
+    let ranks = zeros(program.instances());
+    ranks.replace(routine, 1);
+    const refined = definitions.refine(fields, calls, zeros(fields.count()), ranks);
     return representatives(program, refined);
 }
 

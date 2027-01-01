@@ -353,6 +353,13 @@ export function definitionHome(
         if (nominal !== null) {
             return program.site(nominal.origin).module;
         }
+        const record = families.source.record(type);
+        if (record !== null) {
+            const origin = record.origin;
+            if (origin !== null) {
+                return program.site(origin).module;
+            }
+        }
         const view = program.interfaceLayout(type);
         if (view !== null) {
             return program.site(view.origin).module;

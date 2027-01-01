@@ -145,7 +145,6 @@ export function writtenDefinitions(api) {
     assert.notEqual(separated[left], separated[right]);
     assert.deepEqual(base, api.writtenDefinitions(assembly, selected, null, null));
     cleanupDefinitions(api);
-    releaseClasses(api);
     forwardedRule(api);
     requirementEffects(api);
     appliedRule(api);
@@ -448,6 +447,7 @@ function literalDefinitions(api) {
 // itself has no release duty. Keep checked arithmetic and both throw edges.
 function checkedOperations(api) {
     const source = `
+        import { Block, allocate, capacity } from "lang:storage";
         function pop<T>(rows: mut<T[]>): T {
             const count = rows.len();
             if (count === 0) throw new Error("empty");
@@ -473,8 +473,15 @@ function checkedOperations(api) {
             }
             return total;
         }
+        class Store<T> {
+            private data: Block<T>;
+            constructor() { this.data = allocate<T>(0); }
+            room(): uint32 { return capacity(this.data); }
+        }
         export function run(a: mut<int32[]>, b: mut<boolean[]>): boolean {
-            const same = sum<int32>(a, 3) === sum<boolean>(b, 4);
+            const one = new Store<int32>();
+            const two = new Store<boolean>();
+            const same = sum<int32>(a, 3) === sum<boolean>(b, 4) && one.room() === two.room();
             const x = exchange<int32>(a, 0, 42);
             const y = exchange<boolean>(b, 0, true);
             return same && pop<int32>(a) === x && pop<boolean>(b) === y;
@@ -486,50 +493,18 @@ function checkedOperations(api) {
     const rows = api
         .readings(assembly, selected)
         .map(({ number, device }) => api.readingBody(selected, number, device));
-    for (const name of ["pop", "exchange", "sum"]) {
+    for (const name of ["pop", "exchange", "sum", "constructor", "room"]) {
         const pair = rows.filter(b => b.definition.name === name);
         assert.equal(pair.length, 2, name);
         const [a, b] = pair.map(row => row.number);
         assert.equal(groups[a + 1], groups[b + 1], name);
         const split = api.writtenDefinitions(assembly, selected, null, b);
         assert.notEqual(split[a + 1], split[b + 1], name);
+        // A higher rank leaves the other member as the representative.
+        const ranked = api.rankedDefinitions(assembly, selected, groups[a + 1]);
+        assert.equal(ranked[a + 1], ranked[b + 1], name);
+        assert.notEqual(ranked[a + 1], groups[a + 1], name);
     }
-}
-
-function releaseClasses(api) {
-    const source = `
-        class First { @drop close(this: mut<First>): void {} }
-        class Second { @drop close(this: mut<Second>): void {} }
-        class Box<T> {
-            item: origins<T, value>;
-            constructor(value: owned<T>) { this.item = move(value); }
-        }
-        export function run(a: owned<First>, b: owned<Second>, c: owned<First|null>,
-            d: owned<Box<First>>, e: owned<Box<Second>>, f: owned<Box<First|null>>,
-            g: owned<Box<Box<First>>>, h: owned<Box<Box<Second>>>, i: int32): void {}
-    `;
-    const assembly = checked(api, { library: true, source });
-    const selected = api.textSelection(assembly, "run");
-    const body = api.textBody(selected, "run", null);
-    const ids = body.signature.parameters.map(id => api.textBinding(body, id.position).type.position);
-    function classes(native, different) {
-        const keys = api.releaseClasses(assembly, selected, native, different);
-        return ids.map(id => keys[id]);
-    }
-    const [a, b, c, d, e, f, g, h, i] = classes(null, null);
-    assert.equal(a, b);
-    assert.equal(d, e);
-    assert.equal(g, h);
-    assert.equal(i, 0);
-    assert.equal(new Set([a, c, d, f, g, i]).size, 6);
-    const split = classes(null, ids[0]);
-    for (const j of [0, 3, 6]) {
-        assert.notEqual(split[j], split[j + 1]);
-    }
-    const omitted = classes(ids[0], null);
-    assert.equal(omitted[0], 0);
-    assert.notEqual(omitted[3], omitted[4]);
-    assert.notEqual(omitted[6], omitted[7]);
 }
 
 function unionNames(api) {

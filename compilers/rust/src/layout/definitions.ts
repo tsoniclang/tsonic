@@ -16,7 +16,9 @@ import { Host, type SelectedBody } from "@program/targets/control/bodies";
 import type { Selection } from "@program/targets/control/select";
 import type { Definitions, Representatives } from "@program/targets/definitions";
 import {
+    kindBlock,
     kindCallable,
+    kindRecord,
     kindInterface,
     kindList,
     kindNominal,
@@ -74,7 +76,7 @@ function mentions(program: Program, type: TypeId, owner: TypeId, position: uint3
             }
         }
     }
-    if (kind.same(kindList) || kind.same(kindNominal)) {
+    if (kind.same(kindList) || kind.same(kindNominal) || kind.same(kindRecord) || kind.same(kindBlock)) {
         for (let i: uint32 = 0; i < program.types.argumentCount(type); i += 1) {
             if (mentions(program, program.types.argument(type, i), owner, position)) {
                 return true;
@@ -84,8 +86,8 @@ function mentions(program: Program, type: TypeId, owner: TypeId, position: uint3
     return false;
 }
 
-function corresponding(source: Definitions, type: TypeId, image: TypeId): boolean {
-    const binding = source.union(type);
+function corresponding(program: Program, source: Definitions, type: TypeId, image: TypeId): boolean {
+    const binding = program.types.kind(type).same(kindRecord) ? source.record(type) : source.union(type);
     if (binding === null || rowCount(binding.parameters) === 0) {
         return false;
     }
@@ -98,7 +100,7 @@ function corresponding(source: Definitions, type: TypeId, image: TypeId): boolea
 }
 
 function supportedChoice(program: Program, source: Definitions, type: TypeId, boxes: Boxes): boolean {
-    if (!corresponding(source, type, type)) {
+    if (!corresponding(program, source, type, type)) {
         return false;
     }
     for (let i: uint32 = 0; i < program.types.memberCount(type); i += 1) {
@@ -123,12 +125,15 @@ function supportedOpen(program: Program, source: Definitions, open: TypeId, clos
     if (kind.same(kindUnion)) {
         const payload = optionalPayload(program, open);
         if (payload === null) {
-            return corresponding(source, closed, open);
+            return corresponding(program, source, closed, open);
         }
         const value = optionalPayload(program, closed);
         return value !== null && supportedOpen(program, source, payload, value);
     }
-    if ((!kind.same(kindList) && !kind.same(kindNominal)) || !kind.same(program.types.kind(closed))) {
+    if (kind.same(kindRecord)) {
+        return corresponding(program, source, closed, open);
+    }
+    if ((!kind.same(kindList) && !kind.same(kindNominal) && !kind.same(kindBlock)) || !kind.same(program.types.kind(closed))) {
         return false;
     }
     const count = program.types.argumentCount(open);
@@ -144,6 +149,22 @@ function supportedOpen(program: Program, source: Definitions, open: TypeId, clos
 }
 
 function supported(program: Program, selection: Selection, source: Definitions, type: TypeId): boolean {
+    if (program.types.kind(type).same(kindRecord)) {
+        const record = source.record(type);
+        const fields = program.fieldsOf(type);
+        if (record === null || fields === null || !corresponding(program, source, type, type)) {
+            return false;
+        }
+        for (let i: uint32 = 0; i < fields.count; i += 1) {
+            const field = program.field(program.at(fields, i));
+            const pattern = program.types.argument(record.pattern, i);
+            if (!supportedOpen(program, source, pattern, field.type) ||
+                (program.types.open(pattern) && (!field.content.owned() || selection.facts.contents.containsLoan(field.type)))) {
+                return false;
+            }
+        }
+        return true;
+    }
     const layout = program.classLayout(type);
     if (layout === null || layout.form.reference || layout.form.external !== null || program.packed(type) !== null) {
         return false;
@@ -320,86 +341,53 @@ function variation(program: Program, source: Definitions, groups: Representative
     return move(positions);
 }
 
-// Native drop needs no static bound. Shared compares the ordered actions,
-// including paths through fields that carry the actual arguments.
-function selectedPaths(program: Program, ends: EndPlan, source: Definitions): Uint32Vector {
-    let operations = zeros(program.types.count());
-    for (let i: uint32 = 0; i < program.types.count(); i += 1) {
-        const type = new Id<TypeRow>(i);
-        if (!program.types.open(type)) {
-            operations.replace(i, ends.operation(type));
-        }
+// A native drop never adds a release trait to a generic parameter. The
+// explicit operation determines the bound at a use. Rank affects only the
+// representative, after shared has established correspondence.
+function rank(program: Program, ends: EndPlan, type: TypeId): uint32 {
+    if (!program.implicit(type)) {
+        return 0;
     }
-    return source.releasePaths(operations);
+    return ends.bitwise(type) ? 2 : 1;
 }
 
-// Each argument extends the preceding key. Keep disjoint spaces for a
-// concrete exception and a shared implementation.
-function extend(keys: mut<PairIndex>, prefix: uint32, path: uint32): uint32 {
-    const next = keys.count() + 1;
-    return keys.insert(prefix, path, next) ?? next;
-}
-
-function layoutKey(program: Program, paths: Uint32Vector, keys: mut<PairIndex>, type: TypeId): uint32 {
-    let key = extend(keys, 0, paths.at(type.position));
-    if (!tagged(program, type)) {
-        for (let i: uint32 = 0; i < program.types.argumentCount(type); i += 1) {
-            const item = program.types.argument(type, i);
-            key = extend(keys, key, paths.at(item.position));
-        }
-    }
-    return program.types.count() + key + 1;
-}
-
-function routineKey(
-    program: Program,
-    source: Definitions,
-    paths: Uint32Vector,
-    keys: mut<PairIndex>,
-    id: InstanceId,
-): uint32 {
-    let key: uint32 = 0;
+function routineRank(program: Program, ends: EndPlan, source: Definitions, id: InstanceId): uint32 {
     const app = program.instance(id).application;
     const owner = app.owner;
-    if (owner !== null) {
-        for (let i: uint32 = 0; i < arity(program, source, owner); i += 1) {
-            const item = argument(program, source, owner, owner, i);
-            key = extend(keys, key, paths.at(item.position));
+    let least: uint32 = 2;
+    const offset: uint32 = owner === null ? 0 : arity(program, source, owner);
+    for (let i: uint32 = 0; i < offset + app.actuals.count; i += 1) {
+        const item = owner !== null && i < offset ? argument(program, source, owner, owner, i) : program.at(app.actuals, i - offset);
+        const order = rank(program, ends, item);
+        if (order < least) {
+            least = order;
         }
     }
-    for (let i: uint32 = 0; i < app.actuals.count; i += 1) {
-        const item = program.at(app.actuals, i);
-        key = extend(keys, key, paths.at(item.position));
-    }
-    return key;
+    return least;
 }
 
-// The open storage remains a single definition when only a method
-// needs a concrete receiver. The method's implementation names the application.
+// A method can have a more specific representation than its receiver.
 function refine(
     program: Program,
-    selection: Selection,
+    ends: EndPlan,
     source: Definitions,
-    layouts: mut<Uint32Vector>,
-    paths: Uint32Vector,
+    layouts: Uint32Vector,
+    ranks: Uint32Vector,
 ): Representatives {
     const initial = routineCounts(source.groups, program.instances());
     let keys = new PairIndex();
-    let routes = new PairIndex();
     let bodies = zeros(program.instances());
+    let preferences = zeros(program.instances());
     for (let i: uint32 = 0; i < program.instances(); i += 1) {
         const id = new Id<InstanceKey>(i);
         if (initial.at(source.groups.routine(id).position) > 1) {
-            const key = convention(program, selection, source, keys, id);
-            if (key < program.instances()) {
-                bodies.replace(i, key);
-                continue;
-            }
-            const route = routineKey(program, source, paths, routes, id);
-            bodies.replace(i, program.instances() + extend(routes, route, key));
+            const key = convention(program, ends.selection, source, keys, id);
+            bodies.replace(i, key);
+            const order = routineRank(program, ends, source, id);
+            preferences.replace(i, order);
         }
     }
-    return source.refine(layouts, bodies);
+    return source.refine(layouts, bodies, ranks, preferences);
 }
 
 function fieldTaken(program: Program, fields: FieldNames, type: TypeId, name: string): boolean {
@@ -426,8 +414,7 @@ export class Families {
 
     constructor(program: Program, ends: EndPlan, source: Definitions, types: IdList<TypeRow>, exposed: uint32) {
         const selection: borrow<Selection> = ends.selection;
-        const paths = selectedPaths(program, ends, source);
-        let routes = new PairIndex();
+        let ranks = zeros(program.types.count());
         const initial = layoutCounts(source.groups, program.types.count(), types);
         let layouts = zeros(program.types.count());
         for (let i: uint32 = 0; i < types.count(); i += 1) {
@@ -440,19 +427,21 @@ export class Families {
                 i < exposed ||
                 ends.stepGroup(type) !== null ||
                 ends.boxes.has(type) ||
-                program.implicit(type) !== program.implicit(first) ||
-                ends.bitwise(type) !== ends.bitwise(first) ||
+                (!program.types.kind(type).same(kindRecord) &&
+                    (program.implicit(type) !== program.implicit(first) || ends.bitwise(type) !== ends.bitwise(first))) ||
                 !(tagged(program, type)
                     ? supportedChoice(program, source, type, ends.boxes)
                     : supported(program, selection, source, type))
             ) {
                 layouts.replace(type.position, type.position + 1);
             } else {
-                const key = layoutKey(program, paths, routes, type);
+                const key = program.types.count() + ends.operation(type) + 1;
                 layouts.replace(type.position, key);
+                const order = rank(program, ends, type);
+                ranks.replace(type.position, order);
             }
         }
-        const groups = refine(program, selection, source, layouts, paths);
+        const groups = refine(program, ends, source, layouts, ranks);
         this.source = source;
         this.layouts = layoutCounts(groups, program.types.count(), types);
         this.routines = routineCounts(groups, program.instances());
@@ -482,7 +471,11 @@ export class Families {
     private storage(program: Program, type: TypeId, position: uint32, ordered: boolean): boolean {
         const layout = program.classLayout(type);
         if (layout === null) {
-            return false;
+            const record = this.source.record(type);
+            if (record === null) {
+                return false;
+            }
+            return !ordered || this.ends.operation(this.argument(program, type, type, position)) !== 0;
         }
         for (let j: uint32 = 0; j < layout.fields.count; j += 1) {
             const field = program.field(program.at(layout.fields, j));
@@ -498,7 +491,7 @@ export class Families {
     }
 
     marker(program: Program, fields: FieldNames, type: TypeId): string | null {
-        if (!this.applied(type)) {
+        if (!this.applied(type) || program.types.kind(type).same(kindRecord)) {
             return null;
         }
         for (let i: uint32 = 0; i < program.types.argumentCount(type); i += 1) {

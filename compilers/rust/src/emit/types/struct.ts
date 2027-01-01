@@ -214,7 +214,7 @@ function structure(
     form.lifetimes = forms.lifetimeCount(type);
     let row = new Struct(forms.structs.name(type), run, form, method, attributes);
     if (forms.families.applied(type)) {
-        const parameters = structParameters(tree, program.types.argumentCount(type));
+        const parameters = structParameters(tree, forms.families.arity(program, type));
         row.parameters = parameters;
         if (method !== null) {
             row.releaseParameters = releaseParameters(tree, typesOf, type);

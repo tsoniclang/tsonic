@@ -1,5 +1,6 @@
 import type { Families } from "../layout/definitions.js";
 /** [lld]
+ * Prefer the selected record declaration name for a retained record family. Keep anonymous record naming for the other cases.
  * After allocating the family, reserve an independent closed alias in its own module when selection supplies one.
  * Reserve generic definition names in their defining modules using the declaration spelling.
  * The declared union pattern connects an actual alternative to its representative. Never infer the correspondence from its spelling.

@@ -4,9 +4,10 @@ import type { EndPlan } from "./ends.js";
  * A synthetic read of the same open result has its result convention. Declared locals, receiver and inputs are independent positions.
  * Use the common address convention for a borrowed formal, including an optional or tagged value proven to come from whole storage. Keep constructed views separate.
  * A nominal type parameter carries its internal loans in R. Keep the address convention of &R or &mut R, including when the parameter address occurs in a returned field. Preserve all address relations from the selected signature.
- * Use separate domains for layout and routine keys. Combine corresponding actuals using shared release classes in slot order. Keep queued recursive payloads separate when the queue stores the concrete payload type.
- * Use the physical end plan prepared before selection. Classify arguments by the release path keys supplied by shared. Test representation and storage independently.
- * Build the target physical release plan once before refinement. Separate a layout when its closed end is active. The same plan drives all later calls and cleanup. Unnamed, saved direct reads use the uniform parameter convention.
+ * Use separate domains for layout and routine keys. Keep queued recursive payloads concrete. Use only Rust storage, ABI, physical end and proof differences to refine the shared correspondence.
+ * Use the physical end plan once. Ordinary drop needs no bound. Use a release trait where an operation is uniform and separate incompatible failure and executor conventions.
+ * Supply a rank for each type and routine. Prefer the non-bitwise witness when the same body must handle either form. Keep shared splits. Unnamed, saved direct reads use the uniform parameter convention.
+ * A record family uses the selected pattern by field position. Its open parameters occur in real fields. Follow block elements under the same correspondence.
  * Keep synchronous static requirements on selected variable receivers. Separate unrepresentable calls before propagating splits. Collect bounds from the final groups only.
  * Use a shared union binding for each tagged layout. Require proven open and closed substitutions. Separate unrepresentable lifetime, owner, release and cleanup forms.
  * Recurse through one optional payload independently on both sides. Admit loans in fixed fields. A nominal argument behind a reference retains its own inner loans. Refine for a borrowed view, unsupported open shape, opaque call ABI or a result using a different representation. Direct read formals use &K across applications that can supply this address. Split a string read input from a family that demands an exact address. A str slice may designate part of an owner.
