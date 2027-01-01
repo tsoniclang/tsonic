@@ -1,3 +1,6 @@
+/** [lld] A native optional contributes no type declaration and no independently ranked positions. Project its payload in the enclosing use. For a tagged field verify every open argument by shared projection before using the binder through a containing list or class. */
+/** [lld] An optional uses the native payload convention. Compare its release, implicit copy and loan form rather than requiring a class layout for the optional itself. Split boxed payloads and a span versus a pointer. */
+/** [lld] Refine a shared tagged payload by representations and native parameter capabilities in pattern order. Project the arguments of both images through SharedUnion.argument. Use arm positions only for a family without a consistent parameter projection. Keep absent and fixed arms concrete. Do not merge distinct boxes, release paths or native loan conventions. */
 /** [lld] Identify the arm through the shared union pattern, then select the corresponding member of the family representative. */
 /** [lld] Join loan requirements across the members and the implementations selected by shared before choosing a native parameter or a stored place. */
 import type { Intrinsic } from "../tree/intrinsic.js";
@@ -24,6 +27,22 @@ export class Families {
     readonly source: origins<Definitions, program | layout>;
     readonly groups: Representatives;
     constructor(program: Program, layout: Layout, defined: Uint32Vector, visible: Uint32Vector) {
+        design();
+    }
+    /** [lld] Number of positions before projecting away fixed arguments, in the order of the retained union binder. */
+    unionCount(type: TypeId): uint32 {
+        design();
+    }
+    /** [lld] Return a formal spelling in binder order, or the head of a varying arm in payload order. */
+    unionName(program: Program, type: TypeId, position: uint32): string | null {
+        design();
+    }
+    /** [lld] Project an occurrence through the family's pattern. Require the unique corresponding argument, even for a use in a different open declaration. */
+    unionArgument(type: TypeId, image: TypeId, position: uint32): TypeId {
+        design();
+    }
+    /** [lld] Resolve the identity of a variable or complete payload to a varying parameter of this union. */
+    unionVariable(owner: TypeId, source: TypeId): uint32 | null {
         design();
     }
     variable(owner: TypeId | null, routine: InstanceId | null, position: uint32): uint32 | null {

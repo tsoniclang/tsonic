@@ -1,3 +1,4 @@
+import { tagged } from "../../layout/union.js";
 import { intrinsicDeinitable } from "../../tree/intrinsic.js";
 import { move, type owned } from "@platform/core";
 import type { Origin } from "@core/storage/origin";
@@ -167,7 +168,17 @@ export class Link {
             return;
         }
         let variables = new IdList<TypeParameter>();
-        if (owner !== null) {
+        if (owner !== null && tagged(this.program, owner)) {
+            const count = this.names.families.unionCount(owner);
+            for (let i: uint32 = 0; i < count; i += 1) {
+                const index = this.names.families.variable(owner, null, i);
+                if (index !== null) {
+                    const type = this.names.families.unionArgument(owner, owner, i);
+                    const name = this.names.families.unionName(this.program, owner, i);
+                    variables.append(this.variable(type, index, name));
+                }
+            }
+        } else if (owner !== null) {
             const formals = this.names.families.source.formals(owner);
             for (let i: uint32 = 0; i < this.program.types.argumentCount(owner); i += 1) {
                 const type = this.program.types.argument(owner, i);

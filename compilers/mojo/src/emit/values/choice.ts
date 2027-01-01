@@ -29,7 +29,7 @@ import {
 } from "../frame/expression.js";
 import type { Link } from "../frame/link.js";
 import { plainType } from "../../layout/shape.js";
-import { valueType, loanType, origin, spanArm } from "../types/typing.js";
+import { valueType, loanType, origin, spanArm, payloadType, receiverType } from "../types/typing.js";
 import { runtimeCall } from "../adapters/apply.js";
 import { runtimeTakeOption } from "../../runtime/catalog.js";
 
@@ -72,7 +72,7 @@ export function recordChoice(link: Link, type: TypeId): boolean {
 
 export function choiceArm(link: mut<Link>, union: TypeId, arm: TypeId): Id<Type> {
     if (!wrappedArm(link.program, union, arm)) {
-        return valueType(link, arm);
+        return payloadType(link, union, arm);
     }
     const binding = link.struct(arm);
     return link.plain(binding);
@@ -106,7 +106,7 @@ function viewArm(link: mut<Link>, union: TypeId, arm: TypeId, inside: boolean): 
     if (spanArm(link, arm)) {
         return link.typeOf1(intrinsicStringSpan, from);
     }
-    const target = valueType(link, arm);
+    const target = payloadType(link, union, arm);
     return link.typeOf2(intrinsicPointer, target, from);
 }
 
@@ -124,8 +124,13 @@ function selector(link: mut<Link>, union: TypeId, arm: TypeId, value: Expression
 export function choiceType(link: mut<Link>, type: TypeId, view: boolean): Id<Type> {
     const binding = link.library("std.utils", "Variant");
     let arms = new IdList<Type>();
-    for (let i: uint32 = 0; i < link.program.types.memberCount(type); i += 1) {
-        const arm = link.program.types.member(type, i);
+    const representative = link.names.families.groups.layout(type);
+    for (let i: uint32 = 0; i < link.program.types.memberCount(representative); i += 1) {
+        const payload = link.program.types.member(representative, i);
+        const arm = representative.same(type) ? payload : link.names.families.source.arm(type, payload);
+        if (arm === null) {
+            throw new Error("A Variant argument lost its shared payload");
+        }
         arms.append(view ? viewArm(link, type, arm, true) : choiceArm(link, type, arm));
     }
     const inputs = link.tree.types.run(arms);
@@ -171,7 +176,9 @@ export function makeChoice(link: mut<Link>, type: TypeId, arm: TypeId, value: Ex
     const payload = choiceType(link, type, false);
     const variant = typeValue(link.tree, payload);
     const inside = invoke1(link.tree, variant, item);
-    const shell = nativeType(link, type);
+    const owner = link.genericOwner;
+    const target = owner !== null && owner.same(type) ? receiverType(link, type) : valueType(link, type);
+    const shell = typeValue(link.tree, target);
     return invoke1(link.tree, shell, inside);
 }
 

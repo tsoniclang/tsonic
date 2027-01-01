@@ -7,7 +7,7 @@ import { carrierType } from "./carrier.js";
 import { Id } from "@base/identity/id";
 import { IdList } from "@base/identity/list";
 import type { ClassLayout, Field } from "@core/storage/layout";
-import { type borrow, Error, is, type mut, type uint32 } from "@platform/core";
+import { type borrow, Error, is, move, type mut, type uint32 } from "@platform/core";
 import {
     type Kind,
     kindArray,
@@ -26,7 +26,7 @@ import { fieldAt, fieldRun, ownStruct, rawPointer } from "../../layout/class.js"
 import { NativeOrigins, loanForm, loanMaybe, loanUnion, loanValue, loanView, loanWide } from "../../layout/loan.js";
 import { foreignClassName } from "../../layout/release.js";
 import { nativeCount, typeName } from "../../layout/shape.js";
-import { onlyArm } from "../../layout/union.js";
+import { onlyArm, tagged } from "../../layout/union.js";
 import {
     runtimeAsyncSequence,
     runtimeBox,
@@ -168,8 +168,43 @@ function structType(link: mut<Link>, type: TypeId): Id<Type> {
     return withOrigins(link, binding, type, inputs);
 }
 
+// Both the owner and its companion take the arguments of this occurrence.
+export function unionInputs(link: mut<Link>, type: TypeId, source: TypeId | null): IdList<Type> {
+    let inputs = new IdList<Type>();
+    if (!link.names.families.applied(type)) {
+        return move(inputs);
+    }
+    const count = link.names.families.unionCount(type);
+    for (let i: uint32 = 0; i < count; i += 1) {
+        if (link.names.families.variable(type, null, i) === null) {
+            continue;
+        }
+        const actual = link.names.families.unionArgument(type, type, i);
+        const declared = source === null ? null : link.names.families.unionArgument(type, source, i);
+        inputs.append(declaredType(link, declared, actual));
+    }
+    return move(inputs);
+}
+
+export function payloadType(link: mut<Link>, union: TypeId, arm: TypeId): Id<Type> {
+    const owner = link.genericOwner;
+    if (owner === null || !owner.same(union)) {
+        return valueType(link, arm);
+    }
+    const family = link.names.families.source.union(union);
+    const source = family === null ? null : link.names.families.source.arm(family.pattern, arm);
+    if (source === null) {
+        throw new Error("Missing the open payload of a shared union");
+    }
+    return declaredType(link, source, arm);
+}
+
 function specialized(link: mut<Link>, source: TypeId | null, type: TypeId): Id<Type> {
     const binding = link.struct(type);
+    if (tagged(link.program, type)) {
+        let argumentsList = unionInputs(link, type, source);
+        return withOrigins(link, binding, type, argumentsList);
+    }
     let inputs = new IdList<Type>();
     for (let i: uint32 = 0; i < link.program.types.argumentCount(type); i += 1) {
         if (link.names.families.variable(type, null, i) === null) {
@@ -204,6 +239,9 @@ function variableIndex(
     owner: TypeId | null,
     routine: Id<InstanceKey> | null,
 ): uint32 | null {
+    if (owner !== null && tagged(link.program, owner)) {
+        return link.names.families.unionVariable(owner, source);
+    }
     const shape = link.program.types.at(source).shape;
     if (!is<Variable>(shape) || shape.asked) {
         return null;
@@ -491,11 +529,13 @@ function lent(link: mut<Link>, type: TypeId, change: boolean): Id<Type> {
         const name = link.names.structs.at(type).readName;
         if (name !== null && !link.inDevice()) {
             const binding = link.companion(type, name);
+            let inputs = unionInputs(link, type, null);
+            inputs.append(from);
             if (changesLoans(link, type)) {
-                const changes = origin(link, true);
-                return link.typeOf2(binding, from, changes);
+                inputs.append(origin(link, true));
             }
-            return link.typeOf1(binding, from);
+            const run = link.tree.types.run(inputs);
+            return link.tree.types.add(new Type(binding, run));
         }
     }
     if (form.same(loanUnion)) {

@@ -1,14 +1,14 @@
 import { Cleanup } from "@core/storage/layout";
 import { intrinsicCopyable, intrinsicImplicitlyCopyable, intrinsicMovable } from "../tree/intrinsic.js";
 import type { Intrinsic } from "../tree/intrinsic.js";
-import { absence, onlyArm } from "./union.js";
+import { absence, onlyArm, tagged } from "./union.js";
 import { plainType } from "./shape.js";
-import { kindStaticValue, kindNominal, kindList } from "@types/domains/domains";
+import { kindString, kindStaticValue, kindNominal, kindList } from "@types/domains/domains";
 import { Id } from "@base/identity/id";
 import { PairIndex } from "@base/identity/pair-index";
 import { zeros, type Uint32Vector } from "@base/identity/uint32-vector";
 import type { InstanceId, InstanceKey } from "@core/storage/key";
-import { Error, is, move, type mut, type origins, type uint32 } from "@platform/core";
+import { type borrow, Error, is, move, type mut, type origins, type uint32 } from "@platform/core";
 import { rowAt, rowCount } from "@platform/list";
 import type { Program } from "@program/rows/program";
 import { Host, ConstructorBody } from "@program/targets/control/bodies";
@@ -76,7 +76,13 @@ class Paths {
 }
 
 // A fixed position may coincide with an actual. Only retained open positions vary.
-function nativePath(program: Program, layout: Layout, declared: TypeId | null, type: TypeId): boolean {
+function nativePath(
+    program: Program,
+    layout: Layout,
+    declared: TypeId | null,
+    type: TypeId,
+    source: Definitions | null,
+): boolean {
     if (declared === null || !program.types.at(declared).open) {
         return true;
     }
@@ -88,7 +94,21 @@ function nativePath(program: Program, layout: Layout, declared: TypeId | null, t
     const arm = onlyArm(program, declared);
     if (arm !== null) {
         const actual = onlyArm(program, type);
-        return actual !== null && !layout.boxes.has(actual) && nativePath(program, layout, arm, actual);
+        return actual !== null && !layout.boxes.has(actual) && nativePath(program, layout, arm, actual, source);
+    }
+    if (source !== null && tagged(program, declared) && tagged(program, type)) {
+        const family = source.union(type);
+        if (family === null) {
+            return false;
+        }
+        for (let i: uint32 = 0; i < rowCount(family.parameters); i += 1) {
+            const formal = family.argument(declared, i);
+            const argument = family.argument(type, i);
+            if (formal === null || argument === null || !nativePath(program, layout, formal, argument, source)) {
+                return false;
+            }
+        }
+        return true;
     }
     if (!kind.same(program.types.kind(type)) || !(kind.same(kindList) || kind.same(kindNominal))) {
         return false;
@@ -104,7 +124,9 @@ function nativePath(program: Program, layout: Layout, declared: TypeId | null, t
         return false;
     }
     for (let i: uint32 = 0; i < count; i += 1) {
-        if (!nativePath(program, layout, program.types.argument(declared, i), program.types.argument(type, i))) {
+        if (
+            !nativePath(program, layout, program.types.argument(declared, i), program.types.argument(type, i), source)
+        ) {
             return false;
         }
     }
@@ -144,7 +166,122 @@ function directRelease(program: Program, layout: Layout, type: TypeId): uint32 |
     return position;
 }
 
-function layoutKey(program: Program, layout: Layout, paths: mut<Paths>, type: TypeId): uint32 {
+// Keep the binder of the selected open union. If its formal arguments cannot
+// all be recovered, only complete arms can be parameters for this family.
+function payloadBinders(program: Program, source: Definitions, sizes: Uint32Vector): Uint32Vector {
+    let arms = zeros(program.types.count());
+    for (let i: uint32 = 0; i < arms.count(); i += 1) {
+        const type = new Id<TypeRow>(i);
+        const first = source.groups.layout(type).position;
+        if (sizes.at(first) < 2 || arms.at(first) !== 0 || !tagged(program, type)) {
+            continue;
+        }
+        const family = source.union(type);
+        if (family === null) {
+            continue;
+        }
+        if (rowCount(family.parameters) === 0) {
+            arms.replace(first, 1);
+        }
+        for (let j: uint32 = 0; j < rowCount(family.parameters); j += 1) {
+            if (family.argument(type, j) === null) {
+                arms.replace(first, 1);
+                break;
+            }
+        }
+    }
+    return move(arms);
+}
+
+class Payloads {
+    readonly program: borrow<Program, program>;
+    private readonly arms: Uint32Vector;
+
+    constructor(program: Program, source: Definitions, sizes: Uint32Vector) {
+        this.program = program;
+        this.arms = payloadBinders(program, source, sizes);
+    }
+
+    byArm(source: Definitions, type: TypeId): boolean {
+        return this.arms.at(source.groups.layout(type).position) !== 0;
+    }
+
+    count(source: Definitions, type: TypeId): uint32 {
+        const family = source.union(type);
+        if (family === null) {
+            throw new Error("A common tagged union needs an open definition");
+        }
+        return this.byArm(source, type) ? this.program.types.memberCount(family.pattern) : rowCount(family.parameters);
+    }
+
+    argument(source: Definitions, type: TypeId, image: TypeId, position: uint32): TypeId {
+        const family = source.union(type);
+        if (family !== null) {
+            const actual = this.byArm(source, type)
+                ? source.arm(image, this.program.types.member(family.pattern, position))
+                : family.argument(image, position);
+            if (actual !== null) {
+                return actual;
+            }
+        }
+        throw new Error("A common tagged union needs a corresponding argument");
+    }
+
+    key(layout: Layout, paths: mut<Paths>, type: TypeId, source: Definitions): uint32 {
+        const family = source.union(type);
+        const program: borrow<Program> = this.program;
+        if (
+            family === null ||
+            layout.reads(type) ||
+            layout.changes(type) ||
+            layout.releasing.requiresPlan(type) ||
+            program.packed(type) !== null
+        ) {
+            return 0;
+        }
+        let key = paths.step(0, program.implicit(type) ? 1 : 2);
+        key = paths.step(key, layout.releasing.has(type) ? 1 : 2);
+        for (let i: uint32 = 0; i < program.types.memberCount(family.pattern); i += 1) {
+            const member = program.types.member(family.pattern, i);
+            const arm = source.arm(type, member);
+            if (arm === null || layout.boxes.has(arm)) {
+                return 0;
+            }
+            if (absence(program, arm)) {
+                continue;
+            }
+            if (!this.byArm(source, type) && !nativePath(program, layout, member, arm, source)) {
+                return 0;
+            }
+            key = paths.step(key, program.implicit(arm) ? 1 : 2);
+            key = paths.step(key, loanForm(program, arm, false).whole ? 1 : 2);
+        }
+        const count = this.count(source, type);
+        for (let i: uint32 = 0; i < count; i += 1) {
+            const actual = this.argument(source, type, type, i);
+            if (absence(program, actual)) {
+                continue;
+            }
+            key = paths.argument(program, layout, key, actual);
+            if (key === 0) {
+                return 0;
+            }
+        }
+        return key;
+    }
+}
+
+function layoutKey(program: Program, layout: Layout, paths: mut<Paths>, type: TypeId, source: Definitions): uint32 {
+    const arm = onlyArm(program, type);
+    if (arm !== null) {
+        if (layout.boxes.has(arm) || layout.releasing.requiresPlan(type)) {
+            return 0;
+        }
+        const text = program.types.kind(arm).same(kindString);
+        const form = loanForm(program, arm, false);
+        const optional = paths.step(0, text ? 1 : form.whole ? 2 : 3);
+        return paths.argument(program, layout, optional, arm);
+    }
     if (
         !ownStruct(program, type) ||
         program.packed(type) !== null ||
@@ -158,7 +295,7 @@ function layoutKey(program: Program, layout: Layout, paths: mut<Paths>, type: Ty
     }
     for (let i: uint32 = 0; i < shape.fields.count; i += 1) {
         const field = program.field(program.at(shape.fields, i));
-        if (!nativePath(program, layout, field.declared, field.type)) {
+        if (!nativePath(program, layout, field.declared, field.type, source)) {
             return 0;
         }
     }
@@ -191,7 +328,7 @@ function routineKey(program: Program, layout: Layout, paths: mut<Paths>, id: Ins
             return 0;
         }
     }
-    if (!nativePath(program, layout, source.result(id), body.signature.result.type)) {
+    if (!nativePath(program, layout, source.result(id), body.signature.result.type, null)) {
         return 0;
     }
     for (let i: uint32 = 0; i < body.expressionCount(); i += 1) {
@@ -199,7 +336,8 @@ function routineKey(program: Program, layout: Layout, paths: mut<Paths>, id: Ins
         const row = body.expression(ref);
         if (
             row.reachable &&
-            (source.requirement(id, ref) !== null || !nativePath(program, layout, source.expression(id, ref), row.type))
+            (source.requirement(id, ref) !== null ||
+                !nativePath(program, layout, source.expression(id, ref), row.type, null))
         ) {
             return 0;
         }
@@ -216,7 +354,7 @@ function routineKey(program: Program, layout: Layout, paths: mut<Paths>, id: Ins
     for (let i: uint32 = 0; i < rowCount(body.bindings); i += 1) {
         const row = rowAt(body.bindings, i);
         const declared = row.declared;
-        if (!nativePath(program, layout, declared, row.type)) {
+        if (!nativePath(program, layout, declared, row.type, null)) {
             return 0;
         }
         if (declared === null || !program.types.at(declared).open || row.mode.owned()) {
@@ -272,12 +410,26 @@ function separateMembers(program: Program, layout: Layout, groups: Representativ
 }
 
 // A partially shared family can still call a specialization fixed in one position.
-function varyingLayouts(program: Program, groups: Representatives): PairIndex {
+function varyingLayouts(program: Program, groups: Representatives, source: Definitions, payloads: Payloads): PairIndex {
     let result = new PairIndex();
     for (let i: uint32 = 0; i < program.types.count(); i += 1) {
         const id = new Id<TypeRow>(i);
         const first = groups.layout(id);
         if (first.same(id)) {
+            continue;
+        }
+        if (onlyArm(program, id) !== null) {
+            continue;
+        }
+        if (tagged(program, id)) {
+            const count = payloads.count(source, first);
+            for (let j: uint32 = 0; j < count; j += 1) {
+                const left = payloads.argument(source, first, first, j);
+                const right = payloads.argument(source, first, id, j);
+                if (!left.same(right)) {
+                    result.insert(first.position, j, 1);
+                }
+            }
             continue;
         }
         for (let j: uint32 = 0; j < program.types.argumentCount(id); j += 1) {
@@ -331,6 +483,7 @@ function rank(positions: PairIndex, first: uint32, position: uint32): uint32 | n
 }
 
 export class Families {
+    private readonly payloads: origins<Payloads, program>;
     private readonly layoutsOpen: PairIndex;
     private readonly routinesOpen: PairIndex;
     readonly source: origins<Definitions, program | layout>;
@@ -344,6 +497,7 @@ export class Families {
         const bodies = program.instances();
         const shapes = layoutCounts(source.groups, types);
         const calls = routineCounts(source.groups, bodies);
+        const payloads = new Payloads(program, source, shapes);
         let layouts = zeros(types);
         let routines = zeros(bodies);
         let paths = new Paths(program, layout, source);
@@ -354,7 +508,9 @@ export class Families {
             }
             let key: uint32 = 0;
             if (defined.at(i) !== 0 && visible.at(i) === 0) {
-                key = layoutKey(program, layout, paths, type);
+                key = tagged(program, type)
+                    ? payloads.key(layout, paths, type, source)
+                    : layoutKey(program, layout, paths, type, source);
             }
             layouts.replace(i, key === 0 ? i + 1 : types + key);
         }
@@ -375,11 +531,51 @@ export class Families {
         }
         this.shapes = layoutCounts(groups, types);
         this.calls = routineCounts(groups, bodies);
-        this.layoutsOpen = varyingLayouts(program, groups);
+        this.layoutsOpen = varyingLayouts(program, groups, source, payloads);
+        this.payloads = move(payloads);
         this.routinesOpen = varyingRoutines(program, groups);
         this.groups = move(groups);
         this.source = move(source);
     }
+    unionCount(type: TypeId): uint32 {
+        return this.payloads.count(this.source, type);
+    }
+
+    unionName(program: Program, type: TypeId, position: uint32): string | null {
+        const family = this.source.union(type);
+        if (family === null) {
+            throw new Error("A shared union has no source");
+        }
+        if (!this.payloads.byArm(this.source, type)) {
+            return rowAt(family.parameters, position).name;
+        }
+        const arm = program.types.member(family.pattern, position);
+        const shape = program.types.at(arm).shape;
+        return is<ClassType>(shape) ? program.name(shape.declaration) : null;
+    }
+
+    unionArgument(type: TypeId, image: TypeId, position: uint32): TypeId {
+        return this.payloads.argument(this.source, type, image, position);
+    }
+
+    unionVariable(owner: TypeId, source: TypeId): uint32 | null {
+        const family = this.source.union(owner);
+        if (family === null) {
+            return null;
+        }
+        const count = this.unionCount(owner);
+        const arms = this.payloads.byArm(this.source, owner);
+        for (let i: uint32 = 0; i < count; i += 1) {
+            const formal = arms
+                ? this.payloads.program.types.member(family.pattern, i)
+                : rowAt(family.parameters, i).type;
+            if (formal.same(source)) {
+                return this.variable(owner, null, i);
+            }
+        }
+        return null;
+    }
+
     variable(owner: TypeId | null, routine: InstanceId | null, position: uint32): uint32 | null {
         if (routine !== null) {
             return rank(this.routinesOpen, this.groups.routine(routine).position, position);

@@ -1,3 +1,4 @@
+/** [lld] Use the declaration order for the alternatives of the native Variant. Project each arm into the use by the common correspondence. Use the payload type of the generic declaration for self access and for the target of a borrowed pointer. */
 /** [lld] The read type of a text arm is StringSpan at its own origin. The selector uses the same type. A projection keeps the span form. */
 /** [lld] Inspect the tag in the source union, then build the chosen arm using the destination union's own representation. */
 /** [lld] Use one Variant for a read, containing one alternative per source arm. Pointer alternatives retain their own origins. Scalar collisions use the same wrapper as the owner. A test and its projection must use exactly the same native type. */

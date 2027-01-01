@@ -64,7 +64,17 @@ import {
     takeName,
 } from "../values/fields.js";
 import { ending, structForm } from "../releases/ending.js";
-import { origin, changesLoans, loanType, loopParameter, readsLoans, valueType, spanArm } from "./typing.js";
+import {
+    origin,
+    changesLoans,
+    loanType,
+    loopParameter,
+    readsLoans,
+    spanArm,
+    payloadType,
+    unionInputs,
+    receiverType,
+} from "./typing.js";
 
 // Lowering §30.1. Native optionals own each arm and its empty state.
 
@@ -99,7 +109,7 @@ function takeField(link: mut<Link>, type: TypeId, arm: TypeId): Method {
         closeArms(link, type, arm, body);
     }
     const none = absence(link.program, arm);
-    const result = none ? link.plain(intrinsicNoneType) : valueType(link, arm);
+    const result = none ? link.plain(intrinsicNoneType) : payloadType(link, type, arm);
     let value = self;
     if (none) {
         const make = typeValue(link.tree, result);
@@ -260,7 +270,9 @@ function writeFields(link: mut<Link>, type: TypeId, binding: Id<Binding>, compan
     link.inside = false;
     fields.append(link.tree.fields.add(new StructField(native ? "payload" : "tag", payload)));
     let methods = new IdList<Method>();
-    let origins = new IdList<Type>();
+    const family = link.variables === null ? null : link.names.families.source.union(type);
+    const pattern = family === null ? null : family.pattern;
+    let origins = unionInputs(link, type, pattern);
     let count: uint32 = 0;
     for (let i: uint32 = 0; i < link.program.types.memberCount(type); i += 1) {
         const arm = link.program.types.member(type, i);
@@ -296,7 +308,7 @@ function writeFields(link: mut<Link>, type: TypeId, binding: Id<Binding>, compan
         }
         link.inside = true;
         const fieldName = itemName(link, type, arm);
-        const content = link.layout.boxes.has(arm) ? boxedType(link, type, arm) : valueType(link, arm);
+        const content = link.layout.boxes.has(arm) ? boxedType(link, type, arm) : payloadType(link, type, arm);
         const optional = link.typeOf1(intrinsicOptional, content);
         link.inside = false;
         fields.append(link.tree.fields.add(new StructField(fieldName, optional)));
@@ -326,7 +338,7 @@ function writeFields(link: mut<Link>, type: TypeId, binding: Id<Binding>, compan
     const params = link.tree.types.run(origins);
     const wide = !read && !native && count !== 0 && (readsLoans(link, type) || changes);
     const result = read
-        ? valueType(link, type)
+        ? receiverType(link, type)
         : wide
           ? loanType(link, type, false)
           : link.tree.types.add(new Type(companion, params));
@@ -341,11 +353,23 @@ function writeFields(link: mut<Link>, type: TypeId, binding: Id<Binding>, compan
     }
     const members = link.tree.fields.run(fields);
     const actions = link.tree.methods.run(methods);
-    link.item(new StructItem(binding, form, members, actions, null));
+    let item = new StructItem(binding, form, members, actions, null);
+    item.variables = link.variables;
+    link.item(item);
 }
 
 export function writeFieldChoice(link: mut<Link>, type: TypeId, binding: Id<Binding>, name: string): void {
     const companion = link.companion(type, name);
+    const generic = link.names.families.applied(type);
+    if (generic) {
+        link.parameters(type, null);
+    }
     writeFields(link, type, companion, companion, true);
+    if (generic) {
+        link.parameters(type, null);
+    }
     writeFields(link, type, binding, companion, false);
+    if (generic) {
+        link.parameters(null, null);
+    }
 }

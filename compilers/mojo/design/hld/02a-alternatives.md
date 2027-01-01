@@ -15,10 +15,19 @@ applications in a family.
 3. If neither binding is consistent, bind each varying payload under the
    name of its arm, in representative order.
 
-Shared supplies the bindings and arguments of each application. Never
+Read the binder, pattern and application arguments through
+`Definitions.union`. In the last case project each payload through
+`Definitions.arm`. Match the representative's arm order when applying
+the native Variant, including when a new substitution sorts differently.
+A reference inside the union uses its own type parameters. A reference
+from another declaration uses the arguments of that occurrence. Never
 infer them by comparing closed types. Separate incompatible bounds, origins,
 boxes and release paths. Ambiguous arm correspondence requires separate
 definitions.
+
+A native optional has no separate declaration. Keep its open payload
+when the box decision, loan form and native release agree. Closing the
+optional separately for each use would also split all enclosing classes.
 
 ### Read-only text arms
 

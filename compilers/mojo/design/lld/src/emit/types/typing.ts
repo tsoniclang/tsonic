@@ -1,3 +1,4 @@
+/** [lld] Specialize a tagged owner or companion from the occurrence of the open union. Select each payload by the pattern of the declaring union. A reference to a varying payload inside that declaration uses its own binder and bypasses the cache of closed types. */
 /** [lld] Resolve an open text declaration in the scope of the emitted routine or method. A varying parameter retains its pointer loan at both ends of a return. A fixed position uses the concrete text descriptor, even within an otherwise generic family. */
 /** [lld] A concrete read loan of host text carries the origin of its bytes. Use the same loan type for a result, field, local and optional payload. Preserve type variable, device and mutable address conventions. */
 /** [lld] Use the final native representatives for stored and interface loans. An input kept by one member preserves the same backing and calling convention for the whole family. */
@@ -102,6 +103,16 @@ export function spanArm(link: Link, type: TypeId): boolean {
     design();
 }
 export function loanType(link: mut<Link>, type: TypeId, change: boolean): Id<Type> {
+    design();
+}
+
+/** [lld] The type of a payload, projected into its own union declaration when applicable. */
+export function payloadType(link: mut<Link>, union: TypeId, arm: TypeId): Id<Type> {
+    design();
+}
+
+/** [lld] Supply the varying arguments in declaration order before any origins of the read view. */
+export function unionInputs(link: mut<Link>, type: TypeId, source: TypeId | null): IdList<Type> {
     design();
 }
 

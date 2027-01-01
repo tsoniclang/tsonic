@@ -530,6 +530,16 @@ test("generic frame arms keep their identity through lists, loans, moves and wid
     `;
     const calls = [{ call: "run", with: [], gives: 2 * (251 + 453) + 18 + 17 + 11 }];
     const content = { source, calls, library: true, accepted: ["run"] };
+    const { projects } = projectsOf(content);
+    const code = projects[0].files.map(file => file.text).join("\n");
+    for (const name of ["Frame", "Wide"]) {
+        assert.equal(code.match(new RegExp("^struct " + name + "\\[K: .*, V: ", "gm"))?.length, 1);
+        assert.equal(code.match(new RegExp("^struct " + name + "Read\\[K: .*, V: ", "gm"))?.length, 1);
+    }
+    assert.match(code, /Optional\[GuardFrame\[Self\.K, Self\.V\]\]/);
+    assert.match(code, /Frame\[Subject, State\]/);
+    assert.match(code, /Frame\[Region, Support\]/);
+    assert.doesNotMatch(code, /OrMore/);
     const { ran, wrong } = await runCalls(compiler(), [{ name: "generic frames", content }], { runAll });
     assert.deepEqual(wrong, []);
     assert.equal(ran, 1);
