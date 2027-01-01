@@ -23,6 +23,8 @@
  * the caller's own witness needs no end. Keep separate operations at the same position.
  * End demand traverses only owned record fields. Neither a read nor a mutable loan owns the parameter.
  * Resolve the positions and receiver aliases of the selected routine through shared Subject. Take a closed argument from that same subject.
+ * For each varying slot supply the direct and forwarded operations for all applications, including
+ * the representative. Option delegates to its present argument. Request the implementation there.
  */
 import { design } from "../../design.js";
 import type { InstanceId, RequirementKey } from "@core/storage/key";

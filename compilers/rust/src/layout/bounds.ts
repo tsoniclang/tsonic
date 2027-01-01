@@ -1,3 +1,4 @@
+import { optionalPayload } from "@program/types/type-contents";
 import { MachineTarget, Storage, storageEnd } from "@core/operations/machine";
 import { BindingRef } from "@core/bodies/structure";
 import { EndValue, EndRange, EndOffer } from "@program/targets/control/cleanup";
@@ -576,12 +577,12 @@ function releaseDemand(view: Choices, ends: EndPlan, edges: List<Forwarding>, se
 
 // End traits live on the argument's type, not on the type using it.
 // Supply only the operations that a retained routine actually requires.
-function endSuppliers(view: Choices, ends: EndPlan, required: PairIndex): PairIndex {
+function endSuppliers(view: Choices, ends: EndPlan, required: PairIndex, forwarded: PairIndex): PairIndex {
     let result = new PairIndex();
     for (let i: uint32 = 0; i < view.program.instances(); i += 1) {
         const id = new Id<InstanceKey>(i);
         const first = view.groups.routine(id);
-        if (first.same(id) || !ends.selection.facts.index.body(i)) {
+        if (!ends.selection.facts.index.body(i)) {
             continue;
         }
         const app = view.program.instance(id).application;
@@ -591,14 +592,21 @@ function endSuppliers(view: Choices, ends: EndPlan, required: PairIndex): PairIn
             if (view.positions.lookup(first.position, j) === null || required.lookup(first.position, j) === null) {
                 continue;
             }
-            const wanted = ends.operation(view.closed(first, j));
-            const type = view.closed(id, j);
+            const local = ends.operation(view.closed(first, j));
+            const argumentType = view.closed(id, j);
+            // The runtime implements Option<T> in terms of the same operation on T.
+            const type = optionalPayload(view.program, argumentType) ?? argumentType;
             if (ends.releasing.has(type) && !ends.ends(type)) {
                 continue;
             }
-            const supplied = ends.consumingEnd(type);
-            const actual: uint32 = supplied && ends.nativeEnd(type) ? 1 : ends.operation(type);
-            if ((wanted === 1 || wanted === 2) && actual < wanted) {
+            const actual: uint32 = ends.consumingEnd(type) && ends.nativeEnd(type) ? 1 : ends.operation(type);
+            for (let wanted: uint32 = 1; wanted <= 2; wanted += 1) {
+                if (
+                    actual >= wanted ||
+                    (wanted !== local && forwarded.lookup(first.position, j * 4 + wanted) === null)
+                ) {
+                    continue;
+                }
                 result.insert(type.position, wanted, 1);
                 if (actual === 0) {
                     result.insert(view.groups.layout(type).position, wanted + 2, 1);
@@ -632,8 +640,8 @@ export class Bounds {
         const edges = collect(view, ends.selection, witnesses, terms, direct);
         let forwarded = new PairIndex();
         const releases = releaseDemand(view, ends, edges, forwarded);
+        this.suppliers = endSuppliers(view, ends, releases, forwarded);
         this.forwarded = move(forwarded);
-        this.suppliers = endSuppliers(view, ends, releases);
         this.releases = move(releases);
 
         const implementations = applications(program, witnesses, terms);

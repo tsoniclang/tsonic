@@ -807,9 +807,9 @@ export function total(): int32 {
 }`);
     assert.equal(diagnostic, null, JSON.stringify(diagnostic));
     const text = project.files.map(file => file.text).join("\n");
-    assert.equal(text.match(/\bstruct RecordKeyValue\w*\b/g)?.length, 1);
-    assert.match(text, /struct RecordKeyValue\w*<K, V>\s*\{[^}]*key: K,[^}]*value: V/);
-    assert.match(text, /RecordKeyValue\w*<&'\w+ [A-Z]\w*, /);
+    assert.equal(text.match(/\bstruct Entry\b/g)?.length, 1);
+    assert.match(text, /struct Entry<K, V>\s*\{[^}]*key: K,[^}]*value: V/);
+    assert.match(text, /Entry<&'\w+ str, &'\w+ U>/);
     runClient(project, "fn main(){assert_eq!(library::total().unwrap(),42);}");
 });
 

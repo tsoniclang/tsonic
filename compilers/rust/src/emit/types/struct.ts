@@ -267,7 +267,7 @@ class Suppliers {
         if (!ordinary && !checked) {
             return true;
         }
-        const count = families.applied(type) ? families.arity(forms.program, type) : 0;
+        const count: uint32 = families.applied(type) ? families.arity(forms.program, type) : 0;
         const parameters = row === null ? structParameters(tree, count) : row.parameters;
         const name = row === null ? forms.layout.structs.unions.name(forms.program, type, false) : row.name;
         const lifetimes: uint32 = row === null ? (forms.layout.lifetime(type) ? 1 : 0) : row.form.lifetimes;
