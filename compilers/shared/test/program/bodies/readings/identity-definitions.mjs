@@ -7,8 +7,8 @@ export function identityDefinitions(api) {
     const source = `
         import { typeid } from "lang:ast";
         class Cell<T> {
-            value: T;
-            constructor(value: T) { this.value = value; }
+            values: T[];
+            constructor() { this.values = []; }
         }
         function reserve<T>(): uint32 { return typeid<T>(); }
         function outer<T>(): uint32 { return reserve<Cell<T>>(); }
