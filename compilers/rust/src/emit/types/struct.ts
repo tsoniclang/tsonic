@@ -195,6 +195,7 @@ function structure(
         forms.selection.facts.contents.finish(type),
         tree.fields.count() - fields.count,
     );
+    form.authored = true;
     form.lifetimes = forms.lifetimeCount(type);
     let row = new Struct(forms.structs.name(type), run, form, method, attributes);
     if (forms.families.applied(type)) {

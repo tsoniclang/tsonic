@@ -120,10 +120,6 @@ export function emitSelected(program: Program, options: RustOptions, output: mut
     if (bound !== null) {
         return refused(bound);
     }
-    let types = emitTypes(program, layout, structs, modules);
-    if (is<Refusal>(types)) {
-        return refused(types);
-    }
     let drafts = createList<Draft>();
     let manifest = new RustManifest(program.main !== null, createList<string>(), createList<RustExport>());
     let root = new Tree();
@@ -138,7 +134,11 @@ export function emitSelected(program: Program, options: RustOptions, output: mut
             return refused(reason);
         }
     }
-    callDemand(root.usage, new Forms(program, layout), structs);
+    callDemand(root.usage, program, layout, structs);
+    let types = emitTypes(program, layout, structs, modules);
+    if (is<Refusal>(types)) {
+        return refused(types);
+    }
     const missing = addModules(new Forms(program, layout), modules.files, root, manifest, drafts);
     if (missing !== null) {
         return refused(missing);
@@ -204,7 +204,7 @@ function addModules(
     let siblings = new RustNames();
     for (let i: uint32 = 0; i < rowCount(selected); i += 1) {
         const file = rowAt(selected, i);
-        const tree = emitModule(forms.program, file, forms.layout, root.usage);
+        const tree = emitModule(forms.program, file, forms.layout);
         if (is<Refusal>(tree)) {
             return tree;
         }

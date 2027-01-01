@@ -1,4 +1,5 @@
 /** [lld]
+ * Keep source origins independent of field spelling. The field table includes generated captures.
  * Use _identity for empty reference classes and _ts0_stride for a conditional identity marker. Their contents are never read.
  * Record authored declarations of structures and fields at their emitted words. Do not record markers, uniqueness padding or synthetic storage.
  * Omit a plain unit return in trait declarations and implementations. A fallible unit method still returns Result.

@@ -7,12 +7,10 @@ import type { Program } from "@program/rows/program";
 import type { Refusal } from "@program/targets/refusal";
 import type { Layout } from "../layout/layout.js";
 import type { OutputModule } from "../selection/modules.js";
-import type { Usage } from "../tree/usage.js";
-import { arrowPath } from "../selection/names.js";
 import { Tree } from "../tree/tree.js";
 import { routine } from "./body.js";
 
-export function emitModule(program: Program, file: OutputModule, layout: Layout, usage: Usage): Tree | Refusal {
+export function emitModule(program: Program, file: OutputModule, layout: Layout): Tree | Refusal {
     let tree = new Tree();
     for (let i: uint32 = 0; i < rowCount(file.declarations); i += 1) {
         const row = rowAt(file.declarations, i);
@@ -40,12 +38,7 @@ export function emitModule(program: Program, file: OutputModule, layout: Layout,
         const id = file.arrows.at(i);
         const type = program.closure(id).type;
         const body = layout.selection.facts.bodies.closure(id);
-        if (
-            (layout.environments.variants.lookup(type.position, id.position) ?? 0) === 1 &&
-            !layout.environments.independent(type, body) &&
-            !usage.invokes(arrowPath(type)) &&
-            !usage.invokes(layout.routines.closure(id))
-        ) {
+        if (layout.environments.storageOnly(type, id)) {
             continue;
         }
         const refused = routine(link, body, new Host());

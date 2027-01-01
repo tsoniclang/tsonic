@@ -180,7 +180,7 @@ function authoredTypes(tree: Tree, prefix: string): boolean {
             }
         } else if (
             is<Struct>(item) &&
-            item.form.words !== null &&
+            item.form.authored &&
             tree.usage.names(concat("crate::", concat(prefix, item.name)))
         ) {
             return true;

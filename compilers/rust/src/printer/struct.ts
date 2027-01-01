@@ -85,7 +85,7 @@ export function structure(out: mut<Writer>, tree: Tree, row: Struct): void {
         out.text(row.form.copies.bits ? "#[derive(Clone, Copy)]" : "#[derive(Clone)]");
         out.line();
     }
-    if (row.form.words !== null) {
+    if (row.form.authored) {
         declarationSite(out, row.name);
     }
     out.text("pub struct ");
@@ -107,8 +107,7 @@ export function structure(out: mut<Writer>, tree: Tree, row: Struct): void {
 }
 
 function fieldWord(tree: Tree, row: Struct, index: uint32): string {
-    const first = row.form.words;
-    return first === null ? concat("field", decimal(index)) : tree.fields.row(first + index);
+    return tree.fields.row(row.form.words + index);
 }
 
 function fields(out: mut<Writer>, tree: Tree, row: Struct): void {
@@ -138,7 +137,7 @@ function fields(out: mut<Writer>, tree: Tree, row: Struct): void {
         const wrapper = field === null ? null : field.wrapper;
         attributes(out, tree, row.attributes, logical);
         const word = fieldWord(tree, row, logical);
-        if (row.form.words !== null) {
+        if (row.form.authored) {
             declarationSite(out, word);
         }
         out.text("pub(crate) ");

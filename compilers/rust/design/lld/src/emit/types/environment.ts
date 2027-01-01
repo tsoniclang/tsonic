@@ -1,4 +1,5 @@
 /** [lld]
+ * Keep captures with a native lifetime even in an environment without a call. Name only the fields with no read or explicit end as storage-only.
  * Owns: The struct of what an arrow has captured, and its two ends.
  * Excludes: Reading verification instructions or deciding program behavior.
  */
@@ -9,6 +10,11 @@ import type { mut, uint32 } from "@platform/core";
 import type { Selection } from "@program/targets/control/select";
 import type { Tree } from "../../tree/tree.js";
 import { type Forms } from "./typing.js";
+
+/** [lld] Choose a name for a held value only when it has no reader or explicit release. All three uses refer to this choice. */
+export function captureName(forms: Forms, id: ClosureId, index: uint32): string {
+    design();
+}
 
 export function environment(tree: mut<Tree>, forms: Forms, id: ClosureId): boolean {
     design();

@@ -246,6 +246,10 @@ export class Environments {
         this.independents.replace(type.position, 1);
     }
 
+    storageOnly(type: TypeId, id: ClosureId): boolean {
+        return (this.variants.lookup(type.position, id.position) ?? 0) === 1;
+    }
+
     mixed(type: TypeId): boolean {
         return this.independents.at(type.position) !== 0;
     }

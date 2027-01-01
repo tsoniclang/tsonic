@@ -1,4 +1,5 @@
 /** [lld]
+ * A structure stores its field spellings separately from its authored origin.
  * Store release binders independently of the ordinary declaration. A release requirement belongs on the implementation that calls it.
  * A static trait stores the declaration parameters or the implementation arguments. Only a dynamic trait has an object release entry.
  * The owned and loan enums share their binder list. A missing list preserves a concrete enum.
@@ -122,9 +123,11 @@ export class StructForm implements ImplicitlyCopyable {
     readonly copies: CopyForm;
     readonly identity: boolean;
     readonly access: uint32 | null;
-    readonly words: uint32 | null;
+    /** [lld] Only a source declaration provides authored lint sites. */
+    authored: boolean;
+    readonly words: uint32;
     readonly finish: boolean;
-    constructor(copies: CopyForm, identity: boolean, access: uint32 | null, finish: boolean, words: uint32 | null) {
+    constructor(copies: CopyForm, identity: boolean, access: uint32 | null, finish: boolean, words: uint32) {
         design();
     }
 }

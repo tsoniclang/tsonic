@@ -6,6 +6,8 @@
  */
 
 import type { OutputStructs } from "../../selection/structs.js";
+import type { Program } from "@program/rows/program";
+import type { Layout } from "../../layout/layout.js";
 import type { Usage } from "../../tree/usage.js";
 import { design } from "../../../design.js";
 import type { mut } from "@platform/core";
@@ -14,7 +16,7 @@ import type { Tree } from "../../tree/tree.js";
 import { type Forms } from "./typing.js";
 
 /** [lld] Record native call demands once before any module so later modules and exports can call an earlier stored body. */
-export function callDemand(usage: mut<Usage>, forms: Forms, structs: OutputStructs): void {
+export function callDemand(usage: mut<Usage>, program: Program, layout: mut<Layout>, structs: OutputStructs): void {
     design();
 }
 

@@ -104,7 +104,7 @@ import type { ExpressionId, Frame } from "../frame/frame.js";
 import { callerLoan, type Source } from "../frame/source.js";
 import { bound as checkBound, element, ElementOperands, readBase } from "../operations/list.js";
 import { awaitValue } from "../suspension/resume.js";
-import { captureSlot } from "../types/environment.js";
+import { captureName, captureSlot } from "../types/environment.js";
 import { Forms } from "../types/typing.js";
 import { ArmSource, common } from "../values/arm.js";
 import { zeroArray } from "../values/array.js";
@@ -113,7 +113,7 @@ import { arithmetic, checked, convert, logicalRight, relation, single } from "..
 import { fieldPlace } from "../values/storage.js";
 import { convertUnion, deliverUnion, readMember, storedView, test, widen, resultUnion } from "../values/union.js";
 import { wholeArm, coalesceTest, lendArms, lentFallback, sameForm, view } from "../values/view.js";
-import { identity, localField } from "../../layout/class.js";
+import { identity } from "../../layout/class.js";
 import { environmentName } from "../../layout/environment.js";
 import { absence, nullable } from "../../layout/union.js";
 import { concat } from "../../platform/format.js";
@@ -718,7 +718,7 @@ function writeFunctionValue(
         const supplied = operand(frame, page, use);
         const capture = deliverUnion(frame, page, use, supplied, slot.type);
         const value = captureSlot(page.layout.selection, target, i) ? frame.expression(new Optional(capture)) : capture;
-        fields.append(frame.tree.initializers.add(new Initializer(localField(i), value)));
+        fields.append(frame.tree.initializers.add(new Initializer(captureName(forms, target, i), value)));
     }
     const name = environmentName(target);
     const parts = frame.tree.initializers.run(fields);

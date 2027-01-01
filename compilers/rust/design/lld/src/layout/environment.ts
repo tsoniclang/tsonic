@@ -1,4 +1,5 @@
 /** [lld]
+ * After recording calls, leave only stored captures without an invocation marked as storage-only.
  * Record whether a capture is a stored enum case or a direct receiver. Only the former requires a call through the callable type.
  * Owns: Rust environment declarations, lifetimes and adapter names.
  * Excludes: Propagating retained suppliers or transfers through the call graph.
@@ -39,6 +40,11 @@ export class Environments {
 
     /** [lld] Record an arrow whose job a thread of its own invokes. The checked program gives such a job its own launch where it needs an executor. */
     retainIndependent(this: mut<Environments>, type: TypeId): void {
+        design();
+    }
+
+    /** [lld] A stored capture without an invocation still owns its fields until its end. */
+    storageOnly(type: TypeId, id: ClosureId): boolean {
         design();
     }
 

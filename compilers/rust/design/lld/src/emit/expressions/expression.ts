@@ -1,4 +1,5 @@
 /** [lld]
+ * Use the field spelling of the selected capture for each initializer.
  * Project through a small value parameter directly when it already denotes the local value.
  * Owns: Typed expression recursion and the consumption of each operand at its use.
  * Project a separated field from its slot and take the slot only on a selected move.

@@ -7,6 +7,7 @@ import type { OutputStructs } from "../../selection/structs.js";
 import type { Usage } from "../../tree/usage.js";
 import { Callable, Host, type Invocation, type Target } from "@program/targets/control/bodies";
 import type { Selection } from "@program/targets/control/select";
+import type { Program } from "@program/rows/program";
 import type { Layout } from "../../layout/layout.js";
 import { type Environments, environmentName } from "../../layout/environment.js";
 import type { Closure } from "@core/bodies/function";
@@ -25,10 +26,26 @@ import { Lending } from "../../layout/origins.js";
 import { arrowName, arrowPath, supplierTag } from "../../selection/names.js";
 import { Arrow, Supplier } from "../../tree/item.js";
 import type { Tree } from "../../tree/tree.js";
-import { type Forms, contentType, lentType } from "./typing.js";
+import { Forms, contentType, lentType } from "./typing.js";
 
 // Module order cannot decide whether to emit the body of a stored callback.
-export function callDemand(usage: mut<Usage>, forms: Forms, structs: OutputStructs): void {
+export function callDemand(usage: mut<Usage>, program: Program, layout: mut<Layout>, structs: OutputStructs): void {
+    collectCalls(usage, new Forms(program, layout), structs);
+    for (let i: uint32 = 0; i < layout.environments.variants.count(); i += 1) {
+        const id = new Id<ClosureKey>(layout.environments.variants.rightAt(i));
+        const type = program.closure(id).type;
+        const body = layout.selection.facts.bodies.closure(id);
+        if (
+            layout.environments.independent(type, body) ||
+            usage.invokes(arrowPath(type)) ||
+            usage.invokes(layout.routines.closure(id))
+        ) {
+            layout.environments.variants.replaceAt(i, 0);
+        }
+    }
+}
+
+function collectCalls(usage: mut<Usage>, forms: Forms, structs: OutputStructs): void {
     const selection: borrow<Selection> = forms.layout.selection;
     for (let i: uint32 = 0; i < structs.exposed; i += 1) {
         const type = structs.types.at(i);
