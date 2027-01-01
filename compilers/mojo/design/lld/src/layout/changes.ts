@@ -10,12 +10,16 @@ import type { TypeId } from "@types/rows/type-rows";
 
 export class Changes {
     /** [lld]
-     * A fixed point over owned fields, because a class can contain itself: the positions of a field of the same
-     * strong component are those of the whole. A parameter brings its own origins and adds none here.
+     * A loan belongs to the struct that declares it. Walk the declared type of each field beside its closed type:
+     * a mutable loan is one position, a parameter of the class is none, and a class inside adds its own positions
+     * and then those of its arguments. So `Map<K, V>` has the same positions for every V, and a field
+     * `Map<string, Resolver>` has those of Resolver. A field of the same strong component adds none, because it
+     * takes the origins of the whole. An interface or a function value is one erased position.
      */
     constructor(program: Program, selection: Selection) {
         design();
     }
+    /** [lld] The origin parameters for change in the header of its struct. */
     count(type: TypeId): uint32 {
         design();
     }

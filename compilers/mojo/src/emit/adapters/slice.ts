@@ -1,4 +1,3 @@
-import { eventAt } from "../frame/events.js";
 import type { SourceSite } from "@program/rows/program";
 import type { TypeId } from "@types/rows/type-rows";
 import type { Reading } from "../frame/source.js";

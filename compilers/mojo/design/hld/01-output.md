@@ -176,7 +176,7 @@ The [file disposition](writer.md#file-disposition) lists the transitions. This i
         constant.ts            Keep scalar constants in registers only for address-independent reads
         environment.ts         Storage of closed environments from supplied captures
         contracts.ts           Static requirement projections for native methods
-        changes.ts             one origin for each loan for change inside a type (planned)
+        changes.ts             one origin for each loan for change inside a type (not written yet)
         definitions.ts         native parameters of generic definitions and the two limits of Mojo
         layout.ts              Mojo storage and ABI choices using selection.facts.index, contents and outside
         loan.ts                Native pointer, view and independent scalar representation
