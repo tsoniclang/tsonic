@@ -698,7 +698,7 @@ function endSuppliers(view: Choices, ends: EndPlan, required: PairIndex): PairIn
             if (ends.releasing.has(type) && !ends.ends(type)) {
                 continue;
             }
-            const actual: uint32 = ends.consumingEnd(type) && ends.nativeEnd(type) ? 1 : ends.operation(type);
+            const actual: uint32 = ends.nativeEnd(type) ? 1 : ends.operation(type);
             for (let wanted: uint32 = 1; wanted <= 2; wanted += 1) {
                 if (actual >= wanted || required.lookup(first.position, j * 4 + wanted) === null) {
                     continue;

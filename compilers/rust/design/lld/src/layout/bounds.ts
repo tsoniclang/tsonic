@@ -29,6 +29,8 @@
  * address. Fix that operand in the producing method. Leave other record fields and the struct open.
  * Choose each demanded end once, including an ordered native element or a mixed end at the
  * representative. Carry the actual operation through calls and use the same table for bounds and implementations.
+ * A native end already provides Release. Native Drop writes it alongside Drop.
+ * Ask for an adapter only when the selected operation is stronger.
  */
 import { design } from "../../design.js";
 import type { InstanceId, RequirementKey } from "@core/storage/key";

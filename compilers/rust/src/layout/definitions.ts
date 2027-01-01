@@ -663,6 +663,32 @@ function needsExplicitHook(
     return false;
 }
 
+// A record field that never needs an explicit end can stay parametric
+// in every implementation, even when a single application needs this trait.
+function recordEnds(
+    program: Program,
+    ends: EndPlan,
+    source: Definitions,
+    groups: Representatives,
+    types: IdList<TypeRow>,
+): PairIndex {
+    let result = new PairIndex();
+    for (let i: uint32 = 0; i < types.count(); i += 1) {
+        const type = types.at(i);
+        if (!program.types.kind(type).same(kindRecord)) {
+            continue;
+        }
+        const owner = groups.layout(type);
+        const count = arity(program, source, type);
+        for (let j: uint32 = 0; j < count; j += 1) {
+            if (ends.operation(argument(program, source, type, type, j)) !== 0) {
+                result.insert(owner.position, j, 1);
+            }
+        }
+    }
+    return move(result);
+}
+
 export class Families {
     readonly ends: borrow<EndPlan, ends>;
     readonly bounds: Bounds;
@@ -675,6 +701,7 @@ export class Families {
 
     private readonly receivers: Uint32Vector;
     private readonly layoutsBySlot: Variation;
+    private readonly explicitFields: PairIndex;
 
     constructor(program: Program, ends: mut<EndPlan>, source: Definitions, types: IdList<TypeRow>, exposed: uint32) {
         let groups = representationGroups(program, ends, source, types, exposed);
@@ -719,6 +746,7 @@ export class Families {
         this.source = source;
         this.layouts = move(counts);
         this.nativeFields = new NativeFields(program, source, types, ends.selection);
+        this.explicitFields = recordEnds(program, ends, source, groups, types);
         this.receivers = releaseOwners(program, ends, groups, types);
         this.layoutsBySlot = layoutVariation(program, ends, source, this.receivers, types);
         this.routines = routineCounts(groups, program.instances());
@@ -798,7 +826,10 @@ export class Families {
             return true;
         }
         if (program.types.kind(owner).same(kindRecord)) {
-            if (this.ends.operation(this.argument(program, owner, owner, position)) !== 0) {
+            if (
+                this.explicitFields.lookup(this.groups.layout(owner).position, position) === null ||
+                this.ends.operation(this.argument(program, owner, owner, position)) !== 0
+            ) {
                 return false;
             }
         }
