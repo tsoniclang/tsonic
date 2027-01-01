@@ -82,6 +82,12 @@ For suspension or a loan returned by a producer keep the actual owner and select
 
 `layout/changes.ts` owns their number, their names and the position that each field and union arm has in them. Two origins are joined only where the values meet: the elements of a list, the same position of the arms of a union, and a recursive group, which repeats its finite positions once. A function value has one. Loans for reading stay joined in `origin_r`. An input leaves the parameters open, `facts: Facts[...]`, and Mojo infers them. A part of `self` passes on as it is, without `rebind`. An erased origin stays in three places: the word of an interface value, the captures of a function value, and a frame that outlives its call.
 
+**Constructing a union.** A union with two or more alternatives that carry a mutable origin has a constructor for each alternative taking just its payload and the existing `Which[tag]` argument. Mojo counts even an empty optional as lending the origins of its type at a call. Initialize absent fields to `None` inside the constructor. Other field unions retain their fieldwise constructor.
+
+Mojo infers the occupied positions from the type of the active payload. An unoccupied mutable position has `EmptyChange`, the empty set of origins. Its one definition takes `origin_of()` without arguments and changes only the mutability of this empty set. No storage is reachable through it. A read view carries the interior origin of each payload and the same mutable positions as the owner.
+
+**A recursive field.** An input that supplies an origin already supplied by another input has its own origin parameter. Join the suppliers by position on the result, preserving each lifetime. An empty list supplies no loan. When only the constructor fixes its element type, infer that type from the constructor. If several inputs determine the field, use its joined positions.
+
 **A constructor names only origins that its struct has.** `Escapes(course)` that keeps one loan for reading of a `Course` takes `course: Course[Self.origin_r, _]`. A view of a union that the object keeps comes as a value, so its input has the type with the origins of the object and no `ref`: `form: FormRead[Self.origin_r, Self.origin_m]`.
 
 **A loan through a field names the field.** The object `Walk(names, self.inputs)` has the origin `origin_of(names, self.inputs)` and not `origin_of(names, self)`. Another field of the same object can change while the loan lives: `walk.follow(self.work)`.

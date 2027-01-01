@@ -16,12 +16,14 @@ import { copyNever, copySilent, copyWritten, Method, StructField, StructForm, St
 import { absent } from "../../tree/literal.js";
 import { operatorEqual } from "../../tree/operator.js";
 import { Routine } from "../../tree/routine.js";
-import { Evaluate, If, Inferred, Return, type Statement } from "../../tree/statement.js";
+import { Assign, Evaluate, If, Inferred, Return, type Statement } from "../../tree/statement.js";
 import {
+    conventionMake,
+    conventionOwn,
     conventionEnd,
     conventionRead,
     Outcome,
-    type Parameter,
+    Parameter,
     InteriorOrigin,
     readOrigin,
     Type,
@@ -68,7 +70,16 @@ import {
 import { releaseName } from "../../layout/view.js";
 import { closeEnd, ending, openEnd, planned, structForm } from "../releases/ending.js";
 import { loopParameter } from "../frame/arguments.js";
-import { changesLoans, loanType, readsLoans, spanArm, payloadType, unionInputs, receiverType } from "./typing.js";
+import {
+    whichType,
+    changesLoans,
+    loanType,
+    readsLoans,
+    spanArm,
+    payloadType,
+    unionInputs,
+    receiverType,
+} from "./typing.js";
 
 // Lowering §30.1. Native optionals own each arm and its empty state.
 
@@ -182,7 +193,7 @@ function wideArm(link: mut<Link>, arm: TypeId, place: ExpressionId): ExpressionI
     const type = loanType(link, arm, false);
     if (!loanForm(link.program, arm, false).whole) {
         const pointer = holding(link, place, heldRead);
-        return readsLoans(link, arm) || changesLoans(link, arm) ? concreteField(link, type, pointer) : pointer;
+        return readsLoans(link, arm) && !changesLoans(link, arm) ? concreteField(link, type, pointer) : pointer;
     }
     return concreteField(link, type, place);
 }
@@ -277,10 +288,54 @@ function appendChanges(link: mut<Link>, type: TypeId, origins: mut<IdList<Type>>
     }
 }
 
+// Even None aliases its mutable payload at a fieldwise call. Only the active payload crosses this boundary.
+function armConstructor(link: mut<Link>, type: TypeId, arm: TypeId): Method {
+    let inputs = new IdList<Parameter>();
+    const number = link.names.families.tag(link.program, type, arm);
+    const which = link.tree.bindings.add(temporary("which", 1));
+    const label = whichType(link, number);
+    inputs.append(link.tree.parameters.add(new Parameter(conventionRead, which, label)));
+    const part = link.tree.bindings.add(temporary("payload", 1));
+    link.inside = true;
+    const content = absence(link.program, arm)
+        ? link.plain(intrinsicNoneType)
+        : link.layout.boxes.has(arm)
+          ? boxedType(link, type, arm)
+          : payloadType(link, type, arm);
+    link.inside = false;
+    inputs.append(link.tree.parameters.add(new Parameter(conventionOwn, part, content)));
+    let body = new IdList<Statement>();
+    const self = link.tree.addExpression(receiver);
+    const tag = member(link.tree, self, "tag");
+    const literal = integer(link.tree, number);
+    body.append(link.tree.addStatement(new Assign(tag, literal)));
+    for (let i: uint32 = 0; i < link.program.types.memberCount(type); i += 1) {
+        const current = link.program.types.member(type, i);
+        if (absence(link.program, current)) {
+            continue;
+        }
+        const field = itemName(link, type, current);
+        const target = member(link.tree, self, field);
+        let value: ExpressionId;
+        if (current.same(arm)) {
+            const input = reference(link.tree, part);
+            value = take(link.tree, input);
+        } else {
+            value = link.tree.addExpression(absent);
+        }
+        body.append(link.tree.addStatement(new Assign(target, value)));
+    }
+    const parameters = link.tree.parameters.run(inputs);
+    const block = link.tree.block(body);
+    const routine = new Routine(parameters, new Outcome(null, null), block, false, null);
+    return new Method("__init__", conventionMake, null, routine);
+}
+
 function writeFields(link: mut<Link>, type: TypeId, binding: Id<Binding>, companion: Id<Binding>, read: boolean): void {
     let fields = new IdList<StructField>();
     const native = read || recordChoice(link, type);
     const changes = changesLoans(link, type);
+    const separate = !native && link.names.families.changes.separate(type);
     link.inside = read;
     const payload = native ? choiceType(link, type, read) : link.plain(intrinsicUInt32);
     link.inside = false;
@@ -293,6 +348,10 @@ function writeFields(link: mut<Link>, type: TypeId, binding: Id<Binding>, compan
     for (let i: uint32 = 0; i < link.program.types.memberCount(type); i += 1) {
         const arm = link.program.types.member(type, i);
         const none = absence(link.program, arm);
+        if (separate) {
+            const make = armConstructor(link, type, arm);
+            methods.append(link.tree.methods.add(make));
+        }
         if (!read && (!none || link.layout.releasing.requiresPlan(type))) {
             const transfer = takeField(link, type, arm);
             methods.append(link.tree.methods.add(transfer));
@@ -360,7 +419,7 @@ function writeFields(link: mut<Link>, type: TypeId, binding: Id<Binding>, compan
     const wide = !read && !native && count !== 0 && (readsLoans(link, type) || changes);
     const result = read
         ? receiverType(link, type)
-        : wide
+        : wide && !changes
           ? loanType(link, type, false)
           : link.tree.types.add(new Type(companion, params));
     const conversion = convert(link, type, result, new Conversion(!read, wide));

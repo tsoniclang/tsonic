@@ -270,6 +270,50 @@ export class Changes {
         return this.totals.at(type.position);
     }
 
+    supplies(type: TypeId, field: uint32, position: uint32): boolean {
+        const group = this.circles.of(type.position);
+        const row = this.fields.at(type.position) + field;
+        let base = this.before(type);
+        if (!tagged(this.needs.program, type)) {
+            for (let at = this.first(type.position); at < this.starts.at(row); at += 1) {
+                base += this.size(group, this.needs.parts.at(at));
+            }
+        }
+        for (let at = this.starts.at(row); at < this.starts.at(row + 1); at += 1) {
+            const part = this.needs.parts.at(at);
+            if (this.turns(group, part)) {
+                return position < this.count(type);
+            }
+            const length = this.size(group, part);
+            if (position >= base && position < base + length) {
+                return true;
+            }
+            base += length;
+        }
+        return false;
+    }
+
+    separate(type: TypeId): boolean {
+        const width = this.count(type);
+        if (width === 0 || !tagged(this.needs.program, type)) {
+            return false;
+        }
+        let found = false;
+        const count = this.fields.at(type.position + 1) - this.fields.at(type.position);
+        for (let i: uint32 = 0; i < count; i += 1) {
+            for (let j: uint32 = 0; j < width; j += 1) {
+                if (this.supplies(type, i, j)) {
+                    if (found) {
+                        return true;
+                    }
+                    found = true;
+                    break;
+                }
+            }
+        }
+        return false;
+    }
+
     field(type: TypeId, step: uint32): uint32 | null {
         const count = this.fields.at(type.position + 1) - this.fields.at(type.position);
         for (let i: uint32 = 0; i < count; i += 1) {

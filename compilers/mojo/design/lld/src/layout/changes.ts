@@ -29,6 +29,16 @@ export class Changes {
     name(type: TypeId, position: uint32): string {
         design();
     }
+    /** [lld] Whether a field supplies the named position, including the positions of its recursive component. */
+    supplies(type: TypeId, field: uint32, position: uint32): boolean {
+        design();
+    }
+
+    /** [lld] A tagged union needs single-payload initialization if at least two arms supply a mutable origin. */
+    separate(type: TypeId): boolean {
+        design();
+    }
+
     /** [lld] Match the first result step of a constructor loan to its declared field in this type. */
     field(type: TypeId, step: uint32): uint32 | null {
         design();

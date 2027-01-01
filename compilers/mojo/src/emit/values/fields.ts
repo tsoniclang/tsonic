@@ -1,16 +1,18 @@
+import { whichConstructor } from "../adapters/apply.js";
+import { runtimeEmptyChange } from "../../runtime/catalog.js";
 import { plainInvoke } from "../adapters/view.js";
 
 import type { Id } from "@base/identity/id";
 import { IdList } from "@base/identity/list";
-import { is, type mut, type uint32 } from "@platform/core";
+import { Error, is, type mut, type uint32 } from "@platform/core";
 import type { TypeId } from "@types/rows/type-rows";
 import { loanForm } from "../../layout/loan.js";
 import { absence, tagged } from "../../layout/union.js";
 import { concat } from "../../platform/format.js";
 import { type Expression, Load } from "../../tree/expression.js";
-import { intrinsicPointer, intrinsicStringSpan } from "../../tree/intrinsic.js";
+import { intrinsicPointer, intrinsicStringSpan, intrinsicStaticOrigin, intrinsicAny } from "../../tree/intrinsic.js";
 import { absent } from "../../tree/literal.js";
-import type { Type } from "../../tree/type.js";
+import { Type } from "../../tree/type.js";
 import {
     type ExpressionId,
     integer,
@@ -23,7 +25,7 @@ import {
     shown,
 } from "../frame/expression.js";
 import type { Link } from "../frame/link.js";
-import { armType, valueType, spanArm } from "../types/typing.js";
+import { armType, valueType, spanArm, ownReads, readsLoans } from "../types/typing.js";
 
 // Lowering §30.1. A field and its consuming method use the same arm name.
 
@@ -102,6 +104,12 @@ export function makeFields(
     const representative = link.names.families.groups.layout(union);
     const member = link.names.families.arm(union, arm);
     const tag = link.names.families.tag(link.program, union, arm);
+    if (link.names.families.changes.separate(representative)) {
+        inputs.append(whichConstructor(link, tag));
+        inputs.append(item);
+        const active = typeValue(link.tree, form);
+        return invoke(link.tree, active, inputs);
+    }
     inputs.append(integer(link.tree, tag));
     for (let i: uint32 = 0; i < link.program.types.memberCount(representative); i += 1) {
         const type = link.program.types.member(representative, i);
@@ -125,8 +133,52 @@ export function makeFields(
     return invoke(link.tree, constructor, inputs);
 }
 
+// Inference sees only the supplied alternative. Other slots contain no places.
+function activeType(link: mut<Link>, union: TypeId, arm: TypeId): Id<Type> {
+    const type = valueType(link, union);
+    const width = link.names.families.changes.count(union);
+    if (width === 0) {
+        return type;
+    }
+    const from = link.tree.types.at(type).inputs;
+    const name = link.tree.types.at(type).name;
+    const first = from.count - width;
+    const reads = ownReads(link, union);
+    const member = link.names.families.arm(union, arm);
+    const representative = link.names.families.groups.layout(union);
+    let index: uint32 = 0;
+    while (
+        index < link.program.types.memberCount(representative) &&
+        !link.program.types.member(representative, index).same(member)
+    ) {
+        index += 1;
+    }
+    if (index === link.program.types.memberCount(representative)) {
+        throw new Error("Missing alternative of a mutable union");
+    }
+    let inputs = new IdList<Type>();
+    for (let i: uint32 = 0; i < first; i += 1) {
+        if (reads && i + 1 === first) {
+            const present = readsLoans(link, arm);
+            inputs.append(link.plain(present ? intrinsicAny : intrinsicStaticOrigin));
+        } else {
+            inputs.append(link.tree.types.item(from, i));
+        }
+    }
+    for (let i: uint32 = 0; i < width; i += 1) {
+        if (link.names.families.changes.supplies(representative, index, i)) {
+            inputs.append(link.plain(intrinsicAny));
+        } else {
+            const empty = link.runtime(runtimeEmptyChange);
+            inputs.append(link.plain(empty));
+        }
+    }
+    const run = link.tree.types.run(inputs);
+    return link.tree.types.add(new Type(name, run));
+}
+
 export function insertField(link: mut<Link>, union: TypeId, arm: TypeId, item: ExpressionId): ExpressionId {
-    const form = valueType(link, union);
+    const form = activeType(link, union, arm);
     let value = item;
     if (link.layout.boxes.has(arm)) {
         const type = boxedType(link, union, arm);

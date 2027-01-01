@@ -161,7 +161,32 @@ test("the shorter alternative reuses the first position of a union", () => {
     `;
     const { files, code } = fileOf(source);
     assert.equal(changeParameters(code, "Either").length, 2);
+    assert.match(code, /Either\[_, EmptyChange\]/);
+    assert.match(code, /Either\[_, _\]/);
+    assert.doesNotMatch(code, /MutUnsafeAnyOrigin|unsafe_mut_cast/);
     assert.equal(runOutput(files, "unequal-mutable-origins"), "");
+});
+
+test("the active loan in a shorter union arm lasts as long as the stored field", () => {
+    const source =
+        counters +
+        `
+        class One {
+            value: mut<Count, value>;
+            constructor(value: mut<Count>) { this.value = value; }
+        }
+        type Either = One | Pair;
+        class Holder {
+            item: origins<Either, item>;
+            constructor(item: owned<Either>) { this.item = move(item); }
+        }
+        export function main(): void {
+            let a = new Count(1);
+            const stored = new Holder(new One(a));
+            a.n += 1;
+            if (is<One>(stored.item) && stored.item.value.n !== 1) throw new Error("loan");
+        }`;
+    assert.throws(() => fileOf(source), /The case is refused: .*OWN/);
 });
 
 test("recursive storage reuses the finite origins of the component", () => {

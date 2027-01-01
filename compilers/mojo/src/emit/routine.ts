@@ -428,7 +428,7 @@ export function sourceRoutine(
     return new Routine(inputs, outcome, code, inline, labels);
 }
 
-// Mojo refuses a call with two inputs of one origin for change, so an object with several of them stores them without it.
+// A constructor stores each mutable input under its own declared origin.
 function retained(frame: mut<Frame>, id: BindingRef): Id<Type> | null {
     const change = storedAccess(frame.link, frame.body, id);
     const row = frame.body.binding(id);

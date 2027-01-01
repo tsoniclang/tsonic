@@ -5,6 +5,9 @@ from std.ffi import _get_global
 from std.memory import MaybeUninit, OwnedPointer
 from std.atomic import Atomic, Ordering
 
+# The empty origin set contains no place. Changing its mutability grants access to nothing.
+comptime EmptyChange = origin_of().unsafe_mut_cast[True]()
+
 comptime Read = ImmUnsafeAnyOrigin
 
 
