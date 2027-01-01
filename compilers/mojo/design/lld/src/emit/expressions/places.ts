@@ -1,3 +1,4 @@
+/** [lld] Infer the type of initialized owned class locals with loan parameters from their initializer. Preserve explicit types for uninitialized storage. */
 /** [lld] Copy a projected value with the same native operation as other reads, including a span whose bytes must become owned. */
 /** [lld] A local read of concrete text uses the same typed descriptor as a field or return. Reserve references to original places for pointer loans. */
 /** [lld] Only an owning observation of a span materializes the bytes. A local read save holds the descriptor, with no pointer to a temporary string and no repeated projection. */

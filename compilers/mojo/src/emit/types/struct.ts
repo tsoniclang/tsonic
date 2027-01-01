@@ -13,7 +13,7 @@ import type { Program } from "@program/rows/program";
 import type { TypeId } from "@types/rows/type-rows";
 import { fieldAt, fieldRun, identity } from "../../layout/class.js";
 import type { Layout } from "../../layout/layout.js";
-import { runtimeFailure, runtimePlaceas } from "../../runtime/catalog.js";
+import { runtimeFailure } from "../../runtime/catalog.js";
 import { Binding } from "../../tree/binding.js";
 import { intrinsicBool, intrinsicOptional, intrinsicTuple } from "../../tree/intrinsic.js";
 import { type Expression, receiver } from "../../tree/expression.js";
@@ -30,7 +30,6 @@ import {
     Outcome,
     Type,
 } from "../../tree/type.js";
-import { applied } from "../adapters/apply.js";
 import { endField, Endings, hooked, structForm } from "../releases/ending.js";
 import {
     type ExpressionId,
@@ -48,16 +47,7 @@ import { packedInput, storage, storedField, PackedValue } from "../values/packed
 import { pendingFields } from "../releases/pending.js";
 import { movedOut } from "../slots/moved.js";
 import { writeBody } from "../body.js";
-import {
-    changesLoans,
-    declaredContent,
-    loopParameter,
-    readsLoans,
-    separatePart,
-    separateParts,
-    receiverType,
-    whichType,
-} from "./typing.js";
+import { declaredContent, loopParameter, separatePart, separateParts, whichType } from "./typing.js";
 
 // Pointer comparison needs nonempty, addressable storage for every owner.
 function emptyReference(link: Link, type: TypeId): boolean {
@@ -107,16 +97,6 @@ function fields(link: mut<Link>, type: TypeId, notes: mut<IdList<Deprecation>>):
     return move(rows);
 }
 
-// The object as the functions of the program take it, with the wildcards for its loans.
-function object(link: mut<Link>, type: TypeId): ExpressionId {
-    const self = link.tree.addExpression(receiver);
-    if (!readsLoans(link, type) && !changesLoans(link, type)) {
-        return self;
-    }
-    const form = receiverType(link, type);
-    return applied(link, runtimePlaceas, form, self);
-}
-
 // def release(deinit self) raises Failure: the hook, then the planned fields, the last one first. Mojo releases the others at the end.
 function releasing(link: mut<Link>, type: TypeId, effect: Id<Type> | null): Method {
     let endings = new Endings();
@@ -128,7 +108,7 @@ function releasing(link: mut<Link>, type: TypeId, effect: Id<Type> | null): Meth
     const cleanup = link.program.cleanup(type);
     const hook = is<Cleanup>(cleanup) ? cleanup.hook : null;
     if (hook !== null && link.names.reached(hook)) {
-        const value = object(link, type);
+        const value = link.tree.addExpression(receiver);
         const call = hooked(link, hook, value, loop);
         const throws = link.layout.releasing.hookThrows(type);
         endings.add(link, new Evaluate(call, true), throws);
@@ -157,10 +137,8 @@ function releasing(link: mut<Link>, type: TypeId, effect: Id<Type> | null): Meth
 // def __init__(out self, which: Which[1], …)
 function making(link: mut<Link>, program: Program, layout: Layout, id: InstanceId, type: TypeId): Method {
     const routine = writeBody(link, program, layout.selected, layout.bodies.instance(id), new Host());
-    const loans = readsLoans(link, type) || changesLoans(link, type);
-    const self: Id<Type> | null = loans ? receiverType(link, type) : null;
     const initialized = emptyReference(link, type) ? withIdentity(link, routine) : routine;
-    return new Method("__init__", conventionMake, self, initialized);
+    return new Method("__init__", conventionMake, null, initialized);
 }
 
 // def __init__(out self, which: Which[2], var x: Int32, …): every field, for a constant or copy
@@ -171,8 +149,6 @@ function filling(link: mut<Link>, type: TypeId, number: uint32): Method {
     inputs.append(link.tree.parameters.add(new Parameter(conventionRead, which, marked)));
     let statements = new IdList<Statement>();
     const count = fieldRun(link.program, type).count;
-    const loans = readsLoans(link, type) || changesLoans(link, type);
-    const self: Id<Type> | null = loans ? receiverType(link, type) : null;
     for (let position: uint32 = 0; position < count; position += 1) {
         const field: Field = fieldAt(link.program, type, position);
         const form = declaredContent(link, field.declared, field.type, field.content);
@@ -190,7 +166,7 @@ function filling(link: mut<Link>, type: TypeId, number: uint32): Method {
     const parameters = link.tree.parameters.run(inputs);
     const routine = new Routine(parameters, new Outcome(null, null), body, false, null);
     const initialized = emptyReference(link, type) ? withIdentity(link, routine) : routine;
-    return new Method("__init__", conventionMake, self, initialized);
+    return new Method("__init__", conventionMake, null, initialized);
 }
 
 // §36.1. Move every nontrivial field from the consuming receiver, in order.

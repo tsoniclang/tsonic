@@ -102,12 +102,14 @@ export class TypeParameter implements ImplicitlyCopyable {
 }
 
 export class Parameter implements ImplicitlyCopyable {
+    referenceOrigin: Id<Type> | null;
     defaultNone: boolean;
     readonly convention: Convention;
     readonly binding: Id<Binding>;
     readonly type: Id<Type>;
 
     constructor(convention: Convention, binding: Id<Binding>, type: Id<Type>) {
+        this.referenceOrigin = null;
         this.defaultNone = false;
         this.convention = convention;
         this.binding = binding;

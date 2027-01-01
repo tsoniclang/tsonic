@@ -1,3 +1,4 @@
+/** [lld] A field with an existing text view may be reborrowed for the declared receiver lifetime only by its exact selected path. A carried origin remains independent. */
 /** [lld] A selected constant in published storage or an escaping literal may shorten to the proven read owner. Never rely on a type spelling, missing place or empty support. */
 /** [lld] One return writer for a final value or an arm of the returned choice. Use the selected projection and exact input identity. Require read or change access as appropriate. A carried read keeps its existing origin. */
 import { design } from "../../../design.js";

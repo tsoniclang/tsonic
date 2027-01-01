@@ -632,3 +632,35 @@ test("the typed result cannot shorten an unrelated input or local to its named o
         assert.throws(() => projectsOf({ source, library: true }), /The case is refused/);
     }
 });
+
+test("constructors retain the input reference and infer the class origin at each use", () => {
+    const source = `
+        class Item { readonly text: string; constructor(text: string) { this.text = text; } }
+        class Holder {
+            readonly item: borrow<Item, input>;
+            constructor(input: Item) { this.item = input; }
+            current(): borrow<Item, this> { return this.item; }
+        }
+        function through(h: Holder): borrow<Item, h> { return h.item; }
+        class View {
+            readonly word: borrow<string, word>;
+            constructor(word: string) { this.word = word; }
+        }
+        function look(view: View): borrow<string, view> { return view.word; }
+        export function main(): void {
+            const item = new Item("a heap allocated message with a long lifetime");
+            const holder = new Holder(item);
+            const view = new View(item.text);
+            if (through(holder).text !== holder.current().text) throw new Error("holder");
+            if (look(view) !== item.text) throw new Error("view");
+        }
+    `;
+    const { files } = projectsOf({ source }).projects[0];
+    const code = files.map(file => file.text).join("\n");
+    assert.match(code, /def __init__\(out self, ref\[Self\.origin_r\] input: Item\)/);
+    assert.match(code, /var holder = Holder\(item\)/);
+    assert.match(code, /def through\(h: Holder\) -> Pointer\[Item, origin_of\(h\)\]/);
+    assert.match(code, /def __init__\(out self, word: StringSpan\[Self\.origin_r\]\)/);
+    assert.doesNotMatch(code, /UnsafeAnyOrigin|placeas\[/);
+    assert.equal(runOutput(files, "stored-owner"), "");
+});

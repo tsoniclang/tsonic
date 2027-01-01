@@ -29,7 +29,15 @@ import type { ExpressionId } from "../frame/expression.js";
 import type { Frame } from "../frame/frame.js";
 import { heldRead, holding, exposed, heldAs, heldValue } from "../frame/held.js";
 import type { Reading } from "../frame/source.js";
-import { directBody, wholeUnion, cellInput, declaredType, contentType, spanInput } from "../types/typing.js";
+import {
+    directBody,
+    wholeUnion,
+    cellInput,
+    inferredType,
+    declaredType,
+    contentType,
+    spanInput,
+} from "../types/typing.js";
 import { temporary } from "../../tree/binding.js";
 import { Specialize, type Expression } from "../../tree/expression.js";
 import type { Type } from "../../tree/type.js";
@@ -354,7 +362,7 @@ export function prepareCall(
                 ? frame.link.names.families.source.call(caller, id)
                 : null;
         if (built !== null) {
-            const type = declaredType(frame.link, source === null ? null : source.owner, built);
+            const type = inferredType(frame.link, source === null ? null : source.owner, built);
             return typeValue(frame.link.tree, type);
         }
         const method = frame.link.names.methods.name(target);

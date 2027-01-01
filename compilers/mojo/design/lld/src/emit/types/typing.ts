@@ -1,3 +1,4 @@
+/** [lld] Let Mojo infer a class reference parameter or constructor origin from its input. Preserve all application type arguments and keep stored fields fully typed. */
 /** [lld] A bound loan uses its supplied origin in pointers, spans, union views and optional contents. Never cache a type containing routine bindings by source type alone. */
 /** [lld] Before selecting a closed type or variable consult the associated position of the enclosing function. Use the declared receiver and member binding. Descend through generic layouts as for ordinary variables. */
 /** [lld] Specialize a tagged owner or companion from the occurrence of the open union. Select each payload by the pattern of the declaring union. A reference to a varying payload inside that declaration uses its own binder and bypasses the cache of closed types. */
@@ -115,6 +116,14 @@ export function payloadType(link: mut<Link>, union: TypeId, arm: TypeId): Id<Typ
 
 /** [lld] Supply the varying arguments in declaration order before any origins of the read view. */
 export function unionInputs(link: mut<Link>, type: TypeId, source: TypeId | null): IdList<Type> {
+    design();
+}
+
+export function loanRecord(link: Link, type: TypeId): boolean {
+    design();
+}
+
+export function inferredType(link: mut<Link>, source: TypeId | null, type: TypeId): Id<Type> {
     design();
 }
 

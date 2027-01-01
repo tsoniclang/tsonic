@@ -270,10 +270,17 @@ export class Code {
 
     private parameter(this: mut<Code>, row: Parameter): void {
         // Mojo takes the word for a convention also in backticks, unless another convention stands before it.
-        if (row.convention.text === "" && conventionWord(this.text.names.of(row.binding))) {
-            this.text.out.text("imm ");
+        const origin = row.referenceOrigin;
+        if (origin !== null) {
+            this.text.out.text("ref[");
+            this.text.type(origin);
+            this.text.out.text("] ");
+        } else {
+            if (row.convention.text === "" && conventionWord(this.text.names.of(row.binding))) {
+                this.text.out.text("imm ");
+            }
+            this.text.convention(row.convention);
         }
-        this.text.convention(row.convention);
         this.name(row.binding);
         this.text.out.text(": ");
         this.text.type(row.type);

@@ -1,3 +1,4 @@
+/** [lld] A formal that supplies a retained place holds the explicit native reference origin. Other parameters use their existing convention. */
 /** [lld] OriginOf holds the native receiver and the exact allocated bindings whose places back this result. Narrow mutable access only at a read boundary. */
 /** [lld] Use the origin of the bytes for a StringSpan arm of a read view. A pointer arm uses the origin of the stored place. */
 import type { owned } from "@platform/core";
@@ -92,6 +93,7 @@ export class TypeParameter implements ImplicitlyCopyable {
 }
 
 export class Parameter implements ImplicitlyCopyable {
+    referenceOrigin: Id<Type> | null;
     defaultNone: boolean;
     readonly convention: Convention;
     readonly binding: Id<Binding>;

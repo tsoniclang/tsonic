@@ -126,12 +126,13 @@ export function returned(
     held: Held,
 ): ExpressionId {
     const output = reading.body.signature.result;
-    const span = held.same(heldSpan) && !frame.link.tree.form(given).textSpan;
+    const span = held.same(heldSpan);
+    const bytes = span && !frame.link.tree.form(given).textSpan;
     const loan =
         (output.mode.read() && (held.same(heldRead) || span)) || (output.mode.mutable() && held.same(heldChange));
     const owner =
         loan && is<Ordinary>(reading.body.form) && !frame.link.inDevice()
-            ? returnOwner(reading, frame, result, span)
+            ? returnOwner(reading, frame, result, bytes)
             : null;
     if (owner === null) {
         return holding(frame.link, given, held);

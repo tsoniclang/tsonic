@@ -33,6 +33,9 @@ import { load, member, reference, type ExpressionId } from "./frame/expression.j
 import { capturedInput, capturedName, captureName } from "./types/environment.js";
 import { needsFrame } from "../selection/frames.js";
 import {
+    spanArm,
+    loanRecord,
+    inferredType,
     whichType,
     cellInput,
     boundContent,
@@ -290,6 +293,28 @@ export function sourceRoutine(
     return new Routine(inputs, outcome, code, inline, labels);
 }
 
+function retained(frame: mut<Frame>, id: BindingRef): Id<Type> | null {
+    if (!is<ConstructorBody>(frame.body.form) || frame.link.inDevice()) {
+        return null;
+    }
+    const signature: borrow<Signature> = frame.body.signature;
+    const origins = frame.link.program.types.binding(signature.result.origins);
+    for (let index: uint32 = 0; index < origins.count(); index += 1) {
+        const row = origins.at(index);
+        const position = row.parameter;
+        if (
+            position !== null &&
+            !row.carried &&
+            row.fieldCount() !== 0 &&
+            rowAt(signature.parameters, position).position === id.position
+        ) {
+            const change = row.access.mutable();
+            return frame.link.plain(change ? originChange : originRead);
+        }
+    }
+    return null;
+}
+
 function parameter(
     reading: Reading,
     frame: mut<Frame>,
@@ -316,7 +341,9 @@ function parameter(
     if (whole) {
         frame.useView(id, false);
     }
-    const span = spanInput(frame.link, reading.body, id);
+    const origin = row.mode.owned() ? null : retained(frame, id);
+    const storedText = origin !== null && row.mode.read() && spanArm(frame.link, row.type);
+    const span = storedText || spanInput(frame.link, reading.body, id);
     const form = span
         ? new SignatureInput(conventionRead, frame.link.plain(intrinsicStringSpan))
         : whole
@@ -328,7 +355,18 @@ function parameter(
     if (span) {
         frame.link.tree.markText(name, true);
     }
-    const item = frame.link.tree.parameters.add(new Parameter(form.convention, name, form.type));
+    const record = loanRecord(frame.link, row.type);
+    const type =
+        span && origin !== null
+            ? frame.link.typeOf1(intrinsicStringSpan, origin)
+            : record
+              ? inferredType(frame.link, row.declared, row.type)
+              : form.type;
+    let formal = new Parameter(form.convention, name, type);
+    if (!span && origin !== null) {
+        formal.referenceOrigin = origin;
+    }
+    const item = frame.link.tree.parameters.add(formal);
     inputs.append(item);
     const value = reference(frame.link.tree, name);
     if (kept) {

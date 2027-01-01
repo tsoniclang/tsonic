@@ -164,7 +164,7 @@ export function separateParts(link: Link, type: TypeId): boolean {
 
 function structType(link: mut<Link>, type: TypeId): Id<Type> {
     if (link.names.families.applied(type)) {
-        return specialized(link, null, type);
+        return specialized(link, null, type, false);
     }
     const binding = link.struct(type);
     let inputs = new IdList<Type>();
@@ -202,7 +202,31 @@ export function payloadType(link: mut<Link>, union: TypeId, arm: TypeId): Id<Typ
     return declaredType(link, source, arm);
 }
 
-function specialized(link: mut<Link>, source: TypeId | null, type: TypeId): Id<Type> {
+export function loanRecord(link: Link, type: TypeId): boolean {
+    return (
+        !link.inDevice() &&
+        (readsLoans(link, type) || changesLoans(link, type)) &&
+        link.program.classLayout(type) !== null
+    );
+}
+
+export function inferredType(link: mut<Link>, source: TypeId | null, type: TypeId): Id<Type> {
+    if (!loanRecord(link, type)) {
+        return declaredType(link, source, type);
+    }
+    if (source !== null && link.program.types.at(source).open) {
+        if (variableIndex(link, source, link.genericOwner, link.genericRoutine) !== null) {
+            return declaredType(link, source, type);
+        }
+    }
+    if (link.names.families.applied(type)) {
+        return specialized(link, source, type, true);
+    }
+    const binding = link.struct(type);
+    return link.plain(binding);
+}
+
+function specialized(link: mut<Link>, source: TypeId | null, type: TypeId, infer: boolean): Id<Type> {
     const binding = link.struct(type);
     if (tagged(link.program, type)) {
         let argumentsList = unionInputs(link, type, source);
@@ -216,6 +240,10 @@ function specialized(link: mut<Link>, source: TypeId | null, type: TypeId): Id<T
         const actual = link.program.types.argument(type, i);
         const declared = source === null ? null : link.program.types.argument(source, i);
         inputs.append(declaredType(link, declared, actual));
+    }
+    if (infer) {
+        const run = link.tree.types.run(inputs);
+        return link.tree.types.add(new Type(binding, run));
     }
     return withOrigins(link, binding, type, inputs);
 }
@@ -359,7 +387,7 @@ export function declaredType(link: mut<Link>, source: TypeId | null, type: TypeI
         return link.typeOf1(intrinsicList, element);
     }
     if (link.names.families.applied(type)) {
-        return specialized(link, source, type);
+        return specialized(link, source, type, false);
     }
     return valueType(link, type);
 }

@@ -1,3 +1,4 @@
+/** [lld] Emit ref[Self.origin_r] or the matching change origin on formals supplying a constructor field from a place. */
 /** [lld] Print the ordinary native method header for a requirement followed by the Mojo ellipsis. Do not print a body for a trait requirement. */
 import type { TypeParameter } from "../tree/type.js";
 /** [lld] Print the constraint selected for the parameter as a type. Do not append an implicit destructor bound to a planned argument. */
