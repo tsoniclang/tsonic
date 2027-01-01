@@ -789,7 +789,7 @@ test("a nested guard exports the child alone unless the continuation reads the p
     `);
     const child = body.match(/fn child\([^]*?\n\}/)[0];
     const both = body.match(/fn both\([^]*?\n\}/)[0];
-    assert.match(child, /let (\w+) = if let .*&& let .*::Left\(\1\)/);
+    assert.match(child, /let (\w+) = if let [^\n]+\s+&& let [^\n]+::Left\(\1\)\s*\{\s*\1\s*\} else \{/);
     assert.match(both, /let \(\w+, \w+\) = if let /);
     assert.doesNotMatch(child + both, /unreachable!\(\)|\.unwrap\(\)/);
     checkClient(project, "assert_eq!(library::run(),24);");

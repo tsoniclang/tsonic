@@ -7,6 +7,7 @@ import {
     Method,
     Optional,
     type Remap,
+    TailValue,
     Load,
     Binary,
     Field,
@@ -137,6 +138,24 @@ function consecutive(tree: Tree, first: CheckedPayload, next: CheckedPayload): b
     return !slot.manual && slot.capture === null && !slot.redirected && !tree.mixed(left.name);
 }
 
+function matchArm(out: mut<Writer>, tree: Tree, value: Id<Expression>, propagate: boolean, render: Print): void {
+    out.text(" =>");
+    const item = tree.expressionAt(value);
+    if (is<TailValue>(item)) {
+        out.text(" ");
+        render(out, tree, value, propagate);
+        return;
+    }
+    if (is<IfValue>(item)) {
+        out.text(" ");
+        render(out, tree, value, propagate);
+        return out.text(",");
+    }
+    const group = out.parts.arm(out.depth);
+    render(out, tree, value, propagate);
+    out.parts.endArm(group);
+}
+
 function payloadMatch(out: mut<Writer>, tree: Tree, row: IfValue, propagate: boolean, render: Print): void {
     const first = tree.checkedPayload(row.test);
     const yes = row.yes;
@@ -150,9 +169,7 @@ function payloadMatch(out: mut<Writer>, tree: Tree, row: IfValue, propagate: boo
     out.depth += 1;
     out.line();
     payloadBinding(out, tree, first);
-    out.text(" => ");
-    render(out, tree, first.taken ? yes : row.no, propagate);
-    out.text(",");
+    matchArm(out, tree, first.taken ? yes : row.no, propagate, render);
     out.line();
     let absent = first.taken ? row.no : yes;
     const other = tree.otherPayload(row.test);
@@ -185,18 +202,14 @@ function payloadMatch(out: mut<Writer>, tree: Tree, row: IfValue, propagate: boo
                 }
                 seen.intern(tag.path);
                 payloadBinding(out, tree, next);
-                out.text(" => ");
-                render(out, tree, next.taken ? selected : choice.no, propagate);
-                out.text(",");
+                matchArm(out, tree, next.taken ? selected : choice.no, propagate, render);
                 out.line();
                 absent = next.taken ? choice.no : selected;
             }
         }
         out.text("_");
     }
-    out.text(" => ");
-    render(out, tree, absent, propagate);
-    out.text(",");
+    matchArm(out, tree, absent, propagate, render);
     out.depth -= 1;
     out.line();
     out.text("}");
@@ -221,10 +234,15 @@ export function conditional(out: mut<Writer>, tree: Tree, row: IfValue, propagat
         }
         out.text("match ");
         render(out, tree, row.test, true);
-        out.text(row.keepOption ? " { value @ Some(_) => " : " { Some(value) => ");
+        out.text(" {");
+        out.depth += 1;
+        out.line();
+        out.text(row.keepOption ? "value @ Some(_) => " : "Some(value) => ");
         const present = row.present;
         if (present !== null) {
-            out.text("{ ");
+            out.text("{");
+            out.depth += 1;
+            out.line();
             const blocks = out.blocks;
             blocks.sequence(out, tree, present);
         }
@@ -235,18 +253,35 @@ export function conditional(out: mut<Writer>, tree: Tree, row: IfValue, propagat
             render(out, tree, applied, propagate);
         }
         if (present !== null) {
-            out.text(" }");
+            out.depth -= 1;
+            out.line();
+            out.text("}");
+        } else {
+            out.text(",");
         }
-        out.text(", None => ");
+        out.line();
+        out.text("None");
+        matchArm(out, tree, row.no, propagate, render);
+        out.depth -= 1;
+        out.line();
+        return out.text("}");
     } else {
         const chain = tree.chain(row.test);
         if (chain !== null) {
             chainTest(out, tree, chain, render);
-            out.text(" { ");
+            out.text("{");
+            out.depth += 1;
+            out.line();
             render(out, tree, chain.taken ? yes : row.no, propagate);
-            out.text(" } else { ");
+            out.depth -= 1;
+            out.line();
+            out.text("} else {");
+            out.depth += 1;
+            out.line();
             render(out, tree, chain.taken ? row.no : yes, propagate);
-            return out.text(" }");
+            out.depth -= 1;
+            out.line();
+            return out.text("}");
         }
         const payload = tree.checkedPayload(row.test);
         if (payload !== null) {
@@ -264,13 +299,14 @@ export function conditional(out: mut<Writer>, tree: Tree, row: IfValue, propagat
         }
         out.text("if ");
         render(out, tree, row.test, true);
-        out.text(" { ");
+        out.text(" {");
+        const group = out.parts.alternatives(out.depth);
         render(out, tree, yes, propagate);
-        out.text(" } else { ");
+        out.parts.otherwise();
+        render(out, tree, row.no, propagate);
+        out.parts.end(group, " ", "");
+        out.text("}");
     }
-    render(out, tree, row.no, propagate);
-    out.text(" }");
-    return;
 }
 
 function alone(tree: Tree, body: Block): boolean {
@@ -408,7 +444,7 @@ function chainTest(out: mut<Writer>, tree: Tree, chain: ConditionChain, render: 
             }
         }
     }
-    out.parts.end(groupId, "", null);
+    out.parts.end(groupId, " ", "");
 }
 
 export function chainBranch(out: mut<Writer>, tree: Tree, row: Branch, render: Print): boolean {
@@ -424,14 +460,17 @@ export function chainBranch(out: mut<Writer>, tree: Tree, row: Branch, render: P
         exportsOf(out, tree, chain);
         out.text(" = ");
         chainTest(out, tree, chain, render);
-        out.text(" { ");
+        out.text("{");
+        out.depth += 1;
+        out.line();
         exportsOf(out, tree, chain);
-        out.text(" } else ");
+        out.depth -= 1;
+        out.line();
+        out.text("} else ");
         blocks.block(out, tree, other);
         out.text(";");
     } else {
         chainTest(out, tree, chain, render);
-        out.text(" ");
         blocks.block(out, tree, chosen);
         if (other.count !== 0) {
             out.text(" else ");

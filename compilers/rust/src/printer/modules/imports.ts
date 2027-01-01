@@ -15,8 +15,18 @@ export interface ImportNames {
 
 // A layout boundary records the spelling on either side of a line break.
 class OpenGroup {}
-class BetweenItems {}
-class CloseGroup {}
+class BetweenItems {
+    readonly aligned: boolean;
+    constructor(aligned: boolean) {
+        this.aligned = aligned;
+    }
+}
+class CloseGroup {
+    readonly brace: boolean;
+    constructor(brace: boolean) {
+        this.brace = brace;
+    }
+}
 class ContinuationIndent {}
 type Edge = OpenGroup | BetweenItems | CloseGroup | Authored | ContinuationIndent;
 
@@ -36,6 +46,7 @@ class Boundary {
 // stays after its owner. A reserved slot for a parameter is plain text.
 class Part {
     last: uint32;
+    limit: uint32;
     boundary: Boundary | null;
     readonly before: string;
     value: string;
@@ -43,6 +54,7 @@ class Part {
 
     constructor(before: string, value: string, path: boolean) {
         this.last = 0;
+        this.limit = 0;
         this.boundary = null;
         this.before = before;
         this.value = value;
@@ -429,9 +441,10 @@ class Imports {
 // Stop at the first forced break or the next separator after the group closes.
 function fits(entries: List<Part>, values: List<string>, tail: string, position: uint32, column: uint32): boolean {
     const last = rowAt(entries, position).last;
+    const limit = rowAt(entries, position).limit;
     let width = column + unitLength(rowAt(values, position));
     for (let i = position + 1; i <= rowCount(entries); i += 1) {
-        if (width > 100) {
+        if (width > 100 || (i === last + 1 && limit !== 0 && width > column + limit)) {
             return false;
         }
         const text = i === rowCount(entries) ? tail : rowAt(entries, i).before;
@@ -513,7 +526,16 @@ class Lines {
         appendText(out, "\n");
         this.line += 1;
         this.column = 0;
-        this.indent(out, edge.depth);
+        if (is<BetweenItems>(kind) && kind.aligned) {
+            this.extra -= 1;
+            this.indent(out, edge.depth);
+            this.extra += 1;
+        } else {
+            this.indent(out, edge.depth);
+        }
+        if (is<CloseGroup>(kind) && kind.brace) {
+            this.write(out, "}");
+        }
     }
 }
 
@@ -555,21 +577,44 @@ export class Parts {
         appendRow(this.nesting, depth);
         return first;
     }
+    arm(this: mut<Parts>, depth: uint32): uint32 {
+        const first = rowCount(this.entries);
+        this.point(new OpenGroup(), depth, " ", " {");
+        appendRow(this.nesting, depth);
+        return first;
+    }
+    endArm(this: mut<Parts>, first: uint32): void {
+        const depth = popRow(this.nesting);
+        const last = rowCount(this.entries);
+        editRow(this.entries, first).last = last;
+        this.point(new CloseGroup(true), depth, ",", "");
+    }
+    alternatives(this: mut<Parts>, depth: uint32): uint32 {
+        const first = this.begin(depth, " ");
+        editRow(this.entries, first).limit = 50;
+        return first;
+    }
+    otherwise(this: mut<Parts>): void {
+        const depth: uint32 = rowAt(this.nesting, rowCount(this.nesting) - 1);
+        this.point(new BetweenItems(true), depth, " ", "");
+        this.text("} else {");
+        this.point(new BetweenItems(false), depth, " ", "");
+    }
     infix(this: mut<Parts>, operator: string): void {
         const depth: uint32 = rowAt(this.nesting, rowCount(this.nesting) - 1);
-        this.point(new BetweenItems(), depth, " ", "");
+        this.point(new BetweenItems(false), depth, " ", "");
         this.text(operator);
         this.text(" ");
     }
     separator(this: mut<Parts>): void {
         const depth: uint32 = rowAt(this.nesting, rowCount(this.nesting) - 1);
-        this.point(new BetweenItems(), depth, ", ", ",");
+        this.point(new BetweenItems(false), depth, ", ", ",");
     }
     end(this: mut<Parts>, first: uint32, flat: string, broken: string | null): void {
         const depth = popRow(this.nesting);
         const last = rowCount(this.entries);
         editRow(this.entries, first).last = last;
-        this.point(new CloseGroup(), depth, flat, broken);
+        this.point(new CloseGroup(false), depth, flat, broken);
     }
     mark(this: mut<Parts>, site: owned<Authored>): void {
         this.point(move(site), 0, "", "");

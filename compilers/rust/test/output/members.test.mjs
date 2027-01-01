@@ -291,7 +291,7 @@ test("a fixed slot stays concrete at the impl, the method and explicit calls", (
     assert.match(code, /impl<T> PairKey<T, i32>/);
     assert.match(code, /fn get<V>\([\s\S]*?same: i32,[\s\S]*?other: &V,/);
     assert.match(code, /fn count<T>\([\s\S]*?value: i32/);
-    assert.match(code, /count::<i32>\(6i32\)/);
+    assert.match(code, /count::<i32>\(\s*6i32,?\s*\)/);
     assert.match(code, /count::<bool>\(7i32\)/);
     runClient(project, "fn main(){assert_eq!(library::run(),42);}");
 });

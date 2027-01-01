@@ -247,15 +247,18 @@ export function structNames(
         }
         return move(names);
     }
-    for (let i: uint32 = 0; i < rowCount(families.bounds.witnesses); i += 1) {
-        if (families.bounds.group(i) === i) {
-            reserveType(words, "tsonic_types", contractWord(program, families, i, style));
-        }
-    }
+    reserveContracts(program, families, words, style);
     const stems: borrow<TypeNames> = selected.selection.facts.names;
     let plain = new RustNames();
     for (let i: uint32 = 0; i < selected.structs.types.count(); i += 1) {
         const type = selected.structs.types.at(i);
+        const home = stems.home(type);
+        if (home !== null && families.applied(type) && program.classLayout(type) !== null) {
+            const alias = stems.applicationAlias(type, home);
+            if (alias !== null) {
+                reserveType(words, modules.name(home), typeWord(alias, style));
+            }
+        }
         if (!families.groups.layout(type).same(type)) {
             continue;
         }
@@ -317,13 +320,25 @@ export function structNames(
     }
     names.unions = nameUnions(program, selected, style, words, families);
     contractNames(program, families, names, words, style);
+    appliedUnions(program, selected, families, names);
+    return move(names);
+}
+
+function appliedUnions(program: Program, selected: Selected, families: Families, names: mut<StructNames>): void {
     for (let i: uint32 = 0; i < selected.structs.types.count(); i += 1) {
         const type = selected.structs.types.at(i);
         if (tagged(program, type) && families.applied(type)) {
             aliasUnion(program, families, names.unions, type);
         }
     }
-    return move(names);
+}
+
+function reserveContracts(program: Program, families: Families, words: mut<RustNames>, style: boolean): void {
+    for (let i: uint32 = 0; i < rowCount(families.bounds.witnesses); i += 1) {
+        if (families.bounds.group(i) === i) {
+            reserveType(words, "tsonic_types", contractWord(program, families, i, style));
+        }
+    }
 }
 
 function contractNames(
