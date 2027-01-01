@@ -4,7 +4,7 @@ import { splitText, replaceText } from "./text/search";
 import { join } from "./text/join";
 
 export { join, start, end, slice };
-export { Position, at8, at16, offset8, offset16 } from "./text/positions";
+export { Position, code, next, previous, after, at8, at16, offset8, offset16 } from "./text/positions";
 export { isEmpty, byteCount, characterCount, compare, trim, fromCode } from "./text/scalars";
 export { toBytes, fromBytes } from "./text/utf8";
 export { contains, startsWith, endsWith, find, findLast } from "./text/search";

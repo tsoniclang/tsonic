@@ -1,4 +1,4 @@
-import { Position } from "../text/positions";
+import { previous as textPrevious, code as textCode, Position } from "../text/positions";
 import { CharacterClass, Member, Predicate, Range } from "./program";
 import { canonical, contains, group } from "./unicode";
 import { foldData } from "./data";
@@ -82,10 +82,10 @@ export function inClass(set: CharacterClass, members: Slice<Member>, c: uint32, 
     return set.negative;
 }
 
-export function boundary(kind: uint32, cursor: Position, multiline: boolean, fold: boolean): boolean {
-    const previous = cursor.previous();
-    const before = previous === null ? uint32(0x110000) : (previous.code() ?? 0x110000);
-    const after = cursor.code() ?? 0x110000;
+export function boundary(text: string, kind: uint32, cursor: Position, multiline: boolean, fold: boolean): boolean {
+    const previous = text.textPrevious(cursor);
+    const before = previous === null ? uint32(0x110000) : (text.textCode(previous) ?? 0x110000);
+    const after = text.textCode(cursor) ?? 0x110000;
     if (kind === char("^").code) {
         return previous === null || (multiline && line(before));
     }

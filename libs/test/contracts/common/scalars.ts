@@ -1,4 +1,4 @@
-import { at16, byteCount, characterCount, end as textEnd, offset16, start as textStart } from "common:text";
+import { code, at16, byteCount, characterCount, end as textEnd, offset16, start as textStart } from "common:text";
 import { compare, trim, whiteSpace } from "./text/scalars";
 
 function checks(): boolean {
@@ -22,15 +22,15 @@ function checks(): boolean {
     }
     const text = "a😀b";
     const start = text.at16(0);
-    if (start === null || start !== text.textStart() || text.at16(2) !== null) {
+    if (start === null || start.compare(text.textStart()) !== 0 || text.at16(2) !== null) {
         throw new Error("surrogate");
     }
     const b = text.at16(3);
-    if (b === null || (b.code() ?? 0) !== 98 || ("a" + "😀b").offset16(b) !== 3) {
+    if (b === null || (text.code(b) ?? 0) !== 98 || ("a" + "😀b").offset16(b) !== 3) {
         throw new Error("offset");
     }
     const end = text.at16(4);
-    if (end === null || end !== text.textEnd() || text.at16(5) !== null) {
+    if (end === null || end.compare(text.textEnd()) !== 0 || text.at16(5) !== null) {
         throw new Error("end");
     }
     if (text.offset16(end) !== 4 || "".offset16("".textStart()) !== 0) {
@@ -40,11 +40,11 @@ function checks(): boolean {
         throw new Error("width");
     }
     try {
-        "x".offset16("y".textStart());
+        "😀".offset16("y".textEnd());
     } catch {
         return true;
     }
-    throw new Error("foreign position accepted");
+    throw new Error("interior position accepted");
 }
 
 const verified = comptime(checks());

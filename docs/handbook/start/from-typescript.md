@@ -71,7 +71,7 @@ These ten common forms show where Tsonic expects a different choice. The [comple
 | `a == b` | `a === b` | [Booleans and comparisons](../basics/comparisons.md) |
 | `a!` | `a ?? 0` supplies a number | [Missing values](../basics/absence.md) |
 | `a?.b` | `a === null ? null : a.b` | [Missing values](../basics/absence.md) |
-| `text[0]` | Read `text.start().code()` and use `fromCode` for the first character as text. | [Characters and positions](../basics/characters.md#step-through-the-text) |
+| `text[0]` | Read `text.code(text.start())`. If the result is non-null, use `fromCode` for the first character as text. | [Characters and positions](../basics/characters.md#step-through-the-text) |
 | `if (count)` | `if (count > 0)` for a positive count | [Booleans and comparisons](../basics/comparisons.md) |
 | `any` | Use a union of the permitted types. | [Unions and narrowing](../types/unions.md) |
 | `fee(price?: number)` | Accept `int32` or `null` and pass `null` explicitly. | [Missing values](../basics/absence.md) |

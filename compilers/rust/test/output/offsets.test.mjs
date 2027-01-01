@@ -5,8 +5,8 @@ import { application, build, execute, runClient } from "../support/build.mjs";
 
 // libs/test/contracts/library-classes/text owns the scalar and search algorithms.
 // Cross the generated public boundary with a borrowed source and check that a
-// local use of the resulting extent cannot discard either position's origin.
-test("a byte count through generated Rust preserves both text owners and the order check", () => {
+// local use of the resulting extent checks both offsets and their order.
+test("a byte count through generated Rust validates both boundaries and the order", () => {
     const { project, diagnostic } = emit(`
 export function size(s: string, t: string, local: boolean): uint32 {
     const a = s.find("{");
@@ -30,15 +30,17 @@ fn main() {
         assert!(size("}π{", "}π{", local).is_err());
     }
     assert_eq!(size("{π}", "}", true).unwrap(), 3);
-    assert!(size("{π}", "}", false).is_err());
+    assert_eq!(size("{π}", "}", false).unwrap(), 0);
+    assert!(size("{π}", "ab}", false).is_err());
+    assert!(size("{π}", "abcde}", false).is_err());
 }`,
     );
 });
 
-test("a generated position and a slice retain a local source after its frame ends", () => {
+test("an offset survives its source and is checked against the new receiver", () => {
     const { project, diagnostic } = emit(
         `
-import { Position, end, find, findLast, slice, start } from "common:text";
+import { Position, code, next, previous, end, find, findLast, offset8, slice, start } from "common:text";
 function keep(prefix: string): Position {
     const s = prefix + "😀b";
     const p = s.find("😀", s.start());
@@ -54,16 +56,17 @@ function tail(prefix: string): string {
 export function main(): void {
     const p = keep("π");
     const part = tail("λ");
-    const q = p.next();
-    const face = p.code();
+    const text = "θ😀b";
+    const q = text.next(p);
+    const face = text.code(p);
     if (face === null || face !== 128512 || part !== "😀b") throw new Error("retired source");
     if (q === null) throw new Error("no next position");
-    const letter = q.code();
+    const letter = text.code(q);
     if (letter === null || letter !== 98) throw new Error("wrong next position");
-    const r = q.previous();
+    const r = text.previous(q);
     if (r === null || r.compare(p) !== 0) throw new Error("lost position");
     try { part.offset8(p); } catch (error) { return; }
-    throw new Error("wrong owner");
+    throw new Error("accepted an interior byte");
 }`,
         true,
     );

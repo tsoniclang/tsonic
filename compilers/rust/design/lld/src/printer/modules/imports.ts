@@ -2,6 +2,7 @@ import type { List } from "@platform/list";
 import type { Authored } from "../files.js";
 import type { owned } from "@platform/core";
 /** [lld]
+ * Read the chosen spelling before updating its row. Reserve that same spelling for the module.
  * Resolve an authored local collision on a same-module item with self::. Measure call arguments separately from surrounding punctuation. Force match lists to break and leave empty lines unindented.
  * Measure each arm and each pair of alternatives as a unit. In expanded form delimit an expression arm with braces and line up the middle and closing braces of the pair. Flat form needs no artificial block.
  * Order complete use paths and group members by Rust identifier order, comparing runs of digits by value. Pack wrapped imports up to 100 columns including their commas. Advance the source line map by the actual number of lines. Measure imports and groups in UTF-16 columns using platform text on all hosts, keeping native offsets for slicing.

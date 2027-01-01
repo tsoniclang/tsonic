@@ -706,13 +706,14 @@ test("borrowed literal names survive unrelated constants and avoid authored stat
             function identity(x: string): borrow<string, x> {return x;}
             export function run(): int32 {
                 if(identity("alive")!=="alive")return 0;
+                if(identity("alive")==="other")return 1;
                 return TEXT_ALIVE;
             }
         `);
         assert.equal(diagnostic, null);
         const text = project.files.find(file => file.path === "app/main.rs").text;
         assert.equal(text.match(/static TEXT_ALIVE_2: &str =/g)?.length, 1);
-        assert.equal(text.match(/identity\(&TEXT_ALIVE_2\)/g)?.length, 1);
+        assert.equal(text.match(/identity\(&TEXT_ALIVE_2\)/g)?.length, 2);
         runClient(project, "fn main(){assert_eq!(library::run(),2);}");
     }
 });

@@ -1,22 +1,22 @@
-import { Position, start as first, end, slice } from "./positions";
+import { after, previous, code, Position, checkedUnit, start as first, end, slice } from "./positions";
 import { join } from "./join";
 import { Needle } from "./needle";
 import { scan } from "./scan";
 
 export function startsWith(this: string, part: string): boolean {
-    return first(this).after(part) !== null;
+    return this.after(first(this), part) !== null;
 }
 
 export function endsWith(this: string, part: string): boolean {
     let a = end(this);
     let b = end(part);
     while (true) {
-        const left = a.previous();
-        const right = b.previous();
+        const left = this.previous(a);
+        const right = part.previous(b);
         if (right === null) {
             return true;
         }
-        if (left === null || (left.code() ?? 0) !== (right.code() ?? 0)) {
+        if (left === null || (this.code(left) ?? 0) !== (part.code(right) ?? 0)) {
             return false;
         }
         a = left;
@@ -29,7 +29,7 @@ export function find(this: string, part: string): Position | null {
 }
 
 export function find(this: string, part: string, from: Position): Position | null {
-    from.compare(first(this));
+    checkedUnit(this, from);
     return findAt(this, part, from);
 }
 
@@ -45,7 +45,7 @@ export function findLast(this: string, part: string): Position | null {
         return end(this);
     }
     const needle = new Needle(part);
-    const found = needle.search(first(this), true);
+    const found = needle.search(this, first(this), true);
     return found === null ? null : found.start;
 }
 
@@ -61,7 +61,7 @@ export function splitText(text: string, separator: string): string[] {
     let pieces: string[] = [];
     let start = first(text);
     while (true) {
-        const found = needle.search(start, false);
+        const found = needle.search(text, start, false);
         if (found === null) {
             break;
         }

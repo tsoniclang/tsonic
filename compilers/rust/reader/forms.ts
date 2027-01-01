@@ -744,7 +744,7 @@ export class Forms {
             if (!value.error.isEmpty()) {
                 return move(value);
             }
-            const name = names[fields.len()];
+            const name: borrow<string> = names[fields.len()];
             for (const path of value.dependencies) {
                 paths.push(path);
             }
@@ -767,7 +767,7 @@ export class Forms {
         if (value.waits || !value.origin.isEmpty() || !value.itemFailure.isEmpty()) {
             return missing("iterator items need independent synchronous values");
         }
-        const leaf = value.conversion;
+        const leaf: borrow<string> = value.conversion;
         value.itemFailure = value.failure;
         value.failure = "none";
         value.conversion = value.itemFailure === "none" ? leaf : "item-" + value.itemFailure + "(" + leaf + ")";

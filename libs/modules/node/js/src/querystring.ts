@@ -1,5 +1,8 @@
 import { Map } from "common:collections";
 import {
+    after,
+    code as textCode,
+    next,
     Position,
     contains,
     end as textEnd,
@@ -134,7 +137,7 @@ export function parse(text: string, options: ParseOptions): QueryString {
         const equals = segment.find("=");
         if (equals !== null) {
             keyText = segment.slice(segment.start(), equals);
-            const valueStart = equals.after("=");
+            const valueStart = segment.after(equals, "=");
             valueText = segment.slice(valueStart ?? segment.textEnd(), segment.textEnd());
         }
         const name = decodeComponent(keyText, true, decodePercent);
@@ -179,9 +182,9 @@ function decodeComponent(text: string, plusAsSpace: boolean, decodePercent: bool
     let literalStart: Position = text.start();
     let pos: Position = text.start();
     while (pos.compare(end) < 0) {
-        const code = pos.code() ?? 0;
+        const code = text.textCode(pos) ?? 0;
         if (code === 37) {
-            const firstByte = percentByteAt(pos);
+            const firstByte = percentByteAt(text, pos);
             if (firstByte >= 0) {
                 if (literalStart.compare(pos) < 0) {
                     parts.push(text.slice(literalStart, pos));
@@ -192,7 +195,7 @@ function decodeComponent(text: string, plusAsSpace: boolean, decodePercent: bool
                 // Stop before the first byte that cannot extend this prefix.
                 // An incomplete valid prefix produces one replacement character.
                 while (bytes.len() < length) {
-                    const part = percentByteAt(pos);
+                    const part = percentByteAt(text, pos);
                     if (part < 128 || part > 191) {
                         break;
                     }
@@ -273,23 +276,23 @@ function isUnescapedByte(byte: uint8): boolean {
 }
 
 function nextChar(text: string, at: Position): Position {
-    return at.next() ?? text.textEnd();
+    return text.next(at) ?? text.textEnd();
 }
 
-function percentByteAt(at: Position): int32 {
-    const first = at.after("%");
+function percentByteAt(text: string, at: Position): int32 {
+    const first = text.after(at, "%");
     if (first === null) {
         return -1;
     }
-    const second = first.next();
+    const second = text.next(first);
     if (second === null) {
         return -1;
     }
-    const high = hexValue(first.code() ?? 0);
+    const high = hexValue(text.textCode(first) ?? 0);
     if (high < 0) {
         return -1;
     }
-    const low = hexValue(second.code() ?? 0);
+    const low = hexValue(text.textCode(second) ?? 0);
     if (low < 0) {
         return -1;
     }

@@ -1,4 +1,4 @@
-import { contains, end, find, isEmpty, parseUint32, slice, startsWith } from "../text";
+import { next, contains, end, find, isEmpty, parseUint32, slice, startsWith } from "../text";
 import { pooled } from "../threads";
 import { parseIPv4, parseIPv6, formatIPv6 } from "./ip";
 
@@ -31,7 +31,7 @@ export function literal(host: string, port: uint16): Address | null {
     const zone = host.find("%");
     let scope: uint32 = 0;
     if (zone !== null) {
-        const name = host.slice(zone.next() ?? host.end());
+        const name = host.slice(host.next(zone) ?? host.end());
         scope = parseUint32(name) ?? scopeIndex(name);
     }
     return new Address(6, formatIPv6(value), port, scope);

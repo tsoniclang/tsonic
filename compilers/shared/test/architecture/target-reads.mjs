@@ -341,6 +341,7 @@ const fields = new Map([
             "facts body environment constantLoanEscapes frameCircle independentField independentInput fieldExtraction fieldNeedsPlace armNeedsPlace unions",
         ),
     ],
+    ["OperationSites", words("ends copies comparisons calls")],
     ["SharedShape", words("name origin parameters pattern argument")],
     ["ShapeParameter", words("type name")],
     ["FieldExtraction", words("taken ended unknown")],

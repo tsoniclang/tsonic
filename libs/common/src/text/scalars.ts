@@ -1,4 +1,4 @@
-import { start, end, slice } from "./positions";
+import { start, end, next, previous, code, slice } from "./positions";
 import { scalarText, utf8Length } from "./units";
 import { compareScalars } from "./scan";
 
@@ -50,18 +50,18 @@ export function trim(this: string): string {
     let first = start(this);
     let last = end(this);
     while (first.compare(last) !== 0) {
-        const value = first.code();
+        const value = code(this, first);
         if (value === null || !whiteSpace(value)) {
             break;
         }
-        first = first.next() ?? last;
+        first = next(this, first) ?? last;
     }
     while (last.compare(first) !== 0) {
-        const prior = last.previous();
+        const prior = previous(this, last);
         if (prior === null) {
             break;
         }
-        const value = prior.code();
+        const value = code(this, prior);
         if (value === null || !whiteSpace(value)) {
             break;
         }

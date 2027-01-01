@@ -1,4 +1,4 @@
-import { Position, end as textEnd, join, slice, start } from "common:text";
+import { code as textCode, next as textNext, Position, end as textEnd, join, slice, start } from "common:text";
 import { FormatOptions, resolveOptions } from "./options";
 import type { ResolvedOptions } from "./options";
 import { inspectBytes, inspectNumber, inspectNumbers, inspectText, numericField } from "./inspect";
@@ -19,13 +19,13 @@ export function formatWithOptionsParts(options: FormatOptions, template: string,
     let literalStart: Position = template.start();
     let argIndex: uint32 = 0;
     while (true) {
-        const code = pos.code();
+        const code = template.textCode(pos);
         if (code === null) {
             break;
         }
-        const next = pos.next() ?? end;
+        const next = template.textNext(pos) ?? end;
         if (code === 37) {
-            const spec = next.code();
+            const spec = template.textCode(next);
             if (spec !== null && (spec === 37 || (isPlaceholder(spec) && argIndex < parts.len()))) {
                 if (literalStart.compare(pos) < 0) {
                     out.push(template.slice(literalStart, pos));
@@ -36,7 +36,7 @@ export function formatWithOptionsParts(options: FormatOptions, template: string,
                     out.push(formatPart(resolved, spec, parts[argIndex]));
                     argIndex += 1;
                 }
-                pos = next.next() ?? end;
+                pos = template.textNext(next) ?? end;
                 literalStart = pos;
                 continue;
             }

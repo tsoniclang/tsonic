@@ -1,6 +1,6 @@
 import { drop } from "lang:classes";
 import { spawn } from "../threads";
-import { end, find, slice, start } from "../text";
+import { next, end, find, slice, start } from "../text";
 import { damaged } from "platform:diagnostics";
 import { type Request } from "platform:child_process/plan";
 import { start as launch } from "platform:child_process/spawn";
@@ -73,7 +73,7 @@ function environmentPair(entry: string): { name: string; value: string } {
     if (split === null) {
         throw new Error("EINVAL: Invalid environment entry");
     }
-    return { name: entry.slice(entry.start(), split), value: entry.slice(split.next() ?? entry.end()) };
+    return { name: entry.slice(entry.start(), split), value: entry.slice(entry.next(split) ?? entry.end()) };
 }
 
 export function startFiles(plan: Request): { child: Child; files: Files } {

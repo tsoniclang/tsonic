@@ -1,5 +1,9 @@
 import { Set } from "common:collections";
 import {
+    code,
+    next,
+    previous,
+    after as textAfter,
     Position,
     contains,
     end as textEnd,
@@ -122,9 +126,9 @@ function prefix(protocol: string, slashes: boolean, auth: string, host: string):
 function protocolEnd(text: string): Position {
     let at = text.textStart();
     while (at.compare(text.textEnd()) !== 0) {
-        const c = at.code() ?? 0;
+        const c = text.code(at) ?? 0;
         if (c === char(":").code && at.compare(text.textStart()) !== 0) {
-            return at.next() ?? text.textEnd();
+            return text.next(at) ?? text.textEnd();
         }
         if (
             !(c >= 65 && c <= 90) &&
@@ -136,7 +140,7 @@ function protocolEnd(text: string): Position {
         ) {
             break;
         }
-        at = at.next() ?? text.textEnd();
+        at = text.next(at) ?? text.textEnd();
     }
     return text.textStart();
 }
@@ -144,12 +148,12 @@ function protocolEnd(text: string): Position {
 function trim(text: string): string {
     let start = text.textStart();
     let end = text.textEnd();
-    while (start.compare(end) < 0 && (start.code() ?? 0) <= 32) {
-        start = start.next() ?? end;
+    while (start.compare(end) < 0 && (text.code(start) ?? 0) <= 32) {
+        start = text.next(start) ?? end;
     }
     while (start.compare(end) < 0) {
-        const before = end.previous();
-        if (before === null || (before.code() ?? 0) > 32) {
+        const before = text.previous(end);
+        if (before === null || (text.code(before) ?? 0) > 32) {
             break;
         }
         end = before;
@@ -199,7 +203,7 @@ export function parseLegacy(input: string, parseQueryString: boolean): LegacyUrl
     let auth: string | null = null;
     let port: string | null = null;
     if (protocol !== "javascript:") {
-        const after = path.textStart().after("//");
+        const after = path.textAfter(path.textStart(), "//");
         if (after !== null && (!protocol.isEmpty() || path.slice(after).split("/")[0].contains("@"))) {
             slashes = true;
             path = path.slice(after);
@@ -211,11 +215,11 @@ export function parseLegacy(input: string, parseQueryString: boolean): LegacyUrl
             const separator = name.findLast("@");
             if (separator !== null) {
                 auth = decodeComponent(name.slice(name.textStart(), separator));
-                name = name.slice(separator.next() ?? name.textEnd());
+                name = name.slice(name.next(separator) ?? name.textEnd());
             }
             const colon = name.findLast(":");
             if (colon !== null) {
-                const suffix = name.slice(colon.next() ?? name.textEnd());
+                const suffix = name.slice(name.next(colon) ?? name.textEnd());
                 if (digits(suffix)) {
                     if (!suffix.isEmpty()) {
                         port = suffix;
@@ -227,8 +231,8 @@ export function parseLegacy(input: string, parseQueryString: boolean): LegacyUrl
             let normalized = name.toLowercase();
             if (bracket) {
                 hostname = normalized.slice(
-                    normalized.textStart().next() ?? normalized.textEnd(),
-                    normalized.textEnd().previous() ?? normalized.textEnd(),
+                    normalized.next(normalized.textStart()) ?? normalized.textEnd(),
+                    normalized.previous(normalized.textEnd()) ?? normalized.textEnd(),
                 );
             } else {
                 if (!name.isEmpty()) {
@@ -359,7 +363,7 @@ export function resolveLegacy(from: string, to: string): string {
     if (target.startsWith("/") || last === null) {
         path = target;
     } else {
-        path = path.slice(path.textStart(), last.next() ?? path.textEnd()) + target;
+        path = path.slice(path.textStart(), path.next(last) ?? path.textEnd()) + target;
     }
     return head + reducePath(path) + (relative.search ?? "") + (relative.hash ?? "");
 }

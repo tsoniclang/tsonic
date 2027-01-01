@@ -219,7 +219,7 @@ function addModules(
         if (unicodeModule(tree)) {
             root.unicodeModule = true;
         }
-        const path = file.path;
+        const path: borrow<string> = file.path;
         const parent = file.parent;
         const relative = file.relative;
         appendRow(manifest.files, path);

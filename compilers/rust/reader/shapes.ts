@@ -455,8 +455,6 @@ function constant(item: mut<Item>, forms: Forms, row: uint32): void {
 // Extend each existing choice independently. A single argument can take
 // one form, determined by its own raw pointer row.
 function addressChoices(lib: mut<Library>, forms: mut<Forms>, home: Home, base: uint32): void {
-    const id = lib.items[base].path;
-    const name = lib.items[base].name;
     const j: borrow<Json> = forms.doc.json;
     const sig = j.get(forms.doc.inner(home.item), "sig");
     let choices: AddressChoice[] = [new AddressChoice("")];
@@ -487,9 +485,9 @@ function addressChoices(lib: mut<Library>, forms: mut<Forms>, home: Home, base: 
             break;
         }
         forms.choice = move(choice);
-        const suffix = forms.choice.suffix;
+        const suffix: borrow<string> = forms.choice.suffix;
         if (!suffix.isEmpty()) {
-            let variant = new Item(lib.instance, name, id + suffix, "");
+            let variant = new Item(lib.instance, lib.items[base].name, lib.items[base].path + suffix, "");
             variant.link.path = home.path;
             overload(variant, forms, home.item, "");
             if (lib.items[base].binding !== null && variant.reason.isEmpty()) {
@@ -501,7 +499,7 @@ function addressChoices(lib: mut<Library>, forms: mut<Forms>, home: Home, base: 
             continue;
         }
         for (const tail of ["int32", "address", "int32+int32"]) {
-            let promoted = new Item(lib.instance, name, id + suffix + "#" + tail, "");
+            let promoted = new Item(lib.instance, lib.items[base].name, lib.items[base].path + suffix + "#" + tail, "");
             promoted.link.path = home.path;
             overload(promoted, forms, home.item, tail);
             lib.add(move(promoted));
@@ -660,15 +658,16 @@ function union(lib: mut<Library>, doc: Document, homes: Homes, home: Home): bool
         const variant = j.field(row, "name");
         const arm = name + "_" + variant;
         arms.push(arm + args);
-        let item = new Item(lib.instance, arm, home.path + "::" + variant, "");
+        const path = home.path + "::" + variant;
+        let item = new Item(lib.instance, arm, path, "");
         const owner = item.id;
         item.type = true;
         item.text = "export declare class " + arm + forms.bounds.declaration;
         item.whole("category", "owner");
         item.whole("release", "platform");
         lib.add(move(item));
-        loans(lib, doc, inner, owner, home.path + "::" + variant);
-        payloadFields(lib, forms, row, owner, home.path + "::" + variant);
+        loans(lib, doc, inner, owner, path);
+        payloadFields(lib, forms, row, owner, path);
     }
     alias.requiresTypes(forms.bounds.dependencies);
     alias.text = "export type " + name + forms.bounds.declaration + " = " + arms.join(" | ") + ";";

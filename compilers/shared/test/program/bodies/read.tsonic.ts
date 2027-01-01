@@ -60,6 +60,17 @@ import {
 } from "../../../src/program/targets/control/select.js";
 import { allBindings } from "./projection.tsonic.js";
 
+export function operationCounts(assembly: Assembly, selected: Selection, number: uint32): List<uint32> {
+    const definitions = new Definitions(assembly.program, selected, true);
+    const sites = definitions.operations(new Id<InstanceKey>(number));
+    let result = createList<uint32>();
+    appendRow(result, rowCount(sites.ends));
+    appendRow(result, rowCount(sites.copies));
+    appendRow(result, rowCount(sites.comparisons));
+    appendRow(result, rowCount(sites.calls));
+    return move(result);
+}
+
 // Compare binder identity, including equal actuals supplied at distinct positions.
 export function originalTypes(assembly: Assembly, selected: Selection, number: uint32): List<uint32> {
     const program: borrow<Program> = assembly.program;

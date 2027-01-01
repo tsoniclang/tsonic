@@ -1,6 +1,6 @@
 import { Engine, search, test as matches } from "platform:pattern";
 import { Arc } from "../arc";
-import { Position, start } from "../text/positions";
+import { Position, checkedUnit, start } from "../text/positions";
 import { Pattern } from "./program";
 import { Span, type Capture } from "./work";
 import { Hit } from "./hit";
@@ -76,7 +76,7 @@ function result(pattern: Pattern, text: string, from: Position, pairs: owned<int
 }
 
 export function find(source: Prepared, text: string, from: Position): Hit | null {
-    from.compare(start(text));
+    checkedUnit(text, from);
     if (is<Pattern>(source)) {
         const key = source.description;
         return result(source, text, from, search(key.source, key.flags, text, from.unit()));

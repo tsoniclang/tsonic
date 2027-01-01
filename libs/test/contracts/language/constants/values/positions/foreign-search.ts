@@ -1,7 +1,7 @@
-import { find, start } from "common:text";
+import { find, end } from "common:text";
 function compute(): string {
     const s = "abc";
-    try { const value = s.find("b", "xy".start()); }
+    try { const value = s.find("b", "abcd".end()); }
     catch (e) { return e.message; }
     return "no error";
 }

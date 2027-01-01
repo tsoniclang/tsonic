@@ -168,3 +168,83 @@ export function run(): void {
     assert.match(body, /fn discard<T/);
     checkClient(project, "library::run();");
 });
+
+test("a projected string stays borrowed through a loop and an interface", () => {
+    const { project, body } = compile(`
+interface Labels {
+    label(at: uint32): borrow<string, this>;
+}
+class Names implements Labels {
+    readonly words: string[];
+    constructor(words: owned<string[]>) { this.words = move(words); }
+    label(at: uint32): borrow<string, this> { return this.words[at]; }
+}
+function matches(names: Labels, expected: string[]): boolean {
+    for (let i: uint32 = 0; i < expected.len(); i += 1) {
+        const actual: borrow<string> = names.label(i);
+        const word: borrow<string> = expected[i];
+        if (actual !== word) { return false; }
+    }
+    return true;
+}
+export function run(): boolean {
+    const names = new Names(["red", "green"]);
+    return matches(names, ["red", "green"]) && !matches(names, ["red", "blue"]) && names.label(1) === "green";
+}`);
+    for (const name of ["matches", "label"]) {
+        const fn = body.match(new RegExp("fn " + name + "\\b[^;{]*\\{[^]*?\\n\\s*\\}"))?.[0];
+        assert.ok(fn, body);
+        assert.doesNotMatch(fn, /\.to_owned\(\)|\.clone\(\)/);
+    }
+    checkClient(project, "assert!(library::run()?);");
+});
+
+test("a stored line takes the final owner and a repeated line keeps both copies", () => {
+    const { project, body } = compile(`
+class Lines {
+    lines: string[];
+    constructor() { this.lines = []; }
+    add(this: mut<Lines>, value: owned<string>): void { this.lines.push(value); }
+}
+function store(first: owned<string>, second: owned<string>): boolean {
+    let lines = new Lines();
+    lines.add(first);
+    lines.add(second);
+    lines.add(second);
+    return lines.lines[0] === "a" && lines.lines[1] === "b" && lines.lines[2] === "b";
+}
+export function run(): boolean { return store("a", "b"); }`);
+    const add = body.match(/fn add\([^]*?\n\s*\}/)?.[0];
+    const store = body.match(/fn store\([^]*?\n\}/)?.[0];
+    assert.ok(add && store, body);
+    assert.doesNotMatch(add, /\.to_owned\(\)|\.clone\(\)/);
+    assert.doesNotMatch(store, /first\.(to_owned|clone)\(\)/);
+    assert.equal(store.match(/second\.to_owned\(\)/g)?.length, 1, store);
+    checkClient(project, "assert!(library::run()?);");
+});
+
+test("a dying string built on each turn moves into its own list slot", () => {
+    const { project, body } = compile(`
+function save(rows: mut<string[]>, value: owned<string>): void {
+    rows.push(value);
+}
+function gather(parts: string[]): string[] {
+    let result: string[] = [];
+    for (let i: uint32 = 0; i < parts.len(); i += 1) {
+        const part: borrow<string> = parts[i];
+        const line = "prefix-" + part;
+        save(result, line);
+    }
+    return move(result);
+}
+export function run(): boolean {
+    const values = gather(["left", "right"]);
+    return values.len() === 2 && values[0] === "prefix-left" && values[1] === "prefix-right";
+}`);
+    for (const name of ["gather", "save"]) {
+        const fn = body.match(new RegExp("fn " + name + "\\([^]*?\\n\\}"))?.[0];
+        assert.ok(fn, body);
+        assert.doesNotMatch(fn, /\.to_owned\(\)|\.clone\(\)/);
+    }
+    checkClient(project, "assert!(library::run()?);");
+});

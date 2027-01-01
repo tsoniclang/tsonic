@@ -93,7 +93,7 @@ class Folders {
     reserve(this: mut<Folders>, file: mut<OutputModule>, start: uint32, words: mut<RustNames>, prefix: string): void {
         let at = start;
         let scope = "";
-        const path = file.path;
+        const path: borrow<string> = file.path;
         for (;;) {
             const slash = findUnits(path, "/", at);
             if (slash === null) {
@@ -208,7 +208,7 @@ function attachChildren(files: mut<List<OutputModule>>): void {
         }
     }
     for (let i: uint32 = 0; i < rowCount(files); i += 1) {
-        const name = rowAt(files, i).name;
+        const name: borrow<string> = rowAt(files, i).name;
         let parent: uint32 | null = null;
         let offset: uint32 = 0;
         let cursor: uint32 = 0;
@@ -227,8 +227,8 @@ function attachChildren(files: mut<List<OutputModule>>): void {
         if (parent === null) {
             continue;
         }
-        const owner = rowAt(files, parent).path;
-        const file = rowAt(files, i).path;
+        const owner: borrow<string> = rowAt(files, parent).path;
+        const file: borrow<string> = rowAt(files, i).path;
         const base = unitLength(owner) - unitLength(leaf(owner));
         const relative = sliceUnits(file, base, unitLength(file)) ?? file;
         const part = sliceUnits(name, offset, unitLength(name)) ?? name;
@@ -307,8 +307,8 @@ export class OutputModules {
         }
         let taken = new TextIndex(0xffff_fff0);
         for (let i: uint32 = 0; i < rowCount(this.files); i += 1) {
-            const scope = rowAt(this.files, i).name;
-            const stem = rowAt(this.files, i).path;
+            const scope: borrow<string> = rowAt(this.files, i).name;
+            const stem: borrow<string> = rowAt(this.files, i).path;
             const directory = folders.directory(stem);
             const name =
                 directory ?? child(scope, words.moduleName(scope, leaf(stem), false, prefix, options.styleNames));

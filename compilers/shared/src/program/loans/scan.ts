@@ -21,7 +21,14 @@ import {
     type Quoted,
     Widen,
 } from "../../core/operations/build.js";
-import { Call, machineElementUse, externalOfTarget, SlotTarget, ValueTarget } from "../../core/operations/call.js";
+import {
+    Call,
+    releasedElement,
+    machineElementUse,
+    externalOfTarget,
+    SlotTarget,
+    ValueTarget,
+} from "../../core/operations/call.js";
 import {
     type Arithmetic,
     type Bound,
@@ -75,7 +82,6 @@ import { inputCount, type LoanNodes } from "./nodes.js";
 import { LoanPlaces } from "./place.js";
 import { LoanTable } from "./table.js";
 import type { Outside } from "../types/outside.js";
-import { releasedElement } from "../types/type-contents.js";
 import type { Program } from "../rows/program.js";
 import type { DemandIndex } from "../rows/demand.js";
 

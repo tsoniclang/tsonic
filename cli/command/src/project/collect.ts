@@ -115,12 +115,12 @@ export class Collecting {
             this.findings.add(settingsName, "FILE05", `Cannot resolve ${specifier} from ${wrapper}. ${reason}`);
             return;
         }
-        const instance = this.libraries.packages[meaning.owner].instance;
-        const module = meaning.module;
+        const module: borrow<string> = meaning.module;
         this.add(meaning.owner, module, meaning.file, target);
         if (!this.findings.none()) {
             return;
         }
+        const instance: borrow<string> = this.libraries.packages[meaning.owner].instance;
         if (request.driver) {
             addDriver(this.project, request.key, instance, module, request.exported);
         } else {
@@ -364,16 +364,16 @@ export class Collecting {
         file: Located,
         target: T,
     ): void {
-        const instance = this.libraries.packages[owner].instance;
-        if (!this.added.insert(`${instance} ${module}`)) {
+        if (!this.added.insert(`${this.libraries.packages[owner].instance} ${module}`)) {
             return;
         }
         const at = this.inspect(owner, module, target);
-        this.open(owner, instance);
+        this.open(owner);
         const content = this.coverage.sources.bytes(file.path, this.findings);
         if (content === null) {
             return;
         }
+        const instance: borrow<string> = this.libraries.packages[owner].instance;
         addModule(this.project, instance, module, target.input(move(content)));
         nameModule(this.project, module, this.libraries.packages[owner].physical(file.path), shown(file.path));
         const source: borrow<Package> = this.libraries.packages[owner];
@@ -420,11 +420,12 @@ export class Collecting {
     }
 
     // Register the package profile once, before discovery of its first module.
-    private open(this: mut<Collecting>, owner: uint32, instance: string): void {
+    private open(this: mut<Collecting>, owner: uint32): void {
         if (this.libraries.packages[owner].profileOpened) {
             return;
         }
         this.libraries.packages[owner].profileOpened = true;
+        const instance: borrow<string> = this.libraries.packages[owner].instance;
         const settings: borrow<Settings> = this.libraries.packages[owner].settings;
         const span = settings.uses.profile.list;
         if (span !== null) {

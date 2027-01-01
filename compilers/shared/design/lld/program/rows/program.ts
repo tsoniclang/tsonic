@@ -266,7 +266,7 @@ export class ProgramRows {
         design();
     }
 
-    className(type: TypeId): string {
+    className(type: TypeId): borrow<string, this> {
         design();
     }
 

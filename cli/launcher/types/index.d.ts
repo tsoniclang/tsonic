@@ -186,18 +186,18 @@ declare class Set<K> implements Iterable<K> {
     [Symbol.iterator](): Iterator<K>;
 }
 interface Position {
-    readonly code: uint32 | null;
-    after(text: string): Position | null;
-    next(): Position | null;
-    previous(): Position | null;
+    compare(other: Position): int32;
 }
 interface String extends Iterable<uint32> {
     readonly byteCount: uint32;
     readonly characterCount: uint32;
-    readonly code: uint32;
+    code(at: Position): uint32 | null;
+    after(at: Position, part: string): Position | null;
+    next(at: Position): Position | null;
+    previous(at: Position): Position | null;
     readonly isEmpty: boolean;
-    readonly start: Position;
-    readonly end: Position;
+    start(): Position;
+    end(): Position;
     compare(text: string): int32;
     contains(text: string): boolean;
     startsWith(text: string): boolean;

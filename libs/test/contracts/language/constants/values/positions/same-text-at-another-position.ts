@@ -3,7 +3,7 @@ function compare(): boolean {
     const first = "abc".start();
     const second = "abc".find("b");
     if (second === null) return false;
-    return first === "abc".start() && first !== second && !(second !== second);
+    return first.compare("abc".start()) === 0 && first.compare(second) !== 0 && second.compare(second) === 0;
 }
 const result = compare();
 export function run(): boolean { return result; }

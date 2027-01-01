@@ -1,4 +1,4 @@
-import { isEmpty, join, slice, split, start as textStart } from "../text";
+import { after, isEmpty, join, slice, split, start as textStart } from "../text";
 // Owns the changes of a parsed URL, as the setters of the URL Standard make them.
 import { cleaned, portColon, portNumber, schemeLength, schemeText } from "./authority";
 import { parseHost } from "./address";
@@ -168,7 +168,7 @@ export function setSearch(url: mut<UrlRecord>, value: string): void {
         url.query = null;
         return;
     }
-    const start = value.textStart().after("?") ?? value.textStart();
+    const start = value.after(value.textStart(), "?") ?? value.textStart();
     const text = value.slice(start).split("\t").join("").split("\r").join("").split("\n").join("");
     url.query = encodeText(text, isSpecial(url.scheme) ? specialQuerySet : querySet);
 }

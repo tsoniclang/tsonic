@@ -454,11 +454,34 @@
               "gives": "97 98 true"
             }
           ]
+        },
+        {
+          "name": "a-constant-of-a-module",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "with": [
+                "π😀"
+              ],
+              "gives": "π😀"
+            },
+            {
+              "call": "run",
+              "with": [
+                ""
+              ],
+              "gives": ""
+            }
+          ]
         }
       ]
     },
     {
-      "rule": "A position of another text fails",
+      "rule": "Offsets are checked against the supplied text. Comparisons use offsets alone.",
       "cases": [
         {
           "name": "a-part-with-two-texts",
@@ -481,7 +504,7 @@
                 "a",
                 "b"
               ],
-              "throws": "The position belongs to another text"
+              "gives": "a"
             }
           ]
         },
@@ -498,7 +521,23 @@
                 "a",
                 "b"
               ],
-              "throws": "The position belongs to another text"
+              "gives": true
+            },
+            {
+              "call": "run",
+              "with": [
+                "a",
+                "bc"
+              ],
+              "throws": "The position is not at the start of a character of this text"
+            },
+            {
+              "call": "run",
+              "with": [
+                "😀",
+                "x"
+              ],
+              "throws": "The position is not at the start of a character of this text"
             }
           ]
         },
@@ -515,7 +554,7 @@
                 "a",
                 "b"
               ],
-              "throws": "The position belongs to another text"
+              "gives": 1
             },
             {
               "call": "run",
@@ -524,6 +563,22 @@
                 "😀"
               ],
               "gives": 4
+            },
+            {
+              "call": "run",
+              "with": [
+                "a",
+                "bc"
+              ],
+              "throws": "The position is not at the start of a character of this text"
+            },
+            {
+              "call": "run",
+              "with": [
+                "😀",
+                "x"
+              ],
+              "throws": "The position is not at the start of a character of this text"
             }
           ]
         },
@@ -540,7 +595,23 @@
                 "a",
                 "b"
               ],
-              "throws": "The position belongs to another text"
+              "gives": 1
+            },
+            {
+              "call": "run",
+              "with": [
+                "a",
+                "bc"
+              ],
+              "throws": "The position is not at the start of a character of this text"
+            },
+            {
+              "call": "run",
+              "with": [
+                "😀",
+                "x"
+              ],
+              "throws": "The position is not at the start of a character of this text"
             }
           ]
         },
@@ -557,7 +628,7 @@
                 "a",
                 "b"
               ],
-              "throws": "The position belongs to another text"
+              "gives": true
             }
           ]
         },
@@ -574,7 +645,7 @@
                 "a",
                 "b"
               ],
-              "throws": "The position belongs to another text"
+              "gives": false
             }
           ]
         },
@@ -612,9 +683,9 @@
               "call": "run",
               "with": [
                 "a",
-                "b"
+                "bb"
               ],
-              "gives": "The position belongs to another text"
+              "gives": "The position is not at the start of a character of this text"
             }
           ]
         }
@@ -629,11 +700,12 @@
           "refused": [
             {
               "code": "BODY03",
-              "at": "text.start",
+              "at": "text.start()",
               "start": 100,
-              "end": 110,
+              "end": 112,
               "expected": "Numeric",
-              "actual": "Position"
+              "actual": "Nominal",
+              "actualSource": "Position"
             }
           ]
         },
@@ -646,8 +718,9 @@
               "at": "0",
               "start": 99,
               "end": 100,
-              "expected": "Position",
-              "actual": "Integer"
+              "expected": "Nominal",
+              "actual": "Integer",
+              "expectedSource": "Position"
             }
           ]
         },
@@ -657,37 +730,12 @@
           "refused": [
             {
               "code": "BODY03",
-              "at": "1",
-              "start": 104,
-              "end": 105,
-              "related": [
-                {
-                  "at": "text.start",
-                  "start": 89,
-                  "end": 99
-                }
-              ],
-              "expected": "Position",
-              "actual": "Int32"
-            }
-          ]
-        },
-        {
-          "name": "a-constant-of-a-module",
-          "library": true,
-          "refused": [
-            {
-              "code": "CONST03",
-              "at": "start",
-              "start": 46,
-              "end": 51,
-              "related": [
-                {
-                  "at": "\"abc\".start",
-                  "start": 64,
-                  "end": 75
-                }
-              ]
+              "at": "text.start()",
+              "start": 89,
+              "end": 101,
+              "expected": "Numeric",
+              "actual": "Nominal",
+              "actualSource": "Position"
             }
           ]
         },
@@ -696,11 +744,10 @@
           "library": true,
           "refused": [
             {
-              "code": "BIND04",
+              "code": "FIELD02",
               "at": "Position",
               "start": 85,
-              "end": 93,
-              "spelling": "Position"
+              "end": 93
             }
           ]
         },
@@ -713,8 +760,10 @@
               "at": "text.find(\"a\")",
               "start": 105,
               "end": 119,
-              "expected": "Position",
-              "actual": "Union"
+              "expected": "Nominal",
+              "actual": "Union",
+              "expectedSource": "Position",
+              "actualSource": "Position | null"
             }
           ]
         }
@@ -758,8 +807,8 @@
             {
               "code": "CALL03",
               "at": "1",
-              "start": 107,
-              "end": 108,
+              "start": 134,
+              "end": 135,
               "expected": "String",
               "actual": "Integer"
             }
@@ -774,8 +823,9 @@
               "at": "1",
               "start": 113,
               "end": 114,
-              "expected": "Position",
-              "actual": "Integer"
+              "expected": "Nominal",
+              "actual": "Integer",
+              "expectedSource": "Position"
             }
           ]
         },
@@ -788,8 +838,9 @@
               "at": "1",
               "start": 111,
               "end": 112,
-              "expected": "Position",
-              "actual": "Integer"
+              "expected": "Nominal",
+              "actual": "Integer",
+              "expectedSource": "Position"
             }
           ]
         },
@@ -802,8 +853,9 @@
               "at": "1",
               "start": 97,
               "end": 98,
-              "expected": "Position",
-              "actual": "Integer"
+              "expected": "Nominal",
+              "actual": "Integer",
+              "expectedSource": "Position"
             }
           ]
         },
@@ -816,8 +868,63 @@
               "at": "1",
               "start": 99,
               "end": 100,
-              "expected": "Position",
-              "actual": "Integer"
+              "expected": "Nominal",
+              "actual": "Integer",
+              "expectedSource": "Position"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "Stepping requires the text receiver",
+      "cases": [
+        {
+          "name": "stepping-without-the-text",
+          "library": true,
+          "refused": [
+            {
+              "code": "CALL02",
+              "at": "p.next()",
+              "start": 105,
+              "end": 113,
+              "expected": 2,
+              "actual": 1
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "Positions compare through compare",
+      "cases": [
+        {
+          "name": "direct-equality",
+          "library": true,
+          "refused": [
+            {
+              "code": "BODY03",
+              "at": "p",
+              "start": 104,
+              "end": 105,
+              "expected": "Scalar",
+              "actual": "Nominal",
+              "actualSource": "Position"
+            }
+          ]
+        },
+        {
+          "name": "direct-order",
+          "library": true,
+          "refused": [
+            {
+              "code": "BODY03",
+              "at": "p",
+              "start": 104,
+              "end": 105,
+              "expected": "Numeric",
+              "actual": "Nominal",
+              "actualSource": "Position"
             }
           ]
         }

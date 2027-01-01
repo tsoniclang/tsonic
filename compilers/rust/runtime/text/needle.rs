@@ -59,15 +59,15 @@ mod tests {
             assert_eq!(find(&text, scalar), text.find(scalar).map(|n| position(&text, n)));
             assert_eq!(find(&text, scalar), find(&text, word.as_str()));
             assert_eq!(find_last(&text, scalar), find_last(&text, word.as_str()));
-            let from = next(&start(&text)).unwrap();
-            assert_eq!(find_from(&text, scalar, &from).unwrap(), find_from(&text, word.as_str(), &from).unwrap());
+            let from = next(&text, start(&text)).unwrap().unwrap();
+            assert_eq!(find_from(&text, scalar, from).unwrap(), find_from(&text, word.as_str(), from).unwrap());
             if let Some(pos) = find(&text, scalar) {
-                assert_eq!(after(&pos, scalar), next(&pos));
+                assert_eq!(after(&text, pos, scalar).unwrap(), next(&text, pos).unwrap());
             }
             assert_eq!(split(&text, scalar).unwrap(), split(&text, word.as_str()).unwrap());
             assert_eq!(replace_all(&text, scalar, &by).unwrap(), replace_all(&text, word.as_str(), &by).unwrap());
         }
         let foreign = end(&by);
-        assert_eq!(find_from(&text, 'x', &foreign).unwrap_err().message(), "The position belongs to another text");
+        assert_eq!(find_from(&text, 'x', foreign).unwrap_err().message(), "The position is not at the start of a character of this text");
     }
 }

@@ -1,4 +1,5 @@
 /** [lld]
+ * Read the export from the item at its assigned position before interning the two names.
  * Owns: the ids of a project with their names and statements, what was left out, and where the text of each id begins,
  *   for the `item` of an IN10
  * Callable forms with the same module or owner, side and name must differ
@@ -237,7 +238,7 @@ export class Items {
         design();
     }
 
-    nameType(this: mut<Items>, file: uint32, published: string, local: string): boolean {
+    nameType(this: mut<Items>, file: uint32, position: uint32, local: string): boolean {
         design();
     }
 

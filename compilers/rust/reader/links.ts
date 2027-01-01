@@ -224,8 +224,8 @@ export class Item {
             return false;
         }
         for (let i: uint32 = 0; i < this.link.inputs.len(); i += 1) {
-            const text = this.link.inputs[i];
-            const conversion = this.link.conversions[i];
+            const text: borrow<string> = this.link.inputs[i];
+            const conversion: borrow<string> = this.link.conversions[i];
             if (text === "string" && conversion === "str") {
                 continue;
             }

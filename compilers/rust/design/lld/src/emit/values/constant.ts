@@ -38,6 +38,7 @@ export function globals(
     design();
 }
 
+/** [lld] Give an anonymous constant one static home per module. Reuse the immutable global expression, including its initialization mode and reference kind, for every loan of the same constant. */
 export function stable(tree: mut<Tree>, forms: Forms, id: ConstantId): Id<Expression> | null {
     design();
 }

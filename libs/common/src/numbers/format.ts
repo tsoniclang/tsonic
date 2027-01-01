@@ -1,4 +1,4 @@
-import { start, end, slice } from "../text/positions";
+import { next, start, end, slice } from "../text/positions";
 import { signedText, unsignedText } from "./integer";
 import { Natural } from "./natural";
 import { Ratio } from "./ratio";
@@ -14,7 +14,7 @@ function zeros(count: int32): string {
 function point(text: string, before: int32): string {
     let at = text.start();
     for (let i: int32 = 0; i < before; i += 1) {
-        at = at.next() ?? text.end();
+        at = text.next(at) ?? text.end();
     }
     if (at.compare(text.end()) === 0) {
         return text;

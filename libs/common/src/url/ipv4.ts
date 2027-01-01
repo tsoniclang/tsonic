@@ -1,4 +1,4 @@
-import { byteCount, slice, split, start } from "../text";
+import { after, byteCount, slice, split, start } from "../text";
 // Owns IPv4 addresses as the URL Standard reads them: decimal, octal or hexadecimal parts, and one to four of them.
 import { hexValue } from "../text/hex";
 
@@ -11,12 +11,12 @@ function part(text: string): uint64 | null {
     }
     let radix: uint64 = 10;
     let digits = text;
-    const prefix = text.start().after("0x") ?? text.start().after("0X");
+    const prefix = text.after(text.start(), "0x") ?? text.after(text.start(), "0X");
     if (prefix !== null) {
         radix = 16;
         digits = text.slice(prefix);
     } else if (text.byteCount() > 1) {
-        const rest = text.start().after("0");
+        const rest = text.after(text.start(), "0");
         if (rest !== null) {
             radix = 8;
             digits = text.slice(rest);

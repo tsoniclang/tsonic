@@ -31,11 +31,11 @@ function signedCases(): void {
         throw new Error("int32 overflow");
     }
     const min = parseInt64("-9223372036854775808");
-    if (min === null || signedText(min) !== "-9223372036854775808") {
+    if (min === null || signedText(int128(min)) !== "-9223372036854775808") {
         throw new Error("int64 min");
     }
     const max = parseInt64("9223372036854775807");
-    if (max === null || signedText(max) !== "9223372036854775807") {
+    if (max === null || signedText(int128(max)) !== "9223372036854775807") {
         throw new Error("int64 max");
     }
     if (parseInt64("-9223372036854775809") !== null || parseInt64("9223372036854775808") !== null) {
@@ -60,7 +60,7 @@ function checks(): boolean {
         throw new Error("uint32");
     }
     const max = parseUint64("00018446744073709551615");
-    if (max === null || unsignedText(max) !== "18446744073709551615") {
+    if (max === null || unsignedText(uint128(max)) !== "18446744073709551615") {
         throw new Error("uint64 max");
     }
     if (parseUint64("18446744073709551616") !== null || parseUint64("20000000000000000000") !== null) {

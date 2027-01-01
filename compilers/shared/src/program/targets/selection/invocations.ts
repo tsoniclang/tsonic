@@ -5,7 +5,7 @@ import { Id } from "../../../base/identity/id.js";
 import { Uint32Vector, zeros } from "../../../base/identity/uint32-vector.js";
 import type { Body } from "../../../core/bodies/body.js";
 import { ClosureBuild } from "../../../core/operations/build.js";
-import { Call, SlotTarget, ValueTarget } from "../../../core/operations/call.js";
+import { Call, releasedElement, SlotTarget, ValueTarget } from "../../../core/operations/call.js";
 import { AggregateConstant, type Constant, FilledConstant } from "../../../core/storage/constant.js";
 import { Background, Advance, Await, Produce, Yield } from "../../../core/operations/control.js";
 import {
@@ -39,7 +39,7 @@ import { BodyList } from "../../rows/body-list.js";
 import { Operands } from "../../rows/operands.js";
 import { Outside } from "../../types/outside.js";
 import type { Program } from "../../rows/program.js";
-import { releasedElement, TypeContents } from "../../types/type-contents.js";
+import { TypeContents } from "../../types/type-contents.js";
 
 // One for each body and for the release of each type that reaches something.
 export class Reached {

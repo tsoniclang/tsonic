@@ -1,5 +1,5 @@
 import { wrappingNegate } from "lang:arithmetic";
-import { start } from "../text/positions";
+import { code as textCode, start } from "../text/positions";
 
 type Magnitude = uint32 | uint64 | uint128;
 
@@ -10,7 +10,7 @@ function digit<I extends Magnitude>(code: uint32): I {
 // Positive and negative cutoffs are magnitudes. Zero is valid with either sign.
 // The magnitude has the smallest of three widths, so a short number needs no wide arithmetic.
 function digits<I extends Magnitude>(text: string, positive: I, negative: I): I | null {
-    const sign = text.start().code() ?? 0;
+    const sign = text.textCode(text.start()) ?? 0;
     const limit = sign === 45 ? negative : positive;
     const quotient = limit / 10;
     const remainder = limit % 10;
@@ -43,7 +43,7 @@ function signed(text: string, maximum: uint32): int32 | null {
     if (value === null) {
         return null;
     }
-    return (text.start().code() ?? 0) === 45 ? int32(wrappingNegate(value)) : int32(value);
+    return (text.textCode(text.start()) ?? 0) === 45 ? int32(wrappingNegate(value)) : int32(value);
 }
 
 export function parseInt8(text: string): int8 | null {
@@ -65,7 +65,7 @@ export function parseInt64(text: string): int64 | null {
     if (value === null) {
         return null;
     }
-    return (text.start().code() ?? 0) === 45 ? int64(wrappingNegate(value)) : int64(value);
+    return (text.textCode(text.start()) ?? 0) === 45 ? int64(wrappingNegate(value)) : int64(value);
 }
 
 export function parseInt128(text: string): int128 | null {
@@ -74,7 +74,7 @@ export function parseInt128(text: string): int128 | null {
     if (value === null) {
         return null;
     }
-    return (text.start().code() ?? 0) === 45 ? int128(wrappingNegate(value)) : int128(value);
+    return (text.textCode(text.start()) ?? 0) === 45 ? int128(wrappingNegate(value)) : int128(value);
 }
 
 export function parseUint8(text: string): uint8 | null {

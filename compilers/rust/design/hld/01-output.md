@@ -204,8 +204,8 @@ Each folder holds at most 20 units directly, preferably 15. A source, native imp
         unknown.rs            opaque values at a native boundary
       text/                 UTF-8 text
         text.rs               joins of native UTF-8 parts
-        needle.rs             search by character or retained text
-        position.rs           positions in retained text
+        needle.rs             search by character or borrowed text
+        position.rs           byte offsets checked against the receiver
         split.rs              splitting and replacement
         words.rs              comparison, conversion and extension
     reader/                reading crates
@@ -710,7 +710,7 @@ Call the platform directly first. Write missing pure calculations once in ets. F
 | `sharing/scope.rs` | Join the borrowed work before the scope ends and deliver failures. |
 | `storage/unknown.rs` | Retain handle identity and the full range of each numeric representation. |
 | `text/needle.rs` | Give character and substring search the same byte boundary operations. |
-| `text/position.rs` | Keep each offset on a UTF-8 boundary of its original backing. |
+| `text/position.rs` | Store only the byte offset. Pass the four-byte Copy position by value. Validate it on the supplied str before a read, step, search or slice. Compare offsets directly. |
 | `text/split.rs` | Split and replace with checked size and boundary handling. |
 | `text/words.rs` | Convert scalar and byte values and append a prepared suffix after any conflicting read has ended. Case conversion belongs to common text. |
 
@@ -1028,7 +1028,7 @@ element would have native destruction as a separate local.
 
 Classify Rust storage before refining definitions. Use the native key for no physical release or ordinary Rust drop on every path. Preserve observable order, failure, executor inputs and recursive queues. Shared compares selected fields, calls, endings and continuations with the Rust layout and routine keys.
 
-Use a type parameter when a bound expresses the operation. Ordinary native drop needs no release bound. An explicit end of ordered storage requires its element operation even if a single element drops natively. A release calling a hook uses the hook's receiver application, retaining fixed arguments and binding the varying ones with the required traits. Preserve that application through owning fields of enclosing types.
+Use a type parameter when a bound expresses the operation. Ordinary native drop needs no release bound. An owner parameter carried only by a marker needs no bound on its own. A method that owns a value of that parameter or forwards it to another operation can still require the bound. An explicit end of ordered storage requires its element operation even if a single element drops natively. A release calling a hook uses the hook's receiver application, retaining fixed arguments and binding the varying ones with the required traits. Preserve that application through owning fields of enclosing types.
 
 Distinguish explicit fallible or executor-dependent calls when their conventions differ. Keep concrete queued recursive payloads separate. Rank the more general representative first within each compatible group. Rank never joins groups.
 

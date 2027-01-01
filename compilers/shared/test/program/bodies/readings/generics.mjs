@@ -125,6 +125,17 @@ export function writtenDefinitions(api) {
         assert.equal(n, result);
         assert.equal(result, value);
     }
+    for (const caller of callers) {
+        const [, , comparisons, calls] = api.operationCounts(assembly, selected, caller);
+        assert.equal(comparisons, 0);
+        assert.equal(calls, 1);
+    }
+    for (const branch of branches) {
+        const [, copies, comparisons, calls] = api.operationCounts(assembly, selected, branch);
+        assert.ok(copies > 0);
+        assert.equal(comparisons, 1);
+        assert.equal(calls, 0);
+    }
     const split = api.writtenDefinitions(assembly, selected, null, leaves[1]);
     for (const [a, b] of [leaves, callers, outer]) {
         assert.equal(base[a + 1], base[b + 1]);
@@ -144,6 +155,8 @@ export function writtenDefinitions(api) {
     assert.equal(base[left], base[right]);
     assert.notEqual(separated[left], separated[right]);
     assert.deepEqual(base, api.writtenDefinitions(assembly, selected, null, null));
+    supplierDefinitions(api);
+    elementEndings(api);
     cleanupDefinitions(api);
     forwardedRule(api);
     requirementEffects(api);
@@ -157,6 +170,157 @@ export function writtenDefinitions(api) {
     listDefinitions(api);
     literalDefinitions(api);
     checkedOperations(api);
+}
+
+// An operation can finish its invocation and then fail while ending the
+// range. The collection itself is borrowed throughout.
+function elementEndings(api) {
+    function check(source, name, invocation, ends) {
+        const body = api.textBody(selection(api, { library: true, source }, "run"), name, null);
+        const calls = body.rows.expressions.filter(row => api.variantExpression(row.kind) === "Call");
+        assert.equal(calls.length, 1, name);
+        assert.equal(calls[0].kind.value.target.fails, invocation, source);
+        assert.equal(body.signature.fails, invocation || ends.includes(true), source);
+        const plan = api.textCleanup(body);
+        const ranges = [];
+        for (const region of plan.regions) {
+            if (region && api.variantRegion(region.form) === "Ordered") {
+                for (const end of region.form.value.ends) {
+                    if (api.variantWork(end.work) === "EndRange") {
+                        ranges.push(end.fails);
+                    }
+                }
+            }
+        }
+        for (const step of plan.generals.flatMap(item => item.steps)) {
+            if (api.variantStep(step) === "Action" && api.variantWork(step.value.work) === "EndRange") {
+                ranges.push(step.value.failure !== null);
+            }
+        }
+        assert.deepEqual(ranges, ends, source);
+    }
+
+    const block = `
+        import { Block, end } from "lang:storage";
+        import { unsafe } from "lang:unsafe";
+        function finish<T>(rows: mut<Block<T>>): void { unsafe(() => end(rows, 0)); }
+    `;
+    const tasks = "tasks: Task<void>[]; constructor() { this.tasks = []; }";
+    for (const [member, ends] of [
+        ["", []],
+        ["@drop close(this: mut<Item>): void {}", [false]],
+        [tasks, [true]],
+    ]) {
+        check(
+            `${block}
+            class Item { ${member} }
+            export function run(rows: mut<Block<Item>>): void { finish<Item>(rows); }
+        `,
+            "finish",
+            false,
+            ends,
+        );
+    }
+
+    // A field whose callable type admits a failing end has no environment
+    // in this selection. A block does not itself own its initialized rows.
+    check(
+        `${block}
+        import { allocate, put } from "lang:storage";
+        type Read = () => int32;
+        class Item { readonly cb: origins<Read, cb>; constructor(cb: owned<Read>) { this.cb = move(cb); } }
+        function read(): int32 { return 1; }
+        function use(cb: owned<Read>): void {
+            let rows = allocate<Item>(1);
+            unsafe(() => put(rows, 0, new Item(move(cb))));
+            finish<Item>(rows);
+        }
+        export function run(): void { use(read); }
+    `,
+        "finish",
+        false,
+        [],
+    );
+
+    for (const clone of [false, true]) {
+        for (const release of [false, true]) {
+            check(
+                `
+                class Item implements Clone {
+                    [operators.clone](this: Item): Item { ${clone ? 'throw new Error("clone");' : "return new Item();"} }
+                    ${release ? tasks : "@drop close(this: mut<Item>): void {}"}
+                }
+                export function run(items: mut<Item[]>, size: uint32, seed: Item): void {
+                    items.resize(size, seed);
+                }
+            `,
+                "run",
+                clone,
+                [release],
+            );
+        }
+    }
+}
+
+function supplierDefinitions(api) {
+    function applications(source, name) {
+        const assembly = checked(api, { library: true, source });
+        const selected = api.textSelection(assembly, "run");
+        const groups = api.writtenDefinitions(assembly, selected, null, null);
+        const bodies = api
+            .readings(assembly, selected)
+            .map(({ number, device }) => api.readingBody(selected, number, device))
+            .filter(body => body.definition.name === name);
+        assert.equal(bodies.length, 2, name);
+        return bodies.map(body => {
+            const calls = body.rows.expressions.filter(row => api.variantExpression(row.kind) === "Call");
+            assert.equal(calls.length, 1);
+            return { group: groups[body.number + 1], suppliers: calls[0].kind.value.target.suppliers };
+        });
+    }
+
+    const [left, right] = applications(
+        `
+        type Read = () => int32;
+        function left(): int32 { return 1; }
+        function right(): int32 { return 2; }
+        function lend(cb: Read): borrow<Read, cb> { return cb; }
+        function forward<T>(cb: Read, value: T): borrow<Read, cb> { return lend(cb); }
+        export function run(): int32 {
+            const x: Read = left;
+            const y: Read = right;
+            return forward<int32>(x, 1)() + forward<boolean>(y, false)();
+        }
+    `,
+        "forward",
+    );
+    assert.equal(left.suppliers[0].length, 1);
+    assert.equal(right.suppliers[0].length, 1);
+    assert.notEqual(left.suppliers[0][0].invocation, right.suppliers[0][0].invocation);
+    assert.notEqual(left.group, right.group);
+
+    const [first, second] = applications(
+        `
+        import { Block, end, allocate, put } from "lang:storage";
+        import { unsafe } from "lang:unsafe";
+        type Read = () => int32;
+        class First { readonly cb: origins<Read, cb>; constructor(cb: owned<Read>){this.cb=move(cb);} }
+        class Second { readonly cb: origins<Read, cb>; constructor(cb: owned<Read>){this.cb=move(cb);} }
+        function finish<T>(rows: mut<Block<T>>):void { unsafe(() => end(rows, 0)); }
+        export function run(first: owned<Read>, second: owned<Read>): void {
+            let a = allocate<First>(1);
+            let b = allocate<Second>(1);
+            unsafe(() => put(a, 0, new First(move(first))));
+            unsafe(() => put(b, 0, new Second(move(second))));
+            finish<First>(a);
+            finish<Second>(b);
+        }
+    `,
+        "finish",
+    );
+    assert.deepEqual(first.suppliers, [null, []]);
+    assert.deepEqual(second.suppliers, [null, []]);
+    assert.equal(first.group, second.group);
 }
 
 // A guarded move and a fallible operation leave different things to do
@@ -187,6 +351,10 @@ function cleanupDefinitions(api) {
     const copies = name => rows.filter(b => b.definition.name === name).map(b => groups[b.number + 1]);
     const paired = copies("check");
     const different = copies("finish");
+    const endings = rows
+        .filter(body => body.definition.name === "finish")
+        .map(body => api.operationCounts(assembly, selected, body.number)[0]);
+    assert.deepEqual(endings.sort(), [0, 1]);
     assert.equal(paired.length, 2);
     assert.equal(different.length, 2);
     assert.equal(paired[0], paired[1]);

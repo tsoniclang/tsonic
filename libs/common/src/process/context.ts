@@ -1,6 +1,6 @@
 import { Map } from "../collections";
 import { Mutex } from "../mutex";
-import { contains, end, find, isEmpty, slice, start } from "../text";
+import { next, contains, end, find, isEmpty, slice, start } from "../text";
 import { executor, slot } from "../threads";
 import { workingFolder as directory, environment } from "platform:system/context";
 
@@ -44,7 +44,7 @@ class Environment {
             if (key.isEmpty() || values.get(key) !== null) {
                 continue;
             }
-            values.set(key, entry.slice(equal.next() ?? entry.end()));
+            values.set(key, entry.slice(entry.next(equal) ?? entry.end()));
         }
         this.entries = new Mutex<Map<string, string>>(move(values));
     }

@@ -69,7 +69,7 @@ function archivePath(fields: mut<Fields>, system: string): string | null {
     if (path === null) {
         return null;
     }
-    const text = path.text;
+    const text: borrow<string> = path.text;
     if (staysInside(text) && !cleaned(text).isEmpty() && !text.contains(":") && !text.contains("\0")) {
         return cleaned(text);
     }
@@ -279,7 +279,7 @@ function pattern(fields: mut<Fields>, name: string, otherwise: string, module: b
     if (value === null) {
         return cleaned(otherwise);
     }
-    const text = value.text;
+    const text: borrow<string> = value.text;
     const paths = text.split("{path}").len() - 1;
     const targets = text.split("{target}").len() - 1;
     const rest = replaced(replaced(text, "{path}", ""), "{target}", "");

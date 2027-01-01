@@ -43,7 +43,7 @@ import {
     type Suspension,
     type Use,
 } from "./events.js";
-import { Arrive, type Cleanup, type EntryOrder, NativeGroup } from "./cleanup.js";
+import { Arrive, type Cleanup, type End, type EntryOrder, NativeGroup } from "./cleanup.js";
 import type { CleanupPlan } from "./projection.js";
 
 export class Host implements ImplicitlyCopyable {}
@@ -56,7 +56,6 @@ export class Ordinary implements ImplicitlyCopyable {}
 
 export class Task implements ImplicitlyCopyable {
     readonly prefix: StatementRef | Point | null;
-
     constructor(prefix: StatementRef | Point | null) {
         this.prefix = prefix;
     }
@@ -68,7 +67,6 @@ export class AsyncSequence implements ImplicitlyCopyable {}
 
 export class ConstructorBody implements ImplicitlyCopyable {
     readonly receiver: BindingRef;
-
     constructor(receiver: BindingRef) {
         this.receiver = receiver;
     }
@@ -81,7 +79,6 @@ export class Definition {
     readonly name: string | null;
     readonly owner: TypeId | null;
     readonly actuals: List<TypeId>;
-
     constructor(site: SourceSite, name: owned<string | null>, owner: TypeId | null, actuals: owned<List<TypeId>>) {
         this.site = site;
         this.name = name;
@@ -94,11 +91,9 @@ export class Result implements ImplicitlyCopyable {
     readonly type: TypeId;
     readonly mode: PassingMode;
     readonly origins: ResultBindingId;
-
     readonly storedLoan: boolean;
     readonly interfaceLoan: boolean;
     readonly loanNode: uint32 | null;
-
     constructor(type: TypeId, mode: PassingMode, origins: ResultBindingId, loans: LoanNeeds | null) {
         this.type = type;
         this.mode = mode;
@@ -116,7 +111,6 @@ export class Environment implements ImplicitlyCopyable {}
 export class Implicit implements ImplicitlyCopyable {
     readonly purpose: Executor | Environment;
     readonly binding: BindingRef;
-
     constructor(purpose: Executor | Environment, binding: BindingRef) {
         this.purpose = purpose;
         this.binding = binding;
@@ -135,7 +129,6 @@ export class ReturnConvention implements ImplicitlyCopyable {
 export class InputHome implements ImplicitlyCopyable {
     readonly input: BindingRef;
     readonly home: BindingRef;
-
     constructor(input: BindingRef, home: BindingRef) {
         this.input = input;
         this.home = home;
@@ -162,7 +155,6 @@ export class Signature {
     readonly implicit: List<Implicit>;
     readonly result: Result;
     readonly fails: boolean;
-
     constructor(
         output: ReturnConvention,
         inputs: owned<EntryInputs>,
@@ -186,7 +178,6 @@ export class Signature {
 export class DispatchSlot {
     readonly position: uint32;
     readonly suppliers: List<BodyId | ExternalId>;
-
     readonly result: Result;
 
     constructor(position: uint32, suppliers: owned<List<BodyId | ExternalId>>, result: Result) {
@@ -199,7 +190,6 @@ export class DispatchSlot {
 export class Callable implements ImplicitlyCopyable {
     readonly known: BodyId | ExternalId | null;
     readonly exclusive: boolean;
-
     readonly result: Result;
 
     constructor(known: BodyId | ExternalId | null, exclusive: boolean, result: Result) {
@@ -343,6 +333,7 @@ export class Narrowing implements ImplicitlyCopyable {
 
 export class ExpressionSite {
     narrowing: Narrowing | null;
+    copied: boolean;
     readonly site: SourceSite;
     readonly type: TypeId;
     place: Location | null;
@@ -358,6 +349,7 @@ export class ExpressionSite {
     ) {
         this.preferred = preferred;
         this.narrowing = null;
+        this.copied = false;
         this.reachable = reachable;
         this.site = site;
         this.type = type;
@@ -367,6 +359,7 @@ export class ExpressionSite {
 
 export class Expression {
     readonly narrowing: Narrowing | null;
+    readonly copied: boolean;
     readonly suggestion: string;
     readonly firstSuffix: uint32;
     readonly names: Suggestion;
@@ -390,6 +383,7 @@ export class Expression {
         this.type = source.type;
         this.reachable = source.reachable;
         this.narrowing = source.narrowing;
+        this.copied = source.copied;
         this.suggestion = source.preferred.stem;
         this.names = source.preferred;
         this.firstSuffix = source.preferred.firstSuffix;
@@ -685,6 +679,10 @@ export class SelectedBody {
             throw new Error("Binding reference outside this selected body");
         }
         return rowAt(this.bindings, id.position);
+    }
+
+    endingUses(): List<End> {
+        return this.rows.cleanup.endingUses();
     }
 
     sameCleanup(other: SelectedBody, order: mut<EntryOrder>): boolean {

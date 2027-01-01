@@ -34,7 +34,7 @@ export function within(folder: string, path: string): string {
     if (folder.isEmpty()) {
         return path;
     }
-    const first = path.start().after(`${folder}/`);
+    const first = path.after(path.start(), `${folder}/`);
     return first === null ? path : path.slice(first);
 }
 
@@ -46,14 +46,14 @@ export function joined(folder: string, path: string): string {
 }
 
 // What stands between two texts, or `null` if there is nothing or something else.
-export function between(text: string, before: string, after: string): string | null {
-    const first = text.start().after(before);
+export function between(text: string, opening: string, closing: string): string | null {
+    const first = text.after(text.start(), opening);
     if (first === null) {
         return null;
     }
     const rest = text.slice(first);
-    const last = after.isEmpty() ? rest.end() : rest.findLast(after);
-    if (last === null || last.compare(rest.start()) === 0 || !rest.endsWith(after)) {
+    const last = closing.isEmpty() ? rest.end() : rest.findLast(closing);
+    if (last === null || last.compare(rest.start()) === 0 || !rest.endsWith(closing)) {
         return null;
     }
     return rest.slice(rest.start(), last);

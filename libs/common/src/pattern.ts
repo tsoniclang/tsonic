@@ -1,6 +1,6 @@
 import { Clone } from "lang:capabilities";
 import { operators } from "lang:arithmetic";
-import { Position, start, slice } from "./text/positions";
+import { next, Position, start, slice } from "./text/positions";
 import { readPattern, spelling } from "./patterns/reader";
 import { PatternMistake, readFlags } from "./patterns/flags";
 import { Pattern } from "./patterns/program";
@@ -119,7 +119,7 @@ export class MatchCursor {
             return null;
         }
         const after = hit.end();
-        this.from = after.compare(hit.start()) === 0 ? after.next() : after;
+        this.from = after.compare(hit.start()) === 0 ? this.text.next(after) : after;
         return move(hit);
     }
 }

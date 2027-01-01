@@ -27,6 +27,7 @@ import {
     type StartId,
     ByFlag,
     EndRemaining,
+    Range,
     Install,
     Lose,
     RemainingParts,
@@ -51,6 +52,7 @@ import {
     ScopeRef,
     StatementRef,
 } from "../../../core/bodies/structure.js";
+import { Call, releasedElement } from "../../../core/operations/call.js";
 import { Borrow } from "../../../core/operations/transfer.js";
 import type { OperationId } from "../../../core/operations/operation.js";
 import type { ScopeId } from "../../../core/storage/marks.js";
@@ -98,13 +100,24 @@ function domain(id: Retained): uint32 {
     return is<Id<RemainingParts>>(id) ? 2 : 3;
 }
 
-// Only an end with a type-level effect lost from this selection can be shortened.
-function ended(code: Verified, work: Work): TypeId | null {
+export function rangeElement(program: Program, code: Verified, live: Range): TypeId {
+    const op = code.body.row(live.bounds).operation;
+    const element = is<Call>(op) ? releasedElement(program.types, op) : null;
+    if (element === null) {
+        throw new Error("Shortened collection has no element");
+    }
+    return element;
+}
+
+// The source slot identifies storage. A range ends only the removed elements.
+function ended(program: Program, code: Verified, work: Work): TypeId | null {
     if (is<RunEnd>(work)) {
         return code.facts.releases.at(work.step).type;
     }
     if (is<EndRemaining>(work)) {
-        return code.body.slot(code.remaining(work.parts).source).type;
+        const parts = code.remaining(work.parts);
+        const live = parts.live;
+        return is<Range>(live) ? rangeElement(program, code, live) : code.body.slot(parts.source).type;
     }
     if (!is<Lose>(work)) {
         return null;
@@ -155,12 +168,15 @@ class Storage {
     }
 }
 
-function required(program: Program, code: Verified, work: Work, omitted: boolean, scope: ActionScope | null): boolean {
+function required(
+    program: Program,
+    code: Verified,
+    work: Work,
+    type: TypeId | null,
+    scope: ActionScope | null,
+): boolean {
     if (is<Install>(work)) {
         return true;
-    }
-    if (omitted) {
-        return false;
     }
     if (is<RunEnd>(work)) {
         const step = code.facts.releases.at(work.step);
@@ -180,7 +196,6 @@ function required(program: Program, code: Verified, work: Work, omitted: boolean
         }
         return scope.selected.ends.captures(program, closure);
     }
-    const type = ended(code, work);
     return type !== null && is<Cleanup>(program.cleanup(type));
 }
 
@@ -213,7 +228,7 @@ export class Actions {
         for (let i: uint32 = 0; i < n; i += 1) {
             const id = new Id<Action>(i);
             const action = code.facts.actions.at(id);
-            const type = scope === null ? null : ended(code, action.work);
+            const type = ended(program, code, action.work);
             const work = action.work;
             const slot = is<RunEnd>(work) ? wholeSlot(code.body, code.facts.releases.at(work.step).place) : null;
             const empty = scope !== null && slot !== null && scope.selected.ends.emptyLocal(scope.number, slot);
@@ -231,7 +246,7 @@ export class Actions {
             if (is<Possible>(action.failure) && !empty && !total) {
                 this.failing.replace(i, 1);
             }
-            if (this.fails(id) || required(program, code, action.work, omitted, scope)) {
+            if (this.fails(id) || (!omitted && required(program, code, action.work, type, scope))) {
                 this.requiredWork.replace(i, 1);
             }
             if (this.semantic(id) || storage.retained(code, id, action.work)) {

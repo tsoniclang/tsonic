@@ -1,4 +1,16 @@
-import { end, join, start, contains, endsWith, find, findLast, replaceAll, split, startsWith } from "common:text";
+import {
+    after,
+    end,
+    join,
+    start,
+    contains,
+    endsWith,
+    find,
+    findLast,
+    replaceAll,
+    split,
+    startsWith,
+} from "common:text";
 import { Letters } from "./text/letters";
 
 function characters(): void {
@@ -22,17 +34,20 @@ function characters(): void {
 
 function searches(): boolean {
     const text = "a😀a😀a";
-    const middle = text.start().after("a😀");
+    const middle = text.after(text.start(), "a😀");
     if (middle === null) {
         throw new Error("after");
     }
-    if ((findLast(text, "a😀a") ?? text.start()) !== middle) {
+    if ((findLast(text, "a😀a") ?? text.start()).compare(middle) !== 0) {
         throw new Error("overlap");
     }
-    if ((find(text, "a😀a", middle) ?? text.start()) !== middle) {
+    if ((find(text, "a😀a", middle) ?? text.start()).compare(middle) !== 0) {
         throw new Error("inclusive");
     }
-    if ((find(text, "", middle) ?? text.start()) !== middle || (findLast(text, "") ?? text.start()) !== text.end()) {
+    if (
+        (find(text, "", middle) ?? text.start()).compare(middle) !== 0 ||
+        (findLast(text, "") ?? text.start()).compare(text.end()) !== 0
+    ) {
         throw new Error("empty hit");
     }
     if (!endsWith(text, "😀a") || !startsWith(text, "a😀") || startsWith("a", "aa")) {
@@ -59,12 +74,12 @@ export function main(): void {
     }
     let foreign = false;
     try {
-        find("a", "", "b".start());
+        find("a", "", "bb".end());
     } catch {
         foreign = true;
     }
     if (!foreign) {
-        throw new Error("foreign empty");
+        throw new Error("invalid start for empty search");
     }
     let failed = false;
     try {

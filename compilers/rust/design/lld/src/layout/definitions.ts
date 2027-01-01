@@ -1,3 +1,5 @@
+import type { BindingRef } from "@core/bodies/structure";
+import type { SelectedBody } from "@program/targets/control/bodies";
 import type { EndPlan } from "./ends.js";
 /** [lld]
  * Use the common family argument projection for layout, member variation, release classification and bound substitution.
@@ -6,6 +8,7 @@ import type { EndPlan } from "./ends.js";
  * A nominal type parameter carries its internal loans in R. Keep the address convention of &R or &mut R, including when the parameter address occurs in a returned field. Preserve all address relations from the selected signature.
  * Use separate domains for layout and routine keys. Keep queued recursive payloads concrete. Use only Rust storage, ABI, physical end and proof differences to refine the shared correspondence.
  * Use one physical end plan. Refine until every generic native hook can be called on the full declaration. Each pass which changes a decision marks at least one more owner for explicit release. Propagate these duties to containing types before recomputing the affected representation. Ordinary drop needs no bound. Use a release trait where an operation is uniform and separate incompatible failure and executor conventions.
+ * Collect the end demanded at each varying position from every member of its final family. A native end may implement an infallible release alongside an explicit end. Preserve native destruction when the family never requires the explicit operation. Decide each owned field by its position in the shared layout, independently of which application supplied the layout or hook.
  * Supply a rank for each type and routine. Prefer the non-bitwise witness when the same body must handle either form. Keep shared splits. Unnamed, saved direct reads use the uniform parameter convention.
  * A record family uses the selected pattern by field position. Its open parameters occur in real fields. Follow block elements under the same correspondence.
  * Keep synchronous static requirements on selected variable receivers. Separate unrepresentable calls before propagating splits. Collect bounds from the final groups only.
@@ -36,8 +39,20 @@ export class Families {
     constructor(program: Program, ends: mut<EndPlan>, source: Definitions, types: IdList<TypeRow>, exposed: uint32) {
         design();
     }
-    /** [lld] Require the end operation for an element in ordered local storage of a selected routine. */
+    /** [lld] Require an explicit end when a member of the routine family requires it for this argument or for an element in ordered local storage. Use the same decision on a call from the release implementation. */
     orderedElement(program: Program, id: InstanceId, position: uint32): boolean {
+        design();
+    }
+    /** [lld] Check the declared storage of a receiver argument and its independent uses at selected end and call sites from shared. The marker itself has no end. */
+    usesOwnerArgument(program: Program, id: InstanceId, position: uint32): boolean {
+        design();
+    }
+    /** [lld] A selected owned binding may end on the native stack only when every corresponding binding of its routine family permits that end. Use the same decision for an explicit end of the binding. */
+    nativeBinding(body: SelectedBody, ref: BindingRef): boolean {
+        design();
+    }
+    /** [lld] Use native destruction for this field only if the selected field drops natively in every member of the layout. */
+    nativeField(owner: TypeId, position: uint32, field: TypeId): boolean {
         design();
     }
     /** [lld] Whether the release of this explicit owner needs the actual type in this slot. Use the selected hook's receiver and retain fixed arguments through contained storage. */

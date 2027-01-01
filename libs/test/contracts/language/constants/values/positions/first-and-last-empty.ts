@@ -6,7 +6,7 @@ function compute(): boolean {
     const first = s.find("", b);
     const last = s.findLast("");
     if (first === null || last === null) return false;
-    return first === b && last === s.end() && s.find("z") === null;
+    return first.compare(b) === 0 && last.compare(s.end()) === 0 && s.find("z") === null;
 }
 const result = compute();
 export function run(): boolean { return result; }

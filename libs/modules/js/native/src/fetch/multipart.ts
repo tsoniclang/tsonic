@@ -1,4 +1,7 @@
 import {
+    next as textNext,
+    previous,
+    code as textCode,
     end as textEnd,
     endsWith,
     find as textFind,
@@ -112,15 +115,15 @@ function parameterValue(item: string, key: string): string | null {
     if (start === null || item.slice(item.textStart(), start).trim().toLowercase() !== key) {
         return null;
     }
-    const content = item.slice(start.next() ?? item.textEnd()).trim();
+    const content = item.slice(item.textNext(start) ?? item.textEnd()).trim();
     if (!content.startsWith('"')) {
         return content;
     }
-    const end = content.textEnd().previous();
+    const end = content.previous(content.textEnd());
     if (!content.endsWith('"') || end === null || end.compare(content.textStart()) === 0) {
         invalid();
     }
-    return content.slice(content.textStart().next() ?? content.textEnd(), end);
+    return content.slice(content.textNext(content.textStart()) ?? content.textEnd(), end);
 }
 
 function parameter(field: string, key: string): string | null {
@@ -128,12 +131,12 @@ function parameter(field: string, key: string): string | null {
     if (first === null) {
         return null;
     }
-    let start = first.next() ?? field.textEnd();
+    let start = field.textNext(first) ?? field.textEnd();
     let at = start;
     let quoted = false;
     while (at.compare(field.textEnd()) !== 0) {
-        const code = at.code() ?? 0;
-        const next = at.next() ?? field.textEnd();
+        const code = field.textCode(at) ?? 0;
+        const next = field.textNext(at) ?? field.textEnd();
         if (code === 34) {
             quoted = !quoted;
         }
@@ -165,7 +168,7 @@ function addPart(form: mut<FormData>, head: string, bytes: Slice<uint8>): void {
             invalid();
         }
         const name = line.slice(line.textStart(), colon).toLowercase();
-        const field = line.slice(colon.next() ?? line.textEnd()).trim();
+        const field = line.slice(line.textNext(colon) ?? line.textEnd()).trim();
         if (name === "content-disposition") {
             disposition = field;
         } else if (name === "content-type") {

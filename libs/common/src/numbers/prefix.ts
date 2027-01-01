@@ -1,6 +1,6 @@
 import { startsWith } from "../text/search";
 import { parseFloat64 } from "./parse";
-import { Position, start, end, slice } from "../text/positions";
+import { code as textCode, next, Position, start, end, slice } from "../text/positions";
 
 // Public prefix rules differ from the language's whole-string conversions.
 function space(code: uint32): boolean {
@@ -33,31 +33,33 @@ function digit(code: uint32): uint32 {
 }
 
 class Prefix {
+    private readonly text: borrow<string, text>;
     at: Position;
     readonly negative: boolean;
 
     constructor(text: string) {
+        this.text = text;
         let at = text.start();
-        while (space(at.code() ?? 0)) {
-            at = at.next() ?? text.end();
+        while (space(text.textCode(at) ?? 0)) {
+            at = text.next(at) ?? text.end();
         }
-        const sign = at.code() ?? 0;
+        const sign = text.textCode(at) ?? 0;
         this.negative = sign === 45;
-        this.at = sign === 43 || sign === 45 ? (at.next() ?? text.end()) : at;
+        this.at = sign === 43 || sign === 45 ? (text.next(at) ?? text.end()) : at;
     }
 
     take(this: mut<Prefix>, code: uint32): boolean {
-        if ((this.at.code() ?? 0) !== code) {
+        if ((this.text.textCode(this.at) ?? 0) !== code) {
             return false;
         }
-        this.at = this.at.next() ?? this.at;
+        this.at = this.text.next(this.at) ?? this.at;
         return true;
     }
 
     digits(this: mut<Prefix>): boolean {
         const before = this.at;
-        while (digit(this.at.code() ?? 0) < 10) {
-            this.at = this.at.next() ?? this.at;
+        while (digit(this.text.textCode(this.at) ?? 0) < 10) {
+            this.at = this.text.next(this.at) ?? this.at;
         }
         return this.at.compare(before) !== 0;
     }
@@ -98,7 +100,7 @@ export function parseInt(text: string, radix: int32): int64 | null {
     const limit: uint64 = prefix.negative ? 9_223_372_036_854_775_808 : 9_223_372_036_854_775_807;
     let magnitude: uint64 = 0;
     while (true) {
-        const value = uint64(digit(prefix.at.code() ?? 0));
+        const value = uint64(digit(text.textCode(prefix.at) ?? 0));
         if (value >= base) {
             break;
         }
@@ -106,7 +108,7 @@ export function parseInt(text: string, radix: int32): int64 | null {
             throw new Error("ERR_OUT_OF_RANGE: The integer does not fit in int64");
         }
         magnitude = magnitude * base + value;
-        prefix.at = prefix.at.next() ?? text.end();
+        prefix.at = text.next(prefix.at) ?? text.end();
     }
     if (prefix.at.compare(first) === 0) {
         return null;

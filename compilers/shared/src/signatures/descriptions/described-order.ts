@@ -354,7 +354,7 @@ export class DescribedOrder {
             const one = settledText(this.bindings, headers, row.left);
             const other = settledText(this.bindings, headers, row.right);
             const turned = compareScalars(one, other) > 0;
-            const small = turned ? other : one;
+            const small: borrow<string> = turned ? other : one;
             const large = turned ? one : other;
             const order = position === 0 ? -1 : compareScalars(small, left);
             if (order > 0 || (order === 0 && compareScalars(large, right) >= 0)) {

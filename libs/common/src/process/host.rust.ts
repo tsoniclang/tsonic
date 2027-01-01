@@ -1,6 +1,6 @@
 import { Mutex } from "../mutex";
 import { process, slot } from "../threads";
-import { split, startsWith, find, slice, end, trim, isEmpty, toBytes } from "../text";
+import { next, split, startsWith, find, slice, end, trim, isEmpty, toBytes } from "../text";
 import { linux } from "platform:system/host";
 import { statusText, changeMask } from "platform:process";
 
@@ -16,7 +16,7 @@ function linuxMask(): uint32 {
         if (colon === null) {
             break;
         }
-        const digits = line.slice(colon.next() ?? line.end()).trim();
+        const digits = line.slice(line.next(colon) ?? line.end()).trim();
         if (digits.isEmpty()) {
             break;
         }

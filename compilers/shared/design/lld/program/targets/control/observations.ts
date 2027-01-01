@@ -68,6 +68,11 @@ export class Observations {
         design();
     }
 
+    /** [lld] Use the same selected access as the operand at this expression. */
+    copied(ref: ExpressionRef): boolean {
+        design();
+    }
+
     /** [lld] Require a local point in the closed structure. Preserve its family and both positions. */
     point(at: Point): Point {
         design();

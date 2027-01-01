@@ -1,4 +1,4 @@
-import { end, parseUint16, slice, start, startsWith } from "../text";
+import { next, previous, end, parseUint16, slice, start, startsWith } from "../text";
 export interface Address {
     protocol(): string;
     hostname(): string;
@@ -21,7 +21,7 @@ export class Endpoint {
         const name = url.hostname();
         requirePlain(url.protocol());
         this.hostname = name.startsWith("[")
-            ? name.slice(name.start().next() ?? name.end(), name.end().previous() ?? name.start())
+            ? name.slice(name.next(name.start()) ?? name.end(), name.previous(name.end()) ?? name.start())
             : name;
         this.port = parseUint16(url.port()) ?? uint16(80);
         this.target = url.pathname() + url.search();

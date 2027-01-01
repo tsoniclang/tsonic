@@ -43,11 +43,14 @@ test("writers can split a definition family without reading its proof rows", () 
         function group(program: Program, selected: Selection, layouts, routines, id, closed, member) {
             const definitions = new Definitions(program, selected, true);
             const split: Representatives = definitions.refine(layouts, routines);
+            const sites = definitions.operations(id);
             const open = definitions.union(closed);
             const arm = open === null ? null : definitions.arm(open, member);
-            return [definitions.groups.routine(id), split.routine(id), arm, split.layout(closed)];
+            return [definitions.groups.routine(id), split.routine(id), arm, split.layout(closed),
+                    sites.ends, sites.copies, sites.comparisons, sites.calls];
         }
     `);
+    assert.throws(() => check('import { OperationSites } from "@program/targets/definitions";'));
     assert.throws(() => check('import { Comparison } from "@program/targets/comparison";'));
     const arm = 'import type { ArmPath } from "@program/targets/control/events"; declare const a: ArmPath;';
     check(arm + "a.type;");

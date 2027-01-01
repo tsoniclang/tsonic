@@ -854,6 +854,21 @@ export class CleanupPlan {
         this.acquisitions = move(acquisitions);
     }
 
+    // Before projection, bindPlan represents every region by general steps.
+    endingUses(): List<End> {
+        let result = createList<End>();
+        for (let i: uint32 = 0; i < rowCount(this.all.generals); i += 1) {
+            const steps: borrow<List<Step>> = rowAt(this.all.generals, i).steps;
+            for (let j: uint32 = 0; j < rowCount(steps); j += 1) {
+                const step = rowAt(steps, j);
+                if (is<Action>(step) && !is<Install>(step.work)) {
+                    appendRow(result, end(step.work));
+                }
+            }
+        }
+        return move(result);
+    }
+
     equivalent(other: CleanupPlan, order: mut<EntryOrder>): boolean {
         return templateCleanup(this.all, other.all, order);
     }

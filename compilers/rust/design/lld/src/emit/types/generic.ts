@@ -7,6 +7,7 @@ import type { PairIndex } from "@base/identity/pair-index";
  * Build the routine predicates from substituted subjects and trait arguments. Give each loan in an applied predicate a distinct quantified name beyond the surrounding declaration.
  * A whole borrowed result never introduces a Copy bound solely from the bitwise representation of a particular enum.
  * For a tagged family look up the declared arm in SharedShape.pattern. Bind each variable by the exact parameter type of that pattern.
+ * Demand no release from a receiver parameter occurring only in a marker. Keep independent requirements of the method.
  * A planned field operation on a generic container must also have the bound on its stored element.
  * Substitute the referent of a parameter field under its original address and preserve the lifetime of that address, including after other loan fields.
  * Collect a static end bound for a retained argument only when emitting a physical release call. Select ordinary, fallible and executor forms separately. Preserve the Rust type argument order.
@@ -104,7 +105,7 @@ export function releaseArguments(tree: mut<Tree>, forms: Forms, owner: TypeId): 
     design();
 }
 
-/** [lld] Bind the end traits on the implementation independently of the arguments on the declaration. An explicit release that calls a generic cleanup hook must satisfy the same bound as that method on each varying receiver parameter, including an element ended by the hook inside raw storage. Use the receiver application of the hook, retaining fixed arguments, and propagate the required application through owning storage. Native Drop requires no additional bound. */
+/** [lld] Bind the end traits on the implementation independently of the arguments on the declaration. Use the selected operation of each varying slot across all members. An explicit release that calls a generic cleanup hook must satisfy the same bound as that method on each varying receiver parameter, including an element ended by the hook inside raw storage. Use the receiver application of the hook, retaining fixed arguments, and propagate the required application through owning storage. Native Drop requires no additional bound. */
 export function releaseParameters(tree: mut<Tree>, forms: Forms, owner: TypeId): Run<Type> | null {
     design();
 }

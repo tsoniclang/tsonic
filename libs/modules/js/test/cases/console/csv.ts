@@ -1,5 +1,5 @@
 import { Map } from "common:collections";
-import { end, fromCode, isEmpty, join, parseFloat64, start } from "common:text";
+import { after, code as textCode, next, end, fromCode, isEmpty, join, parseFloat64, start } from "common:text";
 import { Copy, NonNull } from "lang:capabilities";
 
 // A table from a text: lists of lists that are filled step by step, and groups in a map with a function that joins.
@@ -41,14 +41,14 @@ function parse(text: string): Table {
     let quoted = false;
     let at = text.start();
     while (true) {
-        const code = at.code();
+        const code = text.textCode(at);
         if (code === null) break;
-        at = at.next() ?? text.end();
+        at = text.next(at) ?? text.end();
         if (quoted) {
             if (code !== char("\"").code) cell += fromCode(code) ?? "";
-            else if (at.after("\"") !== null) {
+            else if (text.after(at, "\"") !== null) {
                 cell += "\"";
-                at = at.next() ?? text.end();
+                at = text.next(at) ?? text.end();
             } else quoted = false;
         } else if (code === char("\"").code) quoted = true;
         else if (code === char(",").code) {

@@ -257,8 +257,8 @@ class Sources {
     }
 
     private load(this: mut<Sources>, reader: mut<Reader>, index: uint32): Library {
-        const folder = this.queue[index].folder;
-        const module = this.queue[index].module;
+        const folder: borrow<string> = this.queue[index].folder;
+        const module: borrow<string> = this.queue[index].module;
         const all = this.queue[index].all;
         if (folder === this.application || standard(module.split("::")[0])) {
             return all ? reader.read(folder, module) : reader.select(folder, module, this.queue[index].names);

@@ -48,7 +48,7 @@
       ]
     },
     {
-      "rule": "Slicing, searching and measuring reject positions in a different text, and a reversed slice has its own error.",
+      "rule": "Slicing, searching and measuring reject invalid boundaries. A reversed slice has its own error.",
       "cases": [
         {
           "name": "foreign-search",
@@ -59,7 +59,7 @@
           "calls": [
             {
               "call": "run",
-              "gives": "The position belongs to another text"
+              "gives": "The position is not at the start of a character of this text"
             }
           ]
         },
@@ -72,7 +72,7 @@
           "calls": [
             {
               "call": "run",
-              "gives": "The position belongs to another text"
+              "gives": "The position is not at the start of a character of this text"
             }
           ]
         },
@@ -85,7 +85,7 @@
           "calls": [
             {
               "call": "run",
-              "gives": "The position belongs to another text"
+              "gives": "The position is not at the start of a character of this text"
             }
           ]
         },
@@ -98,7 +98,7 @@
           "calls": [
             {
               "call": "run",
-              "gives": "The position belongs to another text"
+              "gives": "The position is not at the start of a character of this text"
             }
           ]
         },
@@ -172,7 +172,7 @@
       ]
     },
     {
-      "rule": "Equality compares offsets in equal texts. Comparing positions in different texts fails even when the offsets agree.",
+      "rule": "Equality compares the offsets even when the two texts differ.",
       "cases": [
         {
           "name": "same-text-at-another-position",
@@ -196,7 +196,7 @@
           "calls": [
             {
               "call": "run",
-              "gives": "The position belongs to another text"
+              "gives": "equal"
             }
           ]
         }

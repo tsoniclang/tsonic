@@ -26,12 +26,12 @@ export class StructNames {
         design();
     }
 
-    add(this: mut<StructNames>, type: TypeId, module: string, source: string, word: string): void {
+    add(this: mut<StructNames>, type: TypeId, module: owned<string>, source: owned<string>, word: owned<string>): void {
         design();
     }
 
     /** [lld] Allocate an application alias without changing the family path. */
-    apply(this: mut<StructNames>, id: TypeId, scope: string, word: string): void {
+    apply(this: mut<StructNames>, id: TypeId, scope: owned<string>, word: owned<string>): void {
         design();
     }
     /** [lld] Return the application name or its qualified path when it exists. */

@@ -22,6 +22,11 @@ export class Failures {
      * Combine the final demand, dispatch, outside calls and selected ends
      * in one implication graph for calls and releases. Discharge an empty
      * local end here. Every other slot premise follows its release type.
+     * For a machine operation, use the verified failure paths separately.
+     * An end of removed elements depends on release of the element type.
+     * A resize that calls a known clone can also fail through that call.
+     * Either path can establish failure. An independent native failure
+     * remains possible regardless of the selected element release.
      */
     constructor(context: Context, index: DemandIndex, dispatch: Dispatch, outside: Outside, ends: SelectedEnds) {
         design();
@@ -45,6 +50,10 @@ export class Failures {
         design();
     }
 
+    /** [lld]
+     * Report the invocation only. The separate shortening action carries
+     * the end of removed elements, even at the same operation number.
+     */
     operation(program: Program, number: uint32, id: OperationId): boolean {
         design();
     }

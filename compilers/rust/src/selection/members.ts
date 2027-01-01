@@ -453,7 +453,7 @@ export function itemNames(program: Program, output: Selected, modules: OutputMod
         const home = owner(program, instance, structs);
         const module = modules.name(row.home);
         const member = memberScope(families, id, instance.application.owner, home);
-        const scope = member === null ? module : member;
+        const scope: borrow<string> = member === null ? module : member;
         const form = formOf(selection, id);
         const short = spelling(instance, form);
         const stem =
@@ -481,7 +481,7 @@ export function itemNames(program: Program, output: Selected, modules: OutputMod
             if (specialized !== (pass === 1)) {
                 continue;
             }
-            const scope = member === null ? module : member;
+            const scope: borrow<string> = member === null ? module : member;
             const body = selection.body(selection.facts.bodies.instance(id), new Host());
             const form = body.form;
             const receiver = body.signature.receiver;

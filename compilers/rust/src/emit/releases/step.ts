@@ -75,7 +75,7 @@ export function schedule(
                 tree.addStatement(
                     fails
                         ? new Attempt(value, false, executor)
-                        : new Destroy(value, layout.nativeEnd(field.type), executor),
+                        : new Destroy(value, layout.families.nativeField(type, at, field.type), executor),
                     0,
                 ),
             );

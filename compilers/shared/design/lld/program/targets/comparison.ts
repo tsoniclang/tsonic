@@ -7,6 +7,9 @@
  * a decision before this comparison compiles. Compare projection paths, construction
  * parts, order of effects, arms and installations, narrowing witnesses, fixed numeric
  * domains and checked operations. Preserve the selected action and memory orders.
+ * Compare callback suppliers on retained inputs and on inputs of loan projections.
+ * A machine operation with neither use of an input can ignore that supplier set
+ * only when both invocations agree. Keep all operation, mode and effect checks.
  * List operations take their element from the corresponding receiver. A resize with
  * an implicit clone needs a call correspondence. Keep it concrete without one.
  *

@@ -1,6 +1,6 @@
 import { ArrayType, BasicType, ClassType, ConstructorAst, FunctionAst, ListType, RecordType, TypeAst, TypeReference, UnionType } from "common:ast";
 import { Map } from "common:collections";
-import { Position, end, fromCode, join, slice } from "common:text";
+import { code as textCode, next as textNext, Position, end, fromCode, join, slice } from "common:text";
 // Decimal tokens stay as text until the closed reader selects the number type.
 function digit(c: uint32): boolean { return c >= 48 && c <= 57; }
 
@@ -33,11 +33,11 @@ class Reader {
     at: Position;
     constructor(s: string) { this.source = s; this.at = s.start(); }
 
-    peek(): uint32 { return this.at.code() ?? 1114112; }
+    peek(): uint32 { return this.source.textCode(this.at) ?? 1114112; }
 
     take(this: mut<Reader>): uint32 {
         const c = this.peek();
-        const next = this.at.next();
+        const next = this.source.textNext(this.at);
         if (next === null) throw new Error("unexpected end");
         this.at = next;
         return c;

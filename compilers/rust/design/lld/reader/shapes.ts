@@ -1,4 +1,5 @@
 /** [lld]
+ * Keep the base index across variant appends. Form the variant path once and retain its id for links after transferring the payload.
  * Owns: Inspection of selected native packages for shapes.
  * Excludes: Visiting executable bodies.
  */

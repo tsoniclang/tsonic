@@ -122,11 +122,11 @@ class Reader {
     }
 
     private code(): uint32 {
-        return this.at.code() ?? 0;
+        return this.text.code(this.at) ?? 0;
     }
 
     private next(this: mut<Reader>): void {
-        const after = this.at.next();
+        const after = this.text.next(this.at);
         if (after === null) {
             throw new Error("The text ends too early.");
         }

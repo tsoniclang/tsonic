@@ -632,3 +632,140 @@ fn main() {
 }`,
     );
 });
+
+test("an end with unknown callbacks shares the same written storage operation", () => {
+    const { project, diagnostic } = emit(`
+import { Block, end, allocate, put } from "lang:storage";
+import { unsafe } from "lang:unsafe";
+type Read = () => int32;
+class First { readonly cb: origins<Read, cb>; constructor(cb: owned<Read>){this.cb=move(cb);} }
+class Second { readonly cb: origins<Read, cb>; constructor(cb: owned<Read>){this.cb=move(cb);} }
+function finish<T>(rows: mut<Block<T>>):void { unsafe(() => end(rows, 0)); }
+function finishBoth(first: owned<Read>, second: owned<Read>): void {
+    let a = allocate<First>(1);
+    let b = allocate<Second>(1);
+    unsafe(() => put(a, 0, new First(move(first))));
+    unsafe(() => put(b, 0, new Second(move(second))));
+    finish<First>(a);
+    finish<Second>(b);
+}
+function left(): int32 { return 1; }
+function right(): int32 { return 2; }
+export function run(): void { finishBoth(left, right); }
+`);
+    assert.equal(diagnostic, null);
+    const main = project.files.find(file => file.path === "app/main.rs").text;
+    assert.equal(main.match(/\bfn finish(?:_\d+)?[<(]/g)?.length, 1, main);
+    runClient(project, "fn main() { let (): () = library::run(); }");
+});
+
+for (const [first, second] of [
+    ["Single", "Pair"],
+    ["Pair", "Single"],
+]) {
+    test(`ordered map storage releases native and explicit values together, ${first} first`, () => {
+        const { project, diagnostic } = emit(`
+import { Map } from "common:collections";
+import { drop } from "lang:classes";
+class Leaf { @drop end(this: mut<this>): void {} }
+class Single {
+    field: Leaf;
+    constructor() { this.field = new Leaf(); }
+}
+class Pair {
+    first: Leaf;
+    second: Leaf;
+    constructor() { this.first = new Leaf(); this.second = new Leaf(); }
+}
+export function run(): uint32 {
+    let first = new Map<string, ${first}>();
+    let second = new Map<string, ${second}>();
+    first.set("first", new ${first}());
+    second.set("second", new ${second}());
+    return first.len() + second.len();
+}`);
+        assert.equal(diagnostic, null, JSON.stringify(diagnostic));
+        const rows = project.files.find(file => file.path.endsWith("collections/rows.rs")).text;
+        assert.match(rows, /impl<U: (?:tsonic_runtime::)?Release> Release for Rows\w*<String, U>/);
+        assert.match(
+            rows,
+            /impl<U: (?:tsonic_runtime::)?Release> Release for Row(?:_\d+)?<String, U>[^]*?Release::release\(self\.value\)/,
+        );
+        runClient(project, "fn main() { assert_eq!(library::run().unwrap(), 2); }");
+    });
+}
+
+test("mixed generic ends release the replaced local and both arguments in reverse order", () => {
+    const { project, diagnostic } = emit(`
+import { drop } from "lang:classes";
+class Leaf { @drop end(this: mut<this>): void {} }
+class Single { field: Leaf; constructor() { this.field = new Leaf(); } }
+class Pair {
+    first: Leaf;
+    second: Leaf;
+    constructor() { this.first = new Leaf(); this.second = new Leaf(); }
+}
+function dispose<T>(item: owned<T>): void {}
+function both<T, U>(a: owned<T>, b: owned<U>): void {}
+function discard<T>(a: owned<T>, b: owned<T>): void {
+    let value = move(a);
+    value = move(b);
+}
+export function run(): void {
+    dispose(new Single());
+    dispose(new Pair());
+    both(new Single(), new Pair());
+    both(new Pair(), new Single());
+    discard(new Single(), new Single());
+    discard(new Pair(), new Pair());
+}`);
+    assert.equal(diagnostic, null, JSON.stringify(diagnostic));
+    const main = project.files.find(file => file.path === "app/main.rs").text;
+    const dispose = main.match(/fn dispose<[^]*?\n\}/)[0];
+    const both = main.match(/fn both<[^]*?\n\}/)[0];
+    const discard = main.match(/fn discard<[^]*?\n\}/)[0];
+    assert.match(dispose, /Release::release\(item\)/);
+    assert.match(both, /Release::release\(b\);\s*Release::release\(a\);/);
+    assert.match(discard, /Release::release\(value\);\s*value = [^;]+;\s*Release::release\(value\);/);
+    runClient(project, "fn main() { let (): () = library::run(); }");
+});
+
+for (const [first, second] of [
+    ["Plain", "Pair"],
+    ["Pair", "Plain"],
+]) {
+    test(`a marker uses no release bound but its consuming method does, ${first} first`, () => {
+        const { project, diagnostic } = emit(`
+import { drop } from "lang:classes";
+class Leaf { @drop end(this: mut<this>): void {} }
+class Single { field: Leaf; constructor() { this.field = new Leaf(); } }
+class Pair {
+    first: Leaf;
+    second: Leaf;
+    constructor() { this.first = new Leaf(); this.second = new Leaf(); }
+}
+class Plain { value: uint32; constructor(n: uint32) { this.value = n; } }
+class Mark<T> {
+    readonly position: uint32;
+    constructor(position: uint32) { this.position = position; }
+    dispose(item: owned<T>): void {}
+}
+export function run(): uint32 {
+    const first = new Mark<${first}>(1);
+    const second = new Mark<${second}>(2);
+    const single = new Mark<Single>(3);
+    ${first === "Pair" ? "first" : "second"}.dispose(new Pair());
+    single.dispose(new Single());
+    return first.position + second.position;
+}`);
+        assert.equal(diagnostic, null, JSON.stringify(diagnostic));
+        const main = project.files.find(file => file.path === "app/main.rs").text;
+        assert.match(main, /impl<T> Mark<T> \{[^}]*fn new\(/, main);
+        assert.match(
+            main,
+            /impl<T: (?:tsonic_runtime::)?Release> Mark<T> \{[^}]*fn dispose\([^}]*Release::release\(item\)/,
+            main,
+        );
+        runClient(project, "fn main() { assert_eq!(library::run(), 3); }");
+    });
+}

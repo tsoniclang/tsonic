@@ -41,6 +41,7 @@ import {
     Interior,
     ListAction,
     MachineTarget,
+    projection as machineProjection,
     ReplaceValue,
     Resize,
     ScalarUnit,
@@ -384,7 +385,14 @@ function routes(order: mut<EntryOrder>, a: Expression, b: Expression): boolean {
         : is<Path>(second) && first === null && order.omit(1, second.transfer);
 }
 
-function call(a: Call<Use, Invocation>, b: Call<Use, Invocation>, requirement: boolean): boolean {
+function observesSupplier(types: Types, invocation: Invocation, input: uint32): boolean {
+    const target: borrow<Target> = invocation.target;
+    return (
+        !is<MachineTarget>(target) || machineProjection(target) !== null || target.storedInput(types, input) !== null
+    );
+}
+
+function call(types: Types, a: Call<Use, Invocation>, b: Call<Use, Invocation>, requirement: boolean): boolean {
     if (
         !points(a.handoff, b.handoff) ||
         !points(a.invoke, b.invoke) ||
@@ -417,7 +425,10 @@ function call(a: Call<Use, Invocation>, b: Call<Use, Invocation>, requirement: b
     for (let i: uint32 = 0; i < rowCount(x.suppliers); i += 1) {
         const one = rowAt(x.suppliers, i);
         const two = rowAt(y.suppliers, i);
-        if (one === null || two === null || rowCount(one) !== 0 || rowCount(two) !== 0) {
+        if (one !== null && two !== null && rowCount(one) === 0 && rowCount(two) === 0) {
+            continue;
+        }
+        if (observesSupplier(types, x, i) || observesSupplier(types, y, i)) {
             return false;
         }
     }
@@ -853,7 +864,7 @@ export class Comparison {
         if (is<Call<Use, Invocation>>(x)) {
             return (
                 is<Call<Use, Invocation>>(y) &&
-                call(x, y, is<RequirementKey>(rowAt(open.calls, i))) &&
+                call(this.scope.program.types, x, y, is<RequirementKey>(rowAt(open.calls, i))) &&
                 this.invocation(rowAt(open.calls, i), x.target, y.target)
             );
         }

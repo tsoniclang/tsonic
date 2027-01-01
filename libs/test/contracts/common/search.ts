@@ -1,4 +1,4 @@
-import { end, join, replace, replaceAll, split, start } from "common:text";
+import { next, end, join, replace, replaceAll, split, start } from "common:text";
 import { RegExp, type Match } from "common:pattern";
 
 function expect(source: string, flags: string, text: string, answer: boolean): void {
@@ -68,10 +68,10 @@ function scans(): void {
         let at = text.start();
         let count: uint32 = 0;
         for (const hit of matches) {
-            if (hit.start() !== at || hit.end() !== at || count >= 4) {
+            if (hit.start().compare(at) !== 0 || hit.end().compare(at) !== 0 || count >= 4) {
                 throw new Error("empty scan");
             }
-            at = at.next() ?? text.end();
+            at = text.next(at) ?? text.end();
             count += 1;
         }
         if (count !== 4) {
@@ -79,7 +79,7 @@ function scans(): void {
         }
     }
     const before = new RegExp("(?<=(?<left>A)).", "");
-    const hit = before.find(text, text.start().next() ?? text.end());
+    const hit = before.find(text, text.next(text.start()) ?? text.end());
     if (hit === null || (hit.group("left") ?? "") !== "A" || (hit.group(0) ?? "") !== "😀") {
         throw new Error("context");
     }

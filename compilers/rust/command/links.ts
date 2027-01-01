@@ -186,7 +186,7 @@ export class Bindings {
             }
             for (const bound of link.bounds) {
                 for (let j: uint32 = 0; j < link.parameters.len(); j += 1) {
-                    const at = bound.start().after(link.parameters[j] + ":");
+                    const at = bound.after(bound.start(), link.parameters[j] + ":");
                     if (at !== null) {
                         linkBound(options, site.id, j, bound.slice(at));
                     }
@@ -288,8 +288,8 @@ function addressInputs(program: Program, row: External, link: Link): boolean {
     for (let i: uint32 = 0; i < inputs.count; i += 1) {
         const input = program.input(program.at(inputs, i));
         const type = input.type;
-        const conversion = link.conversions[i];
-        const expected = link.inputs[i];
+        const conversion: borrow<string> = link.conversions[i];
+        const expected: borrow<string> = link.inputs[i];
         if (conversion === "raw-output") {
             continue;
         }
@@ -382,7 +382,7 @@ function supply(
     }
     for (const bound of link.bounds) {
         for (let i: uint32 = 0; i < link.arguments.len(); i += 1) {
-            const at = bound.start().after(link.arguments[i] + ":");
+            const at = bound.after(bound.start(), link.arguments[i] + ":");
             if (at !== null) {
                 linkActual(options, key.position, i, bound.slice(at));
                 break;
@@ -407,7 +407,7 @@ function supply(
     // The adapter adds the caller's executor after the last declared input.
     for (let input: uint32 = 0; input < link.conversions.len(); input += 1) {
         if (!caller || input !== count) {
-            const form = link.conversions[input];
+            const form: borrow<string> = link.conversions[input];
             if (form === "send-once") {
                 linkValue(options, workerContract(external, input) ? "worker" : "FnOnce(direct)");
             } else {

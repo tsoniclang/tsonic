@@ -300,7 +300,7 @@ function locationOf(modules: List<ModuleRow>, site: SourceSite): Location {
     for (let i: uint32 = 0; i < rowCount(modules); i += 1) {
         const module: borrow<ModuleRow> = rowAt(modules, i);
         if (module.instance === site.instance && module.module === site.source) {
-            const path = module.path;
+            const path: borrow<string> = module.path;
             const text = isFile(path) ? fromBytes(readFileSync(path)) : null;
             return new Location(path, text === null ? null : placeIn(text, site.start));
         }

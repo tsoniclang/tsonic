@@ -152,11 +152,17 @@ Start with one family per declaration and retained template. A different compile
 export with a fixed signature, missing correspondence or unsupported operation keeps its own definition.
 No target has a type parameter for a type function. `Tag<Box>` and `Tag<Wrap>` are two definitions, and so are two
 applications whose field or input has the type `F<T>`.
-Compare rows in order with their original parameters. For example, a copy in place of a move, an extra
-saved argument, a different checked index, a different failure edge or a different release requires a split.
+Compare rows in order with their original parameters. Account for copies, moves, saved arguments,
+checked indices, failure edges and releases. Separate bodies only when the difference cannot be
+expressed by a static requirement at the same cost.
 A field of type `List<T>` depends on the selected List definition. A call depends on the selected callee.
 Split dependants until stable, including recursive calls. Keep all actuals, type identities and call sites.
 Only the representative supplies text. Every use supplies its own arguments.
+
+For a machine call, an input's callback suppliers constrain sharing when the operation projects a
+loan into its result or retains the input. Use the selected projection and stored input facts of
+both calls. Preserve all operand modes, operations, outcomes and executor requirements. A real
+callback invocation or a call returning a loan cannot discard its supplier obligations.
 
 An open field can contain a union. Match its alternatives by identity or unique nominal declaration,
 including the arguments of each applied arm. A closed type number orders one union only. Never assume
@@ -180,6 +186,28 @@ For JavaScript preserve residual operations and constructor identity under erasu
 value, reference, byref-like and null forms and required constraints. Rust includes bounds, moves and
 lifetime relations. Mojo includes origins and required capabilities. A writer keeps concrete copies when
 it cannot express the operation at the required cost. No representation choice enters the program.
+
+### Storage and operations
+
+Compare the fields of a class with their declared parameters restored. A field depends on the
+storage of its type. A method depends on the operations it uses and the calls it makes. A change
+in a method cannot by itself change the enclosing storage. Preserve each selected operation,
+its effects and its order. A method that differs only in the end, copy, hash or comparison of a value
+is also written once, with that operation as a static requirement. A second method needs a genuine
+native difference that type parameters cannot express.
+
+For every routine, shared identifies the selected ends and the sites of copies, comparisons
+and calls. Read the open position and the closed witness at the same site. A library hash is
+a call to a selected function, including its selected overload. Its name carries no special
+meaning. These sites determine requirements. They never prescribe an execution order or
+replace the cleanup plan.
+
+For example, a map stores keys and values. Only a lookup needs its key comparison and only an
+end that releases a value needs that release. JavaScript can erase the arguments when the same
+operations apply. C# can call a constrained key operation without boxing. Rust can put a release
+bound on the implementation that ends the values. Mojo can constrain the key of the lookup to
+supply its hash. None needs a second map just because those operations differ. An argument used
+only as a type marker entails no operation on a value.
 
 ## Departures
 

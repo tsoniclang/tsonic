@@ -1,6 +1,6 @@
 import { Mutex } from "../mutex";
 import { Rc } from "../rc";
-import { end, find, slice, start } from "../text";
+import { next, end, find, slice, start } from "../text";
 import { Clone } from "lang:capabilities";
 import { drop } from "lang:classes";
 
@@ -70,7 +70,7 @@ export function useEnvironment(plan: mut<NativePlan>, entries: owned<string[]>):
         }
         values.push(entry);
         if (name === "PATH") {
-            plan.path = entry.slice(equal.next() ?? entry.end());
+            plan.path = entry.slice(entry.next(equal) ?? entry.end());
         }
     }
     plan.environment = move(values);

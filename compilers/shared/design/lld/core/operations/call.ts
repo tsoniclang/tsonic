@@ -13,6 +13,7 @@
 import { design } from "../../design.js";
 import { MachineTarget } from "./machine.js";
 import { type ElementUse } from "../../types/builtins/operations.js";
+import type { Types } from "../../types/formation/formation.js";
 import type { PassingMode, TypeRange, TypeId } from "../../types/rows/type-rows.js";
 import { type owned, type ImplicitlyCopyable, type uint32 } from "../../platform/core.js";
 import type { DeclarationId } from "../../names/declarations/declaration.js";
@@ -120,5 +121,14 @@ export function machineElementUse(target: MachineTarget): ElementAccess | null {
 }
 
 export function elementUse(target: Target): ElementAccess | null {
+    design();
+}
+
+/** [lld]
+ * Read the element released by a call even when it borrows the collection.
+ * Use the operation's element access and the collection's element argument.
+ * Return null when the operation has no element release.
+ */
+export function releasedElement(types: Types, call: Call): TypeId | null {
     design();
 }

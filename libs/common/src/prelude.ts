@@ -1,5 +1,9 @@
 export {
     Position,
+    code,
+    next,
+    previous,
+    after,
     start,
     end,
     at8,

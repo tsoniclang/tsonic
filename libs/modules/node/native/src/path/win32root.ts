@@ -1,4 +1,4 @@
-import { Position, end as textEnd, slice, start } from "common:text";
+import { next, code as textCode, Position, end as textEnd, slice, start } from "common:text";
 // The root at the front of a Windows path: a drive, a share of a server or a device.
 
 export class Root {
@@ -40,15 +40,17 @@ export function isDriveLetter(code: uint32 | null): boolean {
 
 // The place behind the first character, or the end.
 export function after(path: string, place: Position): Position {
-    return place.next() ?? path.textEnd();
+    return path.next(place) ?? path.textEnd();
 }
 
 export function startsWithDrive(path: string): boolean {
-    return isDriveLetter(path.start().code()) && (after(path, path.start()).code() ?? 0) === char(":").code;
+    return (
+        isDriveLetter(path.textCode(path.start())) && (path.textCode(after(path, path.start())) ?? 0) === char(":").code
+    );
 }
 
 export function shareOf(path: string): Share | null {
-    if (!isSeparator(path.start().code()) || !isSeparator(after(path, path.start()).code())) {
+    if (!isSeparator(path.textCode(path.start())) || !isSeparator(path.textCode(after(path, path.start())))) {
         return null;
     }
     const server = after(path, after(path, path.start()));
@@ -65,14 +67,14 @@ export function shareOf(path: string): Share | null {
 }
 
 export function rootOf(path: string): Root {
-    const first = path.start().code();
+    const first = path.textCode(path.start());
     const second = after(path, path.start());
     if (second.compare(path.textEnd()) === 0) {
         const single = isSeparator(first);
         return new Root("", single ? path.textEnd() : path.start(), single);
     }
     if (isSeparator(first)) {
-        if (!isSeparator(second.code())) {
+        if (!isSeparator(path.textCode(second))) {
             return new Root("", second, true);
         }
         const share = shareOf(path);
@@ -91,7 +93,7 @@ export function rootOf(path: string): Root {
     }
     const rest = after(path, second);
     const device = path.slice(path.start(), rest);
-    if (isSeparator(rest.code())) {
+    if (isSeparator(path.textCode(rest))) {
         return new Root(device, after(path, rest), true);
     }
     return new Root(device, rest, false);
@@ -100,7 +102,7 @@ export function rootOf(path: string): Root {
 // The place of the first character from `place` on that is a separator, or with `separators` that is none.
 function skip(path: string, place: Position, separators: boolean): Position {
     let at = place;
-    while (at.compare(path.textEnd()) !== 0 && isSeparator(at.code()) === separators) {
+    while (at.compare(path.textEnd()) !== 0 && isSeparator(path.textCode(at)) === separators) {
         at = after(path, at);
     }
     return at;

@@ -9,7 +9,7 @@ import { design } from "../../../design.js";
 import type { BindingRef, Enter, Point } from "../../../core/bodies/structure.js";
 import type { mut, owned } from "../../../platform/core.js";
 import type { List } from "../../../platform/list.js";
-import type { EntryOrder, Cleanup } from "./cleanup.js";
+import type { EntryOrder, Cleanup, End } from "./cleanup.js";
 
 /** [lld]
  * One private plan for this selected body. Keep the verified work, its scope
@@ -35,6 +35,11 @@ export class CleanupPlan {
      * this proof.
      */
     constructor(all: owned<Cleanup>, acquisitions: owned<List<Enter | Point | null>>) {
+        design();
+    }
+
+    /** [lld] Collect the end operations once per action in the unfiltered general steps, before projection selects ordered regions and retained storage. Exclude guards and installations. These are requirements, not a schedule. */
+    endingUses(): List<End> {
         design();
     }
 

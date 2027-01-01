@@ -1,4 +1,5 @@
 import {
+    next,
     end,
     find,
     findLast,
@@ -54,13 +55,13 @@ export function dataResponse(url: URL, signal: AbortSignal): Response {
         throw new Error("fetch failed");
     }
     let type = source.slice(source.start(), comma).trim();
-    const payload = source.slice(comma.next() ?? source.end());
+    const payload = source.slice(source.next(comma) ?? source.end());
     let bytes = percentBytes(payload.toBytes());
     const last = type.findLast(";");
     if (
         last !== null &&
         type
-            .slice(last.next() ?? type.end())
+            .slice(type.next(last) ?? type.end())
             .trim()
             .toLowercase() === "base64"
     ) {

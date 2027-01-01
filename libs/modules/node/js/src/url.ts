@@ -1,4 +1,4 @@
-import { end, isEmpty, slice, start } from "common:text";
+import { after, previous, end, isEmpty, slice, start } from "common:text";
 import { URL, URLSearchParams, URLSearchParamsEntry } from "js:url";
 import {
     HostFormatFields,
@@ -123,11 +123,11 @@ export function urlToHttpOptions(url: URL): HttpUrlOptions {
 }
 
 function stripHostnameBrackets(hostname: string): string {
-    const from = hostname.start().after("[");
+    const from = hostname.after(hostname.start(), "[");
     if (from === null) {
         return hostname;
     }
-    return hostname.slice(from, hostname.end().previous() ?? hostname.end());
+    return hostname.slice(from, hostname.previous(hostname.end()) ?? hostname.end());
 }
 
 function readQueryRecord(item: ReceivedQuery_Object): QueryRecord {

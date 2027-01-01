@@ -51,7 +51,7 @@ function isVersion(text: string): boolean {
     if (cut === null) {
         return true;
     }
-    for (const word of text.slice(cut.after("-") ?? cut).split(".")) {
+    for (const word of text.slice(text.after(cut, "-") ?? cut).split(".")) {
         if (!isWord(word)) {
             return false;
         }

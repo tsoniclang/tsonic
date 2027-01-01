@@ -1,80 +1,82 @@
 #![forbid(unsafe_code)]
 
-use crate::{Failure, Text, fault, list, needle::Needle};
+use crate::{Failure, fault, list, needle::Needle};
 
-// Only this module constructs positions. The offset is a UTF-8 boundary in
-// the retained text, including the boundary immediately after the last scalar.
-#[derive(Clone, Debug, Eq, PartialEq, Hash)]
+// Positions carry a native offset. Only a receiver can validate a boundary.
+#[derive(Clone, Copy, Debug, Eq, PartialEq, Hash, Ord, PartialOrd)]
 pub struct Position {
-    text: Text,
-    byte: usize,
+    byte: u32,
 }
 
 #[inline]
-pub(crate) fn position(text: &Text, byte: usize) -> Position {
+pub(crate) fn position(text: &str, byte: usize) -> Position {
     debug_assert!(text.is_char_boundary(byte));
-    Position { text: text.clone(), byte }
+    Position { byte: list::count(byte) }
 }
 
 #[inline]
-pub(crate) fn checked(text: &Text, pos: &Position) -> Result<usize, Failure> {
-    if text != &pos.text { Err(fault::foreignplace()) } else { Ok(pos.byte) }
+fn checked(text: &str, pos: Position) -> Result<usize, Failure> {
+    let index = pos.byte as usize;
+    if text.is_char_boundary(index) { Ok(index) } else { Err(fault::invalidboundary()) }
 }
 
 #[inline]
-pub fn start(text: &Text) -> Position { position(text, 0) }
+pub fn start(text: &str) -> Position { position(text, 0) }
 #[inline]
-pub fn end(text: &Text) -> Position { position(text, text.len()) }
+pub fn end(text: &str) -> Position { position(text, text.len()) }
 
 #[inline]
-pub fn find(text: &Text, needle: impl Needle) -> Option<Position> {
+pub fn find(text: &str, needle: impl Needle) -> Option<Position> {
     Needle::first_in(text, needle).map(|byte| position(text, byte))
 }
 
 #[inline]
-pub fn find_from(text: &Text, needle: impl Needle, from: &Position) -> Result<Option<Position>, Failure> {
+pub fn find_from(text: &str, needle: impl Needle, from: Position) -> Result<Option<Position>, Failure> {
     let base = checked(text, from)?;
     Ok(Needle::first_in(&text[base..], needle).map(|n| position(text, base + n)))
 }
 
 #[inline]
-pub fn find_last(text: &Text, needle: impl Needle) -> Option<Position> {
+pub fn find_last(text: &str, needle: impl Needle) -> Option<Position> {
     needle.last_in(text).map(|byte| position(text, byte))
 }
 
 #[inline]
-pub fn after(pos: &Position, needle: impl Needle) -> Option<Position> {
-    needle.prefix_of(&pos.text[pos.byte..])
-        .then(|| position(&pos.text, pos.byte + needle.byte_len()))
+pub fn after(text: &str, pos: Position, needle: impl Needle) -> Result<Option<Position>, Failure> {
+    let at = checked(text, pos)?;
+    Ok(needle.prefix_of(&text[at..]).then(|| position(text, at + needle.byte_len())))
 }
 
 #[inline]
-pub fn next(pos: &Position) -> Option<Position> {
-    let ch = pos.text[pos.byte..].chars().next()?;
-    Some(position(&pos.text, pos.byte + ch.len_utf8()))
+pub fn next(text: &str, pos: Position) -> Result<Option<Position>, Failure> {
+    let at = checked(text, pos)?;
+    Ok(text[at..].chars().next().map(|ch| position(text, at + ch.len_utf8())))
 }
 
 #[inline]
-pub fn previous(pos: &Position) -> Option<Position> {
-    let ch = pos.text[..pos.byte].chars().next_back()?;
-    Some(position(&pos.text, pos.byte - ch.len_utf8()))
+pub fn previous(text: &str, pos: Position) -> Result<Option<Position>, Failure> {
+    let at = checked(text, pos)?;
+    Ok(text[..at].chars().next_back().map(|ch| position(text, at - ch.len_utf8())))
 }
 
 #[inline]
-pub fn code(pos: &Position) -> Option<u32> { pos.text[pos.byte..].chars().next().map(u32::from) }
+pub fn code(text: &str, pos: Position) -> Result<Option<u32>, Failure> {
+    let at = checked(text, pos)?;
+    Ok(text[at..].chars().next().map(u32::from))
+}
 
-pub fn at8(text: &Text, offset: u32) -> Option<Position> {
+pub fn at8(text: &str, offset: u32) -> Option<Position> {
     text.is_char_boundary(offset as usize).then(|| position(text, offset as usize))
 }
-pub fn offset8(text: &Text, pos: &Position) -> Result<u32, Failure> {
+pub fn offset8(text: &str, pos: Position) -> Result<u32, Failure> {
     checked(text, pos).map(list::count)
 }
-pub fn offset16(text: &Text, pos: &Position) -> Result<u32, Failure> {
+pub fn offset16(text: &str, pos: Position) -> Result<u32, Failure> {
     let byte = checked(text, pos)?;
     Ok(list::count(text[..byte].encode_utf16().count()))
 }
 
-pub fn at16(text: &Text, offset: u32) -> Option<Position> {
+pub fn at16(text: &str, offset: u32) -> Option<Position> {
     let mut remaining = offset as usize;
     for (byte, ch) in text.char_indices() {
         if remaining == 0 { return Some(position(text, byte)); }
@@ -84,18 +86,18 @@ pub fn at16(text: &Text, offset: u32) -> Option<Position> {
 }
 
 #[inline]
-pub fn tail(text: &Text, from: &Position) -> Result<Text, Failure> {
+pub fn tail(text: &str, from: Position) -> Result<String, Failure> {
     let first = checked(text, from)?;
-    Ok(text.part(first..text.len()))
+    Ok(text[first..].to_owned())
 }
 
 #[inline]
-pub fn slice(text: &Text, from: &Position, to: &Position) -> Result<Text, Failure> {
-    bounds(text, from, to).map(|bytes| text.part(bytes))
+pub fn slice(text: &str, from: Position, to: Position) -> Result<String, Failure> {
+    bounds(text, from, to).map(|bytes| text[bytes].to_owned())
 }
 
 #[inline]
-fn bounds(text: &Text, from: &Position, to: &Position) -> Result<std::ops::Range<usize>, Failure> {
+fn bounds(text: &str, from: Position, to: Position) -> Result<std::ops::Range<usize>, Failure> {
     let first = checked(text, from)?;
     let last = checked(text, to)?;
     if first > last { return Err(fault::wrongorder()); }
@@ -108,81 +110,70 @@ mod tests {
 
     #[test]
     fn search_keeps_absolute_boundaries() {
-        let text = Text::from("a😀a");
+        let text = "a😀a";
         for needle in ["", "a", "😀", "a😀", "z", "😀a"] {
-            let word = Text::literal(needle);
-            assert_eq!(find(&text, &word).map(|p| p.byte), text.find(needle));
-            assert_eq!(find_last(&text, &word).map(|p| p.byte), text.rfind(needle));
-            let found = find_from(&text, &word, &position(&text, 1)).unwrap();
-            assert_eq!(found.map(|p| p.byte), text[1..].find(needle).map(|n| n + 1));
+            assert_eq!(find(text, needle).map(|p| p.byte as usize), text.find(needle));
+            assert_eq!(find_last(text, needle).map(|p| p.byte as usize), text.rfind(needle));
+            let found = find_from(text, needle, position(text, 1)).unwrap();
+            assert_eq!(found.map(|p| p.byte as usize), text[1..].find(needle).map(|n| n + 1));
         }
     }
 
     #[test]
-    fn positions_retain_values_and_use_scalar_boundaries() {
-        let text = Text::from("a😀b");
-        let p = next(&start(&text)).unwrap();
-        let q = after(&p, &Text::literal("😀")).unwrap();
-        assert_eq!(previous(&q), Some(p.clone()));
-        assert_eq!(code(&p), Some(0x1f600));
-        assert_eq!(at16(&text, 2), None);
-        assert_eq!(at16(&text, 3), Some(q.clone()));
-        assert_eq!(offset16(&Text::literal("a😀b"), &q).unwrap(), 3);
-        assert_eq!(slice(&text, &p, &q).unwrap().as_str(), "😀");
-        assert_eq!(find_from(&text, &Text::literal(""), &q).unwrap(), Some(q.clone()));
-        assert!(slice(&text, &q, &p).is_err());
-        assert!(tail(&Text::literal("abc"), &q).is_err());
-        drop(text);
-        assert_eq!(code(&q), Some(98));
-        assert_eq!(code(&next(&q).unwrap()), None);
+    fn scalar_steps_and_conversions() {
+        let text = "a😀b";
+        let p = next(text, start(text)).unwrap().unwrap();
+        let q = after(text, p, "😀").unwrap().unwrap();
+        assert_eq!(previous(text, q).unwrap(), Some(p));
+        assert_eq!(code(text, p).unwrap(), Some(0x1f600));
+        assert_eq!(at16(text, 2), None);
+        assert_eq!(at8(text, 2), None);
+        assert_eq!(at16(text, 3), Some(q));
+        assert_eq!(offset16(text, q).unwrap(), 3);
+        assert_eq!(slice(text, p, q).unwrap(), "😀");
+        assert_eq!(find_from(text, "", q).unwrap(), Some(q));
+        assert_eq!(after(text, q, "x").unwrap(), None);
+        assert_eq!(after(text, q, "").unwrap(), Some(q));
+        assert_eq!(code(text, end(text)).unwrap(), None);
+        assert_eq!(next(text, end(text)).unwrap(), None);
+        assert_eq!(previous(text, start(text)).unwrap(), None);
     }
-}
 
-// Every comparison, including equality, must reject unrelated texts.
-macro_rules! compare {
-    ($name:ident, $operator:tt) => {
-        #[inline]
-        pub fn $name(a: &Position, b: &Position) -> Result<bool, Failure> {
-            Ok(a.byte $operator checked(&a.text, b)?)
+    #[test]
+    fn offsets_have_no_owner() {
+        assert_eq!(std::mem::size_of::<Position>(), std::mem::size_of::<u32>());
+        let p = end(&String::from("a"));
+        assert_eq!(p, end("b"));
+        assert!(start("c") < p);
+        assert_eq!(code("cd", p).unwrap(), Some('d' as u32));
+        assert_eq!(tail("ef", p).unwrap(), "f");
+        assert_eq!(offset8("g", p).unwrap(), 1);
+    }
+
+    #[test]
+    fn reject_interior_and_past_end_even_for_empty_matches() {
+        let text = "λ";
+        for p in [end("a"), end("abc")] {
+            assert!(code(text, p).is_err());
+            assert!(next(text, p).is_err());
+            assert!(previous(text, p).is_err());
+            assert!(after(text, p, "").is_err());
+            assert!(find_from(text, "", p).is_err());
+            assert!(offset8(text, p).is_err());
+            assert!(offset16(text, p).is_err());
+            assert!(tail(text, p).is_err());
+            assert!(slice(text, p, end(text)).is_err());
+            assert!(slice(text, start(text), p).is_err());
         }
-    };
-}
+    }
 
-compare!(equal, ==);
-compare!(different, !=);
-compare!(less, <);
-compare!(less_equal, <=);
-compare!(greater, >);
-compare!(greater_equal, >=);
-
-#[test]
-fn positions_require_equal_text_even_for_inequality() {
-    let a = Text::from("λ");
-    let b = Text::from("λ");
-    let c = Text::from("x");
-    assert!(equal(&start(&a), &start(&b)).unwrap());
-    assert!(less(&start(&a), &end(&b)).unwrap());
-    assert!(different(&start(&a), &start(&c)).is_err());
-    assert!(greater_equal(&end(&a), &start(&c)).is_err());
-}
-
-#[test]
-fn measured_slice_validates_both_positions() {
-    let a = Text::from("λ😀");
-    let b = Text::from("x");
-    let bytes = |x: Position, y: Position| slice(&a, &x, &y).map(|part| part.len());
-    assert_eq!(bytes(next(&start(&a)).unwrap(), end(&a)).unwrap(), 4);
-    assert_eq!(bytes(end(&a), end(&a)).unwrap(), 0);
-    assert!(bytes(end(&a), start(&a)).is_err());
-    assert!(bytes(start(&b), end(&a)).is_err());
-    assert!(bytes(start(&a), end(&b)).is_err());
-}
-
-#[test]
-fn common_origin_does_not_guarantee_order() {
-    let text = Text::literal("}π{");
-    let left = find(&text, &Text::literal("{")).unwrap();
-    let right = find(&text, &Text::literal("}")).unwrap();
-    assert!(slice(&text, &left, &right).is_err());
-    assert_eq!(slice(&text, &right, &left).unwrap().len(), 3);
+    #[test]
+    fn slice_checks_order_independently_of_boundaries() {
+        let text = "}π{";
+        let left = find(text, "{").unwrap();
+        let right = find(text, "}").unwrap();
+        assert!(slice(text, left, right).is_err());
+        assert_eq!(slice(text, right, left).unwrap(), "}π");
+        assert_eq!(slice(text, left, left).unwrap(), "");
+    }
 }

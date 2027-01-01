@@ -1,3 +1,3 @@
-import { Position } from "common:text";
-const start: Position = "abc".start();
-export function run(): boolean { return true; }
+import { Position, slice, start } from "common:text";
+const first: Position = "abc".start();
+export function run(text: string): string { return text.slice(first); }

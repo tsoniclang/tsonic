@@ -1,11 +1,11 @@
-import { Position, characterCount, end, start } from "common:text";
+import { after, code, next as textNext, Position, characterCount, end, start } from "common:text";
 // ISO 8601 parsing and writing for Date.
 
 import { inRange, signedYearDigits } from "./range";
 import { localMilliseconds, Moment, momentOf } from "./calendar";
 
 class Place {
-    readonly text: string;
+    readonly text: borrow<string, text>;
     pos: Position;
 
     constructor(text: string, pos: Position) {
@@ -18,7 +18,7 @@ class Place {
     }
 
     consume(this: mut<Place>, ch: string): boolean {
-        const next = this.pos.after(ch);
+        const next = this.text.after(this.pos, ch);
         if (next === null) {
             return false;
         }
@@ -27,8 +27,8 @@ class Place {
     }
 
     digit(this: mut<Place>): int32 | null {
-        const c = this.pos.code();
-        const next = this.pos.next();
+        const c = this.text.code(this.pos);
+        const next = this.text.textNext(this.pos);
         if (c === null || next === null || c < char("0").code || c > char("9").code) {
             return null;
         }
