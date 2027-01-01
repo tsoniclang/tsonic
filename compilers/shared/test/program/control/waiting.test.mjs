@@ -10,11 +10,13 @@ before(async () => {
 });
 
 const shared = `
+const limit: int32 = 5;
 class Box {
     count: int32;
     constructor(count: int32) { this.count = count; }
     add(this: mut<Box>): int32 { this.count += 1; return this.count; }
 }
+const corner = new Box(7);
 function pair(x: int32, y: int32): int32 { return x - y; }
 function next(): int32 { return 3; }
 function at(): uint32 { return 1; }
@@ -33,6 +35,9 @@ function inputs(text, count) {
 // The result of `pin` lends the sum, so the sum needs a place until `pair` has read it. A choice has no single producer.
 for (const [name, text, expected] of [
     ["a steady field", "function run(): int32 { const x = new Box(1); return pair(x.count, next()); }", [false, false]],
+    ["a module constant", "function run(): int32 { return pair(limit, next()); }", [false, false]],
+    ["a field of a module constant", "function run(): int32 { return pair(corner.count, next()); }", [false, false]],
+    ["a lent module constant", "function run(): boolean { return odd(limit); }", [false]],
     ["a changed field", "function run(): int32 { let x = new Box(1); return pair(x.count, x.add()); }", [true, false]],
     ["a literal", "function run(): int32 { let x = new Box(1); return pair(5, x.add()); }", [false, false]],
     [

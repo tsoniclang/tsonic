@@ -69,12 +69,17 @@ function directRights(code: Verified, maker: OperationId, use: Use, rights: List
     return true;
 }
 
-// A plain field of a binding that nothing changes, empties or replaces while the use can still read it.
+// A module constant, or a binding that nothing changes, empties or replaces while the use can still read it. Or a plain
+// field of one of them.
 function fixed(code: Verified, points: PointUses, homes: Homes, ref: ExpressionRef, site: OperationId): boolean {
     const place = points.place(ref);
     const root = place === null ? null : code.body.place(place).root;
-    if (place === null || !is<Id<Slot>>(root) || !plainFields(code, place, 0)) {
+    if (place === null || root === null || !plainFields(code, place, 0)) {
         return false;
+    }
+    // A module constant lies in static memory. Nothing changes, empties or ends it.
+    if (!is<Id<Slot>>(root)) {
+        return true;
     }
     const slot = code.body.slot(root);
     const state = homes.state(root);

@@ -17,8 +17,9 @@ import type { Homes } from "../control/homes.js";
  * read loan of one consumer needs no home of its own (directRights): the same grant recorded at acquisition and at use
  * is one right.
  *
- * A value is not held when the whole delivered expression is steady. Steady are a literal, a plain field of an owned
- * local or input, and infallible arithmetic, comparison and negation over steady operands. The local or input must be
+ * A value is not held when the whole delivered expression is steady. Steady are a literal, a module constant or a plain
+ * field of it, a plain field of an owned local or input, and infallible arithmetic, comparison and negation over steady
+ * operands. A module constant lies in static memory, so nothing changes or ends it. The local or input must be
  * stable, in scope at the use, and neither consumed, partial nor conditional. Every operand is checked with its
  * operations: a conversion, a decision, a call, a failing scalar or a copy that runs code ends the property. A read
  * through a loan is never steady, since its referent can change without a write to this home.
