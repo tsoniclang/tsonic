@@ -233,7 +233,7 @@ Shared selects the access for each occurrence. Keep the verified body as the pro
 1. Which home could hold the value (`saving.ts`)? The role of the child names it: what an acquisition writes, the checked index, the root of a computed base, the backing of a lent new value, or the temporary that the use takes.
 2. Does the value have to wait (`held.ts`)? It waits if something between observation and use can change what the use would read, or can fail while cleanup needs the value. Cleanup that needs the home decides before every role.
 
-A steady value never waits in a synchronous body: a literal, a module constant or a plain field of it, a plain field of an owned local or input that nothing changes, and infallible arithmetic and comparison over steady operands. A loan of a plain place is steady too: the place is a local or an input, what a loan variable with one value refers to, or a plain field of one of them. The checker lets nothing change or take the lent value before the loan ends, and nothing moves the place. So `xs.push(next())` names `xs` in the call. The property belongs to the whole delivered expression and the whole interval. A conversion, a decision, a call, an operation that can fail or a read through a loan ends it. The old value of a compound update needs no home either: in `n += next()` the update holds `n` for change, so the checker refuses a right side that changes it. Only a frame keeps it across a pause.
+A steady value never waits in a synchronous body: a literal, a module constant or a plain field of it, a plain field of an owned local or input that nothing changes, and infallible arithmetic and comparison over steady operands. A loan of a plain place is steady too: the place is a local or an input, what a loan variable with one value refers to, or a plain field of one of them. The checker lets nothing change or take the lent value before the loan ends, and nothing moves the place. So `xs.push(next())` names `xs` in the call. The property belongs to the whole delivered expression and the whole interval. A conversion, a decision, a call, an operation that can fail or a read through a loan ends it. An input lent for reading is steady like an owned one: the caller keeps the loan for the whole call. So `n + (b ? 1 : 2)` names the input `n` in the sum. The old value of a compound update needs no home either: in `n += next()` the update holds `n` for change, so the checker refuses a right side that changes it. Only a frame keeps it across a pause.
 
 | Source | Home |
 | --- | --- |
@@ -394,3 +394,18 @@ Evaluate Change.unless against the flag snapshot before applying the correspondi
 * Check a written switch with several labels, a conditional chain, a general loop with a step on continue, a traversal, an effectful left operand, a generic read that acquires a conversion, a generated clone with a failed second field and an expanded body used twice.
 * Compare native event logs for normal exit, each failed argument, failed replacement, failed cleanup alone, two failing ends, nested catch in a finalizer, lost return, cancellation, unopened and suspended close and ownership of an unclaimed offer.
 * Check all four dependency graphs and exported types. A writer cannot import verification steps, their walkers, typed front-end arenas or the old pattern searches through an alias, adapter or re-export. Verify public and installed clients too. No alternative body reader, including for native helpers or tests of generated output.
+
+### Relations of every selected body
+
+`test/program/bodies/relations.mjs` checks these relations for every body of the corpus and of the libraries, and `relations.test.mjs` proves that a single wrong field is reported. Targets rely on them without a check of their own.
+
+| Part | Relation |
+| --- | --- |
+| References | Each reference has the stamp of its body. |
+| Tree | Each expression and each statement has exactly one parent. Several labels of one switch may lead to the same statement. |
+| Events | An event is stored at its own point. A reachable event belongs to a reachable row. One context is stored directly, not as a list. |
+| Operands | An operand is observed at itself. Its handoff, conversion and decision name existing events. Exactly a loan is activated. The whole backing is the one whole support. |
+| Homes | A home has the type of its value, unless the value is converted. A saved value does not count as unchanged. |
+| Bindings | A binding is declared at most once and used only inside its scope. A read has the type of its binding, or a narrower one that a test has proved. |
+| Exits | The path of an exit ends, and no value is ended twice on it. |
+| Calls | A call gives every input. An input has the type of its parameter, unless it is converted. The call has the type of the result. If it is a union, one of the two can have fewer alternatives: a test has narrowed the call, or a proof has chosen the function for fewer alternatives. |

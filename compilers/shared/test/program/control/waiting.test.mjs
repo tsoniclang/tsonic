@@ -106,6 +106,21 @@ for (const [name, text, expected] of [
         [true, false],
     ],
     [
+        "a read input before a choice",
+        "function run(n: int32, b: boolean): int32 { return pair(n, b ? failing(1) : 2); }",
+        [false, true],
+    ],
+    [
+        "a field of a read input before a choice",
+        "function run(x: Box, b: boolean): int32 { return pair(x.count, b ? failing(1) : 2); }",
+        [false, true],
+    ],
+    [
+        "a field of a changing input before a choice",
+        "function run(x: mut<Box>, b: boolean): int32 { return pair(x.count, b ? x.add() : 2); }",
+        [true, true],
+    ],
+    [
         "a call before a choice",
         "function run(b: boolean): int32 { return pair(next(), b ? failing(1) : 2); }",
         [true, true],
