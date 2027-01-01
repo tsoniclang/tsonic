@@ -80,7 +80,7 @@ export class Routines {
             if (!is<Routine>(method)) {
                 throw new Error("Missing Rust method");
             }
-            out.line();
+            out.newline();
             out.line();
             appendRow(symbols, routine(out, tree, method));
         }

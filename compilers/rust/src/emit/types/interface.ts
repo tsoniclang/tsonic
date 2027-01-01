@@ -101,7 +101,8 @@ function method(
         item.borrowsSelf = own.bound();
         return item;
     }
-    const path = routinePath(forms.layout.routines.at(id));
+    const routine = forms.layout.routines.at(id);
+    const path = is<Witness>(key) && routine.owner !== null ? concat("Self::", routine.name) : routinePath(routine);
     const body = forms.layout.selection.facts.bodies.instance(id);
     const forwards = bodyExecutor(forms.layout.selection, body);
     if (forwards && !receives) {

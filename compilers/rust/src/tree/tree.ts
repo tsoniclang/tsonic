@@ -182,6 +182,9 @@ export class Tree {
 
     // A use of a captured binding reads the environment which holds it.
     private enters(this: mut<Tree>, slot: Id<Binding>): void {
+        this.readCounts.extend(slot.position + 1);
+        const before = this.readCounts.at(slot.position);
+        this.readCounts.replace(slot.position, before + 1);
         const target = this.bindings.at(slot);
         const role = target.role;
         if (role !== null && role === "part") {
@@ -215,9 +218,6 @@ export class Tree {
         if (this.bindings.at(slot).local !== null || this.liveFlag(slot)) {
             this.observed.insert(slot.position, 0, 1);
         }
-        this.readCounts.extend(slot.position + 1);
-        const before = this.readCounts.at(slot.position);
-        this.readCounts.replace(slot.position, before + 1);
         return this.expressions.add(new Variable(slot));
     }
 

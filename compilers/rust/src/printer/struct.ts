@@ -179,7 +179,7 @@ function fields(out: mut<Writer>, tree: Tree, row: Struct): void {
 }
 
 function copyHeader(out: mut<Writer>, tree: Tree, row: Struct, traitName: string, requirement: string): void {
-    out.line();
+    out.newline();
     out.line();
     out.text("impl");
     out.text(typeParameters(tree, row.parameters, lifetimePrefix(row.form.lifetimes, null), true));

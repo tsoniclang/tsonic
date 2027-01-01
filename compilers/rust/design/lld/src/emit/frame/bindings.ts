@@ -1,7 +1,7 @@
 import type { Suggestion } from "@program/targets/selection/suggestions";
 import { type PassingMode, readPassing } from "@types/rows/type-rows";
 /** [lld]
- * For a proved optional projection remember the local and the number of reads up to the pattern. Only a stable last use can shadow the local. Otherwise choose a distinct name for the present payload.
+ * For a proved optional projection remember the local and the number of uses up to the pattern, including takes and cleanup. Only a stable last use can shadow the local. Otherwise choose a distinct name for the present payload.
  * Style the selected noun of a generated local in the same way in reservation and resolution. A noun may itself be an authored identifier.
  * Mark direct open read inputs as references even for a scalar representative.
  * A non-conditional owned input with a carried lifetime and Binding.mutable needs a local lifetime at its home.

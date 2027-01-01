@@ -1,5 +1,6 @@
 import type { OutputModules } from "../../selection/modules.js";
 /** [lld]
+ * A witness impl names its own inherent method through Self so different specializations cannot compete.
  * Use the solved member effect for the trait declaration and each witness adapter.
  * Static declarations and witnesses use the planned compact input convention and the joined failure of the selected member.
  * Emit the selected static trait once, with its parameters. Each implementation forwards to the actual selected routine and preserves access, result origins, failure and executor. A static trait has no interface cleanup member.

@@ -164,7 +164,7 @@ export class Tree {
         design();
     }
 
-    /** [lld] The number of reads of an authored name that the tree has so far. */
+    /** [lld] Count each use of an authored place, including a receiver read for a take, a write or cleanup. */
     reads(id: Id<Binding>): uint32 {
         design();
     }

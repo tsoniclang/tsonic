@@ -523,7 +523,12 @@ function transferablePrefix(
     const offset: uint32 = receiver === null ? 0 : 1;
     for (let i: uint32 = 0; i < values.count(); i += 1) {
         const prior: borrow<Use> = receiver !== null && i === 0 ? receiver : rowAt(call.inputs, i - offset);
-        if (prior.mode.mutable() || jointGrant(page, prior) !== null || is<Deferred>(prior.activation)) {
+        if (
+            prior.mode.mutable() ||
+            (prior.mode.owned() && !page.program.copies(page.body.expression(prior.expression).type)) ||
+            jointGrant(page, prior) !== null ||
+            is<Deferred>(prior.activation)
+        ) {
             return i + 1;
         }
         const id = values.at(i);

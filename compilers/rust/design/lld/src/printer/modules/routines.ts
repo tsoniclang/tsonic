@@ -1,4 +1,5 @@
 /** [lld]
+ * Separate consecutive methods by a line without indentation.
  * Only a signature owns its where clause. Adapters following the body must not repeat the constraints.
  * Write a where clause for every constrained receiver. Combine bounds on the same receiver with +. Include constraints on owner parameters in the method clause.
  * Group implementations with explicit arguments only when their concrete application, retained owner parameters, bounds and lifetimes agree.
