@@ -12,7 +12,7 @@ import { type PassingMode } from "../../types/rows/type-rows.js";
 import { NewPlace } from "./journal.js";
 import type { Records } from "./records.js";
 import { IdList } from "../../base/identity/list.js";
-import type { OperandUse } from "../../core/bodies/uses.js";
+import type { OperandUse } from "../../core/bodies/accesses.js";
 import { Limits } from "./limits.js";
 
 export type Path = PlaceId | SlotId;

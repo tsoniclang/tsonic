@@ -749,7 +749,8 @@ export class Transfers {
     }
 }
 
-function preserved(code: Verified, slot: SlotId, id: OperationId, observed: PlaceId | null): boolean {
+// Whether the operation leaves this slot, or what is observed in it, as it is.
+export function preserved(code: Verified, slot: SlotId, id: OperationId, observed: PlaceId | null): boolean {
     const op = code.body.row(id).operation;
     const uses = code.uses(id);
     for (let i: uint32 = 0; i < uses.count; i += 1) {

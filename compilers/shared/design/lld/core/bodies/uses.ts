@@ -1,8 +1,7 @@
 /** [lld]
- * Owns: Ordered uses of operations and cleanup actions from their operands and destinations
+ * Owns: The index from each occurrence and phase to its checked operations and uses
  * Expose occurrence equality and coalescence observations to assembly and publication here.
  * Index phases before attaching statement and expression children. Bind their uses in consumers.
- * The verifier owns support and duration.
  */
 
 export { observedPresence } from "./operands.js";
@@ -10,45 +9,14 @@ export { observedPresence } from "./operands.js";
 import { design } from "../../design.js";
 import type { Id } from "../../base/identity/id.js";
 import type { IdList } from "../../base/identity/list.js";
-import { type owned, type borrow, type ImplicitlyCopyable, type uint32 } from "../../platform/core.js";
-import { type List } from "../../platform/list.js";
-import { type PassingMode, type TypeId } from "../../types/rows/type-rows.js";
+import { type borrow, type uint32 } from "../../platform/core.js";
 import type { OperationId } from "../operations/operation.js";
 import type { PlaceId } from "../storage/place.js";
 import type { Slot } from "../storage/slot.js";
 import type { ExpressionRef, Occurrence, Point } from "./structure.js";
 import type { Child } from "./links.js";
-import type { Body } from "./body.js";
-import { type ActionId, type Work } from "./release.js";
-import { type Facts, type Recipient, type Subject, type Use, type UseAction, type Verified } from "./verified.js";
+import { type Use, type Verified } from "./verified.js";
 import type { Fillers } from "./fillers.js";
-
-export class OperandUse implements ImplicitlyCopyable {
-    readonly action: UseAction;
-    readonly subject: Subject;
-    readonly recipient: Recipient;
-    readonly access: PassingMode;
-
-    constructor(action: UseAction, subject: Subject, recipient: owned<Recipient>, access: PassingMode) {
-        design();
-    }
-}
-
-export function orderedUses(body: Body, id: OperationId): List<OperandUse> {
-    design();
-}
-
-export function endUses(place: PlaceId): List<OperandUse> {
-    design();
-}
-
-export function endType(body: Body, facts: Facts, work: Work): TypeId | null {
-    design();
-}
-
-export function orderedActionUses(body: Body, facts: Facts, id: ActionId): List<OperandUse> {
-    design();
-}
 
 /** [lld]
  * A temporary index for one closed body. Invert Link by occurrence, phase and

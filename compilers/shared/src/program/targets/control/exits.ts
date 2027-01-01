@@ -1,4 +1,4 @@
-import { endType } from "../../../core/bodies/uses.js";
+import { endType } from "../../../core/bodies/accesses.js";
 import { wholeSlot } from "../../../core/bodies/fillers.js";
 import { Id } from "../../../base/identity/id.js";
 import { IdList } from "../../../base/identity/list.js";

@@ -6,7 +6,7 @@ import { type Uint32Vector, zeros } from "../../../src/base/identity/uint32-vect
 import { Graph } from "../../../src/base/order/graph.js";
 import type { BodyRows } from "../../../src/core/bodies/body.js";
 import type { Action } from "../../../src/core/bodies/release.js";
-import { endType } from "../../../src/core/bodies/uses.js";
+import { endType } from "../../../src/core/bodies/accesses.js";
 import { ClosureBuild, InterfaceBuild } from "../../../src/core/operations/build.js";
 import {
     bodyOfTarget,

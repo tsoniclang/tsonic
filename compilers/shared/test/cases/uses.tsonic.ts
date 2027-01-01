@@ -18,7 +18,7 @@ import {
     stepType,
 } from "../../src/core/storage/place.js";
 import type { Action } from "../../src/core/bodies/release.js";
-import { endType } from "../../src/core/bodies/uses.js";
+import { endType } from "../../src/core/bodies/accesses.js";
 import type { Slot } from "../../src/core/storage/slot.js";
 import { Split } from "../../src/core/operations/split.js";
 import { Borrow, Copy, Move, Write } from "../../src/core/operations/transfer.js";

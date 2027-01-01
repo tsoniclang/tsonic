@@ -1,5 +1,5 @@
 import { Actions, ActionScope, type Retained } from "../control/exits.js";
-import { heldReads } from "./held.js";
+import { CopiedIndex, heldReads, keepsIndex } from "./held.js";
 import type { Body, TemplateTypes } from "../../../core/bodies/body.js";
 import { BodyNames, Suggestion } from "../selection/suggestions.js";
 import { Transfers } from "../selection/transfers.js";
@@ -321,7 +321,13 @@ export class Observations {
         if (
             (!is<InputSlot>(slot.role) && !isLocal(slot)) ||
             slot.content.mutable() ||
-            !state.stable ||
+            !(
+                state.stable ||
+                (steps.count === 0 &&
+                    slot.content.owned() &&
+                    !this.homes.required(index.position) &&
+                    keepsIndex(this.code, this.homes.outline, maker, new CopiedIndex(index, original)))
+            ) ||
             state.consumed ||
             state.conditional ||
             state.partial ||

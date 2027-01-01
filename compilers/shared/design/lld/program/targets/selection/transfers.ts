@@ -11,6 +11,8 @@ import type { Uint32Vector } from "../../../base/identity/uint32-vector.js";
 import type { PointUses } from "../../../core/bodies/uses.js";
 import type { Verified } from "../../../core/bodies/verified.js";
 import type { OperationId } from "../../../core/operations/operation.js";
+import type { PlaceId } from "../../../core/storage/place.js";
+import type { SlotId } from "../../../core/storage/slot.js";
 import type { borrow, owned } from "../../../platform/core.js";
 import type { Outline } from "../../rows/outline.js";
 import type { Program } from "../../rows/program.js";
@@ -126,5 +128,13 @@ export function stableRead(
     handoff: OperationId,
     points: PointUses,
 ): boolean {
+    design();
+}
+
+/** [lld]
+ * Whether the operation leaves this slot, or what is observed in it, as it is. A take, a store and a mutable use of the
+ * slot are changes, except where the observed place proves another part of it.
+ */
+export function preserved(code: Verified, slot: SlotId, id: OperationId, observed: PlaceId | null): boolean {
     design();
 }
