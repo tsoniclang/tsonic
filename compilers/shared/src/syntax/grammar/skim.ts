@@ -49,7 +49,7 @@ export class Skim {
 
     // Notes the current token. A pattern or a template that begins with it is passed as a whole.
     pass(this: mut<Skim>, scanner: mut<Scanner>): void {
-        const kind = scanner.kind();
+        const kind: Terminal = scanner.kind();
         if (kind.same(tokenTemplate)) {
             this.template(scanner);
             this.begins = false;

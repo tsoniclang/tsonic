@@ -84,7 +84,7 @@ export const modules = {
     "signatures/relations/shape-bounds.ts": "meetsFields",
     "signatures/headers/headers.ts": "HeaderTasks resolveHeaders",
     "syntax/declarations/declarations.ts": "parseModule",
-    "syntax/tokens/scan.ts": "Scanner",
+    "syntax/tokens/scan.ts": "Bookmark Following Scanner",
     "syntax/events/file.ts": "ParsedFile SyntaxFile",
     "syntax/tree/tree.ts": "Syntax",
     "types/domains/arithmetic.ts": "Calculation IntegerOverflow fitInteger",

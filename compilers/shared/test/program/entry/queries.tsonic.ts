@@ -691,6 +691,21 @@ export function outputNames(program: Program): List<string> {
     return move(result);
 }
 
+export function applicationAliases(program: Program): List<string> {
+    let entries = createList<Entry>();
+    for (let i: uint32 = 0; i < program.entries(); i += 1) {
+        appendRow(entries, program.entry(i));
+    }
+    const names = new TypeNames(program, entries);
+    let results = createList<string>();
+    for (let i: uint32 = 0; i < program.entries(); i += 1) {
+        const entry = program.entry(i);
+        const type = program.instance(entry.instance).signature.result;
+        appendRow(results, names.applicationAlias(type, entry.root) ?? "");
+    }
+    return move(results);
+}
+
 export function publicResults(program: Program): List<string> {
     let entries = createList<Entry>();
     for (let i: uint32 = 0; i < program.rows.entries.count(); i += 1) {

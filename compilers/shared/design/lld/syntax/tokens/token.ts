@@ -1,28 +1,33 @@
 /** [lld]
- * Data and work: Terminal, escaped name or quoted string
+ * Data and work: the terminal and any text decoded while scanning
  * Excludes: interning
  */
 
 import { design } from "../../design.js";
-import { type ImplicitlyCopyable } from "../../platform/core.js";
+import { type borrow, type ImplicitlyCopyable } from "../../platform/core.js";
 import { type Terminal } from "./terminals.js";
 
-export class EscapedName implements ImplicitlyCopyable {
+/** [lld]
+ * Keep text only for an escaped name or a quoted string. The factories
+ * bind that text to its actual terminal. No other terminal has decoded text.
+ */
+export class DecodedToken implements ImplicitlyCopyable {
+    readonly kind: Terminal;
     readonly text: string;
-    constructor(text: string) {
+    private constructor(kind: Terminal, text: string) {
+        design();
+    }
+    static word(text: string): DecodedToken {
+        design();
+    }
+    static quoted(text: string): DecodedToken {
         design();
     }
 }
 
-export class QuotedString implements ImplicitlyCopyable {
-    readonly text: string;
-    constructor(text: string) {
-        design();
-    }
-}
+export type Token = Terminal | DecodedToken;
 
-export type Token = Terminal | EscapedName | QuotedString;
-
-export function terminal(token: Token): Terminal {
+/** [lld] Lend the terminal stored in the token, including a decoded token. */
+export function terminal(token: Token): borrow<Terminal, token> {
     design();
 }
