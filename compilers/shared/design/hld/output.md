@@ -137,6 +137,8 @@ expression alongside its closed selection. Never reinterpret a checked type or r
 
 Start with one family per declaration and retained template. A different compile-time choice, device body,
 export with a fixed signature, missing correspondence or unsupported operation keeps its own definition.
+No target has a type parameter for a type function. `Tag<Box>` and `Tag<Wrap>` are two definitions, and so are two
+applications whose field or input has the type `F<T>`.
 Compare rows in order with their original parameters. For example, a copy in place of a move, an extra
 saved argument, a different checked index, a different failure edge or a different release requires a split.
 A field of type `List<T>` depends on the selected List definition. A call depends on the selected callee.
