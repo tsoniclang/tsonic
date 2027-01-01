@@ -16,7 +16,15 @@ import type {
     ModuleConstantId,
 } from "../../core/storage/key.js";
 import type { Origin } from "../../core/storage/origin.js";
-import { Error, type borrow, type ImplicitlyCopyable, is, type mut, type uint32 } from "../../platform/core.js";
+import {
+    type owned,
+    Error,
+    type borrow,
+    type ImplicitlyCopyable,
+    is,
+    type mut,
+    type uint32,
+} from "../../platform/core.js";
 import { type List, rowAt, rowCount } from "../../platform/list.js";
 import type { ModuleId } from "../../source/project.js";
 import type { TypeId, TypeRow } from "../../types/rows/type-rows.js";
@@ -69,7 +77,7 @@ export class Demand implements ImplicitlyCopyable {
     readonly body: uint32 | null;
     readonly operation: OperationId | null;
 
-    constructor(subject: Subject, reason: string, at: UseSite) {
+    constructor(subject: Subject, reason: owned<string>, at: UseSite) {
         this.subject = subject;
         this.reason = reason;
         this.origin = at.origin;

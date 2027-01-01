@@ -73,16 +73,16 @@ mod tests {
 }
 
 #[inline]
-pub fn remove<T>(items: &mut Vec<T>, index: u32, place: &'static str) -> Result<T, crate::Failure> {
-    crate::slice::check(index, count(items.len()), place)?;
+pub fn remove<T>(items: &mut Vec<T>, index: u32) -> Result<T, crate::Failure> {
+    crate::slice::check(index, count(items.len()))?;
     Ok(items.remove(index as usize))
 }
 
 #[inline]
-pub fn exchange<T>(items: &mut [T], first: u32, second: u32, place: &'static str) -> Result<(), crate::Failure> {
+pub fn exchange<T>(items: &mut [T], first: u32, second: u32) -> Result<(), crate::Failure> {
     let size = count(items.len());
-    crate::slice::check(first, size, place)?;
-    crate::slice::check(second, size, place)?;
+    crate::slice::check(first, size)?;
+    crate::slice::check(second, size)?;
     items.swap(first as usize, second as usize);
     Ok(())
 }
@@ -137,10 +137,10 @@ mod changes {
         spread_list(&mut v, 2, vec![4, 5]);
         spread_slice(&mut v, 0, &[6, 7]);
         assert_eq!(address, v.as_ptr());
-        assert!(exchange(&mut v, 1, 7, "p").is_err());
-        assert!(remove(&mut v, 7, "p").is_err());
-        exchange(&mut v, 1, 6, "p").unwrap();
-        assert_eq!(remove(&mut v, 1, "p").unwrap(), 7);
+        assert!(exchange(&mut v, 1, 7).is_err());
+        assert!(remove(&mut v, 7).is_err());
+        exchange(&mut v, 1, 6).unwrap();
+        assert_eq!(remove(&mut v, 1).unwrap(), 7);
         assert_eq!(v.pop(), Some(2));
         assert_eq!(v, [1, 3, 4, 5, 6]);
         v.clear();

@@ -1,5 +1,14 @@
+import type { Run } from "../tree/run.js";
 /** [lld]
+ * Record an authored item separately from locals and writes. Origins participate in measured source positions even inside a nested pattern.
+ * Measure all keys of one match arm together. A new line starts at its alternative bar.
+ * Share the unclosed lifetime prefix of type and implementation declarations with the spelling of complete lifetime lists.
  * Owns: Names of bindings, lifetimes, global values and variant patterns.
+ * Use the same variant delimiters for a binding, a wildcard and a computed payload.
+ * Mark each source occurrence before the printer resolves optional line breaks.
+ * Use the word of the particular source arm in a match pattern.
+ * Only a real unused environment is a wildcard, irrespective of the words chosen for projections.
+ * Use short lower-case lifetime names in declaration order without imposing an arity limit.
  * Excludes: Choosing ownership, control flow or evaluation order.
  */
 
@@ -9,6 +18,7 @@ import { type Expression, type Global, VariantPath } from "../tree/expression.js
 import type { Writer } from "./writer.js";
 import type { Id } from "@base/identity/id";
 import type { RoutineName } from "../tree/routine.js";
+import type { CheckedPayload } from "../tree/statement.js";
 import type { Binding } from "../tree/binding.js";
 import type { Tree } from "../tree/tree.js";
 
@@ -22,6 +32,9 @@ export function lifetimeName(number: uint32): string {
 }
 
 /** [lld] The names from 'a on, one for each lifetime that a struct declares. */
+export function lifetimePrefix(count: uint32, spelling: string | null): string {
+    design();
+}
 export function declaredLifetimes(count: uint32): string {
     design();
 }
@@ -31,7 +44,27 @@ export function lifetimeArguments(count: uint32, spelling: string): string {
     design();
 }
 
-export function keyPattern(out: mut<Writer>, tree: Tree, key: Id<Expression> | VariantPath): void {
+export function keyPatterns(out: mut<Writer>, tree: Tree, keys: Run<Expression>): void {
+    design();
+}
+
+/** [lld] Start a nonempty variant, with an outer optional constructor when selected. */
+export function openVariant(out: mut<Writer>, tag: VariantPath): void {
+    design();
+}
+
+/** [lld] Close the tag and its optional constructor around one payload. */
+export function closeVariant(out: mut<Writer>, tag: VariantPath): void {
+    design();
+}
+
+/** [lld] Attach an authored item declaration to its emitted name and final line. */
+export function declarationSite(out: mut<Writer>, word: string): void {
+    design();
+}
+
+/** [lld] Bind the selected name inside an optional and its native alternative as applicable. */
+export function payloadBinding(out: mut<Writer>, tree: Tree, row: CheckedPayload): void {
     design();
 }
 
@@ -54,18 +87,6 @@ export function bindingAttributes(out: mut<Writer>, tree: Tree, id: Id<Binding>)
 }
 
 export function globalName(out: mut<Writer>, row: Global): void {
-    design();
-}
-
-export function typeSpelling(out: mut<Writer>, name: string): void {
-    design();
-}
-
-export function mixedCase(name: string): boolean {
-    design();
-}
-
-export function functionSpelling(out: mut<Writer>, name: string): void {
     design();
 }
 

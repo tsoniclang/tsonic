@@ -6,6 +6,11 @@
 import { design } from "../design.js";
 import type { Form } from "./signatures";
 
+/** [lld] Match a standard library by both its package name and reserved inspection identity, including the separator before the digest. */
+export function standardInstance(instance: string, name: string): boolean {
+    design();
+}
+
 export class Fact {
     readonly subject: string;
     readonly position: uint32;
@@ -13,7 +18,13 @@ export class Fact {
     readonly value: string;
     readonly other: string;
 
-    constructor(subject: string, position: uint32, name: string, value: string, other: string) {
+    constructor(
+        subject: owned<string>,
+        position: uint32,
+        name: owned<string>,
+        value: owned<string>,
+        other: owned<string>,
+    ) {
         design();
     }
 }
@@ -46,7 +57,7 @@ export class Link {
     receiver: boolean;
     unsafe: boolean;
 
-    constructor(path: string) {
+    constructor(path: owned<string>) {
         design();
     }
 
@@ -59,7 +70,7 @@ export class InputShape implements Copy {
     readonly text: string | null;
     readonly kind: string | null;
 
-    constructor(text: string | null, kind: string | null) {
+    constructor(text: owned<string | null>, kind: owned<string | null>) {
         design();
     }
 }
@@ -71,7 +82,7 @@ export class Binding implements Copy {
     readonly form: string;
     readonly arity: uint32;
 
-    constructor(id: string, owner: string | null, name: string, form: string, arity: uint32) {
+    constructor(id: string, owner: owned<string | null>, name: owned<string>, form: owned<string>, arity: uint32) {
         design();
     }
 }
@@ -97,7 +108,7 @@ export class Item {
     reason: string;
     signature: InputShape[] | null;
 
-    constructor(instance: string, name: string, path: string, owner: string) {
+    constructor(instance: string, name: owned<string>, path: owned<string>, owner: owned<string>) {
         design();
     }
 
@@ -134,7 +145,7 @@ export class Reference {
     readonly name: string;
     readonly id: string;
     readonly exported: boolean;
-    constructor(module: string | null, name: string, id: string, exported: boolean) {
+    constructor(module: owned<string | null>, name: owned<string>, id: owned<string>, exported: boolean) {
         design();
     }
 }
@@ -147,7 +158,7 @@ export class Forward {
     local: boolean;
 
     readonly exposed: string;
-    constructor(name: string, path: string, exported: boolean, exposed: string) {
+    constructor(name: owned<string>, path: string, exported: boolean, exposed: owned<string>) {
         design();
     }
 }
@@ -157,7 +168,7 @@ export class Crate implements Copy {
     readonly version: string;
     readonly checksum: string;
 
-    constructor(name: string, version: string, checksum: string) {
+    constructor(name: owned<string>, version: owned<string>, checksum: owned<string>) {
         design();
     }
 }
@@ -177,7 +188,7 @@ export class Library {
     items: Item[];
     omissions: Omission[];
 
-    constructor(module: string) {
+    constructor(module: owned<string>) {
         design();
     }
 

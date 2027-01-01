@@ -35,6 +35,8 @@ export const rustGreater = new BinaryOperator(">", false);
 export const rustAtLeast = new BinaryOperator(">=", false);
 export const rustEqual = new BinaryOperator("==", false);
 export const rustDifferent = new BinaryOperator("!=", false);
+export const rustConjunction = new BinaryOperator("&&", false);
+export const rustDisjunction = new BinaryOperator("||", false);
 export const rustAnd = new BinaryOperator("&", false);
 export const rustOr = new BinaryOperator("|", false);
 export const rustXor = new BinaryOperator("^", false);

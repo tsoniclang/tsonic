@@ -42,10 +42,12 @@ test("host failures keep the selected code alternative, message and place", () =
         assert.equal(diagnostic, null);
         assert.ok(!project.files.some(file => file.path === "fault.rs"));
         const code = project.files.map(file => file.text).join("\n");
-        assert.match(code, /return Err\(tsonic_runtime::Failure::from_host\(/);
-        assert.match(code, /None => tsonic_runtime::fault::NativeCode::Absent,/);
-        assert.match(code, /NativeCode::Number\(payload\)/);
-        assert.match(code, /NativeCode::Name\(payload\)/);
+        assert.match(code, /use tsonic_runtime::Failure;/);
+        assert.match(code, /use tsonic_runtime::fault::NativeCode;/);
+        assert.match(code, /Err\(Failure::from_host\(/);
+        assert.match(code, /None => NativeCode::Absent,/);
+        assert.match(code, /::Int32\((\w+)\)\) => NativeCode::Number\(\1\),/);
+        assert.match(code, /::String\((\w+)\)\) => NativeCode::Name\(\(\*\1\)\.to_owned\(\)\),/);
         const folder = application(project);
         const run = execute(folder, build(folder, false), []);
         assert.equal(run.status, 1);

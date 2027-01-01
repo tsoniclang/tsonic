@@ -1,18 +1,27 @@
 /** [lld]
  * Owns: Bindings: a wanted name, or none.
+ * Separate the purpose of a synthetic home from its printable word.
  * Excludes: Source semantics or an executable copy of shared instructions.
  */
 
 import { design } from "../../design.js";
 import type { Id } from "@base/identity/id";
-import { type ImplicitlyCopyable, type uint32 } from "@platform/core";
+import { type owned, type ImplicitlyCopyable, type uint32 } from "@platform/core";
 
 export class LocalName implements ImplicitlyCopyable {
     readonly word: string;
     readonly input: boolean;
     readonly authored: boolean;
 
-    constructor(word: string, input: boolean, authored: boolean) {
+    constructor(word: owned<string>, input: boolean, authored: boolean) {
+        design();
+    }
+}
+
+export class Temporary implements ImplicitlyCopyable {
+    readonly role: string;
+    readonly word: string | null;
+    constructor(role: owned<string>, word: owned<string | null>) {
         design();
     }
 }
@@ -25,6 +34,7 @@ export class Binding implements ImplicitlyCopyable {
     /** [lld] An initial acquisition still appears before a redirected continuation. */
     redirected: boolean;
     readonly wanted: string | null;
+    readonly role: string | null;
     readonly local: LocalName | null;
 
     readonly parts: Id<Binding> | null;
@@ -32,7 +42,12 @@ export class Binding implements ImplicitlyCopyable {
 
     readonly capture: Member | null;
 
-    constructor(parts: Id<Binding> | null, wanted: string | LocalName | null, manual: boolean, capture: Member | null) {
+    constructor(
+        parts: Id<Binding> | null,
+        wanted: Temporary | LocalName | null,
+        manual: boolean,
+        capture: Member | null,
+    ) {
         design();
     }
 }

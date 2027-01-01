@@ -19,7 +19,7 @@ import type { Origin } from "./origin.js";
 import type { StepId } from "../../types/domains/steps.js";
 import type { CallSignature } from "./signature.js";
 import type { Run, ProgramPool } from "./run.js";
-import { type ImplicitlyCopyable, is, type uint32 } from "../../platform/core.js";
+import { type owned, type ImplicitlyCopyable, is, type uint32 } from "../../platform/core.js";
 
 // Only a value of such a type knows what it contains.
 export function hidden(kind: Kind): boolean {
@@ -72,7 +72,13 @@ export class Field implements ImplicitlyCopyable {
     // It is declared `private`.
     readonly restricted: boolean;
 
-    constructor(declaration: FieldDeclaration | null, step: StepId, name: string, type: TypeId, content: PassingMode) {
+    constructor(
+        declaration: FieldDeclaration | null,
+        step: StepId,
+        name: owned<string>,
+        type: TypeId,
+        content: PassingMode,
+    ) {
         this.declared = declaration === null ? null : declaration.declared;
         this.origin = declaration === null ? null : declaration.origin;
         this.step = step;
@@ -111,7 +117,7 @@ export class ClassForm implements ImplicitlyCopyable {
     readonly deviceFeature: string | null;
     readonly runtime: RuntimeRole | null;
 
-    constructor(reference: boolean, platform: PlatformClass | null, compares: boolean, external: string | null) {
+    constructor(reference: boolean, platform: PlatformClass | null, compares: boolean, external: owned<string | null>) {
         const device = platform === null ? null : platform.device;
         this.runtime = platform === null ? null : platform.runtime;
         this.deviceFeature = device === null ? null : device.feature;
@@ -133,7 +139,7 @@ export class ClassLayout implements ImplicitlyCopyable {
     readonly form: ClassForm;
     readonly fields: Run<Field, ProgramPool>;
 
-    constructor(origin: Origin, type: TypeId, name: string, form: ClassForm, fields: Run<Field, ProgramPool>) {
+    constructor(origin: Origin, type: TypeId, name: owned<string>, form: ClassForm, fields: Run<Field, ProgramPool>) {
         this.requiresFinish = false;
         this.origin = origin;
         this.type = type;
@@ -166,8 +172,8 @@ export class InterfaceLayout implements ImplicitlyCopyable {
     constructor(
         origin: Origin,
         type: TypeId,
-        name: string,
-        external: string | null,
+        name: owned<string>,
+        external: owned<string | null>,
         requirements: Run<Requirement, ProgramPool>,
     ) {
         this.origin = origin;
@@ -186,7 +192,7 @@ export class Requirement implements ImplicitlyCopyable {
 
     readonly signature: CallSignature;
 
-    constructor(name: string, external: string | null, signature: CallSignature) {
+    constructor(name: owned<string>, external: owned<string | null>, signature: CallSignature) {
         this.name = name;
         this.external = external;
         this.signature = signature;

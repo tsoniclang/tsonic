@@ -1,3 +1,4 @@
+import type { CheckedPayload, ConditionTerm, ConditionChain } from "./statement.js";
 import {
     Assign,
     Declare,
@@ -47,11 +48,22 @@ import type { DriverCalls } from "./driver.js";
 import { Uint32Vector } from "@base/identity/uint32-vector";
 import { Usage } from "./usage.js";
 import { PairIndex } from "@base/identity/pair-index";
-import type { Item, PublicName, StoredField, Supplier, ThreadCondition, TraitMethod, Variant } from "./item.js";
+import type {
+    Item,
+    PublicName,
+    StoredField,
+    Supplier,
+    ThreadCondition,
+    TraitMethod,
+    Variant,
+    ViewMethod,
+} from "./item.js";
 import type { Mark } from "./attribute.js";
 import { Id } from "@base/identity/id";
 import { IdList } from "@base/identity/list";
-import { is, type mut, type uint32 } from "@platform/core";
+import { TextIndex } from "@base/text/text-index";
+import { concat, decimal } from "../platform/format.js";
+import { Error, is, type mut, type owned, type uint32, move } from "@platform/core";
 import { Binding, type LocalName } from "./binding.js";
 import { Block } from "./block.js";
 import { Rows } from "./rows.js";
@@ -76,12 +88,59 @@ export class Tree {
     storage: Rows<StoredField>;
     fields: Rows<string>;
     parents: Rows<string>;
+    comments: Rows<string>;
+    terms: Rows<ConditionTerm>;
+    chains: Rows<ConditionChain>;
+    chainIndex: PairIndex;
+    chain(test: Id<Expression>): ConditionChain | null {
+        const key = this.chainIndex.lookup(test.position, 0);
+        return key === null ? null : this.chains.row(key);
+    }
+    payloads: Rows<CheckedPayload>;
+    payloadIndex: PairIndex;
+    checkedPayload(test: Id<Expression>): CheckedPayload | null {
+        const key = this.payloadIndex.lookup(test.position, 0);
+        return key === null ? null : this.payloads.row(key);
+    }
+    otherPayload(test: Id<Expression>): CheckedPayload | null {
+        const key = this.payloadIndex.lookup(test.position, 1);
+        return key === null ? null : this.payloads.row(key);
+    }
+    notes: PairIndex;
+    noteLines: Rows<Run<string>>;
+    private statics: TextIndex;
+    reserveStatic(this: mut<Tree>, name: string): void {
+        if (this.statics.intern(name) === null) {
+            throw new Error("Rust module name limit");
+        }
+    }
+    staticName(this: mut<Tree>, stem: string): string {
+        let word = stem;
+        let suffix: uint32 = 2;
+        while (this.statics.lookup(word) !== null) {
+            word = concat(stem, concat("_", decimal(suffix)));
+            suffix += 1;
+        }
+        this.reserveStatic(word);
+        return word;
+    }
+    private labels: TextIndex;
+    reserveLabel(this: mut<Tree>, name: string): void {
+        if (this.labels.intern(name) === null) {
+            throw new Error("Rust label limit");
+        }
+    }
+    destination(word: string): string {
+        return this.labels.lookup(word) === null ? word : concat("ts0_", word);
+    }
     attributes: Rows<Mark>;
     bindings: Rows<Binding>;
     expressions: Rows<Expression>;
     initializers: Rows<Initializer>;
     queues: Queues;
     types: Rows<Type>;
+    // File context of the routine type cache. Detached declarations use nominal paths.
+    sourceModule: uint32 | null;
     typeIndex: PairIndex;
     parameters: Rows<Parameter>;
     private statements: Rows<Statement>;
@@ -93,6 +152,18 @@ export class Tree {
     variants: Rows<Variant>;
     projections: Rows<Projection>;
     mappings: Rows<Mapping>;
+    views: Rows<ViewMethod>;
+    private viewIndex: TextIndex;
+
+    // The first use of a conversion gives its method the arms. Every other use finds the same method.
+    addView(this: mut<Tree>, row: ViewMethod): void {
+        const key = concat(row.source, concat("::", row.name));
+        if (this.viewIndex.lookup(key) === null) {
+            this.viewIndex.intern(key);
+            this.views.add(row);
+        }
+    }
+
     conditions: Rows<ThreadCondition>;
     templateParts: Rows<TemplatePart>;
     arms: Rows<MatchArm>;
@@ -132,9 +203,12 @@ export class Tree {
 
     // A use of a captured binding reads the environment which holds it.
     private enters(this: mut<Tree>, slot: Id<Binding>): void {
+        this.readCounts.extend(slot.position + 1);
+        const before = this.readCounts.at(slot.position);
+        this.readCounts.replace(slot.position, before + 1);
         const target = this.bindings.at(slot);
-        const wanted = target.wanted;
-        if (wanted !== null && wanted === "part") {
+        const role = target.role;
+        if (role !== null && role === "part") {
             this.retainPart(slot);
         }
         const capture = target.capture;
@@ -152,6 +226,7 @@ export class Tree {
             this.observed.insert(slot.position, 0, 1);
         }
         let access = new Variable(slot);
+        access.ordinal = this.reads(slot);
         access.take = take;
         access.write = write;
         return this.expressions.add(access);
@@ -164,11 +239,14 @@ export class Tree {
         this.enters(slot);
         if (this.bindings.at(slot).local !== null || this.liveFlag(slot)) {
             this.observed.insert(slot.position, 0, 1);
-            this.readCounts.extend(slot.position + 1);
-            const before = this.readCounts.at(slot.position);
-            this.readCounts.replace(slot.position, before + 1);
         }
-        return this.expressions.add(new Variable(slot));
+        let access = new Variable(slot);
+        access.ordinal = this.reads(slot);
+        return this.expressions.add(access);
+    }
+
+    loanPlace(this: mut<Tree>, loan: Id<Expression>): Id<Expression> {
+        return this.expressions.add(new Load(loan, true));
     }
 
     dereference(this: mut<Tree>, pointer: Id<Expression>): Id<Expression> {
@@ -226,7 +304,7 @@ export class Tree {
 
     // A held arm lends its parts at once. A place that named such a part is reached through that loan.
     reachThrough(this: mut<Tree>, place: Id<Expression>, loan: Id<Expression>): void {
-        const whole = this.expressions.add(new Load(loan, true));
+        const whole = this.loanPlace(loan);
         this.lentPlaces.insert(place.position, 0, whole.position);
     }
 
@@ -250,8 +328,8 @@ export class Tree {
     }
 
     unusedPart(id: Id<Binding>): boolean {
-        const wanted = this.bindings.at(id).wanted;
-        return wanted !== null && wanted === "part" && !this.mixed(id) && !this.observedName(id);
+        const role = this.bindings.at(id).role;
+        return role !== null && role === "part" && !this.mixed(id) && !this.observedName(id);
     }
 
     observedName(id: Id<Binding>): boolean {
@@ -296,8 +374,8 @@ export class Tree {
             if (is<Variable>(place)) {
                 const name = place.name;
                 const target = this.bindings.at(name);
-                const wanted = target.wanted;
-                if ((target.local !== null && row.authored === null) || (wanted !== null && wanted === "part")) {
+                const role = target.role;
+                if ((target.local !== null && row.authored === null) || (role !== null && role === "part")) {
                     this.writeBinding(name, depth !== 0);
                 }
             }
@@ -352,7 +430,7 @@ export class Tree {
         if (source !== null) {
             return source.input ? writes !== 0 : writes > 1;
         }
-        const name = this.bindings.at(id).wanted;
+        const name = this.bindings.at(id).role;
         if (name === null) {
             return writes !== 0;
         }
@@ -363,7 +441,7 @@ export class Tree {
     }
 
     liveFlag(id: Id<Binding>): boolean {
-        const name = this.bindings.at(id).wanted;
+        const name = this.bindings.at(id).role;
         return name !== null && name === "live";
     }
 
@@ -394,6 +472,15 @@ export class Tree {
     markReference(this: mut<Tree>, id: Id<Binding>): void {
         this.references.extend(id.position + 1);
         this.references.replace(id.position, 1);
+    }
+
+    reborrow(value: Id<Expression>): Id<Expression> {
+        const address = this.expressionAt(value);
+        if (!is<Address>(address) || !address.mutable) {
+            return value;
+        }
+        const source = this.expressionAt(address.place);
+        return is<Load>(source) && this.isReference(source.pointer) ? source.pointer : value;
     }
 
     isReference(value: Id<Expression>): boolean {
@@ -452,12 +539,23 @@ export class Tree {
         this.storage = new Rows<StoredField>();
         this.fields = new Rows<string>();
         this.parents = new Rows<string>();
+        this.statics = new TextIndex(0xffff_fff0);
+        this.labels = new TextIndex(0xffff_fff0);
+        this.comments = new Rows<string>();
+        this.terms = new Rows<ConditionTerm>();
+        this.chains = new Rows<ConditionChain>();
+        this.chainIndex = new PairIndex();
+        this.payloads = new Rows<CheckedPayload>();
+        this.payloadIndex = new PairIndex();
+        this.notes = new PairIndex();
+        this.noteLines = new Rows<Run<string>>();
         this.attributes = new Rows<Mark>();
         this.bindings = new Rows<Binding>();
         this.initializers = new Rows<Initializer>();
         this.expressions = new Rows<Expression>();
         this.queues = new Queues();
         this.types = new Rows<Type>();
+        this.sourceModule = null;
         this.typeIndex = new PairIndex();
         this.parameters = new Rows<Parameter>();
         this.statements = new Rows<Statement>();
@@ -469,6 +567,8 @@ export class Tree {
         this.variants = new Rows<Variant>();
         this.projections = new Rows<Projection>();
         this.mappings = new Rows<Mapping>();
+        this.views = new Rows<ViewMethod>();
+        this.viewIndex = new TextIndex(0xffff_fff0);
         this.conditions = new Rows<ThreadCondition>();
         this.templateParts = new Rows<TemplatePart>();
         this.arms = new Rows<MatchArm>();
@@ -477,7 +577,7 @@ export class Tree {
         this.tags = new Rows<VariantPath>();
     }
 
-    addStatement(this: mut<Tree>, statement: Statement, depth: uint32): Id<Statement> {
+    addStatement(this: mut<Tree>, statement: owned<Statement>, depth: uint32): Id<Statement> {
         if (is<Store>(statement)) {
             const place = this.expressionAt(statement.place);
             if (is<Part>(place)) {
@@ -496,7 +596,7 @@ export class Tree {
         if (is<Request>(statement)) {
             this.markWrite(statement.source);
         }
-        return this.statements.add(statement);
+        return this.statements.add(move(statement));
     }
 
     statementAt(id: Id<Statement>): Statement {
@@ -506,6 +606,10 @@ export class Tree {
     block(this: mut<Tree>, statements: IdList<Statement>): Block {
         const run = this.statements.run(statements);
         return new Block(run.first, run.count);
+    }
+
+    statementPosition(block: Block, position: uint32): uint32 {
+        return this.statements.item(new Run<Statement>(block.first, block.count), position).position;
     }
 
     statement(block: Block, position: uint32): Statement {

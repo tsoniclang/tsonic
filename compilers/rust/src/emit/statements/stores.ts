@@ -15,13 +15,24 @@ import type { ExpressionId, Frame } from "../frame/frame.js";
 import type { Source } from "../frame/source.js";
 import { splitSignal } from "../cleanup/entries.js";
 import { writeStored } from "../values/storage.js";
-import { Optional, Part } from "../../tree/expression.js";
+import { Optional, Part, Variable } from "../../tree/expression.js";
 import type { Grown } from "../../tree/expression.js";
 import { Evaluate, Hold, Store } from "../../tree/statement.js";
 
 // Whether parts of the statement run on some paths only.
 export function divides(node: StatementKind<Use, Suspension, ItemDelivery>): boolean {
     return is<Branch<Use> | Choose<Use> | Loop<Use> | Traversal<Use, Suspension, ItemDelivery> | Protected>(node);
+}
+
+// A final hold already finished evaluating the RHS before the release.
+// A field, a conversion or a take still has work to do at this cut.
+function prepared(frame: Frame, id: ExpressionId): boolean {
+    const value = frame.tree.expressionAt(id);
+    if (!is<Variable>(value) || value.write || value.take) {
+        return false;
+    }
+    const home = frame.tree.bindings.at(value.name);
+    return !home.manual && !home.rebound && home.capture === null && frame.held(value.name) !== null;
 }
 
 export function replace(
@@ -86,7 +97,7 @@ export function replace(
         return;
     }
     let staged = installed;
-    if (!onlyInstalls(page, entry) && !unchanged) {
+    if (!onlyInstalls(page, entry) && !unchanged && !prepared(frame, installed)) {
         const saved = frame.fresh();
         frame.statement(new Hold(saved, installed));
         staged = frame.tree.read(saved);

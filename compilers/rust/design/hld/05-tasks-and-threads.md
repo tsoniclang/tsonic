@@ -145,7 +145,7 @@ Native tasks can wrap futures with wait and close adapters. These functions show
     pub async fn sleep(ms: u32) -> Result<(), Failure> { wait::sleep(Duration::from_millis(ms.into()))?.await }
 
     // names.ts:    export declare function lookup(name: string): Task<string[]>;
-    pub async fn lookup(name: Text) -> Result<Vec<Text>, std::io::Error> { wait::work(move || addresses(&name))?.await }
+    pub async fn lookup(name: String) -> Result<Vec<String>, std::io::Error> { wait::work(move || addresses(&name))?.await }
 
 Keep a native future at a stable position with `pin!` in the surrounding wait. Borrow it through `as_mut` for polls and the close callback. Keep an unwind guard alive through destruction of the native value, including before its first poll. No projection through a raw address is required.
 

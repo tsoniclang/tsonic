@@ -1,11 +1,13 @@
 /** [lld]
- * Owns: Rust payload and arm forms for selected optionals.
+ * Use the parameter list and image substitution of the selected record or union. Preserve the source order even for repeated actuals.
+ * Owns: Rust optional forms and the chosen names of each enum, loan and case.
  * Excludes: Inferring source obligations from uses or walking a body.
  */
 
 import { design } from "../../design.js";
+import type { Definitions } from "@program/targets/definitions";
 import type { Program } from "@program/rows/program";
-import type { TypeNames } from "@program/types/public-names";
+import type { borrow, owned, mut, uint32 } from "@platform/core";
 import type { TypeId } from "@types/rows/type-rows";
 
 export function absence(program: Program, type: TypeId): boolean {
@@ -20,20 +22,48 @@ export function nullable(program: Program, type: TypeId): boolean {
     design();
 }
 
-export function unionName(program: Program, type: TypeId): string {
-    design();
+/** [lld] One entry per selected non-null union and its loan. A case belongs to that pair. */
+export class UnionNames {
+    constructor() {
+        design();
+    }
+
+    define(this: mut<UnionNames>, root: TypeId, name: owned<string>, loan: owned<string>): void {
+        design();
+    }
+
+    add(this: mut<UnionNames>, root: TypeId, arm: TypeId, name: owned<string>): void {
+        design();
+    }
+
+    /** [lld] Index both enum names by the same words as the selected representative. Reject duplicate or missing entries. */
+    alias(this: mut<UnionNames>, root: TypeId, representative: TypeId): void {
+        design();
+    }
+    /** [lld] Index an alternative by the position of the corresponding representative payload. */
+    aliasArm(this: mut<UnionNames>, root: TypeId, arm: TypeId, representative: TypeId, member: TypeId): void {
+        design();
+    }
+
+    name(program: Program, union: TypeId, loan: boolean): borrow<string, this> {
+        design();
+    }
+
+    path(program: Program, union: TypeId, loan: boolean): string {
+        design();
+    }
+
+    variant(program: Program, union: TypeId, arm: TypeId): borrow<string, this> {
+        design();
+    }
 }
-export function unionPath(program: Program, type: TypeId): string {
+
+/** [lld] Count type arguments by their selected family, including the single payload of an option. A non-application or a fixed enum without a selected family contributes no positions. */
+export function arity(program: Program, source: Definitions, type: TypeId): uint32 {
     design();
 }
 
-export function partName(program: Program, names: TypeNames, type: TypeId): string {
-    design();
-}
-
-export function loanName(program: Program, type: TypeId): string {
-    design();
-}
-export function loanPath(program: Program, type: TypeId): string {
+/** [lld] Read the same parameter in the open or closed image, using shared union correspondence. */
+export function argument(program: Program, source: Definitions, type: TypeId, image: TypeId, index: uint32): TypeId {
     design();
 }

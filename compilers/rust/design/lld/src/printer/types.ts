@@ -1,28 +1,65 @@
+import type { Run } from "../tree/run.js";
 /** [lld]
+ * Write the shared and changing invocation methods according to the collected calls. A storage-only case still has its release arm.
+ * Prefer an available application path when printing a closed routine type. Record the actual use on the draft. A generic substitution removes the closed spelling.
+ * An invoked enum with zero constructors matches its value with zero arms. Dereference a borrowed receiver and use wildcard input patterns.
+ * An enum with only storage and end uses has no invocation method. An environment alone does not imply a call.
+ * Keep a single ordered set of cases in the enum, its release and both receiver modes. Each arm corresponds to an actual constructor or a public requirement. Match each storage alternative at release, including native closure drop and pointer consumption.
+ * Callable definitions and their cases use the normal lints. Preserve the selected representation of each supported call.
+ * One argument list begins with the lifetimes attached to the occurrence, followed by its applied types. Retain elision at inferred uses.
+ * Join an unqualified shared reference directly to the referred type. A lifetime or mutability qualifier needs a separator.
  * The parameter preceding a local rebinding is immutable. The local takes the writes.
  * Owns: Types.
+ * Print applied types from their ordered type rows.
  * Excludes: Choosing ownership, control flow or evaluation order.
  */
 
 import { design } from "../../design.js";
 import { type Captured, type FunctionValue, type JobValue, TaskStart } from "../tree/expression.js";
 import type { ArrowForm, Parameter, Type } from "../tree/type.js";
-import type { Arrow } from "../tree/item.js";
+import type { Arrow, Enumeration, Struct } from "../tree/item.js";
+import type { ReleaseForm } from "./release/header.js";
 
 import { type mut, type uint32 } from "@platform/core";
 import type { Tree } from "../tree/tree.js";
 
 import type { Writer } from "./writer.js";
 
+/** [lld] Print the release trait for the selected receiver with ordinary Rust type arguments, retaining each fixed argument and declaring only the actual binders. */
+export function releaseApplication(out: mut<Writer>, tree: Tree, row: Struct | Enumeration, form: ReleaseForm): void {
+    design();
+}
+
 export function parameter(out: mut<Writer>, tree: Tree, row: Parameter): void {
     design();
 }
 
+/** [lld] For a parameter or local annotation omit all-inferred path lifetimes. Keep every position in a mixed list, and preserve every object bound. */
+export function inputType(out: mut<Writer>, tree: Tree, type: Type): void {
+    design();
+}
+
+/** [lld] Results and other explicit type contexts preserve anonymous lifetime positions. */
 export function printType(out: mut<Writer>, tree: Tree, type: Type): void {
     design();
 }
 
+/** [lld] Print explicit type arguments on a record, routine or owner path. Omit the separator and the group together when arguments can be inferred. */
+export function pathArguments(out: mut<Writer>, tree: Tree, args: Run<Type> | null): void {
+    design();
+}
+
 /** [lld] The list of lifetimes after the name of a function, empty where its result holds no loan. Used by module, struct and here. */
+/** [lld] Print one ordered group of type arguments, including the enclosing angles. */
+export function argumentsOf(out: mut<Writer>, tree: Tree, args: Run<Type>, initial: string): void {
+    design();
+}
+
+/** [lld] Append declared type parameters to a lifetime list before closing its angles. */
+export function typeParameters(tree: Tree, args: Run<Type> | null, initial: string, declares: boolean): string {
+    design();
+}
+
 export function generics(result: Type): string {
     design();
 }

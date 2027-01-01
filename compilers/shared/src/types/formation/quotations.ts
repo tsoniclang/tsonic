@@ -3,7 +3,15 @@ import { Arena } from "../../base/identity/arena.js";
 import { Id } from "../../base/identity/id.js";
 import { IdList } from "../../base/identity/list.js";
 import { PairIndex } from "../../base/identity/pair-index.js";
-import { type borrow, Error, type ImplicitlyCopyable, is, type mut, type uint32 } from "../../platform/core.js";
+import {
+    type owned,
+    type borrow,
+    Error,
+    type ImplicitlyCopyable,
+    is,
+    type mut,
+    type uint32,
+} from "../../platform/core.js";
 import { appendRow, createList, type List, rowAt, rowCount } from "../../platform/list.js";
 import { hashPair } from "../../platform/words.js";
 import { scalarAt } from "../../platform/strings.js";
@@ -29,7 +37,7 @@ export class ReadField implements ImplicitlyCopyable {
     readonly name: string;
     readonly type: TypeId;
 
-    constructor(object: TermId, name: string, type: TypeId) {
+    constructor(object: TermId, name: owned<string>, type: TypeId) {
         this.object = object;
         this.name = name;
         this.type = type;
@@ -54,7 +62,7 @@ export class Named implements ImplicitlyCopyable {
     readonly second: TermId | null;
     readonly type: TypeId;
 
-    constructor(name: string, first: TermId, second: TermId | null, type: TypeId) {
+    constructor(name: owned<string>, first: TermId, second: TermId | null, type: TypeId) {
         this.name = name;
         this.first = first;
         this.second = second;

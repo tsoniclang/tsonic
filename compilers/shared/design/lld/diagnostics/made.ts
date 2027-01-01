@@ -13,7 +13,7 @@ export class Application implements ImplicitlyCopyable {
     readonly name: string;
     readonly site: Span;
 
-    constructor(name: string, site: Span) {
+    constructor(name: owned<string>, site: Span) {
         design();
     }
 }
@@ -22,7 +22,7 @@ export class LocatedApplication {
     readonly name: string;
     readonly site: Location;
 
-    constructor(name: string, site: Location) {
+    constructor(name: owned<string>, site: Location) {
         design();
     }
 }
@@ -32,7 +32,7 @@ export class MadeText {
     readonly text: string;
     readonly applications: List<Application>;
 
-    constructor(site: Span, text: string, applications: owned<List<Application>>) {
+    constructor(site: Span, text: owned<string>, applications: owned<List<Application>>) {
         design();
     }
 }

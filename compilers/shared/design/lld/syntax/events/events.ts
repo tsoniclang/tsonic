@@ -14,7 +14,7 @@ export class Spelling implements ImplicitlyCopyable {
     readonly role: NameRole;
     readonly decoded: string | null;
 
-    constructor(role: NameRole, decoded: string | null) {
+    constructor(role: NameRole, decoded: owned<string | null>) {
         design();
     }
 }

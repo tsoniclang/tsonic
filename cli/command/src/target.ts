@@ -38,7 +38,7 @@ export class Installed {
     // Every installation link matters to the output check, including other names of this same package.
     paths: string[];
 
-    constructor(instance: string, folder: string) {
+    constructor(instance: owned<string>, folder: owned<string>) {
         this.instance = instance;
         this.folder = folder;
         this.paths = [];

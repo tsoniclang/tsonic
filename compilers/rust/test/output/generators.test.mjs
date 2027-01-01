@@ -85,7 +85,7 @@ test("an infallible async advance still routes close through finally", () => {
     `);
     assert.equal(diagnostic, null);
     const code = project.files.map(row => row.text).join("\n");
-    assert.match(code, /use tsonic_runtime::sequence::Items;/);
+    assert.match(code, /use tsonic_runtime::sequence::(?:\{[^}]*\bItems\b[^}]*\}|Items);/);
     assert.match(code, /\bItems<'_, i32>/);
     assert.doesNotMatch(code, /unsafe \{ tsonic_runtime::sequence::(?:local|async_sequence)/);
     // This producer never waits for outside work. Both closing edges
@@ -125,12 +125,12 @@ fn main() {
         for stop in [true, false] {
             let stream = async_sequence(|items| async move {
                 if let Closed(_) = items.start().await {
-                    return Closed(Err(fault::bounds("argument")));
+                    return Closed(Err(fault::Failure::new("The index is out of range", "argument")));
                 }
                 let Closed(_) = items.give(2, |_| panic!("already claimed")).await else {
                     panic!("expected an early return")
                 };
-                Closed(Err(fault::bounds("iterator")))
+                Closed(Err(fault::Failure::new("The index is out of range", "iterator")))
             });
             let source = Owned::new(stream, TryRelease::try_release);
             let answer = library::pump(source, stop, &library::case_driver::Executor)?.wait().await;
@@ -202,7 +202,7 @@ fn main() {
     library::case_driver::finish(async {
         assert_eq!(library::retry(0)?, 0);
         assert_eq!(library::retry(7)?, 7);
-        assert_eq!(library::retry(-1).unwrap_err().message().as_str(), "close");
+        assert_eq!(library::retry(-1).unwrap_err().message(), "close");
         Ok(())
     }).unwrap();
 }`,
@@ -434,7 +434,7 @@ fn main() {
                         trace.set(trace.get() * 10 + x);
                         if let Closed(end) = items.give(x, |_| panic!("claimed")).await {
                             trace.set(trace.get() * 10 + 4);
-                            if fail { return Closed(Err(tsonic_runtime::fault::bounds("inner"))); }
+                            if fail { return Closed(Err(tsonic_runtime::fault::Failure::new("The index is out of range", "inner"))); }
                             return Closed(end);
                         }
                     }

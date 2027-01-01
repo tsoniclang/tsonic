@@ -1,4 +1,5 @@
-import type { ImplicitlyCopyable, uint32 } from "@platform/core";
+import type { Run } from "./run.js";
+import type { owned, ImplicitlyCopyable, uint32 } from "@platform/core";
 import type { Binding } from "./binding.js";
 import type { Id } from "@base/identity/id";
 
@@ -45,9 +46,18 @@ export class ArrowForm implements ImplicitlyCopyable {
         this.plain = plain;
         this.borrowed = false;
     }
+
+    readMethod(changing: boolean): boolean {
+        return this.exclusive && !this.consumes && !changing;
+    }
 }
 
 export class Type implements ImplicitlyCopyable {
+    bounds: Run<Type> | null;
+    // A closed spelling in this file, never a replacement for the actual arguments.
+    application: string | null;
+    actuals: Run<Type> | null;
+    requirement: string | null;
     // How many lifetimes the named type has.
     lifetimes: uint32;
     // This occurrence names lifetimes. Cached value rows never do.
@@ -61,7 +71,7 @@ export class Type implements ImplicitlyCopyable {
     inside: uint32;
     // Where the content has several names: the first of them in Tree.lifetimes.
     names: uint32 | null;
-    // For a result: how many names its function declares.
+    // Names declared by a function result or a quantified predicate subject.
     declared: uint32;
     readonly name: string;
 
@@ -71,7 +81,11 @@ export class Type implements ImplicitlyCopyable {
 
     readonly second: Id<Type> | null;
 
-    constructor(name: string, inner: Id<Type> | null, extent: uint32 | null, second: Id<Type> | null) {
+    constructor(name: owned<string>, inner: Id<Type> | null, extent: uint32 | null, second: Id<Type> | null) {
+        this.application = null;
+        this.actuals = null;
+        this.bounds = null;
+        this.requirement = null;
         this.lifetimes = 0;
         this.address = true;
         this.content = true;

@@ -1,11 +1,13 @@
 /** [lld]
  * Owns: Rust statements, labelled joins and explicit execution boundaries.
+ * A checked payload records its scrutinee, optional variant path, binding, reference form and selected outcome. A guard requires an empty continuation arm and a terminating opposite arm.
+ * A chain holds the ordered conditions on the path requiring every operand. An exported binding reaches beyond a terminating guard.
  * Excludes: Source semantics or an executable copy of shared instructions.
  */
 
 import { design } from "../../design.js";
 import type { Expression, Part, VariantPath } from "./expression.js";
-import type { ImplicitlyCopyable, uint32 } from "@platform/core";
+import type { owned, ImplicitlyCopyable, uint32 } from "@platform/core";
 import type { Binding } from "./binding.js";
 import type { Run } from "./run.js";
 import type { Block } from "./block.js";
@@ -79,6 +81,10 @@ export class Assign implements ImplicitlyCopyable {
 
 export class Evaluate implements ImplicitlyCopyable {
     readonly value: Id<Expression>;
+    /** [lld] Keep the original type when the expression needs a context even though its result is discarded. */
+    annotation: Type | null;
+    /** [lld] Rust requires an explicit use of this result even with no following read. */
+    mustUse: boolean;
 
     constructor(value: Id<Expression>) {
         design();
@@ -125,7 +131,47 @@ export class Choice implements ImplicitlyCopyable {
     }
 }
 
+/** [lld] One operand and its required outcome. A binding can be needed inside the chain, outside it or both. */
+export class ConditionTerm implements ImplicitlyCopyable {
+    readonly test: Id<Expression>;
+    readonly taken: boolean;
+    payload: CheckedPayload | null;
+    /** [lld] Number of continuation reads of the bound payload left after consuming nested selections in this chain. */
+    uses: uint32;
+    constructor(test: Id<Expression>, taken: boolean, payload: CheckedPayload | null) {
+        design();
+    }
+}
+
+/** [lld] The ordered tests establishing one outcome of a branch. */
+export class ConditionChain implements ImplicitlyCopyable {
+    readonly terms: Run<ConditionTerm>;
+    readonly taken: boolean;
+    constructor(terms: Run<ConditionTerm>, taken: boolean) {
+        design();
+    }
+}
+
+/** [lld] One selected payload in a statement or expression. Its name is in scope only on the certified outcome. */
+export class CheckedPayload implements ImplicitlyCopyable {
+    readonly value: Id<Expression>;
+    readonly tag: VariantPath | null;
+    readonly name: Id<Binding>;
+    readonly byReference: boolean;
+    readonly taken: boolean;
+    constructor(
+        value: Id<Expression>,
+        tag: VariantPath | null,
+        name: Id<Binding>,
+        byReference: boolean,
+        taken: boolean,
+    ) {
+        design();
+    }
+}
+
 export class Branch implements ImplicitlyCopyable {
+    guard: boolean;
     /** [lld] The immutable option homes borrowed as Some patterns on entry to the true arm, in operand order. */
     present: Run<Binding> | null;
     readonly test: Id<Expression>;
@@ -143,21 +189,26 @@ export class Traversal implements ImplicitlyCopyable {
     readonly item: Id<Binding>;
     readonly index: Id<Binding> | null;
     readonly copy: boolean;
-    readonly changing: boolean;
+    /** [lld] Native index only when a stable iterator would change the selected behavior. */
+    readonly cursor: Id<Binding> | null;
     constructor(
         iterator: Id<Expression>,
         item: Id<Binding>,
         index: Id<Binding> | null,
         copy: boolean,
-        changing: boolean,
+        cursor: Id<Binding> | null,
     ) {
         design();
     }
 }
 export class LoopHead implements ImplicitlyCopyable {
+    /** [lld] The spelling of the authored target, if this transfer uses the loop itself. */
+    name: string | null;
     /** [lld] The counter from Statement.counted and whether the body itself reads it. */
     counter: Id<Binding> | null;
     counterUsed: boolean;
+    /** [lld] End the native body scope before evaluating the step. Independent of jumps to the step. */
+    scopeBeforeStep: boolean;
     readonly prepare: Block;
     readonly test: Id<Expression> | null;
     readonly outer: boolean;
@@ -181,10 +232,12 @@ export class Repeat implements ImplicitlyCopyable {
 }
 
 export class Jump implements ImplicitlyCopyable {
+    /** [lld] The spelling of the authored target, if this transfer uses the loop itself. */
+    name: string | null;
     readonly label: uint32;
     readonly target: string;
 
-    constructor(label: uint32, target: string) {
+    constructor(label: uint32, target: owned<string>) {
         design();
     }
 }
@@ -422,7 +475,7 @@ export class Attempt implements ImplicitlyCopyable {
 export class Defer implements ImplicitlyCopyable {
     readonly field: string;
     readonly job: uint32;
-    constructor(field: string, job: uint32) {
+    constructor(field: owned<string>, job: uint32) {
         design();
     }
 }
@@ -594,7 +647,7 @@ export class Destination implements ImplicitlyCopyable {
     readonly gap: uint32;
     readonly target: Id<Binding>;
     readonly next: Id<Expression> | null;
-    constructor(gap: uint32, target: Id<Binding>, next: Id<Expression> | null, field: string) {
+    constructor(gap: uint32, target: Id<Binding>, next: Id<Expression> | null, field: owned<string>) {
         design();
     }
 }
@@ -623,7 +676,7 @@ export class BindingPattern implements ImplicitlyCopyable {
     readonly structure: string | null;
     readonly declare: boolean;
 
-    constructor(structure: string | null, declare: boolean) {
+    constructor(structure: owned<string | null>, declare: boolean) {
         design();
     }
 }
@@ -692,8 +745,7 @@ export class IndexGuard implements ImplicitlyCopyable {
     readonly limit: Id<Expression>;
     readonly index: uint32;
     readonly failed: Block;
-    readonly site: string;
-    constructor(limit: Id<Expression>, index: uint32, failed: Block, site: string) {
+    constructor(limit: Id<Expression>, index: uint32, failed: Block) {
         design();
     }
 }

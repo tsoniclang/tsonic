@@ -14,7 +14,7 @@ export class ComputedText {
     readonly text: string;
     readonly types: TypeList;
 
-    constructor(text: string, types: owned<TypeList>) {
+    constructor(text: owned<string>, types: owned<TypeList>) {
         design();
     }
 }

@@ -1,3 +1,5 @@
+import { routineStorage, bindRoutine } from "./types/generic.js";
+import type { SourceSite } from "@program/targets/refusal";
 import { Id } from "@base/identity/id";
 import { IdList } from "@base/identity/list";
 import type { BindingRef } from "@core/bodies/structure";
@@ -13,11 +15,12 @@ import type { TypeId, TypeRow } from "@types/rows/type-rows";
 import type { Frame } from "./frame/frame.js";
 import { callerLoan } from "./frame/source.js";
 import type { Source } from "./frame/source.js";
-import { Forms, contentType, lentType, namesOf } from "./types/typing.js";
+import { Forms, contentType, lentType, namesOf, wholeType } from "./types/typing.js";
 import { callerParameter } from "../layout/driver.js";
 import { environmentName } from "../layout/environment.js";
 import type { Layout } from "../layout/layout.js";
 import { Lending } from "../layout/origins.js";
+import type { Run } from "../tree/run.js";
 import { concat } from "../platform/format.js";
 import { internal } from "../selection/diagnostic.js";
 import { closureName } from "../selection/names.js";
@@ -41,15 +44,21 @@ export function sealRoutine(frame: mut<Frame>, page: Source, block: Block, effec
     const bound =
         (result.mode.owned() && page.layout.lifetime(outputType)) ||
         (origins.count() !== 0 &&
-            (page.layout.pointer(outputType, result.mode) ||
+            (page.wholeResult() ||
+                page.layout.pointer(outputType, result.mode) ||
                 page.layout.lifetime(outputType) ||
                 (result.mode.read() && page.layout.viewAddress(outputType))));
-    const bare = contentType(frame.tree, forms, outputType, result.mode, false);
+    const bare = page.wholeResult()
+        ? wholeType(frame.tree, forms, outputType)
+        : contentType(frame.tree, forms, outputType, result.mode, false);
     if (bare === null) {
         return internal("selected result representation", body.definition.site);
     }
     const lending = bodyLending(page, signature, outputType, origins);
-    const output = bound ? lentType(frame.tree, bare, lending, lending.result()) : bare;
+    const declared =
+        is<Id<InstanceKey>>(id) && page.layout.families.generic(id) ? page.layout.families.source.result(id) : null;
+    const native = routineStorage(frame.tree, page, declared, outputType, bare);
+    const output = bound ? lentType(frame.tree, native, lending, lending.result()) : native;
     let inputs = new IdList<Parameter>();
     const scoped = is<Id<ClosureKey>>(id) && lendsToJobs(page, signature, id);
     if (is<Id<ClosureKey>>(id) && rowCount(signature.captures) > 0) {
@@ -57,9 +66,11 @@ export function sealRoutine(frame: mut<Frame>, page: Source, block: Block, effec
         const environment = new Type(scoped ? concat(captures, "<'env>") : captures, null, null, null);
         const closure = page.program.closure(id);
         const exclusive = page.layout.environments.mutates(id);
-        const mode = page.program.callableOnce(closure.type)
-            ? environment
-            : new Type(exclusive ? "&mut" : "&", frame.tree.types.add(environment), null, null);
+        const mode =
+            page.program.callableOnce(closure.type) &&
+            page.layout.environments.transfers.lookup(id.position, 0) === null
+                ? environment
+                : new Type(exclusive ? "&mut" : "&", frame.tree.types.add(environment), null, null);
         const owner = frame.environment;
         if (owner === null) {
             return internal("closure receiver", body.definition.site);
@@ -70,11 +81,11 @@ export function sealRoutine(frame: mut<Frame>, page: Source, block: Block, effec
     let ownerNames: uint32 | null = null;
     const associated = is<Id<InstanceKey>>(id) ? page.layout.routines.at(id).owner : null;
     if (receiver !== null) {
-        if (associated !== null && !effects.yields) {
-            markSelf(frame, page, receiver, associated);
-        }
         const type = lentInput(frame, page, receiver, bound ? lending : null, 0);
         const name = frame.name(receiver);
+        if (is<Id<InstanceKey>>(id) && page.layout.routines.at(id).method) {
+            frame.tree.markReceiver(name);
+        }
         inputs.append(frame.tree.parameters.add(new Parameter(name, type)));
         const own = lending.input(0);
         // With one name for its address too, the receiver would stay lent for as long as its content lives.
@@ -109,6 +120,11 @@ export function sealRoutine(frame: mut<Frame>, page: Source, block: Block, effec
     }
     const name: RoutineName | string = is<Id<InstanceKey>>(id) ? page.layout.routines.at(id) : closureName(id);
     let item = new Routine(name, frame.tree.parameters.run(inputs), output, block, effects);
+    if (is<Id<InstanceKey>>(id)) {
+        bindRoutine(frame.tree, frame.requirements, page, item, id);
+        item.leading = sourceNotes(frame, page, page.body.definition.site, false, true);
+        item.trailing = sourceNotes(frame, page, page.body.definition.site, true, true);
+    }
     item.outlives = scoped;
     item.prefix = frame.prefix;
     item.prefixExits = frame.prefixExits;
@@ -137,18 +153,6 @@ function lendsToJobs(page: Source, signature: Signature, id: Id<ClosureKey>): bo
     );
 }
 
-// Rust writes the first input of a method as `self` when it is the class itself or a reference to it.
-function markSelf(frame: mut<Frame>, page: Source, id: BindingRef, owner: string): void {
-    const type = frame.type(page, id);
-    const inner = type.inner;
-    const loan = type.name === "&" || type.name === "&mut";
-    const target = inner === null ? type : loan ? frame.tree.types.at(inner) : null;
-    if (target !== null && target.name === concat("crate::", owner)) {
-        const name = frame.name(id);
-        frame.tree.markReceiver(name);
-    }
-}
-
 function lentInput(frame: mut<Frame>, page: Source, id: BindingRef, lending: Lending | null, index: uint32): Type {
     let type = frame.type(page, id);
     type.permanent =
@@ -166,4 +170,26 @@ function bodyLending(page: Source, signature: Signature, result: TypeId, origins
         inputs.append(page.body.binding(rowAt(signature.parameters, i)).type);
     }
     return new Lending(page.layout, result, origins, inputs, receiver !== null);
+}
+
+export function sourceNotes(
+    frame: mut<Frame>,
+    page: Source,
+    site: SourceSite,
+    trailing: boolean,
+    docs: boolean,
+): Run<string> | null {
+    const group = page.program.comments(site);
+    let lines = new IdList<string>();
+    for (let i: uint32 = 0; i < rowCount(group.items); i += 1) {
+        const note = rowAt(group.items, i);
+        if (note.trailing === trailing) {
+            const prefix = docs && note.doc && !trailing ? "/// " : "// ";
+            for (let j: uint32 = 0; j < rowCount(note.lines); j += 1) {
+                const text = rowAt(note.lines, j);
+                lines.append(frame.tree.comments.add(concat(prefix, text)));
+            }
+        }
+    }
+    return lines.count() === 0 ? null : frame.tree.comments.run(lines);
 }

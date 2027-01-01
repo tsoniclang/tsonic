@@ -1,13 +1,12 @@
 /** [lld]
  * Owns: The growing text with its indentation.
+ * Preserve the continuation indentation of expanded groups across explicit lines.
  * Excludes: Choosing ownership, control flow or evaluation order.
  */
 
-import { Parts } from "./imports.js";
-import type { List } from "@platform/list";
-import type { Authored } from "./files.js";
+import { Parts } from "./modules/imports.js";
 import { design } from "../../design.js";
-import { type ImplicitlyCopyable, type mut, type origins, type uint32 } from "@platform/core";
+import { type ImplicitlyCopyable, type mut, type origins, type owned, type uint32 } from "@platform/core";
 import type { Block } from "../tree/block.js";
 import type { Tree } from "../tree/tree.js";
 
@@ -39,11 +38,12 @@ export class NestedBlocks implements ImplicitlyCopyable {
 
 export class Writer {
     parts: Parts;
+    /** [lld] Innermost emitted range whose local step transfer prints as continue. */
+    range: uint32 | null;
     /** [lld] A nested module has no implicit access to imports of its parent. */
     qualified: boolean;
     /** [lld] The printer of the blocks in the text of this writer. An expression copies it and passes the writer to it for a change. */
     readonly blocks: origins<NestedBlocks, blocks>;
-    authored: List<Authored>;
     lineNumber: uint32;
     /** [lld] The active native Result label while printing the corresponding protected block. */
     forwarding: uint32 | null;
@@ -85,7 +85,7 @@ export class Writer {
         design();
     }
 
-    /** [lld] Reserve the stack name and executor binding around the typed work signature. */
+    /** [lld] Reserve the stack name and executor binding around the typed work signature. Resolve its queue through the current module imports. */
     beginSteps(this: mut<Writer>, queue: string, executor: string | null): void {
         design();
     }
@@ -109,10 +109,16 @@ export class Writer {
         design();
     }
 
+    /** [lld] Finish the current line without indenting the next one. */
+    newline(this: mut<Writer>): void {
+        design();
+    }
+
     line(this: mut<Writer>): void {
         design();
     }
 
+    /** [lld] Transfer the import parts to the final writer, leaving a fresh empty collection in their place. */
     release(this: owned<Writer>): Parts {
         design();
     }

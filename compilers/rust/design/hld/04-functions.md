@@ -33,7 +33,7 @@ Start with the selected expression. Emit its children in their required order wi
 | --- | --- | --- |
 | read | `x: &T` | `&place`, `&*p`, `x` if it is such an input itself |
 | read, a number | `x: i32` | the value |
-| read, a union with an arm that is no number | the loan of the union: `x: &V`, `x: Union_1_Loan` ([part 3](03-loans-and-releases.md#4-loans-that-can-be-missing)) | the loan, made from the place or passed on |
+| read, a union with an arm that is no number | the loan of the union: `x: &V`, `x: ItemLoan` ([part 3](03-loans-and-releases.md#4-loans-that-can-be-missing)) | the loan, made from the place or passed on |
 | read, function or interface | `x: &Function_1`, `x: &dyn Shape` | borrow the owner, no end duty. For mixed deliveries see section 7 |
 | `mut<T>` | `x: &mut T` | `&mut place`, `&mut *p`, `&mut list[i]` after the ordered check |
 | `owned<T>` | `x: T` | `x`, or a new value |
@@ -77,15 +77,36 @@ sequence entry functions close the implementation before the module's ordinary
 producer and traversal workers. Preserve their original module and unique local
 identity in `tree/expression` and `printer/frame`.
 
-Use explicit qualified calls with the receiver first. This preserves evaluation,
-passing modes and checked loans without Rust method lookup. Apply the same path
-to `emit/expressions/calls`, `emit/adapters/plain` and `entry`, `emit/types/interface`
-and `struct`, `printer/code` and the selected project entry. Preserve
-the existing error, cleanup, attribute and safety decisions. Check constructed,
+**[Rule 21](../../../shared/design/hld/output.md#declarations).** Record the self parameter once in the selected routine name, shared by the
+definition and calls across modules. Use receiver syntax for an inherent method
+when Rust lookup selects that method. Print the receiver first, omitting the
+explicit reborrow that Rust supplies. With a consuming trait candidate
+before the inherent borrow, qualify the operation. The prelude supplies
+`into` and `try_into`. A runtime `Release` import can supply `release`.
+An owned receiver selects the inherent method first. One borrowed `into`
+call in the member test requires qualification. An unrelated name such
+as `eq` on a class without equality stays a method. Keep the explicit call
+for an associated function, a jointly unpacked receiver or a forwarder
+that must name the implementation. Preserve argument order, passing
+modes, checked loans, error, cleanup, attribute and safety decisions. Check constructed,
 read, mutable and specialized calls, trait and drop dispatch, borrowed results,
 constructor failure and member spelling in the output tests.
 
 **Row 24, a fixed C name.** Use the unique symbol and nongeneric function verified by the shared program. Retain the Rust target's collision and signature checks. Only synchronous, infallible scalar inputs by value and a scalar or unit result qualify. In `printer/attributes`, separate the symbol from the ordinary attributes. Keep the Rust implementation, internal calls, public Rust export and inline or deprecation attributes on the original function. In `printer/module`, emit one private sibling module per such entry. Put the sole `#[unsafe(export_name = ...)]` there on a public C ABI forwarder. It passes each input once, in order, and returns the ordinary function result directly. No pointer ABI, additional conversion, catch, cleanup or duplicate body. The symbol must also be unique in the final link and the foreign caller must match the declared scalar ABI. A violated link contract can resolve a call to the wrong function. An independently acknowledged operation in the source body remains subject to its own boundary.
+
+### Transfer of an adjacent input
+
+Rules 31, 39–47. A save in the selected program does not necessarily need a second Rust local. A read-only reference to an immutable plain local can be formed directly at an immediate use. Keep a temporary for a changed place, an escaping loan, captured or suspended storage, a manual owner, a required conversion, or a selected copy with its own acquisition.
+
+At call handoff take the contiguous suffix of unannotated synthetic holds whose sole use is that input. Inspect it in reverse while assembling the call in source order. Substitute only a bare local or its stable shared address. Require the same representation. Leave a separate hold wherever another input could need that local at an earlier activation, the save is an owner with cleanup, or the binding can be read again. No effect, store, user declaration or comment can be crossed. A discarded hold no longer claims the preferred name of a surviving local. Rewrapping an initializer for a producer cursor retains its declaration and name.
+
+An immediately consumed call result can stay in its operand, including the receiver or the base of a scalar field. Inspect the already prepared Rust inputs from right to left. A preceding effect, selected move or transfer of a value without native Copy, surviving home, capture, joint grant, explicit end, suspension or loan carried by the result prevents a transfer across that boundary. Retain the initializer with its failure operator at the original evaluation point. Conditions keep short-circuit order. An empty statement prefix does not require a block.
+
+A null test, a type test and a comparison keep nothing of their operands. A saved result with no end of its own goes back into the right operand first and then into the left one: `ok && t.lookup(i)?.is_some()`. A result that lends goes back into the read of a field and into an input of a call: `t.at(i)?.position`. An owned temporary whose address is taken keeps its name where the call lends its result.
+
+An earlier argument may lend a place for change: `self.ends.append(span.end())?`. The later value goes into the call when its work leaves that place alone. Compare Use.place and the backings of Use.support of every operand below that value with those of the loan. Two places of one owner are apart from the first field in which they differ. The inputs of a body are apart from each other. A local that holds a loan can have taken it out of the changed place, so a value that reads through it keeps its own name. A field of type `&mut T` supplies the reborrow for a known reference formal itself: `pushed(self.table, 1)`.
+
+Within a choice an owner may have a declaration before the choice and an assignment in its arm. If an adjacent call consumes that arm-local value directly, remove both parts together. Require a matching last reservation and last assignment in the current block. Keep the reservation for an arm that lends to the enclosing choice, a manual end, or any value observed outside the expression.
 
 ## 6. Function values
 
@@ -299,7 +320,7 @@ Integer division and remainder check zero before the native operation. For a sig
 | `Fault.ZeroDivisor` | `x/y` | Language error and failed or left route | `if y == 0 { return Err(e) }` |
 | `Fault.ShiftRange` | `x<<n` | Language error and failed or left route | `if n >= 32 { return Err(e) }` |
 | `Fault.ConversionRange` | `int32(f)` | Language error and failed or left route | `return Err(e)` |
-| `Fault.Bounds` | `xs[i]` | Language error and failed or left route | `slice::check(i,n,site)?` |
+| `Fault.Bounds` | `xs[i]` | Language error and failed or left route | `slice::at(xs, i)?` for an immediate read (convert the bounds error to `Failure` before a local handler) or `slice::check(i, n)?` before a deferred access |
 | `Fault.Order` | `s.slice(q,p)` | Language error and failed or left route | `if start > end { return Err(e) }` |
 | `Fault.Throw` | `throw e` | Language error and failed or left route | `return Err(e)` |
 
@@ -333,7 +354,7 @@ A slash expression enters as constant data. Write calls, choices and loops of th
         let mut sum: i32 = 0;
         for &row in rows.iter() {
             if row == limit {
-                return Err(Failure::new(Text::literal("limit"), "main.ts:4:31"));
+                return Err(literal_failure!("limit"));
             }
             sum += row / 2;
         }
@@ -367,3 +388,11 @@ A retained native job that calls a consuming receiver transfers ownership
 to the call. The adapter has nothing left to release. For a loaned receiver,
 combine the call outcome with release of the job. Only an exclusive loan
 needs a mutable local. A rejected handoff releases the job still in the slot.
+
+### Literal reports
+
+Use one immutable static report per literal failure site. The report
+retains a static message or takes a dynamic String by move through
+`Cow<'static, str>`. The same applies to a static or dynamic place.
+Flags belong to each throw. Formatting reads the report. A selected
+owned message result takes its own bytes.

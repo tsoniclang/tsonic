@@ -1,9 +1,20 @@
 /** [lld]
+ * A plain scalar field can use the adjacent owned call that produced its base. Preserve storage when the field lends or the base has a separate end.
+ * Use the field spelling of the selected capture for each initializer.
+ * Project through a small value parameter directly when it already denotes the local value.
+ * Compare string literals without constructing an owner for either read. Keep the original order and saves.
  * Owns: Typed expression recursion and the consumption of each operand at its use.
  * Project a separated field from its slot and take the slot only on a selected move.
  * Record a reference returned by a field projection or call at its production.
  * Coalescing to a read of a payload converts an owned optional into its read view before the match.
  * Mark a saved fallback owner before entering its arm. Preserve acquire and installation events.
+ * At a selected payload projection, first check for the binding of the proven edge.
+ * Use the input expression as the name origin for each held operand of a deferred call.
+ * Delegate a non-changing immediate element use to the native read operation. Keep place selection separate from handoff for writes and delayed activations.
+ * Pass an existing shared reference directly when an earlier deferred argument needs no additional save of it.
+ * Scope the conditional proof to its two operands. Carry a final read into the base of a field and restore the outer access before any other child.
+ * Limit a short-circuit decision to its own alternatives so a proof on the right cannot escape the join.
+ * Pass a whole input requirement to each selected choice edge before observing that edge. Reach its installation after forming the requested address.
  * Excludes: Inferring effect order, rights or backing. A function value never enters the referenced body.
  */
 
@@ -55,7 +66,7 @@ function comparisonOperand(frame: mut<Frame>, page: Source, use: Use): Expressio
     design();
 }
 
-/** [lld] Read body.expression(use.expression) and dispatch its selected kind, carrying the exact type, site and events. Never visit another operand to predict placement. */
+/** [lld] Read body.expression(use.expression) and dispatch its selected kind, carrying the exact type, site and events. For a discarded call observed at invocation, retain a saved result for selected cleanup. With no Rust end, emit the checked call directly before proceeding to the completed and handoff edges. Evaluate successive keys with lazy disjunction, preserving each key’s preparation only on its incoming path. Never visit another operand to predict placement. */
 export function writeExpression(frame: mut<Frame>, page: Source, use: Use): ExpressionId | null {
     design();
 }
@@ -90,8 +101,8 @@ function writeCast(frame: mut<Frame>, page: Source, use: Use, node: Cast<Use>): 
     design();
 }
 
-/** [lld] Visit left before the optional right. Render the closed numeric operation with its policy and original failure site. */
-function writeScalar(frame: mut<Frame>, page: Source, id: ExpressionRef, node: Scalar<Use>): ExpressionId | null {
+/** [lld] Visit left before the optional right. Render the closed numeric operation with its policy and failure edge. */
+function writeScalar(frame: mut<Frame>, page: Source, node: Scalar<Use>): ExpressionId | null {
     design();
 }
 
@@ -165,7 +176,7 @@ function writeInterpolate(
     design();
 }
 
-/** [lld] Capture in use order. Use the selected environment, moving owned captures and borrowing only for the supported interval. Reference its separately selected routine. */
+/** [lld] Capture in use order. Use the selected environment, moving owned captures and borrowing only for the supported interval. Reference its separately selected routine. A one-shot supplier moves its capture record into a native closure at the original evaluation and does not construct a stored callable. */
 function writeFunctionValue(
     frame: mut<Frame>,
     page: Source,
@@ -206,7 +217,7 @@ function writeWait(
     design();
 }
 
-/** [lld] Bind the native destination and prepare arguments through each named deferred child before borrowing its place. Use inputHome for a prepared argument that needs to wait.
+/** [lld] Bind the native destination and prepare arguments through each named deferred child before borrowing its place. Use inputHome only when an argument must wait. An unsaved clone before another argument must run before that argument can take its source. A final independent clone can stay in the call. Keep a plain unsaved value in the call if earlier deferred borrows cannot conflict with it and evaluating it in place adds no work. Preserve the immediate reborrow of a changing parameter even when no hold is required. Never displace a selected save.
  * Keep the supplied callable in its source representation through this step. The Rust provider has already excluded kernel demand. Perform all fallible adapter preparation while the caller still owns the values. */
 export function prepareCall(
     frame: mut<Frame>,

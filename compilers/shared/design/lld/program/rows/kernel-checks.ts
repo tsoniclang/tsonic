@@ -8,14 +8,14 @@ import { Uint32Vector } from "../../base/identity/uint32-vector.js";
 import type { OperationId } from "../../core/operations/operation.js";
 import type { ConstantId } from "../../core/storage/constant.js";
 import type { Origin } from "../../core/storage/origin.js";
-import { type ImplicitlyCopyable, type mut, type uint32 } from "../../platform/core.js";
+import { type owned, type ImplicitlyCopyable, type mut, type uint32 } from "../../platform/core.js";
 import { type List } from "../../platform/list.js";
 
 export class FeatureTest implements ImplicitlyCopyable {
     readonly name: string;
     readonly positive: boolean;
 
-    constructor(name: string, positive: boolean) {
+    constructor(name: owned<string>, positive: boolean) {
         design();
     }
 }
@@ -49,7 +49,7 @@ export class FeatureGuard implements ImplicitlyCopyable {
     readonly positive: boolean;
     readonly outer: uint32;
 
-    constructor(name: string, positive: boolean, outer: uint32) {
+    constructor(name: owned<string>, positive: boolean, outer: uint32) {
         design();
     }
 }
@@ -58,7 +58,7 @@ export class FeatureUse implements ImplicitlyCopyable {
     readonly name: string;
     readonly guard: uint32;
 
-    constructor(name: string, guard: uint32) {
+    constructor(name: owned<string>, guard: uint32) {
         design();
     }
 }
@@ -79,7 +79,7 @@ export class KernelAccess implements ImplicitlyCopyable {
     readonly guard: uint32;
     readonly site: Origin;
 
-    constructor(capture: uint32, path: uint32, role: string, guard: uint32, site: Origin) {
+    constructor(capture: uint32, path: uint32, role: owned<string>, guard: uint32, site: Origin) {
         design();
     }
 }

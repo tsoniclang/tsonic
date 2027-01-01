@@ -65,7 +65,7 @@ export class Item {
     readonly place: ItemPlace;
     private statements: List<Statement>;
 
-    constructor(id: string, module: ModuleKey, name: string, native: string, place: ItemPlace) {
+    constructor(id: owned<string>, module: ModuleKey, name: owned<string>, native: owned<string>, place: ItemPlace) {
         this.id = id;
         this.module = module;
         this.name = name;
@@ -195,7 +195,7 @@ export class OmittedInput {
     private kinds: List<InputForm>;
     private values: List<AllowedValue>;
 
-    constructor(position: uint32, alias: string | null) {
+    constructor(position: uint32, alias: owned<string | null>) {
         this.position = position;
         this.alias = alias;
         this.kinds = createList<InputForm>();
@@ -259,7 +259,13 @@ export class Omission {
     readonly reason: string;
     private inputs: List<OmittedInput>;
 
-    constructor(id: string, module: ModuleKey, name: string, count: uint32 | null, reason: string) {
+    constructor(
+        id: owned<string>,
+        module: ModuleKey,
+        name: owned<string>,
+        count: uint32 | null,
+        reason: owned<string>,
+    ) {
         this.id = id;
         this.module = module;
         this.name = name;
@@ -314,7 +320,7 @@ class TextPart {
     readonly start: uint32;
     readonly id: string;
 
-    constructor(module: ModuleKey, start: uint32, id: string) {
+    constructor(module: ModuleKey, start: uint32, id: owned<string>) {
         this.module = module;
         this.start = start;
         this.id = id;
@@ -323,7 +329,7 @@ class TextPart {
 
 export class BindingForm implements ImplicitlyCopyable {
     private readonly label: string;
-    constructor(label: string) {
+    constructor(label: owned<string>) {
         this.label = label;
     }
     same(other: BindingForm): boolean {
@@ -343,7 +349,7 @@ export class NativeBinding implements ImplicitlyCopyable {
     readonly name: string;
     readonly kind: BindingForm;
     readonly arity: uint32;
-    constructor(id: string, owner: string | null, name: string, form: string, arity: uint32) {
+    constructor(id: owned<string>, owner: owned<string | null>, name: owned<string>, form: string, arity: uint32) {
         this.id = id;
         this.owner = owner;
         this.name = name;

@@ -78,7 +78,7 @@ export class StaticMember implements ImplicitlyCopyable {
     readonly receiver: PassingMode | null;
     readonly signature: TypeId;
 
-    constructor(declaration: DeclarationId, name: string, receiver: PassingMode | null, signature: TypeId) {
+    constructor(declaration: DeclarationId, name: owned<string>, receiver: PassingMode | null, signature: TypeId) {
         this.declaration = declaration;
         this.name = name;
         this.receiver = receiver;
@@ -91,7 +91,7 @@ export class StaticContract {
     readonly name: string;
     readonly members: List<StaticMember>;
 
-    constructor(type: TypeId, name: string, members: owned<List<StaticMember>>) {
+    constructor(type: TypeId, name: owned<string>, members: owned<List<StaticMember>>) {
         this.type = type;
         this.name = name;
         this.members = move(members);
@@ -113,7 +113,7 @@ export class LocalSpelling implements ImplicitlyCopyable {
     readonly text: string;
     readonly renamed: boolean;
 
-    constructor(text: string, renamed: boolean) {
+    constructor(text: owned<string>, renamed: boolean) {
         this.text = text;
         this.renamed = renamed;
     }
@@ -764,7 +764,7 @@ export class SourceSite implements ImplicitlyCopyable {
     readonly start: uint32;
     readonly end: uint32;
 
-    constructor(instance: string, source: string, start: uint32, end: uint32) {
+    constructor(instance: owned<string>, source: owned<string>, start: uint32, end: uint32) {
         this.instance = instance;
         this.source = source;
         this.start = start;
@@ -779,7 +779,7 @@ export class Refusal implements ImplicitlyCopyable {
     readonly site: SourceSite | null;
     related: SourceSite | null;
 
-    constructor(code: string, message: string, site: SourceSite | null) {
+    constructor(code: owned<string>, message: owned<string>, site: SourceSite | null) {
         this.code = code;
         this.message = message;
         this.site = site;

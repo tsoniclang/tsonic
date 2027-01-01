@@ -6,7 +6,7 @@
 import { design } from "../../design.js";
 import { Id } from "../../base/identity/id.js";
 import type { TypeId } from "../../types/rows/type-rows.js";
-import { type ImplicitlyCopyable, type uint32 } from "../../platform/core.js";
+import { type owned, type ImplicitlyCopyable, type uint32 } from "../../platform/core.js";
 import type { ConstantId } from "./constant.js";
 import type { ModuleConstantId } from "./key.js";
 import type { Run, BodyPool } from "./run.js";
@@ -62,7 +62,7 @@ export class SharedStep implements ImplicitlyCopyable {
     readonly type: TypeId;
     readonly fields: Run<MemberField, BodyPool>;
 
-    constructor(name: string, type: TypeId, fields: Run<MemberField, BodyPool>) {
+    constructor(name: owned<string>, type: TypeId, fields: Run<MemberField, BodyPool>) {
         design();
     }
 }

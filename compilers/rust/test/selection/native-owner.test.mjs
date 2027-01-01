@@ -116,7 +116,7 @@ fn main() {
 fn check() {
     for pass in [false, true] {
         let before = heap::REQUESTED.load(Relaxed);
-        assert_eq!(library::networkInterfaces(pass).unwrap(), 4096);
+        assert_eq!(library::network_interfaces(pass).unwrap(), 4096);
         assert_eq!(heap::REQUESTED.load(Relaxed) - before, 4096 * size_of::<std::sync::Once>());
     }
 }`,
@@ -320,7 +320,7 @@ test("only the native invocation receives the UTF-8 premise", () => {
     const text = project.files.find(file => file.path === "main.rs").text;
     assert.match(
         text,
-        /match \([^)]*,\) \{ \(input0,\) => \/\/ SAFETY: source caller acknowledges "The input is valid UTF-8\."/,
+        /match \(\s*argument,\s*\) \{ \(input0,\) => \/\/ SAFETY: source caller acknowledges "The input is valid UTF-8\."/,
     );
     assert.match(text, /extern crate alloc;/);
     assert.match(text, /unsafe \{ alloc::str::from_utf8_unchecked\(input0\) \}/);
@@ -381,6 +381,7 @@ test("public bindings identify foreign owners independently of class names", () 
         `
         import { Token, Counter } from "edge";
         export type Ticket = Token;
+        export type TransferTicket = Ticket;
         export function transfer(x: owned<Ticket>, c: Counter): Token { return move(x); }
     `,
     );
@@ -394,11 +395,17 @@ test("public bindings identify foreign owners independently of class names", () 
     api.linkField(options, "edge#Counter", "n", "n", "direct");
     const { project, diagnostic } = emitUniform(checked.assembly, options);
     assert.equal(diagnostic, null, JSON.stringify(diagnostic));
-    const token = project.manifest.types.find(row => row.name === "Token");
+    const token = project.manifest.types.find(row => row.name === "Ticket");
+    assert.ok(token, JSON.stringify(project.manifest.types));
     assert.equal(token.nativeOwner, true);
-    assert.ok(token.aliases.includes("Ticket"));
+    assert.deepEqual(token.aliases, ["TransferTicket"]);
+    const root = project.files.find(file => file.path === "lib.rs").text;
+    assert.match(root, /pub use crate::entry::Ticket as TransferTicket;/);
     assert.equal(project.manifest.types.find(row => row.name === "Counter").nativeOwner, false);
-    assert.match(project.manifest.exports[0].types[0], /Owned<tsonic_runtime::Native</);
+    assert.deepEqual(project.manifest.exports[0].types, [
+        "tsonic_runtime::Owned<tsonic_runtime::Native<crate::types::Ticket>>",
+        "&crate::types::Counter",
+    ]);
 });
 
 function workerProject(worker = "worker", retirement = false) {
@@ -485,13 +492,13 @@ test("a stored Send job is consumed on early completion or rejection and ends ex
     project.files.find(file => file.path === "lib.rs").text += `
 pub mod native {
     use std::sync::atomic::{AtomicI32, Ordering::SeqCst};
-    use tsonic_runtime::{Failure, Text};
+    use tsonic_runtime::Failure;
     pub static SEEN: AtomicI32 = AtomicI32::new(0);
     pub static OUTCOME: std::sync::Mutex<Option<Result<(), Failure>>> = std::sync::Mutex::new(None);
     pub fn note(n: i32) { SEEN.fetch_add(n, SeqCst); }
     pub fn submit(job: impl FnOnce() -> Result<(), Failure> + Send + 'static) -> Result<(), Failure> {
         if SEEN.load(SeqCst) < 0 {
-            return Err(Failure::new(Text::literal("refused"), "submit"));
+            return Err(Failure::new("refused", "submit"));
         }
         let result = std::thread::spawn(job).join().unwrap();
         *OUTCOME.lock().unwrap() = Some(result);
@@ -515,7 +522,7 @@ fn main() {
         if expected.is_empty() {
             result.unwrap();
         } else {
-            assert_eq!(result.unwrap_err().message().as_str(), expected);
+            assert_eq!(result.unwrap_err().message(), expected);
         }
         assert_eq!(SEEN.load(SeqCst), after);
     }
@@ -562,7 +569,7 @@ fn main() {
     library::run(true).unwrap();
     assert_eq!(SEEN.load(SeqCst), -8);
     SEEN.store(0, SeqCst);
-    assert_eq!(library::run(false).unwrap_err().message().as_str(), "call");
+    assert_eq!(library::run(false).unwrap_err().message(), "call");
     assert_eq!(SEEN.load(SeqCst), 3);
 }`,
     );
@@ -657,4 +664,82 @@ pub mod native {
     }
 }`;
     runClient(project, "fn main() { assert_eq!(library::run(&library::native::r#loop::Token(27)), 27); }");
+});
+
+test("the native optional preserves the selected string loan at the result boundary", () => {
+    const item = {
+        name: "first",
+        id: "edge#first",
+        text: "export declare function first(value: string): borrow<string | null, value>;",
+        facts: { inputs: [{ escapes: "result" }], fails: false, reenters: false, requires: "nothing", thread: "any" },
+    };
+    const entry = input(
+        "entry",
+        `
+        import { first } from "edge";
+        export function run(word: string): string { return first(word) ?? "missing"; }
+    `,
+    );
+    const result = api.checkSource(edgeProject(entry, [item]));
+    assert.ok(result.assembly, JSON.stringify(result.diagnostics));
+    function linked(form) {
+        const options = api.createOptions();
+        api.selectEntry(options, 0);
+        api.linkFunction(options, item.id, "native::first");
+        api.linkValue(options, "str");
+        api.linkValue(options, form);
+        api.linkNeeds(options, "none", null, null, "safe");
+        return emitUniform(result.assembly, options);
+    }
+    assert.equal(linked("option(copy-str)").diagnostic?.code, "RUST_LINK");
+    const { project, diagnostic } = linked("option(borrow)");
+    assert.equal(diagnostic, null, JSON.stringify(diagnostic));
+    project.files.find(file => file.path === "lib.rs").text += `
+mod native {
+    pub fn first(word: &str) -> Option<&str> {
+        word.split_whitespace().next()
+    }
+}`;
+    runClient(
+        project,
+        `fn main() {
+        assert_eq!(library::run("first second"), "first");
+        assert_eq!(library::run(""), "missing");
+    }`,
+    );
+});
+
+test("a foreign string literal uses the selected slice or whole string input", () => {
+    const items = ["slice", "whole"].map(name => ({
+        name,
+        id: "edge#" + name,
+        text: `export declare function ${name}(value: string): boolean;`,
+        facts: { inputs: [{ escapes: "no" }], fails: false, reenters: false, requires: "nothing", thread: "any" },
+    }));
+    const entry = input(
+        "entry",
+        `import {slice,whole} from "edge";
+        export function run(): boolean { return slice("slice") && whole("whole"); }`,
+    );
+    const checked = api.checkSource(edgeProject(entry, items));
+    assert.ok(checked.assembly, JSON.stringify(checked.diagnostics));
+    const options = api.createOptions();
+    api.selectEntry(options, 0);
+    for (const item of items) {
+        api.linkFunction(options, item.id, "native::" + item.name);
+        api.linkValue(options, item.name === "slice" ? "str" : "&");
+        api.linkValue(options, "direct");
+        api.linkNeeds(options, "none", null, null, "safe");
+    }
+    const { project, diagnostic } = emitUniform(checked.assembly, options);
+    assert.equal(diagnostic, null, JSON.stringify(diagnostic));
+    const code = project.files.map(file => file.text).join("\n");
+    assert.doesNotMatch(code, /String::from\("slice"\)/);
+    assert.match(code, /String::from\("whole"\)/);
+    project.files.find(file => file.path === "lib.rs").text += `
+mod native {
+    pub fn slice(text: &str) -> bool { text == "slice" }
+    pub fn whole(text: &String) -> bool { text == "whole" }
+}`;
+    runClient(project, "fn main() { assert!(library::run()); }");
 });

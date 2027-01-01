@@ -1,4 +1,5 @@
-import { boundProven, presentHomes } from "./patterns.js";
+import { cloneValue } from "../types/generic.js";
+import { boundProven, presentHomes, enterDecision } from "./patterns.js";
 import type { CountedLoop } from "@program/targets/selection/counting";
 import { contextIndex, eventAt, outcomesAt, written, writtenExit, writtenReturn } from "../frame/events.js";
 import { separateRounds, tested } from "../expressions/separate.js";
@@ -21,25 +22,25 @@ import { splitSignal } from "../cleanup/entries.js";
 import { chainStart, inlineInput, writeChain } from "./chain.js";
 import { completes, continues, excludesMiss, unchanged } from "../cleanup/route.js";
 import { depart, proceed } from "../cleanup/entries.js";
-import { Call, type ExpressionKind, FunctionValue, Literal, Read, Wait } from "@core/bodies/expressions";
+import { Call, type ExpressionKind, Literal, Read, Wait } from "@core/bodies/expressions";
 import {
     Absurd,
+    Adapt,
     Address,
     Binary,
-    Cloned,
     Excluded,
     type Expression,
     IfValue,
     Method,
     Negated,
-    Optional,
     TailValue,
     Truth,
     Grown,
 } from "../../tree/expression.js";
 import { split } from "../operations/list.js";
-import { deliverUnion } from "../values/union.js";
-import type { ClosureKey } from "@core/storage/key";
+import { writeDeclare } from "./declaration.js";
+import { sourceNotes } from "../routine.js";
+import { deliverUnion, wholeArgument } from "../values/union.js";
 import { rawCall } from "../expressions/expression.js";
 import {
     BindingPattern,
@@ -63,7 +64,6 @@ import {
     Repeat,
     Resume,
     type Statement,
-    Storage,
     Offer as YieldValue,
 } from "../../tree/statement.js";
 import {
@@ -76,7 +76,6 @@ import {
     type Suspension,
     type Use,
 } from "@program/targets/control/events";
-import { Id } from "@base/identity/id";
 import type { Source } from "../frame/source.js";
 import { Error, type borrow, is, type mut, type uint32 } from "@platform/core";
 import {
@@ -91,7 +90,6 @@ import {
     Loop,
     Offer,
     PatternCheck,
-    Producer,
     Protected,
     ReturnValue,
     Sequence,
@@ -116,17 +114,24 @@ import {
 } from "@types/domains/domains";
 import { Parameter } from "../../tree/type.js";
 import type { Block } from "../../tree/block.js";
-import type { Binding } from "../../tree/binding.js";
 import { fieldPath } from "../../layout/packed.js";
 import { type ExpressionId, type Frame, Growing } from "../frame/frame.js";
-import { placeText } from "../frame/link.js";
 import { operand, writeExpression, writeKeys, writeUse } from "../expressions/expression.js";
 import { enterRegion } from "../cleanup/input.js";
 import { suspend } from "../suspension/resume.js";
 import { terminalAwait } from "../suspension/terminal.js";
-import { discard, bindValue, ownerValue, save, namedConstant } from "../expressions/places.js";
+import { discard, ownerValue, save, namedConstant } from "../expressions/places.js";
 import { divides, extendPlace, replace } from "./stores.js";
-import { TraversalInput, close, deliver, loopTest, request, starts } from "./iteration.js";
+import {
+    TraversalInput,
+    close,
+    deliver,
+    loopTest,
+    producerCursor,
+    request,
+    starts,
+    scopeBeforeStep,
+} from "./iteration.js";
 import type { ConstantId } from "@core/storage/constant";
 import { constant } from "../values/constant.js";
 import { Forms } from "../types/typing.js";
@@ -143,8 +148,32 @@ export function writeStatement(frame: mut<Frame>, page: Source, id: StatementRef
     frame.cross(id);
     const inside = divides(page.body.statement(id).kind);
     frame.enterBranch(inside);
+    const first = frame.pendingCount();
     dispatch(frame, page, id);
     frame.leaveBranch(inside);
+    const end = frame.pendingCount();
+    if (first >= end || is<Sequence>(page.body.statement(id).kind)) {
+        return;
+    }
+    const site = page.body.statement(id).site;
+    const group = page.program.comments(site);
+    const start = frame.pendingId(first);
+    if (group.blankBefore) {
+        frame.tree.notes.insert(start, 0, 1);
+    }
+    if (rowCount(group.items) !== 0) {
+        const leading = sourceNotes(frame, page, site, false, false);
+        const trailing = sourceNotes(frame, page, site, true, false);
+        if (leading !== null) {
+            const key = frame.tree.noteLines.add(leading);
+            frame.tree.notes.insert(start, 1, key.position);
+        }
+        if (trailing !== null) {
+            const last = frame.pendingId(end - 1);
+            const key = frame.tree.noteLines.add(trailing);
+            frame.tree.notes.insert(last, 2, key.position);
+        }
+    }
 }
 
 function dispatch(frame: mut<Frame>, page: Source, id: StatementRef): void {
@@ -156,7 +185,10 @@ function dispatch(frame: mut<Frame>, page: Source, id: StatementRef): void {
         return writeEvaluate(frame, page, id, node);
     }
     if (is<Declare<Use>>(node)) {
-        return writeDeclare(frame, page, id, node);
+        if (writeDeclare(frame, page, node)) {
+            point(frame, page, node.complete);
+        }
+        return;
     }
     if (is<Destructure<Use>>(node)) {
         return writeDestructure(frame, page, id, node);
@@ -247,47 +279,6 @@ function writeEvaluate(frame: mut<Frame>, page: Source, id: StatementRef, node: 
     }
 }
 
-function writeDeclare(frame: mut<Frame>, page: Source, id: StatementRef, node: Declare<Use>): void {
-    const initial: borrow<Use | null> = node.initial;
-    if (initial !== null) {
-        const binding = page.body.binding(node.binding);
-        if (binding.storage.directCallOnly) {
-            const source = page.body.expression(initial.expression);
-            const fn: borrow<ExpressionKind<Use, Invocation, Suspension>> = source.kind;
-            if (is<FunctionValue<Use>>(fn)) {
-                const target = fn.functionId;
-                if (is<Id<ClosureKey>>(target)) {
-                    frame.bindDirect(node.binding, initial.expression, target);
-                }
-            }
-        }
-    }
-    const given = initial === null ? null : writeUse(frame, page, initial, node.complete);
-    if (given !== null && is<Absurd | Excluded>(frame.tree.expressionAt(given))) {
-        return discard(frame, given);
-    }
-    const value =
-        given === null || initial === null
-            ? null
-            : deliverUnion(frame, page, initial, given, page.body.binding(node.binding).type);
-    const name = frame.name(node.binding);
-    if (frame.tree.bindings.at(name).manual) {
-        const parameter = new Parameter(name, frame.type(page, node.binding));
-        let home = new Storage(parameter, false);
-        home.initial = value;
-        frame.statement(home);
-    } else if (value !== null) {
-        bindValue(frame, page, node.binding, value, true);
-        frame.startValue(node.binding);
-    } else {
-        const parameter = new Parameter(name, frame.type(page, node.binding));
-        let declaration = new Local(parameter);
-        declaration.authored = true;
-        frame.statement(declaration);
-    }
-    point(frame, page, node.complete);
-}
-
 function writeDestructure(frame: mut<Frame>, page: Source, id: StatementRef, node: Destructure<Use>): void {
     const source = operand(frame, page, node.source);
     const type = page.body.expression(node.source.expression).type;
@@ -347,7 +338,7 @@ function writeDestructure(frame: mut<Frame>, page: Source, id: StatementRef, nod
     const targets = frame.tree.destinations.run(named);
     let pattern = dynamic || skipped !== null ? null : new BindingPattern(structure, true);
     if (pattern !== null && rest === null) {
-        pattern.whole = wholeValue(page.program, type, fixed ? rowCount(node.parts) : named.count());
+        pattern.whole = wholeValue(page.program, page.layout.boxes, type, fixed ? rowCount(node.parts) : named.count());
     }
     if (fixed && rest === null) {
         rest = new Remainder(length, omitted, null, true, gap);
@@ -372,7 +363,7 @@ function writePatternCheck(frame: mut<Frame>, page: Source, id: StatementRef, no
             written(frame, page, event, signalFailed, outcome);
         }
         const failed = frame.end();
-        frame.statement(new IndexGuard(limit, node.index, failed, placeText(page.program, event.site)));
+        frame.statement(new IndexGuard(limit, node.index, failed));
     } else {
         written(frame, page, event, signalFailed, outcome);
     }
@@ -424,7 +415,7 @@ function writeUpdate(frame: mut<Frame>, page: Source, id: StatementRef, node: Up
     const op = arithmetic(node.operation);
     const value =
         event.check !== null
-            ? checked(frame.tree, node.operation, old, right, placeText(page.program, event.site))
+            ? checked(frame.tree, node.operation, old, right)
             : node.operation.operator.same(opShiftRightUnsigned)
               ? logicalRight(frame.tree, node.operation, old, right)
               : op === null
@@ -447,17 +438,28 @@ function writeSplit(frame: mut<Frame>, page: Source, id: StatementRef, node: Spl
     point(frame, page, node.end);
 }
 
+function guardExit(frame: Frame, page: Source, id: StatementRef): boolean {
+    const kind: borrow<StatementKind<Use, Suspension, ItemDelivery>> = page.body.statement(id).kind;
+    return is<ReturnValue<Use> | ThrowValue<Use> | BreakLoop | ContinueLoop>(kind) || !completes(frame, page, id);
+}
+
 function writeBranch(frame: mut<Frame>, page: Source, id: StatementRef, node: Branch<Use>): void {
     const condition = operand(frame, page, node.test);
     const at = node.test.decision;
     const formed = frame.crossValue(at, condition, false);
     const test = tested(frame, page, at, formed);
     const incoming = frame.assembled;
+    enterDecision(frame, at, test, page);
     const first = frame.tree.expressions.count();
+    frame.openArm(test, true);
     const yes = block(frame, page, node.yes);
-    const present = presentHomes(frame, page, test, first);
+    const present =
+        frame.tree.checkedPayload(test) === null && frame.tree.chain(test) === null
+            ? presentHomes(frame, page, test, first)
+            : null;
     const afterYes = frame.assembled;
     frame.assembled = incoming;
+    frame.openArm(test, false);
     const no =
         node.no === null && excludesMiss(frame, page, node.test.decision)
             ? excludedBlock(frame)
@@ -467,6 +469,13 @@ function writeBranch(frame: mut<Frame>, page: Source, id: StatementRef, node: Br
     }
     let branch = new If(test, yes, no);
     branch.present = present;
+    branch.guard =
+        present === null &&
+        ((no.count === 0 && guardExit(frame, page, node.yes)) ||
+            (yes.count === 0 && node.no !== null && guardExit(frame, page, node.no)));
+    if (!branch.guard || frame.tree.chain(test) !== null) {
+        frame.closedPatterns.insert(test.position, 0, 1);
+    }
     frame.statement(branch);
     if (at !== null) {
         point(frame, page, at);
@@ -536,7 +545,7 @@ function writeChoose(frame: mut<Frame>, page: Source, id: StatementRef, node: Ch
     const other = excluded ? excludedBlock(frame) : block(frame, page, miss);
     const type = page.body.expression(node.subject.expression).type;
     const value = page.program.types.kind(type).same(kindString)
-        ? frame.expression(new Method(subject, "as_str"))
+        ? frame.expression(new Adapt(subject, "text-slice"))
         : subject;
     const choice = new Match(value, frame.tree.arms.run(arms), other);
     frame.statement(choice);
@@ -553,7 +562,7 @@ function writeLoop(frame: mut<Frame>, page: Source, id: StatementRef, node: Loop
     }
     separateRounds(frame, page, id);
     const label = id.position;
-    frame.openLoop(label, node.step === null && !node.testAfterBody);
+    frame.openLoop(label, node.step === null && !node.testAfterBody, node.label);
     frame.begin();
     const test = node.testAfterBody ? null : loopTest(frame, page, node, label);
     const prepare = frame.end();
@@ -574,9 +583,9 @@ function writeLoop(frame: mut<Frame>, page: Source, id: StatementRef, node: Loop
         loopTest(frame, page, node, label);
     }
     const next = frame.end();
-    let head = frame.closeLoop(label, prepare, test);
-    head.counter = counter;
+    let head = frame.closeLoop(label, prepare, test, counter);
     head.counterUsed = used;
+    head.scopeBeforeStep = next.count !== 0 && !head.step && scopeBeforeStep(frame, page, body);
     frame.statement(new Repeat(label, body, next, null, head));
     point(frame, page, node.onBreak);
 }
@@ -588,21 +597,9 @@ function writeTraversal(
     node: Traversal<Use, Suspension, ItemDelivery>,
 ): void {
     const source = operand(frame, page, node.source);
-    let cursor: Id<Binding> | null = null;
-    if (is<Producer>(node.protocol)) {
-        cursor = frame.fresh();
-        const wrapped = frame.expression(new Optional(source));
-        frame.statement(new Hold(cursor, wrapped));
-        const saved = node.source.save;
-        if (saved !== null) {
-            // Each successful request replaces the continuation owned by this binding.
-            const owner = frame.name(saved);
-            const rest = frame.tree.read(cursor);
-            frame.tree.redirect(owner, rest);
-        }
-    }
+    const cursor = producerCursor(frame, node, source);
     separateRounds(frame, page, id);
-    frame.openLoop(id.position, true);
+    frame.openLoop(id.position, true, node.label);
     frame.begin();
     const scan = request(frame, page, node, new TraversalInput(id.position, source, cursor));
     deliver(frame, page, node);
@@ -611,7 +608,7 @@ function writeTraversal(
     point(frame, page, node.onContinue);
     const body = frame.end();
     const none = empty(frame);
-    const head = frame.closeLoop(id.position, none, null);
+    const head = frame.closeLoop(id.position, none, null, null);
     frame.statement(new Repeat(id.position, body, none, scan, head));
     close(frame, page, node);
     point(frame, page, node.onBreak);
@@ -797,6 +794,10 @@ function caughtReturn(frame: mut<Frame>, page: Source, node: Protected, finalize
 function writeReturnValue(frame: mut<Frame>, page: Source, id: StatementRef, node: ReturnValue<Use>): void {
     const input: borrow<Use | null> = node.value;
     const form = page.body.form;
+    const whole = page.wholeResult();
+    if (whole && input !== null) {
+        frame.wholeInputs.insert(input.expression.position, 0, 1);
+    }
     const value =
         input !== null
             ? operand(frame, page, input)
@@ -817,7 +818,9 @@ function writeReturnValue(frame: mut<Frame>, page: Source, id: StatementRef, nod
         }
         const output = page.body.signature.result.type;
         const target = is<Task>(form) ? page.program.types.argument(output, 0) : output;
-        const delivered = deliverUnion(frame, page, input, value, target);
+        const delivered = whole
+            ? wholeArgument(frame, page, input, value, target)
+            : deliverUnion(frame, page, input, value, target);
         leave(frame, page, id, delivered);
         return;
     }
@@ -930,7 +933,7 @@ function testStore(frame: mut<Frame>, page: Source, id: StatementRef, node: Stor
                 ? frame.expression(new Address(place, old.mode.mutable(), true))
                 : page.layout.bitwise(old.type)
                   ? place
-                  : frame.expression(new Cloned(place));
+                  : frame.expression(cloneValue(page, old.type, place));
             save(frame, page, previous.saved, observed);
         }
     }

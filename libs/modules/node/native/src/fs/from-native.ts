@@ -11,7 +11,7 @@ export function toStats(found: Slice<int64>): Stats {
     return new Stats(size, mtimeMs, kind === 32768, kind === 16384, kind === 40960);
 }
 
-export function dirent(name: string, parent: string, kind: uint8): Dirent {
+export function dirent(name: owned<string>, parent: owned<string>, kind: uint8): Dirent {
     return new Dirent(
         name,
         parent,

@@ -23,7 +23,7 @@ export class Walk {
     private readonly foldersOnly: boolean;
     private pending: string[];
 
-    constructor(root: string, recursive: boolean) {
+    constructor(root: owned<string>, recursive: boolean) {
         this.root = root;
         this.recursive = recursive;
         this.pattern = null;
@@ -32,7 +32,7 @@ export class Walk {
         this.pending = [""];
     }
 
-    constructor(root: string, pattern: string, exclude: string[] | null) {
+    constructor(root: owned<string>, pattern: string, exclude: string[] | null) {
         this.root = root;
         this.recursive = pattern.contains("**");
         const start = pattern.textStart().after("./") ?? pattern.textStart();
@@ -80,10 +80,7 @@ export class Walk {
         if (this.pending.len() === 0) {
             return null;
         }
-        const i = this.pending.len() - 1;
-        const name = this.pending[i];
-        this.pending.remove(i);
-        return name;
+        return this.pending.remove(this.pending.len() - 1);
     }
 
     path(parent: string): string {

@@ -99,7 +99,7 @@ Emit the supplied control routes, including failed ends. Local labels may share 
 | Own form | Native type not used | Reason |
 | --- | --- | --- |
 | Failure | bare boxed native error | Preserve the originating site and exact text. The route carries closing separately. |
-| Text | String alone | Borrowed or owned UTF-8, with shared storage only for retained data. Extend at an authorized Replace. |
+| Strings | Private backing and offsets | Native String ownership, str reads and extension at an authorized Replace. |
 | `Function` | `Box<dyn FnMut>` | A read borrows the handle while access to captures follows their own rights. Rust Drop cannot report an end failure. |
 | Recursive owner | inline recursive payload | Box breaks a size cycle. Retain the selected projection with its owner. |
 | `lang:storage`, `lang:cell`, `lang:atomic` | layout inferred from library names | Use the closed carrier and exact element from [part 10](hld/10-machine.md). |

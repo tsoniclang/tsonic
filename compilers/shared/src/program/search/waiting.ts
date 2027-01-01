@@ -13,7 +13,15 @@ import { Application } from "../../diagnostics/made.js";
 import type { Reports } from "../../diagnostics/reports.js";
 import type { Declaration, DeclarationId } from "../../names/declarations/declaration.js";
 import type { Bindings } from "../../names/resolution/scopes.js";
-import { type borrow, type ImplicitlyCopyable, is, move, type mut, type uint32 } from "../../platform/core.js";
+import {
+    type owned,
+    type borrow,
+    type ImplicitlyCopyable,
+    is,
+    move,
+    type mut,
+    type uint32,
+} from "../../platform/core.js";
 import { appendRow, createList, exchangeRow, type List, rowAt, rowCount } from "../../platform/list.js";
 import type { Headers } from "../../signatures/contracts/completed.js";
 import type { NodeId } from "../../syntax/nodes/node.js";
@@ -102,7 +110,7 @@ export class Progress {
     // The package that is compiled. A finding does not show it the private types of other packages.
     private readonly reader: string;
 
-    constructor(reader: string) {
+    constructor(reader: owned<string>) {
         this.reader = reader;
         this.followed = createList<Followed>();
         appendRow(this.followed, new Followed());

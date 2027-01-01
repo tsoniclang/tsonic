@@ -1,16 +1,28 @@
 /** [lld]
+ * Allocate a separate Rust name for an application alias at its own module. This never redirects a position used for an open declaration.
+ * Store the claimed names of static contracts in their selection order.
  * Owns: The struct of a class or a record: fields, what is derived.
+ * Allow multiple type positions to name the same generic declaration.
  * Excludes: Inferring source obligations from uses or walking a body.
  */
 
 import { design } from "../../design.js";
-import { type ImplicitlyCopyable, type mut, type owned, type uint32 } from "@platform/core";
+import { type borrow, type ImplicitlyCopyable, type mut, type owned, type uint32 } from "@platform/core";
 import { type List } from "@platform/list";
 import type { Program } from "@program/rows/program";
+import type { Boxes } from "./box.js";
 import type { TypeId } from "@types/rows/type-rows";
 
+import type { UnionNames } from "./union.js";
+
 export class StructNames {
+    unions: UnionNames;
+    contracts: List<string>;
     constructor(count: uint32) {
+        design();
+    }
+
+    alias(this: mut<StructNames>, id: TypeId, first: TypeId): void {
         design();
     }
 
@@ -18,12 +30,21 @@ export class StructNames {
         design();
     }
 
-    /** Stem of the selected closed type, before Rust keyword escaping and scope collisions. */
-    source(type: TypeId): string {
+    /** [lld] Allocate an application alias without changing the family path. */
+    apply(this: mut<StructNames>, id: TypeId, scope: string, word: string): void {
+        design();
+    }
+    /** [lld] Return the application name or its qualified path when it exists. */
+    application(id: TypeId, qualified: boolean): string | null {
         design();
     }
 
-    name(type: TypeId): string {
+    /** Stem of the selected closed type, before Rust keyword escaping and scope collisions. */
+    source(type: TypeId): borrow<string, this> {
+        design();
+    }
+
+    name(type: TypeId): borrow<string, this> {
         design();
     }
     sibling(type: TypeId, name: string): string {
@@ -46,8 +67,13 @@ export function identity(program: Program, id: TypeId): boolean {
     design();
 }
 
-/** [lld] True if the emitted value has exactly this number of parts. A native structure and an identity have further fields. */
-export function wholeValue(program: Program, type: TypeId, parts: uint32): boolean {
+/** [lld] The declaration, constructor and patterns agree on whether Rust needs an extra marker for reference identity. */
+export function needsStride(program: Program, boxes: Boxes, id: TypeId): boolean {
+    design();
+}
+
+/** [lld] True if the emitted value has exactly this number of parts. A native structure and a stored identity marker have further fields. */
+export function wholeValue(program: Program, boxes: Boxes, type: TypeId, parts: uint32): boolean {
     design();
 }
 
@@ -56,7 +82,7 @@ export class FieldName implements ImplicitlyCopyable {
     readonly source: string;
     readonly native: string;
     readonly storage: string;
-    constructor(owner: string, source: string, native: string, storage: string) {
+    constructor(owner: owned<string>, source: owned<string>, native: owned<string>, storage: owned<string>) {
         design();
     }
 }

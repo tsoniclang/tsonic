@@ -67,7 +67,7 @@ impl<'scope, 'env> Group<'scope, 'env> {
     pub fn spawn(&self, job: Job<'scope>) -> Result<(), Failure> {
         let reserved = self.handles.borrow_mut().try_reserve(1);
         if let Err(error) = reserved {
-            return job.refuse(Failure::new(error.to_string().into(), "Group.spawn"));
+            return job.refuse(Failure::new(error.to_string(), "Group.spawn"));
         }
         // Builder consumes its closure even if the OS refuses the thread.
         // Retain the job until the worker takes it or the caller must end it.
@@ -84,7 +84,7 @@ impl<'scope, 'env> Group<'scope, 'env> {
             }
             Err(error) => {
                 let work = pending.lock().unwrap().take().expect("unstarted job");
-                work.refuse(Failure::new(error.to_string().into(), "Group.spawn"))
+                work.refuse(Failure::new(error.to_string(), "Group.spawn"))
             }
         }
     }
@@ -134,7 +134,7 @@ mod tests {
                 let ends = AtomicUsize::new(0);
                 let invoke = |_: &Capture<'_>| {
                     calls.fetch_add(1, SeqCst);
-                    if fails { Err(Failure::new("failed".into(), "invoke")) } else { Ok(()) }
+                    if fails { Err(Failure::new("failed", "invoke")) } else { Ok(()) }
                 };
                 let result = scope(|group| {
                     let captured = Capture(&ends);
@@ -147,7 +147,7 @@ mod tests {
                     } else {
                         Job::new(captured, invoke, end)
                     };
-                    if accepted { group.spawn(job) } else { job.refuse(Failure::new("closed".into(), "Group.spawn")) }
+                    if accepted { group.spawn(job) } else { job.refuse(Failure::new("closed", "Group.spawn")) }
                 });
                 assert_eq!(result.is_err(), !accepted || fails);
                 assert_eq!(calls.load(SeqCst), usize::from(accepted));

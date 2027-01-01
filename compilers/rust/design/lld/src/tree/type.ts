@@ -1,10 +1,14 @@
+import type { Run } from "./run.js";
 /** [lld]
+ * Select the shared method only when the callable has changing captures, the invocation can borrow them and the receiver is shared.
+ * A predicate subject carries its static traits and the number of lifetimes quantified locally, including transitive bounds.
  * Owns: Rust value types, interned by closed type per tree.
+ * Keep ordered type arguments on an applied type.
  * Excludes: Source semantics or an executable copy of shared instructions.
  */
 
 import { design } from "../../design.js";
-import type { ImplicitlyCopyable, uint32 } from "@platform/core";
+import type { owned, ImplicitlyCopyable, uint32 } from "@platform/core";
 import type { Binding } from "./binding.js";
 import type { Id } from "@base/identity/id";
 
@@ -37,9 +41,18 @@ export class ArrowForm implements ImplicitlyCopyable {
     constructor(plain: boolean, form: string, bound: boolean, sent: boolean, sync: boolean) {
         design();
     }
+
+    readMethod(changing: boolean): boolean {
+        design();
+    }
 }
 
 export class Type implements ImplicitlyCopyable {
+    bounds: Run<Type> | null;
+    // A closed spelling in this file, never a replacement for the actual arguments.
+    application: string | null;
+    actuals: Run<Type> | null;
+    requirement: string | null;
     /** [lld] How many lifetimes the named type has. 0 without a loan. */
     lifetimes: uint32;
     /** [lld] This occurrence names lifetimes. Interned rows never do. */
@@ -66,7 +79,7 @@ export class Type implements ImplicitlyCopyable {
 
     readonly second: Id<Type> | null;
 
-    constructor(name: string, inner: Id<Type> | null, extent: uint32 | null, second: Id<Type> | null) {
+    constructor(name: owned<string>, inner: Id<Type> | null, extent: uint32 | null, second: Id<Type> | null) {
         design();
     }
 }

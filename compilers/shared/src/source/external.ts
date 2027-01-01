@@ -88,7 +88,7 @@ export class CallRule implements ImplicitlyCopyable {
     readonly kernel: boolean;
     readonly foreign: boolean;
 
-    constructor(stated: boolean, timing: CallTiming, refusal: string | null, kernel: boolean, foreign: boolean) {
+    constructor(stated: boolean, timing: CallTiming, refusal: owned<string | null>, kernel: boolean, foreign: boolean) {
         this.foreign = foreign;
         this.kernel = kernel;
         this.stated = stated;
@@ -182,7 +182,7 @@ export class DeviceClass implements ImplicitlyCopyable {
     readonly encoded: boolean;
     readonly feature: string | null;
 
-    constructor(encoded: boolean, feature: string | null) {
+    constructor(encoded: boolean, feature: owned<string | null>) {
         this.encoded = encoded;
         this.feature = feature;
     }
@@ -194,7 +194,7 @@ export class DeviceOperation implements ImplicitlyCopyable {
     readonly place: boolean;
     readonly implemented: boolean;
 
-    constructor(role: string | null, feature: string | null, place: boolean, implemented: boolean) {
+    constructor(role: owned<string | null>, feature: owned<string | null>, place: boolean, implemented: boolean) {
         this.role = role;
         this.feature = feature;
         this.place = place;
@@ -206,7 +206,7 @@ export class ForeignLink implements ImplicitlyCopyable {
     readonly symbol: string;
     readonly archive: string;
 
-    constructor(symbol: string, archive: string) {
+    constructor(symbol: owned<string>, archive: owned<string>) {
         this.symbol = symbol;
         this.archive = archive;
     }
@@ -222,8 +222,8 @@ export class OperationSupport implements ImplicitlyCopyable {
 
     constructor(
         statedRequires: boolean,
-        condition: string | null,
-        unsupported: string | null,
+        condition: owned<string | null>,
+        unsupported: owned<string | null>,
         foreign: ForeignLink | null,
         fixed: boolean,
     ) {
@@ -392,7 +392,7 @@ export class ExternalRules {
     readonly inputs: InputRules;
 
     constructor(
-        id: string,
+        id: owned<string>,
         described: boolean,
         effects: OperationRule,
         receiver: owned<ParameterRule | null>,

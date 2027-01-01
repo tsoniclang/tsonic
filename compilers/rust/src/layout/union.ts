@@ -1,9 +1,11 @@
 import { optionalPayload } from "@program/types/type-contents";
-import type { uint32 } from "@platform/core";
-import { concat, decimal } from "../platform/format.js";
+import { type borrow, type owned, Error, type mut, type uint32 } from "@platform/core";
+import { PairIndex } from "@base/identity/pair-index";
+import { appendRow, createList, type List, rowAt, rowCount } from "@platform/list";
+import { concat } from "../platform/format.js";
+import type { Definitions } from "@program/targets/definitions";
 import type { Program } from "@program/rows/program";
-import type { TypeNames } from "@program/types/public-names";
-import { kindAbsence, kindUnion, labelOf } from "@types/domains/domains";
+import { kindAbsence, kindRecord, kindUnion } from "@types/domains/domains";
 import type { TypeId } from "@types/rows/type-rows";
 
 export function absence(program: Program, type: TypeId): boolean {
@@ -23,21 +25,101 @@ export function nullable(program: Program, type: TypeId): boolean {
     return false;
 }
 
-// A union and the same union with null have one enum.
-export function unionName(program: Program, type: TypeId): string {
-    return concat("Union_", decimal(program.types.withoutAbsence(type).position));
-}
-export function unionPath(program: Program, type: TypeId): string {
-    return concat("crate::tsonic_types::", unionName(program, type));
+// Within a canonical union, slots 0 and 1 are its two types. Each remaining slot names a payload.
+export class UnionNames {
+    private positions: PairIndex;
+    private words: List<string>;
+
+    constructor() {
+        this.positions = new PairIndex();
+        this.words = createList<string>();
+    }
+
+    private bind(this: mut<UnionNames>, root: TypeId, slot: uint32, index: uint32): void {
+        if (this.positions.insert(root.position, slot, index) !== null) {
+            throw new Error("Duplicate Rust union name");
+        }
+    }
+
+    private put(this: mut<UnionNames>, root: TypeId, slot: uint32, name: owned<string>): void {
+        const index = rowCount(this.words);
+        this.bind(root, slot, index);
+        appendRow(this.words, name);
+    }
+
+    define(this: mut<UnionNames>, root: TypeId, name: owned<string>, loan: owned<string>): void {
+        this.put(root, 0, name);
+        this.put(root, 1, loan);
+    }
+
+    add(this: mut<UnionNames>, root: TypeId, arm: TypeId, name: owned<string>): void {
+        this.put(root, arm.position + 2, name);
+    }
+
+    private index(root: TypeId, slot: uint32): uint32 {
+        const index = this.positions.lookup(root.position, slot);
+        if (index === null) {
+            throw new Error("Missing Rust union name");
+        }
+        return index;
+    }
+
+    alias(this: mut<UnionNames>, root: TypeId, representative: TypeId): void {
+        const name = this.index(representative, 0);
+        const loan = this.index(representative, 1);
+        this.bind(root, 0, name);
+        this.bind(root, 1, loan);
+    }
+
+    aliasArm(this: mut<UnionNames>, root: TypeId, arm: TypeId, representative: TypeId, member: TypeId): void {
+        const index = this.index(representative, member.position + 2);
+        this.bind(root, arm.position + 2, index);
+    }
+
+    private get(program: Program, union: TypeId, slot: uint32): borrow<string, this> {
+        const index = this.index(program.types.withoutAbsence(union), slot);
+        return rowAt(this.words, index);
+    }
+
+    name(program: Program, union: TypeId, loan: boolean): borrow<string, this> {
+        return this.get(program, union, loan ? 1 : 0);
+    }
+
+    path(program: Program, union: TypeId, loan: boolean): string {
+        return concat("crate::tsonic_types::", this.name(program, union, loan));
+    }
+
+    variant(program: Program, union: TypeId, arm: TypeId): borrow<string, this> {
+        return this.get(program, union, arm.position + 2);
+    }
 }
 
-export function partName(program: Program, names: TypeNames, type: TypeId): string {
-    return concat(labelOf(program.types.kind(type)), concat("_", names.code(type)));
+export function arity(program: Program, source: Definitions, type: TypeId): uint32 {
+    if (optionalPayload(program, type) !== null) {
+        return 1;
+    }
+    if (!tagged(program, type) && !program.types.kind(type).same(kindRecord)) {
+        return program.types.applied(type) ? program.types.argumentCount(type) : 0;
+    }
+    const binding = program.types.kind(type).same(kindRecord) ? source.record(type) : source.union(type);
+    return binding === null ? 0 : rowCount(binding.parameters);
 }
 
-export function loanName(program: Program, type: TypeId): string {
-    return concat(unionName(program, type), "_Loan");
-}
-export function loanPath(program: Program, type: TypeId): string {
-    return concat("crate::tsonic_types::", loanName(program, type));
+export function argument(program: Program, source: Definitions, type: TypeId, image: TypeId, index: uint32): TypeId {
+    if (optionalPayload(program, type) !== null) {
+        const payload = optionalPayload(program, image);
+        if (payload === null || index !== 0) {
+            throw new Error("Missing Rust option payload");
+        }
+        return payload;
+    }
+    if (!tagged(program, type) && !program.types.kind(type).same(kindRecord)) {
+        return program.types.argument(image, index);
+    }
+    const binding = program.types.kind(type).same(kindRecord) ? source.record(type) : source.union(type);
+    const actual = binding === null ? null : binding.argument(image, index);
+    if (actual === null) {
+        throw new Error("Missing Rust family argument");
+    }
+    return actual;
 }

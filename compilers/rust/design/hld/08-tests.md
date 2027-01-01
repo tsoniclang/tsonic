@@ -64,7 +64,7 @@ In the task cases check that the first poll occurs at Call, a retained failure r
 
 Check direct methods for list count, pop and emptying storage against a client, including an empty pop. A releasing clear still visits every element in reverse order. For the direct text predicates cover both char and string arguments, including empty, combining and astral inputs. Retain source identity checks on count of a selected range.
 
-For retained text test nested non-ASCII ranges, empty and full ranges, comparison with a different allocation, sharing across a thread and detaching the selected prefix. Check the wide bound decision without allocating a huge string. Check invalid bytes at entry, repeated growth and the size of an optional text. Compare the bytes of the backing before and after split, trim and match group selection.
+Test nested non-ASCII ranges, empty and full ranges, comparison with a different allocation, thread transfer and extending a prefix while an old result survives. Check out-of-range and non-scalar boundaries before copying. Check invalid bytes at entry, repeated growth and the size of an optional string. Verify split, trim and match groups after the source owner changes. Verify that a read lends the original bytes and a move transfers its buffer.
 
 Exercise the cursor with a match at an empty boundary and a native iterator. Check unopened close, a moved remainder after one item, early exit, exhaustion, exactly one adapter call on close and no call on ordinary completion. Exercise contained and stored suspension with close before the first item, before a claim, after a claim and while a child waits. Preserve the last error in delivery order. Inspect generated local and stored constructors for explicit lifetimes and safe calls.
 
@@ -81,6 +81,7 @@ allowances. Compare the staged runtime to the exact source set, including its ro
 | `architecture/safety.test.mjs` | exact site comparison, emitted examples, lint coverage and negative controls | contract approval |
 | `architecture/approved.tsv` | isolated sites tied to the approvals in this part and part 10 | blanket authorizations |
 | `architecture/remaining.tsv` | outstanding source sites during conversion | approved cases |
+| `output/projections.test.mjs` | checked indexed field reads and writes, lazy payload selection, complementary variants and guards retaining their original evaluation | |
 | `output/places.test.mjs` | ordered integer, boolean, text and tag patterns, duplicate keys, changed places, effectful suffix and long switches, atomic scalar widths, strong comparison on success, failure and argument error, ordered record construction and failure, guarded and post-tested loops, continue through a step, failure at a repeated condition, integer widths, exact arguments and direct updates from [part 3](03-loans-and-releases.md#3-which-form-a-loan-gets) | |
 | `architecture/access.mjs` | inspect tree constructors, reference marks and raw pointer spellings with the shared test parser | loan proofs |
 | `support/adapter.mjs` | entries of a checked program and links of the shared tests | expected results |
@@ -195,7 +196,7 @@ starts another. Call a Rust export without a selected executor.
 - Keep leak checks enabled for every interpreted group.
 - **What Miri proves**: each run has no undefined behaviour under the model, reads nothing without a value, and gives back all blocks. It says nothing about ways that no test takes.
 - **A forgotten release** is no error for Rust. It is found by the trace of releases that a program prints, by the count of blocks, and by Miri.
-- **Warnings.** The output is built with the `allow` lines of [part 1](01-output.md#9-files-of-a-build), and any other warning fails.
+- **Warnings.** Build the output under the [warning policy](01-output.md#5-printer). Force `dead_code` for the generated test crate, even through the authored module allowance. Accept an unused authored declaration only when every reported primary span identifies its own recorded declaration. Missing, ambiguous and synthetic sites fail the test.
 
 **Runtime tests under Miri**
 
@@ -251,7 +252,7 @@ Compare release output with handwritten Rust using the same algorithm, input, ch
 Apply [the shared timing limits](../../../shared/design/hld/verification.md#cost-on-each-target). Keep its 1.1 default, including for full, early, delegated and recursive iteration. Rust timing exceptions follow.
 
 - `words` at 1.25. The loop compares row and name. Shared permits a direct read of name. The current row still needs its checked text claim and release. Handwritten Rust compares a borrowed string.
-- `joined` at 1.5. Each element claims and releases a Text. The Rust client stores borrowed slices.
+- `joined` at 1.5. Compare the same joined bytes with the handwritten Rust implementation.
 - `countedWords` at 1.5. Each put transfers an owned text key. A hit releases the spare claim. The handwritten map borrows keys from the input list. With 100,003 inputs the median ratio in five CPU measurements was 1.320.
 - `records` at 1.5. Both pushes store the two words directly. Rust output checks that the length still fits uint32. For the sum, keep the source loop and its conditional addition. The handwritten Rust uses `filter`, `map` and `sum`. On Linux x64 rustc 1.98.1 reduced eight records at a time there and one per turn in the checked loop. Do not recognize a sum or change the order of additions in the writer.
 - `cuts` at 3.0. The library cursor keeps its source. Slice must check both sources and their order at the call site. The Rust client gets two local offsets and counts bytes in a borrowed range.
@@ -357,7 +358,7 @@ Compile callable and public cases in actual Cargo projects. Verify declarations,
 | `same(a.x, a.y)` and a change of two fields | direct references for the granted arguments, including closed instances, preserve a retained sibling |
 | a wait, union arm or checked subscript in an update | preserve the backing, saved selection, close path and exact error on failure |
 | `f<K>` after narrowing `T \| K \| null` | the closed payload compiles, the input is read once, and the previous internal error cannot recur |
-| `Choice` and `Choice_Loan` in one export | build the generated library and an external caller using the manifest names |
+| `Choice` and `ChoiceLoan` in one export | build the generated library and an external caller using the manifest names |
 | `if(c)take(move(x))` and `try{return x}finally{fail()}` | unchanged route on skipped work, guard read before clear, exactly one end on both transfer and loss |
 | `const [x,,z,...tail]=move(xs)` | instrument committed fields, missing positions, holes, tail, reverse disposal and allocation counts at lengths 0, 1, 2, 3 and 5 |
 | `try{x=fresh()}catch(e){read(x)}` | old value on input error, replacement on old-end error, no second drop |
@@ -392,7 +393,7 @@ Compile callable and public cases in actual Cargo projects. Verify declarations,
 | `await child()` and waiting producer | race close with unread, failed and late deliveries. Fail first and later cleanup. Verify residual failure departure, no second close, correct recipient and exhausted requester. |
 | constructor catches, then finishes or escapes | partial order, whole hook after last field, result kept through finally, no extra Complete |
 | work started by task and handler ends | drain or close through quiescence. Check listener, exact stderr line and exit status for an uncaught failure. |
-| each checked Language faults check | exact message at catch and rethrow. Include a foreign lone surrogate and an earlier non-BMP scalar in the source location. |
+| each checked Language faults check | exact message at catch and rethrow. Include a foreign lone surrogate. Check absence of the runtime location and exact positions in compiler diagnostics. |
 
 These are acceptance requirements. Record observed traces and tool versions separately. A missing run remains open.
 

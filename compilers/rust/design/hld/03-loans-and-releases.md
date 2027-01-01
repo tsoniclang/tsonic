@@ -34,9 +34,30 @@ A later input can write or fail. A local can have been overwritten before the ca
 
 ### The lifetimes of a struct and of a signature
 
-The struct of a class or a record names one lifetime for each loan that it holds, and takes over every name of the types inside of it:
+A struct names the independent lifetimes of its fields. Start with a distinct
+name for each loan and the names of each nested type. Give read loans a
+common name only where shared proves the loans are used together through
+the holder. This requires that no field can supply a loan used independently
+of the other fields or be replaced with a loan of a different extent.
+Every supporting place must remain available through the last use of
+any sibling, including through calls and back edges. For example, if
+`b` can change before the final read of `pair.left` in the backing test
+`rule-40a-l14`, keep the loans of `a` and `b` separate. The absence of
+an escaping result alone does not establish this property. Rust
+must also be able to shorten every lifetime in the group. Public or unknown
+uses, a loan taken out of the holder, and a lifetime fixed by an exclusive
+reference or opaque representation keep their independent names. Never
+join an address to a lifetime behind an exclusive reference. An owned
+field can carry several such independent names into its enclosing struct.
+When no such separation is needed, two fields read only through the same
+holder can use a single name. Shared currently supplies no such proof, so the writer keeps separate names.
 
-    struct Pair<'a, 'b> { left: &'a Text, right: &'b Text }
+    struct Inspection<'a> { left: &'a str, right: &'a str }
+
+For example, when a loan of the left field is returned separately, or the
+stored type fixes its inner lifetime, keep the distinctions below.
+
+    struct Pair<'a, 'b> { left: &'a str, right: &'b str }
     struct W<'a, 'b> { x: &'a mut H<'b> }
     struct Outer<'a, 'b> { w: W<'a, 'b>, n: i32 }
     struct V<'a, 'b, 'c> { w: &'a W<'b, 'c> }
@@ -52,14 +73,20 @@ The names stand in the order of the fields. An optional field has the names of i
 
 A signature names the lifetimes of its result and gives them to the inputs that lend to them. The result binding of shared says which input lends to which field, and which field of the input carries a loan. All that lends to one place has one name, and an input that lends to two places joins the two names. Where a whole value or a whole reference goes over, its names go over one by one:
 
-    fn new<'a, 'b>(a: &'a Text, b: &'b Text) -> Pair<'a, 'b>
+    fn new<'a, 'b>(a: &'a str, b: &'b str) -> Pair<'a, 'b>
     fn new<'a, 'b>(x: &'a mut H<'b>) -> W<'a, 'b>
     fn read<'a, 'b, 'c>(w: &'a W<'b, 'c>) -> V<'a, 'b, 'c>
     fn base<'a, 'b>(row: &'a mut Row<'b>, trace: &Trace) -> &'a mut Row<'b>
 
 A result that is a reference names its content apart from its address if it is exclusive, or if an exclusive reference or a native type fixes a lifetime inside of it. Another reference for reading keeps one name, because Rust shortens what is inside. Where the binding does not say the field, all names of the result are one.
 
-A name that no result needs is not written. Types say `'_` for it, once for each lifetime of the struct, and a reference says nothing. A method whose result comes out of the content of its receiver names that lifetime at the implementation: `impl<'b> W<'_, 'b> { fn inner<'a>(&'a mut self) -> &'a mut H<'b> }`.
+In an input or local type, omit a whole list of inferred lifetime arguments.
+Retain every position when any argument binds a name. Spell all inferred
+positions as `'_` in a result or implementation header. Keep the full type in the manifest, where the variant table names its owner. Keep required
+object lifetime bounds, permanent lifetimes and explicit reference
+relationships. Use short lower-case names in order of first occurrence.
+The number of distinct lifetimes follows from the required relationships,
+without a fixed limit. A method whose result comes out of the content of its receiver names that lifetime at the implementation: `impl<'b> W<'_, 'b> { fn inner<'a>(&'a mut self) -> &'a mut H<'b> }`.
 
 This holds for functions, methods, traits and function types. A trait object has one lifetime for its content, so a method of a trait whose result comes out of its receiver has one name for everything. The wrapper of a public entry names the same lifetimes as the function that it calls where it lends a reference, and one name otherwise.
 
@@ -199,6 +226,16 @@ For Clear detach the live prefix before any end, keeping capacity. For a shrinki
 
 ### Native failures
 
+The Rust target omits compiler sites from the runtime interface. The selected
+events keep all source locations for compiler diagnostics. Neither a machine
+instruction nor a native call adds its location to output code, even in a
+safety comment. Keep the proof in that comment. A language failure carries
+the original message and no location argument. Display only the message with
+the error prefix unless native code supplied a location. Never print an empty
+location line. User data and explicitly supplied native origins survive.
+Checks and exits, including the first failing operation, do not change.
+
+
 Follow [part 10](10-machine.md#2-selection-and-evidence) for the selected host conversion and claim. Preserve the failure object and its original site on rethrow. A native I/O error supplies its native category and optional code before formatting. The package constructs its own detail, including absence and embedded zeros, by ordinary calls. Reading the message neither reports nor acknowledges an offer. A replacement error has a distinct identity.
 
 Keep literal reports static. An owned report keeps the place as text,
@@ -258,13 +295,54 @@ This rule grants no wholeEnd permission on a guarded action.
 
 For an infallible class hook, Layout can select Rust Drop when the
 class has no finish duty, recursive group or stored loan, cannot be
-copied itself and all its fields are bitwise copies with no end work.
-Such a hook sees a complete receiver and no field ever has to move
-out of a Drop type. Put the hook in Drop alone. The selected Release
+copied itself and owns only fields without release work. For every
+non-Copy field the selected extraction facts must exclude a take
+anywhere in the program and an unknown boundary. A take still counts
+after refill. Replacement of a field without release work is a Rust
+assignment and leaves no hole. An end that needs a consuming release
+cannot be treated this way. The hook sees a complete receiver and no
+field ever has to move out of a Drop type. Put the hook in Drop alone. The selected Release
 entry consumes the owner by dropping it, including when called from
 a collection or a replacement.
 
+A generic Drop implementation must be able to call the selected hook for
+every application allowed by the struct declaration. A method confined
+to a particular receiver or requiring an extra element bound cannot
+supply such a call. Select explicit release in the physical end plan for
+that case before propagating the ordered end through enclosing storage.
+The same release constraints govern a direct call and a call from cleanup.
+
+Separate the hook that needs an implementation of Drop from the owners
+Rust can already destroy by following their fields. A variant has only
+its active payload. A record with one field requiring an end and no
+hook preserves order under native field destruction. An array of at
+most one element also has only one possible order. Longer arrays and
+vectors can use native destruction for a direct recursive storage
+descent without observable actions. Such an enclosing record needs no
+implementation of Drop and its fields can still move. Propagate any
+need for explicit destruction to containing owners using the shared
+ownership graph. Multiple independently observable fields, a list of
+such values, a recursive group, finish work or a release executor need
+the ordered release path until that representation itself supplies
+the same destruction.
+
+For a recursive storage cycle with one child vector or boxed optional
+of the owner itself and only trivial siblings, put the traversal in
+Drop when no hook, executor, stored loan or finish action participates.
+The child must stay in place until destruction. Respect extraction,
+independent ends and unknown boundaries at its concrete field position.
+Detach the children before dropping a visited node. Pop a vector from
+the back and append the current children, or take the next optional
+link. A nested Drop then sees empty storage, so call depth is bounded.
+The child container and the node can both end on the stack. Retain the
+consuming traversal for receivers with a hook that observes the original
+children, and the group protocol for erased owners.
+
 For each unconditional whole end use the attached whole-owner permission.
+It can describe either the value or the storage of the complete binding.
+Both follow the same declaration order. At a selected earlier point,
+explicitly drop the live value if its representation already implements
+its complete end. A range, an offer or a projected part cannot use this rule.
 An ordinary binding may end automatically after saving the result when
 all its exits match Rust scope exit, including the order relative to
 other owners. Check each owner and the complete order together. A
@@ -272,6 +350,17 @@ guard, flag change, partial value, replacement, intervening effect or
 different lifetime can require an explicit end. Preserve such an end
 at its checked position. Never extend one permission to a different
 occurrence. A moved binding has no second duty.
+
+At a synchronous return or propagation, check the complete chain of
+regions being left. In each ordered region match the selected whole
+owners to a reverse subsequence of the declarations in its sequence,
+then the parameters in reverse signature order. The active interval
+must cover the exit. An initializer which has failed has no occupant.
+A native Drop receiver remains in an ordinary named Rust binding even
+when the destructor is its only use. A direct return evaluates the
+result first. Rust then performs that chain on success and on failure.
+Keep explicit entries across a handler or a finalizer and for guarded,
+split, suspended or reordered storage.
 
 ## 11. Tests
 

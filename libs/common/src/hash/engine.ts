@@ -33,7 +33,7 @@ export class Engine {
     private tail: uint8[];
     private length: uint64;
 
-    constructor(algorithm: string) {
+    constructor(algorithm: owned<string>) {
         this.algorithm = algorithm;
         this.block = blockSize(algorithm);
         this.small = first(algorithm);

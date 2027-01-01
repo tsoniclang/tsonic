@@ -45,7 +45,7 @@ export class WantedModule {
     // The same place for the caller.
     readonly extent: Extent;
 
-    constructor(address: Address, specifier: string, names: owned<List<string>>, site: Span, extent: Extent) {
+    constructor(address: Address, specifier: owned<string>, names: owned<List<string>>, site: Span, extent: Extent) {
         this.address = address;
         this.specifier = specifier;
         this.names = move(names);
@@ -95,13 +95,13 @@ class Request {
     specifier: string;
     names: TextIndex;
 
-    constructor(site: Span, specifier: string) {
+    constructor(site: Span, specifier: owned<string>) {
         this.site = site;
         this.specifier = specifier;
         this.names = new TextIndex(0xffff_ffff);
     }
 
-    ask(this: mut<Request>, site: Span, specifier: string): void {
+    ask(this: mut<Request>, site: Span, specifier: owned<string>): void {
         if (compareSpans(site, this.site) >= 0) {
             return;
         }
@@ -116,7 +116,7 @@ class Candidates {
     readonly owner: string;
     names: TextIndex;
 
-    constructor(owner: string) {
+    constructor(owner: owned<string>) {
         this.owner = owner;
         this.names = new TextIndex(0xffff_ffff);
     }

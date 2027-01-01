@@ -1,5 +1,6 @@
 /** [lld]
  * Owns: The match that gives several parts of one arm a loan each, and the uses that go through it.
+ * Allocate held and tested payload loans through the common reference binding owner.
  * Excludes: Which places a loan covers. Shared has decided that every use is allowed.
  */
 

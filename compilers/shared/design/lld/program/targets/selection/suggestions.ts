@@ -17,7 +17,7 @@
  */
 import type { TypeNames } from "../../types/public-names.js";
 import { design } from "../../../design.js";
-import type { borrow, ImplicitlyCopyable, mut, uint32 } from "../../../platform/core.js";
+import type { owned, borrow, ImplicitlyCopyable, mut, uint32 } from "../../../platform/core.js";
 import type { TypeId } from "../../../types/rows/type-rows.js";
 import type { Program } from "../../rows/program.js";
 import type { Verified } from "../../../core/bodies/verified.js";
@@ -31,7 +31,7 @@ import type { SlotId } from "../../../core/storage/slot.js";
 export class Suggestion implements ImplicitlyCopyable {
     readonly stem: string;
     readonly firstSuffix: uint32;
-    constructor(stem: string, firstSuffix: uint32) {
+    constructor(stem: owned<string>, firstSuffix: uint32) {
         design();
     }
     /** [lld] Keep distinct alternatives in order, ignoring absent or empty names. */

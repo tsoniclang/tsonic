@@ -81,6 +81,7 @@ function calledOnly(selected: Selection): PairIndex {
 
 export class Environments {
     variants: PairIndex;
+    transfers: PairIndex;
     private mutable: Uint32Vector;
     private changers: PairIndex;
     private borrowed: Uint32Vector;
@@ -114,6 +115,7 @@ export class Environments {
         this.scopes = new PairIndex();
         this.views = new PairIndex();
         this.variants = new PairIndex();
+        this.transfers = new PairIndex();
         this.changers = new PairIndex();
         this.mutable = zeros(program.types.count());
         this.borrowed = zeros(program.types.count());
@@ -150,8 +152,8 @@ export class Environments {
                 continue;
             }
             const type = program.closure(key).type;
-            this.variants.insert(type.position, key.position, 1);
             const stored = direct.lookup(key.position, 0) === null;
+            this.variants.insert(type.position, key.position, stored ? 1 : 0);
             for (let j: uint32 = 0; j < rowCount(captures); j += 1) {
                 const capture = rowAt(captures, j);
                 if (capture.content.owned() && selected.facts.needsExecutorRelease(capture.type)) {
@@ -244,6 +246,13 @@ export class Environments {
     // needs an executor. Every other value of the arrow keeps its caller.
     retainIndependent(this: mut<Environments>, type: TypeId): void {
         this.independents.replace(type.position, 1);
+    }
+
+    storageOnly(type: TypeId, id: ClosureId): boolean {
+        return (
+            this.transfers.lookup(id.position, 0) === null &&
+            (this.variants.lookup(type.position, id.position) ?? 0) === 1
+        );
     }
 
     mixed(type: TypeId): boolean {

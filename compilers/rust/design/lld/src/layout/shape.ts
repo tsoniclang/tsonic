@@ -8,6 +8,7 @@ import { type NumericDomain } from "@names/declarations/standard";
 import { type Kind } from "@types/domains/domains";
 import { Type } from "../tree/type.js";
 
+/** [lld] The owner of a string is String in every product, aggregate and generic application. */
 export function scalarType(kind: Kind): Type | null {
     design();
 }

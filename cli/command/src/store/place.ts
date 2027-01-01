@@ -12,7 +12,7 @@ export class Place {
     /** The digest of the source, the features and the platform of the package. */
     readonly variant: string;
 
-    constructor(target: string, name: string, version: string, variant: string) {
+    constructor(target: owned<string>, name: owned<string>, version: owned<string>, variant: owned<string>) {
         this.target = target;
         this.name = name;
         this.version = version;

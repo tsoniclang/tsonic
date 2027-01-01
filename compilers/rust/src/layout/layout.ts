@@ -1,44 +1,36 @@
-import { Cleanup, type Requirement } from "@core/storage/layout";
-import type { Selection } from "@program/targets/control/select";
-import type { ClosureId, DeliveryKey, InstanceId } from "@core/storage/key";
+import type { Witness } from "./bounds.js";
+import type { Families } from "./definitions.js";
+import { type Requirement } from "@core/storage/layout";
+import type { Selection, UnionSupply } from "@program/targets/control/select";
+import type { ClosureId, DeliveryKey, ExternalId, InstanceId, InstanceKey } from "@core/storage/key";
 import { FieldPart, optionalPayload, TypeContents } from "@program/types/type-contents";
-import { pointer } from "./loan.js";
-import { Boxes, needsClone, placesOf } from "./box.js";
+import { pointer, smallValue, wholeRead } from "./loan.js";
+import type { Facts } from "@program/targets/selection/facts";
+import { Host, type Signature, type Storage } from "@program/targets/control/bodies";
+import type { Boxes } from "./box.js";
 import type { Mark } from "../tree/attribute.js";
-import { type FieldName, FieldNames, type StructNames, nativeOwner } from "./class.js";
+import { type FieldName, FieldNames, type StructNames } from "./class.js";
 import { type List, rowAt, rowCount } from "@platform/list";
 import { Graph } from "@base/order/graph";
 import { Id } from "@base/identity/id";
 import { IdList } from "@base/identity/list";
 import { PairIndex } from "@base/identity/pair-index";
-import {
-    type borrow,
-    type ImplicitlyCopyable,
-    is,
-    move,
-    type mut,
-    type origins,
-    type owned,
-    type uint32,
-} from "@platform/core";
+import { type borrow, type ImplicitlyCopyable, is, move, type mut, type owned, type uint32 } from "@platform/core";
 import { sendable, shareable } from "@names/declarations/standard";
 import { Environments, functionStorage } from "./environment.js";
 import { ArrowForm } from "../tree/type.js";
+import { kindCallable, kindSlice, kindUnion } from "@types/domains/domains";
 import {
-    kindAsyncSequence,
-    kindCallable,
-    kindInterface,
-    kindList,
-    kindSlice,
-    kindSequence,
-    kindTask,
-    kindUnion,
-    steps,
-} from "@types/domains/domains";
-import { type PassingMode, type TypeId, type TypeRow, readPassing } from "@types/rows/type-rows";
+    type PassingMode,
+    type TypeId,
+    type TypeRow,
+    Variable,
+    ownedPassing,
+    readPassing,
+} from "@types/rows/type-rows";
 import { type Uint32Vector, zeros } from "@base/identity/uint32-vector";
 import type { Program } from "@program/rows/program";
-import { Releasing } from "@program/targets/releasing";
+import type { Releasing } from "@program/targets/releasing";
 import { Rows } from "../tree/rows.js";
 import type { RoutineName } from "../tree/routine.js";
 import { absence } from "./union.js";
@@ -60,39 +52,207 @@ export class RoutineNames {
     closure(id: ClosureId): string {
         return this.closures.row(this.homes.at(id.position) - 1);
     }
+    alias(this: mut<RoutineNames>, id: InstanceId, first: InstanceId): void {
+        const slot = this.positions.at(first.position);
+        this.positions.replace(id.position, slot);
+    }
+
     add(this: mut<RoutineNames>, id: InstanceId, name: RoutineName): void {
         this.positions.replace(id.position, this.entries.add(name).position + 1);
+    }
+    has(id: InstanceId): boolean {
+        return this.positions.at(id.position) !== 0;
     }
     at(id: InstanceId): RoutineName {
         return this.entries.row(this.positions.at(id.position) - 1);
     }
 }
 
+export class ConstantNames {
+    private positions: Uint32Vector;
+    private names: Rows<string>;
+    private paths: Rows<string>;
+
+    constructor(count: uint32) {
+        this.positions = zeros(count);
+        this.names = new Rows<string>();
+        this.paths = new Rows<string>();
+    }
+
+    add(this: mut<ConstantNames>, index: uint32, name: string, path: string): void {
+        this.positions.replace(index, this.names.add(name).position + 1);
+        this.paths.add(path);
+    }
+
+    name(index: uint32): string {
+        return this.names.row(this.positions.at(index) - 1);
+    }
+
+    path(index: uint32): string {
+        return this.paths.row(this.positions.at(index) - 1);
+    }
+}
+
 export class ItemNames {
     readonly structs: StructNames;
     readonly routines: RoutineNames;
+    readonly constants: ConstantNames;
 
-    constructor(structs: owned<StructNames>, routines: owned<RoutineNames>) {
+    constructor(structs: owned<StructNames>, routines: owned<RoutineNames>, constants: owned<ConstantNames>) {
         this.structs = move(structs);
         this.routines = move(routines);
+        this.constants = move(constants);
     }
 }
 
 export class EntryContext {
+    readonly families: borrow<Families, families>;
     readonly test: boolean;
+    readonly styleNames: boolean;
     readonly names: ItemNames;
-    constructor(test: boolean, names: owned<ItemNames>) {
+    constructor(test: boolean, names: owned<ItemNames>, styleNames: boolean, families: Families) {
+        this.families = families;
         this.names = move(names);
         this.test = test;
+        this.styleNames = styleNames;
     }
 }
 
 // Native Rust fields and buffers destroy themselves. The shared graph adds
 // hooks, their owning aggregates, hidden owners and recursive groups.
 export class Layout {
-    private readonly clones: Uint32Vector;
+    readonly families: borrow<Families, context>;
     bitwise(type: TypeId): boolean {
-        return this.clones.at(type.position) === 0;
+        return this.families.bitwise(type);
+    }
+
+    private inputForms: PairIndex;
+    private stringObjects: PairIndex;
+
+    requireString(this: mut<Layout>, id: ExternalId, position: uint32): void {
+        this.stringObjects.insert(id.position, position, 1);
+    }
+
+    wholeString(id: ExternalId, position: uint32): boolean {
+        return this.stringObjects.lookup(id.position, position) !== null;
+    }
+
+    valueBinding(body: uint32, position: uint32): boolean {
+        return (this.inputForms.lookup(body, position) ?? 0) === 1;
+    }
+
+    referenceBinding(body: uint32, position: uint32): boolean {
+        return (this.inputForms.lookup(body, position) ?? 0) === 2;
+    }
+
+    inputMode(id: InstanceId, position: uint32): PassingMode | null {
+        const number = this.selection.facts.bodies.instance(id);
+        if (!this.selection.facts.index.body(number)) {
+            return null;
+        }
+        const signature: borrow<Signature> = this.selection.body(number, new Host()).signature;
+        const offset: uint32 = signature.receiver === null ? 0 : 1;
+        if (position < offset || position - offset >= rowCount(signature.parameters)) {
+            return null;
+        }
+        const slot = rowAt(signature.parameters, position - offset).position;
+        if (this.referenceBinding(number, slot)) {
+            return readPassing;
+        }
+        return this.valueBinding(number, slot) ? ownedPassing : null;
+    }
+
+    private planInputs(this: mut<Layout>, program: Program): void {
+        const host = new Host();
+        const facts: borrow<Facts> = this.selection.facts;
+        for (let i: uint32 = 0; i < program.instances(); i += 1) {
+            const id = new Id<InstanceKey>(i);
+            const number = facts.bodies.instance(id);
+            if (!facts.index.body(number) || facts.index.entry(id) || facts.indirectCaller(number)) {
+                continue;
+            }
+            const body = this.selection.body(number, host);
+            if (body.canSuspend) {
+                continue;
+            }
+            const origins = program.types.binding(body.signature.result.origins);
+            const receiver = body.signature.receiver !== null;
+            for (let j: uint32 = 0; j < rowCount(body.signature.parameters); j += 1) {
+                const ref = rowAt(body.signature.parameters, j);
+                const input = body.binding(ref);
+                const open = input.declared;
+                if (this.families.generic(id)) {
+                    if (input.mode.read() && open !== null) {
+                        const shape = program.types.at(open).shape;
+                        if (is<Variable>(shape) && this.families.binder(program, id, shape) !== null) {
+                            this.inputForms.insert(number, ref.position, 2);
+                        }
+                    }
+                    continue;
+                }
+                if (open !== null && is<Variable>(program.types.at(open).shape)) {
+                    continue;
+                }
+                const storage: borrow<Storage> = input.storage;
+                if (
+                    !input.mode.read() ||
+                    !this.pointer(input.type, input.mode) ||
+                    !this.bitwise(input.type) ||
+                    !program.implicit(input.type) ||
+                    this.carriesLoan(input.type) ||
+                    storage.addressRequired ||
+                    storage.suspended ||
+                    storage.captured ||
+                    storage.requiresBacking ||
+                    storage.escapes
+                ) {
+                    continue;
+                }
+                if (!origins.namesInput(receiver, receiver ? j + 1 : j) && smallValue(program, input.type)) {
+                    this.inputForms.insert(number, ref.position, 1);
+                }
+            }
+        }
+    }
+
+    // A static trait method has one native signature across all its implementations.
+    private joinInputs(this: mut<Layout>): void {
+        const witnesses: borrow<List<Witness>> = this.families.bounds.witnesses;
+        if (rowCount(witnesses) === 0) {
+            return;
+        }
+        const host = new Host();
+        let retained = new PairIndex();
+        let blocked = new PairIndex();
+        for (let pass: uint32 = 0; pass < 2; pass += 1) {
+            for (let i: uint32 = 0; i < rowCount(witnesses); i += 1) {
+                const row = rowAt(witnesses, i);
+                const member = row.requirement.member.position;
+                const number = this.selection.facts.bodies.instance(row.target);
+                const signature: borrow<Signature> = this.selection.body(number, host).signature;
+                for (let j: uint32 = 0; j < rowCount(signature.parameters); j += 1) {
+                    const slot = rowAt(signature.parameters, j).position;
+                    if (pass === 0 && !this.valueBinding(number, slot)) {
+                        retained.insert(member, j, 1);
+                    } else if (pass === 1 && retained.lookup(member, j) !== null) {
+                        blocked.insert(number, slot, 1);
+                    }
+                }
+            }
+        }
+        if (blocked.count() === 0) {
+            return;
+        }
+        let joined = new PairIndex();
+        for (let i: uint32 = 0; i < this.inputForms.count(); i += 1) {
+            const number = this.inputForms.leftAt(i);
+            const slot = this.inputForms.rightAt(i);
+            const mode = this.inputForms.valueAt(i);
+            if (mode !== 1 || blocked.lookup(number, slot) === null) {
+                joined.insert(number, slot, mode);
+            }
+        }
+        this.inputForms = move(joined);
     }
 
     carriesLoan(type: TypeId): boolean {
@@ -179,33 +339,22 @@ export class Layout {
 
     fields: FieldNames;
     readonly attributes: List<Mark>;
-    readonly boxes: Boxes;
+    readonly boxes: borrow<Boxes, context>;
     readonly test: boolean;
+    readonly styleNames: boolean;
     lazyConstants: Uint32Vector;
 
     ends(type: TypeId): boolean {
-        return this.releasing.has(type) && this.selection.facts.index.release(type);
-    }
-
-    private caller(type: TypeId): boolean {
-        if (this.selection.facts.driver.executor === null || !this.selection.facts.needsExecutorRelease(type)) {
-            return false;
-        }
-        // Task and producer factories already installed their executor.
-        const kind = this.program.types.kind(type);
-        return !kind.same(kindTask) && !kind.same(kindSequence) && !kind.same(kindAsyncSequence);
+        return this.families.ends.ends(type);
     }
 
     releaseExecutor(type: TypeId): string | null {
         const id = this.selection.facts.driver.executor;
-        return id !== null && this.caller(type) ? this.structs.path(id) : null;
+        return id !== null && this.families.ends.caller(type) ? this.structs.path(id) : null;
     }
 
-    private walks: PairIndex;
-
     stepGroup(type: TypeId): uint32 | null {
-        const group = this.releasing.group(type);
-        return group === null ? null : this.walks.lookup(group, this.caller(type) ? 1 : 0);
+        return this.families.ends.stepGroup(type);
     }
 
     requirementExecutor(key: Id<Requirement>): boolean {
@@ -223,38 +372,63 @@ export class Layout {
         );
     }
 
-    // Drop borrows the receiver. No part can require a move from it, and
-    // no reference may depend on extending a checked loan until unwinding.
-    drops(program: Program, type: TypeId): boolean {
-        if (this.releaseExecutor(type) !== null) {
+    wholeInput(id: InstanceId, position: uint32, type: TypeId): boolean {
+        if (!this.program.types.kind(type).same(kindUnion) || this.families.generic(id)) {
             return false;
         }
-        if (!this.ends(type) || this.releasing.throws(type) || this.releasing.group(type) !== null) {
-            return false;
-        }
-        if (program.implicit(type) || this.carriesLoan(type) || this.selection.facts.contents.finish(type)) {
-            return false;
-        }
-        const cleanup = program.cleanup(type);
-        if (!is<Cleanup>(cleanup) || cleanup.hook === null) {
-            return false;
-        }
-        const fields = program.fieldsOf(type);
-        if (fields === null) {
-            return false;
-        }
-        for (let i: uint32 = 0; i < fields.count; i += 1) {
-            const field = program.field(program.at(fields, i));
-            if (
-                !field.content.owned() ||
-                !program.implicit(field.type) ||
-                !this.bitwise(field.type) ||
-                this.releasing.has(field.type)
-            ) {
+        const number = this.selection.facts.bodies.instance(id);
+        return this.wholeUnion(type, this.selection.unions.input(number, position), true);
+    }
+
+    wholeResult(id: InstanceId, type: TypeId): boolean {
+        const union = this.program.types.kind(type).same(kindUnion);
+        if (this.families.generic(id)) {
+            const open = this.families.source.result(id);
+            if (open === null || !is<Variable>(this.program.types.at(open).shape)) {
                 return false;
             }
+            // A nominal read already has its address. The other forms expose a place at the call.
+            return !pointer(this.program, type, readPassing);
         }
-        return true;
+        if (!union) {
+            return false;
+        }
+        const number = this.selection.facts.bodies.instance(id);
+        return this.wholeUnion(type, this.selection.unions.result(number), false);
+    }
+
+    wholeUnion(type: TypeId, supply: UnionSupply | null, temporary: boolean): boolean {
+        if (!temporary || supply === null || supply.escapes) {
+            return optionalPayload(this.program, type) === null && wholeRead(supply);
+        }
+        if (supply.unknown || supply.lent || supply.narrower || optionalPayload(this.program, type) !== null) {
+            return false;
+        }
+        // An implicit source copy, for example of text, can still cost a
+        // clone in Rust. Only a plain representation needs no second claim.
+        if (supply.copied && !this.bitwise(type)) {
+            return false;
+        }
+        if (supply.moved && this.releasing.has(type)) {
+            return false;
+        }
+        return supply.whole || supply.moved || supply.copied;
+    }
+
+    nativeEnd(type: TypeId): boolean {
+        return this.families.ends.nativeEnd(type);
+    }
+
+    descendingField(type: TypeId): uint32 | null {
+        return this.families.ends.descendingField(type);
+    }
+
+    nativeDescent(type: TypeId): boolean {
+        return this.families.ends.nativeDescent(type);
+    }
+
+    drops(program: Program, type: TypeId): boolean {
+        return this.families.ends.drops(program, type);
     }
 
     plainArrow(program: Program, type: TypeId): boolean {
@@ -267,6 +441,7 @@ export class Layout {
     readonly selection: borrow<Selection, selection>;
     readonly structs: borrow<StructNames, context>;
     readonly routines: borrow<RoutineNames, context>;
+    readonly constants: borrow<ConstantNames, context>;
     environments: Environments;
     arrow(program: Program, type: TypeId): ArrowForm {
         const form = program.callableOnce(type)
@@ -289,7 +464,7 @@ export class Layout {
         row.recursive = row.group !== null;
         return row;
     }
-    readonly releasing: origins<Releasing, selection>;
+    readonly releasing: borrow<Releasing, context>;
     private partners: Uint32Vector;
     /** The other union with the same enum, with or without `null`. The type itself without one. */
     partner(type: TypeId): TypeId {
@@ -306,6 +481,7 @@ export class Layout {
     ) {
         this.structs = context.names.structs;
         this.routines = context.names.routines;
+        this.constants = context.names.constants;
         this.fields = new FieldNames(program.types.count(), move(fields));
         let slices = zeros(program.types.count());
         for (let i: uint32 = 0; i < rowCount(selection.facts.demand); i += 1) {
@@ -320,10 +496,10 @@ export class Layout {
             }
         }
         this.slices = move(slices);
-        const places = placesOf(program, selection.facts.contents);
-        this.boxes = new Boxes(places);
-        this.clones = needsClone(program, selection, places, this.boxes);
+        this.families = context.families;
+        this.boxes = context.families.ends.boxes;
         this.test = context.test;
+        this.styleNames = context.styleNames;
         this.lazyConstants = zeros(program.constants());
         this.attributes = move(attributes);
         const contents: borrow<TypeContents> = selection.facts.contents;
@@ -354,7 +530,6 @@ export class Layout {
         }
         storage.spread(loans);
         let local = zeros(program.types.count());
-        let native = zeros(program.types.count());
         let partners = zeros(program.types.count());
         for (let i: uint32 = 0; i < program.types.count(); i += 1) {
             const type = new Id<TypeRow>(i);
@@ -365,8 +540,6 @@ export class Layout {
             }
         }
         this.partners = move(partners);
-        // Unlock and make a last-owner transition at the exact planned edge,
-        // including when the payload has no hook of its own.
         for (let i: uint32 = 0; i < program.types.count(); i += 1) {
             const type = new Id<TypeRow>(i);
             const kind = program.types.kind(type);
@@ -376,42 +549,19 @@ export class Layout {
             if (kind.same(kindSlice) || (row !== null && row.form.external !== null && loans.at(i) !== 0)) {
                 local.replace(i, 1);
             }
-            // A copied platform handle has native destruction. It does not
-            // acquire the release trait of an owned resource by being external.
-            const resource = nativeOwner(program, type);
-            const callable = kind.same(kindCallable) && selection.facts.outside.crosses(type);
-            // A type parameter can put a copied handle and enclosing records
-            // in a group without any corresponding recursive Rust storage.
-            const indirect = kind.same(kindList) || kind.same(kindCallable) || this.boxes.has(type);
-            if (
-                resource ||
-                (indirect && contents.group(type) !== null && !selection.facts.environmentFree(type)) ||
-                kind.same(kindTask) ||
-                steps(kind) ||
-                kind.same(kindInterface) ||
-                callable
-            ) {
-                native.replace(i, 1);
-            }
         }
         storage.spread(local);
         this.local = move(local);
-        this.releasing = new Releasing(program, selection.facts, native);
+        this.releasing = context.families.ends.releasing;
         this.environments = new Environments(program, selection, loans, storage);
         this.program = program;
         this.selection = selection;
         this.lifetimes = zeros(program.types.count());
-        this.walks = new PairIndex();
+        this.inputForms = new PairIndex();
+        this.stringObjects = new PairIndex();
         this.storedAddresses(program, storage);
-        // A shared cycle can contain distinct native Step signatures.
-        for (let i: uint32 = 0; i < program.types.count(); i += 1) {
-            const type = new Id<TypeRow>(i);
-            const group = this.releasing.group(type);
-            if (group !== null) {
-                const context: uint32 = this.caller(type) ? 1 : 0;
-                this.walks.insert(group, context, i);
-            }
-        }
+        this.planInputs(program);
+        this.joinInputs();
     }
 
     // A read part is a source loan even when its representation is a
@@ -545,7 +695,14 @@ export function fieldLifetimes(program: Program, layout: Layout, type: TypeId, p
         // An enum of references has one name for what it refers to.
         const view = !field.content.owned() && !loan && layout.viewAddress(field.type);
         const address: uint32 = loan || view ? last + 1 : 0;
-        const inside: uint32 = layout.selection.independentField(key) ? 0 : insideCount(program, layout, field.type);
+        const declared = field.declared;
+        const parameter =
+            loan &&
+            layout.families.applied(type) &&
+            declared !== null &&
+            is<Variable>(program.types.at(declared).shape);
+        const inside: uint32 =
+            parameter || layout.selection.independentField(key) ? 0 : insideCount(program, layout, field.type);
         const count: uint32 = view && inside !== 0 ? 1 : inside;
         const start: uint32 = loan ? last + 2 : last + 1;
         const first: uint32 = view ? address : start;

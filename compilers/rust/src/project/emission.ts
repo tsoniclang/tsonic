@@ -1,3 +1,8 @@
+import { EndPlan } from "../layout/ends.js";
+import { Definitions } from "@program/targets/definitions";
+import { Families } from "../layout/definitions.js";
+import { References } from "./references.js";
+import { TextIndex } from "@base/text/text-index";
 import { Statements } from "../printer/statement.js";
 import type { Assembly, Program } from "@program/rows/program";
 import { driverCalls } from "../emit/adapters/driver.js";
@@ -13,15 +18,16 @@ import { type FieldName, localField } from "../layout/class.js";
 import { callbacks } from "../selection/once.js";
 import { checkArguments } from "../selection/arguments.js";
 import { type borrow, is, move, type mut, type owned, type uint32 } from "@platform/core";
-import { type List, appendRow, createList, popRow, rowAt, rowCount, swapRows } from "@platform/list";
+import { type List, appendRow, createList, editRow, popRow, rowAt, rowCount, swapRows } from "@platform/list";
 import { foreign } from "../emit/adapters/foreign.js";
 import { Refusal } from "@program/targets/refusal";
-import { descendingField } from "../emit/releases/step.js";
+import { callDemand } from "../emit/types/arrow.js";
 import { emitArrows, emitTypes } from "../emit/types/struct.js";
 import type { Mark } from "../tree/attribute.js";
 import { resolved } from "../layout/attributes.js";
 import { EntryContext, Layout } from "../layout/layout.js";
 import { emitModule } from "../emit/module.js";
+import { shareViews } from "../emit/values/union.js";
 import { concat } from "../platform/format.js";
 import {
     type Draft,
@@ -30,7 +36,7 @@ import {
     printThreads,
     requiresBoundary,
     unicodeModule,
-} from "../printer/module.js";
+} from "../printer/modules/module.js";
 import type { Selection } from "@program/targets/control/select";
 import { type Providers, resolveLinks } from "../selection/links.js";
 import { type Selected, selectExports } from "../selection/exports.js";
@@ -42,7 +48,7 @@ import { Tree } from "../tree/tree.js";
 import { RustFile } from "../printer/files.js";
 import { RustExport, RustManifest } from "./manifest.js";
 import { startModule } from "./start.js";
-import { publicIdentifier, validModulePrefix } from "../selection/names.js";
+import { RustNames, qualified, validModulePrefix, valueWord } from "../selection/names.js";
 import { itemNames } from "../selection/members.js";
 
 export class RustProject {
@@ -94,19 +100,19 @@ export function emitSelected(program: Program, options: RustOptions, output: mut
     if (is<Refusal>(attributes)) {
         return refused(attributes);
     }
-    const aliases = entryNames(program, selection.facts.entries);
+    const aliases = entryNames(program, selection.facts.entries, options.styleNames);
+    if (is<Refusal>(aliases)) {
+        return refused(aliases);
+    }
     if (!validModulePrefix(options.modulePrefix)) {
         return refused(new Refusal("RUST_LINK", "Invalid private module prefix", null));
     }
-    let modules = new OutputModules(
-        program,
-        selection,
-        structs,
-        rootNames(aliases, structs, links),
-        options.modulePrefix,
-    );
-    const names = itemNames(program, output, modules);
-    const context = new EntryContext(options.test, move(names));
+    const origins = new Definitions(program, selection, true);
+    let ends = new EndPlan(program, selection);
+    const families = new Families(program, ends, origins, structs.types, structs.exposed);
+    let modules = new OutputModules(program, output, families, rootNames(aliases, structs, links), options);
+    const names = itemNames(program, output, modules, families);
+    const context = new EntryContext(options.test, move(names), options.styleNames, families);
     let layout = new Layout(program, move(attributes), context, selection, fieldsOf(options));
     selectFields(program, layout, structs);
     const bound =
@@ -114,10 +120,6 @@ export function emitSelected(program: Program, options: RustOptions, output: mut
         checkArguments(program, layout, providers, structs, options.bounds);
     if (bound !== null) {
         return refused(bound);
-    }
-    let types = emitTypes(program, layout, structs, modules);
-    if (is<Refusal>(types)) {
-        return refused(types);
     }
     let drafts = createList<Draft>();
     let manifest = new RustManifest(program.main !== null, createList<string>(), createList<RustExport>());
@@ -133,6 +135,11 @@ export function emitSelected(program: Program, options: RustOptions, output: mut
             return refused(reason);
         }
     }
+    callDemand(root.usage, program, layout, structs);
+    let types = emitTypes(program, layout, structs, modules);
+    if (is<Refusal>(types)) {
+        return refused(types);
+    }
     const missing = addModules(new Forms(program, layout), modules.files, root, manifest, drafts);
     if (missing !== null) {
         return refused(missing);
@@ -145,11 +152,13 @@ export function emitSelected(program: Program, options: RustOptions, output: mut
         return refused(issue);
     }
     types.usage.include(root.usage);
+    shareViews(types, root);
     const arrows = emitArrows(types, program, layout, structs);
     if (arrows !== null) {
         return refused(arrows);
     }
     // The complete set of uses is known only after the last routine and export.
+    const references = new References(program, modules, output, layout);
     let files = createList<RustFile>();
     const count = rowCount(drafts);
     for (let i: uint32 = 0; i < count / 2; i += 1) {
@@ -157,22 +166,28 @@ export function emitSelected(program: Program, options: RustOptions, output: mut
     }
     for (let i: uint32 = 0; i < count; i += 1) {
         const file = rowAt(modules.files, i);
-        appendRow(files, definitions(popRow(drafts), types, file.declarations));
+        appendRow(files, definitions(popRow(drafts), types, file.declarations, references, file.children));
     }
     if (types.items.count() !== 0) {
-        addTypes(root, types, manifest, files);
+        addTypes(root, types, manifest, files, references);
     }
     const start = program.main === null ? "lib.rs" : "main.rs";
     appendRow(manifest.files, start);
-    appendRow(files, printModule(root, types, start, "", root).finish(null));
+    appendRow(files, printModule(root, types, start, "", root).finish(null, references));
     return new RustEmission(new RustProject(move(files), move(manifest)), null);
 }
 
-function addTypes(root: mut<Tree>, types: Tree, manifest: mut<RustManifest>, files: mut<List<RustFile>>): void {
+function addTypes(
+    root: mut<Tree>,
+    types: Tree,
+    manifest: mut<RustManifest>,
+    files: mut<List<RustFile>>,
+    scopes: References,
+): void {
     root.items.add(new Module("tsonic_types", "tsonic_types.rs"));
     appendRow(manifest.files, "tsonic_types.rs");
-    appendRow(files, printModule(types, null, "tsonic_types.rs", "tsonic_types::", root).finish(null));
-    const threads = printThreads(types, "tsonic_threads.rs");
+    appendRow(files, printModule(types, null, "tsonic_types.rs", "tsonic_types::", root).finish(null, scopes));
+    const threads = printThreads(types, "tsonic_threads.rs", scopes);
     if (threads !== null) {
         root.moduleBoundary = true;
         root.items.add(new Module("tsonic_threads", "tsonic_threads.rs"));
@@ -183,11 +198,12 @@ function addTypes(root: mut<Tree>, types: Tree, manifest: mut<RustManifest>, fil
 
 function addModules(
     forms: Forms,
-    selected: List<OutputModule>,
+    selected: mut<List<OutputModule>>,
     root: mut<Tree>,
     manifest: mut<RustManifest>,
     files: mut<List<Draft>>,
 ): Refusal | null {
+    let siblings = new RustNames();
     for (let i: uint32 = 0; i < rowCount(selected); i += 1) {
         const file = rowAt(selected, i);
         const tree = emitModule(forms.program, file, forms.layout);
@@ -195,16 +211,34 @@ function addModules(
             return tree;
         }
         root.usage.include(tree.usage);
-        if (requiresBoundary(tree)) {
+        shareViews(root, tree);
+        const boundary = requiresBoundary(tree);
+        if (boundary) {
             root.moduleBoundary = true;
         }
         if (unicodeModule(tree)) {
             root.unicodeModule = true;
         }
         const path = file.path;
-        root.items.add(new Module(file.name, path));
+        const parent = file.parent;
+        const relative = file.relative;
         appendRow(manifest.files, path);
-        appendRow(files, printModule(tree, null, path, concat(file.name, "::"), root));
+        const draft = printModule(tree, null, path, concat(file.name, "::"), root);
+        for (let j: uint32 = 0; j < rowCount(draft.body.applications); j += 1) {
+            root.usage.name(rowAt(draft.body.applications, j));
+        }
+        appendRow(files, move(draft));
+        if (parent === null || relative === null) {
+            root.items.add(new Module(file.name, path));
+        } else if (boundary) {
+            const alias = siblings.moduleName("", relative.name, false, "ts0_boundary_", true);
+            root.items.add(new Module(alias, path));
+            let linked = new Module(relative.name, relative.path);
+            linked.sibling = alias;
+            appendRow(editRow(selected, parent).children, linked);
+        } else {
+            appendRow(editRow(selected, parent).children, relative);
+        }
     }
     return null;
 }
@@ -227,10 +261,18 @@ function selectFields(program: Program, layout: mut<Layout>, structs: OutputStru
         if (fields === null || structs.path(i) !== "") {
             continue;
         }
-        const step = layout.stepGroup(type) !== null && descendingField(program, layout, type) === null;
+        const step = layout.stepGroup(type) !== null && layout.descendingField(type) === null;
+        let words = new RustNames();
+        if (!step) {
+            for (let j: uint32 = 0; j < fields.count; j += 1) {
+                words.reserve("", program.field(program.at(fields, j)).name);
+            }
+        }
         for (let j: uint32 = 0; j < fields.count; j += 1) {
             const name = program.field(program.at(fields, j)).name;
-            const word = step ? localField(j) : publicIdentifier(name);
+            const word = step
+                ? localField(j)
+                : words.styled("", name, valueWord(name, layout.styleNames), layout.styleNames ? "_field" : "Field");
             layout.fields.append(type, word);
         }
     }
@@ -278,15 +320,42 @@ function describe(tree: Tree, program: Program, layout: Layout, entry: Entry, it
     return move(row);
 }
 
-function entryNames(program: Program, entries: List<Entry>): List<string> {
+function entryNames(program: Program, entries: List<Entry>, styleNames: boolean): List<string> | Refusal {
     let aliases = createList<string>();
     if (program.main !== null) {
         return move(aliases);
     }
-    let functions = new Spellings();
+    let functions = new Spellings(styleNames, false);
+    let paths = new TextIndex(0xffff_fff0);
+    let roots = createList<string>();
+    let declarations = new TextIndex(0xffff_fff0);
+    let spellings = createList<string>();
     for (let i: uint32 = 0; i < rowCount(entries); i += 1) {
         const entry = rowAt(entries, i);
-        functions.add(entry.name, program.module(entry.root));
+        const home = program.module(entry.root);
+        const path = qualified(home.packageInstance, qualified(home.name, "", styleNames), styleNames);
+        const key = paths.intern(path);
+        const source = concat(home.packageInstance, concat("/", home.name));
+        if (key === null) {
+            return new Refusal("RUST_LINK", "Rust public module limit", null);
+        }
+        if (key === rowCount(roots)) {
+            appendRow(roots, source);
+        } else if (rowAt(roots, key) !== source) {
+            const pair = concat(rowAt(roots, key), concat(" and ", source));
+            return new Refusal("RUST_LINK", concat("Conflicting Rust public module paths for ", pair), null);
+        }
+        const declaration = declarations.intern(concat(path, valueWord(entry.name, styleNames)));
+        if (declaration === null) {
+            return new Refusal("RUST_LINK", "Rust public declaration limit", null);
+        }
+        if (declaration === rowCount(spellings)) {
+            appendRow(spellings, entry.name);
+        } else if (rowAt(spellings, declaration) !== entry.name) {
+            const collision = concat(rowAt(spellings, declaration), concat(" and ", entry.name));
+            return new Refusal("RUST_LINK", concat("Conflicting Rust public names for ", collision), null);
+        }
+        functions.add(entry.name, home);
     }
     for (let i: uint32 = 0; i < rowCount(entries); i += 1) {
         const entry = rowAt(entries, i);

@@ -11,7 +11,7 @@ import { Refusal } from "@program/targets/refusal";
 import { type List } from "@platform/list";
 import { IdList } from "@base/identity/list";
 import type { DeliveryKey } from "@core/storage/key";
-import { type mut, type uint32 } from "@platform/core";
+import { type borrow, type mut, type uint32 } from "@platform/core";
 import type { Program } from "@program/rows/program";
 import type { Selection } from "@program/targets/control/select";
 import type { TypeRow } from "@types/rows/type-rows";
@@ -38,7 +38,7 @@ export class OutputStructs {
         design();
     }
 
-    path(i: uint32): string {
+    path(i: uint32): borrow<string, this> {
         design();
     }
 }

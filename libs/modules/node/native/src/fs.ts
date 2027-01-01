@@ -243,8 +243,10 @@ function* directory(path: owned<string>, recursive: owned<boolean>): Sequence<Di
         const names = page.takeNames();
         const kinds = page.takeKinds();
         for (let j: uint32 = 0; j < names.len(); j += 1) {
-            walk.include(parent, names[j], kinds[j], null);
-            yield dirent(names[j], folder, kinds[j]);
+            const name: borrow<string> = names[j];
+            const kind = kinds[j];
+            walk.include(parent, name, kind, null);
+            yield dirent(name, folder, kind);
         }
     }
 }

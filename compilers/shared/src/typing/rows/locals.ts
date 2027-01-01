@@ -3,7 +3,15 @@ import { Id } from "../../base/identity/id.js";
 import { IdList } from "../../base/identity/list.js";
 import { PairIndex } from "../../base/identity/pair-index.js";
 import { LocalValue, type ParameterValue } from "../../names/declarations/symbol.js";
-import { type borrow, Error, is, type ImplicitlyCopyable, type mut, type uint32 } from "../../platform/core.js";
+import {
+    type owned,
+    type borrow,
+    Error,
+    is,
+    type ImplicitlyCopyable,
+    type mut,
+    type uint32,
+} from "../../platform/core.js";
 import { appendRow, createList, type List, rowAt, rowCount } from "../../platform/list.js";
 import type { NodeId } from "../../syntax/nodes/node.js";
 import type { PassingMode, TypeId } from "../../types/rows/type-rows.js";
@@ -16,7 +24,7 @@ export class Local implements ImplicitlyCopyable {
     readonly content: PassingMode;
     readonly mutable: boolean;
 
-    constructor(site: NodeId, name: string | null, type: TypeId, content: PassingMode, mutable: boolean) {
+    constructor(site: NodeId, name: owned<string | null>, type: TypeId, content: PassingMode, mutable: boolean) {
         this.site = site;
         this.name = name;
         this.type = type;

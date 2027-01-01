@@ -1,5 +1,6 @@
 /** [lld]
  * Owns: The Rust backend command for links.
+ * Pass a closed file binding through declaration matching before supplying the selected conversions.
  * Excludes: Visiting executable bodies.
  */
 

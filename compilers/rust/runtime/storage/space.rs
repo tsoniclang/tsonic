@@ -4,7 +4,7 @@
 mod constants {
     use std::sync::LazyLock;
 
-    static NAMES: LazyLock<Vec<crate::Text>> = LazyLock::new(|| vec![crate::Text::literal("text")]);
+    static NAMES: LazyLock<Vec<String>> = LazyLock::new(|| vec![String::from("text")]);
 
     #[test]
     fn readers_share_storage() {

@@ -249,7 +249,7 @@ export class LoopBody implements ImplicitlyCopyable {
     readonly statement: StatementId;
     readonly label: string | null;
 
-    constructor(statement: StatementId, label: string | null) {
+    constructor(statement: StatementId, label: owned<string | null>) {
         this.statement = statement;
         this.label = label;
     }

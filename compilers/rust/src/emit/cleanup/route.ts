@@ -1,14 +1,14 @@
 import { signalCompleted, impossibleSignal, nativeSignal } from "@program/targets/control/bodies";
 import { Sequence } from "@core/bodies/statements";
 import type { StatementKind } from "@core/bodies/statements";
-import { Point } from "@core/bodies/structure";
-import type { ScopeRef, StatementRef } from "@core/bodies/structure";
+import { BindingRef, Point, StatementRef } from "@core/bodies/structure";
+import type { ScopeRef } from "@core/bodies/structure";
 import { Error, is } from "@platform/core";
 import type { borrow, mut, uint32 } from "@platform/core";
 import { appendRow, rowAt, rowCount } from "@platform/list";
-import { AsyncSequence, SequenceBody, Task } from "@program/targets/control/bodies";
-import { Arrive, EndValue, Ordered, OrderedStart } from "@program/targets/control/cleanup";
-import type { GeneralRef } from "@program/targets/control/cleanup";
+import { AsyncSequence, SequenceBody, type Storage, Task } from "@program/targets/control/bodies";
+import { Arrive, EndValue, Ordered, OrderedStart, ReleaseStorage } from "@program/targets/control/cleanup";
+import type { End, GeneralRef, Region } from "@program/targets/control/cleanup";
 import {
     BreakTo,
     CatchAt,
@@ -48,8 +48,108 @@ import {
     nextIteration,
 } from "../../tree/statement.js";
 
+// Match the declaration sequence itself. Arena positions are identities, not execution order.
+function stackOrder(page: Source, region: Region, order: Ordered, first: uint32): boolean {
+    const at = region.enter;
+    if (at === null || !is<StatementRef>(at.node)) {
+        return false;
+    }
+    const sequence: borrow<StatementKind<Use, Suspension, ItemDelivery>> = page.body.statement(at.node).kind;
+    if (!is<Sequence>(sequence)) {
+        return false;
+    }
+    let cursor = rowCount(sequence.children);
+    let parameter = rowCount(page.body.signature.parameters);
+    for (let i: uint32 = first; i < rowCount(order.ends); i += 1) {
+        const action = rowAt(order.ends, i);
+        const end: borrow<End> = action.work;
+        if (action.fails || action.condition !== null || action.activeFrom === null || rowCount(action.before) !== 0) {
+            return false;
+        }
+        const root = is<ReleaseStorage>(end)
+            ? end.binding
+            : is<EndValue>(end) && rowCount(end.value.path) === 0
+              ? end.value.root
+              : null;
+        if (!is<BindingRef>(root)) {
+            return false;
+        }
+        const slot = page.body.binding(root);
+        const store: borrow<Storage> = slot.storage;
+        if (
+            slot.scope.position !== region.scope.position ||
+            !slot.mode.owned() ||
+            store.captured ||
+            store.sharedCell ||
+            store.conditional ||
+            store.partial ||
+            store.suspended ||
+            store.requiresBacking ||
+            !page.layout.nativeEnd(slot.type)
+        ) {
+            return false;
+        }
+        const declaration = slot.declaration;
+        if (declaration === null) {
+            cursor = 0;
+            while (parameter !== 0 && rowAt(page.body.signature.parameters, parameter - 1).position !== root.position) {
+                parameter -= 1;
+            }
+            if (parameter === 0) {
+                return false;
+            }
+            parameter -= 1;
+        } else {
+            while (cursor !== 0 && rowAt(sequence.children, cursor - 1).position !== declaration.position) {
+                cursor -= 1;
+            }
+            if (cursor === 0) {
+                return false;
+            }
+            cursor -= 1;
+        }
+    }
+    return true;
+}
+
+function stackExit(page: Source, first: EntryKey): boolean {
+    if (is<Task | SequenceBody | AsyncSequence>(page.body.form)) {
+        return false;
+    }
+    let next = page.cleanup.first(first);
+    while (!is<Arrive>(next)) {
+        const entry = rowAt(page.cleanup.entries, next.position);
+        const scope = entry.scope;
+        const start = entry.start;
+        if (
+            scope === null ||
+            !is<OrderedStart>(start) ||
+            entry.onFailure !== null ||
+            entry.install !== null ||
+            rowCount(entry.changes) !== 0 ||
+            rowCount(entry.sample) !== 0
+        ) {
+            return false;
+        }
+        const region = rowAt(page.cleanup.regions, scope.position);
+        if (region === null || !is<Ordered>(region.form) || !stackOrder(page, region, region.form, start.index)) {
+            return false;
+        }
+        const following = entry.success;
+        if (is<Arrive>(following)) {
+            return true;
+        }
+        next = page.cleanup.first(following);
+    }
+    return true;
+}
+
 export function directFinish(page: Source, exit: Departure): boolean {
-    return is<Finish>(exit.arrival) && rowCount(exit.continuation) === 0 && unchanged(page, exit);
+    return (
+        is<Finish>(exit.arrival) &&
+        rowCount(exit.continuation) === 0 &&
+        (unchanged(page, exit) || stackExit(page, exit.entry))
+    );
 }
 
 export function unchanged(page: Source, exit: Departure): boolean {

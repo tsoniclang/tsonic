@@ -1,3 +1,5 @@
+import type { ModuleKey } from "@source/project";
+import { IdList } from "@base/identity/list";
 import { type Carrier, carrierWord } from "@types/rows/carrier";
 import { optionalPayload } from "@program/types/type-contents";
 import { Id } from "@base/identity/id";
@@ -28,7 +30,7 @@ import {
 } from "@types/domains/domains";
 import { type PassingMode, type TypeId, readPassing } from "@types/rows/type-rows";
 import { nativeOwner, pointerClass } from "../../layout/class.js";
-import { loanPath, nullable, tagged, unionPath } from "../../layout/union.js";
+import { nullable, tagged } from "../../layout/union.js";
 import { representation } from "../../layout/carrier.js";
 import { scalarType } from "../../layout/shape.js";
 import { Type } from "../../tree/type.js";
@@ -75,9 +77,6 @@ export function nativeArgument(tree: mut<Tree>, forms: Forms, id: TypeId): Type 
         }
         return new Type(decimal(value.bits.word3), null, null, null);
     }
-    if (forms.program.types.kind(id).same(kindString)) {
-        return new Type("String", null, null, null);
-    }
     if (nativeOwner(forms.program, id)) {
         return new Type(forms.layout.structs.path(id), null, null, null);
     }
@@ -109,6 +108,11 @@ export function valueRow(tree: mut<Tree>, forms: Forms, id: TypeId): Id<Type> | 
     return row;
 }
 
+export function wholeType(tree: mut<Tree>, forms: Forms, id: TypeId): Type | null {
+    const item = valueRow(tree, forms, id);
+    return item === null ? null : new Type("&", item, null, null);
+}
+
 export function valueType(tree: mut<Tree>, forms: Forms, id: TypeId): Type | null {
     const row = valueRow(tree, forms, id);
     if (row === null) {
@@ -129,6 +133,30 @@ function machineType(tree: mut<Tree>, forms: Forms, row: Carrier): Type | null {
     return representation(tree, row, program.types.kind(row.element), element, address);
 }
 
+function appliedType(tree: mut<Tree>, forms: Forms, id: TypeId, spelling: Type): Type | null {
+    let args = new IdList<Type>();
+    const count = forms.layout.families.arity(forms.program, id);
+    for (let i: uint32 = 0; i < count; i += 1) {
+        const child = valueRow(tree, forms, forms.layout.families.argument(forms.program, id, id, i));
+        if (child === null) {
+            return null;
+        }
+        args.append(child);
+    }
+    let applied = spelling;
+    applied.actuals = tree.types.run(args);
+    return applied;
+}
+
+function choiceType(tree: mut<Tree>, forms: Forms, id: TypeId, loan: boolean): Type | null {
+    const path = forms.layout.structs.unions.path(forms.program, id, loan);
+    tree.usage.name(path);
+    let choice = new Type(path, null, null, null);
+    const lifetime = loan ? carriesAddress(forms, id) : forms.layout.lifetime(id);
+    choice.lifetimes = lifetime ? 1 : 0;
+    return forms.layout.families.applied(id) ? appliedType(tree, forms, id, choice) : choice;
+}
+
 function buildValue(tree: mut<Tree>, forms: Forms, id: TypeId): Type | null {
     const program: borrow<Program> = forms.program;
     const carrier = program.types.carrier(id);
@@ -147,11 +175,8 @@ function buildValue(tree: mut<Tree>, forms: Forms, id: TypeId): Type | null {
         return arrow;
     }
     if (tagged(program, id)) {
-        const path = unionPath(program, id);
-        tree.usage.name(path);
-        let choice = new Type(path, null, null, null);
-        choice.lifetimes = forms.layout.lifetime(id) ? 1 : 0;
-        if (!nullable(program, id)) {
+        const choice = choiceType(tree, forms, id, false);
+        if (choice === null || !nullable(program, id)) {
             return choice;
         }
         return new Type("Option", tree.types.add(choice), null, null);
@@ -175,6 +200,18 @@ function buildValue(tree: mut<Tree>, forms: Forms, id: TypeId): Type | null {
     if (program.fieldsOf(id) !== null || program.classLayout(id) !== null) {
         const path = forms.layout.structs.path(id);
         tree.usage.name(path);
+        if (forms.layout.families.applied(id)) {
+            let applied = new Type(path, null, null, null);
+            applied.lifetimes = forms.layout.lifetimeCount(id);
+            const from = tree.sourceModule;
+            if (
+                from !== null &&
+                forms.layout.selection.facts.names.applicationAlias(id, new Id<ModuleKey>(from)) !== null
+            ) {
+                applied.application = forms.layout.structs.application(id, true);
+            }
+            return appliedType(tree, forms, id, applied);
+        }
         let item = new Type(path, null, null, null);
         item.lifetimes = forms.layout.lifetimeCount(id);
         return nativeOwner(program, id) ? new Type("tsonic_runtime::Native", tree.types.add(item), null, null) : item;
@@ -210,14 +247,7 @@ export function contentType(tree: mut<Tree>, forms: Forms, id: TypeId, mode: Pas
 function representationOf(tree: mut<Tree>, forms: Forms, id: TypeId, mode: PassingMode): Type | null {
     if (mode.read() && forms.program.types.kind(id).same(kindUnion)) {
         const only = optionalPayload(forms.program, id);
-        if (only === null) {
-            tree.usage.name(loanPath(forms.program, id));
-        }
-        let payload =
-            only === null ? new Type(loanPath(forms.program, id), null, null, null) : lentArm(tree, forms, only);
-        if (payload !== null && only === null) {
-            payload.lifetimes = carriesAddress(forms, id) ? 1 : 0;
-        }
+        const payload = only === null ? choiceType(tree, forms, id, true) : lentArm(tree, forms, only);
         if (payload === null || !nullable(forms.program, id)) {
             return payload;
         }
@@ -232,6 +262,9 @@ function representationOf(tree: mut<Tree>, forms: Forms, id: TypeId, mode: Passi
         const object = objectType(tree, forms, id, false);
         const inner = tree.types.add(object);
         return new Type("&", inner, null, null);
+    }
+    if (mode.read() && forms.program.types.kind(id).same(kindString)) {
+        return new Type("&", tree.types.add(new Type("str", null, null, null)), null, null);
     }
     const storage = valueRow(tree, forms, id);
     if (storage === null) {
@@ -304,6 +337,9 @@ export function carriesAddress(forms: Forms, id: TypeId): boolean {
 }
 
 export function lentArm(tree: mut<Tree>, forms: Forms, id: TypeId): Type | null {
+    if (forms.program.types.kind(id).same(kindString)) {
+        return representationOf(tree, forms, id, readPassing);
+    }
     if (forms.layout.sliced(id)) {
         let view = new Type(readPath(forms.layout.structs, id), null, null, null);
         view.lifetimes = 1;

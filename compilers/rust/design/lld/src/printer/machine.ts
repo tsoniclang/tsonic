@@ -1,4 +1,6 @@
 /** [lld]
+ * A literal failure uses the quoted static slice directly. A computed message transfers the String to the failure.
+ * An atomic character needs no parentheses inside a cast. Retain grouping for compound operands.
  * Owns: Print the closed operations of part 10 with the expression printer.
  * Group the entire scalar code cast so it remains an operand of comparison and shift operators.
  * Excludes: Choosing ownership, control flow or evaluation order.

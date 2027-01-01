@@ -1,4 +1,6 @@
 /** [lld]
+ * After recording calls, leave only stored captures without an invocation marked as storage-only.
+ * Record whether a capture is a stored enum case or a direct receiver. Only the former requires a call through the callable type.
  * Owns: Rust environment declarations, lifetimes and adapter names.
  * Excludes: Propagating retained suppliers or transfers through the call graph.
  */
@@ -28,6 +30,8 @@ export function functionStorage(program: Program, selected: Selection, type: Typ
 export class Environments {
     /** [lld] Rust enum variants by selected alternative. */
     variants: PairIndex;
+    /** [lld] Written closure suppliers that implement a native one-shot input directly. */
+    transfers: PairIndex;
     /** [lld] Native borrowed views of the selected environments. */
     views: PairIndex;
 
@@ -38,6 +42,11 @@ export class Environments {
 
     /** [lld] Record an arrow whose job a thread of its own invokes. The checked program gives such a job its own launch where it needs an executor. */
     retainIndependent(this: mut<Environments>, type: TypeId): void {
+        design();
+    }
+
+    /** [lld] A stored capture without an invocation still owns its fields until its end. */
+    storageOnly(type: TypeId, id: ClosureId): boolean {
         design();
     }
 

@@ -9,12 +9,18 @@ import { attr, native } from "lang:attributes";
 attr(native({ binds: NativeFault, category: "owner", release: "platform" }), {
     kind: native({ receiver: { escapes: "no" }, thread: "any", requires: "nothing", fails: false, reenters: false }),
     code: native({ receiver: { escapes: "no" }, thread: "any", requires: "nothing", fails: false, reenters: false }),
-    name: native({ receiver: { escapes: "no" }, thread: "any", requires: "nothing", fails: false, reenters: false }),
+    name: native({
+        receiver: { escapes: "result" },
+        thread: "any",
+        requires: "nothing",
+        fails: false,
+        reenters: false,
+    }),
 });
 export declare class Fault {
     kind(): uint32;
     code(): int32 | null;
-    name(): string | null;
+    name(): borrow<string | null, this>;
 }
 
 attr(native({ binds: nativeFault, thread: "any", requires: "nothing", fails: false, reenters: false }), {

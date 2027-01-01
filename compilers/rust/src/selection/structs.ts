@@ -141,7 +141,7 @@ export class OutputStructs {
         return null;
     }
 
-    path(i: uint32): string {
+    path(i: uint32): borrow<string, this> {
         return rowAt(this.native, i);
     }
 

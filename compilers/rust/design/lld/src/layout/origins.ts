@@ -1,5 +1,6 @@
 /** [lld]
  * Owns: The lifetimes of a signature, from the origins of its result.
+ * Use the layout's field positions for both supplied and returned places. A common name occupies one part. Preserve the full range behind exclusive loans.
  * Excludes: Inferring source obligations from uses or walking a body. The lifetimes of a struct, see layout.
  */
 

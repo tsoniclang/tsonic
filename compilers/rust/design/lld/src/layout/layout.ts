@@ -1,4 +1,12 @@
+import type { Families } from "./definitions.js";
 /** [lld]
+ * Use the same whole-result decision for a varying formal type and its concrete callers as in the family key. Preserve the selected convention of an open applied union.
+ * Intersect compact value inputs across the selected implementations of a static member.
+ * A field behind a direct parameter reference consumes its own address name only. Count all the interior names on the concrete target of a specialized field.
+ * Use the precomputed end plan for native and explicit cleanup, including local calls and implementations. Resolve executor spelling only here after names have been assigned.
+ * Borrow the release plan used to select the layout representatives. Never infer a release from reachability alone.
+ * Only a retained read binder changes its input mode. A fixed argument follows the selected concrete representation.
+ * One input plan chooses an owned small value, a shared generic reference or the natural mode. The same row controls the frame and direct handoff.
  * Owns: Native forms for selected types, loans and ends.
  * Seed physical recursion at owning indirections and propagate via selected ownership only.
  * For static bounds propagate actual stored loans and slice storage through named parts. Runtime jobs own their execution.
@@ -6,20 +14,21 @@
  * certified by Selection.independentField. Propagate support for hidden native
  * storage and captured values and use the same graph for actual Rust addresses.
  * Count no environment name for the certified field. Preserve address names.
+ * Carry the final groups with the names. Reuse their single calculation of boxes and bitwise copies.
  * Excludes: Inferring source obligations from uses or walking a body.
  */
 
 import { design } from "../../design.js";
 import { type Requirement } from "@core/storage/layout";
-import type { Selection } from "@program/targets/control/select";
-import type { ClosureId, InstanceId } from "@core/storage/key";
+import type { Selection, UnionSupply } from "@program/targets/control/select";
+import type { ClosureId, ExternalId, InstanceId } from "@core/storage/key";
 import { pointer, viewAddress } from "./loan.js";
 import { Boxes } from "./box.js";
 import type { Mark } from "../tree/attribute.js";
 import { type FieldName, FieldNames, type StructNames } from "./class.js";
 import { type List } from "@platform/list";
 import { Id } from "@base/identity/id";
-import { type borrow, type ImplicitlyCopyable, type mut, type origins, type owned, type uint32 } from "@platform/core";
+import { type borrow, type ImplicitlyCopyable, type mut, type owned, type uint32 } from "@platform/core";
 import { Environments } from "./environment.js";
 import { ArrowForm } from "../tree/type.js";
 import { type PassingMode, type TypeId } from "@types/rows/type-rows";
@@ -38,7 +47,15 @@ export class RoutineNames {
     closure(id: ClosureId): string {
         design();
     }
+    alias(this: mut<RoutineNames>, id: InstanceId, first: InstanceId): void {
+        design();
+    }
+
     add(this: mut<RoutineNames>, id: InstanceId, name: RoutineName): void {
+        design();
+    }
+    /** [lld] Only a selected code body has a Rust routine spelling. */
+    has(id: InstanceId): boolean {
         design();
     }
     at(id: InstanceId): RoutineName {
@@ -46,27 +63,72 @@ export class RoutineNames {
     }
 }
 
+/** [lld] Selected constants use the same Rust value namespace as functions. The dense source index never becomes a user constant name. */
+export class ConstantNames {
+    constructor(count: uint32) {
+        design();
+    }
+    add(this: mut<ConstantNames>, index: uint32, name: string, path: string): void {
+        design();
+    }
+    name(index: uint32): string {
+        design();
+    }
+    path(index: uint32): string {
+        design();
+    }
+}
+
 export class ItemNames {
     readonly structs: StructNames;
     readonly routines: RoutineNames;
+    readonly constants: ConstantNames;
 
-    constructor(structs: owned<StructNames>, routines: owned<RoutineNames>) {
+    constructor(structs: owned<StructNames>, routines: owned<RoutineNames>, constants: owned<ConstantNames>) {
         design();
     }
 }
 
 export class EntryContext {
+    readonly families: borrow<Families, families>;
     readonly test: boolean;
+    readonly styleNames: boolean;
     readonly names: ItemNames;
-    constructor(test: boolean, names: owned<ItemNames>) {
+    constructor(test: boolean, names: owned<ItemNames>, styleNames: boolean, families: Families) {
         design();
     }
 }
 
 export class Layout {
+    readonly families: borrow<Families, context>;
     /** [lld] For the lifetimes of a struct and of a signature. */
     readonly program: borrow<Program, program>;
     bitwise(type: TypeId): boolean {
+        design();
+    }
+
+    /** [lld] Select a small read once per concrete parameter of a direct internal body. Exclude receivers, entries, indirect or generic families, address needs, stored loans, suspension and result origins. */
+    valueBinding(body: uint32, position: uint32): boolean {
+        design();
+    }
+
+    /** [lld] Identify the shared reference chosen for a direct open read parameter. */
+    referenceBinding(body: uint32, position: uint32): boolean {
+        design();
+    }
+
+    /** [lld] Mark a selected native input whose link requires the exact String object. */
+    requireString(this: mut<Layout>, id: ExternalId, position: uint32): void {
+        design();
+    }
+
+    /** [lld] Both the native adapter and direct literal calls use the exact input choice from selection. */
+    wholeString(id: ExternalId, position: uint32): boolean {
+        design();
+    }
+
+    /** [lld] Read the binding decision at a direct call, accounting for the receiver ordinal. */
+    inputMode(id: InstanceId, position: uint32): PassingMode | null {
         design();
     }
 
@@ -100,8 +162,9 @@ export class Layout {
 
     fields: FieldNames;
     readonly attributes: List<Mark>;
-    readonly boxes: Boxes;
+    readonly boxes: borrow<Boxes, context>;
     readonly test: boolean;
+    readonly styleNames: boolean;
     lazyConstants: Uint32Vector;
 
     ends(type: TypeId): boolean {
@@ -113,7 +176,17 @@ export class Layout {
         design();
     }
 
-    /** [lld] First type in the shared recursive group with this release calling convention, or null outside a group. */
+    /** [lld] Find one child vector or boxed optional of the owner with bitwise siblings. Exclude an erased parent that requires a release step. */
+    descendingField(type: TypeId): uint32 | null {
+        design();
+    }
+
+    /** [lld] A direct recursive child and its parent end through Drop only if the child cannot move separately and no hook, executor or obligation needs the complete owner. */
+    nativeDescent(type: TypeId): boolean {
+        design();
+    }
+
+    /** [lld] Native release queue shared by the recursive group and executor form. */
     stepGroup(type: TypeId): uint32 | null {
         design();
     }
@@ -128,6 +201,27 @@ export class Layout {
         design();
     }
 
+    /** [lld] Ordinary field destruction follows the selected order through a variant, a sole owning field or an array of at most one element. Containers of a hook-free native descent have only storage work. Propagate the need for explicit calls along the shared ownership edges. */
+    nativeEnd(type: TypeId): boolean {
+        design();
+    }
+
+    /** [lld] Choose an address of the complete stored enum at a selected formal position. Check every delivery class, the payload copy representation and the lifetime before allowing a temporary. */
+    wholeInput(id: InstanceId, position: uint32, type: TypeId): boolean {
+        design();
+    }
+
+    /** [lld] Require exact whole storage when a reference must survive. Only call inputs may borrow a nonescaping temporary. */
+    wholeUnion(type: TypeId, supply: UnionSupply | null, temporary: boolean): boolean {
+        design();
+    }
+
+    /** [lld] An exact borrowing result has the lifetime of its declared origins. */
+    wholeResult(id: InstanceId, type: TypeId): boolean {
+        design();
+    }
+
+    /** [lld] The receiver itself implements Drop with a complete, nonthrowing hook. Require owned fields without release work. For a non-Copy field consult fieldExtraction on the concrete layout and ordinal. Reject any unknown or take, including a take followed by refill. An ended field without release work is replaced in place. */
     drops(program: Program, type: TypeId): boolean {
         design();
     }
@@ -141,12 +235,13 @@ export class Layout {
     readonly selection: borrow<Selection, selection>;
     readonly structs: borrow<StructNames, context>;
     readonly routines: borrow<RoutineNames, context>;
+    readonly constants: borrow<ConstantNames, context>;
     environments: Environments;
     arrow(program: Program, type: TypeId): ArrowForm {
         design();
     }
     /** [lld] Native representation of selected release groups and their effects. */
-    readonly releasing: origins<Releasing, selection>;
+    readonly releasing: borrow<Releasing, context>;
     /** The other union with the same enum, with or without `null`. The type itself without one. */
     partner(type: TypeId): TypeId {
         design();
@@ -202,7 +297,7 @@ export function insideCount(program: Program, layout: Layout, type: TypeId): uin
     design();
 }
 
-/** [lld] Walk the fields in order up to this one. */
+/** [lld] Number fields in order. Reuse the first common name only for read loans proven by shared to have no independent use or replacement and live unchanged backing through every sibling use, with covariant Rust representation. Keep independent ranges for mutable or invariant contents and for unknown facts. The current shared interface provides no sibling proof. Preserve distinct names. The last position yields the resulting arity. */
 export function fieldLifetimes(program: Program, layout: Layout, type: TypeId, position: uint32): FieldLifetimes {
     design();
 }

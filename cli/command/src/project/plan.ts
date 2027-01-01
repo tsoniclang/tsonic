@@ -10,7 +10,7 @@ export class Entry {
     readonly at: Span;
     readonly name: string;
 
-    constructor(module: string, at: Span, name: string) {
+    constructor(module: owned<string>, at: Span, name: owned<string>) {
         this.module = module;
         this.at = at;
         this.name = name;
@@ -25,7 +25,13 @@ export class WrapperImport {
     readonly specifier: string;
     readonly exported: string;
 
-    constructor(wrapper: string, key: string, specifier: string, exported: string, driver: boolean) {
+    constructor(
+        wrapper: owned<string>,
+        key: owned<string>,
+        specifier: owned<string>,
+        exported: owned<string>,
+        driver: boolean,
+    ) {
         this.wrapper = wrapper;
         this.key = key;
         this.driver = driver;
@@ -38,7 +44,7 @@ class PackagePaths {
     readonly folder: string;
     readonly source: string;
 
-    constructor(folder: string, source: string) {
+    constructor(folder: owned<string>, source: owned<string>) {
         this.folder = folder;
         this.source = source;
     }
@@ -60,7 +66,7 @@ export class Plan implements Entries {
     strays: Span[];
     private packages: Map<string, PackagePaths>;
 
-    constructor(folder: string, source: string, output: string, test: boolean, build: boolean) {
+    constructor(folder: owned<string>, source: owned<string>, output: owned<string>, test: boolean, build: boolean) {
         this.test = test;
         this.build = build;
         this.styleNames = true;
@@ -118,7 +124,7 @@ export class Plan implements Entries {
     packageFolder(instance: string): string {
         return this.paths(instance).folder;
     }
-    sourceFolder(instance: string): string {
+    sourceFolder(instance: string): borrow<string, this> {
         return this.paths(instance).source;
     }
 }

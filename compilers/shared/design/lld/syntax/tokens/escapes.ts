@@ -5,7 +5,7 @@
 
 import { design } from "../../design.js";
 import { type SourceCursor } from "../../source/cursor.js";
-import { type ImplicitlyCopyable, type mut, type uint32 } from "../../platform/core.js";
+import { type owned, type ImplicitlyCopyable, type mut, type uint32 } from "../../platform/core.js";
 import type { SourceText } from "../../platform/text.js";
 
 export function escapedName(source: SourceText, cursor: mut<SourceCursor>, start: uint32): string | null {
@@ -25,7 +25,7 @@ export class QuotedText {
     readonly value: string | null;
     readonly open: boolean;
 
-    constructor(value: string | null, open: boolean) {
+    constructor(value: owned<string | null>, open: boolean) {
         design();
     }
 }

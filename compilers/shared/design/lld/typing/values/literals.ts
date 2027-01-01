@@ -12,7 +12,7 @@ import { design } from "../../design.js";
 import type { Code, Difference } from "../../diagnostics/detail.js";
 import type { Reports } from "../../diagnostics/reports.js";
 import { NumericDomain } from "../../names/declarations/standard.js";
-import { type ImplicitlyCopyable, type mut } from "../../platform/core.js";
+import { type owned, type ImplicitlyCopyable, type mut } from "../../platform/core.js";
 import type { NodeId } from "../../syntax/nodes/node.js";
 import type { Syntax } from "../../syntax/tree/tree.js";
 import { Literal as Magnitude } from "../../types/domains/literals.js";
@@ -51,7 +51,7 @@ export class Unfit implements ImplicitlyCopyable {
     readonly spelling: string;
     readonly member: NumericDomain | null;
 
-    constructor(code: Code<Difference>, spelling: string, member: NumericDomain | null) {
+    constructor(code: Code<Difference>, spelling: owned<string>, member: NumericDomain | null) {
         design();
     }
 }

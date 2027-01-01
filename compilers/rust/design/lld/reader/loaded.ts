@@ -11,6 +11,11 @@ import { Json } from "./json";
 
 /** The package that a document is about. */
 export class Origin {
+    /** [lld] Form a package instance with a stable declared name and the complete opaque Cargo identity and document digest. Keep the standard identity in the suffix and use native for application files. */
+    instance(content: string): string {
+        design();
+    }
+
     /** The identity of the package for Cargo. */
     readonly identity: string;
     /** Null for the native files of an application, which are no crate of their own. */
@@ -18,7 +23,7 @@ export class Origin {
     /** The folder for relative names of source files in the document. */
     readonly base: string;
 
-    constructor(identity: string, crate: Crate | null, base: string) {
+    constructor(identity: owned<string>, crate: Crate | null, base: owned<string>) {
         design();
     }
 }
@@ -32,7 +37,7 @@ export class Inspected {
     readonly content: string;
     json: Json;
 
-    constructor(origin: owned<Origin>, files: owned<string[]>, content: string, json: owned<Json>) {
+    constructor(origin: owned<Origin>, files: owned<string[]>, content: owned<string>, json: owned<Json>) {
         design();
     }
 }

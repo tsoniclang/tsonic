@@ -307,11 +307,12 @@ export function storeInput(reading: Reading, frame: mut<Frame>, node: Store<Use>
     const loan = !node.value.mode.owned() && !node.value.mode.mutable();
     const operand = loan ? readInput(reading, frame, node.value, value) : value;
     const given = typedInput(frame, source, target, node.value.mode.owned(), operand);
-    const held = heldAs(frame.link, target, node.value.mode);
     const field = builtField(reading, node.place.place);
-    return field === null
-        ? holding(frame.link, given, held)
-        : storedLoan(reading, frame, node.value, field, given, held);
+    if (field !== null) {
+        return storedLoan(reading, frame, node.value, field, given);
+    }
+    const held = heldAs(frame.link, target, node.value.mode);
+    return holding(frame.link, given, held);
 }
 
 // The field of the object that the constructor makes. Null for any other place.
@@ -347,7 +348,6 @@ function storedLoan(
     use: Use,
     position: uint32,
     given: ExpressionId,
-    held: Held,
 ): ExpressionId {
     const form = reading.body.form;
     if (!is<ConstructorBody>(form)) {
@@ -355,6 +355,7 @@ function storedLoan(
     }
     const built = reading.body.binding(form.receiver).type;
     const type = fieldAt(reading.program, built, position).type;
+    const held = heldAs(frame.link, type, use.mode);
     const nested = readsLoans(frame.link, type) || changesLoans(frame.link, type);
     const value = holding(frame.link, given, held);
     if (

@@ -3,7 +3,7 @@ import { Id } from "../../base/identity/id.js";
 import { PairIndex } from "../../base/identity/pair-index.js";
 import { Uint32Vector } from "../../base/identity/uint32-vector.js";
 import type { Demand } from "../rows/demand.js";
-import { is, type ImplicitlyCopyable, type borrow, type mut, type uint32 } from "../../platform/core.js";
+import { type owned, is, type ImplicitlyCopyable, type borrow, type mut, type uint32 } from "../../platform/core.js";
 import { appendRow, createList, replaceRow, rowAt, rowCount, type List } from "../../platform/list.js";
 import { kindAbsence, kindUnion } from "../../types/domains/domains.js";
 import type { Types } from "../../types/formation/formation.js";
@@ -20,7 +20,7 @@ class PlaceName implements ImplicitlyCopyable {
     readonly owner: string;
     readonly noun: string;
 
-    constructor(site: SourceSite, owner: string, noun: string) {
+    constructor(site: SourceSite, owner: owned<string>, noun: owned<string>) {
         this.site = site;
         this.owner = owner;
         this.noun = noun;

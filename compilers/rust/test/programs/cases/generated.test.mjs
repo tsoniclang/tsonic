@@ -453,3 +453,8 @@ test("nested finalizer paths preserve releases and errors", async context => {
     const { compareFinalizers } = await shared("generated/finalizers.mjs");
     context.diagnostic(JSON.stringify(await compareFinalizers(engine(), { runAll }, true)));
 });
+
+test("strict operand order survives nested saves and every failing prefix", async context => {
+    const { compareOperandOrder } = await shared("generated/operand-order.mjs");
+    context.diagnostic(JSON.stringify(await compareOperandOrder(engine(), { runAll })));
+});

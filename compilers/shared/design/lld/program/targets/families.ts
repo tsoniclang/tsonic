@@ -14,7 +14,7 @@
 import { design } from "../../design.js";
 import type { Origin } from "../../core/storage/origin.js";
 import type { Uint32Vector } from "../../base/identity/uint32-vector.js";
-import type { borrow, ImplicitlyCopyable, uint32 } from "../../platform/core.js";
+import type { borrow, ImplicitlyCopyable, owned, uint32 } from "../../platform/core.js";
 import type { List } from "../../platform/list.js";
 import type { Types } from "../../types/formation/formation.js";
 import type { AliasUse, TypeId } from "../../types/rows/type-rows.js";
@@ -34,7 +34,7 @@ export function families(program: Program, selected: Selection): Uint32Vector {
 export class ShapeParameter implements ImplicitlyCopyable {
     readonly type: TypeId;
     readonly name: string | null;
-    constructor(type: TypeId, name: string | null) {
+    constructor(type: TypeId, name: owned<string | null>) {
         design();
     }
 }

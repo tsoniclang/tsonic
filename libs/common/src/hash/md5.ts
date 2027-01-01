@@ -24,7 +24,7 @@ export function md5(state: mut<uint32[8]>, data: Slice<uint8>): void {
         let c = state[2];
         let d = state[3];
         for (let i: uint32 = 0; i < 64; i += 1) {
-            let term: uint32 = 0;
+            let term: uint32;
             let index = i;
             if (i < 16) {
                 term = (b & c) | (~b & d);

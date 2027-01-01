@@ -1,0 +1,87 @@
+/** [lld]
+ * Represent both sides of a predicate as trees of closed types, varying positions and applications. Substitute recursively through selected calls. Compare structurally before adding a clause to the work list.
+ * Build each selected witness and its input convention. The shared representatives own member and invocation failure.
+ * Map a forwarded argument by its open slot, taking a fixed value from the selected call target. The representative of the called family need not have that value.
+ * Owns: The connections from selected static requirements to Rust trait witnesses and routine bounds.
+ * Group methods of one interface only when the same closed receiver and type argument combinations
+ * implement them. A routine keeps the bounds used by its own body and by the generic routines it calls,
+ * under the original open call substitution. Follow recursive calls to a fixed point.
+ * Excludes: Interface selection, method lookup on source types, and selecting a different concrete body.
+ */
+import { design } from "../../design.js";
+import type { InstanceId, RequirementKey } from "@core/storage/key";
+import type { ImplicitlyCopyable, uint32 } from "@platform/core";
+import type { List } from "@platform/list";
+import type { Program } from "@program/rows/program";
+import type { Selection } from "@program/targets/control/select";
+import type { TypeId, Variable } from "@types/rows/type-rows";
+import type { Definitions, Representatives } from "@program/targets/definitions";
+import type { PairIndex } from "@base/identity/pair-index";
+
+/** [lld] Selected receiver family arguments precede routine arguments, whether or not the selected group varies at that position. */
+export function slotOf(program: Program, source: Definitions, id: InstanceId, shape: Variable): uint32 {
+    design();
+}
+
+/** [lld] Identify requirements expressible as a static bound before finalizing the group. */
+export function staticCall(program: Program, requirement: RequirementKey): boolean {
+    design();
+}
+
+export class Term implements ImplicitlyCopyable {
+    readonly slot: uint32 | null;
+    readonly type: TypeId;
+    readonly first: uint32;
+    readonly count: uint32;
+    readonly varies: boolean;
+    constructor(slot: uint32 | null, type: TypeId, first: uint32, count: uint32, varies: boolean) {
+        design();
+    }
+}
+
+export class Witness implements ImplicitlyCopyable {
+    readonly requirement: RequirementKey;
+    readonly target: InstanceId;
+    readonly receiver: TypeId;
+    readonly first: uint32;
+    constructor(requirement: RequirementKey, target: InstanceId, receiver: TypeId, first: uint32) {
+        design();
+    }
+}
+
+export class Bound implements ImplicitlyCopyable {
+    readonly routine: InstanceId;
+    readonly subject: Term;
+    readonly witness: uint32;
+    readonly first: uint32;
+    constructor(routine: InstanceId, subject: Term, witness: uint32, first: uint32) {
+        design();
+    }
+}
+
+export class Bounds {
+    readonly witnesses: List<Witness>;
+    readonly arguments: List<Term>;
+    readonly clauses: List<Bound>;
+    constructor(
+        program: Program,
+        selection: Selection,
+        source: Definitions,
+        groups: Representatives,
+        positions: PairIndex,
+    ) {
+        design();
+    }
+    /** [lld] Group static traits required of the same substituted subject on the same routine. */
+    sameSubject(left: uint32, right: uint32): boolean {
+        design();
+    }
+    /** [lld] The index of the first witness of the static trait that includes this member. */
+    group(index: uint32): uint32 {
+        design();
+    }
+    /** [lld] Compare the entire selected implementation, including its interface arguments. */
+    same(left: uint32, right: uint32): boolean {
+        design();
+    }
+}

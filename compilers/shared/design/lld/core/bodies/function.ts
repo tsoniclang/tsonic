@@ -22,7 +22,7 @@ class BodyForm implements ImplicitlyCopyable {
 
     readonly receiver: SlotId | null;
 
-    constructor(label: string, waits: boolean, yields: boolean, receiver: SlotId | null) {
+    constructor(label: owned<string>, waits: boolean, yields: boolean, receiver: SlotId | null) {
         this.receiver = receiver;
         this.label = label;
         this.waits = waits;

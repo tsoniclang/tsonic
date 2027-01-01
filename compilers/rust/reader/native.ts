@@ -3,7 +3,7 @@ import { Link } from "./links";
 export class Match {
     readonly link: Link | null;
     readonly error: string;
-    constructor(link: owned<Link | null>, error: string) {
+    constructor(link: owned<Link | null>, error: owned<string>) {
         this.link = move(link);
         this.error = error;
     }
@@ -82,50 +82,6 @@ function scalarArgument(name: string): boolean {
     );
 }
 
-// Substitution at a type leaf is independent of its container. A
-// temporary String may be lent during the call but cannot be its result.
-function conversions(link: Link, closed: mut<Link>): string {
-    for (let i: uint32 = 0; i < link.conversions.len(); i += 1) {
-        let form = link.conversions[i];
-        for (let k: uint32 = 0; k < link.parameters.len(); k += 1) {
-            const parameter = link.parameters[k];
-            const text = closed.arguments[k] === "string";
-            form = form.replaceAll("param(" + parameter + ")", text ? "string" : "direct");
-            if (!text || i === link.inputs.len()) {
-                continue;
-            }
-            const spelling = link.inputs[i];
-            if (spelling === "owned<" + parameter + ">") {
-                form = "string";
-            }
-            if (spelling === parameter && form === "&") {
-                if (
-                    link.result.contains("borrow<") ||
-                    link.result.contains("origins<") ||
-                    link.result.contains("mut<")
-                ) {
-                    return "returned loan could point into a temporary String";
-                }
-                form = "ref-string";
-            }
-            if (
-                (form === "&" && spelling.startsWith(parameter + "[")) ||
-                (form === "&mut" && spelling.startsWith("mut<" + parameter + "[")) ||
-                spelling === "mut<" + parameter + ">" ||
-                spelling === "Slice<" + parameter + ">" ||
-                spelling === "mut<Slice<" + parameter + ">>"
-            ) {
-                return "a loan would point into converted string storage";
-            }
-        }
-        if (form.contains("param(")) {
-            return "unbound native conversion parameter";
-        }
-        closed.conversions[i] = form === "option(direct)" ? "direct" : form;
-    }
-    return "";
-}
-
 // Only the leading arguments are method arguments in the Rust call.
 export function closeMember(link: Link, actuals: string[], owner: Link, argumentsOfOwner: string[]): Match {
     if (link.parameters.len() !== actuals.len() || owner.parameters.len() !== argumentsOfOwner.len()) {
@@ -163,9 +119,10 @@ export function closeLink(link: Link, actuals: string[]): Match {
     if (link.conversions.len() !== link.inputs.len() + 1) {
         return new Match(null, link.path + ": missing conversions");
     }
-    const problem = conversions(link, closed);
-    if (!problem.isEmpty()) {
-        return new Match(null, link.path + ": " + problem);
+    for (const form of link.conversions) {
+        if (form.contains("param(")) {
+            return new Match(null, link.path + ": unbound native conversion parameter");
+        }
     }
     for (let i: uint32 = 0; i < link.inputs.len(); i += 1) {
         let text = instantiate(link.inputs[i], closed, link.names, true);
@@ -179,11 +136,7 @@ export function closeLink(link: Link, actuals: string[]): Match {
         }
         closed.inputs[i] = text;
     }
-    const result = instantiate(link.result, closed, link.names, true);
-    closed.result = result;
-    if (result === "string" && link.result !== result) {
-        closed.conversions[link.inputs.len()] = "string";
-    }
+    closed.result = instantiate(link.result, closed, link.names, true);
     closed.bounds = [];
     for (const constraint of link.bounds) {
         const bound = instantiate(constraint, closed, link.names, true);
@@ -215,7 +168,7 @@ export class Declared {
     inputs: string[];
     result: string;
 
-    constructor(result: string) {
+    constructor(result: owned<string>) {
         this.inputs = [];
         this.result = result;
     }
@@ -273,7 +226,36 @@ function typesOnly(text: string, executor: string): string {
 
 // The types of a declared function against those of the Rust function that it names. Rust itself resolves an input of
 // the form `impl Trait`.
-export function compareFunction(link: Link, declared: Declared, executor: string): string {
+export function compareFunction(matched: owned<Match>, declared: Declared, executor: string): Match {
+    const { link, error } = move(matched);
+    if (link === null) {
+        return new Match(null, error);
+    }
+    let chosen = move(link);
+    selectTextResult(chosen, declared.result);
+    const issue = difference(chosen, declared, executor);
+    if (!issue.isEmpty()) {
+        return new Match(null, issue);
+    }
+    return new Match(move(chosen), "");
+}
+
+function selectTextResult(link: mut<Link>, result: string): void {
+    const optional = result === "string | null";
+    if ((!optional && result !== "string") || link.conversions.len() !== link.inputs.len() + 1) {
+        return;
+    }
+    const last = link.inputs.len();
+    if (link.conversions[last] !== (optional ? "option(borrow)" : "borrow")) {
+        return;
+    }
+    if (withoutOrigin(link.result) === "borrow<" + result + ">") {
+        link.conversions[last] = optional ? "option(copy-str)" : "copy-str";
+        link.result = result;
+    }
+}
+
+function difference(link: Link, declared: Declared, executor: string): string {
     const found = typesOnly(withoutOrigin(link.result), executor);
     const expected = typesOnly(declared.result, "");
     let native: string[] = [];

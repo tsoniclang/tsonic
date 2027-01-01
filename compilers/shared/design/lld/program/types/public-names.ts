@@ -13,6 +13,7 @@
  * alias cannot distinguish two union arms.
  */
 
+import type { borrow } from "../../platform/core.js";
 import type { InstanceId } from "../../core/storage/key.js";
 import { design } from "../../design.js";
 import { type List } from "../../platform/list.js";
@@ -27,7 +28,7 @@ export class TypeNames {
     }
 
     /** [lld] Logical package and module path with slash separators and no source extension. */
-    path(module: ModuleId): string {
+    path(module: ModuleId): borrow<string, this> {
         design();
     }
     /** [lld] The defining module of the preferred spelling, if one exists. */
@@ -35,15 +36,15 @@ export class TypeNames {
         design();
     }
     /** [lld] The short form where no other application of the declaration meets it. */
-    plainType(type: TypeId): string {
+    plainType(type: TypeId): borrow<string, this> {
         design();
     }
     /** [lld] Preferred type spelling, including arguments for distinguishing applications. */
-    type(type: TypeId): string {
+    type(type: TypeId): borrow<string, this> {
         design();
     }
     /** [lld] Name of a function or method with its own closed arguments. */
-    instance(id: InstanceId): string {
+    instance(id: InstanceId): borrow<string, this> {
         design();
     }
 

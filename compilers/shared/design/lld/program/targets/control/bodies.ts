@@ -99,7 +99,7 @@ export class Definition {
     /** [lld] Closed arguments for this instance in declaration order. */
     readonly actuals: List<TypeId>;
 
-    constructor(site: SourceSite, name: string | null, owner: TypeId | null, actuals: owned<List<TypeId>>) {
+    constructor(site: SourceSite, name: owned<string | null>, owner: TypeId | null, actuals: owned<List<TypeId>>) {
         design();
     }
 }
@@ -793,7 +793,7 @@ export class TaskLoss implements ImplicitlyCopyable {
     /** [lld] Field declaration or unique creation site when known, including across modules. */
     readonly related: SourceSite | null;
 
-    constructor(site: SourceSite, field: string | null, related: SourceSite | null) {
+    constructor(site: SourceSite, field: owned<string | null>, related: SourceSite | null) {
         design();
     }
 }

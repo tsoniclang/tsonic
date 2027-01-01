@@ -141,7 +141,7 @@ export class Local implements ImplicitlyCopyable {
     constructor(
         binding: BindingRef,
         declaration: StatementRef | null,
-        name: string | null,
+        name: owned<string | null>,
         scope: ScopeRef,
         slot: SlotId,
     ) {

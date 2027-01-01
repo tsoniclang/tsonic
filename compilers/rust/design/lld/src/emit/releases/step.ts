@@ -1,11 +1,12 @@
 /** [lld]
+ * At a selected native field end, explicitly drop the field at the scheduled position. No runtime release bound is needed for that field.
  * Owns: One native field or child end for a selected type.
  * Excludes: Reading verification instructions or deciding program behavior.
  */
 
 import { design } from "../../../design.js";
 import type { IdList } from "@base/identity/list";
-import { type mut, type uint32 } from "@platform/core";
+import { type mut } from "@platform/core";
 import type { Program } from "@program/rows/program";
 import type { Layout } from "../../layout/layout.js";
 import type { TypeId } from "@types/rows/type-rows";
@@ -23,9 +24,5 @@ export function schedule(
     type: TypeId,
     out: mut<IdList<Statement>>,
 ): boolean {
-    design();
-}
-
-export function descendingField(program: Program, layout: Layout, type: TypeId): uint32 | null {
     design();
 }

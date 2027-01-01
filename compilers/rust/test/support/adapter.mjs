@@ -12,10 +12,10 @@ const { caseFrame, withCaseDriver } = await import(
 
 export const caseApi = withCaseDriver(api, caseFrame);
 
-export function sourceProject(application, text = null, imports = []) {
+export function sourceProject(application, text = null, imports = [], filename = "main.ts") {
     const instance = text === null ? "project" : "app";
-    const modules = text === null ? [] : [{ instance, module: "main.ts", text }];
-    const roots = text === null ? [] : [[instance, "main.ts"]];
+    const modules = text === null ? [] : [{ instance, module: filename, text }];
+    const roots = text === null ? [] : [[instance, filename]];
     const source = build(
         caseApi,
         projectOf({ modules, roots, library: !application, ambient: { [instance]: ["lang:all", ...imports] } }),

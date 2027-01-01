@@ -1,10 +1,11 @@
+import { structParameters, variantStorage, releaseArguments, releaseParameters } from "./generic.js";
 import { job } from "../releases/work.js";
 import { IdList } from "@base/identity/list";
 import type { mut, uint32 } from "@platform/core";
 import type { Program } from "@program/rows/program";
 import type { TypeId } from "@types/rows/type-rows";
 import type { Layout } from "../../layout/layout.js";
-import { absence, partName, loanName, unionName } from "../../layout/union.js";
+import { absence } from "../../layout/union.js";
 import { CopyForm, Enumeration, LoanEnum, Variant } from "../../tree/item.js";
 import type { Tree } from "../../tree/tree.js";
 import { Forms, armType, carriesAddress, lentArm } from "./typing.js";
@@ -23,15 +24,17 @@ export function variant(tree: mut<Tree>, program: Program, union: TypeId, layout
         if (absence(program, arm)) {
             continue;
         }
-        const type = armType(tree, forms, arm);
-        if (type === null) {
+        const stored = armType(tree, forms, arm);
+        if (stored === null) {
             return false;
         }
-        const lent = lentArm(tree, forms, arm);
-        if (lent === null) {
+        const borrowedArm = lentArm(tree, forms, arm);
+        if (borrowedArm === null) {
             return false;
         }
-        const name = partName(program, layout.selection.facts.names, arm);
+        const type = variantStorage(tree, forms, union, arm, stored);
+        const lent = variantStorage(tree, forms, union, arm, borrowedArm);
+        const name = layout.structs.unions.variant(program, union, arm);
         loans.append(tree.variants.add(new Variant(name, lent, false, false, false)));
         // A known arm can leave another hook outside the linked program.
         const release = layout.ends(arm);
@@ -52,16 +55,24 @@ export function variant(tree: mut<Tree>, program: Program, union: TypeId, layout
     }
     const run = tree.variants.run(arms);
     const borrowed = tree.variants.run(loans);
-    let loan = new LoanEnum(loanName(program, union), borrowed);
+    let loan = new LoanEnum(layout.structs.unions.name(program, union, true), borrowed);
+    const count: uint32 = layout.families.applied(union) ? layout.families.arity(program, union) : 0;
+    const parameters = structParameters(tree, count);
+    loan.parameters = parameters;
     loan.lifetime = carriesAddress(forms, union);
     tree.items.add(loan);
     let enumeration = new Enumeration(
-        unionName(program, union),
+        layout.structs.unions.name(program, union, false),
         run,
         new CopyForm(program.implicit(union), layout.bitwise(union)),
         releases,
         layout.releasing.throws(union) || layout.releasing.throws(partner),
     );
+    enumeration.parameters = parameters;
+    if (count !== 0 && releases) {
+        enumeration.releaseArguments = releaseArguments(tree, forms, union);
+        enumeration.releaseParameters = releaseParameters(tree, forms, union);
+    }
     enumeration.group = group;
     enumeration.lifetime = layout.lifetime(union);
     enumeration.executor = executor;

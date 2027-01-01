@@ -31,7 +31,7 @@ export class Reply {
     readonly module: string;
     readonly reason: string | null;
 
-    constructor(row: uint32, instance: string, module: string, reason: string | null) {
+    constructor(row: uint32, instance: owned<string>, module: owned<string>, reason: owned<string | null>) {
         this.row = row;
         this.instance = instance;
         this.module = module;
@@ -48,7 +48,7 @@ export class OmittedType {
     readonly values: Constant[];
     readonly kinds: string[];
 
-    constructor(text: string | null, values: owned<Constant[]>, kinds: owned<string[]>) {
+    constructor(text: owned<string | null>, values: owned<Constant[]>, kinds: owned<string[]>) {
         this.text = text;
         this.values = move(values);
         this.kinds = move(kinds);

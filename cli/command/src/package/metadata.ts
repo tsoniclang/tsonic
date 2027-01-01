@@ -5,7 +5,7 @@
 export class WordValue {
     readonly text: string;
 
-    constructor(text: string) {
+    constructor(text: owned<string>) {
         this.text = text;
     }
 }
@@ -13,7 +13,7 @@ export class WordValue {
 export class TextValue {
     readonly text: string;
 
-    constructor(text: string) {
+    constructor(text: owned<string>) {
         this.text = text;
     }
 }
@@ -116,7 +116,7 @@ class Reader {
     private readonly text: string;
     private at: Position;
 
-    constructor(text: string) {
+    constructor(text: owned<string>) {
         this.text = text;
         this.at = text.start();
     }

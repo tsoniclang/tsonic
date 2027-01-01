@@ -1,3 +1,8 @@
+import { kindUnion } from "@types/domains/domains";
+import { Temporary } from "../../tree/binding.js";
+import { primaryWord } from "./bindings.js";
+import { fieldRole, liveRole, fieldNames } from "@program/targets/selection/suggestions";
+import { routineStorage } from "../types/generic.js";
 import {
     type borrow,
     Error,
@@ -10,6 +15,7 @@ import {
 } from "@platform/core";
 import {
     Assign,
+    Branch,
     Declare,
     Finish,
     Hold,
@@ -22,6 +28,7 @@ import {
     Store,
     localJump,
     repeatLoop,
+    ErrorValue,
     Return,
 } from "../../tree/statement.js";
 import { type List, appendRow, createList, replaceRow, rowAt, rowCount } from "@platform/list";
@@ -32,7 +39,8 @@ import { Binding } from "../../tree/binding.js";
 import { Parameter, Type } from "../../tree/type.js";
 import { environmentName } from "../../layout/environment.js";
 import { concat } from "../../platform/format.js";
-import { Forms, contentType } from "../types/typing.js";
+import { publicIdentifier, RustNames } from "../../selection/names.js";
+import { Forms, contentType, wholeType } from "../types/typing.js";
 import type { Source } from "./source.js";
 import type { FinalizeAt, Guard, Location, Use } from "@program/targets/control/events";
 import type { ClosureId, ClosureKey } from "@core/storage/key";
@@ -47,13 +55,13 @@ import {
 import type { Cleanup } from "@program/targets/control/cleanup";
 import type { Emission, SelectedBody } from "@program/targets/control/bodies";
 import type { Block } from "../../tree/block.js";
-import { type Home, Origins } from "./bindings.js";
+import { type Home, Origins, localMode } from "./bindings.js";
 import type { Tree } from "../../tree/tree.js";
 import { Id } from "@base/identity/id";
 import { Address, Element, type Expression, Field, Load, Optional, Truth, Variable } from "../../tree/expression.js";
 import { ArmAccess, HeldArms, armPrefix, armRows, writesArm } from "./arms.js";
 import { SeparatedFields } from "./separated.js";
-import type { PassingMode } from "@types/rows/type-rows";
+import { type PassingMode, ownedPassing } from "@types/rows/type-rows";
 
 export type ExpressionId = Id<Expression>;
 
@@ -95,6 +103,12 @@ class FlagWrite implements ImplicitlyCopyable {
 }
 
 export class Frame {
+    decisions: PairIndex;
+    closedPatterns: PairIndex;
+    wholeInputs: PairIndex;
+    requirements: PairIndex;
+    readBase: ExpressionRef | null;
+    initialRead: ExpressionRef | null;
     // Restore the enclosing suggestion after each nested expression.
     suggestion: ExpressionRef | null;
     origins: Origins;
@@ -114,6 +128,7 @@ export class Frame {
     prefix: Block | null;
     prefixExits: boolean;
     assembled: boolean;
+    observedPart: boolean;
     callsSelf: boolean;
     private leaves: boolean;
     private boundScopes: Uint32Vector;
@@ -135,9 +150,11 @@ export class Frame {
     sample: PairIndex;
     routes: List<FinalizerRoute>;
     private loops: Uint32Vector;
+    private loopNames: List<string | null>;
     private labels: uint32;
     private labelsAtLoop: Uint32Vector;
     private exits: Uint32Vector;
+    // 0 direct, 1 step available, 2 local step jumps, 3 crossed a loop or label.
     private continues: Uint32Vector;
     arms: HeldArms;
     separated: SeparatedFields;
@@ -173,7 +190,10 @@ export class Frame {
     private heldMode(page: Source, name: Id<Binding>): PassingMode | null {
         const index = name.position - this.first;
         const named = name.position >= this.first && index < rowCount(this.storage);
-        return named ? rowAt(page.body.bindings, index).mode : null;
+        if (named && page.layout.valueBinding(page.body.number, index)) {
+            return ownedPassing;
+        }
+        return named ? localMode(page.layout, rowAt(page.body.bindings, index)) : null;
     }
     // Whether the checked program holds a shared loan at this name.
     lentRead(page: Source, name: Id<Binding>): boolean {
@@ -185,8 +205,8 @@ export class Frame {
         const mode = this.heldMode(page, name);
         return mode !== null && mode.mutable();
     }
-    expression(this: mut<Frame>, value: Expression): ExpressionId {
-        return this.tree.expressions.add(value);
+    expression(this: mut<Frame>, value: owned<Expression>): ExpressionId {
+        return this.tree.expressions.add(move(value));
     }
     flag(this: mut<Frame>, guard: Guard): Id<Binding> {
         const scope = guard.scope.position;
@@ -194,7 +214,9 @@ export class Frame {
         if (found !== null) {
             return new Id<Binding>(found);
         }
-        const id = this.tree.bindings.add(new Binding(null, "live", false, null));
+        const id = this.tree.bindings.add(
+            new Binding(null, new Temporary("live", primaryWord(liveRole.names(null))), false, null),
+        );
         this.flags.insert(scope, guard.position, id.position);
         return id;
     }
@@ -221,6 +243,14 @@ export class Frame {
             }
         }
     }
+    wholeBinding(page: Source, id: BindingRef): boolean {
+        const row = page.body.binding(id);
+        if (!page.program.types.kind(row.type).same(kindUnion)) {
+            return false;
+        }
+        return page.wholeBinding(id) || (row.lendInitial && row.mode.owned() && this.tree.reference(this.name(id)));
+    }
+
     type(this: mut<Frame>, page: Source, id: BindingRef): Type {
         const closure = this.directTarget(id);
         if (closure !== null) {
@@ -228,14 +258,30 @@ export class Frame {
         }
         const binding = page.body.binding(id);
         const forms = new Forms(page.program, page.layout);
-        const type = contentType(this.tree, forms, binding.type, binding.mode, false);
+        const mode = page.layout.valueBinding(page.body.number, id.position)
+            ? ownedPassing
+            : localMode(page.layout, binding);
+        const type =
+            this.wholeBinding(page, id) || page.layout.referenceBinding(page.body.number, id.position)
+                ? wholeType(this.tree, forms, binding.type)
+                : contentType(this.tree, forms, binding.type, mode, false);
         if (type === null) {
             throw new Error("Missing Rust storage type");
         }
-        return type;
+        return routineStorage(this.tree, page, binding.declared, binding.type, type);
     }
 
     constructor(tree: mut<Tree>, body: SelectedBody, cleanup: Cleanup, storage: owned<List<Home>>) {
+        this.armTest = null;
+        this.armTaken = false;
+        this.armDepth = 0;
+        this.armFirst = 0;
+        this.decisions = new PairIndex();
+        this.closedPatterns = new PairIndex();
+        this.wholeInputs = new PairIndex();
+        this.requirements = new PairIndex();
+        this.readBase = null;
+        this.initialRead = null;
         this.suggestion = null;
         this.origins = new Origins();
         this.first = tree.bindings.count() - rowCount(storage);
@@ -253,6 +299,7 @@ export class Frame {
         this.prefix = null;
         this.prefixExits = false;
         this.assembled = false;
+        this.observedPart = false;
         this.callsSelf = false;
         this.leaves = false;
         this.boundScopes = new Uint32Vector(0xffff_ffff);
@@ -274,6 +321,7 @@ export class Frame {
         this.sample = new PairIndex();
         this.routes = createList<FinalizerRoute>();
         this.loops = new Uint32Vector(0xffff_ffff);
+        this.loopNames = createList<string | null>();
         this.labels = 0;
         this.labelsAtLoop = new Uint32Vector(0xffff_ffff);
         this.exits = new Uint32Vector(0xffff_ffff);
@@ -305,7 +353,93 @@ export class Frame {
     closeLabel(this: mut<Frame>): void {
         this.labels -= 1;
     }
-    openLoop(this: mut<Frame>, label: uint32, direct: boolean): void {
+    held(name: Id<Binding>): ExpressionId | null {
+        const count = this.pending.count();
+        if (this.blocks.count() === 0 || count <= this.blocks.at(this.blocks.count() - 1)) {
+            return null;
+        }
+        const last = this.tree.statementAt(this.pending.at(count - 1));
+        if (
+            !is<Hold>(last) ||
+            !last.target.same(name) ||
+            last.authored ||
+            last.annotation !== null ||
+            last.variant !== null
+        ) {
+            return null;
+        }
+        return last.value;
+    }
+
+    unhold(this: mut<Frame>, name: Id<Binding>, inline: boolean): ExpressionId | null {
+        let value = this.held(name);
+        const count = this.pending.count();
+        const reserved = this.reservations.count();
+        if (
+            value === null &&
+            inline &&
+            this.choices !== 0 &&
+            reserved !== 0 &&
+            this.blocks.count() !== 0 &&
+            count > this.blocks.at(this.blocks.count() - 1)
+        ) {
+            const last = this.tree.statementAt(this.pending.at(count - 1));
+            const slot = this.tree.statementAt(this.reservations.at(reserved - 1));
+            if (
+                is<Assign>(last) &&
+                !last.authored &&
+                !last.assembly &&
+                last.target.same(name) &&
+                is<Declare>(slot) &&
+                !slot.authored &&
+                slot.variable.name.same(name) &&
+                this.tree.reads(name) === 1
+            ) {
+                this.reservations.truncate(reserved - 1);
+                value = last.value;
+            }
+        }
+        if (value !== null) {
+            this.pending.truncate(count - 1);
+            if (inline) {
+                this.tree.substitute(name, value);
+            }
+        }
+        return value;
+    }
+    private activeName(label: uint32): string | null {
+        for (let depth = this.loops.count(); depth > 0; depth -= 1) {
+            if (this.loops.at(depth - 1) === label) {
+                return rowAt(this.loopNames, depth - 1);
+            }
+        }
+        return null;
+    }
+    private loopName(source: string | null): string | null {
+        if (source === null) {
+            return null;
+        }
+        if (this.loops.count() === 0) {
+            return publicIdentifier(source);
+        }
+        let names = new RustNames();
+        names.reserve("", source);
+        for (let depth: uint32 = 0; depth < this.loops.count(); depth += 1) {
+            const used = rowAt(this.loopNames, depth);
+            if (used !== null) {
+                names.occupy("", used);
+            }
+        }
+        return names.claim("", source);
+    }
+    openLoop(this: mut<Frame>, label: uint32, direct: boolean, source: string | null): void {
+        const name = this.loopName(source);
+        const at = this.loops.count();
+        if (at === rowCount(this.loopNames)) {
+            appendRow(this.loopNames, name);
+        } else {
+            replaceRow(this.loopNames, at, name);
+        }
         this.loops.append(label);
         this.arms.openLoop(this.pending.count());
         this.labelsAtLoop.append(this.labels);
@@ -314,13 +448,26 @@ export class Frame {
         this.exits.replace(label, 0);
         this.continues.replace(label, direct ? 0 : 1);
     }
-    closeLoop(this: mut<Frame>, label: uint32, prepare: Block, test: ExpressionId | null): LoopHead {
+    closeLoop(
+        this: mut<Frame>,
+        label: uint32,
+        prepare: Block,
+        test: ExpressionId | null,
+        counter: Id<Binding> | null,
+    ): LoopHead {
         this.labelsAtLoop.pop();
         this.arms.closeLoop();
         if (this.loops.pop() !== label) {
             throw new Error("Unbalanced Rust loop");
         }
-        return new LoopHead(prepare, test, this.exits.at(label) !== 0, this.continues.at(label) > 1);
+        let head = new LoopHead(prepare, test, this.exits.at(label) !== 0, this.continues.at(label) > 1);
+        head.counter = this.continues.at(label) === 3 ? null : counter;
+        const name = rowAt(this.loopNames, this.loops.count());
+        if (head.outer && name !== null) {
+            head.name = name;
+            this.tree.reserveLabel(name);
+        }
+        return head;
     }
     cross(this: mut<Frame>, at: StatementRef | Point): void {
         const cut = this.boundary;
@@ -381,7 +528,63 @@ export class Frame {
         return staged;
     }
 
+    private armTest: ExpressionId | null;
+    private armTaken: boolean;
+    private armDepth: uint32;
+    private armFirst: uint32;
+
+    openArm(this: mut<Frame>, test: ExpressionId, taken: boolean): void {
+        this.armTest = test;
+        this.armTaken = taken;
+        this.armDepth = this.blocks.count() + 1;
+        this.armFirst = this.tree.expressions.count();
+    }
+
+    immediateArm(test: ExpressionId, taken: boolean, subject: ExpressionId): boolean {
+        const depth = this.blocks.count();
+        if (depth === 0 || this.tree.expressions.count() !== subject.position + 1) {
+            return false;
+        }
+        const opening = this.armTest;
+        if (
+            opening !== null &&
+            opening.same(test) &&
+            taken === this.armTaken &&
+            this.armDepth === depth &&
+            subject.position === this.armFirst
+        ) {
+            return true;
+        }
+        const end = this.pending.count();
+        if (end <= this.blocks.at(depth - 1) || subject.position !== this.settled.at(this.settled.count() - 1)) {
+            return false;
+        }
+        const last = this.tree.statementAt(this.pending.at(end - 1));
+        return is<Branch>(last) && last.test.same(test) && last.guard && (taken ? last.yes : last.no).count === 0;
+    }
+    pendingCount(): uint32 {
+        return this.pending.count();
+    }
+    pendingId(position: uint32): uint32 {
+        return this.pending.at(position).position;
+    }
+
+    private takeError(this: mut<Frame>): ExpressionId | null {
+        const count = this.pending.count();
+        if (this.blocks.count() === 0 || count <= this.blocks.at(this.blocks.count() - 1)) {
+            return null;
+        }
+        const last = this.tree.statementAt(this.pending.at(count - 1));
+        if (!is<ErrorValue>(last)) {
+            return null;
+        }
+        const error = last.value;
+        this.pending.truncate(count - 1);
+        return error;
+    }
+
     statement(this: mut<Frame>, value: owned<Statement>): void {
+        this.armTest = null;
         if (this.boundary !== null) {
             if (is<Finish>(value)) {
                 this.prefixExits = true;
@@ -401,24 +604,35 @@ export class Frame {
             const stop = value.target === "break 'outer";
             const direct = this.continues.at(label) === 0;
             const inside = depth !== 0 && this.labelsAtLoop.at(depth - 1) === this.labels;
-            if (direct && inside && this.loops.at(depth - 1) === label) {
+            const name = this.activeName(label);
+            const local = inside && this.loops.at(depth - 1) === label;
+            if (direct && local) {
                 this.pending.append(this.tree.addStatement(localJump(label, stop), depth));
                 return;
             }
             if (stop || direct) {
                 this.exits.replace(label, 1);
-                if (!stop) {
-                    this.pending.append(this.tree.addStatement(repeatLoop(label), depth));
+                if (!stop || name !== null) {
+                    let target = stop ? localJump(label, true) : repeatLoop(label);
+                    target.name = name;
+                    this.pending.append(this.tree.addStatement(target, depth));
                     return;
                 }
             } else {
-                this.continues.replace(label, 2);
+                if (!local || this.continues.at(label) !== 3) {
+                    this.continues.replace(label, local ? 2 : 3);
+                }
             }
         }
         if (is<Storage>(value)) {
             this.separated.storage(value.variable.name);
         }
-        this.pending.append(this.tree.addStatement(value, depth));
+        const raised = is<Return>(value) && value.failure && value.value === null ? this.takeError() : null;
+        if (raised !== null) {
+            this.pending.append(this.tree.addStatement(new Return(raised, false, true), depth));
+        } else {
+            this.pending.append(this.tree.addStatement(move(value), depth));
+        }
         const last = this.settled.count() - 1;
         const written = this.tree.expressions.count();
         this.settled.replace(last, written);
@@ -427,7 +641,11 @@ export class Frame {
     separateField(this: mut<Frame>, root: BindingRef, field: uint32): Id<Binding> {
         const optional = this.optionalSlot(root);
         const saved = optional ? this.separated.reserved(root.position, field) : null;
-        const name = saved ?? this.tree.bindings.add(new Binding(null, "field", optional, null));
+        const name =
+            saved ??
+            this.tree.bindings.add(
+                new Binding(null, new Temporary("field", primaryWord(fieldRole.names(null))), optional, null),
+            );
         if (optional && saved === null) {
             this.tree.markWrite(name);
             const holder = this.name(root);
@@ -629,12 +847,15 @@ export class Frame {
         const found = this.parts.lookup(id.position, index);
         return found === null ? null : new Id<Binding>(found);
     }
-    part(this: mut<Frame>, id: BindingRef, index: uint32): Id<Binding> {
+    part(this: mut<Frame>, page: Source, id: BindingRef, index: uint32): Id<Binding> {
         const found = this.existingPart(id, index);
         if (found !== null) {
             return found;
         }
-        const key = this.tree.bindings.add(new Binding(null, "part", false, null));
+        const root = page.body.binding(id);
+        const candidates = fieldNames(page.program, root.type, index, root.names);
+        const key = this.tree.bindings.add(new Binding(null, new Temporary("part", null), false, null));
+        this.origins.suggest(key, candidates);
         this.parts.insert(id.position, index, key.position);
         return key;
     }

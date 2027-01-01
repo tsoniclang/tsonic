@@ -1,6 +1,6 @@
 import { type TypeId, type PassingMode } from "../../types/rows/type-rows.js";
 import type { Id } from "../../base/identity/id.js";
-import { type ImplicitlyCopyable, is, type uint32 } from "../../platform/core.js";
+import { type owned, type ImplicitlyCopyable, is, type uint32 } from "../../platform/core.js";
 import type { ScopeId } from "./marks.js";
 import type { Origin } from "./origin.js";
 
@@ -48,7 +48,7 @@ export class SlotName implements ImplicitlyCopyable {
     readonly text: string | null;
     readonly origin: Origin;
 
-    constructor(text: string | null, origin: Origin) {
+    constructor(text: owned<string | null>, origin: Origin) {
         this.text = text;
         this.origin = origin;
     }

@@ -112,7 +112,7 @@ export class Fails implements ImplicitlyCopyable {
     readonly name: string;
     readonly possible: boolean;
 
-    constructor(name: string, possible: boolean) {
+    constructor(name: owned<string>, possible: boolean) {
         this.name = name;
         this.possible = possible;
     }
@@ -352,14 +352,14 @@ export type ClassFact = Category | Identity | Equality | Crossing | Released | N
 // One of the values that an input can have. An input without such a row takes every value.
 export class AllowedText implements ImplicitlyCopyable {
     readonly text: string;
-    constructor(text: string) {
+    constructor(text: owned<string>) {
         this.text = text;
     }
 }
 
 export class AllowedNumber implements ImplicitlyCopyable {
     readonly value: string;
-    private constructor(value: string) {
+    private constructor(value: owned<string>) {
         this.value = value;
     }
 
@@ -502,7 +502,7 @@ export const roleSimdGather = new RuntimeRole("simd.gather", false);
 export class ForeignFact implements ImplicitlyCopyable {
     readonly name: string;
     readonly value: string;
-    constructor(name: string, value: string) {
+    constructor(name: owned<string>, value: owned<string>) {
         this.name = name;
         this.value = value;
     }
@@ -579,7 +579,7 @@ export class DeviceFact implements ImplicitlyCopyable {
     readonly name: string;
     readonly value: string;
 
-    constructor(name: string, value: string) {
+    constructor(name: owned<string>, value: owned<string>) {
         this.name = name;
         this.value = value;
     }
@@ -640,7 +640,7 @@ export class MarkerFact implements ImplicitlyCopyable {
     readonly field: string;
     readonly place: AttributePlace | null;
 
-    constructor(key: string, value: string, field: string) {
+    constructor(key: owned<string>, value: owned<string>, field: owned<string>) {
         this.key = key;
         this.value = value;
         this.field = field;

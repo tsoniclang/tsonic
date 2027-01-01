@@ -1,6 +1,6 @@
 #![forbid(unsafe_code)]
 
-use crate::{BF16, F16, Text};
+use crate::{BF16, F16};
 use std::any::Any;
 use std::rc::Rc;
 
@@ -12,7 +12,7 @@ pub struct Unknown(Value);
 #[derive(Clone)]
 enum Value {
     Absent,
-    Words(Text),
+    Words(String),
     Truth(bool),
     Integer(i128),
     Unsigned(u128),
@@ -24,8 +24,8 @@ impl Unknown {
     pub fn absent() -> Self { Self(Value::Absent) }
     pub fn is_absent(&self) -> bool { matches!(self.0, Value::Absent) }
 
-    pub fn text(&self) -> Option<Text> {
-        if let Value::Words(value) = &self.0 { Some(value.clone()) } else { None }
+    pub fn text(&self) -> Option<&str> {
+        if let Value::Words(value) = &self.0 { Some(value.as_str()) } else { None }
     }
 
     pub fn truth(&self) -> Option<bool> {
@@ -64,8 +64,8 @@ impl Unknown {
     pub fn number<T: Recover>(&self) -> Option<T> { T::recover(self) }
 }
 
-impl From<Text> for Unknown {
-    fn from(value: Text) -> Self { Self(Value::Words(value)) }
+impl From<String> for Unknown {
+    fn from(value: String) -> Self { Self(Value::Words(value)) }
 }
 
 impl From<bool> for Unknown {
@@ -137,13 +137,17 @@ mod tests {
         assert!(Unknown::from(f32::NAN).number::<BF16>().unwrap().to_f64().is_nan());
         assert_eq!(Unknown::from(f64::INFINITY).number::<i64>(), None);
         assert_eq!(Unknown::from(3.5).number::<i8>(), None);
-        assert_eq!(Unknown::from(Text::literal("3")).number::<i32>(), None);
+        assert_eq!(Unknown::from(String::from("3")).number::<i32>(), None);
     }
 
     #[test]
     fn absence_is_a_value() {
         let value = Some(Unknown::absent());
         assert!(value.unwrap().is_absent());
+        let text = String::from("abc");
+        let bytes = text.as_ptr();
+        let stored = Unknown::from(text);
+        assert_eq!(stored.text().unwrap().as_ptr(), bytes);
         let handle = Unknown::handle(String::from("not a text"));
         let other = handle.clone();
         assert_eq!(other.text(), None);

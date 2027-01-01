@@ -1,15 +1,22 @@
+import type { Module, StaticValue } from "../../tree/item.js";
 /** [lld]
+ * Render the thread module lint in its header, before the imports collected from its implementation types.
+ * Put the authored dead code allowance only at the common root. Retain normal lints on separate support. Native adapters refer to links directly. Record declaration sites before measuring imports and breaks.
  * Owns: The use lines and the order of the items.
+ * One inline module per directory. Reference each physical file from its
+ * enclosing directory, with crate visibility across sibling directories.
+ * Collect the complete set of crate declarations before writing its directory tree once.
+ * Pass the authored positions of the completed module directly to its file.
  * Excludes: Choosing ownership, control flow or evaluation order.
  */
 
-import { design } from "../../design.js";
-import type { Parts } from "./imports.js";
+import { design } from "../../../design.js";
+import type { Parts, ImportNames } from "./imports.js";
 import type { owned } from "@platform/core";
 import type { List } from "@platform/list";
-import type { NativeAlias, Struct, Trait, SliceView } from "../tree/item.js";
-import { Authored, RustFile, RustVariant } from "./files.js";
-import type { Tree } from "../tree/tree.js";
+import type { NativeAlias, Struct, Trait, SliceView } from "../../tree/item.js";
+import { RustFile, RustVariant } from "../files.js";
+import type { Tree } from "../../tree/tree.js";
 
 /** [lld] Retain only the header, metadata and typed fragments until the appended definitions are known. */
 export class Draft {
@@ -18,23 +25,24 @@ export class Draft {
     body: Parts;
     variants: List<RustVariant>;
     statics: List<string>;
-    authored: List<Authored>;
 
-    constructor(prefix: string, path: string, header: string) {
+    constructor(prefix: owned<string>, path: owned<string>, header: owned<string>) {
         design();
     }
 
     /** [lld] Render once, shifting authored declaration and write lines by the use count. */
-    finish(this: owned<Draft>, tail: owned<Parts | null>): RustFile {
+    finish(this: owned<Draft>, tail: owned<Parts | null>, scopes: ImportNames): RustFile {
         design();
     }
 }
 
-/** [lld] Once usage is complete, print selected type definitions from the type tree in their source file. */
+/** [lld] Once usage and safety boundaries are complete, print the nested declarations and selected type definitions from the type tree in their source file. */
 export function definitions(
     draft: owned<Draft>,
     tree: Tree,
-    rows: List<Struct | NativeAlias | Trait | SliceView>,
+    rows: List<Struct | NativeAlias | Trait | SliceView | StaticValue>,
+    scopes: ImportNames,
+    children: List<Module>,
 ): RustFile {
     design();
 }
@@ -50,7 +58,7 @@ export function printModule(tree: Tree, publicTypes: Tree | null, path: string, 
 }
 
 /** [lld] Print the promised implementations into a file apart from the structs. Every other file keeps the lint against unsafe code. */
-export function printThreads(tree: Tree, path: string): RustFile | null {
+export function printThreads(tree: Tree, path: string, scopes: ImportNames): RustFile | null {
     design();
 }
 

@@ -4,7 +4,7 @@ import { Error, type mut } from "@platform/core";
 import { smallLiteral } from "../../tree/literal.js";
 import { numericType } from "../../layout/shape.js";
 import { concat, decimal } from "../../platform/format.js";
-import { Binary, Builtin, Cast, Method, Minus, Negated, type Expression, TextValue } from "../../tree/expression.js";
+import { Binary, Builtin, Cast, Method, Minus, Negated, type Expression } from "../../tree/expression.js";
 import type { Tree } from "../../tree/tree.js";
 import { modeWrapping, type NumericOperation, type NumericConversion } from "@types/domains/operators";
 import {
@@ -134,7 +134,6 @@ export function checked(
     row: NumericOperation,
     left: Id<Expression>,
     right: Id<Expression>,
-    place: string,
 ): Id<Expression> | null {
     const op = row.operator;
     if (floating(row.domain)) {
@@ -170,7 +169,6 @@ export function checked(
                 : rustCheckedMul;
         args.append(tree.expressions.add(new Binary(left, method, right)));
     }
-    args.append(tree.expressions.add(new TextValue(place, false)));
     const inputs = tree.expressions.run(args);
     return tree.expressions.add(new Builtin(path, inputs, true));
 }
@@ -196,14 +194,11 @@ function small(domain: NumericDomain): boolean {
     return domain.same(domainFloat16) || domain.same(domainBFloat16);
 }
 
-function invoke(tree: mut<Tree>, name: string, value: Id<Expression>, place: string | null): Id<Expression> {
+function invoke(tree: mut<Tree>, name: string, value: Id<Expression>, fails: boolean): Id<Expression> {
     let args = new IdList<Expression>();
     args.append(value);
-    if (place !== null) {
-        args.append(tree.expressions.add(new TextValue(place, false)));
-    }
     const run = tree.expressions.run(args);
-    return tree.expressions.add(new Builtin(name, run, place !== null));
+    return tree.expressions.add(new Builtin(name, run, fails));
 }
 
 export function single(tree: mut<Tree>, row: NumericOperation, value: Id<Expression>): Id<Expression> {
@@ -231,7 +226,6 @@ export function convert(
     tree: mut<Tree>,
     row: NumericConversion,
     value: Id<Expression>,
-    place: string,
     fails: boolean,
 ): Id<Expression> | null {
     if (row.from.same(row.to)) {
@@ -249,16 +243,16 @@ export function convert(
         if (!floating(row.from) && widthOf(row.from) < 64) {
             source = tree.expressions.add(new Cast(value, signedInteger(row.from) ? "i64" : "u64"));
         }
-        return invoke(tree, concat(to.name, "::from"), source, null);
+        return invoke(tree, concat(to.name, "::from"), source, false);
     }
     if (!fails) {
         return tree.expressions.add(new Cast(source, to.name));
     }
     if (!floating(row.from)) {
-        return invoke(tree, "tsonic_runtime::number::convert", source, place);
+        return invoke(tree, "tsonic_runtime::number::convert", source, true);
     }
     const widened = tree.expressions.add(new Cast(source, "f64"));
-    return invoke(tree, concat("tsonic_runtime::number::", concat(to.name, "::from_float")), widened, place);
+    return invoke(tree, concat("tsonic_runtime::number::", concat(to.name, "::from_float")), widened, true);
 }
 
 // A signed value with a statically valid count. Unsigned domains already use ordinary right shift.

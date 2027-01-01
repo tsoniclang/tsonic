@@ -5,7 +5,7 @@
 import { design } from "../../design.js";
 import type { InstanceId, ModuleConstantId } from "../../core/storage/key.js";
 import type { Origin } from "../../core/storage/origin.js";
-import type { ImplicitlyCopyable, mut, uint32 } from "../../platform/core.js";
+import type { owned, ImplicitlyCopyable, mut, uint32 } from "../../platform/core.js";
 import type { Fault } from "../../types/domains/operators.js";
 import type { TypeId } from "../../types/rows/type-rows.js";
 import type { Shortage } from "./account.js";
@@ -69,7 +69,7 @@ export class Escaped implements ImplicitlyCopyable {
     readonly text: string;
     readonly trail: TrailId;
 
-    constructor(fault: Fault, text: string, trail: TrailId) {
+    constructor(fault: Fault, text: owned<string>, trail: TrailId) {
         design();
     }
 }

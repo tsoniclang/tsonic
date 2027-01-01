@@ -1,5 +1,12 @@
+import type { Run } from "../tree/run.js";
+import type { SourceSite } from "@program/targets/refusal";
 /** [lld]
+ * Give the origin of a whole reference its lifetime even when the selected element would pass by value in a closed routine.
  * Owns: Rust signatures, execution form and completion of one native item.
+ * Read declaration comments from CommentGroup.items. Keep documentation and trailing lines on their declaration.
+ * Reuse the same line storage for statement comments. Treat docs inside a function as ordinary comments.
+ * Use the result origin for a shared function and retain separate parameters for the implementation and its method.
+ * Apply the result origin lifetime to a whole-enum reference when the body returns such an address.
  * Excludes: Converting a producer to a second entry by inspecting consumers.
  */
 
@@ -18,8 +25,19 @@ export function needsFrame(body: SelectedBody): boolean {
 }
 
 /** [lld] A SequenceBody seals one named producer. Use the initial closed entry for its unopened state. At each yield retain the selected resume point and context, active ends and places from Resumption.live and support. Its mutable step and consuming close use their own selected failure contracts. AsyncSequence keeps the waiting request gate. */
-/** [lld] Bind the selected implicit and authored parameters, result and failure type and put the completed block in its lexical, ready or pinned Rust form. */
-/** [lld] Apply independentInput only to owned or writable parameter contents, counting the receiver. Keep the lifetime of its address. */
+/** [lld] Mark the first receiver from the selected RoutineName. Bind the selected implicit and authored parameters, result and failure type and put the completed block in its lexical, ready or pinned Rust form. */
+/** [lld] Apply independentInput only to owned or writable parameter contents, counting the receiver. Keep the lifetime of its address. A native one-shot closure owns its record and lends it to the selected body. */
 export function sealRoutine(frame: mut<Frame>, page: Source, block: Block, effects: Effects): Routine | Refusal {
+    design();
+}
+
+/** [lld] Return the selected leading or trailing comment lines, with documentation enabled only for declarations. */
+export function sourceNotes(
+    frame: mut<Frame>,
+    page: Source,
+    site: SourceSite,
+    trailing: boolean,
+    docs: boolean,
+): Run<string> | null {
     design();
 }

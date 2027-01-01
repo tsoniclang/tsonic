@@ -53,7 +53,7 @@ fn exercise(limit: u32, mode: &'static str, error: Option<&str>, expected: &[&st
         }
     });
     if let Some(message) = error {
-        assert_eq!(result.unwrap_err().message().as_str(), message);
+        assert_eq!(result.unwrap_err().message(), message);
     } else { result.unwrap(); }
     assert_eq!(trace(), expected, "{mode}");
 }

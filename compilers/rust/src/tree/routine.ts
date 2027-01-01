@@ -1,4 +1,4 @@
-import { is, type ImplicitlyCopyable, type uint32 } from "@platform/core";
+import { type owned, is, type ImplicitlyCopyable, type uint32 } from "@platform/core";
 import type { Mark } from "./attribute.js";
 import type { Block } from "./block.js";
 import type { Run } from "./run.js";
@@ -47,11 +47,26 @@ export class RoutineName implements ImplicitlyCopyable {
     readonly owner: string | null;
     readonly name: string;
 
-    constructor(module: string, worker: string, owner: string | null, name: string) {
+    readonly method: boolean;
+
+    constructor(
+        module: owned<string>,
+        worker: owned<string>,
+        owner: owned<string | null>,
+        name: owned<string>,
+        method: boolean,
+    ) {
         this.module = module;
         this.worker = worker;
+        this.method = method;
         this.owner = owner;
         this.name = name;
+    }
+
+    directMethod(byReference: boolean): boolean {
+        // A consuming trait can win before Rust borrows the receiver for an inherent method.
+        const consumes = this.name === "into" || this.name === "try_into" || this.name === "release";
+        return this.method && !(byReference && consumes);
     }
 
     scope(): string {
@@ -61,7 +76,14 @@ export class RoutineName implements ImplicitlyCopyable {
 }
 
 export class Routine implements ImplicitlyCopyable {
+    parameters: Run<Type> | null;
+    ownerParameters: Run<Type> | null;
+    predicates: Run<Type> | null;
+    ownerActuals: Run<Type> | null;
+    application: uint32 | null;
     prefix: Block | null;
+    leading: Run<string> | null;
+    trailing: Run<string> | null;
     prefixExits: boolean;
     // The body never waits and borrows inputs of its caller, so it runs at the call and the task holds only its result.
     ready: boolean;
@@ -80,15 +102,22 @@ export class Routine implements ImplicitlyCopyable {
     readonly effects: Effects;
 
     constructor(name: string | RoutineName, inputs: Run<Parameter>, result: Type, body: Block, effects: Effects) {
+        this.parameters = null;
+        this.predicates = null;
+        this.ownerParameters = null;
+        this.ownerActuals = null;
+        this.application = null;
         this.scoped = false;
         this.outlives = false;
         this.prefix = null;
+        this.leading = null;
+        this.trailing = null;
         this.prefixExits = false;
         this.ready = false;
         this.hasExecutor = false;
         this.ownerLifetimes = 0;
         this.ownerNames = null;
-        this.item = is<string>(name) ? new RoutineName("", name, null, name) : name;
+        this.item = is<string>(name) ? new RoutineName("", name, null, name, false) : name;
         this.inputs = inputs;
         this.result = result;
         this.body = body;

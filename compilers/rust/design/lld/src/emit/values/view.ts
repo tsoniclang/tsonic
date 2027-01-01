@@ -1,6 +1,7 @@
 /** [lld]
  * Owns: Native interface views.
  * Distinguish a borrowed call result from an owned arm that needs storage outside a choice.
+ * If one retained choice edge computes an owner, reserve a home outside the branch before lending it. Keep a reference edge intact.
  * Excludes: Visiting operands or recovering a shared decision.
  */
 
@@ -52,5 +53,21 @@ export function sameForm(
 
 /** [lld] Wrap or project the selected representation. Keep the required backing and no longer lifetime. */
 export function view(frame: mut<Frame>, page: Source, row: Cast<Use>, value: ExpressionId): ExpressionId {
+    design();
+}
+
+/** [lld] Select the observed left value for coalescence. Preserve a whole optional address on both branches when the consumer reads that representation. Otherwise take a saved owner, use the ordinary union conversion to own a borrowed payload, or make the required view. */
+export function coalesceTest(
+    frame: mut<Frame>,
+    page: Source,
+    consumer: Use,
+    node: Coalesce<Use>,
+    left: ExpressionId,
+): ExpressionId {
+    design();
+}
+
+/** [lld] A whole-enum branch borrows its original place. Extend the storage of a computed owner beyond the branch. */
+export function wholeArm(frame: mut<Frame>, page: Source, use: Use, value: ExpressionId, target: TypeId): ExpressionId {
     design();
 }

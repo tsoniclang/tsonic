@@ -74,7 +74,7 @@ export class Tree {
         design();
     }
     /** [lld] The struct is a read of a union with this number of origins. */
-    markView(this: mut<Tree>, binding: Id<Binding>, origins: uint32): void {
+    markView(this: mut<Tree>, binding: Id<Binding>, count: uint32): void {
         design();
     }
     viewOrigins(binding: Id<Binding>): uint32 {

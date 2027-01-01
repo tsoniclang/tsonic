@@ -68,7 +68,7 @@ export type Location = Whole | SlicePlace;
 export class TextValue implements ImplicitlyCopyable {
     readonly text: string;
 
-    constructor(text: string) {
+    constructor(text: owned<string>) {
         this.text = text;
     }
 }
@@ -103,7 +103,7 @@ export class ErrorValue implements ImplicitlyCopyable {
     // Where it was thrown for the first time.
     readonly trail: TrailId | null;
 
-    constructor(fault: Fault, text: string, trail: TrailId | null) {
+    constructor(fault: Fault, text: owned<string>, trail: TrailId | null) {
         this.fault = fault;
         this.text = text;
         this.trail = trail;

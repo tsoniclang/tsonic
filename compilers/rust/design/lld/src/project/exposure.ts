@@ -15,9 +15,10 @@ import type { Tree } from "../tree/tree.js";
 import { RustPublicType } from "./manifest.js";
 
 export class Spellings {
-    constructor() {
+    constructor(styleNames: boolean, types: boolean) {
         design();
     }
+    /** [lld] Reserve exposed source words before selecting keyword spellings, then qualify repeated exports by their original module identities. The package and each path component use moduleWord. */
     add(this: mut<Spellings>, name: string, home: Module | null): void {
         design();
     }

@@ -4,7 +4,7 @@
  */
 
 import { design } from "../../design.js";
-import { type ImplicitlyCopyable, type mut, type uint32 } from "@platform/core";
+import { type owned, type ImplicitlyCopyable, type mut, type uint32 } from "@platform/core";
 import type { Program } from "@program/rows/program";
 import { Refusal } from "@program/targets/refusal";
 import { Mark } from "../tree/attribute.js";
@@ -12,7 +12,7 @@ import { Mark } from "../tree/attribute.js";
 class Imported implements ImplicitlyCopyable {
     readonly path: string;
     readonly derive: boolean;
-    constructor(path: string, derive: boolean) {
+    constructor(path: owned<string>, derive: boolean) {
         design();
     }
 }

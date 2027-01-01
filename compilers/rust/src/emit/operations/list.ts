@@ -1,13 +1,18 @@
+import type { ExpressionRef } from "@core/bodies/structure";
 import { eventAt, handled, outcomesAt, written } from "../frame/events.js";
 import { AsyncSequence, SequenceBody, Task, nativeSignal, signalFailed } from "@program/targets/control/bodies";
-import { kindSlice } from "@types/domains/domains";
+import type { Projection, Field, SharedField, ArmValue, ThroughLoan } from "@core/bodies/expressions";
+import { Element } from "@core/bodies/expressions";
+import { afterValue, checkedValue } from "../expressions/results.js";
+import { proceed } from "../cleanup/entries.js";
+import { kindArray, kindSlice } from "@types/domains/domains";
 import type { ConstantId } from "@core/storage/constant";
 import type { Fault } from "@types/domains/operators";
-import { Address, Builtin, type Expression, Fallible, Method, TextValue } from "../../tree/expression.js";
+import { Address, Variable, Builtin, type Expression, Fallible, Method } from "../../tree/expression.js";
 import { Hold, Pair } from "../../tree/statement.js";
 import { constant } from "../values/constant.js";
 import { Forms } from "../types/typing.js";
-import { discard, location, readAddress } from "../expressions/places.js";
+import { discard, indexedPlace, location, readAddress, sharedReference } from "../expressions/places.js";
 import { depart } from "../cleanup/entries.js";
 import { directFinish } from "../cleanup/route.js";
 import type { Source } from "../frame/source.js";
@@ -16,6 +21,10 @@ import { Error, type borrow, is, type mut } from "@platform/core";
 import type { Split } from "@core/bodies/statements";
 import {
     BoundCheck,
+    CopyValue,
+    SelectOnly,
+    Lend,
+    Immediate,
     type Event,
     Location,
     MeasuredLength,
@@ -27,7 +36,28 @@ import {
     type Use,
 } from "@program/targets/control/events";
 import type { ExpressionId, Frame } from "../frame/frame.js";
-import { placeText } from "../frame/link.js";
+
+function selector(frame: mut<Frame>, page: Source, use: Use, index: ExpressionId): ExpressionId {
+    const saved = use.save;
+    const variable = frame.tree.expressionAt(index);
+    if (saved === null || !is<Variable>(variable) || !variable.name.same(frame.name(saved)) || use.convert !== null) {
+        return index;
+    }
+    const slot = page.body.binding(saved);
+    if (
+        slot.mutable ||
+        slot.storage.addressRequired ||
+        slot.storage.captured ||
+        slot.storage.escapes ||
+        slot.storage.suspended ||
+        slot.storage.requiresBacking ||
+        slot.storage.conditional ||
+        !page.program.types.kind(slot.type).numeric()
+    ) {
+        return index;
+    }
+    return frame.unhold(variable.name, true) ?? index;
+}
 
 export function bound(frame: mut<Frame>, page: Source, event: Event, base: ExpressionId): void {
     const check: borrow<Fault | BoundCheck | null> = event.check;
@@ -43,7 +73,7 @@ export function bound(frame: mut<Frame>, page: Source, event: Event, base: Expre
     const key: borrow<Location | ConstantId> = check.index;
     const index = is<Location>(key) ? location(frame, page, key) : constant(frame.tree, forms, key);
     const limit: borrow<Location | ConstantId | MeasuredLength> = check.length;
-    let length: ExpressionId | null = null;
+    let measured: ExpressionId | null;
     if (is<MeasuredLength>(limit)) {
         let sizes = new IdList<Expression>();
         sizes.append(frame.expression(new Method(base, "len")));
@@ -51,13 +81,12 @@ export function bound(frame: mut<Frame>, page: Source, event: Event, base: Expre
         const count = frame.expression(new Builtin("tsonic_runtime::list::count", inputs, false));
         const home = frame.name(limit.binding);
         frame.statement(new Hold(home, count));
-        length = frame.local(limit.binding);
+        measured = frame.local(limit.binding);
     } else if (is<Location>(limit)) {
-        length = location(frame, page, limit);
+        measured = location(frame, page, limit);
     } else {
-        length = constant(frame.tree, forms, limit);
+        measured = constant(frame.tree, forms, limit);
     }
-    const measured = length;
     if (index === null || measured === null) {
         throw new Error("Missing Rust bound operand");
     }
@@ -65,8 +94,8 @@ export function bound(frame: mut<Frame>, page: Source, event: Event, base: Expre
     let args = new IdList<Expression>();
     args.append(index);
     args.append(measured);
-    args.append(frame.expression(new TextValue(placeText(page.program, event.site), false)));
-    const call = new Builtin(path, frame.tree.expressions.run(args), true);
+    let call = new Builtin(path, frame.tree.expressions.run(args), true);
+    call.typedIntegers = true;
     const value = frame.expression(call);
     const outcome: borrow<Outcome | null> = outcomesAt(page.body, event, frame.context).failed;
     if (
@@ -101,7 +130,6 @@ export function split(frame: mut<Frame>, page: Source, row: Split<Use>, source: 
     args.append(direct ? source : frame.expression(new Address(source, row.source.mode.mutable(), false)));
     args.append(at);
     const event = eventAt(page.body, row.begin);
-    args.append(frame.expression(new TextValue(placeText(page.program, event.site), false)));
     const name = row.mode.mutable() ? "tsonic_runtime::slice::split_mut" : "tsonic_runtime::slice::split";
     const outcome: borrow<Outcome | null> = outcomesAt(page.body, event, frame.context).failed;
     if (
@@ -114,7 +142,8 @@ export function split(frame: mut<Frame>, page: Source, row: Split<Use>, source: 
     } else {
         written(frame, page, event, signalFailed, outcome);
     }
-    const call = new Builtin(name, frame.tree.expressions.run(args), is<Path>(outcome));
+    let call = new Builtin(name, frame.tree.expressions.run(args), is<Path>(outcome));
+    call.typedIntegers = true;
     const value = frame.expression(call);
     let result = value;
     if (!is<Path>(outcome)) {
@@ -130,4 +159,88 @@ export function split(frame: mut<Frame>, page: Source, row: Split<Use>, source: 
         result = frame.expression(new Fallible(value, failed, false));
     }
     return new Pair(frame.name(row.left), frame.name(row.right), result);
+}
+
+export class ElementOperands {
+    readonly base: ExpressionId;
+    readonly index: ExpressionId;
+    constructor(base: ExpressionId, index: ExpressionId) {
+        this.base = base;
+        this.index = index;
+    }
+}
+
+export function element(
+    frame: mut<Frame>,
+    page: Source,
+    node: Projection<Use>,
+    use: Use,
+    operands: ElementOperands,
+): ExpressionId {
+    const part: borrow<Element<Use> | Field | SharedField | ArmValue | ThroughLoan> = node.part;
+    if (!is<Element<Use>>(part)) {
+        throw new Error("Missing element projection");
+    }
+    const type = page.body.expression(node.base.expression).type;
+    const fixed = page.program.types.kind(type).same(kindArray);
+    const event = eventAt(page.body, part.bounds);
+    const check: borrow<Fault | BoundCheck | null> = event.check;
+    const direct = immediateRead(frame, use);
+    const base = operands.base;
+    if (
+        direct &&
+        event.reachable &&
+        is<BoundCheck>(check) &&
+        !check.inclusive &&
+        is<MeasuredLength>(check.length) &&
+        !is<Proven>(check.policy) &&
+        (!is<TestOnly>(check.policy) || page.layout.test)
+    ) {
+        const index = selector(frame, page, part.selector, operands.index);
+        const lent = page.program.types.kind(type).same(kindSlice) || readAddress(frame, page, node.base, base);
+        let args = new IdList<Expression>();
+        args.append(lent ? base : sharedReference(frame, base));
+        args.append(index);
+        let call = new Builtin("tsonic_runtime::slice::at", frame.tree.expressions.run(args), true);
+        call.typedIntegers = true;
+        call.convertFailure = true;
+        const value = frame.expression(call);
+        const checked = checkedValue(frame, page, part.bounds, value, false);
+        if (checked === null) {
+            throw new Error("Element read without an address");
+        }
+        const address = afterValue(frame, page, checked, part.bounds);
+        frame.tree.referenceResult(address);
+        return frame.tree.loanPlace(address);
+    }
+    bound(frame, page, event, base);
+    proceed(frame, page, part.bounds);
+    const fold = direct && (check === null || (is<BoundCheck>(check) && is<Proven>(check.policy)));
+    const index = fold ? selector(frame, page, part.selector, operands.index) : operands.index;
+    return indexedPlace(frame, base, index, fixed);
+}
+
+function immediateRead(frame: Frame, use: Use): boolean {
+    if (is<CopyValue>(use.access)) {
+        return true;
+    }
+    if (!use.mode.read()) {
+        return false;
+    }
+    if (is<Lend>(use.access)) {
+        return is<Immediate>(use.activation);
+    }
+    const base = frame.readBase;
+    return (
+        base !== null &&
+        base.position === use.expression.position &&
+        is<SelectOnly>(use.access) &&
+        use.save === null &&
+        use.convert === null &&
+        use.separated === null
+    );
+}
+
+export function readBase(frame: Frame, node: Projection<Use>, use: Use): ExpressionRef | null {
+    return is<Field>(node.part) && immediateRead(frame, use) ? node.base.expression : null;
 }

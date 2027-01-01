@@ -53,7 +53,8 @@ export function main(): void {
     let reader = new Reader(new Inspections());
     const files: string[] = ["inputs", "src/inputs.rs"];
     const modules = applicationModules(".", files, reader);
-    if (modules.len() !== 1 || !modules[0].error.isEmpty()) throw new Error("native inputs");
+    if (modules.len() !== 1) throw new Error("native inputs");
+    if (!modules[0].error.isEmpty()) throw new Error(modules[0].error);
     let sawJob = false;
     let sawGuard = false;
     let sawMutex = false;

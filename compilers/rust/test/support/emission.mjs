@@ -12,12 +12,15 @@ function string(text) {
 
 function literal(value, type) {
     const loan = type.match(/^&(?:'a )?(mut )? *(.*)$/);
+    if (type === "str" || (loan && loan[2] === "str")) {
+        return string(value);
+    }
     if (loan) {
         const inner = literal(value, loan[2]);
         return "&" + (loan[1] ?? "") + (loan[2] === "f32" ? "(" + inner + ")" : inner);
     }
-    if (type === "tsonic_runtime::Text") {
-        return "tsonic_runtime::Text::literal(" + string(value) + ")";
+    if (type === "String") {
+        return "String::from(" + string(value) + ")";
     }
     if (type === "bool") {
         return String(value);
@@ -59,7 +62,7 @@ function literal(value, type) {
     throw new Error("No Rust test input for " + type);
 }
 
-const scalar = /^(?:[iu](?:8|16|32|64)|bool|f32|f64|tsonic_runtime::(?:B?F16|Text))$/;
+const scalar = /^(?:[iu](?:8|16|32|64)|bool|f32|f64|tsonic_runtime::B?F16|String|str)$/;
 
 export function resultAnswers(project) {
     const variants = project.files.flatMap(file => file.variants);
@@ -90,12 +93,12 @@ function compatible(value, type) {
         return false;
     }
     if (typeof value === "string") {
-        return type === "tsonic_runtime::Text";
+        return type === "String" || type === "str";
     }
     if (typeof value === "boolean") {
         return type === "bool";
     }
-    return type !== "tsonic_runtime::Text" && type !== "bool";
+    return type !== "String" && type !== "str" && type !== "bool";
 }
 
 function input(project, locals, value, type) {
@@ -120,7 +123,7 @@ function input(project, locals, value, type) {
     const [arm] = matches;
     const loan = arm.payload.match(/^&\s*(.+)$/);
     let payload = literal(value, loan ? loan[1] : arm.payload);
-    if (loan) {
+    if (loan && loan[1] !== "str") {
         // The provider outlives both the invocation and the result observation.
         const name = "provider_" + locals.length;
         locals.push("let " + name + " = " + payload + ";");

@@ -8,7 +8,7 @@ import type { List } from "../../platform/list.js";
 import { design } from "../../design.js";
 import { TextIndex } from "../../base/text/text-index.js";
 import { Uint32Vector } from "../../base/identity/uint32-vector.js";
-import { type mut, type owned, type uint32 } from "../../platform/core.js";
+import { type borrow, type mut, type owned, type uint32 } from "../../platform/core.js";
 import type { UnitSource } from "../../source/project.js";
 import { Span } from "../../source/span.js";
 import { type Production } from "../nodes/production.js";
@@ -61,7 +61,8 @@ export class FileTree {
         design();
     }
 
-    text(index: uint32): string {
+    /** [lld] Lend the text from the production in the table, preserving the file as its origin. */
+    text(index: uint32): borrow<string, this> {
         design();
     }
 }

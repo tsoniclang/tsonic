@@ -27,13 +27,13 @@ export class CargoImport {
     error: string;
     missing: string;
 
-    constructor(folder: string, module: string) {
+    constructor(folder: owned<string>, module: owned<string>) {
         design();
     }
 }
 
 export class CargoEdges {
-    constructor(project: string) {
+    constructor(project: owned<string>) {
         design();
     }
 

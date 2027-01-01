@@ -1,13 +1,22 @@
 import { PairIndex } from "@base/identity/pair-index";
 import type { Id } from "@base/identity/id";
 import { IdList } from "@base/identity/list";
-import { Error, is, move, type mut, type uint32, type origins, type owned } from "@platform/core";
+import {
+    Error,
+    is,
+    move,
+    type ImplicitlyCopyable,
+    type mut,
+    type uint32,
+    type origins,
+    type owned,
+} from "@platform/core";
 import { type Uint32Vector, zeros } from "@base/identity/uint32-vector";
 import type { Binding } from "../tree/binding.js";
 import type { Run } from "../tree/run.js";
 import { Literal } from "../tree/literal.js";
 import { decimal, concat } from "../platform/format.js";
-import { binding, pattern } from "./names.js";
+import { binding, closeVariant, openVariant, pattern } from "./names.js";
 import type { Writer } from "./writer.js";
 import {
     Address,
@@ -22,7 +31,6 @@ import {
     Matches,
     Optional,
     Payload,
-    type VariantPath,
 } from "../tree/expression.js";
 import type { HeldPart } from "../tree/statement.js";
 import type { Tree } from "../tree/tree.js";
@@ -249,6 +257,18 @@ export function groupedElement(
     out.text(" }");
 }
 
+export function absentSubject(tree: Tree, test: Expression): Id<Expression> | null {
+    if (!is<Matches>(test)) {
+        return null;
+    }
+    const tags = test.tags;
+    if (is<boolean>(tags) || tags.count !== 1) {
+        return null;
+    }
+    const tag = tree.tags.at(tree.tags.item(tags, 0));
+    return tag.path === "" ? test.value : null;
+}
+
 type Print = (out: mut<Writer>, tree: Tree, id: Id<Expression>) => void;
 
 // A place below an arm of a union is one match whose pattern ends at the place.
@@ -272,14 +292,18 @@ export class ArmPrinter {
                 return;
             }
             out.text("matches!(");
+            const argumentsGroup = out.parts.begin(out.depth, "");
             this.expression(out, tree, row.value);
-            out.text(", ");
+            out.parts.separator();
+            const group = out.parts.begin(out.depth, null);
             for (let i: uint32 = 0; i < tags.count; i += 1) {
                 if (i !== 0) {
-                    out.text(" | ");
+                    out.parts.infix("|");
                 }
                 pattern(out, tree.tags.at(tree.tags.item(tags, i)), false);
             }
+            out.parts.end(group, "", null);
+            out.parts.end(argumentsGroup, "", "");
             out.text(")");
             return;
         }
@@ -288,9 +312,11 @@ export class ArmPrinter {
         }
         out.text(row.boxed ? "(match " : "match ");
         this.expression(out, tree, row.value);
-        out.text(" { ");
+        const arms = beginArms(out);
         pattern(out, row.tag, true);
-        out.text(" => payload, _ => unreachable!() }");
+        out.text(" => ");
+        out.text(row.tag.word);
+        endArms(out, arms, false, false);
         if (row.boxed) {
             out.text(").into_inner()");
         }
@@ -343,17 +369,32 @@ export class ArmPrinter {
             return false;
         }
         const write = loan ?? changing(tree, id);
-        out.text(loan === null ? "*(match " : "match ");
         const whole = tree.expressionAt(first);
+        if (
+            !write &&
+            first.same(id) &&
+            is<Payload>(whole) &&
+            !whole.boxed &&
+            is<Variable>(tree.expressionAt(whole.owner))
+        ) {
+            if (loan === null) {
+                out.text("*");
+            }
+            this.expression(out, tree, whole.owner);
+            out.text(".as_ref().unwrap()");
+            return true;
+        }
+        out.text(loan === null ? "*(match " : "match ");
         const place = this.scrutinee(out, tree, armOwner(tree, first), write);
-        out.text(" { ");
-        this.steps(out, tree, id, first, place ? (write ? "ref mut payload" : "ref payload") : "payload");
+        const arms = beginArms(out);
         const last = tree.expressionAt(id);
+        const word = armBinding(tree, id);
+        projection(out, tree, id, first, place ? concat(write ? "ref mut " : "ref ", word) : word);
         const boxed = is<Extract>(last) ? last.boxed : is<Payload>(last) && last.boxed;
-        out.text(boxed ? (write ? " => &mut **payload" : " => &**payload") : " => payload");
-        out.text(
-            is<Common>(whole) && whole.exhaustive && fieldsOnly(tree, id, first) ? " }" : ", _ => unreachable!() }",
-        );
+        out.text(boxed ? (write ? " => &mut **" : " => &**") : " => ");
+        out.text(word);
+        const fields = fieldsOnly(tree, id, first);
+        endArms(out, arms, fields && is<Common>(whole) && whole.exhaustive, fields && is<Payload>(whole));
         if (loan === null) {
             out.text(")");
         }
@@ -388,13 +429,10 @@ export class ArmPrinter {
         const arm = armOf(tree, single.place);
         const first = this.outermost(tree, arm) ?? arm;
         const place = this.scrutinee(out, tree, armOwner(tree, first), write);
-        out.text(" { ");
-        let all = new IdList<HeldPart>();
-        for (let i: uint32 = 0; i < parts.count; i += 1) {
-            all.append(tree.heldParts.item(parts, i));
-        }
-        this.steps(out, tree, arm, first, partsPattern(tree, all, place, 0));
-        out.text(concat(" => (", concat(names, "), _ => unreachable!() }")));
+        const arms = beginArms(out);
+        projection(out, tree, arm, first, new HeldFields(parts, place));
+        out.text(concat(" => (", concat(names, ")")));
+        endArms(out, arms, false, first.same(arm) && is<Payload>(tree.expressionAt(first)));
     }
 
     // A place keeps its other parts free. A value is lent, and the pattern binds by default.
@@ -410,49 +448,45 @@ export class ArmPrinter {
         return place;
     }
 
-    private steps(out: mut<Writer>, tree: Tree, id: Id<Expression>, first: Id<Expression>, inner: string): void {
-        const row = tree.expressionAt(id);
-        let text = inner;
-        if (is<Field>(row)) {
-            const structure = row.structure ?? "";
-            text = fieldPattern(structure, row.name, inner);
-            return this.steps(out, tree, row.object, first, text);
-        }
-        if (is<Extract>(row)) {
-            text = tagPattern(row.tag, inner);
-        } else if (is<Payload>(row)) {
-            text = concat("Some(", concat(inner, ")"));
-        } else if (is<Common>(row)) {
-            text = "";
-            for (let i: uint32 = 0; i < row.fields.count; i += 1) {
-                const field = tree.projections.at(tree.projections.item(row.fields, i));
-                const part = tagPattern(field.tag, fieldPattern(field.structure ?? "", field.name, inner));
-                text = i === 0 ? part : concat(text, concat(" | ", part));
-            }
-        }
-        if (id.same(first)) {
-            return out.text(text);
-        }
-        this.steps(out, tree, armOwner(tree, id), first, text);
-    }
-
     // An arm of a union of loans holds a reference, and a block has no pattern.
     private common(out: mut<Writer>, tree: Tree, row: Common): void {
         out.text("*(match ");
-        let inner = "payload";
-        if (this.scrutinee(out, tree, row.owner, row.write)) {
-            inner = row.write ? "ref mut payload" : "ref payload";
-        }
-        out.text(" { ");
+        const place = this.scrutinee(out, tree, row.owner, row.write);
+        const arms = beginArms(out);
         for (let i: uint32 = 0; i < row.fields.count; i += 1) {
+            if (i !== 0) {
+                out.parts.separator();
+            }
             const field = tree.projections.at(tree.projections.item(row.fields, i));
-            out.text(tagPattern(field.tag, inner));
-            out.text(row.write ? " => &mut payload." : " => &payload.");
+            const word = field.tag.word;
+            openVariant(out, field.tag);
+            out.text(place ? concat(row.write ? "ref mut " : "ref ", word) : word);
+            closeVariant(out, field.tag);
+            out.text(row.write ? " => &mut " : " => &");
+            out.text(word);
+            out.text(".");
             out.text(field.name);
-            out.text(", ");
         }
-        out.text(row.exhaustive ? " })" : "_ => unreachable!() })");
+        endArms(out, arms, row.exhaustive, false);
+        out.text(")");
     }
+}
+
+function armBinding(tree: Tree, id: Id<Expression>): string {
+    const row = tree.expressionAt(id);
+    if (is<Field>(row)) {
+        return row.name;
+    }
+    if (is<Extract>(row)) {
+        return row.tag.word;
+    }
+    if (is<Payload>(row)) {
+        return row.word;
+    }
+    if (is<Common>(row) && row.fields.count !== 0) {
+        return tree.projections.at(tree.projections.item(row.fields, 0)).name;
+    }
+    throw new Error("Missing Rust projection binding");
 }
 
 function nameable(tree: Tree, row: Common): boolean {
@@ -527,15 +561,134 @@ function fieldRow(tree: Tree, id: Id<Expression>): Field {
     return row;
 }
 
+function beginArms(out: mut<Writer>): uint32 {
+    out.text(" {");
+    return out.parts.arms(out.depth);
+}
+
+function endArms(out: mut<Writer>, arms: uint32, exhaustive: boolean, option: boolean): void {
+    if (!exhaustive) {
+        out.parts.separator();
+        out.text(option ? "None => unreachable!()" : "_ => unreachable!()");
+    }
+    out.parts.end(arms, " ", ",");
+    out.text("}");
+}
+
+class HeldFields implements ImplicitlyCopyable {
+    readonly parts: Run<HeldPart>;
+    readonly place: boolean;
+    constructor(parts: Run<HeldPart>, place: boolean) {
+        this.parts = parts;
+        this.place = place;
+    }
+}
+
+// The place points to its parent. Print from the tested arm inwards so
+// each path is resolved by the import planner before measuring the pattern.
+function projection(
+    out: mut<Writer>,
+    tree: Tree,
+    id: Id<Expression>,
+    first: Id<Expression>,
+    leaf: string | HeldFields,
+): void {
+    let path = new IdList<Expression>();
+    let current = id;
+    while (true) {
+        path.append(current);
+        if (current.same(first)) {
+            break;
+        }
+        const row = tree.expressionAt(current);
+        current = is<Field>(row) ? row.object : armOwner(tree, current);
+    }
+    nested(out, tree, path, path.count(), leaf);
+}
+
+function nested(
+    out: mut<Writer>,
+    tree: Tree,
+    path: IdList<Expression>,
+    count: uint32,
+    leaf: string | HeldFields,
+): void {
+    if (count === 0) {
+        if (is<string>(leaf)) {
+            return out.text(leaf);
+        }
+        let all = new IdList<HeldPart>();
+        for (let i: uint32 = 0; i < leaf.parts.count; i += 1) {
+            all.append(tree.heldParts.item(leaf.parts, i));
+        }
+        return partsPattern(out, tree, all, leaf.place, 0);
+    }
+    const remaining = count - 1;
+    const row = tree.expressionAt(path.at(remaining));
+    if (is<Extract>(row)) {
+        openVariant(out, row.tag);
+        nested(out, tree, path, remaining, leaf);
+        closeVariant(out, row.tag);
+    } else if (is<Payload>(row)) {
+        out.text("Some(");
+        nested(out, tree, path, remaining, leaf);
+        out.text(")");
+    } else if (is<Field>(row)) {
+        const fields = beginFields(out, row.structure ?? "");
+        member(out, row.name, remaining === 0 && is<string>(leaf) ? leaf : null);
+        nested(out, tree, path, remaining, leaf);
+        endFields(out, fields);
+    } else if (is<Common>(row)) {
+        const alternatives = out.parts.begin(out.depth, null);
+        for (let i: uint32 = 0; i < row.fields.count; i += 1) {
+            if (i !== 0) {
+                out.parts.infix("|");
+            }
+            const field = tree.projections.at(tree.projections.item(row.fields, i));
+            openVariant(out, field.tag);
+            const fields = beginFields(out, field.structure ?? "");
+            member(out, field.name, remaining === 0 && is<string>(leaf) ? leaf : null);
+            nested(out, tree, path, remaining, leaf);
+            endFields(out, fields);
+            closeVariant(out, field.tag);
+        }
+        out.parts.end(alternatives, "", null);
+    } else {
+        throw new Error("Expected a field or arm in Rust pattern");
+    }
+}
+
+function beginFields(out: mut<Writer>, structure: string): uint32 {
+    out.path(structure);
+    out.text(" {");
+    return out.parts.begin(out.depth, " ");
+}
+
+function endFields(out: mut<Writer>, fields: uint32): void {
+    out.parts.separator();
+    out.text("..");
+    out.parts.end(fields, " ", "");
+    out.text("}");
+}
+
+function member(out: mut<Writer>, name: string, inner: string | null): void {
+    if (inner !== null && (inner === name || inner === concat("ref ", name) || inner === concat("ref mut ", name))) {
+        return;
+    }
+    out.text(name);
+    out.text(": ");
+}
+
 // One pattern for all parts. Their paths agree up to this level, and no part contains another.
-function partsPattern(tree: Tree, parts: IdList<HeldPart>, place: boolean, level: uint32): string {
+function partsPattern(out: mut<Writer>, tree: Tree, parts: IdList<HeldPart>, place: boolean, level: uint32): void {
     const first = tree.heldParts.at(parts.at(0));
     if (depth(tree, first.place) === level) {
-        return concat(place ? (first.write ? "ref mut " : "ref ") : "", binding(tree, first.name));
+        return out.text(concat(place ? (first.write ? "ref mut " : "ref ") : "", binding(tree, first.name)));
     }
-    let text = concat(fieldAt(tree, first.place, level).structure ?? "", " { ");
+    const fields = beginFields(out, fieldAt(tree, first.place, level).structure ?? "");
     for (let i: uint32 = 0; i < parts.count(); i += 1) {
-        const name = fieldAt(tree, tree.heldParts.at(parts.at(i)).place, level).name;
+        const field = tree.heldParts.at(parts.at(i));
+        const name = fieldAt(tree, field.place, level).name;
         let same = new IdList<HeldPart>();
         let seen = false;
         for (let j: uint32 = 0; j < parts.count(); j += 1) {
@@ -545,27 +698,20 @@ function partsPattern(tree: Tree, parts: IdList<HeldPart>, place: boolean, level
             }
         }
         if (!seen) {
-            const inner = partsPattern(tree, same, place, level + 1);
-            text = concat(text, concat(patternMember(name, inner), ", "));
+            if (i !== 0) {
+                out.parts.separator();
+            }
+            if (depth(tree, field.place) === level + 1) {
+                const inner = concat(place ? (field.write ? "ref mut " : "ref ") : "", binding(tree, field.name));
+                member(out, name, inner);
+                out.text(inner);
+            } else {
+                member(out, name, null);
+                partsPattern(out, tree, same, place, level + 1);
+            }
         }
     }
-    return concat(text, ".. }");
-}
-
-function patternMember(name: string, inner: string): string {
-    if (inner === name || inner === concat("ref ", name) || inner === concat("ref mut ", name)) {
-        return inner;
-    }
-    return concat(name, concat(": ", inner));
-}
-
-export function fieldPattern(structure: string, name: string, inner: string): string {
-    return concat(structure, concat(" { ", concat(patternMember(name, inner), ", .. }")));
-}
-
-function tagPattern(tag: VariantPath, inner: string): string {
-    const arm = concat(tag.path, concat("(", concat(inner, ")")));
-    return tag.optional ? concat("Some(", concat(arm, ")")) : arm;
+    endFields(out, fields);
 }
 
 // The value of a storage slot which is filled here. The slot itself is not lent.
@@ -590,7 +736,13 @@ export function assembledPart(out: mut<Writer>, tree: Tree, row: Part): void {
         out.text(row.write ? "mut whole." : "whole.");
         out.text(row.name);
     } else {
-        out.text(concat(" { Some(", concat(fieldPattern(structure, row.name, concat(form, "part")), ") => part")));
+        out.text(" { Some(");
+        const fields = beginFields(out, structure);
+        const inner = concat(form, "part");
+        member(out, row.name, inner);
+        out.text(inner);
+        endFields(out, fields);
+        out.text(") => part");
     }
     out.text(", None => &");
     out.text(row.write ? "mut " : "");

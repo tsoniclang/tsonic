@@ -44,7 +44,7 @@ export class ByName implements ImplicitlyCopyable {
     readonly root: ModuleId;
     /** [lld] Exact exported spelling. */
     readonly name: string;
-    constructor(root: ModuleId, name: string) {
+    constructor(root: ModuleId, name: owned<string>) {
         design();
     }
 }
@@ -66,7 +66,7 @@ export class SelectionIssue implements ImplicitlyCopyable {
     /** [lld] Corresponding failed operation, when distinct. */
     readonly related: SourceSite | null;
 
-    constructor(position: uint32 | null, reason: string, site: SourceSite | null, related: SourceSite | null) {
+    constructor(position: uint32 | null, reason: owned<string>, site: SourceSite | null, related: SourceSite | null) {
         design();
     }
 }

@@ -1,3 +1,6 @@
+import { Temporary } from "../../tree/binding.js";
+import { primaryWord } from "../frame/bindings.js";
+import { callbackRole, groupRole, argumentRole } from "@program/targets/selection/suggestions";
 import { spellings } from "../frame/bindings.js";
 import { kindCallable, kindList, kindUnion } from "@types/domains/domains";
 import type { RustOptions } from "../../selection/options.js";
@@ -5,7 +8,7 @@ import { satisfies } from "../../selection/arguments.js";
 import { callerArgument, callerParameter, externalExecutor, valueExecutor } from "../../layout/driver.js";
 import { addresses, runtimeBody } from "./runtime.js";
 import { receiverJob } from "../operations/job.js";
-import { roleTaskSuspend } from "@source/facts";
+import { optionalPayload } from "@program/types/type-contents";
 import { boundFresh } from "@source/external";
 import { concat } from "../../platform/format.js";
 import { once } from "../../selection/once.js";
@@ -25,7 +28,6 @@ import { Refusal, siteOf } from "@program/targets/refusal";
 import { type Link, type Links, constantAccess } from "../../selection/links.js";
 import { arrowPath, externalName } from "../../selection/names.js";
 import { Binding } from "../../tree/binding.js";
-import { placeText } from "../frame/link.js";
 import {
     Adapt,
     Callback,
@@ -42,7 +44,7 @@ import { Convention, Effects, Routine } from "../../tree/routine.js";
 import { Assign, Declare, Return, type Statement } from "../../tree/statement.js";
 import type { Tree } from "../../tree/tree.js";
 import { type ArrowForm, Parameter, Type } from "../../tree/type.js";
-import { Forms, contentType, lentType, nativeArgument, rustPath } from "../types/typing.js";
+import { Forms, contentType, lentType, nativeArgument, rustPath, wholeType } from "../types/typing.js";
 import { Side, children, convert } from "./conversion.js";
 
 // Each bridge is one call, so rustc may inline it into the module of its caller.
@@ -102,9 +104,8 @@ export function foreign(
     let rows = new IdList<Statement>();
     const condition = external.rules.effects.condition;
     const premise = link.unsafe() ? (condition === null ? external.rules.id : condition) : null;
-    const place = placeText(program, site);
     const native = tree.expressions.add(new Foreign(target, args.values, premise, args.worker));
-    let value = tree.expressions.add(new NativeResult(native, link.error, place));
+    let value = tree.expressions.add(new NativeResult(native, link.error));
     let adapter: Completion | null = null;
     if (link.waits) {
         const slot = tree.bindings.add(new Binding(null, null, false, null));
@@ -115,7 +116,7 @@ export function foreign(
         value = tree.expressions.add(new Variable(slot));
     }
     const completion = link.completion;
-    const raw = completion === null ? value : tree.expressions.add(new NativeResult(value, completion, place));
+    const raw = completion === null ? value : tree.expressions.add(new NativeResult(value, completion));
     const inner = result.inner;
     const payload = link.waits && inner !== null ? tree.types.at(inner) : result;
     const idResult = link.waits ? program.types.argument(signature.result, 0) : signature.result;
@@ -127,7 +128,8 @@ export function foreign(
     output.requiredAddress = condition !== null;
     const converted = convert(tree, forms, raw, conversion, output);
     if (converted === null) {
-        return new Refusal("RUST_LINK", "Result conversion does not match the declared Rust return type", site);
+        const mismatch = concat(link.path, concat(": result conversion ", conversion));
+        return new Refusal("RUST_LINK", concat(mismatch, " does not match the declared Rust return type"), site);
     }
     let call = converted;
     if (link.waits) {
@@ -192,7 +194,7 @@ function foreignName(tree: mut<Tree>, forms: Forms, id: ExternalId, links: Links
     ) {
         return null;
     }
-    const read = result === "field-ref" || result === "field-copy(string)";
+    const read = result === "field-ref" || result === "field-copy(copy-string)";
     return new ForeignName(member, run, result === "field-write" ? "write" : read ? "borrow" : "copy");
 }
 
@@ -216,8 +218,7 @@ function resultConversion(result: string): string | null {
     if (rowCount(split) !== 1) {
         return null;
     }
-    const element = rowAt(split, 0);
-    return !constant && element === "string" ? "copy-string" : element;
+    return rowAt(split, 0);
 }
 
 function scopedBridge(program: Program, id: ExternalId): boolean {
@@ -229,8 +230,12 @@ function scopedBridge(program: Program, id: ExternalId): boolean {
 }
 
 function fresh(tree: mut<Tree>, variable: Id<Expression>, form: ArrowForm, needsCaller: boolean): Id<Expression> {
-    const callback = tree.bindings.add(new Binding(null, "callback", false, null));
-    const token = tree.bindings.add(new Binding(null, "group", false, null));
+    const callback = tree.bindings.add(
+        new Binding(null, new Temporary("callback", primaryWord(callbackRole.names(null))), false, null),
+    );
+    const token = tree.bindings.add(
+        new Binding(null, new Temporary("group", primaryWord(groupRole.names(null))), false, null),
+    );
     let names = new IdList<Binding>();
     names.append(token);
     let args = new IdList<Expression>();
@@ -308,7 +313,9 @@ function argumentsOf(
             if (result === null) {
                 return internal("native closure result", site);
             }
-            const binding = tree.bindings.add(new Binding(null, "argument", false, null));
+            const binding = tree.bindings.add(
+                new Binding(null, new Temporary("argument", primaryWord(argumentRole.names(null))), false, null),
+            );
             const native = new Type("once", tree.types.add(result), null, null);
             parameters.append(tree.parameters.add(new Parameter(binding, native)));
             argumentsList.append(tree.expressions.add(new Variable(binding)));
@@ -320,15 +327,20 @@ function argumentsOf(
                 ? new Type(concat("&", concat(forms.layout.structs.path(input.type), "<'scope, '_>")), null, null, null)
                 : scoped && i === 1
                   ? new Type("tsonic_runtime::scope::Job<'scope>", null, null, null)
-                  : contentType(tree, forms, input.type, input.content, false);
+                  : forms.layout.wholeString(id, i)
+                    ? wholeType(tree, forms, input.type)
+                    : contentType(tree, forms, input.type, input.content, false);
         if (bare === null) {
             return internal("native argument", site);
         }
         let type = lentType(tree, bare, lending, lending.input(i));
-        if (roleTaskSuspend.same(external.rules.effects.runtime) && external.rules.input(i).retained) {
-            type.permanent = true;
+        if (external.rules.input(i).retained) {
+            const payload = optionalPayload(program, input.type) ?? input.type;
+            type.permanent = program.types.kind(payload).same(kindCallable);
         }
-        const name = tree.bindings.add(new Binding(null, "argument", false, null));
+        const name = tree.bindings.add(
+            new Binding(null, new Temporary("argument", primaryWord(argumentRole.names(null))), false, null),
+        );
         parameters.append(tree.parameters.add(new Parameter(name, type)));
         if (link === null) {
             continue;

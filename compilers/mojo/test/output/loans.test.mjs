@@ -32,6 +32,11 @@ for (const [group, name] of programs.filter((_, index) => index % parts === part
         for (const method of once === null ? [] : once[1].split(", ")) {
             assert.equal([...code.matchAll(new RegExp(`def ${method}(_\\d+)?[(\\[]`, "g"))].length, 1, method);
         }
+        // The line `// copies: 1` counts the copies of texts that the program needs.
+        const copies = /^\/\/ copies: (\d+)$/m.exec(source);
+        if (copies !== null) {
+            assert.equal([...code.matchAll(/\.copy\(\)/g)].length, Number(copies[1]), "copies");
+        }
         assert.equal(runOutput(files, name), "");
     });
 }

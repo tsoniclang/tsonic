@@ -1,6 +1,4 @@
-import { createList, type List } from "@platform/list";
-import type { Authored } from "./files.js";
-import { Parts } from "./imports.js";
+import { Parts } from "./modules/imports.js";
 import {
     move,
     type borrow,
@@ -40,12 +38,12 @@ export class NestedBlocks implements ImplicitlyCopyable {
 export class Writer {
     readonly blocks: origins<NestedBlocks, blocks>;
     parts: Parts;
+    range: uint32 | null;
     qualified: boolean;
     private insertion: uint32 | null;
     private executorBinding: uint32;
     private usesExecutor: boolean;
     private usesSteps: boolean;
-    authored: List<Authored>;
     lineNumber: uint32;
     depth: uint32;
     surface: boolean;
@@ -59,12 +57,12 @@ export class Writer {
     constructor(blocks: NestedBlocks) {
         this.blocks = blocks;
         this.parts = new Parts();
+        this.range = null;
         this.qualified = false;
         this.insertion = null;
         this.executorBinding = 0;
         this.usesExecutor = false;
         this.usesSteps = false;
-        this.authored = createList<Authored>();
         this.lineNumber = 1;
         this.surface = false;
         this.callerName = "executor";
@@ -113,7 +111,7 @@ export class Writer {
         this.text(": &mut ");
         this.path("tsonic_runtime::Steps");
         this.text("<");
-        this.text(queue);
+        this.path(queue);
         if (executor !== null) {
             this.text(", &");
             this.text(executor);
@@ -152,15 +150,19 @@ export class Writer {
         this.parts.text(part);
     }
 
-    line(this: mut<Writer>): void {
+    newline(this: mut<Writer>): void {
         this.text("\n");
         this.lineNumber += 1;
+    }
+
+    line(this: mut<Writer>): void {
+        this.newline();
+        this.parts.continuation();
         for (let level: uint32 = 0; level < this.depth; level += 1) {
             this.text("    ");
         }
     }
 
-    // The parts themselves, for a text that another writer finishes.
     release(this: owned<Writer>): Parts {
         const empty = new Parts();
         const parts = move(this.parts);

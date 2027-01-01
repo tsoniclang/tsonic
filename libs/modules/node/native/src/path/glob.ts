@@ -53,7 +53,7 @@ class Group {
     readonly alternatives: string[];
     readonly rest: string;
 
-    constructor(alternatives: owned<string[]>, rest: string) {
+    constructor(alternatives: owned<string[]>, rest: owned<string>) {
         this.alternatives = move(alternatives);
         this.rest = rest;
     }

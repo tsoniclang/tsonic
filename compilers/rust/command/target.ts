@@ -119,6 +119,7 @@ export class Rust implements Target {
     emit(this: mut<Rust>, assembly: mut<Assembly>, plan: Plan, output: mut<Output>): void {
         let options = createOptions();
         options.test = plan.test;
+        options.styleNames = plan.styleNames;
         for (const entry of plan.entries) {
             select(assembly.program, entry, options);
         }

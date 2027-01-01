@@ -67,7 +67,7 @@ class Asked implements ImplicitlyCopyable {
     // The name comes from `export * from`, which is the place of both.
     readonly star: boolean;
 
-    constructor(requested: NodeId, bound: NodeId, name: string, role: LinkRole | null, typeOnly: boolean) {
+    constructor(requested: NodeId, bound: NodeId, name: owned<string>, role: LinkRole | null, typeOnly: boolean) {
         this.requested = requested;
         this.bound = bound;
         this.name = name;

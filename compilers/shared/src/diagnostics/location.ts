@@ -1,5 +1,5 @@
 import { Extent, type Units } from "../base/text/units.js";
-import { Error, is, type ImplicitlyCopyable, type uint32 } from "../platform/core.js";
+import { type owned, Error, is, type ImplicitlyCopyable, type uint32 } from "../platform/core.js";
 import { Position, type LineLookup } from "../source/position.js";
 import type { UnitSource } from "../source/project.js";
 import type { Span } from "../source/span.js";
@@ -14,7 +14,7 @@ export class TextPlace implements ImplicitlyCopyable {
     readonly start: uint32;
     readonly end: uint32;
 
-    constructor(text: string, extent: Extent) {
+    constructor(text: owned<string>, extent: Extent) {
         this.text = text;
         this.start = extent.start;
         this.end = extent.end;
@@ -31,7 +31,13 @@ export class Location implements ImplicitlyCopyable {
     // Null if the place itself is meant. The span is the place of the `code` otherwise.
     readonly inside: TextPlace | null;
 
-    private constructor(path: string, span: Span, extent: Extent, point: Position | null, inside: TextPlace | null) {
+    private constructor(
+        path: owned<string>,
+        span: Span,
+        extent: Extent,
+        point: Position | null,
+        inside: TextPlace | null,
+    ) {
         this.path = path;
         this.span = span;
         this.extent = extent;

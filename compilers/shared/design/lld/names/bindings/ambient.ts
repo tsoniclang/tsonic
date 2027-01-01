@@ -7,7 +7,7 @@ import { design } from "../../design.js";
 import type { DeclarationId } from "../declarations/declaration.js";
 import type { Id } from "../../base/identity/id.js";
 import { Finding } from "../../diagnostics/finding.js";
-import { type borrow, type ImplicitlyCopyable, type mut, type uint32 } from "../../platform/core.js";
+import { type owned, type borrow, type ImplicitlyCopyable, type mut, type uint32 } from "../../platform/core.js";
 import type { TargetSet } from "../../source/catalog.js";
 import type { ModuleKey } from "../../source/project.js";
 import type { Span } from "../../source/span.js";
@@ -20,7 +20,7 @@ export class SlashSetting implements ImplicitlyCopyable {
     readonly moduleSpan: Span;
     readonly nameSpan: Span;
 
-    constructor(specifier: string, exported: string, moduleSpan: Span, nameSpan: Span) {
+    constructor(specifier: owned<string>, exported: owned<string>, moduleSpan: Span, nameSpan: Span) {
         design();
     }
 }
@@ -51,7 +51,7 @@ export class AmbientModule implements ImplicitlyCopyable {
     readonly place: Span;
     readonly module: Id<SyntaxFile>;
 
-    constructor(owner: string, specifier: string, place: Span, module: Id<SyntaxFile>) {
+    constructor(owner: owned<string>, specifier: owned<string>, place: Span, module: Id<SyntaxFile>) {
         design();
     }
 }
@@ -104,7 +104,7 @@ export class AmbientConflict implements ImplicitlyCopyable {
 
 export class AmbientOmission implements ImplicitlyCopyable {
     readonly reason: string;
-    constructor(reason: string) {
+    constructor(reason: owned<string>) {
         design();
     }
 }
@@ -112,7 +112,7 @@ export class AmbientOmission implements ImplicitlyCopyable {
 export class AmbientRestriction implements ImplicitlyCopyable {
     readonly module: AmbientModule;
     readonly targets: string;
-    constructor(module: AmbientModule, targets: string) {
+    constructor(module: AmbientModule, targets: owned<string>) {
         design();
     }
 }

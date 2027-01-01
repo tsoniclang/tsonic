@@ -8,7 +8,7 @@ import { type Expectation, type Production } from "../../platform/vocabulary.js"
 import { type Terminal } from "../tokens/terminals.js";
 import { type Reports } from "../../diagnostics/reports.js";
 import type { Span } from "../../source/span.js";
-import { type ImplicitlyCopyable, type mut } from "../../platform/core.js";
+import { type owned, type ImplicitlyCopyable, type mut } from "../../platform/core.js";
 import { type Completions } from "../events/events.js";
 import type { Scanner } from "../tokens/scan.js";
 
@@ -28,7 +28,7 @@ class WrittenName implements ImplicitlyCopyable {
     readonly span: Span;
     readonly text: string | null;
 
-    constructor(span: Span, text: string | null) {
+    constructor(span: Span, text: owned<string | null>) {
         design();
     }
 }

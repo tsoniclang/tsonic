@@ -1,5 +1,11 @@
 /** [lld]
+ * For a routine module use the selected visible unique alias of a complete application. Keep the underlying nominal path and arguments available to generic substitution and public exposure.
+ * Apply a tagged type in the exact binder order of the shared union.
+ * Supply the concrete family arguments in both the owning and borrowed forms of a tagged type.
+ * Retain the lifetime count of an applied struct independently of its type arguments.
  * Owns: The type of Rust for a value, a loan, an input and a function value.
+ * Use the actual arguments on a closed nominal and the declared arguments when writing a shared field.
+ * Closed nominal arguments use the same cached value rows as other closed storage. No type cache entry contains a template parameter.
  * Excludes: Reading verification instructions or deciding program behavior.
  */
 
@@ -43,6 +49,7 @@ export function valueType(tree: mut<Tree>, forms: Forms, id: TypeId): Type | nul
     design();
 }
 
+/** [lld] A plain string read borrows str. A mutable address and a loan of an exact stored owner keep the String representation. */
 export function contentType(tree: mut<Tree>, forms: Forms, id: TypeId, mode: PassingMode, bound: boolean): Type | null {
     design();
 }
@@ -68,10 +75,16 @@ export function carriesAddress(forms: Forms, id: TypeId): boolean {
     design();
 }
 
+/** [lld] Read a string payload as str, including optional and tagged loans. */
 export function lentArm(tree: mut<Tree>, forms: Forms, id: TypeId): Type | null {
     design();
 }
 
 export function rustPath(tree: mut<Tree>, path: string): string {
+    design();
+}
+
+/** [lld] Borrow the cached Rust storage type of a whole enumeration. The caller supplies the lifetime through the usual origin selection. */
+export function wholeType(tree: mut<Tree>, forms: Forms, id: TypeId): Type | null {
     design();
 }

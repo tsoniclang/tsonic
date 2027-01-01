@@ -29,6 +29,7 @@ Each folder holds at most 20 units directly, preferably 15. A source, native imp
           input.ts                What a cleanup receives, its entry flags and the projection of the plan.
           route.ts                The questions about the way of a departure, and the arrival at its target.
         expressions/
+          adjacent.ts             Results of calls that stay in the operand that uses them.
           calls.ts                The native call boundary after child evaluation.
           construction.ts         Installation into one typed receiver in selected order.
           growth.ts               Appending to the place of a store instead of a copy of its list or text.
@@ -56,6 +57,7 @@ Each folder holds at most 20 units directly, preferably 15. A source, native imp
         statements/
           chain.ts                The failing calls at the end of a block, joined before its last release.
           exits.ts                Rust transfers out of lexical constructs and through a saved finalizer.
+          declaration.ts          The storage and initializer of an authored local.
           finalizers.ts           Errors that leave a finalizer, waits that suspend it and returns that pass through it.
           iteration.ts            Native phases of a traversal, including the close edge.
           patterns.ts             Borrowed optional patterns in true branches.
@@ -68,6 +70,7 @@ Each folder holds at most 20 units directly, preferably 15. A source, native imp
         types/
           arrow.ts                The code of an arrow.
           environment.ts          The struct of what an arrow has captured, and its two ends.
+          generic.ts              Declared parameters and arguments at type and call occurrences.
           interface.ts            The trait of an interface and its impl for each class.
           packing.ts              Physical field declarations and packed alignment.
           promise.ts              Implementations of Send and Sync that a class promises.
@@ -89,6 +92,9 @@ Each folder holds at most 20 units directly, preferably 15. A source, native imp
         box.ts                  Types that contain themselves, and which arm of a union is in a block.
         carrier.ts              Typed block, cell and atomic representations.
         class.ts                The struct of a class or a record: fields, what is derived.
+        bounds.ts               Selected static trait witnesses and forwarded generic obligations.
+        definitions.ts          Rust storage and signature requirements on shared generic groups.
+        ends.ts                 Physical destruction and native drop decisions before definition selection.
         deliveries.ts           The selected native callable representation.
         driver.ts               Selected hidden argument and its Rust type.
         environment.ts          Rust environment declarations, lifetimes and adapter names.
@@ -102,6 +108,7 @@ Each folder holds at most 20 units directly, preferably 15. A source, native imp
       printer/
         access.ts               Scope of a borrowed place and the patterns that reach below an arm of a union.
         attributes.ts           Print validated Rust attributes and escaped text.
+        condition.ts            Native choices and coalescing expressions.
         code.ts                 Expressions and functions.
         driver.ts               Entry and driver calls with explicit executor arguments.
         enum.ts                 Enums, their loans and the functions for their arms.
@@ -109,10 +116,8 @@ Each folder holds at most 20 units directly, preferably 15. A source, native imp
         foreign.ts              Native calls, type arguments and native iterator steps.
         loop.ts                 Native loop syntax and labelled break or continue.
         machine.ts              Print the closed operations of part 10 with the expression printer.
-        module.ts               The use lines and the order of the items.
         names.ts                Names of bindings, lifetimes, global values and variant patterns.
         numbers.ts              Numeric literals.
-        imports.ts              Rust item paths, scope conflicts and use declarations.
         parts.ts                Binding patterns for records and sequences.
         runtime.ts              Closed runtime operation expression.
         statement.ts            Rust statements and typed transfers to enclosing labels.
@@ -120,6 +125,11 @@ Each folder holds at most 20 units directly, preferably 15. A source, native imp
         types.ts                Types.
         words.ts                Character and text literal escapes.
         writer.ts               The growing text with its indentation.
+        modules/
+          directories.ts          Inline module declarations and relative source paths.
+          imports.ts              Rust item paths, scope conflicts and use declarations.
+          module.ts               The use lines and the order of the items.
+          routines.ts             Methods by owner and lifetime signature, functions and their free adapters.
         release/
           header.ts               Shared release signatures, calls and executor arguments.
           step.ts                 Iterative release of structs and enums.
@@ -128,6 +138,7 @@ Each folder holds at most 20 units directly, preferably 15. A source, native imp
         emission.ts             One output using a single selection and its published program.
         exposure.ts             Public type aliases for selected entry signatures.
         manifest.ts             The data of manifest.json.
+        references.ts           Imported names by consuming file and selected declaration.
         start.ts                StartModule for main.rs or lib.rs.
       selection/
         arguments.ts            Native class arguments, release plans and bounds at the use.
@@ -192,7 +203,7 @@ Each folder holds at most 20 units directly, preferably 15. A source, native imp
         space.rs              lifetime-bound aggregate and zero-extent marker
         unknown.rs            opaque values at a native boundary
       text/                 UTF-8 text
-        text.rs               the form of a text, copies, comparison, extension in place
+        text.rs               joins of native UTF-8 parts
         needle.rs             search by character or retained text
         position.rs           positions in retained text
         split.rs              splitting and replacement
@@ -266,9 +277,12 @@ Each folder holds at most 20 units directly, preferably 15. A source, native imp
         rules.ts              import order, module inventories and structure constraints
         access.mjs            owners of native access and calling conventions
       output/
+        adjacent.test.mjs     results of calls that stay in their operand
         lending.test.mjs      explicit copies and read loans
         owner-boundaries.test.mjs   thread promises with safe sibling modules
         places.test.mjs       direct places from part 3 and ordered tests from part 4
+        projections.test.mjs  checked element access and payload bindings across both outcomes
+        ownership.test.mjs    input order, owner transfer and generic cleanup
         entry.test.mjs        ordered calls and a single borrowed result per projection
         offsets.test.mjs      scalar boundaries through ordinary text library calls
         generators.test.mjs   producer delivery, claim and close
@@ -360,6 +374,7 @@ Each folder holds at most 20 units directly, preferably 15. A source, native imp
         program.mjs           compiles the sources of a folder
         temporary.mjs         isolated case directories
         temporary.test.mjs    check isolation of case directories
+        warnings.sh           force warnings only for test workspace crates
         warnings.test.mjs     which rustc warnings a source origin excuses
 
 A file is split by subject.
@@ -409,6 +424,9 @@ Use the selected demand in published order, including End for a client-owned res
 
 ## 4. Tree
 
+The tree owns its rows. Give a newly constructed expression to the frame by value and pass it directly to the row store. Each insertion transfers one row to the underlying list. Inspection through an ID borrows the installed row.
+
+
 Give each output module a Tree. Rows refer to positions and lists in a pool. Emit supplies source binding names and hints for necessary unnamed bindings. Omitted events produce no declarations, assignments or placeholder lines. The printer allocates local spellings.
 
 | Kind | Rows |
@@ -425,40 +443,90 @@ Give each output module a Tree. Rows refer to positions and lists in a pool. Emi
 
 ## 5. Printer
 
-- Indentation of four spaces, one statement on a line, parenthesize binary groups to preserve nesting. `rustfmt` is not run: it would add a tool to step 1 and changes nothing in the meaning.
+- Resolve same-module calls before assigning generated locals. Preserve an authored shadow with `self::`. Use separate lines for match arms, split conditions at operators and measure argument groups using the resolved spellings. Count closing punctuation in the enclosing line.
+- Rules 71–74. Indent by four spaces and put one statement on a line. Leave separating lines empty, including between methods. Keep mixed operators grouped. Print successive conjunctions or successive disjunctions as one chain in evaluation order. Break a long chain or pattern before its operator. Measure the arguments of matches! separately from the alternatives of its pattern. In nested patterns send each structure and variant through normal import resolution. Measure destructuring fields, alternative patterns and match arms separately. Use None opposite an irrefutable Some payload. Keep line breaking in the printer so every build has the same output and source locations without a separate formatting tool. The printer marks list boundaries, separators and source positions as it writes the module. Resolve the import spelling before measuring a group. Use the default Rust 2024 layout with 100 columns. Sort resolved imports by path and group their members in version order. Pack a continued import with a comma on each member. Keep an ordinary group on one line when the continuation fits within 100 columns. Otherwise indent its members by one level and align the closing delimiter with the enclosing indentation. Measure nested groups at their new column. Give every match arm a line. An arm with an existing block needs no comma. Enclose an overlong expression in a block only in the expanded layout. Keep the two alternatives of an if expression together in the same layout. For a multiline condition start the body brace at the surrounding indentation. Never search the completed Rust file for tokens or split a name, literal or comment. Count inserted lines at the source positions, including for two reads on one original line.
 - **Types of literals.** A number that stands alone has its suffix, `1i64`, unless the row says that its place gives the type.
 - Use the selected field or element directly. Parenthesize a dereference when Rust requires it.
 - Emit `#![forbid(unsafe_code)]` at every safe tree root. A crate with an approved sibling keeps safe modules under their own forbidden roots. An explicitly approved sibling boundary follows [the safety boundary](08-tests.md#safety-boundary). Test compilation of each tree and rejection of a forbidden operation.
-- Keep warning lints enabled. Restrict an allowance to the specific item that needs it, such as an intentional deprecated re-export. Do not silence unused results, labels, mutability, assignments, unreachable code or needless parentheses crate-wide.
-- A warning belongs either to the author or to the writer. An authored item or value that nothing uses is harmless and gets its allowance on that item, or its record in RustFile.authored. A warning about code that only the writer made is a defect of the writer, and the text that causes it is not written:
+- Rules 78 and 79. The authored modules share the crate root. Give this root one inner `allow(dead_code)` for authored declarations, including named types and fields that a program need not use. Restore the lint on separate, entirely generated support modules. The types file can also contain authored records and selected unions. A source union retains all its alternatives even when an application constructs only a subset or examines only the tag. Its exact arm and sole payload belong to the declared type. This does not excuse a dead enum, a synthetic variant or a generated wrapper. Generate a support declaration only when there is demand for it. Do not export a private item to suppress a warning.
+- Tests force `dead_code` warnings through the allowance for the generated workspace alone. The native test fixture supplies a public provider API shared by all cases. Each case calls the subset it declares. Expose that fixture in the test crate alongside the test client. Keep the generated modules, their visibility and all diagnostic checks unchanged. Check each primary span at the final position of the authored declaration. For a union, require the recorded union and arm and distinguish the arm spelling from payload slot zero. The primary position must coincide with that exact arm or payload. Resolve source positions while rendering the module body and appended definitions with the same line counter. A dead declaration supplied only by the writer is an error. Keep source names and their final line numbers after import planning and wrapping. Treat a missing or ambiguous origin as an error.
+- An adapter uses the exact provider path. Emit no wildcard import from its parent. Limit any deprecation allowance to a re-export of a deprecated item. Keep warnings for unused imports, results, labels, mutability, unreachable code and redundant parentheses enabled.
   - A discarded value without an effect, a move or a failure has no statement. For an unused implicit copy the place emitter observes the source once with a short shared reference. Preserve its selectors, failures and other effects. An explicit clone remains a call. Every other discarded comparison or arithmetic result stands behind `let _ =`.
-  - A declared class or union has one `#[allow(dead_code)]` on its item. A program can name a class without making a value of it, or keep a field that nothing reads.
+  - A discarded call still runs at observation, before its completed edge. The native result needs a home if its end is observable. A native call with no such end stands alone. A result with a Rust use obligation gets a wildcard binding. When widening absence, preserve the source evaluation once and constrain its type only if inference needs it. A silent literal absence needs no temporary. Keep authored names and the original lifetime of any holder whose destruction is observable.
   - A local of the author whose first value is replaced before any read has `#[allow(unused_assignments)]` on its declaration, because the language asks for that value. The writer sees it from the order of its own text: the whole store stands under the same branches as the declaration, and the name has no read before it.
   - A name of the author that nothing reads has `#[allow(unused_variables)]` on its declaration, also in a pattern that names several parts and on the item of a loop.
   - Any other unused value or unread write of the author keeps Rust's warning. The test of a program accepts it only by its record in RustFile.authored, as a case does.
-  - A name gets `#[allow(non_snake_case)]` by Rust's own rule: a capital letter, or two underscores between other characters. The rule reads the complete printed name, `get_` of a record getter included.
-  - A module constant is written only when a selected body reads it by its name.
+  - With styleNames disabled, keep the author’s casing. Set the three Rust spelling lints non_snake_case, non_camel_case_types and non_upper_case_globals once in the crate header. Do not repeat them on members or bindings.
+  - A named module constant lives in its declaring module. Allocate its spelling in the same value namespace as free functions. Its definition, all references, import aliases and startup record share this spelling. Write it only when a selected body reads it by name. Anonymous promoted literals retain distinct addresses independently of named constants.
   - A constructor ends at the first part that never arrives. The parts after it have no statement. Never declare a field whose installation is unreachable. A separate bitwise field has no storage if no path reads it or reaches assembly. Preserve every effect of its initializer in order, including failure.
   - A route through a finalizer that never completes has no continuation, so it selects no label.
+  - The step of a recursive release has a mutable receiver only when the selected cleanup changes the owner. A step consuming a variant or transferring a trait object takes self by value.
   - A binding is mutable when it is written twice in one round, or written in a deeper loop than its declaration. An arm moved out of an owned union does not change the union. Only an optional place that gives up its contents does.
-  - The call method of a function type that holds closures is always written, because it is the only use of their bodies. It has `#[allow(dead_code)]`, since a body that nothing calls can hold the only call.
+  - A callable representation needs a call method only when a selected use calls through it. Keep construction, invocation and destruction demand separate. A public callable accepts function pointers. A private callable includes that case only when a selected value constructs it. Use the same alternatives in the type, invocation and release matches. A single captured case needs no fictitious fallback. The end of a function pointer consumes it and succeeds. A boxed native closure is dropped. Match each directly, including for stored functions that nobody calls.
+
+A stored capture has independent demands for construction, invocation and release. Establish the Rust call sites before writing the modules, including adapters, public calls and calls through wider function types. A direct call needs its own body. An enum case needs the body and the call method only for an invoked enum. Its fields and the selected release remain even without a call. The order of source modules cannot change this decision. When a capture lives only until its owner's release, preserve its acquisition, storage and lifetime. A native field that neither invocation nor an explicit cleanup reads is named _held followed by its capture position. Fields used in cleanup keep the same spelling at declaration, construction and release. A field name never implies authorship. Only a source structure records authored fields.
+
+A callable in an absent optional can have a statically checked invocation without any possible constructor. Keep the empty enum. Its method eliminates the uninhabited value itself, dereferencing a borrowed receiver, and binds no unused arguments. Module lint attributes precede all imports, including those for thread implementations.
+
+For rule 16 apply Rust type style and scope reservations to the shared union name. Shared chooses exact aliases, partial aliases or role names and their ordering for all targets. A generic layout keeps its declaration stem when closed layouts coexist.
   - A function that calls itself on its straight path before any exit has `#[allow(unconditional_recursion)]`.
 - In an application, emit each private union representation only when a type or a variant path uses it. A borrowed union can be the sole use. Keep library declarations available to external callers.
-- Variant spelling and unused-variant allowances belong to the enum declaration alone. A release pattern names the variant directly, even when its payload ends recursively.
+- Variant spelling belongs to the enum declaration alone. A release pattern names the variant directly, even when its payload ends recursively.
 - A chain of branches needs a label only when an arm emits an exit to that label. Without such an exit keep the block. A payload match at the outer level of an assignment has no parentheses. Its enclosing operand supplies any grouping.
 - A complete expression at an assignment, argument, return or test has no outer group. This includes a signed literal at its minimum. Group a negative literal when used as an operand of another operator. A method supplies its own receiver delimiters. The printer retains groups inside an expression for precedence, associativity, casts, dereferences and method receivers. Keep the same access boundaries on raw places and omit a nested access block when the enclosing access already covers that operation. A raw address of a direct dereference uses the pointer expression itself without reading its referent.
 - Derive the mutability of a local worker or boxed callback from its selected call receiver. Only invocation through an exclusive loan requires a mutable local. Taking an owner from a slot and later releasing it do not change that rule.
 - Count a use for cleanup only when the target actually consumes the place. A checked end with no native action cannot cause an authored name to appear read.
 - Use immutable bindings for once-initialized constructor parts. A subsequent store to a part, a write through one of its fields or a mutable borrow requires a mutable binding. A consuming release takes a mutable receiver only when its hook borrows that receiver for change. A statement discarding a must-use result acknowledges it at that statement.
 - A consuming method needs a mutable receiver only for a place that takes a mutable address or writes through the receiver. Its input is already initialized. Keep the saved failure immutable until the resuming arm consumes it. An error in a finalizer may replace that transfer, so its saved value may be unused. An implementation returning a cleanup result needs an accumulator only when an action records a possible failure. Otherwise return success after the actions.
-- Preserve authored names on methods and wrappers. An item outside Rust casing conventions gets only its own naming exception. Generated tagged types keep their disambiguating type and arm suffixes on that definition. A fixed field or case can be present solely for the storage contract. Restrict any dead-code exception to that declaration. Keep shared live-flag writes even on exits where Rust sees a redundant last assignment. Restrict an unused-assignment exception to the individual flag write. The uncommon_codepoints lint acts only at the crate root and is enabled unless an emitted authored identifier needs the existing Unicode spelling exception. Include private declarations in that check. The local casing exception covers mixed ASCII case and names whose Unicode case the target cannot classify.
-- Keep parentheses only when Rust precedence, borrowing or evaluation order requires them. `BinaryOperator.level` has the precedence of Rust. The left operand of the same or a higher level and the right operand of a higher level stand without a group. A comparison takes no comparison as an operand. A pattern ends with `..` only when it leaves out a part: `let [a, b] = pair;`. An external structure and one with an identity always have further parts. Verify nested projections and grouped expressions in `test/output/spelling.test.mjs`.
+- Preserve authored names on methods and wrappers. Apply the authored naming policy at the shared scope of the affected items. Generated tagged types keep their disambiguating type and arm suffixes on that definition. A fixed field or case can be present solely for the storage contract. Restrict any dead-code exception to that declaration. Keep shared live-flag writes even on exits where Rust sees a redundant last assignment. Restrict an unused-assignment exception to the individual flag write. The uncommon_codepoints lint acts only at the crate root and is enabled unless an emitted authored identifier needs the existing Unicode spelling exception. Include private declarations in that check.
+- Keep parentheses only when Rust precedence, borrowing or evaluation order requires them. `BinaryOperator.level` has the precedence of Rust. The left operand of the same or a higher level and the right operand of a higher level stand without a group. A comparison takes no comparison as an operand. A pattern ends with `..` only when it leaves out a part: `let [a, b] = pair;`. An external structure and one with an extra identity marker have further parts. Verify nested projections and grouped expressions in `test/output/spelling.test.mjs`.
+
+## Rust output policy
+
+The [common output policy](../../../shared/design/hld/output.md) governs
+Rust, including the naming, expression and formatting rules. Preserve results,
+execution cost and order, lifetimes, identity, transfer, failure and cleanup.
+Record the reason and count for each departure on a complete compiler generation.
+An unmeasured row is open.
 
 ## 6. Names
+
+Use Plan.styleNames for the command and RustOptions.styleNames for native
+callers. Both default to true. Before escaping Rust identifiers and resolving
+collisions, use the shared word formatter. Rust modules, functions, methods,
+locals, fields and parameters use snake case. Types, traits and variants use
+upper camel case. Named constants and statics use upper snake case. Import
+aliases take the role of the referenced declaration. A false setting retains
+the written spelling subject to legality and collision resolution.
+Keep the author's spelling in data, reflection, fixed external names and messages.
+For names that meet after formatting, prefer the one already in the target
+style. Private declarations take a distinguishing word. Report two distinct
+public source declarations competing for the same public spelling in one scope.
+A consumer’s import name comes from Program.importName on the selected origin
+or closed type, without changing that declaration's name elsewhere.
+
+A single component spelling serves inline modules, exports, the manifest and
+client references. Replace prohibited characters with underscores and protect
+a leading digit. Strip the package scope marker. Never write decimal code points.
+Keep fixed foreign symbols unchanged. Reserve actual source words before choosing
+a Module or Directory suffix. If different public roots of one library have the
+same Rust path after spelling, report both paths before producing files.
+When a selected file and a directory have the same source stem, the file
+declares the directory's children. For example, ast.rs declares tree in
+ast/tree.rs. Each declaration uses a path relative to its nearest containing
+source file. Under the safety boundary in part 8, an approved operation
+cannot be a descendant of a safe file. Declare such a module as a crate
+sibling and bind its original name in the parent. No lint is relaxed.
+Imports refer to the item below the longest matching module.
+Group imports by their defining module. Each owner with the same lifetime
+parameters and bounds gets one inherent impl, in the order of its methods.
+
 
 In printer/statement.ts keep the active failure, the last failed end and the finalizer route and pending value under the reserved ts0_ prefix. A handler, a task or sequence delivery, a failed call and an end action all pass the active failure by the same internal spelling. A source binding named error remains visible during cleanup. Test an owner named error whose end runs before propagation of a different error.
 
 [Section 9](#9-files-of-a-build) defines the public names and the private names of generated files. A caller uses `library::weigh` for the selected function `weigh` and `library::types::Row` for its public record type `Row`. For an ordinary record with a field `grams`, the caller can use `Row::new(41)` and read `*row.get_grams()`. A class with an invariant comes from an exported function. Its fields remain private. Internal numbers remain identity keys only.
+
+Use the Rust 1.98.1 edition 2024 [keywords](https://doc.rust-lang.org/reference/keywords.html) and [raw identifiers](https://doc.rust-lang.org/reference/identifiers.html) as fixed selection data. Ordinary legal identifiers retain the chosen spelling. Strict and reserved words take the raw prefix. Rust forbids that prefix for self, Self, super, crate and the placeholder underscore. Prefix these with an underscore instead. Reserve the authored alternatives in the same namespace first, so self beside _self becomes _self_2, or the next free spelling. Retain the source directory structure. File components use the module spelling without raw identifier notation or private embedding prefixes. Apply the decision at the Rust declaration and carry that spelling to every reference. Never run a compiler probe when writing a program. Exercise all positions with the pinned compiler in the repository tests.
 
 Use the shared source names and origins for every selected item. Reserve authored names in their Rust namespace before assigning generated ones. Preserve case and lexical shadowing when safe. Use the short spelling alone. If several closed applications meet, distinguish them by their argument names before applying the collision rule. In a routine, one generated counter is counter, two are counter_1 and counter_2. Beside an authored count, the next is count_2. Skip reserved and occupied spellings. Use the same path for a declaration, a call, an adapter and a re-export. Reserve the prelude constructors and Clone where the generated calls require them.
 
@@ -468,7 +536,137 @@ Give each selected nominal or aliased record one definition in its declaring mod
 
 Render the final normal return as a Rust tail expression only at the routine boundary. Keep returns in nested blocks and the selected failure and cleanup edges. Preserve the value wrappers and never discard an effect at a unit result. Separate adjacent routines and definitions by an empty line. Use a range only when the loop bound is stable, the counter advances exactly once and no control edge bypasses the advance or changes the counter. Shorten paths only under unambiguous imports. Declaration comments come from the shared declaration.
 
-**Field spelling.** Use the checked field name in the emitted struct. The field index selects the escaped Rust word in the type's field order. Declarations, constructors, destructuring, projections, record getters, conversions and ends all use that word. Attribute selection still uses the field index. Use ts0_stride for a synthetic identity field. A source field named stride stays stride. Rust checks a field spelling on the containing struct. Put non_snake_case there only if a field needs it. Keep a parameter or getter allowance on that parameter or getter. The selected native layout keeps its own storage names. A recursive address step still requires field followed by the field number at its inventoried access. A typed descent has no such requirement. Capture environments keep their own position order. The field name table belongs in layout/class.ts. project/emission.ts fills it before emission from the selected structs and their storage forms.
+**Field spelling.** Use the checked field name in the emitted struct. The field index selects the escaped Rust word in the type's field order. Declarations, constructors, destructuring, projections, record getters, conversions and ends all use that word. Attribute selection still uses the field index. An identity marker supplies storage and is never read as data. Use _identity in an empty structure and reserve _ts0_stride for the conditional marker in a structure with fields. A source field named stride stays stride. The selected native layout keeps its own storage names. A recursive address step still requires field followed by the field number at its inventoried access. A typed descent has no such requirement. Capture environments keep their own position order. The field name table belongs in layout/class.ts. project/emission.ts fills it before emission from the selected structs and their storage forms.
+
+### Checked payloads and direct arguments
+
+Rules 31, 38–41. A selected narrowing gives the decision and the outcome that prove the payload. Record that decision when emitting a branch. Use one Rust pattern binding for reads of the same stable Rust place on that edge. A local, its safe dereference and direct fields are places. Do not re-evaluate a call or index, cross a conversion, or take a value from an unselected edge. When the opposite edge terminates and the continuing arm is empty, use a let-else guard so that the checked binding remains available in the continuation. Otherwise close its scope with the branch. A pattern over owned storage borrows the payload. Its binding already holds a safe reference, so a read of the whole payload passes that binding. An optional with an unboxed bitwise payload stored by value on both sides keeps its representation across a change of access mode. A pattern over a read enum uses its stored address. Keep mutable access, movement and box extraction separate.
+
+Rules 41, 43–45. Give the last direct use of an unchanged place to the Rust call when earlier delayed arguments cannot overlap. A delayed loan of another field on the same root may use Rust field disjointness only for direct sibling fields. An uncertain base, whole-owner use, explicit save, conversion or effectful place retains the original evaluation point.
+
+### Short-circuit payloads
+
+Rules 31, 36 and 40. Register the left decision while forming the right operand. A right operand using that proof reads its payload in the corresponding arm, with the decisive boolean in the other arm. A short circuit without a bound payload retains its native lazy operator. The right binding never crosses the join.
+
+### Two selected alternatives
+
+Rules 31, 36 and 40. A statement or expression may bind both outcomes of one stable test. Each binding requires its own selected projection proof. Use two explicit arms only for distinct tags covering the closed two-member union, with one borrowing convention. Read the subject once. An optional outer case, a move or a conversion that changes storage keeps its own handling. Close the bindings at the end of their decision. Only an unbound guard can introduce a name on its continuing path.
+
+### Payloads selected by an expression
+
+Rules 31, 36, 40 and 45. Register a conditional expression's decision for exactly its two alternatives. The same selected narrowing and unchanged native place required by a statement test allow a match in an expression. The matching arm names the payload for all its reads. The fallback preserves the other outcome and the selected evaluation of each arm. A condition with any other evaluation or a missing proof retains its own test. Derive a pattern name from the alternative, subject to the routine's name reservations.
+
+### Loop scopes and argument saves
+
+Rules 34, 35 and 41. Use the loop's braces for its statements. Before the step keep a separate body scope for a continue target, a native drop, or a name or backing whose extent cannot be shortened. An owned bitwise value without a backing obligation has no native drop. A statement that contains its own nested block does not extend that block's locals to the step. The condition preparation, body and step keep their order and notes.
+
+Rules 41, 43 and 45. An unchanged, already shared native reference can itself carry a selected immediate read. Reuse the very same reference, never its referent, when a save has no storage or end of its own. Preserve any save of a mutable binding, changing loan, owner, conversion, capture or newly formed address. Retain source names. Native bitwise locals with no alias or mutation can carry an unchanged value exactly like an unchanging scalar.
+
+### Element reads
+
+Rules 51, 52 and 57. At an immediate read with a measured bound, give the native slice and selected unsigned index once to inline `slice::at`. Check representability of the length before the safe lookup, including for zero-sized items. Return the element reference or a zero-sized bounds error. Convert the error into the usual failure at the selected event, implicitly through `?` or explicitly before a local failure route. No language boundary receives the native marker. If fields of the element are read, pass the selected final access down the chain of field bases only. A deferred loan, move, store, conversion, save of an intermediate place or unrelated child does not carry this permission. A proven index remains a native subscript. A split, deferred activation or write still needs its selected check and later location. A source effect that computed a saved index must stay before any later operand.
+
+### Compound tag guards
+
+Rules 31, 40, 43 and 47. A selected narrowing at a lazy conjunction or disjunction may replace the entire test with one Rust pattern when every leaf is a tag or presence test of the identical, stable place. The selected outcome must prove the projected alternative. Any computation, another subject or an effect in the condition retains the whole test. Bind by reference unless shared chose a move. A move from an immutable owner immediately after a guard may take the payload in the pattern when the other arm exits, the original owner has no other pending use and no step intervenes. A prior read binding cannot become a move.
+
+### Constructor completion
+
+Rules 22, 31, 43, 47, 71–72. Build a record in the order in which its fields were installed. After checking every selected event, an uninterrupted series of first installations followed by completion and return is one Rust literal. A synthetic, unannotated input used once by the adjacent install is the field expression itself. Use its physical field initializer, including packing, and retain the identity byte. Field reads, later writes, conditional storage, a failure during construction, intervening work or a comment attached to a step keep those steps distinct. The separate receiver and field homes remain available to the selected ends along those paths. Field layout order never determines expression order. Wrap long literals at field boundaries after resolving names.
+
+### Reserved import names
+
+Rules 1, 3, 13 and 15. Only a source rename reported by Program.importName supplies a preferred spelling. An ordinary import or a re-export alone uses the emitted item name. If the preferred spelling is already occupied, try the emitted item name before adding a distinguishing parent. Qualify the item name itself, never a discarded preference. An authored import alias is a preference subject to exactly the prelude reservation used at a declaration. When the preference is reserved, use the selected declaration spelling and the ordinary import conflict rules. In particular, imports cannot hide Result or None at a generated operation.
+
+### Generic definitions in Rust
+
+Rule 62. An owned type parameter transferred directly to another owner retains its value representation, including a union value. Refine a read result by its actual return convention. A read of an indexed scalar returned by value requires Copy on the declared type parameter even if the source operation is a loan. A returned address retains its lifetime instead.
+
+Compute boxes and bitwise copies once, before naming. Start with Definitions on the host selection. Refine only for differences in Rust calling convention and storage. Preserve concrete entry points, externally named layouts, types with unresolved binders, target-specific storage, lifetime and cleanup obligations. A closed method names the applied receiver in its implementation header. Let shared propagate splits through calls and fields. Count the final groups, including the representative. A singleton is still a concrete definition.
+
+Reserve one name in the module for each representative and link every member to it. All applications retain their selected rows. Check every selected member, emit one item, and preserve the actuals at each reference. Omit explicit arguments at a call only if every routine parameter occurs in an input whose Rust expression determines its type. Follow the open declaration through a list or a retained generic struct. Test the enclosing owner’s parameters separately from the member’s parameters. A qualified call to a closed implementation always identifies its receiver. An absent payload, an empty collection or an erased type by itself supplies no evidence. Result context alone does not discharge an input. Bind a parameter by declaration and position in the open type, never by equality of closed types. Substitute recursively in fields, parameters, results, lists and calls. Keep the storage decision of the closed occurrence, including references and the choice between a move, a bitwise copy and Clone. Do not require a trait merely because an actual type implements it.
+
+### Type-only parameters and closed methods
+
+Rules 31 and 62. A type argument can determine the identity of a private value type without being one of its fields. Preserve that distinction in the Rust type. Never add a data word to represent it.
+
+* Layout examines the open field types of a shared, nominal, non-reference value in declaration order. Keep the existing exclusions for exported layouts, packing that requires a fixed layout, a parameter-dependent field requiring a lifetime or a target wrapper, and incompatible representations. For each retained parameter absent from the stored Rust fields, record its parameter position. A projection that occurs only in the source but is absent from the emitted fields does not count as storage.
+* Use one field named `marker`, distinguished by the usual field name rule when the source already uses that word. Give it `core::marker::PhantomData<fn() -> T>` for one parameter, and use a tuple result in declaration order for several. This mentions the parameter without owning a value, constraining its auto traits or affecting size. The field has no source position, initialization event or cleanup. Supply the marker in each construction. Keep source patterns independent of it.
+* A marker cannot require a trait on its type arguments. For an implicit bitwise index, emit unconditional Copy and Clone. Forward equality, hashing and debug formatting to the real fields of a typed index. Do not require these traits of the domain. Other products get exactly the copy operations justified by their real fields. No public layout changes.
+* A generic method group that operates uniformly on the receiver's parameters belongs to the open implementation. A method that requires an actual receiver goes in an implementation of the closed application. Key such a block by the receiver's identity and actuals. Keep declaration and call arguments in agreement, including zero-argument constructors. Never split the storage of the receiver to accommodate a closed body. Distinct closed implementations may reuse one member name. Keep name conflicts with overlapping open members visible to the planner.
+* A read convention needs a split only when the body or call must convert between different storage and selected read forms. Separate a returned loan view, slice or other representation requiring conversion. Whole input loans of ordinary nominal types with identical passing need no split based on the concrete type.
+
+A statement which the writer has assembled transfers directly from the frame to the tree and from there to its row store. Inspect its destinations before that transfer. Keep a loan for an inspection alone.
+
+### Specialization and binding identity
+
+Rules 16, 31 and 62. Allocate all members of an open implementation before names in an overlapping closed implementation, including suffixes needed by the open members. A constructor's working fields use the routine's own substitutions. A closed method has no open owner parameter in scope, even when the underlying struct has an open definition.
+
+Give each synthetic binding a storage purpose independent of any requested spelling. Only an actual unused closure environment can become a wildcard. A projection called environment, live or part remains a projection. Mutability, liveness and omission depend on storage purpose and uses.
+
+A checked arm of an existing loan union already carries the selected reference. A checked arm reached by borrowing an owning union can carry a reference to a box instead. Retain this distinction through each projection so an interface receives exactly its selected indirection. A branch whose two payloads print as a match requires a block after else.
+
+### Locals of projections
+
+Rule 16. Use the ordered names of a selected binding or expression. When an arm, field or other synthetic role introduces storage, ask shared for its candidates at that projection with the same selected type names used by the body. Keep the candidates until the function knows its occupied words. Only then escape Rust syntax and resolve clashes. A binding whose entire scope is one immediate match result can use its first legal arm word. Destructuring a named field binds that field directly. Carry the chosen name on the Rust pattern so the matching operation and its result cannot diverge.
+
+### Anonymous constants with a borrowed result
+
+Rule 16. Keep one stable storage location per selected constant per lending module. Give a short literal a Rust constant name derived from its contents. Use the storage kind for an empty or long literal. Reserve authored module declarations and routines first. Number only colliding words in this module. The selected constant identity is a lookup key only. Adding an unrelated constant to another module must leave this name unchanged.
+
+### Borrowed results of open routines
+
+Rules 42, 47 and 62. When a result borrows a formal type from storage, return a reference to that formal type. The caller reads a scalar through the reference and borrows an optional payload with as_ref where the consumer requires a view. A caller that needs a place keeps the original place. A generic result introduces no Copy bound solely because one application reads a scalar.
+
+For a union including Option require the selected supply to prove that the result borrows the complete stored value, with no newly constructed arm, narrower source, implicit copy, move or unknown origin. A view assembled from individual arms retains a separate definition. Use the same decision in the family key, signature, return and caller. Preserve the ordinary closed convention for a fixed result type.
+
+A synthetic read of that same formal on the way to its borrowed result inherits the result convention. It adds no independent parameter. Exclude the receiver, parameters and any declared local from this rule. Pass the original address of an indexed read when its shared reference already has the required type. Borrow the payload directly on an optional reference.
+
+### Generic declarations and applications
+
+An open nominal definition belongs in the declaring module and takes its name from that declaration. An alias can name a closed application in its own scope. It cannot rename a family or move it into a consumer. Take the unique visible closed alias from the shared selection for the referencing module. Keep actual arguments on the type until all open substitutions are complete. Print a declaration only for a referenced alias, using the original path and concrete arguments on the right. A private alias stays local. An ambiguous application uses its nominal spelling.
+
+### Constructor declarations and temporary names
+
+Rules 1, 4, 18, 22 and 31. Allocate provisional places for the receiver and fields while visiting the selected operations. Prefer construction directly in installation order. Otherwise initialize each unconditionally installed field at its first assignment in the same straight-line block. An assembly that dominates all uses of the complete receiver declares that receiver. Keep a separate declaration across a choice, a guarded end or a scope boundary. Retain the exact evaluation point of every initializer and every subsequent operation. Do not change the authored source locations.
+
+Apply local style to the shared suggestion, including an exact source noun used for a generated temporary. Use the same spelling in the reservation and all later choices. Keep source spelling in a project with style conversion disabled.
+
+### Optional payloads and call inputs
+
+A pattern that narrows a named optional may shadow the stable local at its final read. Compare the tested access with its projection and the final use count, including takes, writes through the place and cleanup. An intervening access in a sibling arm also needs the original name. At naming time compare the complete routine. If the optional remains live, reserve a distinct name qualified by its presence. The pattern binds only inside the successful branch. Preserve an independent name for a captured, reassigned or indirectly addressed owner.
+
+At a direct, non-lending call, the parameter supplies the type of an absent argument. A generated, immutable save of literal absence needs no address or local type annotation there. A single adjacent saved optional whose payload is borrowed only for the call may supply that borrow inside Some at the point of evaluation. Never move a release, an activation or a fallible computation past another operation.
+
+Measure resolved source columns in UTF-16 units on every compiler host. Only slicing and searching use native string offsets. A receiver contributes the arguments of its selected representation before any routine arguments. A fixed enum without an open family has no receiver arguments.
+
+### Declaration loans and comments
+
+Rules 31, 39–47. Choose storage once for each selected binding. Binding.lendInitial permits a read of an implicit initializer at this declaration. Keep explicit ends and selected saves in their own homes. Read a stable option through its borrowed payload, carry that form across a conditional and reuse the view until a consumer requires an owned value. Copy bitwise payloads by value. A later owned delivery retains its independent acquisition. In particular a projection through a loan still denotes borrowed storage even when there is no independent location for the projection. A saved copy of a non-bitwise referent acquires its own value before the handoff.
+
+Rules 71–72. CommentGroup belongs to a source site. Preserve a break before the first surviving statement of a group only after earlier output in its block. Put leading comments there and trailing comments after the last output. Keep comment lines inert in Rust.
+
+### Local names and nested statements
+
+Rules 16, 33, 41, 43 and 75. A deferred call input that requires its own home takes its name candidates from that operand. A block containing just another block and no separate notes represents a single lexical extent. Keep the inner statements in that extent, including the routine tail. In an alternative print a lone conditional as an else-if chain when it needs no separate notes or preceding statement. Keep a separate block around an extracted guard or an independently ending scope.
+
+### Payload conversion
+
+Rules 39–40, 43, 47 and 75. Perform a selected scalar read, clone, rebox or loan in the destination variant itself. Match the source once and bind only its actual payload. A terminating arm can be a direct exit or a sequence. In either spelling the selected decision must justify any binding that continues after the test.
+
+### Last copy after a deferred argument
+
+Rules 40, 43 and 45. An implicit clone of a stable disjoint place can be evaluated as the final argument itself. It must have no subsequent input, no save or conversion and no overlap with a deferred loan. Keep the clone. Do not replace the owned copy with a borrow.
+
+### Tail calls returning unit
+
+Rules 31, 40 and 43. At a routine tail, a propagating invocation returning unit immediately followed by an empty success returns the call's result directly. This requires an unannotated evaluation, the same failure channel and no intervening action or comment. Preserve the explicit discard of non-unit results, catches, deferred releases and any operation after the call.
+
+### Calls, copies and raised values
+
+Rules 51, 53 and 57. Import runtime functions under their own names when free, or under a name formed with the closest enclosing module when a source binding shadows the function. At a runtime call with fixed integer inputs use the parameter type for a simple integer literal. Keep the type when inference could change bits or the chosen operation.
+
+Use method syntax for a copy of a concrete representation whose clone method belongs to Clone. Retain the selected trait on generic receivers and opaque storage. A raised value can go straight into Err when its next statement in the same block returns that very failure. Evaluate it before any intervening end or local handler.
 
 ## 7. Runtime
 
@@ -507,14 +705,14 @@ Call the platform directly first. Write missing pure calculations once in ets. F
 | `storage/machine.rs` | Retain the allocation layout and typed holes. Each read, move or cell projection has the proof of part 10. |
 | `storage/place.rs` | Test saved indices and disjoint typed projections. |
 | `storage/space.rs` | Lifetime-bound aggregate and zero-extent marker. No raw local storage. |
-| `text/text.rs` | Static literals and retained ranges share a backing without copying. `range` gives such a part to other crates. It checks both scalar boundaries like the index of a str, before the part is made. Prefer str for transient reads. |
+| `text/text.rs` | Join prepared UTF-8 parts and separated lists in order. The arguments are loans. The result is a String. |
 | `sharing/atomic.rs` | Provide a sequentially consistent cell for each supported scalar. |
 | `sharing/scope.rs` | Join the borrowed work before the scope ends and deliver failures. |
 | `storage/unknown.rs` | Retain handle identity and the full range of each numeric representation. |
 | `text/needle.rs` | Give character and substring search the same byte boundary operations. |
 | `text/position.rs` | Keep each offset on a UTF-8 boundary of its original backing. |
 | `text/split.rs` | Split and replace with checked size and boundary handling. |
-| `text/words.rs` | Convert scalar and byte values and append a suffix even when it shares the original allocation. Case conversion belongs to common text. |
+| `text/words.rs` | Convert scalar and byte values and append a prepared suffix after any conflicting read has ended. Case conversion belongs to common text. |
 
 - A file knows no type of a program. Functions that depend on a type get it as a parameter.
 - Not in the runtime: files, output, time as a date, starting a thread for a program. A program gets them from a library.
@@ -561,7 +759,7 @@ Finish native binding and layout before printing. Diagnose missing, duplicate or
       <package>/<path>.rs            the bodies and declarations of one logical source module
       tsonic_types.rs                 generated support without a source home, only as needed
 
-Use the relative, extensionless path from shared. Quote its Rust file attribute. Resolve real file collisions before writing. The Rust module takes the last component, reserving the crate modules needed by exports, generated support and links. RustOptions.modulePrefix is empty in a standalone crate. An embedding can supply a reserved ts0_ identifier prefix for private module words before Rust keyword escaping. Qualify colliding exports by module. If two homes still have the same qualified spelling, prefix both paths with a reserved `ts0_package_` segment containing the escaped checked package instance. Thus two packages a and b exporting `common/main` give `ts0_package_a::common::main` and `ts0_package_b::common::main`. Use this rule for entries, public types and their helpers. Source order and private ids cannot choose a winner. Expose selected signature types transitively under `types` with the names of section 6. Keep `tsonic_types` private. Record the public mapping in part 7's manifest. In memory give test clients the printed inputs. Alias the runtime sequences. Expose interface traits and opaque classes. Ordinary records have a field constructor and read accessors. Preserve adapters for loans and releases. No safe method constructs raw loan storage.
+Start with the relative, extensionless path from shared and apply module spelling to each file component. Quote its Rust file attribute. Resolve real file collisions before writing. Build Rust module paths from the directory components and the file stem. Omit the application package prefix in Rust names. Retain the package for roots from different packages. Reserve crate modules needed by exports, generated support and links. Use relative file attributes inside each inline directory. A file beside a directory with the same stem takes the Module suffix. RustOptions.modulePrefix is empty in a standalone crate. An embedding can supply a reserved ts0_ identifier prefix for private module words before Rust keyword escaping. Qualify colliding exports by module. If two homes still have the same qualified spelling, prefix both paths with the readable checked package instance. Thus two packages a and b exporting `common/main` give `a::common::main` and `b::common::main`. Use this rule for entries, public types and their helpers. Source order and private ids cannot choose a winner. Expose selected signature types transitively under `types` with the names of section 6. Keep `tsonic_types` private. Record the public mapping in part 7's manifest. In memory give test clients the printed inputs. Alias the runtime sequences. Expose interface traits and opaque classes. Ordinary records have a field constructor and read accessors. Preserve adapters for loans and releases. No safe method constructs raw loan storage.
 
 The user owns `Cargo.toml`. Its binary target points to the generated program.
 
@@ -629,7 +827,7 @@ Use the checked program and the published target queries. Each implementation ro
 3. Use Rust moves and locals for construction. Use `Option::take` for a conditional outstanding duty when Rust's own move tracking cannot express the required end. Keep each installed field separate until completion. On failure consume only installed parts, backwards. Follow each residual failure departure, including subsequent failures that replace the pending error.
 4. Use an item, closure or `impl FnMut` for a statically known function. Choose `Fn` or `FnOnce` when appropriate. Keep a borrowed capture as a reference. Use `Cell` only for shared access to a copyable cell and `RefCell` only for required dynamic interior access with a proved nonconflicting interval. A boxed trait object requires a stored or mixed concrete shape. Fallible ends use explicit typed methods.
 5. Use a value or reference for an ordinary class. Its own methods implement sharing. Only carrier rows select the instructions of [part 10](10-machine.md).
-6. Borrow text as `&str`. Keep an owned `String`, a literal as static text, and a shared source with checked offsets only where a copy, position or retained range must keep the bytes alive. Validate foreign bytes once on entry. No rescanning a valid string. Keep growth amortized and retain a checked prefix through failure.
+6. Borrow a string as `&str`. Use a standard owned string for every owner, including fields and generic arguments. Keep a borrowed literal static. Validate foreign bytes once at entry. A use cannot select a different carrier. Preserve the checked prefix through failure and the shared choice of borrow, transfer or copy.
 7. Await directly when the call starts exactly at the wait and all close and error routes agree. Otherwise start at Call, pin a contained pending future locally, and keep a delivery or explicit close path. Box only stored, recursive or handed-on frames needing stable indirection. No target inference of readiness. A null Suspension.immediate gives no immediate-producer permission.
 8. A user collection exposes ordinary calls and loans. Keep their order, even if a Rust collection offers a superficially similar operation.
 9. Use `for` when the supplied traversal protocol and item delivery preserve the step, exits and cleanup. Use `while` for a pre-test Loop with equivalent continue and step semantics. Otherwise use a labelled loop with the exact test position.
@@ -669,4 +867,179 @@ Use the name of the selected requirement at each interface call and implementati
 
 ### Counted loops and retained names
 
+Carry the authored loop label from Loop or Traversal to its head. Resolve a transfer by statement identity, including jumps through cleanup. A named direct continue uses the original loop, whereas a continue that must run the step still exits its step block first. Use an unlabelled jump for the nearest compatible target. Print an authored label only for a transfer that needs it. Reserve the generated step and outer destinations in a separate label namespace, disambiguating an actual collision with the reserved target prefix. For integer range starts and integral bit masks omit the suffix only when the other operand fixes the primitive type.
+
+A fixed array with dense ordered parts and a joint installation uses one native array expression. Only an uninterrupted suffix of unannotated part bindings can enter the expression, and only when the parts have no saved owner or independent cleanup. Never move an initializer across a statement or change the order of failure and release. At a proven projection a scalar selector consumed there once may enter its index directly. A checked access retains the saved index for both the guard and the access.
+
+**[Rules 41 and 43–45](../../../shared/design/hld/output.md#variables-arguments-and-copies).** Place each unsaved argument directly in
+the call, as a value or the selected reference. Follow the order of the
+callee, receiver and inputs. A deferred mutable borrow can conflict with a
+later read of that same native place. A literal with no retained loan and
+a direct read of a separate local or its fields need no extra binding.
+This includes the address of a final read when shared proves the source
+unchanged. Apply the same place and overlap test to that address. The
+last use alone does not authorize a loan.
+A direct immediate reborrow of a different local stays in its argument.
+Keep the changing reference usable after the call. At a direct call
+with a known reference formal Rust reborrows the local implicitly.
+An owned formal, including an open type parameter, gives no such proof. Do not defer a simultaneous
+grant or move a check or a separation into the call.
+An immutable static already initialized before the call has a stable address
+and cannot conflict with a changing place. Keep a lazy initialization at its
+selected point, including any failure or suspension.
+Preserve the observation point of a computed argument before such a
+borrow or a pending transfer when changing that order could change a
+failure, an effect or a release. Keep selected saves and support for loans
+that outlive the expression. Do not infer new rights from distinct names.
+
+A direct unary call returning an owned scalar may borrow an immediately preceding temporary in its argument expression. The input must be a fresh value with no independent release, no escape and no mutation. Any intervening transfer, activation work or conversion requiring storage keeps its own statement. When text growth receives a reference, pass that reference once.
+
+Take source comments from the published site of the declaration. Carry each line to the typed item, keeping documentation distinct from ordinary comments and outside of executable expressions.
+
+Use a native traversal for unchanged collection input. When a changing source requires indexing, allocate a collision-free index in the ordinary routine name plan. Address the collection once per use, without borrowing an existing address again. Name the producer continuation sequence and the supplied executor executor. Keep the existing continuation and close protocol. An imported runtime item may use its short name ahead of a conflicting generated module path. Leave the latter qualified. Local declarations and arguments have priority over all imports.
+
 Only the shared CountedLoop proof permits a native range. Keep the original bound operands and their order, and fall back to the original loop when preparation or advancing needs other Rust statements. Count reads in the body separately from the test and step. An unused authored counter keeps its name and a local lint attribute. Preserve authored spelling in every role. Generated values use snake case from the ordered shared word candidates, generated types use upper camel case. Only exhaustively conflicting candidates need a suffix.
+
+A local jump may omit its loop label only when no emitted block intervenes.
+A pending step can introduce a labelled block around the whole loop body.
+A borrowed optional pattern requires all uses of the option to be borrowed
+payload projections, including uses that share a place with another expression.
+Recursive release queues belong to the types module. Their declarations bind the
+short name there and all references use the ordinary type path and import rules.
+
+### Payloads in compound decisions
+
+Rules 31, 40, 43 and 47. Shared identifies a decision and an outcome that proves a projection. The Rust condition can still contain unrelated work. Preserve the whole condition and bind at a test within it. Form an ordered chain for the path on which every operand must succeed. This is the true path of a conjunction or the false path of a disjunction, through negation and through a lazy choice with an inert skipped result. Keep any other expression, including a block with preparations, as a single operand. Do not lift work out of a branch.
+
+A binding replaces exactly one equivalent presence or variant test of the same stable Rust place. An exclusion selects a single complementary variant only for a two-member type. An enclosing proof does not make a test exhaustive in isolation. Reuse a binding already feeding the right operand and keep each independent test. A borrowed pattern must preserve the address form of the projection. Moves, writes and unsupported conversions stay at their original operations.
+
+For a statement testing only independent immutable optional locals for presence, keep the tuple pattern and its whole-arm check before shadowing any name. Otherwise write an ordered Rust let chain. Both a statement and a value use the same successful outcome. If the opposite outcome exits and the binding is needed afterwards, let the successful arm deliver the required bindings and keep one exiting arm. Never duplicate a failure body or evaluate a skipped operand.
+
+### Boolean conditions and narrowed values
+
+The Rust expression tree keeps a selected short circuit as a lazy binary operator.
+An entire right operand, including a block of preparations, belongs on the right.
+The constant result of a skipped operand must have no additional work. When it
+has an installation or cleanup of its own, retain both branches. A pattern that
+binds a tested payload takes precedence over a second test or extraction.
+A condition of a statement and a condition producing a value follow the same
+rules. A binding introduced by a pattern is local to its successful arm. Keep
+ownership, mutable uses, whole-value reads and transfers on their selected paths.
+
+An optional value tested for a boolean field is a predicate when absence
+gives false. Print a borrowed predicate on the tested place. Only the direct
+field read moves into the closure. Leave preparations, transfers, failures
+and nonlocal control in their own arms. An explicit match on an optional
+value names the absent arm with `None`.
+
+For consecutive alternatives of a conditional expression, print one match when the failed arm tests the same stable local with the same access and a different tag. Each success retains its own binding. Stop at an intervening computation, a different subject, a guarded test or a repeated tag. A fallback that preserves the entire option can use or for a plain value and or_else for an independent infallible expression. A transfer of control or failure belongs to the outer function and stays in a match.
+
+A selected move from an immutable, unshared local may bind the payload
+directly in a branch pattern if the move is the first evaluation on that
+edge. The same applies immediately after a guard exits on the opposite
+edge. Do not bring a move ahead of intervening work. Both arms of a binary
+match may take their own payload if each independently meets this rule.
+
+A compound guard exports only payloads the continuation consumes.
+Selecting a nested payload reuses its parent inside the guard. That
+selection does not itself use the parent after the guard. Independent
+reads of either payload still require their bindings.
+
+### Open storage and read inputs
+
+Follow the original binder through a nominal application, a list and a
+single present alternative with absence. Find the present type independently
+in each shape, never by the ordinal of a union arm. Preserve the storage at
+each occurrence, including a reference inside an optional view. Keep a
+tagged choice with no corresponding open Rust shape concrete. Shared
+selects the family and propagates the Rust representation restrictions.
+
+A fixed loan in a field that does not mention a parameter retains its
+lifetime in an otherwise generic struct. Put lifetime parameters before
+type parameters in the declaration, implementation and uses. Specialize
+an individual method independently when its representation requires it.
+For a field declared as a reference to a type parameter, preserve
+the address lifetime of the field. A nominal argument carries its
+internal lifetimes within the parameter. Do not redeclare those names
+on the enclosing product. Keep a separate layout if the concrete
+field uses a view or another representation in place of the address.
+For open products, attach copy obligations to the stored fields. A typed
+index in a field does not require its domain to be copyable.
+
+Pass a direct read of a retained parameter by reference throughout its family. Keep the selected form for owned or mutable inputs and fixed results. Keep indirect signatures, unproved forms and public entries separate.
+At handoff pass the existing reference or borrow the completed operand.
+A known mutable reference type supplies the reborrow, including a lent result, field, typed optional payload or call in a loop. Keep staging for activation, separation, conversion and simultaneous grants.
+Keep an explicit reborrow at a bare type parameter or untyped local if the original reference must remain usable. A shared read of a safe load keeps the proven address. A load of a typed local reference also carries this proof, independently of the flag used to distinguish projections through boxes.
+
+Within a refined family, quantify exactly the routine and receiver
+parameters that vary among the selected instances. Compare each slot
+with the same slot of its representative. A fixed argument stays
+concrete throughout the body and its calls. An implementation still
+supplies all the arguments of a shared struct, including fixed ones.
+Separate the owner's and member's binders by their declarations, even
+when the two actual types coincide.
+
+### Tagged families and static interface requirements
+
+Use the selected representative of a tagged choice and the correspondence
+of its arms. The nullable partner wraps the same enum. A shared enum and
+its loan view use the same type parameters. Read the parameters in the
+order given by the shared union binding. Resolve each arm in the declared
+pattern before substituting into a selected application. Use its substitution for
+each arm, field and use, keeping fixed alternatives concrete. Preserve
+the alias when supplied. Separate the layout if an argument is unknown. Qualify each variant through the common enum and retain the
+representative's case name. The order of closed type IDs establishes
+neither the binder nor the arm. Separate a family before emission if its
+views, copy bounds, release plan or lifetimes cannot be expressed by the
+same Rust types.
+
+A call on a retained parameter constrained by an interface uses a static
+Rust trait bound. Shared identifies the open member and the selected
+concrete method. Use that method with its actual receiver mode, inputs,
+result, failure convention and executor. Use one trait for a compatible
+set of members and one implementation for each selected witness. Generic
+callers substitute the full subject and trait arguments of each required bound, including applications such as `Union<T>`. Bind fresh loan names locally in each predicate.
+Omit only fixed or duplicate predicates. Call through the receiver bound.
+No dynamic interface value, heap allocation or new cleanup route is
+involved. Keep the original direct call when the receiver is fixed.
+Refine the group if the selected methods require different conventions,
+if a witness is missing or if the bound cannot express the exact
+operation. A selected dynamic call retains its dynamic interface.
+
+The static bound, all of its implementations and every call agree on
+one input convention per member. Pass a compact read by value only if
+all witnesses do. The final shared representatives determine whether the
+trait member returns a result and whether this call can fail within its
+family. Lift a total implementation at the trait boundary. A total family
+can unwrap a call to a fallible member. Preserve every selected failure
+route. Where only another witness of this family can fail, propagate
+directly along the route verified by shared. The trait adds no failure to
+a closed total routine. A receiver-qualified call that
+cannot use dot syntax keeps the owner arguments required to select a
+specialized implementation. In its own trait implementation use Self to name that exact receiver.
+
+A local with a closed declared union in a generic body can retain its
+whole loan under the same supply proof as a concrete body. Do not
+apply this to a varying union. A release that calls through a container
+requires its element's release implementation even where the same
+element would have native destruction as a separate local.
+
+### Release paths of generic definitions
+
+Classify Rust storage before refining definitions. Use the native key for no physical release or ordinary Rust drop on every path. Preserve observable order, failure, executor inputs and recursive queues. Shared compares selected fields, calls, endings and continuations with the Rust layout and routine keys.
+
+Use a type parameter when a bound expresses the operation. Ordinary native drop needs no release bound. An explicit end of ordered storage requires its element operation even if a single element drops natively. A release calling a hook uses the hook's receiver application, retaining fixed arguments and binding the varying ones with the required traits. Preserve that application through owning fields of enclosing types.
+
+Distinguish explicit fallible or executor-dependent calls when their conventions differ. Keep concrete queued recursive payloads separate. Rank the more general representative first within each compatible group. Rank never joins groups.
+
+Use the selected record pattern for an open structural value. Its
+parameter identities, declaration and field roles come from shared,
+including when two arguments have the same closed type. Substitute the
+element of a storage block through that same pattern. Use the ordinary
+Rust block representation, record fields and module naming rules.
+
+One plan owns native destruction, the selected recursive group, the
+representation of each release call and the distinction between a field
+drop and ordered cleanup. Emission uses that same plan. An unselected
+release supplies no implementation. A selected release does not by itself
+imply an explicit operation at each use.

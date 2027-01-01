@@ -57,7 +57,7 @@ export function acknowledgedCall(out: mut<Writer>, tree: Tree, row: Foreign): vo
 }
 
 export function ioConstructor(out: mut<Writer>): void {
-    const path = "tsonic_runtime::Failure::from_io";
+    const path = "tsonic_runtime::Failure::from";
     out.text(path);
 }
 
@@ -83,8 +83,6 @@ export function nativeError(out: mut<Writer>, row: NativeResult): void {
             out.path("std::any::type_name_of_val");
             out.text("(&error)");
         }
-        out.text(", ");
-        quote(out, row.site);
         out.text("))");
     }
     out.text("?");

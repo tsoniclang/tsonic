@@ -1,5 +1,14 @@
 /** [lld]
+ * Count the projected formal parameters of the selected shape. A record can have more fields than parameters.
+ * Store only the required release bounds on a generic end implementation. Keep the declaration and its unrelated methods free of them.
+ * Place the static trait declarations with the other selected Rust types.
+ * Skip a tagged layout whose definition is supplied by its representative.
+ * Derive getter suffixes from the selected field name, omitting the raw identifier prefix inside a longer word.
  * Owns: The struct of a class or a record with its release.
+ * Print one struct per representative, with its own parameters on fields.
+ * Apply the original field declaration at the struct once the closed storage and lifetime are known.
+ * Select missing parameter positions in declaration order and pair them with the same field name used by each constructor.
+ * For a native recursive descent attach the concrete child field and its container kind to Drop. Otherwise retain the consuming steps.
  * Excludes: Reading verification instructions or deciding program behavior.
  */
 

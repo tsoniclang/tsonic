@@ -30,7 +30,7 @@ export class Term implements ImplicitlyCopyable {
     readonly word: string;
     readonly text: string;
 
-    constructor(word: string, text: string) {
+    constructor(word: owned<string>, text: owned<string>) {
         this.word = word;
         this.text = text;
     }
@@ -43,7 +43,7 @@ export class Reference implements ImplicitlyCopyable {
     readonly code: DiagnosticCode;
     readonly spelling: string;
 
-    constructor(code: DiagnosticCode, spelling: string) {
+    constructor(code: DiagnosticCode, spelling: owned<string>) {
         this.code = code;
         this.spelling = spelling;
     }
@@ -54,7 +54,7 @@ export class ExpectedName implements ImplicitlyCopyable {
     readonly expected: Expected;
     readonly spelling: string;
 
-    constructor(code: DiagnosticCode, expected: Expected, spelling: string) {
+    constructor(code: DiagnosticCode, expected: Expected, spelling: owned<string>) {
         this.code = code;
         this.expected = expected;
         this.spelling = spelling;
@@ -121,7 +121,7 @@ export class Decorator implements ImplicitlyCopyable {
     readonly code: DiagnosticCode;
     readonly spelling: string;
 
-    constructor(code: DiagnosticCode, spelling: string) {
+    constructor(code: DiagnosticCode, spelling: owned<string>) {
         this.code = code;
         this.spelling = spelling;
     }
@@ -133,7 +133,7 @@ export class Unavailable implements ImplicitlyCopyable {
     readonly spelling: string;
     readonly reason: string | null;
 
-    constructor(code: DiagnosticCode, spelling: string, reason: string | null) {
+    constructor(code: DiagnosticCode, spelling: owned<string>, reason: owned<string | null>) {
         this.code = code;
         this.spelling = spelling;
         this.reason = reason;
@@ -147,7 +147,7 @@ export class Advice implements ImplicitlyCopyable {
     readonly actual: Actual | null;
     readonly reason: string;
 
-    constructor(code: DiagnosticCode, expected: Expected | null, actual: Actual | null, reason: string) {
+    constructor(code: DiagnosticCode, expected: Expected | null, actual: Actual | null, reason: owned<string>) {
         this.code = code;
         this.expected = expected;
         this.actual = actual;
@@ -161,7 +161,7 @@ export class Unsupported implements ImplicitlyCopyable {
     readonly actual: Actual;
     readonly reason: string | null;
 
-    constructor(code: DiagnosticCode, production: Production, actual: Actual, reason: string | null) {
+    constructor(code: DiagnosticCode, production: Production, actual: Actual, reason: owned<string | null>) {
         this.code = code;
         this.production = production;
         this.actual = actual;
@@ -176,7 +176,7 @@ export class Missing implements ImplicitlyCopyable {
     readonly receiver: Term | null;
     readonly reason: string | null;
 
-    constructor(code: DiagnosticCode, spelling: string, receiver: Term | null, reason: string | null) {
+    constructor(code: DiagnosticCode, spelling: owned<string>, receiver: Term | null, reason: owned<string | null>) {
         this.code = code;
         this.spelling = spelling;
         this.receiver = receiver;

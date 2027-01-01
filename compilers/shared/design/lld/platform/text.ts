@@ -4,7 +4,7 @@
  */
 
 import { design } from "../design.js";
-import type { ImplicitlyCopyable, uint32 } from "./core.js";
+import type { borrow, owned, ImplicitlyCopyable, uint32 } from "./core.js";
 import { scalarAt } from "./strings.js";
 
 export function unitWidth(scalar: uint32): uint32 {
@@ -39,7 +39,7 @@ export class SourceText implements ImplicitlyCopyable {
     readonly byteLength: uint32;
     readonly length: uint32;
 
-    constructor(text: string, byteLength: uint32) {
+    constructor(text: owned<string>, byteLength: uint32) {
         design();
     }
 
@@ -55,7 +55,7 @@ export class SourceText implements ImplicitlyCopyable {
         design();
     }
 
-    content(): string {
+    content(): borrow<string, this> {
         design();
     }
 
