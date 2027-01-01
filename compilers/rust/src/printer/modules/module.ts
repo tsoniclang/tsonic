@@ -310,8 +310,6 @@ export function printThreads(tree: Tree, path: string, scopes: ImportNames): Rus
     const statements = new Statements();
     const blocks = new NestedBlocks(statements);
     let out = new Writer(blocks);
-    out.text("#![warn(dead_code)]");
-    out.line();
     let any = false;
     for (let i: uint32 = 0; i < tree.items.count(); i += 1) {
         const item = tree.items.row(i);
@@ -324,7 +322,7 @@ export function printThreads(tree: Tree, path: string, scopes: ImportNames): Rus
         return null;
     }
     const authored = createList<Authored>();
-    const output = out.parts.render("crate::tsonic_threads::", "", null, scopes);
+    const output = out.parts.render("crate::tsonic_threads::", "#![warn(dead_code)]\n", null, scopes);
     return new RustFile(path, output.text, createList<RustVariant>(), createList<string>(), move(authored));
 }
 

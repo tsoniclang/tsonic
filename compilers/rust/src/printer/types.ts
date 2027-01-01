@@ -262,12 +262,14 @@ function render(out: mut<Writer>, tree: Tree, type: Type, names: Names): void {
     }
 }
 
-function inputs(out: mut<Writer>, tree: Tree, row: Arrow, names: boolean): void {
+function inputs(out: mut<Writer>, tree: Tree, row: Arrow, names: boolean, wildcard: boolean): void {
     for (let i: uint32 = 0; i < row.inputs.count; i += 1) {
         if (names || i !== 0) {
             out.text(", ");
         }
-        if (names) {
+        if (wildcard) {
+            out.text("_: ");
+        } else if (names) {
             out.text(concat("a", concat(decimal(i), ": ")));
         }
         const type = tree.types.at(tree.types.item(row.inputs, i));
@@ -291,7 +293,7 @@ function result(out: mut<Writer>, tree: Tree, row: Arrow): void {
 }
 
 function signature(out: mut<Writer>, tree: Tree, row: Arrow): void {
-    inputs(out, tree, row, false);
+    inputs(out, tree, row, false, false);
     result(out, tree, row);
 }
 
@@ -362,7 +364,7 @@ function bindingTrait(out: mut<Writer>, tree: Tree, row: Arrow): void {
     const input = row.form.consumes ? "(self: Box<Self>" : "(&self";
     const receiver = concat(generics(row.result), input);
     out.text(concat(" { fn call", receiver));
-    inputs(out, tree, row, true);
+    inputs(out, tree, row, true, false);
     result(out, tree, row);
     out.text("; ");
     environmentEnd(out, row.form);
@@ -374,7 +376,7 @@ function bindingTrait(out: mut<Writer>, tree: Tree, row: Arrow): void {
     bindingSignature(out, tree, row);
     out.text(concat("> ", name));
     out.text(concat(" for (E, F) { fn call", receiver));
-    inputs(out, tree, row, true);
+    inputs(out, tree, row, true, false);
     result(out, tree, row);
     out.text(" { ");
     invoke(out, row.inputs.count, row.form.consumes ? "(self.1)(self.0" : "(self.1)(&self.0", true);
@@ -678,14 +680,26 @@ function callLifetimes(row: Arrow): string {
 function storedCall(out: mut<Writer>, tree: Tree, row: Arrow, stored: boolean, reads: boolean): void {
     out.text(concat(reads ? "pub fn call_ref" : "pub fn call", callLifetimes(row)));
     out.text(reads ? "(&self" : row.form.consumes ? "(self" : row.form.exclusive ? "(&mut self" : "(&self");
-    inputs(out, tree, row, true);
+    const plain = tree.usage.hasPlain(concat("crate::tsonic_types::", row.name));
+    const empty =
+        !plain &&
+        !stored &&
+        !row.form.bound &&
+        !row.form.mixed &&
+        row.firstCase === row.afterCases &&
+        row.suppliers.count === 0;
+    inputs(out, tree, row, true, empty);
     result(out, tree, row);
     out.text(row.scoped ? " where 'env: 'scope {" : " {");
+    if (empty) {
+        out.text(!reads && row.form.consumes ? " match self {} }" : " match *self {} }");
+        return;
+    }
     out.depth += 1;
     out.line();
     out.text("match self {");
     out.depth += 1;
-    if (tree.usage.hasPlain(concat("crate::tsonic_types::", row.name))) {
+    if (plain) {
         out.line();
         invoke(out, row.inputs.count, "Self::Plain(f) => f(", false);
         out.text(",");

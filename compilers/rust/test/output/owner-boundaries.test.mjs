@@ -18,6 +18,7 @@ test("a thread promise permits only its implementation module to contain unsafe 
         }`);
     assert.equal(diagnostic, null);
     const find = name => project.files.find(file => file.path === name || file.path.endsWith("/" + name)).text;
+    assert.match(find("tsonic_threads.rs"), /^#!\[warn\(dead_code\)\]\n/);
     assert.match(find("tsonic_threads.rs"), /unsafe impl/);
     assert.match(find("tsonic_types.rs"), /#!\[forbid\(unsafe_code\)\]/);
     assert.match(find("app/main.rs"), /#!\[forbid\(unsafe_code\)\]/);
