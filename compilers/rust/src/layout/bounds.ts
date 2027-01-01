@@ -747,6 +747,23 @@ function releaseDemand(view: Choices, ends: EndPlan, edges: List<Forwarding>): P
     return move(selected);
 }
 
+// The runtime delegates its container implementations to the operation
+// on the element. Follow exactly those containers, including nested ones.
+function endSubject(program: Program, argumentType: TypeId): TypeId {
+    let type = argumentType;
+    while (true) {
+        const payload = optionalPayload(program, type);
+        const kind = program.types.kind(type);
+        if (payload !== null) {
+            type = payload;
+        } else if (kind.same(kindList) || kind.same(kindArray)) {
+            type = program.types.argument(type, 0);
+        } else {
+            return type;
+        }
+    }
+}
+
 // End traits live on the argument's type, not on the type using it.
 // Supply only the operations that a retained routine actually requires.
 function endSuppliers(view: Choices, ends: EndPlan, required: PairIndex): PairIndex {
@@ -764,9 +781,7 @@ function endSuppliers(view: Choices, ends: EndPlan, required: PairIndex): PairIn
             if (view.positions.varying.lookup(first.position, j) === null) {
                 continue;
             }
-            const argumentType = view.closed(id, j);
-            // The runtime implements Option<T> in terms of the same operation on T.
-            const type = optionalPayload(view.program, argumentType) ?? argumentType;
+            const type = endSubject(view.program, view.closed(id, j));
             if (ends.releasing.has(type) && !ends.ends(type)) {
                 continue;
             }
@@ -776,7 +791,7 @@ function endSuppliers(view: Choices, ends: EndPlan, required: PairIndex): PairIn
                     continue;
                 }
                 result.insert(type.position, wanted, 1);
-                if (actual === 0) {
+                if (!ends.consumingEnd(type)) {
                     result.insert(view.groups.layout(type).position, wanted + 2, 1);
                 }
             }

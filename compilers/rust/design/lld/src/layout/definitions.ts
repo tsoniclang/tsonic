@@ -33,7 +33,7 @@ import type { EndPlan } from "./ends.js";
  * Ask the shared Subject for parameter positions, receiver aliases and the names occurring inside nominal type arguments.
  * Index ordinary ends first. A step can reuse an ordinary end on the same layout, hook and effect. It never makes another step generic over a queue with concrete jobs. Use concrete arguments in an implementation tied to a queue.
  * Combine the selected access convention with the sequence of native arguments required by the body and its callees. A plain use of a number as storage does not select an arithmetic operation.
- * A record position with no explicit end over all applications of the layout is free
+ * A varying record position with no explicit end over all applications of the layout is free
  * even if only one application selected this end. No body or predicate reads its type.
  * Reuse the native requirements for every end refinement and for the final predicate table. A type-selected operation leaves its reader generic.
  */

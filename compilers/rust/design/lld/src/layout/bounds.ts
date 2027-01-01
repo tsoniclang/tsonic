@@ -32,6 +32,8 @@
  * A native end already provides Release. Native Drop writes it alongside Drop.
  * Ask for an adapter only when the selected operation is stronger.
  * Use one Dependence for refinement and bounds. A shared chosen function requested by an open caller uses a static predicate on its actual argument. Intern implementations by declaration and native convention. Forward the subject through the same clause queue as an interface bound.
+ * Delegate through each runtime Option, Vec or array to the innermost element.
+ * An adapter for an entirely native family covers the layout including Drop implementations.
  */
 import { design } from "../../design.js";
 import type { InstanceId, RequirementKey } from "@core/storage/key";
