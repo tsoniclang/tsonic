@@ -39,9 +39,13 @@ function reserveType(words: mut<RustNames>, scope: string, text: string): void {
 function definitionStem(program: Program, families: Families, stems: TypeNames, type: TypeId): string {
     if (families.applied(type)) {
         const nominal = program.classLayout(type);
-        if (nominal !== null) return nominal.name;
+        if (nominal !== null) {
+            return nominal.name;
+        }
         const view = program.interfaceLayout(type);
-        if (view !== null) return view.name;
+        if (view !== null) {
+            return view.name;
+        }
     }
     return stems.plainType(type);
 }

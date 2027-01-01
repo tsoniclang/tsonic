@@ -61,13 +61,7 @@ export class OutputModules {
     /** [lld] The Rust components after collision resolution determine relative physical paths, inline scopes and the manifest. Full paths of the file modules. Imports stop at the item immediately below the deepest of these scopes. */
     files: List<OutputModule>;
 
-    constructor(
-        program: Program,
-        output: Selected,
-        families: Families,
-        roots: owned<RustNames>,
-        options: RustOptions,
-    ) {
+    constructor(program: Program, output: Selected, families: Families, roots: owned<RustNames>, options: RustOptions) {
         design();
     }
 

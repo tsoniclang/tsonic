@@ -242,13 +242,7 @@ export class OutputModules {
     files: List<OutputModule>;
     private positions: Uint32Vector;
 
-    constructor(
-        program: Program,
-        output: Selected,
-        families: Families,
-        roots: owned<RustNames>,
-        options: RustOptions,
-    ) {
+    constructor(program: Program, output: Selected, families: Families, roots: owned<RustNames>, options: RustOptions) {
         const selection: borrow<Selection> = output.selection;
         const structs: borrow<OutputStructs> = output.structs;
         const prefix = options.modulePrefix;
@@ -348,9 +342,13 @@ export function definitionHome(
 ): ModuleId | null {
     if (families.applied(type)) {
         const nominal = program.classLayout(type);
-        if (nominal !== null) return program.site(nominal.origin).module;
+        if (nominal !== null) {
+            return program.site(nominal.origin).module;
+        }
         const view = program.interfaceLayout(type);
-        if (view !== null) return program.site(view.origin).module;
+        if (view !== null) {
+            return program.site(view.origin).module;
+        }
     }
     return selection.facts.names.home(type);
 }

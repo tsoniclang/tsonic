@@ -1062,7 +1062,9 @@ test("aliases in a consumer leave an open generic in its declaring module", () =
             "export function main(): void { const total = add(new Id<string>(3), new Id<int32>(4)); }",
         ].join("\n"),
     };
-    for (const [path, text] of Object.entries(modules)) api.addModule(input, "project", path, Buffer.from(text));
+    for (const [path, text] of Object.entries(modules)) {
+        api.addModule(input, "project", path, Buffer.from(text));
+    }
     api.addRoot(input, "project", "main.ts");
     const checked = api.checkSource(input);
     assert.ok(checked.assembly, JSON.stringify(checked.diagnostics));
