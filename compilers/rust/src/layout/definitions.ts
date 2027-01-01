@@ -457,6 +457,20 @@ function fieldTaken(program: Program, fields: FieldNames, type: TypeId, name: st
     return false;
 }
 
+// Drop is a choice for a whole Rust declaration. A moved and refilled
+// field can disallow Drop without changing the hook or the fields.
+function layoutOperation(program: Program, ends: EndPlan, source: Definitions, type: TypeId): uint32 {
+    const operation = ends.operation(type);
+    if (operation <= 1 && ends.ends(type)) {
+        const cleanup = program.cleanup(type);
+        const hook = is<Cleanup>(cleanup) ? cleanup.hook : null;
+        if (hook !== null) {
+            return source.groups.routine(hook).position;
+        }
+    }
+    return program.instances() + operation;
+}
+
 function representationGroups(
     program: Program,
     ends: EndPlan,
@@ -486,7 +500,7 @@ function representationGroups(
         ) {
             layouts.replace(type.position, type.position + 1);
         } else {
-            const key = program.types.count() + ends.operation(type) + 1;
+            const key = program.types.count() + layoutOperation(program, ends, source, type) + 1;
             layouts.replace(type.position, key);
             const order = rank(program, ends, type);
             ranks.replace(type.position, order);
@@ -601,6 +615,13 @@ export class Families {
         let counts = layoutCounts(groups, program.types.count(), types);
         while (true) {
             let changed = false;
+            let consuming = zeros(program.types.count());
+            for (let i: uint32 = 0; i < types.count(); i += 1) {
+                const type = types.at(i);
+                if (ends.operation(type) === 1) {
+                    consuming.replace(groups.layout(type).position, 1);
+                }
+            }
             for (let i: uint32 = 0; i < types.count(); i += 1) {
                 const type = types.at(i);
                 if (counts.at(groups.layout(type).position) < 2 || !ends.nativeEnd(type)) {
@@ -608,7 +629,11 @@ export class Families {
                 }
                 const cleanup = program.cleanup(type);
                 const hook = is<Cleanup>(cleanup) ? cleanup.hook : null;
-                if (hook !== null && needsExplicitHook(program, ends, source, positions, groups.routine(hook))) {
+                if (
+                    hook !== null &&
+                    (consuming.at(groups.layout(type).position) !== 0 ||
+                        needsExplicitHook(program, ends, source, positions, groups.routine(hook)))
+                ) {
                     ends.requireHook(type);
                     changed = true;
                 }

@@ -35,7 +35,7 @@ export class Families {
     readonly bounds: Bounds;
     readonly source: borrow<Definitions, source>;
     readonly groups: Representatives;
-    /** [lld] Seal the representation once the physical end requirements of generic hooks hold. Keep the exposed prefix concrete. Request propagation of target splits from shared. */
+    /** [lld] Seal the representation once the physical end requirements of generic hooks hold. An infallible hook without an executor has the same storage whether invoked by Drop or by a consuming end. Group it by the selected hook. If any member requires consumption, require it for every receiver of that layout and propagate to owners before refining again. Keep the exposed prefix concrete. Request propagation of target splits from shared. */
     constructor(program: Program, ends: mut<EndPlan>, source: Definitions, types: IdList<TypeRow>, exposed: uint32) {
         design();
     }

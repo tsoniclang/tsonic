@@ -111,14 +111,15 @@ export function go(n: int32): int32 { return pass(new Item(n)); }`);
     assert.doesNotMatch(text, /(?:Clone::clone|\.clone)\(/);
 });
 
-test("loans from anonymous constants outlive the call expression", () => {
+test("a literal supplies a static string loan and an owned return", () => {
     const { project, diagnostic } = emit(`
 function identity(x: string): borrow<string, x> { return x; }
 export function read(): string { return identity("alive"); }`);
     assert.equal(diagnostic, null);
     const text = project.files.map(file => file.text).join("\n");
-    assert.match(text, /static TEXT_ALIVE: &str =/);
-    assert.match(text, /identity\(TEXT_ALIVE\)/);
+    assert.match(text, /identity\("alive"\)/);
+    assert.doesNotMatch(text, /String::from\("alive"\)|"alive"\.to_owned\(\)/);
+    runClient(project, 'fn main() { let value: String = library::read(); assert_eq!(value, "alive"); }');
 });
 
 test("a library async entry without a suspension needs no ambient loop", () => {
@@ -408,7 +409,7 @@ export function run(n: int32): int32 {
     );
 });
 
-test("a sparse static with nullable text never drops the original zero in const evaluation", () => {
+test("a sparse static initializes owned nullable text once without dropping the displaced zero", () => {
     const { project, diagnostic } = emit(`import { comptime } from "lang:comptime";
 
 function make(): (string | null)[8] {
@@ -422,7 +423,17 @@ export function run(i: uint32): string { return words[i] ?? "empty"; }`);
     assert.equal(diagnostic, null);
     const text = project.files.find(file => file.path === "app/main.rs").text;
     assert.match(text, /ManuallyDrop::new\(replace\(&mut array\[3\],[\s\S]*array\[7\]/);
-    assert.doesNotMatch(text, /LazyLock/);
+    assert.equal(text.match(/static WORDS: LazyLock<\[Option<String>; 8\]>/g)?.length, 1);
+    runClient(
+        project,
+        `fn main() {
+        assert_eq!(library::run(3).unwrap(), "three");
+        assert_eq!(library::run(0).unwrap(), "empty");
+        assert_eq!(library::run(7).unwrap(), "seven");
+        assert_eq!(library::run(3).unwrap(), "three");
+        assert!(library::run(8).is_err());
+    }`,
+    );
 });
 
 test("a public multi-arm read union keeps the lifetime of the active address", () => {
@@ -698,23 +709,31 @@ export function run(s: string, t: string): void {
     checkClient(project, 'library::run("first", "second");');
 });
 
-test("borrowed literal names survive unrelated constants and avoid authored static names", () => {
+test("static text loans and promoted aggregate names survive unrelated constants and authored names", () => {
     for (const prefix of ["", 'const OTHER: string = "other";']) {
         const { project, diagnostic } = emit(`
+            import { comptime } from "lang:comptime";
             ${prefix}
-            const TEXT_ALIVE: int32 = 2;
+            const AGGREGATE: int32 = 2;
+            function make(): int32[4] { return [1, 2, 3, 4]; }
+            function lend(x: int32[4]): borrow<int32[4], x> { return x; }
             function identity(x: string): borrow<string, x> {return x;}
-            export function run(): int32 {
+            export function run(i: uint32): int32 {
                 if(identity("alive")!=="alive")return 0;
                 if(identity("alive")==="other")return 1;
-                return TEXT_ALIVE;
+                if(lend(comptime(make()))[i]!==1)return 3;
+                return AGGREGATE;
             }
         `);
         assert.equal(diagnostic, null);
         const text = project.files.find(file => file.path === "app/main.rs").text;
-        assert.equal(text.match(/static TEXT_ALIVE_2: &str =/g)?.length, 1);
-        assert.equal(text.match(/identity\(&TEXT_ALIVE_2\)/g)?.length, 2);
-        runClient(project, "fn main(){assert_eq!(library::run(),2);}");
+        assert.equal(text.match(/static AGGREGATE_2:/g)?.length, 1);
+        assert.equal(text.match(/lend\(&AGGREGATE_2\)/g)?.length, 1);
+        assert.equal(text.match(/identity\("alive"\)/g)?.length, 2);
+        runClient(
+            project,
+            "fn main(){assert_eq!(library::run(0).unwrap(),2); assert_eq!(library::run(1).unwrap(),3); assert!(library::run(4).is_err());}",
+        );
     }
 });
 
