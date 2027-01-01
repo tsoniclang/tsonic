@@ -245,7 +245,7 @@ allow(
     "program/targets/control/cleanup",
     `PassOn EnterCleanup Handler Failure NoWork OrderedStart GeneralRef StepRef Arrive Entry Guarded
     EndValue InstallValue EndRange EndOffer ReleaseStorage End Install Work Action Step InitialFlag
-    OrderedEnd Ordered General Region Cleanup NativeGroup`,
+    OrderedEnd Ordered General Region Cleanup NativeGroup sameResidual`,
 );
 
 allow("program/rows/comments", "SourceComment CommentGroup");

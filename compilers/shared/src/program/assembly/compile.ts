@@ -390,7 +390,11 @@ function publishDeclarations(bindings: Bindings, headers: Headers, rows: mut<Pro
             !kind.same(kindUnion) &&
             !kind.same(kindRefined) &&
             !kind.same(kindCallable) &&
-            !is<ClassType>(headers.types().at(header.target).shape)
+            !is<ClassType>(headers.types().at(header.target).shape) &&
+            !(
+                is<InterfaceType>(headers.types().at(header.target).shape) &&
+                headers.types().argumentCount(header.target) !== 0
+            )
         ) {
             continue;
         }
@@ -407,7 +411,7 @@ function publishDeclarations(bindings: Bindings, headers: Headers, rows: mut<Pro
                 continue;
             }
             name(bindings, id, rows);
-            rows.aliasNames.add(new AliasName(header.target, id));
+            rows.aliasNames.add(new AliasName(header.target, id, bindings.visible(id)));
         }
     }
 }

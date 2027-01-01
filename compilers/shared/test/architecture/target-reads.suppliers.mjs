@@ -2,6 +2,45 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 
 export function supplierReads(check) {
+    test("a writer reads module constant escape without tracing or indexing loans", () => {
+        const reader = `
+        import type { ModuleConstantId } from "@core/storage/key";
+        import type { Selection } from "@program/targets/control/select";
+        function escapes(selection: Selection, id: ModuleConstantId) {
+            return selection.constantLoanEscapes(id);
+        }
+    `;
+        check(reader);
+        const query = "selection.constantLoanEscapes(id)";
+        assert.throws(() => check(reader.replace(query, "selection.constantEscapes")), /Selection.constantEscapes/);
+        assert.throws(() => check(reader.replace(query, "selection.facts.loans.nodes")), /LoanFlow.nodes/);
+    });
+
+    test("a writer reads supplier identities and both executor obligations at the use", () => {
+        const reader = `
+          import type {CallbackSupplier} from "@program/targets/control/bodies";
+          import type {CallbackExecutor} from "@source/facts";
+          import {cloneOf, validMachineShape, validWord} from "@core/operations/machine";
+          function read(job:CallbackSupplier,mode:CallbackExecutor){
+              return [job.invocation,job.callExecutor,job.endExecutor,mode.fresh];
+          }
+        `;
+        check(reader);
+        assert.throws(
+            () => check(reader.replace("job.invocation", "job.invocation = 0")),
+            /write to CallbackSupplier.invocation/,
+        );
+        assert.throws(() => check(reader.replace("job.invocation", "job.operation")), /CallbackSupplier.operation/);
+        assert.throws(
+            () => check(reader.replace("mode.fresh", "mode.fresh = false")),
+            /write to CallbackExecutor.fresh/,
+        );
+        assert.throws(
+            () => check(reader.replace("targets/control/bodies", "targets/selection/jobs")),
+            /selection\/jobs/,
+        );
+    });
+
     test("writers can split a definition without using a private loan bit", () => {
         const main = `
             import type { Representatives } from "@program/targets/definitions";

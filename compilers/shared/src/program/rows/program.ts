@@ -101,9 +101,11 @@ export class StaticContract {
 export class AliasName implements ImplicitlyCopyable {
     readonly type: TypeId;
     readonly declaration: DeclarationId;
-    constructor(type: TypeId, declaration: DeclarationId) {
+    readonly exported: boolean;
+    constructor(type: TypeId, declaration: DeclarationId, exported: boolean) {
         this.type = type;
         this.declaration = declaration;
+        this.exported = exported;
     }
 }
 
