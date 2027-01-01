@@ -49,6 +49,7 @@ function invoke(cwd, job, words, device = false) {
               "--user",
               "--scope",
               "-q",
+              "--slice=tsonictests.slice",
               "-p",
               "MemoryMax=6G",
               "-p",
