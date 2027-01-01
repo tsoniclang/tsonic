@@ -200,7 +200,7 @@ export class Policies {
         }
     }
 
-    // The comparisons and the chosen functions of a body with parameters.
+    // The comparisons, the chosen functions and the functions of an interface in a body with parameters.
     private choices(
         this: mut<Policies>,
         program: Program,
@@ -216,6 +216,13 @@ export class Policies {
             const declared = left === null ? null : source.expression(id, left);
             if (declared !== null) {
                 this.member(program, subject, declared, 0);
+            }
+        }
+        for (let i: uint32 = 0; i < body.expressionCount(); i += 1) {
+            const ref = body.expressionRef(i);
+            const key = body.expression(ref).reachable ? routines.requirement(program, source, id, ref) : null;
+            if (key !== null) {
+                this.member(program, subject, key.owner, routines.member(program, key));
             }
         }
         for (let i: uint32 = 0; i < rowCount(sites.calls); i += 1) {

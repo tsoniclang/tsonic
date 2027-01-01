@@ -126,6 +126,7 @@ function spelled(shapes: Shapes, scopes: Scopes | null, written: Written): Type 
         if (parameter !== null) {
             let type = new Type(parameter.name);
             type.variable = true;
+            type.called = true;
             type.itemRelease = parameter.policy;
             // No body ends or copies the values of a parameter without a policy.
             type.retained = !parameter.policy.isEmpty();
@@ -201,6 +202,7 @@ function optionalType(shapes: Shapes, scopes: Scopes | null, written: Written, a
     let result = new Type(`global::Tsonic.Runtime.Maybe<${name}>`);
     result.optional = true;
     result.nestedOptional = inside.optional || inside.union;
+    result.called = inside.called || shapes.selected.facts.needsExecutorRelease(payload.type);
     result.retained = inside.storage();
     result.moveOnly = !inside.copyMethod();
     result.interior = inside.interior;
@@ -436,9 +438,9 @@ export function storagePolicy(shapes: Shapes, item: Type): string {
     return item.storage() ? `StoredItems<${name}>` : `PlainItems<${name}>`;
 }
 
-// The method that ends one element, for a container that calls it.
-export function endMethod(shapes: Shapes, item: Type): string {
-    return `global::Tsonic.Runtime.Transfer.End<${slotName(item)}, ${itemPolicy(shapes, item)}>`;
+// The type and the policy of one element, for a container that ends it.
+export function elementEnd(shapes: Shapes, item: Type): string {
+    return `${slotName(item)}, ${itemPolicy(shapes, item)}`;
 }
 
 export function taskType(shapes: Shapes, type: TypeId): Type | null {
@@ -474,6 +476,7 @@ export function workType(shapes: Shapes, scopes: Scopes | null, inner: Written, 
         result.runner = `Execution<${args}>`;
     }
     result.policy = item.policy;
+    result.elementEnd = item.called && item.storage() ? elementEnd(shapes, item) : "";
     result.retained = true;
     result.moveOnly = true;
     result.include(item);
@@ -526,6 +529,7 @@ function sequenceStorage(shapes: Shapes, scopes: Scopes | null, written: Written
     result.policy = item.policy;
     result.include(item);
     result.retainedElement = item.storage();
+    result.elementEnd = item.called && item.storage() ? elementEnd(shapes, item) : "";
     result.block = !view;
     result.view = view;
     result.viewItem = name;
@@ -550,6 +554,7 @@ function aggregateWritten(shapes: Shapes, scopes: Scopes | null, written: Writte
     const names = argumentTypes(shapes, scopes, written);
     const args = names.len() === 0 ? "" : "<" + names.join(", ") + ">";
     let result = row.named(form.stem + args);
+    result.called = form.called;
     result.product = shapes.table.generics.product(shapes.program, written.type);
     if (result.storage()) {
         result.itemRelease = `${result.indirect ? "OwnedItems" : "StoredItems"}<${form.stem}${args}>`;

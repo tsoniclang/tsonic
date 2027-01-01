@@ -25,8 +25,10 @@ function body(symbols: mut<Symbols>, lines: mut<string[]>, row: Routine): void {
         const action = row.elementBinding
             ? symbols.support("Binding")
             : `CompilerServices.Unwind${symbols.executor.endNames[element]}`;
-        lines.push(`        if (value.Count() != 0) Work<${action}>.Push(ref pending, ref value.DetachLast());`);
-        lines.push(`        else { value.End(${symbols.executor.policy(row.result.policy)}); pending.Pop(); }`);
+        lines.push(
+            `        if (value.Count() != 0) ${symbols.support("Work")}<${action}>.Push(ref pending, ref value.DetachLast());`,
+        );
+        lines.push(`        else { value.End(${symbols.spelling(symbols.executor.of(row.result))}); pending.Pop(); }`);
         return;
     }
     if (row.stepped && row.result.separate && !row.result.indirect) {
@@ -48,7 +50,9 @@ export function policy(symbols: mut<Symbols>, lines: mut<string[]>, row: Routine
     const demanded = !row.executor.isEmpty();
     const owner = demanded ? `(${row.executor} caller)` : "";
     const input = demanded ? `${row.executor} executor, ` : "";
-    lines.push(`    internal readonly struct Release${row.authored}${owner} : Items<${type}>`);
+    lines.push(
+        `    internal ${demanded ? "" : "readonly "}struct Release${row.authored}${owner} : ${symbols.support("Items")}<${type}>`,
+    );
     lines.push("    {");
     lines.push("        public static bool Releases => true;");
     if (row.result.copyMethod()) {
@@ -56,7 +60,9 @@ export function policy(symbols: mut<Symbols>, lines: mut<string[]>, row: Routine
         lines.push(`        public static ${type} Copy(${type} value) => ${copy};`);
     }
     if (demanded) {
-        lines.push(`        private readonly ${row.executor}? owner = caller;`);
+        lines.push(`        private ${row.executor}? owner = caller;`);
+        lines.push("        public static bool Called => true;");
+        lines.push(`        public void Enter(object caller) => owner = (${row.executor})caller;`);
     }
     const actual = demanded
         ? 'owner ?? throw new global::System.InvalidOperationException("Release without its executor"), '
@@ -89,12 +95,14 @@ export function ending(symbols: mut<Symbols>, row: Routine, home: uint32 | null)
     symbols.host = "";
     const shared = row.result.indirect;
     const place = shared ? "value" : "this";
+    const demanded = !row.executor.isEmpty();
     const end = shared
-        ? `    static void ${symbols.support("OwnedValue")}.Release(ref ${symbols.support("Owner")} value)`
-        : `    internal void End${row.result.storageSuffix}()`;
+        ? `    static void ${symbols.support("OwnedValue")}.Release(ref ${symbols.support("Owner")} value, object? caller)`
+        : `    internal void End${row.result.storageSuffix}(${demanded ? `${row.executor} ${row.caller} = null!` : ""})`;
+    const given = shared ? `(${row.executor})caller!` : row.caller;
     if (row.stepped) {
         const own = symbols.spelling(row.result.keyword);
-        lines.push(end + ` => Work<${own}>.Run(ref ${place});`);
+        lines.push(end + ` => ${symbols.support("Work")}<${own}>.Run(${demanded ? given + ", " : ""}ref ${place});`);
         lines.push(
             `    static void ${symbols.support("PendingAction")}.Step(ref ${symbols.support("Pending")} pending)`,
         );
@@ -107,6 +115,9 @@ export function ending(symbols: mut<Symbols>, row: Routine, home: uint32 | null)
     lines.push("    {");
     if (row.result.separate && !shared) {
         lines.push("        if (data == null) return;");
+    }
+    if (shared && demanded) {
+        lines.push(`        var ${row.caller} = ${given};`);
     }
     steps(symbols, lines, row, "        ", place);
     lines.push("    }");

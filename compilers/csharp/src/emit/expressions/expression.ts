@@ -1,5 +1,5 @@
 import { comparedValue } from "../values/transfer.js";
-import { formalSlot, operationSlot } from "../types/signature.js";
+import { formalSlot, formalType, operationSlot } from "../types/signature.js";
 import { type Shapes } from "../../layout/size.js";
 import { optionalForm, presentLoan } from "../values/optional.js";
 import { branchRole, errorRole } from "@program/targets/selection/suggestions";
@@ -853,19 +853,23 @@ export function writeArgument(
             ? formalSlot(source.layout.shapes, frame.scopes, source.body, id, target, formalInput, type)
             : armType(source.layout.shapes, type);
         const formal = listHome(source.layout, input, slot);
+        const to = is<Id<InstanceKey>>(target) ? formalType(source.layout.shapes, target, formalInput, type) : type;
         interior = formal.interior;
         if (storedInput(source.layout.shapes, body, formalInput, formal)) {
             return storedLoan(frame, source, use, formal.argument);
         }
+        if (to.position !== type.position && input.mode.read()) {
+            return writeInto(frame, source, use, to, formal);
+        }
         if (lendsOptional(formal) && input.mode.read()) {
-            return writeInto(frame, source, use, type, optionalLoan(formal));
+            return writeInto(frame, source, use, to, optionalLoan(formal));
         }
         if (use.mode.owned()) {
-            const value = writeInto(frame, source, use, type, formal);
+            const value = writeInto(frame, source, use, to, formal);
             return directInput(frame, source, use, value) ?? value;
         }
         if (formal.union && input.mode.read() && unionInput(source.layout.shapes, body, formalInput)) {
-            return writeInto(frame, source, use, type, formal);
+            return writeInto(frame, source, use, to, formal);
         }
         if (!use.mode.owned() && formal.view) {
             const original = writeUse(frame, source, use);

@@ -19,7 +19,12 @@ export function itemPolicies(program: Program, layout: mut<Layout>, tree: mut<Tr
     const members: borrow<uint32[]> = generics.policies.members;
     for (const member of members) {
         if (member !== 0) {
-            tree.choices.push(choice(layout, member - 1, generics.member(member)));
+            const sample = layout.shapes.table.routines.sample(member);
+            tree.choices.push(
+                sample === null
+                    ? choice(layout, member - 1, generics.member(member))
+                    : answer(layout, sample.position, generics.member(member)),
+            );
         }
     }
     for (const type of layout.structs) {
@@ -33,7 +38,7 @@ export function itemPolicies(program: Program, layout: mut<Layout>, tree: mut<Tr
             const number = layout.shapes.selected.facts.bodies.instance(hook);
             const method = layout.shapes.selected.facts.index.body(number) ? number : null;
             const name = "Hook" + layout.shapes.table.endNames[type.position];
-            tree.hooks.push(new HookPolicy(name, aggregateType(layout.shapes, type), method));
+            tree.hooks.push(new HookPolicy(name, aggregateType(layout.shapes, type), method, layout.executor));
         }
     }
     for (let i: uint32 = 0; i < program.types.count(); i += 1) {
@@ -48,16 +53,34 @@ export function itemPolicies(program: Program, layout: mut<Layout>, tree: mut<Tr
         }
         const name = layout.shapes.table.endNames[i];
         let row = new ItemPolicy(name, item, storagePolicy(layout.shapes, item));
+        row.called = item.called || layout.shapes.selected.facts.needsExecutorRelease(new Id<TypeRow>(i));
         for (const member of extra) {
             if (member === 0) {
                 row.equal = true;
             } else {
-                const method = selectedMethod(program, layout, member - 1, i);
+                const sample = layout.shapes.table.routines.sample(member);
+                const method =
+                    sample === null
+                        ? selectedMethod(program, layout, member - 1, i)
+                        : layout.shapes.table.routines.answer(new Id<TypeRow>(i), member);
                 row.targets.push(new ChoiceTarget(place(members, member), method));
             }
         }
         tree.items.push(move(row));
     }
+}
+
+// interface StepItems<T> { static abstract int Next(ref T value, int n); }
+function answer(layout: Layout, sample: uint32, name: string): Choice {
+    const body = layout.shapes.selected.body(sample, new Host());
+    const receiver = body.signature.receiver;
+    if (receiver === null) {
+        throw new Error("A function of an interface without a receiver");
+    }
+    let result = new Choice(name, armType(layout.shapes, body.signature.result.type), []);
+    result.sample = sample;
+    result.receiver = body.binding(receiver).mode.mutable() ? "ref " : "in ";
+    return move(result);
 }
 
 function choice(layout: Layout, first: uint32, name: string): Choice {

@@ -164,3 +164,42 @@ export function main(): void {
     if (ends.value.get() !== 21) throw new Error(\`ends \${ends.value.get()}\`);
 }`);
 });
+
+// The cleanup of a task and of a function value runs on the executor of the body that ends the generic value.
+test("generic structs hand the executor to the values that need it for their end", () => {
+    const code = run(`import { Map } from "common:collections";
+import { Rc } from "common:rc";
+import { Cell } from "common:cell";
+import { drop } from "lang:classes";
+import { move } from "lang:ownership";
+async function later(n: int32, ends: owned<Rc<Cell<int32>>>): Task<int32> {
+    try { return n; } finally { ends.value.set(ends.value.get() + 1); }
+}
+class Mark {
+    ends: Rc<Cell<int32>>;
+    constructor(ends: owned<Rc<Cell<int32>>>) { this.ends = move(ends); }
+    @drop end(this: mut<Mark>): void { this.ends.value.set(this.ends.value.get() + 10); }
+}
+class Job { mark: Mark; work: Task<int32>; constructor(mark: owned<Mark>, work: owned<Task<int32>>) { this.mark = move(mark); this.work = move(work); } }
+class Waiting<T> {
+    value: origins<T, value>; more: origins<T[], value | other>; other: origins<T | null, other>; work: Task<int32>;
+    constructor(value: owned<T>, other: owned<T | null>, work: owned<Task<int32>>) {
+        this.value = move(value); this.more = []; this.other = move(other); this.work = move(work);
+    }
+}
+function job(ends: Rc<Cell<int32>>, n: int32): Job { return new Job(new Mark(ends.clone()), later(n, ends.clone())); }
+async function use(ends: owned<Rc<Cell<int32>>>): Task<void> {
+    const text = new Waiting<string>("x", null, later(1, ends.clone()));
+    let jobs = new Waiting<Job>(job(ends, 2), job(ends, 3), later(4, ends.clone()));
+    jobs.more.push(job(ends, 5));
+    let table = new Map<int32, Waiting<Job>>();
+    table.set(1, new Waiting<Job>(job(ends, 6), null, later(7, ends.clone())));
+    if (text.value !== "x" || jobs.more.len() !== 1 || table.len() !== 1) throw new Error("values");
+}
+export async function main(): Task<void> {
+    const ends = new Rc<Cell<int32>>(new Cell<int32>(0));
+    await use(ends.clone());
+    if (ends.value.get() !== 47) throw new Error(\`ends \${ends.value.get()}\`);
+}`);
+    assert.equal(structs(code, "Waiting"), 1);
+});

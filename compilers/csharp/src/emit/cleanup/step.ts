@@ -147,8 +147,8 @@ export function stepRelease(
     if (steps.shapes.table.generics.number(type) !== null) {
         const form = armType(steps.shapes, type);
         if (form.storage()) {
-            let release = new ReleaseValue(location(place), null, form.indirect ? "" : "End" + form.storageSuffix);
-            release.slot = form.indirect ? form : null;
+            let release = new ReleaseValue(location(place), null, "");
+            release.slot = form;
             release.collect = routine.collecting && releasing.throws(type);
             routine.add(move(release), line);
         }
@@ -260,7 +260,7 @@ export function expand(steps: EndStack, type: TypeId, place: Reference, routine:
             end.group = type.position;
             end.caller = steps.shapes.selected.facts.needsExecutorRelease(type);
         } else if (blockKind(kind)) {
-            end.element = program.types.argument(type, 0).position;
+            end.list = armType(steps.shapes, type);
         }
         end.collect = routine.collecting && releasing.throws(type);
         routine.add(move(end), new Line("", 1, 1, true));

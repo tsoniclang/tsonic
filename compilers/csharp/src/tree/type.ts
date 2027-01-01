@@ -20,12 +20,19 @@ export class Type implements ImplicitlyCopyable {
             ? `global::Tsonic.Runtime.Transfer.Take(ref ${place})`
             : place + this.operation("Take");
     }
-    endOf(place: string): string {
-        return this.throughPolicy()
-            ? `global::Tsonic.Runtime.Transfer.End<${this.keyword}, ${this.itemRelease}>(ref ${place})`
-            : this.indirect && !this.itemRelease.isEmpty()
-              ? `global::Tsonic.Runtime.Transfer.End<global::Tsonic.Runtime.Owner, ${this.itemRelease}>(ref ${place})`
-              : place + this.operation("End");
+    // The caller is the executor where the end runs in a body that has one.
+    endOf(place: string, caller: string): string {
+        const passed = this.called ? caller : "";
+        const shared = this.indirect && !this.itemRelease.isEmpty();
+        if (this.throughPolicy() || shared) {
+            const type = shared ? "global::Tsonic.Runtime.Owner" : this.keyword;
+            const input = passed.isEmpty() ? "" : ", " + passed;
+            return `global::Tsonic.Runtime.Transfer.End<${type}, ${this.itemRelease}>(ref ${place}${input})`;
+        }
+        if (!this.elementEnd.isEmpty() && !caller.isEmpty()) {
+            return `${place}.End(global::Tsonic.Runtime.Transfer.For<${this.elementEnd}>(${caller}))`;
+        }
+        return `${place}.End${this.storageSuffix}(${passed})`;
     }
     operation(name: string): string {
         return "." + name + this.storageSuffix + "()";
@@ -45,6 +52,10 @@ export class Type implements ImplicitlyCopyable {
         }
         return number;
     }
+    // Its end can need the executor of the caller.
+    called: boolean;
+    // For a list: the type and the policy of its elements if their end can need the executor.
+    elementEnd: string;
     // The type that an application gives to a parameter. The declaration lends it as a whole: Loan<Maybe<T>>.
     argument: boolean;
     // A parameter of the declaration that is written. Its values are taken, copied and ended through its policy.
@@ -132,6 +143,7 @@ export class Type implements ImplicitlyCopyable {
     // The same type under another name.
     named(keyword: string): Type {
         let result = new Type(keyword);
+        result.called = this.called;
         result.storageSuffix = this.storageSuffix;
         result.retained = this.retained;
         result.moveOnly = this.moveOnly;
@@ -146,6 +158,8 @@ export class Type implements ImplicitlyCopyable {
 
     constructor(keyword: string) {
         this.keyword = keyword;
+        this.called = false;
+        this.elementEnd = "";
         this.storageSuffix = "";
         this.nullableReference = false;
         this.declared = null;

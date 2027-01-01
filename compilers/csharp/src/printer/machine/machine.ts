@@ -25,7 +25,7 @@ function storage(symbols: Symbols, row: MachineUnit, args: string[], kept: boole
     }
     if (name === "End") {
         if (!row.endWith.isEmpty()) {
-            return block + ".End(" + args[1] + ", " + symbols.spelling(row.endWith) + ")";
+            return `${block}.End(${args[1]}, ${symbols.spelling(symbols.executor.ending(row.endWith))})`;
         }
         const release = row.release;
         if (release === null) {

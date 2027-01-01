@@ -668,6 +668,22 @@ function unionDefinitions(api) {
     }
 }
 
+// The closed types of each field differ, and both belong to one definition. Every entry has to be there.
+function sameFields(groups, first, second, count) {
+    const offset = groups[0] + 1;
+    for (let field = 0; field < count; field += 1) {
+        const i = 1 + field * 3;
+        for (const types of [first, second]) {
+            assert.equal(Number.isInteger(types[i]), true, `type of field ${field}`);
+            assert.equal(Number.isInteger(types[i + 1]), true, `source of field ${field}`);
+            assert.equal(Number.isInteger(groups[offset + types[i]]), true, `group of field ${field}`);
+        }
+        assert.equal(first[i + 1], second[i + 1]);
+        assert.notEqual(first[i], second[i]);
+        assert.equal(groups[offset + first[i]], groups[offset + second[i]]);
+    }
+}
+
 // The one arm beside null is a record or a list. Its contents decide whether it is the same definition.
 function optionalArms(api) {
     const source = `
@@ -690,11 +706,7 @@ function optionalArms(api) {
     const groups = api.writtenDefinitions(assembly, selected, null, null);
     const offset = groups[0] + 1;
     const [first, second] = rows.map(row => api.originalTypes(assembly, selected, row.number));
-    for (const i of [1, 4, 7]) {
-        assert.equal(first[i + 1], second[i + 1]);
-        assert.notEqual(first[i], second[i]);
-        assert.equal(groups[offset + first[i]], groups[offset + second[i]]);
-    }
+    sameFields(groups, first, second, 3);
     assert.notEqual(first[2], first[8]);
     assert.notEqual(groups[offset + first[1]], groups[offset + first[7]]);
 }
@@ -706,8 +718,19 @@ function callableFields(api) {
             job: { call: () => T } | null;
             change: { call: (value: mut<T>) => void } | null;
             read: { call: (value: T) => void } | null;
-            constructor() { this.job = null; this.change = null; this.read = null; }
-            empty(): boolean { return this.job === null && this.change === null && this.read === null; }
+            left: { call: (a: T, b: T) => borrow<T, a> } | null;
+            right: { call: (a: T, b: T) => borrow<T, b> } | null;
+            constructor() {
+                this.job = null;
+                this.change = null;
+                this.read = null;
+                this.left = null;
+                this.right = null;
+            }
+            empty(): boolean {
+                const calls = this.job === null && this.change === null && this.read === null;
+                return calls && this.left === null && this.right === null;
+            }
         }
         class Row { n: int32; constructor() { this.n = 1; } }
         export function run(): boolean { return new Work<string>().empty() && new Work<Row>().empty(); }
@@ -722,12 +745,10 @@ function callableFields(api) {
     const groups = api.writtenDefinitions(assembly, selected, null, null);
     const offset = groups[0] + 1;
     const [first, second] = rows.map(row => api.originalTypes(assembly, selected, row.number));
-    for (const i of [1, 4, 7]) {
-        assert.equal(first[i + 1], second[i + 1]);
-        assert.notEqual(first[i], second[i]);
-        assert.equal(groups[offset + first[i]], groups[offset + second[i]]);
-    }
+    sameFields(groups, first, second, 5);
     assert.notEqual(groups[offset + first[4]], groups[offset + first[7]]);
+    // Only the input that lends the result differs.
+    assert.notEqual(groups[offset + first[10]], groups[offset + first[13]]);
 }
 
 // The list constructor has an installation and an implicit return. Its caller

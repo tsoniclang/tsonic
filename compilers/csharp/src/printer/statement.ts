@@ -1,4 +1,5 @@
 import { initializer } from "./numbers.js";
+import type { Type } from "../tree/type.js";
 import type { Expression } from "../tree/expression.js";
 import { withCaller } from "./runtime/executor.js";
 import { ReadyTask, AsyncTask } from "../tree/routine.js";
@@ -153,17 +154,26 @@ function release(symbols: Symbols, value: ReleaseValue): string {
         return place + ".Free();";
     }
     if (!value.retireWith.isEmpty()) {
-        return collect(symbols, `${place}.Retire(${symbols.spelling(value.retireWith)});`, value.collect);
+        return collect(
+            symbols,
+            `${place}.Retire(${symbols.spelling(symbols.executor.ending(value.retireWith))});`,
+            value.collect,
+        );
     }
     if (!value.action.isEmpty()) {
-        return `Work<${symbols.spelling(value.action)}>.Push(ref pending, ref ${place});`;
+        return `${symbols.support("Work")}<${symbols.spelling(value.action)}>.Push(ref pending, ref ${place});`;
     }
     if (!value.forwarded.isEmpty()) {
-        return collect(symbols, `${value.forwarded}.End(ref ${place});`, value.collect);
+        const caller = symbols.executor.demanded ? ", " + symbols.executor.caller : "";
+        return collect(symbols, `${value.forwarded}.End(ref ${place}${caller});`, value.collect);
     }
     const slot = value.slot;
     if (slot !== null) {
-        return collect(symbols, symbols.spelling(slot.endOf(place)) + ";", value.collect);
+        return collect(
+            symbols,
+            symbols.spelling(slot.endOf(place, symbols.executor.demanded ? symbols.executor.caller : "")) + ";",
+            value.collect,
+        );
     }
     const retire = value.retire;
     if (retire !== null) {
@@ -203,12 +213,14 @@ function release(symbols: Symbols, value: ReleaseValue): string {
             ? symbols.support("Binding")
             : `CompilerServices.Unwind${symbols.executor.endNames[group]}`;
         if (value.push) {
-            return `Work<${action}>.Push(ref pending, ref ${place});`;
+            return `${symbols.support("Work")}<${action}>.Push(ref pending, ref ${place});`;
         }
-        call = `Work<${action}>.Run(${withCaller(symbols.executor.caller, value.caller, "ref " + place)});`;
+        call = `${symbols.support("Work")}<${action}>.Run(${withCaller(symbols.executor.caller, value.caller, "ref " + place)});`;
     }
     if (!value.endMethod.isEmpty()) {
-        call += place + "." + value.endMethod + "(" + symbols.executor.policy(value.element) + ");";
+        const list: borrow<Type | null> = value.list;
+        const policy = list === null ? "" : symbols.spelling(symbols.executor.of(list));
+        call += `${place}.${value.endMethod}(${policy});`;
     }
     return collect(symbols, call, value.collect);
 }

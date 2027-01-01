@@ -18,7 +18,7 @@ import { storedInput } from "../../layout/loan.js";
 import { type Scopes, Written } from "../../layout/scopes.js";
 import { storage } from "../../layout/shape.js";
 import type { Shapes } from "../../layout/size.js";
-import { endMethod, slotType, slotName, itemPolicy } from "../../layout/typing.js";
+import { elementEnd, slotType, slotName, itemPolicy } from "../../layout/typing.js";
 import { ArmTest, fieldMember, Member, Reference } from "../../tree/expression.js";
 import type { Struct } from "../../tree/item.js";
 import { Routine, Variable } from "../../tree/routine.js";
@@ -38,10 +38,11 @@ export function formEnd(layout: Layout, scopes: Scopes, item: Struct, members: T
     const steps = new EndStack(shapes, releasing);
     let end = new Routine(item.id, own);
     end.variables.push(new Variable(own, "ref ", 0));
+    const declared: borrow<GenericForm | null> = shapes.table.generics.form(members[0]);
+    if (declared !== null && declared.called) {
+        end.executor = layout.executor;
+    }
     for (const type of members) {
-        if (shapes.selected.facts.needsExecutorRelease(type)) {
-            throw new Error("The end of a generic type cannot wait yet: " + item.stem);
-        }
         if (releasing.throws(type)) {
             end.collecting = true;
         }
@@ -253,7 +254,7 @@ function part(
     }
     release.collect = end.collecting && fails;
     if (carrier !== null && carrierUnsafeCell.same(carrier.kind)) {
-        release.retireWith = endMethod(steps.shapes, itemSlot(steps.shapes, scopes, slot, carrier.element));
+        release.retireWith = elementEnd(steps.shapes, itemSlot(steps.shapes, scopes, slot, carrier.element));
     } else {
         release.slot = slot;
     }

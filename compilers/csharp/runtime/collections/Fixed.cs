@@ -68,7 +68,7 @@ internal struct Fixed<T,S> : StoredValue<Fixed<T,S>>
     internal readonly void EndRange(uint first, uint end) { }
     internal readonly Fixed<T,S> Copy() => this;
     public static Fixed<T,S> Duplicate(Fixed<T,S> source) => source;
-    public static void Release(ref Fixed<T,S> source) => source = default;
+    public static void Release(ref Fixed<T,S> source, object? caller) => source = default;
     internal void End() => this = default;
     internal Fixed<T,S> Take()
     {
@@ -175,7 +175,7 @@ internal struct OwnedFixed<T,S,Policy> : StoredValue<OwnedFixed<T,S,Policy>>
     }
 
     internal readonly OwnedFixed<T,S,Policy> Copy() => Duplicate(this);
-    public static void Release(ref OwnedFixed<T,S,Policy> source) => source.End();
+    public static void Release(ref OwnedFixed<T,S,Policy> source, object? caller) => source.End(Transfer.For<T, Policy>(caller));
     public static OwnedFixed<T,S,Policy> Duplicate(OwnedFixed<T,S,Policy> source)
     {
         OwnedFixed<T,S,Policy> result = default;

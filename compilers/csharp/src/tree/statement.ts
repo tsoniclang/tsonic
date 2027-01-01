@@ -229,10 +229,11 @@ export class BlockStatement {
 export class ReleaseValue {
     storedReceiver: Type | null;
     caller: boolean;
-    element: uint32 | null;
+    // The list whose elements end with it.
+    list: Type | null;
     block: boolean;
     retire: uint32 | null;
-    // The method that ends the value of a cell, or the type of the place, where the parameters of a declaration write them.
+    // The type and the policy of the value in a cell, or the type of the place, where the parameters of a declaration write them.
     retireWith: string;
     slot: Type | null;
     // The type parameter that forwards to the cleanup of each application.
@@ -256,7 +257,7 @@ export class ReleaseValue {
         this.forwarded = "";
         this.slot = null;
         this.caller = false;
-        this.element = null;
+        this.list = null;
         this.policy = null;
         this.group = null;
         this.binding = false;

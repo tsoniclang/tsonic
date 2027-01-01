@@ -29,6 +29,15 @@ export function printLayouts(widths: Set<uint32>, rawAddress: boolean, views: st
 
 export function printType(item: Struct, members: string[] | null, symbols: Symbols): string {
     let lines: string[] = [];
+    // The program uses the class and never constructs it, so nothing assigns its fields.
+    const idle =
+        item.constructs &&
+        item.fields.len() !== 0 &&
+        !item.type.copyMethod() &&
+        !symbols.constructed.contains(item.type.struct());
+    if (idle) {
+        lines.push("#pragma warning disable CS0649");
+    }
     leading(lines, item.notes, "", true);
     const placement: borrow<Placement | null> = item.placement;
     if (placement !== null) {
@@ -40,9 +49,10 @@ export function printType(item: Struct, members: string[] | null, symbols: Symbo
     const copied = item.type.copyMethod();
     const stored = item.type.retained && (copied || item.parameters.len() !== 0);
     const end: borrow<Routine | null> = item.end;
+    const executor = end === null ? "" : end.executor;
     const pending = end !== null && end.stepped ? ", " + symbols.support("PendingAction") : "";
     const policy = stored
-        ? ` : StoredValue<${symbols.spelling(item.definition())}>${pending}`
+        ? ` : ${symbols.support("StoredValue")}<${symbols.spelling(item.definition())}>${pending}`
         : item.handle !== null && end !== null
           ? ` : ${symbols.support("OwnedValue")}${pending}`
           : item.unionPattern
@@ -54,7 +64,7 @@ export function printType(item: Struct, members: string[] | null, symbols: Symbo
         lines.push("[global::System.Runtime.CompilerServices.Union]");
     }
     lines.push(
-        `${attributes(item.attributes, null)}internal struct ${symbols.spelling(item.definition())}${bases}${item.constraints}${trailing(item.notes, "")}`,
+        `${attributes(item.attributes, null)}internal struct ${symbols.spelling(item.definition())}${bases}${symbols.spelling(item.constraints)}${trailing(item.notes, "")}`,
     );
     lines.push("{");
     if (placement !== null) {
@@ -88,11 +98,11 @@ export function printType(item: Struct, members: string[] | null, symbols: Symbo
         const name = symbols.spelling(item.definition());
         if (copied) {
             lines.push(
-                `    static ${name} StoredValue<${name}>.Duplicate(${name} value) => value${item.type.operation("Copy")};`,
+                `    static ${name} ${symbols.support("StoredValue")}<${name}>.Duplicate(${name} value) => value${item.type.operation("Copy")};`,
             );
         }
         lines.push(
-            `    static void StoredValue<${name}>.Release(ref ${name} value) => value${item.type.operation("End")};`,
+            `    static void ${symbols.support("StoredValue")}<${name}>.Release(ref ${name} value, object? caller) => value.End${item.type.storageSuffix}(${executor.isEmpty() ? "" : `(${executor})caller!`});`,
         );
     }
     if (item.type.retained && item.tags.len() === 0) {
@@ -110,6 +120,9 @@ export function printType(item: Struct, members: string[] | null, symbols: Symbo
         }
     }
     lines.push("}");
+    if (idle) {
+        lines.push("#pragma warning restore CS0649");
+    }
     return lines.join("\n") + "\n";
 }
 
@@ -238,9 +251,9 @@ function variantStorage(lines: mut<string[]>, item: Struct, symbols: Symbols): v
     lines.push("            case 0: return;");
     for (let i: uint32 = 0; i < item.fields.len(); i += 1) {
         const armIndex = item.tags[i];
-        if (item.fields[i].storage()) {
+        if (item.fields[i].storage() && !item.ended.contains(i)) {
             lines.push(
-                `            case ${symbols.tag(armIndex)}: ${symbols.spelling(item.fields[i].endOf("Data." + item.names[i]))}; break;`,
+                `            case ${symbols.tag(armIndex)}: ${symbols.spelling(item.fields[i].endOf("Data." + item.names[i], ""))}; break;`,
             );
         }
     }
@@ -275,7 +288,7 @@ function endCondition(item: Struct): string {
     let tests: string[] = [];
     for (let i: uint32 = 0; i < item.fields.len(); i += 1) {
         const type = item.fields[i];
-        if (!type.storage()) {
+        if (!type.storage() || item.ended.contains(i)) {
             continue;
         }
         if (type.cell || type.indirect || item.properties.contains(i)) {
@@ -339,12 +352,12 @@ function recordStorage(lines: mut<string[]>, item: Struct, symbols: Symbols): vo
     let n = item.fields.len();
     while (n !== 0) {
         n -= 1;
-        if (item.fields[n].storage()) {
+        if (item.fields[n].storage() && !item.ended.contains(n)) {
             const field = item.names[n];
             lines.push(
                 item.fields[n].cell
-                    ? `        if (${field} != null) ${symbols.spelling(item.fields[n].endOf(field + ".value"))};`
-                    : `        ${symbols.spelling(item.fields[n].endOf(field))};`,
+                    ? `        if (${field} != null) ${symbols.spelling(item.fields[n].endOf(field + ".value", ""))};`
+                    : `        ${symbols.spelling(item.fields[n].endOf(field, ""))};`,
             );
         }
     }

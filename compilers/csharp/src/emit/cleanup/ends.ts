@@ -57,7 +57,7 @@ export function writeEnd(frame: mut<Frame>, source: Source, end: End): void {
         }
         if (source.layout.shapes.table.generics.number(end.type) !== null) {
             if (native.storage()) {
-                const call = frame.add(new Syntax(["", native.operation("End")], [value]));
+                const call = ended(frame, native, value);
                 frame.emit(new Evaluate(call));
             }
             return;
@@ -135,7 +135,7 @@ export function writeEnd(frame: mut<Frame>, source: Source, end: End): void {
     const type = source.body.binding(owner).type;
     const carrier = source.program.types.carrier(type);
     const home = frame.routine.variables[index].type;
-    if (home.variable || home.optional) {
+    if (home.variable || home.optional || home.called) {
         const held = frame.add(new Reference(index));
         const call = ended(frame, home, held);
         frame.emit(new Evaluate(call));

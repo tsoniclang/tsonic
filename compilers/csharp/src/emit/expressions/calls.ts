@@ -1,4 +1,4 @@
-import { chosenCall, operationSlot } from "../types/signature.js";
+import { chosenCall, operationSlot, requiredCall } from "../types/signature.js";
 import type { Definitions, Representatives } from "@program/targets/definitions";
 import { dispatchKey } from "../../layout/view.js";
 import { resultRole } from "@program/targets/selection/suggestions";
@@ -178,14 +178,19 @@ function writeInvocation(
         code.method = kernel.number;
     } else if (is<Id<ExternalKey>>(target)) {
         code.native = true;
-        code.method = source.layout.shapes.table.routines.operations.first(target) ?? target.position;
+        code.method = source.layout.shapes.table.routines.operation(target) ?? target.position;
         const worker = invocation.scopedWorker;
         if (worker !== null) {
             code.scopedWorker = source.layout.shapes.selected.facts.bodies.instance(worker);
         }
     } else if (is<Id<InstanceKey>>(target)) {
         code.method = source.layout.shapes.table.routines.first(target.position);
-        callArguments(source.layout.shapes, frame.scopes, source.body, id, target, code);
+        const required = requiredCall(source.layout.shapes, frame.scopes, source.body, id, target);
+        if (required === null) {
+            callArguments(source.layout.shapes, frame.scopes, source.body, id, target, code);
+        } else {
+            code.policy = required.method;
+        }
     } else if (is<Id<ClosureKey>>(target)) {
         code.method = source.layout.shapes.selected.facts.bodies.closure(target);
     } else if (is<DispatchSlot>(target)) {
@@ -236,7 +241,7 @@ function writeInvocation(
         if (!direct) {
             frame.type = output;
         }
-    } else if (!is<Id<ExternalKey>>(target)) {
+    } else if (!is<Id<ExternalKey>>(target) && code.policy.isEmpty()) {
         const output = invocationResult(source, target, frame.type, code.method);
         if (output.refReturn.isEmpty()) {
             frame.type = output;
@@ -246,9 +251,10 @@ function writeInvocation(
             frame.type.refReturn = "";
         }
     }
-    const choice = is<Id<InstanceKey>>(target)
-        ? chosenCall(source.layout.shapes, frame.scopes, source.body, id, target)
-        : null;
+    const choice =
+        is<Id<InstanceKey>>(target) && code.policy.isEmpty()
+            ? chosenCall(source.layout.shapes, frame.scopes, source.body, id, target)
+            : null;
     const value = choice === null ? frame.add(move(code)) : frame.add(memberCall(choice.method, values));
     const type = frame.routine.expressionTypes[value];
     let reference = "";

@@ -22,7 +22,7 @@ import {
     Scalar,
 } from "@core/bodies/expressions";
 import type { ExpressionRef } from "@core/bodies/structure";
-import type { ClosureKey, ExternalKey, InstanceKey } from "@core/storage/key";
+import type { ClosureKey, ExternalKey, InstanceKey, RequirementKey } from "@core/storage/key";
 import { rowAt, rowCount } from "@platform/list";
 import type { Program } from "@program/rows/program";
 import {
@@ -39,27 +39,39 @@ import { Dependence, instanceTarget, Needs } from "@program/targets/parameters/d
 import { routineSubject } from "@program/targets/parameters/subject";
 import type { Selection } from "@program/targets/publication/select";
 import { spellable, typed } from "./generic.js";
+import { Required } from "./required.js";
 import { Written } from "./scopes.js";
 
-export class Routines {
+// What decides whether C# can write a body with its parameters.
+class Forms {
     readonly operations: Operations;
+    readonly required: Required;
+    limits: Limits;
+
+    constructor(program: Program, selected: Selection, definitions: Definitions) {
+        this.operations = new Operations(program);
+        this.required = new Required(program, selected, definitions);
+        this.limits = new Limits(program, definitions);
+    }
+}
+
+export class Routines {
+    private readonly forms: Forms;
     readonly groups: Representatives;
     private readonly dependence: Dependence;
-    readonly limits: Limits;
     // By instance: one if its body has closed types.
     private readonly closed: Uint32Vector;
 
     constructor(program: Program, selected: Selection, definitions: Definitions) {
-        const operations = new Operations(program);
+        let forms = new Forms(program, selected, definitions);
         const count = program.instances();
         let closed = zeros(count);
-        let limits = new Limits(program, definitions);
         let ranks = zeros(count);
         for (let i: uint32 = 0; i < count; i += 1) {
             const id = new Id<InstanceKey>(i);
             if (selected.facts.index.body(i)) {
                 ranks.replace(i, rank(program, selected, id));
-                if (!shared(program, selected, definitions, limits, id, operations)) {
+                if (!shared(program, selected, definitions, forms, id)) {
                     closed.replace(i, 1);
                 }
             }
@@ -92,12 +104,12 @@ export class Routines {
                     moved = true;
                 }
             }
-            if (!moved && closedHooks(program, selected, definitions, closed, limits)) {
+            if (!moved && closedHooks(program, selected, definitions, closed, forms.limits)) {
                 moved = true;
                 for (let i: uint32 = 0; i < count; i += 1) {
                     const id = new Id<InstanceKey>(i);
                     const open = closed.at(i) === 0 && selected.facts.index.body(i);
-                    if (open && !shared(program, selected, definitions, limits, id, operations)) {
+                    if (open && !shared(program, selected, definitions, forms, id)) {
                         closed.replace(i, 1);
                     }
                 }
@@ -107,15 +119,57 @@ export class Routines {
                 moved = separate(program, selected, groups, closed);
             }
         }
-        this.operations = move(operations);
-        this.limits = move(limits);
+        this.forms = move(forms);
         this.groups = move(groups);
         this.dependence = move(dependence);
         this.closed = move(closed);
     }
 
+    // The first application of a native operation that serves all of them.
+    operation(target: Id<ExternalKey>): uint32 | null {
+        return this.forms.operations.first(target);
+    }
+
+    omits(declaration: uint32, position: uint32): boolean {
+        return this.forms.limits.omits(declaration, position);
+    }
+
+    // The native form of this type can be written with its parameters.
+    spells(program: Program, definitions: Definitions, written: Written): boolean {
+        return spellable(program, definitions, this.forms.limits, written);
+    }
+
+    // The function of an interface that the type of a value answers, in a body with parameters.
+    requirement(program: Program, source: Definitions, id: Id<InstanceKey>, ref: ExpressionRef): RequirementKey | null {
+        const key = source.requirement(id, ref);
+        if (key === null || this.forms.required.member(program, key) === null) {
+            return null;
+        }
+        return key;
+    }
+
+    // Its member in a policy. The chosen functions have the numbers before.
+    member(program: Program, key: RequirementKey): uint32 {
+        const number = this.forms.required.member(program, key);
+        if (number === null) {
+            throw new Error("A function of an interface without a member");
+        }
+        return this.closed.count() + 1 + number;
+    }
+
+    // The function that stands for such a member. Null for the member of a chosen function.
+    sample(member: uint32): Id<InstanceKey> | null {
+        const count = this.closed.count();
+        return member <= count ? null : this.forms.required.samples[member - count - 1];
+    }
+
+    // The function with which this type answers.
+    answer(type: TypeId, member: uint32): uint32 | null {
+        return this.forms.required.answer(type, member - this.closed.count() - 1);
+    }
+
     hooked(program: Program, definitions: Definitions, type: TypeId): boolean {
-        return this.limits.hooks.contains(formKey(program, definitions, type));
+        return this.forms.limits.hooks.contains(formKey(program, definitions, type));
     }
 
     // The number of the body that is written for this one.
@@ -248,10 +302,10 @@ function shared(
     program: Program,
     selected: Selection,
     source: Definitions,
-    limits: Limits,
+    forms: Forms,
     id: Id<InstanceKey>,
-    operations: Operations,
 ): boolean {
+    const limits: borrow<Limits> = forms.limits;
     const subject = routineSubject(program, selected, id);
     if (subject.count === 0) {
         return true;
@@ -279,14 +333,26 @@ function shared(
         }
         if (
             !spellable(program, source, limits, new Written(source.expression(id, ref), row.type, 0)) ||
-            source.requirement(id, ref) !== null ||
+            !answered(program, source, forms.required, id, ref) ||
             computes(program, source, body, id, row.kind) ||
-            !callable(program, source, ref, id, row.kind, operations)
+            !callable(program, source, ref, id, row.kind, forms.operations)
         ) {
             return false;
         }
     }
     return true;
+}
+
+// A function of an interface is a member of the policies, or the body stays closed.
+function answered(
+    program: Program,
+    source: Definitions,
+    required: Required,
+    id: Id<InstanceKey>,
+    ref: ExpressionRef,
+): boolean {
+    const key = source.requirement(id, ref);
+    return key === null || required.member(program, key) !== null;
 }
 
 // A policy has one member for the equality of its type. Every other operation on a parameter needs the closed type.
@@ -405,7 +471,7 @@ function callsClosed(
         const ref = body.expressionRef(i);
         const row = body.expression(ref);
         const target = row.reachable ? instanceTarget(row.kind) : null;
-        if (target === null || closed.at(target.position) === 0) {
+        if (target === null || closed.at(target.position) === 0 || source.requirement(id, ref) !== null) {
             continue;
         }
         const key = source.call(id, ref);

@@ -159,6 +159,8 @@ export class Invoke {
     // What stands for the parameters of the class and for those of the function itself.
     // What the call gives for the parameters of the function. Null for a function without any.
     applied: Applied | null;
+    // The member of a policy that answers for the type of the receiver: RItems.Next.
+    policy: string;
     readonly requiresExecutor: boolean;
     scopedWorker: uint32 | null;
     lexical: boolean;
@@ -173,6 +175,7 @@ export class Invoke {
     callOnly: boolean;
     constructor(method: uint32, requiresExecutor: boolean) {
         this.applied = null;
+        this.policy = "";
         this.requiresExecutor = requiresExecutor;
         this.scopedWorker = null;
         this.retainsTask = false;
@@ -211,6 +214,7 @@ export class MachineUnit {
     pointerWord: boolean;
     release: uint32 | null;
     // The method that ends the element, where the parameters of a declaration write its type.
+    // The type and the policy of the value in a cell that ends.
     endWith: string;
     arguments: Operand[];
 

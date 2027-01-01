@@ -5,7 +5,7 @@ import { join } from "node:path";
 import { build, project } from "../support/project.mjs";
 import { run } from "../support/generated-program.mjs";
 
-test("a repeated generic routine distinguishes open parameters from fixed slots and nested applications", () => {
+test("a generic routine keeps every parameter with its own name, also where all applications agree", () => {
     const code = run(`function leaf<T>(x: T, n: int32): int32 { return n; }
 function caller<U>(x: U, n: int32): int32 { return leaf<U>(x, n); }
 function first<A, B>(a: owned<A>, b: B): origins<A, a> { return move(a); }
@@ -16,21 +16,21 @@ export function main(): void {
     if (n !== 3 || left !== 3 || !right) throw new Error("type arguments");
 }`);
     assert.equal([...code.matchAll(/internal static int Leaf</g)].length, 1);
-    assert.match(code, /int Caller<T>\(in T x, int n\)/);
-    assert.match(code, /return Leaf<T>\(x, n\)/);
-    assert.match(code, /T1 First<T1>\(T1 a, int b\)/);
+    assert.match(code, /int Caller<U>\(in U x, int n\)/);
+    assert.match(code, /return Leaf<U>\(x, n\)/);
+    assert.match(code, /A First<A, B>\(A a, in B b\)/);
 });
 
-test("a fixed binder stays concrete at both a caller and its forwarded generic call", () => {
+test("a parameter with one argument in the whole program stays a parameter at a caller and its forwarded call", () => {
     const code = run(`function pick<K, V>(key: K, value: owned<V>): origins<V, value> { return move(value); }
 function outer<A, B>(a: A, b: owned<B>): origins<B, b> { return pick<A, B>(a, move(b)); }
 export function main(): void {
     if (outer<int32, int32>(2, 1) !== 1 || !outer<int32, boolean>(3, true)) throw new Error("partial");
 }`);
-    assert.match(code, /T2 Pick<T2>\(int key, T2 \w+\)/);
-    assert.match(code, /T2 Outer<T2>\(int a, T2 b\)/);
-    assert.match(code, /Pick<T2>\(a,/);
-    assert.match(code, /Outer<bool>\(3,/);
+    assert.match(code, /V Pick<K, V>\(in K key, V value\)/);
+    assert.match(code, /B Outer<A, B>\(in A a, B b\)/);
+    assert.match(code, /return Pick<A, B>\(a, b\)/);
+    assert.match(code, /Outer<int, bool>\(3, true\)/);
 });
 
 test("an open read accepts a scalar expression and an inline record without changing the fixed input", () => {
@@ -84,10 +84,10 @@ export function main(): void {
     if (distance(left) !== 5 || distance(right) !== 3) throw new Error("nested");
 }`);
     assert.equal(code.match(/internal struct Place/g)?.length, 1);
-    assert.match(code, /Key<T2> _from;/);
-    assert.match(code, /Key<T1> _to;/);
-    assert.match(code, /Place\(Key<T2> left, Key<T1> right\)/);
-    assert.match(code, /Distance<T1, T2>\(in Place<T1, T2> p\)/);
+    assert.match(code, /Key<B> _from;/);
+    assert.match(code, /Key<A> _to;/);
+    assert.match(code, /Place\(Key<B> left, Key<A> right\)/);
+    assert.match(code, /Distance<K, V>\(in Place<K, V> p\)/);
 });
 
 test("a generic product and its constructor preserve independent field binders", () => {
@@ -108,12 +108,15 @@ export function main(): void {
     }
 }`);
     assert.equal([...code.matchAll(/internal struct Pair</g)].length, 1);
-    assert.match(code, /struct Pair<T1, T2>/);
-    assert.match(code, /T1 _left;/);
-    assert.match(code, /T2 _right;/);
-    assert.match(code, /internal Pair\(T1 a, T2 b\)/);
-    assert.match(code, /new Pair<int, int>\(1, 2\)/);
-    assert.match(code, /new Pair<int, bool>\(3, true\)/);
+    assert.match(
+        code,
+        /struct Pair<A, B, AItems, BItems> where AItems : struct, Items<A> where BItems : struct, Items<B>/,
+    );
+    assert.match(code, /A _left;/);
+    assert.match(code, /B _right;/);
+    assert.match(code, /internal Pair\(A a, B b\)/);
+    assert.match(code, /new Pair<int, int, PlainItems<int>, PlainItems<int>>\(1, 2\)/);
+    assert.match(code, /new Pair<int, bool, PlainItems<int>, PlainItems<bool>>\(3, true\)/);
 });
 
 test("a constant owner argument remains concrete in its constructor and in an open caller", () => {
@@ -152,9 +155,9 @@ export function main(): void {
     if (numbers.rows[0] !== 12 || !flags.rows[0]) throw new Error("rows");
 }`);
     assert.equal([...code.matchAll(/internal struct Bucket/g)].length, 1);
-    assert.match(code, /struct Bucket<T, TItems> where TItems : struct, Items<T>/);
-    assert.match(code, /ListBlock<T, TItems> _rows;/);
-    assert.match(code, /ListBlock<T, TItems>\.Adopt\(\[\]\)/);
+    assert.match(code, /struct Bucket<E, EItems> : StoredValue<Bucket<E, EItems>> where EItems : struct, Items<E>/);
+    assert.match(code, /ListBlock<E, EItems> _rows;/);
+    assert.match(code, /ListBlock<E, EItems>\.Adopt\(\[\]\)/);
     assert.match(code, /new Bucket<int, PlainItems<int>>\(\)/);
     assert.match(code, /new Bucket<bool, PlainItems<bool>>\(\)/);
 });

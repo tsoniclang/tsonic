@@ -1,3 +1,4 @@
+import { kindNominal } from "@types/domains/domains";
 import { type Routine } from "../../tree/routine.js";
 import { formEnd } from "../cleanup/form.js";
 import { openField } from "../../layout/application.js";
@@ -50,6 +51,7 @@ export function emitTypes(program: Program, layout: Layout, used: mut<Runtime>):
         }
         let declaration = new Struct(payload);
         declaration.id = id.position;
+        declaration.constructs = program.types.kind(id).same(kindNominal);
         const source = program.classLayout(id);
         if (source !== null) {
             declaration.notes = comments(program, siteOf(program, source.origin));
@@ -90,6 +92,9 @@ export function emitTypes(program: Program, layout: Layout, used: mut<Runtime>):
                 ),
             );
             declaration.fields.push(value);
+            if (number === null && field.content.owned() && layout.releasing.has(field.type)) {
+                declaration.ended.insert(i);
+            }
         }
         if (number !== null) {
             if (identity(program, id)) {

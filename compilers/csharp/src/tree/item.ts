@@ -53,6 +53,10 @@ export class Struct {
     notes: Notes;
     fieldNotes: Map<uint32, Notes>;
     placement: Placement | null;
+    // A class, whose fields get their values in its constructor.
+    constructs: boolean;
+    // The fields or alternatives that the steps before the end of the storage have ended.
+    ended: Set<uint32>;
     readonly type: Type;
     attributes: Attribute[];
     properties: Set<uint32>;
@@ -78,6 +82,8 @@ export class Struct {
         this.handle = null;
         this.type = type;
         this.placement = null;
+        this.constructs = false;
+        this.ended = new Set<uint32>();
         this.notes = new Notes();
         this.fieldNotes = new Map<uint32, Notes>();
         this.alignment = 1;

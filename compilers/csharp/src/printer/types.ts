@@ -33,6 +33,8 @@ export class Symbols {
     readonly hidden: Set<string>;
     instanceNames: Map<uint32, Set<string>>;
     scope: Set<string>;
+    // The structs whose constructor the program uses.
+    constructed: Set<uint32>;
     cellFields: Map<uint32, Set<uint32>>;
     indirectFields: Map<uint32, Set<uint32>>;
     readonly payloads: Map<uint32, string>;
@@ -108,6 +110,7 @@ export class Symbols {
         this.payloads = payloadFields(types);
         this.tags = tagNames(this.payloads);
         this.fields = new Map<uint32, string[]>();
+        this.constructed = new Set<uint32>();
         let constructors = new Set<uint32>();
         let holders = new Map<uint32, string>();
         let members = new Set<uint32>();
@@ -119,6 +122,10 @@ export class Symbols {
         reserveDefinitions(tree, this.modules, scopes, names);
         for (const row of tree.methods) {
             const formal = row.receiver;
+            const built = formal === null ? null : row.variables[formal].type.product;
+            if (row.constructs && built !== null) {
+                this.constructed.insert(built);
+            }
             if (row.constructs && !row.explicitReceiver && formal !== null) {
                 constructors.insert(row.method);
             }
@@ -631,6 +638,7 @@ export class Symbols {
         this.active = row.sourceModule;
         this.host = this.containers.get(row.method) ?? "";
         this.executor.caller = row.caller;
+        this.executor.demanded = !row.executor.isEmpty();
         this.lists.clear();
         this.policies.clear();
         let taken = new Set<string>();
@@ -689,7 +697,7 @@ export class Symbols {
             this.defaults[i] = this.slots[i] + " = default!";
             const item = slot.type;
             if (item.block) {
-                const policy = this.executor.policy(item.policy);
+                const policy = this.spelling(this.executor.of(item));
                 if (!policy.isEmpty()) {
                     this.policies.set(i, policy);
                 }

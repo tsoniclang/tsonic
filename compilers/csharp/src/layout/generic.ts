@@ -46,6 +46,8 @@ export class GenericForm {
     readonly extras: ExtraParameter[];
     // The type parameter for the cleanup of the author if that has a body for each application.
     readonly hook: string;
+    // The end of one application needs the executor, so the one End has it as an input.
+    called: boolean;
 
     constructor(type: TypeId, names: owned<NativeParameter[]>, extras: owned<ExtraParameter[]>, hook: string) {
         this.type = type;
@@ -53,6 +55,7 @@ export class GenericForm {
         this.names = move(names);
         this.extras = move(extras);
         this.hook = hook;
+        this.called = false;
     }
 
     // Map<K, V, KItems, VItems>
@@ -74,11 +77,11 @@ export class GenericForm {
         let text = constraints(this.names);
         for (const row of this.extras) {
             if (!row.policy.isEmpty()) {
-                text += ` where ${row.policy} : struct, Items<${row.name}>`;
+                text += ` where ${row.policy} : struct, global::Tsonic.Runtime.Items<${row.name}>`;
             }
         }
         if (!this.hook.isEmpty()) {
-            text += ` where ${this.hook} : struct, EndHook<${this.definition()}>`;
+            text += ` where ${this.hook} : struct, global::Tsonic.Runtime.EndHook<${this.definition()}>`;
         }
         return text;
     }
@@ -121,7 +124,7 @@ export function constraints(names: NativeParameter[]): string {
     let text = "";
     for (const row of names) {
         if (!row.policy.isEmpty()) {
-            text += ` where ${row.policy} : struct, Items<${row.name}>${row.bounds}`;
+            text += ` where ${row.policy} : struct, global::Tsonic.Runtime.Items<${row.name}>${row.bounds}`;
         }
     }
     return text;
@@ -138,7 +141,7 @@ export class Generics {
 
     constructor(program: Program, selected: Selection, definitions: Definitions, routines: Routines, style: boolean) {
         this.policies = new Policies(program, selected, definitions, routines);
-        this.names = memberNames(program, selected, this.policies.members, style);
+        this.names = memberNames(selected, routines, this.policies.members, style);
         this.forms = [];
         this.index = zeros(program.types.count());
         let keys = new Map<uint32, uint32>();
@@ -155,6 +158,9 @@ export class Generics {
                 this.index.replace(i, this.forms.len());
             } else {
                 this.index.replace(i, known);
+            }
+            if (selected.facts.needsExecutorRelease(type)) {
+                this.forms[this.index.at(i) - 1].called = true;
             }
         }
     }
@@ -174,7 +180,10 @@ export class Generics {
     bounds(members: uint32[], name: string): string {
         let text = "";
         for (const member of members) {
-            text += member === 0 ? `, EqualItems<${name}>` : `, CompilerServices.${this.member(member)}Items<${name}>`;
+            text +=
+                member === 0
+                    ? `, global::Tsonic.Runtime.EqualItems<${name}>`
+                    : `, CompilerServices.${this.member(member)}Items<${name}>`;
         }
         return text;
     }
@@ -281,7 +290,7 @@ export class Generics {
             }
         }
         for (let i: uint32 = 0; i < sources.len(); i += 1) {
-            const omitted = routines.limits.omits(use[i].declaration, use[i].position);
+            const omitted = routines.omits(use[i].declaration, use[i].position);
             const native =
                 !omitted && typed(program, use[i].actual.type) ? distinct(title(sources[i], style), taken) : "";
             names.push(new NativeParameter(native, "", "", use[i].declaration, use[i].position));
@@ -300,7 +309,7 @@ export class Generics {
             for (let i: uint32 = 0; i < fields.count; i += 1) {
                 const field = program.field(program.at(fields, i));
                 const written = new Written(openField(program, source, type, i), field.type, 0);
-                if (!spellable(program, source, routines.limits, written)) {
+                if (!routines.spells(program, source, written)) {
                     const name = distinct("T" + title(field.name, true), taken);
                     const ends = program.types.carrier(field.type) === null;
                     extras.push(new ExtraParameter(i, name, ends ? distinct(name + "Items", taken) : ""));
@@ -317,7 +326,7 @@ export class Generics {
 }
 
 // Two chosen functions with the same name stay two members.
-function memberNames(program: Program, selected: Selection, members: uint32[], style: boolean): string[] {
+function memberNames(selected: Selection, routines: Routines, members: uint32[], style: boolean): string[] {
     let taken = new Set<string>();
     for (const name of ["Releases", "Copy", "Release", "Same"]) {
         taken.insert(name);
@@ -328,7 +337,9 @@ function memberNames(program: Program, selected: Selection, members: uint32[], s
             names.push("Same");
             continue;
         }
-        const name = selected.body(member - 1, new Host()).definition.name;
+        const sample = routines.sample(member);
+        const number = sample === null ? member - 1 : sample.position;
+        const name = selected.body(number, new Host()).definition.name;
         names.push(distinct(identifierKey(title(name ?? "choose", style)), taken));
     }
     return move(names);

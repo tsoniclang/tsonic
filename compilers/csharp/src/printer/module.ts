@@ -105,7 +105,7 @@ function method(symbols: mut<Symbols>, lines: mut<string[]>, row: Routine, tree:
     const type = symbols.spelling(typeName(row.result));
     const ctor = member && row.constructs;
     const parameters = symbols.arguments(row.method, row.ownerParameters, row.ownParameters);
-    const where = (member ? "" : row.ownerConstraints) + row.ownConstraints;
+    const where = symbols.spelling((member ? "" : row.ownerConstraints) + row.ownConstraints);
     const modifiers = methodModifiers(symbols, row);
     const signature =
         ctor && receiver !== null
@@ -121,7 +121,7 @@ function method(symbols: mut<Symbols>, lines: mut<string[]>, row: Routine, tree:
     if (is<ReadyTask>(form)) {
         const result = symbols.spelling(typeName(row.outcome));
         const task = "global::System.Threading.Tasks.Task";
-        const policy = symbols.executor.policy(row.result.policy);
+        const policy = symbols.spelling(symbols.executor.of(row.result));
         const release = policy.isEmpty() ? "" : ", " + policy;
         lines.push(
             `        try { return new(${task}.FromResult(Ready${row.method}(${names.join(", ")}))${release}); }`,
@@ -336,10 +336,10 @@ function helpers(symbols: mut<Symbols>, parts: mut<Part[]>, initial: uint32, tre
         append(parts, shared, lines);
     }
     for (const row of tree.choices) {
-        append(parts, shared, choiceInterface(symbols, row));
+        append(parts, shared, choiceInterface(symbols, row, tree));
     }
     for (const row of tree.items) {
-        append(parts, shared, itemPolicy(symbols, row, tree.choices));
+        append(parts, shared, itemPolicy(symbols, row, tree));
     }
     for (const row of tree.hooks) {
         append(parts, shared, hookPolicy(symbols, row));
@@ -490,7 +490,7 @@ function environment(lines: mut<string[]>, row: Routine): void {
 }
 
 function localTask(symbols: mut<Symbols>, lines: mut<string[]>, row: Routine, tree: Tree): void {
-    const policy = symbols.executor.policy(row.result.policy);
+    const policy = symbols.spelling(symbols.executor.of(row.result));
     const result = symbols.spelling(typeName(row.outcome));
     const owner = symbols.spelling(row.result.runner);
     const release = policy.isEmpty() ? "" : ", " + policy;

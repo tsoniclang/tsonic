@@ -8,7 +8,7 @@ import { Id } from "@base/identity/id";
 import type { BindingRef, ExpressionRef } from "@core/bodies/structure";
 import { type InstanceKey, type ExternalKey } from "@core/storage/key";
 import type { Program } from "@program/rows/program";
-import { type SelectedBody, type Invocation } from "@program/targets/control/bodies";
+import { Host, type SelectedBody, type Invocation } from "@program/targets/control/bodies";
 import { type Subject, routineSubject } from "@program/targets/parameters/subject";
 import { constraints, type GenericForm, typed } from "../../layout/generic.js";
 import { type NativeParameter, type Scopes, Written } from "../../layout/scopes.js";
@@ -18,6 +18,7 @@ import type { Invoke } from "../../tree/expression.js";
 import type { Routine } from "../../tree/routine.js";
 import type { Type } from "../../tree/type.js";
 import type { TypeId } from "@types/rows/type-rows";
+import { tagged } from "../../layout/union.js";
 import { openBody } from "./declared.js";
 
 // Opens the scope of a body and gives its function the parameters.
@@ -89,7 +90,7 @@ function operationOwner(
     target: Id<ExternalKey>,
 ): Written | null {
     const owner = shapes.program.external(target).application.owner;
-    if (owner === null || shapes.table.routines.operations.first(target) === null) {
+    if (owner === null || shapes.table.routines.operation(target) === null) {
         return null;
     }
     const caller = openBody(shapes, body);
@@ -157,6 +158,29 @@ export function chosenCall(
         : null;
 }
 
+// RItems.Next for value.next(n), where value has the type R of a parameter.
+export function requiredCall(
+    shapes: Shapes,
+    scopes: Scopes,
+    body: SelectedBody,
+    id: ExpressionRef,
+    target: Id<InstanceKey>,
+): ChosenCall | null {
+    const table: borrow<ShapeTable> = shapes.table;
+    const caller = openBody(shapes, body);
+    const key = caller === null ? null : table.routines.requirement(shapes.program, table.definitions, caller, id);
+    const answer = shapes.selected.body(target.position, new Host());
+    const receiver = answer.signature.receiver;
+    if (key === null || receiver === null) {
+        return null;
+    }
+    const type = slotType(shapes, scopes, new Written(key.owner, answer.binding(receiver).type, 0));
+    return new ChosenCall(
+        `${type.itemRelease}.${table.generics.member(table.routines.member(shapes.program, key))}`,
+        type,
+    );
+}
+
 // The type of an input or of the result, as the called function declares it: Maybe<uint> for the `V | null` of a Map.
 export function formalSlot(
     shapes: Shapes,
@@ -169,6 +193,13 @@ export function formalSlot(
 ): Type {
     const program: borrow<Program> = shapes.program;
     const table: borrow<ShapeTable> = shapes.table;
+    const required = requiredCall(shapes, scopes, body, id, target);
+    if (required !== null) {
+        const answer = shapes.selected.body(target.position, new Host());
+        const receiver = answer.signature.receiver;
+        const own = receiver !== null && answer.binding(receiver).type.same(closed);
+        return own ? required.type : slotType(shapes, scopes, new Written(null, closed, 0));
+    }
     if (!table.routines.open(target.position)) {
         const choice = chosenCall(shapes, scopes, body, id, target);
         return choice === null || input === null ? slotType(shapes, scopes, new Written(null, closed, 0)) : choice.type;
@@ -195,6 +226,16 @@ export function formalSlot(
     let type = slotType(shapes, scopes, new Written(declared, closed, scope));
     type.interior = type.interior || interiorFormal(shapes, subject, target, declared);
     return type;
+}
+
+// Shared can select a narrower union for the input of one application. The one declaration has the written union.
+export function formalType(shapes: Shapes, target: Id<InstanceKey>, input: BindingRef, closed: TypeId): TypeId {
+    const table: borrow<ShapeTable> = shapes.table;
+    if (!table.routines.open(target.position) || !tagged(shapes.program, closed)) {
+        return closed;
+    }
+    const declared = table.definitions.binding(new Id<InstanceKey>(table.routines.first(target.position)), input);
+    return declared === null || shapes.program.types.open(declared) ? closed : declared;
 }
 
 // Whether the function reads the value of this parameter through `ref`, since another application needs it.

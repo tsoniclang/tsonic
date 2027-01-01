@@ -1,6 +1,6 @@
 import { expressionType, itemSlot } from "../types/declared.js";
 import { type Shapes } from "../../layout/size.js";
-import { endMethod } from "../../layout/typing.js";
+import { elementEnd } from "../../layout/typing.js";
 import type { Frame } from "../frame/frame.js";
 import type { Source } from "../frame/source.js";
 import type { Call } from "@core/bodies/expressions";
@@ -128,7 +128,7 @@ export function emitMachine(
         ) {
             const item = owner === null ? null : itemSlot(shapes, frame.scopes, owner, element);
             if (item !== null && !item.itemRelease.isEmpty()) {
-                code.endWith = endMethod(shapes, item);
+                code.endWith = elementEnd(shapes, item);
             } else {
                 code.release = element.position;
                 frame.routine.endPolicies.push(element.position);

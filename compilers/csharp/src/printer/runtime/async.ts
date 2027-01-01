@@ -35,7 +35,7 @@ export function activation(symbols: Symbols, lines: mut<string[]>, row: Routine,
     const sequence = is<IteratorBody | GatedBody>(form);
     const asynchronous = is<IteratorBody | GatedBody>(form) && form.asyncRequest;
     const iterator = sequence && !asynchronous;
-    const policy = iterator || asynchronous ? "" : symbols.executor.policy(row.result.policy);
+    const policy = iterator || asynchronous ? "" : symbols.spelling(symbols.executor.of(row.result));
     const argument = policy.isEmpty() ? "" : row.caller;
     lines.push(`        var flow = new A${row.method}(${argument});`);
     if (!row.executor.isEmpty()) {
@@ -63,7 +63,9 @@ export function activation(symbols: Symbols, lines: mut<string[]>, row: Routine,
     const parameter = policy.isEmpty() ? "" : `(${row.executor} caller)`;
     const init = policy.isEmpty()
         ? ""
-        : `(new CompilerServices.Release${symbols.executor.endNames[row.result.policy ?? 0]}(caller))`;
+        : row.result.elementEnd.isEmpty()
+          ? `(new CompilerServices.Release${symbols.executor.endNames[row.result.policy ?? 0]}(caller))`
+          : `(${symbols.spelling("global::Tsonic.Runtime.Transfer")}.For<${symbols.spelling(row.result.elementEnd)}>(caller))`;
     lines.push(`    private sealed class A${row.method}${parameter} : ${symbols.spelling(base)}${init}`);
     lines.push("    {");
     fields(symbols, lines, row);

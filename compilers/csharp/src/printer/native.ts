@@ -483,7 +483,7 @@ export function adapter(symbols: Symbols, lines: mut<string[]>, row: Adapter): v
         prepare(symbols, row, inputs, before);
     }
     if (!row.impossible) {
-        additional(row, inputs);
+        additional(symbols, row, inputs);
         if (row.nativeCaller) {
             inputs.push("executor");
         }
@@ -576,7 +576,7 @@ function writebacks(symbols: Symbols, lines: mut<string[]>, row: Adapter, cleanu
     }
 }
 
-function additional(row: Adapter, inputs: mut<string[]>): void {
+function additional(symbols: Symbols, row: Adapter, inputs: mut<string[]>): void {
     if (!row.packType.isEmpty()) {
         const first = inputs.len() - row.packCount;
         const values = inputs.slice(first, inputs.len()).join(", ");
@@ -595,8 +595,8 @@ function additional(row: Adapter, inputs: mut<string[]>): void {
         inputs.push(`${number}U`);
     }
     if (!row.elementPolicy.isEmpty()) {
-        inputs.push(`StoredItems<${row.elementPolicy}>.Copy`);
-        inputs.push(`new StoredItems<${row.elementPolicy}>().Release`);
+        inputs.push(`${symbols.support("StoredItems")}<${row.elementPolicy}>.Copy`);
+        inputs.push(`new ${symbols.support("StoredItems")}<${row.elementPolicy}>().Release`);
     }
 }
 

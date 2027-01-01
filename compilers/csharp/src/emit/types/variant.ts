@@ -40,6 +40,9 @@ export function variant(program: Program, layout: Layout, type: TypeId, members:
         if (armIndex === 0) {
             continue;
         }
+        if (form === null && layout.releasing.has(arm)) {
+            result.ended.insert(result.tags.len());
+        }
         result.tags.push(armIndex);
         result.names.push(layout.shapes.table.payloads[armIndex]);
         const open = form === null ? null : openArm(program, definitions, type, arm);

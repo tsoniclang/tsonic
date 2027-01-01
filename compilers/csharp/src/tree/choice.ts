@@ -16,11 +16,17 @@ export class Choice {
     readonly name: string;
     readonly result: Type;
     readonly inputs: ChoiceInput[];
+    // For a function of an interface: one that answers it, which has the same inputs and the same result.
+    sample: uint32 | null;
+    // How it takes the value: `ref ` or `in `.
+    receiver: string;
 
     constructor(name: string, result: Type, inputs: owned<ChoiceInput[]>) {
         this.name = name;
         this.result = result;
         this.inputs = move(inputs);
+        this.sample = null;
+        this.receiver = "";
     }
 }
 
@@ -42,6 +48,8 @@ export class ItemPolicy {
     // The policy that copies and ends the values.
     readonly storage: string;
     equal: boolean;
+    // The end of a value can need the executor.
+    called: boolean;
     targets: ChoiceTarget[];
 
     constructor(name: string, type: Type, storage: string) {
@@ -49,6 +57,7 @@ export class ItemPolicy {
         this.type = type;
         this.storage = storage;
         this.equal = false;
+        this.called = false;
         this.targets = [];
     }
 }
@@ -59,8 +68,11 @@ export class HookPolicy {
     readonly type: Type;
     // Null if the program never ends a value of this application.
     readonly method: uint32 | null;
+    // The class of the executor, for a cleanup that needs it.
+    readonly executor: string;
 
-    constructor(name: string, type: Type, method: uint32 | null) {
+    constructor(name: string, type: Type, method: uint32 | null, executor: string) {
+        this.executor = executor;
         this.name = name;
         this.type = type;
         this.method = method;

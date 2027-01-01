@@ -93,7 +93,7 @@ function aggregateCode(symbols: Symbols, row: Routine | null, value: Aggregate):
             const method = value.type.inlineStorage.isEmpty() ? "Adopt" : "Create";
             return `${symbols.spelling(block)}.${method}([${elements.join(", ")}])`;
         }
-        const policy = symbols.executor.policy(value.type.policy);
+        const policy = symbols.spelling(symbols.executor.of(value.type));
         const suffix = policy.isEmpty() ? "" : ", " + policy;
         const init = value.fill
             ? `Filled(${extent}U, ${operand(symbols, row, value.items[0])}${suffix})`
@@ -225,9 +225,9 @@ export function invocation(symbols: Symbols, row: Routine, value: Invoke, lead: 
     if (callee !== null) {
         args.push(operand(symbols, row, callee));
     }
-    const direct = value.direct && !value.native && value.slot === null;
+    const direct = value.direct && !value.native && value.slot === null && value.policy.isEmpty();
     const member = direct && symbols.members.contains(value.method);
-    const ctor = construction(symbols, value);
+    const ctor = value.policy.isEmpty() ? construction(symbols, value) : null;
     const extension = direct && symbols.extensions.contains(value.method);
     let target = "";
     if (extension) {
@@ -244,21 +244,23 @@ export function invocation(symbols: Symbols, row: Routine, value: Invoke, lead: 
         args.push(`${symbols.applied(worker)}`);
     }
     const slot = value.slot;
-    const name = value.lexical
-        ? symbols.method(value.method)
-        : extension
-          ? `${target}.${symbols.method(value.method)}`
-          : member
-            ? `${operand(symbols, row, value.arguments[0])}.${symbols.method(value.method)}`
-            : ctor !== null
-              ? "new " + ctor
-              : slot !== null
-                ? `CompilerServices.I${value.method}_${slot}`
-                : value.native
-                  ? `CompilerServices.N${value.method}`
-                  : !value.direct
-                    ? `CompilerServices.D${value.method}`
-                    : `${symbols.qualified(value.method)}`;
+    const name = !value.policy.isEmpty()
+        ? symbols.spelling(value.policy)
+        : value.lexical
+          ? symbols.method(value.method)
+          : extension
+            ? `${target}.${symbols.method(value.method)}`
+            : member
+              ? `${operand(symbols, row, value.arguments[0])}.${symbols.method(value.method)}`
+              : ctor !== null
+                ? "new " + ctor
+                : slot !== null
+                  ? `CompilerServices.I${value.method}_${slot}`
+                  : value.native
+                    ? `CompilerServices.N${value.method}`
+                    : !value.direct
+                      ? `CompilerServices.D${value.method}`
+                      : `${symbols.qualified(value.method)}`;
     const types = direct && !value.lexical && ctor === null;
     const head = types ? name + symbols.given(value.applied) : name;
     const tail = value.retainsTask ? `.Retain(${symbols.admission()})` : "";

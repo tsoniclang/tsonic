@@ -99,11 +99,14 @@ internal struct Owner
 // The struct with the fields of a shared object ends it through its handle.
 internal interface OwnedValue
 {
-    static abstract void Release(ref Owner value);
+    static abstract void Release(ref Owner value, object? caller = null);
 }
 
-internal readonly struct OwnedItems<T> : Items<Owner> where T : struct, OwnedValue
+internal struct OwnedItems<T> : Items<Owner> where T : struct, OwnedValue
 {
+    private object? caller;
     public static bool Releases => true;
-    public void Release(ref Owner value) => T.Release(ref value);
+    public static bool Called => true;
+    public void Enter(object caller) => this.caller = caller;
+    public readonly void Release(ref Owner value) => T.Release(ref value, caller);
 }

@@ -343,7 +343,7 @@ export function buildAdapters(
         }
         adapterInputs(program, selected, layout.executor, adapter);
         layout.requests.adapter(adapter, binding.site);
-        const first = layout.shapes.table.routines.operations.first(key);
+        const first = layout.shapes.table.routines.operation(key);
         if (first === null) {
             result.push(move(adapter));
         } else if (written.insert(first)) {

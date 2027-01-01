@@ -30,5 +30,6 @@ export function taken(frame: mut<Frame>, type: Type, value: uint32): uint32 {
 }
 
 export function ended(frame: mut<Frame>, type: Type, value: uint32): uint32 {
-    return around(frame, type.endOf("@"), value);
+    const caller = frame.routine.executor.isEmpty() ? "" : frame.routine.caller;
+    return around(frame, type.endOf("@", caller), value);
 }

@@ -236,7 +236,10 @@ Enable nullable annotations and flow checking in the generated sources.
 Keep the caller, provider and runtime settings local to those sources.
 The only project warning exception is CS8981 for preserved lowercase
 identifiers. Leave unassigned storage, unused bindings and unreachable
-code visible to the compiler.
+code visible to the compiler. One struct can be exempt: a program can use a
+class of a library without ever constructing it, as a listener of a registry
+that gets no listener. Its fields then have no assignment, and the
+warning CS0649 is switched off around this one struct only.
 
 ## 6. Names
 
@@ -729,9 +732,26 @@ CLR escape checks.
 
 ### Native requirement calls under rule 62
 
-A shared body calls an interface requirement through the value parameter with a struct constraint. Preserve the selected passing form. A writable receiver uses an ordinary instance member. A readonly receiver that would incur a defensive copy uses one static abstract member with an explicit readonly self parameter. Its implementation forwards to the selected readonly method. No interface object, heap allocation or dynamic target lookup is required.
+A shared body calls a function of an interface through the policy of the parameter, as it does for a chosen function ([below](#what-a-policy-adds-for-its-type)):
 
-If the witnesses have different native signatures, or one is no struct of the program, use a member of the policy instead. Emit only the interfaces and implementations that the written bodies need.
+    interface Step { next(this: mut<this>, n: int32): int32; }
+    function advance<R extends Step>(value: mut<R>, n: int32): int32 { return value.next(n); }
+
+    internal interface NextItems<T> { static abstract int Next(ref T self, int n); }
+
+    internal static int Advance<R, RItems>(ref R value, int n) where RItems : struct, Items<R>, NextItems<R>
+    {
+        return RItems.Next(ref value, n);
+    }
+
+    internal readonly struct ItemsFirst : Items<First>, NextItems<First>
+    {
+        public static int Next(ref First self, int n) => self.Next(n);
+    }
+
+This is the only form. A struct constraint such as `where R : struct, IStep` cannot serve a number, a text or a class of another assembly, so it would need a second form beside it. .NET compiles the body for each struct policy and calls the function directly. There is no interface object, no allocation and no dynamic lookup. `value` goes by `ref` if the function changes it and by `in` otherwise.
+
+The member takes its inputs and its result from a function that answers. All types that answer have to agree on them. Only the own type can differ, where it stands alone: `merge(other: this)`. A body keeps its closed types if they do not agree, if the function has type parameters of its own, if it needs the executor, or if the type is a class with one shared object.
 
 A C# signature has no failure mode. A selected failure keeps its local cleanup and handler. Where the written body has a continuation for an end that is total in one application, the same handler stands there and never runs.
 
@@ -760,6 +780,20 @@ The cleanup of the author can need a closed body, for example since it calls `al
     internal readonly struct HookAllocatedListUint8Heap : EndHook<AllocatedList<byte, Heap<byte>, HookAllocatedListUint8Heap>>
 
 A body that names such a type with parameters of its own is closed as well, as it is for every other extra parameter. A cleanup that has one body for all applications stays a method of the struct.
+
+**An end that needs the executor.** A function value, a cleanup of the author or a policy can need the executor of the caller for its end ([part 5a](05a-executor-boundary.md#release)). Shared says so for each application. If one application of a class needs it, the one `End` of the class has it as an input with a default, so the other applications and their callers stay as they are:
+
+    internal struct Waiting<T, TItems> : StoredValue<Waiting<T, TItems>> where TItems : struct, Items<T>
+    {
+        internal void End(Executor executor = null!)
+        {
+            Transfer.End<T, TItems>(ref _value, executor);
+            _rows.End(Transfer.For<Row<T, TItems>, StoredItems<Row<T, TItems>>>(executor));
+            this = default;
+        }
+    }
+
+A policy gets its caller with `Transfer.For<T, Policy>(executor)`: it makes the policy value and, if `Policy.Called` is true, hands the caller over with `Enter`. `Called` is a constant of each policy, so .NET removes the call for every other one. `StoredItems`, `OwnedItems` and `MaybeItems` pass the caller on to the value inside. A generated policy keeps it with its own type and refuses an end without one. A body that ends such a value in another place than an `End` is closed, since its application has an input that the others do not have.
 
 ### A generic class with one shared object
 

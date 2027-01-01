@@ -69,7 +69,7 @@ internal struct ListBlock<T, Policy> : StoredValue<ListBlock<T, Policy>> where P
         return result;
     }
 
-    public static void Release(ref ListBlock<T, Policy> source) => source.End();
+    public static void Release(ref ListBlock<T, Policy> source, object? caller) => source.End(Transfer.For<T, Policy>(caller));
 
     // Sparse changes can replace a complete default row.
     internal ListBlock<T, Policy> Initial(uint index, T value, Policy policy = default)

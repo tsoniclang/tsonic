@@ -1,8 +1,11 @@
 import type { Tree } from "../../tree/tree.js";
+import type { Type } from "../../tree/type.js";
 
 // Part 5a. Dispatch can adapt a supplier with fewer hidden inputs.
 export class ExecutorInputs {
     caller: string;
+    // The body that is printed has an executor.
+    demanded: boolean;
     readonly endNames: Map<uint32, string>;
     readonly releases: Set<uint32>;
     readonly methods: Set<uint32>;
@@ -12,6 +15,7 @@ export class ExecutorInputs {
 
     constructor(tree: Tree) {
         this.caller = "executor";
+        this.demanded = false;
         let names = new Map<uint32, string>();
         for (const action of tree.unwind) {
             names.set(action.method, action.authored);
@@ -60,6 +64,23 @@ export class ExecutorInputs {
         return id !== null && this.releases.contains(id)
             ? `new CompilerServices.Release${this.endNames[id]}(${this.caller})`
             : "";
+    }
+
+    // The policy for the elements of a list or the result of a task.
+    of(type: Type): string {
+        if (type.elementEnd.isEmpty()) {
+            return this.policy(type.policy);
+        }
+        return this.demanded ? this.policyFor(type.elementEnd) : "";
+    }
+
+    // The method that ends the value of a cell. The element is its type and its policy.
+    ending(element: string): string {
+        return this.demanded ? this.policyFor(element) + ".Release" : `global::Tsonic.Runtime.Transfer.End<${element}>`;
+    }
+
+    private policyFor(element: string): string {
+        return `global::Tsonic.Runtime.Transfer.For<${element}>(${this.caller})`;
     }
 
     delegate(id: uint32): string {
