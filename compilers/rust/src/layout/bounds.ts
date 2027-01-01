@@ -2,7 +2,7 @@ import { MachineTarget, Storage, storageEnd } from "@core/operations/machine";
 import { BindingRef } from "@core/bodies/structure";
 import { EndValue, EndRange, EndOffer } from "@program/targets/control/cleanup";
 import type { EndPlan } from "./ends.js";
-import { kindUnion } from "@types/domains/domains";
+import { kindUnion, kindRecord } from "@types/domains/domains";
 import { arity, argument } from "./union.js";
 import { Id } from "@base/identity/id";
 import { PairIndex } from "@base/identity/pair-index";
@@ -439,11 +439,14 @@ function demand(view: Choices, required: mut<PairIndex>, id: InstanceId, open: T
         }
         return;
     }
-    if (!view.program.types.applied(open)) {
+    const record = view.program.types.kind(open).same(kindRecord);
+    if (!record && !view.program.types.applied(open)) {
         return;
     }
     for (let i: uint32 = 0; i < view.program.types.argumentCount(open); i += 1) {
-        demand(view, required, id, view.program.types.argument(open, i));
+        if (!record || view.program.types.fieldAccess(open, i).owned()) {
+            demand(view, required, id, view.program.types.argument(open, i));
+        }
     }
 }
 

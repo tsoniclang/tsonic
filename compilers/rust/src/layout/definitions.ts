@@ -2,7 +2,7 @@ import { carrierWord } from "@types/rows/carrier";
 import { EndValue, EndRange, EndOffer } from "@program/targets/control/cleanup";
 import { Bounds, receiverSlot, slotOf, staticCall } from "./bounds.js";
 import type { EndPlan } from "./ends.js";
-import { type FieldNames, fieldName } from "./class.js";
+import { type FieldNames, fieldTaken } from "./class.js";
 import { concat, decimal } from "../platform/format.js";
 import { bodyExecutor } from "./driver.js";
 import { tagged, arity, argument } from "./union.js";
@@ -64,6 +64,9 @@ function layoutCounts(groups: Representatives, size: uint32, types: IdList<TypeR
 function mentions(program: Program, type: TypeId, owner: TypeId, position: uint32): boolean {
     const shape = program.types.at(type).shape;
     if (is<Variable>(shape)) {
+        if (type.same(owner)) {
+            return true;
+        }
         const nominal = program.types.at(owner).shape;
         return (
             !shape.asked &&
@@ -573,19 +576,6 @@ function refine(
     return source.refine(layouts, bodies, ranks, preferences);
 }
 
-function fieldTaken(program: Program, fields: FieldNames, type: TypeId, name: string): boolean {
-    const layout = program.classLayout(type);
-    if (layout === null) {
-        return false;
-    }
-    for (let i: uint32 = 0; i < layout.fields.count; i += 1) {
-        if (fieldName(program, fields, type, i) === name) {
-            return true;
-        }
-    }
-    return false;
-}
-
 function representationGroups(
     program: Program,
     ends: EndPlan,
@@ -936,6 +926,27 @@ export class Families {
         return position >= this.arity(program, type) || this.storage(program, type, position, false);
     }
 
+    nestedEnd(program: Program, owner: TypeId, position: uint32): boolean {
+        const layout = program.classLayout(owner);
+        if (layout === null || this.nativeFields.slot(owner, position) !== null) {
+            return false;
+        }
+        const field = program.field(program.at(layout.fields, position));
+        const open = field.declared;
+        const group = this.ends.releasing.group(owner);
+        const next = this.ends.releasing.group(field.type);
+        return (
+            open !== null &&
+            program.types.open(open) &&
+            program.types.kind(open).same(kindNominal) &&
+            field.content.owned() &&
+            this.ends.ends(field.type) &&
+            !this.nativeField(owner, position, field.type) &&
+            this.applied(field.type) &&
+            (group === null || next === null || group !== next)
+        );
+    }
+
     orderedStorage(program: Program, type: TypeId, position: uint32): boolean {
         return this.storage(program, type, position, true);
     }
@@ -947,18 +958,32 @@ export class Families {
             if (record === null) {
                 return false;
             }
-            return (
-                !ordered ||
-                this.layoutsBySlot.explicit.lookup(this.releaseOwner(type).position, position) !== null ||
-                this.ends.operation(this.argument(program, type, type, position)) !== 0
-            );
+            if (!ordered) {
+                return true;
+            }
+            const slot = rowAt(record.parameters, position).type;
+            for (let i: uint32 = 0; i < program.types.argumentCount(record.pattern); i += 1) {
+                if (
+                    program.types.fieldAccess(record.pattern, i).owned() &&
+                    mentions(program, program.types.argument(record.pattern, i), slot, position)
+                ) {
+                    return (
+                        this.layoutsBySlot.explicit.lookup(this.releaseOwner(type).position, position) !== null ||
+                        this.ends.operation(this.argument(program, type, type, position)) !== 0
+                    );
+                }
+            }
+            return false;
         }
         for (let j: uint32 = 0; j < layout.fields.count; j += 1) {
             const field = program.field(program.at(layout.fields, j));
             const open = field.declared;
             if (
                 ordered &&
-                (!field.content.owned() || !this.ends.ends(field.type) || this.nativeField(type, j, field.type))
+                (!field.content.owned() ||
+                    !this.ends.ends(field.type) ||
+                    this.nativeField(type, j, field.type) ||
+                    this.nestedEnd(program, type, j))
             ) {
                 continue;
             }

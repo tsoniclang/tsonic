@@ -28,6 +28,7 @@ import type { EndPlan } from "./ends.js";
  * Distinguish a retained body's executor input before solving dependent method choices.
  * A record end calling a parameter's cleanup stays generic in that parameter even if
  * only one selected application demands this operation. Keep recursive steps tied to their queue.
+ * Record storage requires a consuming operation only for parameters appearing in owned fields. Direct addresses contribute no obligation.
  */
 import { design } from "../../design.js";
 import type { IdList } from "@base/identity/list";
@@ -101,6 +102,11 @@ export class Families {
     stored(program: Program, type: TypeId, position: uint32): boolean {
         design();
     }
+    /** [lld] Require the field's own consuming operation on a nested generic class outside the owner's recursive component. */
+    nestedEnd(program: Program, owner: TypeId, position: uint32): boolean {
+        design();
+    }
+
     /** [lld] Does a physical end explicitly release a field which contains this binder? */
     orderedStorage(program: Program, type: TypeId, position: uint32): boolean {
         design();

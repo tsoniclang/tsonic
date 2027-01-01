@@ -82,6 +82,29 @@ export function releaseArguments(tree: mut<Tree>, forms: Forms, owner: TypeId): 
     return tree.types.run(actuals);
 }
 
+export function releasePredicates(tree: mut<Tree>, forms: Forms, owner: TypeId): Run<Type> | null {
+    const fields = forms.program.fieldsOf(owner);
+    if (fields === null || forms.layout.nativeEnd(owner)) {
+        return null;
+    }
+    let predicates = new IdList<Type>();
+    for (let i: uint32 = 0; i < fields.count; i += 1) {
+        if (!forms.layout.families.nestedEnd(forms.program, owner, i)) {
+            continue;
+        }
+        const field = forms.program.field(forms.program.at(fields, i));
+        const name = endBound(forms.layout, field.type, true);
+        if (name !== null) {
+            let subject = argument(tree, forms, owner, field.declared, field.type);
+            let bounds = new IdList<Type>();
+            bounds.append(tree.types.add(new Type(name, null, null, null)));
+            subject.bounds = tree.types.run(bounds);
+            predicates.append(tree.types.add(subject));
+        }
+    }
+    return predicates.count() === 0 ? null : tree.types.run(predicates);
+}
+
 export function releaseParameters(tree: mut<Tree>, forms: Forms, owner: TypeId): Run<Type> | null {
     const count = forms.layout.families.arity(forms.program, owner);
     const cleanup = forms.program.cleanup(owner);
@@ -318,6 +341,9 @@ function parameterSlot(forms: Forms, scope: InstanceId | TypeId | null, shape: V
             }
         }
         throw new Error("Missing parameter of Rust family");
+    }
+    if (forms.program.types.kind(scope).same(kindNominal)) {
+        return forms.layout.families.fixedRelease(forms.program, scope, shape.position) ? null : shape.position;
     }
     const contract = forms.program.types.at(scope).shape;
     if (is<InterfaceType>(contract)) {

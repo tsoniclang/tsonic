@@ -244,6 +244,47 @@ export function go(count: int32): int32 {
     runClient(project, "fn main(){assert_eq!(library::go(20000),42);}");
 });
 
+test("generic ownership cycles retain direct bounds without asking for their own implementation", () => {
+    const { project, diagnostic } = emit(`
+import { drop } from "lang:classes";
+class A { @drop end(this: mut<this>): void {} }
+class B { @drop end(this: mut<this>): void {} }
+class Link<T> {
+    readonly item: T;
+    readonly children: Link<T>[];
+    constructor(item: owned<T>, children: owned<Link<T>[]>) {
+        this.item = move(item);
+        this.children = move(children);
+    }
+}
+class Left<T> {
+    readonly full: Right<T>;
+    constructor(full: owned<Right<T>>) { this.full = move(full); }
+}
+class Right<T> {
+    readonly item: T;
+    readonly children: Left<T>[];
+    constructor(item: owned<T>, children: owned<Left<T>[]>) {
+        this.item = move(item);
+        this.children = move(children);
+    }
+}
+export function go(): int32 {
+    const a = new Link<A>(new A(), [new Link<A>(new A(), [])]);
+    const b = new Link<B>(new B(), []);
+    const c = new Left<A>(new Right<A>(new A(), [new Left<A>(new Right<A>(new A(), []))]));
+    const d = new Left<B>(new Right<B>(new B(), []));
+    return 42;
+}`);
+    assert.equal(diagnostic, null, JSON.stringify(diagnostic));
+    const text = project.files.find(file => file.path === "app/main.rs").text;
+    for (const name of ["Link", "Left", "Right"]) {
+        assert.equal(text.match(new RegExp(`\\bstruct ${name}\\w*<`, "g"))?.length, 1);
+    }
+    assert.doesNotMatch(text, /for (?:Link|Left|Right)<[^>]*>\s+where\s+(?:[\w:]+::)?(?:Link|Left|Right)</);
+    runClient(project, "fn main(){assert_eq!(library::go(),42);}");
+});
+
 test("a recursive hook precedes the right subtree and then the left subtree", () => {
     const code = `import { drop } from "lang:classes";
 
@@ -595,6 +636,7 @@ export function run(task: owned<Task<int32>>): int32 {
 }`);
     assert.equal(diagnostic, null, JSON.stringify(diagnostic));
     const text = project.files.map(file => file.text).join("\n");
+    assert.match(text, /where\s+(?:[\w:]+::)?Rows<i32, U>:\s+(?:tsonic_runtime::)?Release\b/);
     assert.match(text, /impl TryRelease for Plain\b/);
     assert.match(text, /impl TryRelease for Hook\b/);
     const methods = project.files.find(file => file.path.endsWith("common/collections.rs")).text;

@@ -210,6 +210,19 @@ export function nativeField(program: Program, paths: FieldNames, type: TypeId, p
     return null;
 }
 
+export function fieldTaken(program: Program, fields: FieldNames, type: TypeId, name: string): boolean {
+    const layout = program.classLayout(type);
+    if (layout === null) {
+        return false;
+    }
+    for (let i: uint32 = 0; i < layout.fields.count; i += 1) {
+        if (fieldName(program, fields, type, i) === name) {
+            return true;
+        }
+    }
+    return false;
+}
+
 export function fieldName(program: Program, names: FieldNames, type: TypeId, position: uint32): string {
     const layout: borrow<ClassLayout | null> = program.classLayout(type);
     if (layout === null || layout.form.external === null) {

@@ -117,6 +117,11 @@ export function nativeField(program: Program, paths: FieldNames, type: TypeId, p
     design();
 }
 
+/** [lld] Check a proposed marker name against the selected Rust field names. */
+export function fieldTaken(program: Program, fields: FieldNames, type: TypeId, name: string): boolean {
+    design();
+}
+
 export function fieldName(program: Program, names: FieldNames, type: TypeId, position: uint32): string {
     design();
 }

@@ -37,6 +37,11 @@ export function stepHeader(
     design();
 }
 
+/** [lld] Print the same structural trait predicates on a method or an implementation, numbering fresh lifetimes after the declared ones. */
+export function whereBounds(out: mut<Writer>, tree: Tree, predicates: Run<Type> | null, declared: uint32): void {
+    design();
+}
+
 /** [lld] Print the release trait for the selected receiver with ordinary Rust type arguments, retaining each fixed argument and declaring only the actual binders. */
 export function releaseApplication(
     out: mut<Writer>,

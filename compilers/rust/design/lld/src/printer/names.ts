@@ -1,3 +1,4 @@
+import type { Type } from "../tree/type.js";
 import type { Run } from "../tree/run.js";
 /** [lld]
  * Record an authored item separately from locals and writes. Origins participate in measured source positions even inside a nested pattern.
@@ -9,11 +10,12 @@ import type { Run } from "../tree/run.js";
  * Use the word of the particular source arm in a match pattern.
  * Only a real unused environment is a wildcard, irrespective of the words chosen for projections.
  * Use short lower-case lifetime names in declaration order without imposing an arity limit.
+ * Keep the address lifetime and the ordered list of inner lifetimes together for nested types.
  * Excludes: Choosing ownership, control flow or evaluation order.
  */
 
 import { design } from "../../design.js";
-import { type mut, type uint32 } from "@platform/core";
+import { type mut, type uint32, type ImplicitlyCopyable } from "@platform/core";
 import { type Expression, type Global, VariantPath } from "../tree/expression.js";
 import type { Writer } from "./writer.js";
 import type { Id } from "@base/identity/id";
@@ -27,6 +29,31 @@ export function binding(tree: Tree, id: Id<Binding>): string {
 }
 
 /** [lld] The spelling of one name: 'a to 'd, then 'l5 and so on. */
+/** [lld] Keep the selected address and content lifetimes as a unit when entering a nested reference. */
+export class Names implements ImplicitlyCopyable {
+    readonly address: uint32;
+    readonly content: uint32;
+    readonly several: uint32 | null;
+    readonly permanent: boolean;
+    readonly inferred: boolean;
+    constructor(address: uint32, content: uint32, several: uint32 | null, permanent: boolean, inferred: boolean) {
+        design();
+    }
+
+    inside(): Names {
+        design();
+    }
+
+    one(): string {
+        design();
+    }
+}
+
+/** [lld] Spell the ordered list of lifetime arguments using the bound tree positions. */
+export function namedArguments(tree: Tree, type: Type, names: Names): string {
+    design();
+}
+
 export function lifetimeName(number: uint32): string {
     design();
 }

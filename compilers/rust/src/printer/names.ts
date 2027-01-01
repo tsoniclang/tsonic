@@ -1,9 +1,10 @@
 import { EnvironmentHome } from "../tree/choices.js";
+import type { Type } from "../tree/type.js";
 import type { Run } from "../tree/run.js";
 import { sliceUnits } from "@platform/strings";
 import type { CheckedPayload } from "../tree/statement.js";
 import { Authored } from "./files.js";
-import { Error, is, type mut, type uint32 } from "@platform/core";
+import { Error, is, type mut, type uint32, type ImplicitlyCopyable } from "@platform/core";
 import { numberText } from "./numbers.js";
 import { quote } from "./words.js";
 import { Literal } from "../tree/literal.js";
@@ -18,6 +19,58 @@ import type { Tree } from "../tree/tree.js";
 export function payloadVariant(tree: Tree, label: uint32, id: Id<Binding>): string | null {
     const index = tree.pendingVariants.lookup(label, id.position);
     return index === null ? null : concat(concat("Ts0Payload", decimal(label)), concat("::P", decimal(index)));
+}
+
+// The names that a type gives to its loans: one for an address, and one or several for what is inside. 0 has no name.
+export class Names implements ImplicitlyCopyable {
+    readonly address: uint32;
+    readonly content: uint32;
+    // The first of several names of the content in Tree.lifetimes.
+    readonly several: uint32 | null;
+
+    readonly permanent: boolean;
+    readonly inferred: boolean;
+
+    constructor(address: uint32, content: uint32, several: uint32 | null, permanent: boolean, inferred: boolean) {
+        this.inferred = inferred;
+        this.permanent = permanent;
+        this.address = address;
+        this.content = content;
+        this.several = several;
+    }
+
+    // Behind a reference.
+    inside(): Names {
+        return new Names(this.content, this.content, this.several, this.permanent, this.inferred);
+    }
+
+    // A value that holds its loan itself has one name for both.
+    one(): string {
+        return this.permanent ? "'static" : lifetimeName(this.content === 0 ? this.address : this.content);
+    }
+}
+
+export function namedArguments(tree: Tree, type: Type, names: Names): string {
+    const several = names.several;
+    if (
+        names.inferred &&
+        !names.permanent &&
+        !type.permanent &&
+        names.address === 0 &&
+        names.content === 0 &&
+        several === null
+    ) {
+        return "";
+    }
+    if (several === null || type.lifetimes < 2) {
+        return lifetimePrefix(type.lifetimes, names.one());
+    }
+    let result = "";
+    for (let i: uint32 = 0; i < type.lifetimes; i += 1) {
+        const name = lifetimeName(tree.lifetimes.at(several + i));
+        result = concat(result, concat(i === 0 ? "<" : ", ", name));
+    }
+    return result;
 }
 
 export function lifetimeName(number: uint32): string {

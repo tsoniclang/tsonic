@@ -128,6 +128,11 @@ export function releaseArguments(tree: mut<Tree>, forms: Forms, owner: TypeId): 
     design();
 }
 
+/** [lld] Require the exact consuming operation of an owned field with open arguments. Within the same ownership component keep direct parameter bounds to avoid a circular proof. */
+export function releasePredicates(tree: mut<Tree>, forms: Forms, owner: TypeId): Run<Type> | null {
+    design();
+}
+
 /** [lld] Bind the end traits on the implementation independently of the arguments on the declaration. Use the selected operation of each varying slot across all members. An explicit release that calls a generic cleanup hook must satisfy the same bound as that method on each varying receiver parameter, including an element ended by the hook inside raw storage. Use the receiver application of the hook, retaining fixed arguments, and propagate the required application through owning storage. Native Drop requires no additional bound. */
 export function releaseParameters(tree: mut<Tree>, forms: Forms, owner: TypeId): Run<Type> | null {
     design();

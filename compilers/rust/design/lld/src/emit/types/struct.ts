@@ -26,6 +26,7 @@
  * A shared consuming end cannot remove the closed step required by a recursive queue.
  * Emit that queue's step alone at the concrete argument list of the visited application.
  * A descent has its own iteration and needs no separate step.
+ * Index consuming implementations which bind every argument by layout and operation. A closed supplier cannot occupy the same receiver and operation, even when its local end uses a different operation.
  */
 
 import type { OutputModules } from "../../selection/modules.js";

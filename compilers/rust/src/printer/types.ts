@@ -16,6 +16,8 @@ import {
     stepOwner,
 } from "./release/header.js";
 import {
+    Names,
+    namedArguments,
     binding,
     bindingAttributes,
     declaredLifetimes,
@@ -29,9 +31,44 @@ import { concat, decimal } from "../platform/format.js";
 import { type Captured, type ClosureCase, type FunctionValue, type JobValue, TaskStart } from "../tree/expression.js";
 import type { ArrowForm, Parameter, Type } from "../tree/type.js";
 import { type Arrow, type Enumeration, StructEnd } from "../tree/item.js";
-import { type ImplicitlyCopyable, is, type mut, type uint32 } from "@platform/core";
+import { Error, is, type mut, type uint32 } from "@platform/core";
 import type { Tree } from "../tree/tree.js";
 import type { Writer } from "./writer.js";
+
+export function whereBounds(out: mut<Writer>, tree: Tree, predicates: Run<Type> | null, declared: uint32): void {
+    if (predicates === null) {
+        return;
+    }
+    out.line();
+    out.text("where");
+    out.depth += 1;
+    for (let i: uint32 = 0; i < predicates.count; i += 1) {
+        out.line();
+        const subject = tree.types.at(tree.types.item(predicates, i));
+        const bounds = subject.bounds;
+        if (bounds === null) {
+            throw new Error("Missing Rust predicate trait");
+        }
+        if (subject.declared !== 0) {
+            out.text("for<");
+            for (let j: uint32 = 0; j < subject.declared; j += 1) {
+                if (j !== 0) {
+                    out.text(", ");
+                }
+                out.text(lifetimeName(declared + j + 1));
+            }
+            out.text("> ");
+        }
+        printType(out, tree, subject);
+        for (let j: uint32 = 0; j < bounds.count; j += 1) {
+            out.text(j === 0 ? ": " : " + ");
+            printType(out, tree, tree.types.at(tree.types.item(bounds, j)));
+        }
+        out.text(",");
+    }
+    out.depth -= 1;
+    out.line();
+}
 
 export function releaseApplication(
     out: mut<Writer>,
@@ -41,6 +78,9 @@ export function releaseApplication(
 ): void {
     releaseTrait(out, form);
     appliedOwner(out, tree, row, "'_");
+    if (is<StructEnd>(row)) {
+        whereBounds(out, tree, row.predicates, 0);
+    }
     releaseSignature(out, form);
 }
 
@@ -81,6 +121,9 @@ export function stepHeader(
         out.text(concat(owner.name, lifetimeArguments(owner.lifetimes, lifetime)));
     } else {
         appliedOwner(out, tree, row, lifetime);
+        if (is<StructEnd>(row)) {
+            whereBounds(out, tree, row.predicates, 0);
+        }
     }
     stepSignature(out, queue, form.executor, owner.changes);
 }
@@ -98,58 +141,6 @@ export function parameter(out: mut<Writer>, tree: Tree, row: Parameter): void {
     out.text(binding(tree, row.name));
     out.text(": ");
     inputType(out, tree, row.type);
-}
-
-// The names that a type gives to its loans: one for an address, and one or several for what is inside. 0 has no name.
-class Names implements ImplicitlyCopyable {
-    readonly address: uint32;
-    readonly content: uint32;
-    // The first of several names of the content in Tree.lifetimes.
-    readonly several: uint32 | null;
-
-    readonly permanent: boolean;
-    readonly inferred: boolean;
-
-    constructor(address: uint32, content: uint32, several: uint32 | null, permanent: boolean, inferred: boolean) {
-        this.inferred = inferred;
-        this.permanent = permanent;
-        this.address = address;
-        this.content = content;
-        this.several = several;
-    }
-
-    // Behind a reference.
-    inside(): Names {
-        return new Names(this.content, this.content, this.several, this.permanent, this.inferred);
-    }
-
-    // A value that holds its loan itself has one name for both.
-    one(): string {
-        return this.permanent ? "'static" : lifetimeName(this.content === 0 ? this.address : this.content);
-    }
-}
-
-function namedArguments(tree: Tree, type: Type, names: Names): string {
-    const several = names.several;
-    if (
-        names.inferred &&
-        !names.permanent &&
-        !type.permanent &&
-        names.address === 0 &&
-        names.content === 0 &&
-        several === null
-    ) {
-        return "";
-    }
-    if (several === null || type.lifetimes < 2) {
-        return lifetimePrefix(type.lifetimes, names.one());
-    }
-    let result = "";
-    for (let i: uint32 = 0; i < type.lifetimes; i += 1) {
-        const name = lifetimeName(tree.lifetimes.at(several + i));
-        result = concat(result, concat(i === 0 ? "<" : ", ", name));
-    }
-    return result;
 }
 
 function arrayType(out: mut<Writer>, tree: Tree, element: Type, extent: uint32, names: Names): void {

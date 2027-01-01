@@ -21,6 +21,7 @@
  * already supplies its trait. Never substitute native destruction for a missing explicit end.
  * A forwarding call of a parameter carries its callee's actual selected end, even when
  * the caller's own witness needs no end. Keep separate operations at the same position.
+ * End demand traverses only owned record fields. Neither a read nor a mutable loan owns the parameter.
  */
 import { design } from "../../design.js";
 import type { InstanceId, RequirementKey } from "@core/storage/key";
