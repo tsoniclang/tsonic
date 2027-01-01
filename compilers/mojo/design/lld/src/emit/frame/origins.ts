@@ -43,7 +43,13 @@ export function headerChanges(link: mut<Link>, type: TypeId): Run<Type> | null {
     design();
 }
 
-/** [lld] Use the same projection order as for fields. A shared argument uses the immutable form of each actual member of source. A writable formal has a mutable parameter per position. */
+/** [lld] Include change positions owned by a supplied type even when the enclosing
+ * record has no change positions of its own. */
+export function hasChangeSlots(link: Link, type: TypeId): boolean {
+    design();
+}
+
+/** [lld] Use the same projection order as for fields. A shared argument uses the immutable form of each actual member of source. A writable formal has a mutable parameter per position. Descend only into the finite type arguments of a record, using each argument's name on the source for a shared view. Project each supplied slot once and reuse the type in storage. Recursive fields stop at the record header. */
 export function argumentOrigins(link: mut<Link>, type: TypeId, value: Id<Type>, source: Id<Type> | null): Id<Type> {
     design();
 }

@@ -221,10 +221,9 @@ test("a read interface shares positions across one and two mutable subjects", ()
     assert.equal(runOutput(files, "read-interface-origins"), "");
 });
 
-test("recursive storage reuses the finite origins of the component", () => {
-    const source =
-        counters +
-        `
+const recursiveChain =
+    counters +
+    `
         class Chain {
             left: mut<Count, left>;
             right: mut<Count, right>;
@@ -234,6 +233,12 @@ test("recursive storage reuses the finite origins of the component", () => {
             }
             apply(this: mut<Chain>): void { advance(this.left, this.right); }
         }
+`;
+
+test("recursive storage reuses the finite origins of the component", () => {
+    const source =
+        recursiveChain +
+        `
         export function main(): void {
             let a = new Count(1); let b = new Count(2);
             { let node = new Chain(a,b,[]); node.apply(); }
@@ -245,6 +250,42 @@ test("recursive storage reuses the finite origins of the component", () => {
     assert.match(code, /out self: Chain\[origin_of\([^)]+, [^)]+\), origin_of\([^)]+, [^)]+\)\]/);
     assert.doesNotMatch(code, /unsafe_mut_cast/);
     assert.equal(runOutput(files, "recursive-mutable-origins"), "");
+});
+
+test("a recursive class argument projects its header once through a writable and shared input", () => {
+    const source =
+        recursiveChain +
+        `
+        class Handle<T> {
+            current: mut<T, current>;
+            constructor(current: mut<T>) { this.current = current; }
+        }
+        function bump(h: mut<Handle<Chain>>): void {
+            h.current.left.n += 1;
+            h.current.right.n += 2;
+        }
+        function readPair(h: Handle<Chain>): int32 { return h.current.left.n + h.current.right.n; }
+        export function main(): void {
+            let a = new Count(1);
+            let b = new Count(2);
+            let node = new Chain(a, b, []);
+            let handle = new Handle<Chain>(node);
+            bump(handle);
+            if (readPair(handle) !== 6) throw new Error("recursive");
+        }`;
+    const { files, code } = fileOf(source);
+    assert.deepEqual(changeParameters(code, "Chain"), ["left_origin", "right_origin"]);
+    const write = code.match(
+        /def bump\[(\w+): MutOrigin, (\w+): MutOrigin, (\w+): MutOrigin\]\(mut h: Handle\[Chain\[\1, \2\], Pointer\[Chain\[\1, \2\], \3\], \3\]/,
+    );
+    assert.ok(write);
+    assert.equal(new Set(write.slice(1)).size, 3);
+    assert.match(code, /def read_pair\(h: Handle\[Chain\[_, _\], Pointer\[Chain\[_, _\], _\], _\]/);
+    assert.match(code, /origin_of\(handle\.T\.left_origin\)/);
+    assert.match(code, /origin_of\(handle\.T\.right_origin\)/);
+    // Cover all signatures and all applications of Handle, including the shared conversion.
+    assert.doesNotMatch(code, /^.*(?:\bdef |\bHandle\[).*MutUnsafeAnyOrigin/m);
+    assert.equal(runOutput(files, "recursive-argument"), "");
 });
 
 test("a borrowed callback in a constructor has a live owner on both exits", () => {
@@ -711,6 +752,11 @@ test("a borrowed class parameter uses its field origin with and without loans in
                 this.reports = reports;
             }
         }
+        function touch(w: mut<Walk<Query>>): void {
+            w.question.hit.n += 1;
+            w.reports.n += 3;
+        }
+        function sum(w: Walk<Query>): int32 { return w.question.hit.n + w.reports.n; }
         function change(w: mut<Walk<Unasked>>): void {
             w.question.n += 1;
             w.reports.n += 2;
@@ -720,8 +766,10 @@ test("a borrowed class parameter uses its field origin with and without loans in
             let hit = new Count(0);
             let question = new Query(hit);
             let reports = new Count(7);
-            const walk = new Walk<Query>(question, reports);
+            let walk = new Walk<Query>(question, reports);
             if (!walk.closed || walk.question.hit.n !== 0 || walk.reports.n !== 7) throw new Error("walk");
+            touch(walk);
+            if (sum(walk) !== 11) throw new Error("nested");
             let plain = new Unasked();
             let other = new Count(8);
             let second = new Walk<Unasked>(plain, other);
@@ -746,6 +794,11 @@ test("a borrowed class parameter uses its field origin with and without loans in
         /def change\[(\w+): MutOrigin, \w+: MutOrigin\]\(mut w: Walk\[Unasked, Pointer\[Unasked, \1\], \1, /,
     );
     assert.match(code, /def check\(w: Walk\[Unasked, Pointer\[Unasked, _\], _, _\]/);
-    assert.doesNotMatch(code, /Pointer\[Unasked, MutUnsafeAnyOrigin\]/);
+    assert.match(
+        code,
+        /def touch\[(\w+): MutOrigin, (\w+): MutOrigin, (\w+): MutOrigin\]\(mut w: Walk\[Query\[\1\], Pointer\[Query\[\1\], \2\], \2, \3\]/,
+    );
+    assert.match(code, /Query\[ImmOrigin\(origin_of\(walk\.Q\.hit_origin\)\)\]/);
+    assert.doesNotMatch(code, /MutUnsafeAnyOrigin/);
     assert.equal(runOutput(files, "walk-question"), "");
 });

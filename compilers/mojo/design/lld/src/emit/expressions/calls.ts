@@ -51,7 +51,7 @@ export function beforeHandoff(
     design();
 }
 
-/** [lld] Deliver an actual to the input of the selected signature, accounting for the receiver offset, callable and machine inputs. Adapt a loan before converting its type. */
+/** [lld] Deliver an actual to the input of the selected signature, accounting for the receiver offset, callable and machine inputs. Adapt a loan before converting its type. A shared record view includes the change positions in its actual arguments, even if those are its only positions. */
 export function argumentValue(
     reading: Reading,
     frame: mut<Frame>,

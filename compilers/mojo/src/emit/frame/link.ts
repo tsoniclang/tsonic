@@ -285,8 +285,8 @@ export class Link {
         return this.plain(binding);
     }
 
-    writableOrigin(this: mut<Link>, position: uint32): Id<Type> {
-        const name = concat("origin_write_", decimal(position));
+    writableOrigin(this: mut<Link>): Id<Type> {
+        const name = concat("origin_write_", decimal(this.origins.count()));
         const binding = this.tree.bindings.add(new Binding(name));
         const bound = this.plain(intrinsicChangeOrigin);
         this.origins.append(this.tree.typeParameters.add(new TypeParameter(binding, bound, null)));
@@ -358,6 +358,13 @@ export class Link {
         return this.tree.typeParameters.run(all);
     }
 
+    parameterName(index: uint32, name: string | null): string {
+        if (name !== null) {
+            return this.names.spelling.type(name);
+        }
+        return index === 0 ? "Element" : concat("Element", decimal(index + 1));
+    }
+
     private variable(
         this: mut<Link>,
         bound: Id<Type>,
@@ -365,13 +372,7 @@ export class Link {
         name: string | null,
         position: uint32 | null,
     ): Id<TypeParameter> {
-        const binding = new Binding(
-            name !== null
-                ? this.names.spelling.type(name)
-                : index === 0
-                  ? "Element"
-                  : concat("Element", decimal(index + 1)),
-        );
+        const binding = new Binding(this.parameterName(index, name));
         const id = this.tree.bindings.add(binding);
         let constraint = bound;
         const routine = this.genericRoutine;

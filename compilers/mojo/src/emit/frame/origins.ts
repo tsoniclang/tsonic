@@ -11,7 +11,7 @@ import {
 } from "@program/targets/control/events";
 import { instanceTarget } from "@program/targets/parameters/dependence";
 import type { Binding } from "../../tree/binding.js";
-import { fieldAt } from "../../layout/class.js";
+import { fieldAt, ownStruct } from "../../layout/class.js";
 import type { ResultBinding } from "@types/rows/origins";
 import type { Id } from "@base/identity/id";
 import { IdList } from "@base/identity/list";
@@ -290,6 +290,40 @@ export function storageOrigins(link: mut<Link>, type: TypeId, value: Id<Type>): 
     return link.tree.types.add(new Type(name, run));
 }
 
+export function hasChangeSlots(link: Link, type: TypeId): boolean {
+    return (
+        link.names.families.changes.count(type) !== 0 || (genericClass(link.program, type) && link.layout.changes(type))
+    );
+}
+
+// Only descend into the written arguments. The header already accounts for recursive fields.
+function projectArguments(link: mut<Link>, type: TypeId, args: mut<IdList<Type>>, source: Id<Type> | null): void {
+    const formals = link.names.families.source.formals(type);
+    for (let i: uint32 = 0; i < link.program.types.argumentCount(type); i += 1) {
+        const index = link.names.families.variable(type, null, i);
+        if (index === null) {
+            continue;
+        }
+        const actual = link.program.types.argument(type, i);
+        const value = args.at(index);
+        if (
+            link.tree.types.at(value).inputs.count === 0 ||
+            !ownStruct(link.program, actual) ||
+            !hasChangeSlots(link, actual)
+        ) {
+            continue;
+        }
+        let member: Id<Type> | null = null;
+        if (source !== null) {
+            const name = i < rowCount(formals) ? rowAt(formals, i).name : null;
+            const word = link.parameterName(index, name);
+            member = link.plain(new Associated(source, word));
+        }
+        const projected = recordOrigins(link, actual, value, member, false);
+        args.replace(index, projected);
+    }
+}
+
 // A record's own change positions are the trailing arguments. Preserve all type arguments.
 function recordOrigins(
     link: mut<Link>,
@@ -299,24 +333,29 @@ function recordOrigins(
     result: boolean,
 ): Id<Type> {
     const changes = headerChanges(link, type);
-    if (changes === null) {
+    const nested = !result && genericClass(link.program, type) && link.names.families.applied(type);
+    if (changes === null && !nested) {
         return value;
     }
+    const width: uint32 = changes === null ? 0 : changes.count;
     const name = link.tree.types.at(value).name;
     const from = link.tree.types.at(value).inputs;
-    if (from.count < changes.count) {
+    if (from.count < width) {
         throw new Error("A record needs all of its change positions");
     }
     let args = new IdList<Type>();
-    for (let i: uint32 = 0; i < from.count - changes.count; i += 1) {
+    for (let i: uint32 = 0; i < from.count - width; i += 1) {
         args.append(link.tree.types.item(from, i));
     }
-    for (let i: uint32 = 0; i < changes.count; i += 1) {
+    if (nested) {
+        projectArguments(link, type, args, source);
+    }
+    for (let i: uint32 = 0; changes !== null && i < changes.count; i += 1) {
         if (result) {
             const declared = link.tree.types.item(changes, i);
             args.append(link.joinedChange(i, declared));
         } else if (source === null) {
-            args.append(link.writableOrigin(i));
+            args.append(link.writableOrigin());
         } else {
             const slot = link.tree.types.at(link.tree.types.item(changes, i)).name;
             if (!is<OriginName>(slot)) {
