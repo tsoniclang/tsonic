@@ -67,6 +67,29 @@ function advanceToEnd(scanner: Scanner, reports: Reports): void {
     assert.fail("Expected EOF after the nine-token declaration");
 }
 
+test("lookahead and bookmarks keep their tokens across scanner changes", () => {
+    const { scanner, reports } = makeScanner('n\\u0061me "value" +');
+    assert.equal(scanner.scan(reports), true);
+    assert.equal(tokenName(scanner.kind()), "Word");
+    assert.equal(scanner.spelling(), "name");
+    const saved = scanner.bookmark();
+    const next = scanner.followingWord();
+    assert.ok(next);
+    assert.equal(tokenName(next.terminal), "String");
+    assert.equal(scanner.spelling(), "name");
+    assert.equal(scanner.scan(reports), true);
+    assert.equal(scanner.stringValue(), "value");
+    assert.equal(scanner.scan(reports), true);
+    assert.equal(tokenName(scanner.kind()), "Plus");
+    assert.equal(tokenName(next.terminal), "String");
+    scanner.restore(saved);
+    assert.equal(tokenName(scanner.kind()), "Word");
+    assert.equal(scanner.spelling(), "name");
+    assert.equal(scanner.scan(reports), true);
+    assert.equal(tokenName(scanner.kind()), "String");
+    assert.equal(scanner.stringValue(), "value");
+});
+
 test("scanner reports exact tokens for a complete declaration", () => {
     const { scanner, reports } = makeScanner("export function main(): void {}");
     const expected: readonly ExpectedToken[] = [

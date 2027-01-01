@@ -15,7 +15,11 @@ import type { Observations } from "./observations.js";
  * entering the loop on an unchanged subject can survive this link. The same
  * storage must remain stable across every back edge. Do not infer an outcome
  * at the header or after the loop from its test, a continue or one iteration.
- * A handler or shared destination cannot acquire a proof from one arrival.
+ * Enter the body of a protected statement from its enclosing statement
+ * without adding a decision. Retain only a proof over the same stable
+ * subject. Stop at a handler, finalizer or other shared destination.
+ * Decisions made in a protected body cannot reach its siblings or the
+ * continuation. A handler or finalizer can establish its own proof.
  */
 export class Narrowings {
     constructor(view: Observations) {
