@@ -710,6 +710,21 @@ function stabilizeRoot(frame: mut<Frame>, use: Use): void {
     }
 }
 
+function independentInput(frame: Frame, row: Expression, use: Use, scalar: boolean): boolean {
+    if (is<Reference>(row) && !row.constant && scalar && use.mode.read()) {
+        const input = frame.routine.variables[row.slot];
+        return !input.localStorage && input.mode.isEmpty() && input.backing.isEmpty();
+    }
+    return false;
+}
+
+function constantLoan(frame: mut<Frame>, slot: uint32): uint32 {
+    let lent = new Reference(slot);
+    lent.constant = true;
+    lent.lend = true;
+    return frame.add(move(lent));
+}
+
 export function storedLocation(frame: mut<Frame>, source: Source, use: Use, value: uint32): uint32 {
     const native = frame.routine.expressionTypes[value];
     if (native.address) {
@@ -748,23 +763,17 @@ export function storedLocation(frame: mut<Frame>, source: Source, use: Use, valu
             return existing;
         }
     }
-    let independent = false;
-    if (is<Reference>(row) && !row.constant && native.scalar && use.mode.read()) {
-        const input = frame.routine.variables[row.slot];
-        independent = !input.localStorage && input.mode.isEmpty() && input.backing.isEmpty();
-    }
+    const independent = independentInput(frame, row, use, native.scalar);
     const choice = !named && snapshotChoice(source, kind, row, use);
-    const constant = is<Reference>(row) && row.constant && use.mode.read();
+    if (is<Reference>(row) && row.constant && row.fields.len() === 0 && use.mode.read()) {
+        const address = constantLoan(frame, row.slot);
+        frame.type = outer;
+        return address;
+    }
     // A consumed value lent for this call is the backing. Its whole
     // place can name a transfer slot with no separate declaration.
     const consumed = is<MoveValue>(use.access) && use.mode.read() && use.save === null;
-    if (
-        independent ||
-        constant ||
-        consumed ||
-        is<CopyValue>(use.access) ||
-        (whole === null && !named && (temporary || choice))
-    ) {
+    if (independent || consumed || is<CopyValue>(use.access) || (whole === null && !named && (temporary || choice))) {
         const initial = frame.add(runtimeCall("Loan", [".Snapshot(", ")"], [value]));
         frame.type = outer;
         return initial;

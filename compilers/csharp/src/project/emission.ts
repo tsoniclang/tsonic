@@ -190,7 +190,6 @@ export function emitProject(program: Program, options: CSharpOptions, selection:
         exports.len() === 0 ? "" : space,
         options.styleNames,
     );
-    memberNames(tree, modules);
     specialize(program, selected, table, tree);
     let symbols = new Symbols(tree, types, project.runtime.len() !== 0, move(modules));
     symbols.collect(tree, types);
@@ -589,6 +588,7 @@ function sourceFiles(
         }
         result.owners.set(id, name);
     }
+    memberNames(tree, result);
     return move(result);
 }
 

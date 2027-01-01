@@ -87,7 +87,8 @@ export function main(): void {
     if (a.read().n + b.read().n !== 3) throw new Error("mark");
 }`);
     assert.equal(code.match(/static ref readonly Mark Read<T>\(this in Token<T> @?\w+\)/g)?.length, 1);
-    assert.match(code, /a\.Read\(\)\.\w+/);
+    assert.match(code, /a\.Read\(\)/);
+    assert.match(code, /b\.Read\(\)/);
     assert.doesNotMatch(code, /UnscopedRef/);
 });
 

@@ -97,6 +97,7 @@ function stabilizeRoot(frame: mut<Frame>, use: Use): void {
 
 /** [lld] Use the existing loan or the selected backing for an already evaluated operand. Stabilize its owning slot when necessary. Snapshot only an independent value. For a stored read from a coalescing choice with a temporary value on the left, snapshot the selected result. A reference conditional over two genuine places retains the selected backing. The access to a cell or a block gives a reference and no place. Project it again at each use of the loan, because a copy would lose every later change. Never recreate a loan from lifetime evidence alone. */
 /** [lld] When a saved reference already carries the whole loan, forward that home rather than reselecting its supporting owner. Preserve independent copies and projections. */
+/** [lld] A retained read of a named whole constant lends its declared cell. Preserve the original value expression for ordinary reads and independent copies. */
 export function storedLocation(frame: mut<Frame>, source: Source, use: Use, value: uint32): uint32 {
     design();
 }
