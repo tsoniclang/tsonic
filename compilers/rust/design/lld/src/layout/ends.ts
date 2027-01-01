@@ -9,7 +9,7 @@
  * Excludes: Reconstructing program cleanup, comparing release paths or claiming emitted names.
  */
 import { design } from "../../design.js";
-import type { borrow, origins, uint32 } from "@platform/core";
+import type { borrow, mut, origins, uint32 } from "@platform/core";
 import type { Program } from "@program/rows/program";
 import type { Selection } from "@program/targets/control/select";
 import type { Releasing } from "@program/targets/releasing";
@@ -21,6 +21,14 @@ export class EndPlan {
     readonly releasing: origins<Releasing, selection>;
     readonly boxes: Boxes;
     constructor(program: Program, selection: Selection) {
+        design();
+    }
+    /** [lld] Require an explicit end for an owner whose selected hook cannot implement unconditional Drop. */
+    requireHook(this: mut<EndPlan>, owner: TypeId): void {
+        design();
+    }
+    /** [lld] Propagate all newly required ordered ends through owned fields before classifying the next layouts. */
+    propagate(this: mut<EndPlan>): void {
         design();
     }
     /** [lld] Return zero for native destruction and distinguish the physical operation of an explicit end. */

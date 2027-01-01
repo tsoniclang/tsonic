@@ -5,7 +5,7 @@ import type { EndPlan } from "./ends.js";
  * Use the common address convention for a borrowed formal, including an optional or tagged value proven to come from whole storage. Keep constructed views separate.
  * A nominal type parameter carries its internal loans in R. Keep the address convention of &R or &mut R, including when the parameter address occurs in a returned field. Preserve all address relations from the selected signature.
  * Use separate domains for layout and routine keys. Keep queued recursive payloads concrete. Use only Rust storage, ABI, physical end and proof differences to refine the shared correspondence.
- * Use the physical end plan once. Ordinary drop needs no bound. Use a release trait where an operation is uniform and separate incompatible failure and executor conventions.
+ * Use one physical end plan. Refine until every generic native hook can be called on the full declaration. Each pass which changes a decision marks at least one more owner for explicit release. Propagate these duties to containing types before recomputing the affected representation. Ordinary drop needs no bound. Use a release trait where an operation is uniform and separate incompatible failure and executor conventions.
  * Supply a rank for each type and routine. Prefer the non-bitwise witness when the same body must handle either form. Keep shared splits. Unnamed, saved direct reads use the uniform parameter convention.
  * A record family uses the selected pattern by field position. Its open parameters occur in real fields. Follow block elements under the same correspondence.
  * Keep synchronous static requirements on selected variable receivers. Separate unrepresentable calls before propagating splits. Collect bounds from the final groups only.
@@ -19,7 +19,7 @@ import type { EndPlan } from "./ends.js";
 import { design } from "../../design.js";
 import type { IdList } from "@base/identity/list";
 import type { InstanceId } from "@core/storage/key";
-import type { borrow, uint32 } from "@platform/core";
+import type { borrow, mut, uint32 } from "@platform/core";
 import type { Program } from "@program/rows/program";
 import type { Definitions, Representatives } from "@program/targets/definitions";
 import type { TypeId, TypeRow, Variable } from "@types/rows/type-rows";
@@ -32,8 +32,16 @@ export class Families {
     readonly bounds: Bounds;
     readonly source: borrow<Definitions, source>;
     readonly groups: Representatives;
-    /** [lld] Compute the representation once. Keep the exposed prefix concrete. Request propagation of target splits from shared. */
-    constructor(program: Program, ends: EndPlan, source: Definitions, types: IdList<TypeRow>, exposed: uint32) {
+    /** [lld] Seal the representation once the physical end requirements of generic hooks hold. Keep the exposed prefix concrete. Request propagation of target splits from shared. */
+    constructor(program: Program, ends: mut<EndPlan>, source: Definitions, types: IdList<TypeRow>, exposed: uint32) {
+        design();
+    }
+    /** [lld] Require the end operation for an element in ordered local storage of a selected routine. */
+    orderedElement(program: Program, id: InstanceId, position: uint32): boolean {
+        design();
+    }
+    /** [lld] Whether the release of this explicit owner needs the actual type in this slot. Use the selected hook's receiver and retain fixed arguments through contained storage. */
+    fixedRelease(program: Program, owner: TypeId, position: uint32): boolean {
         design();
     }
     /** [lld] Count the parameters in declaration order for an applied nominal or union layout. */

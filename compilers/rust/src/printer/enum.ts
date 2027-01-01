@@ -1,11 +1,11 @@
 import { Authored } from "./files.js";
 import { concat } from "../platform/format.js";
 import { is, move, type mut, type uint32 } from "@platform/core";
-import { endCall, endTail, ReleaseForm, releaseHeader, smallRelease } from "./release/header.js";
+import { endCall, endTail, ReleaseForm, smallRelease } from "./release/header.js";
 import { enumStep } from "./release/step.js";
 import { LoanEnum, type Enumeration } from "../tree/item.js";
 import type { Tree } from "../tree/tree.js";
-import { typeParameters, renderType } from "./types.js";
+import { typeParameters, renderType, releaseApplication } from "./types.js";
 import { printExpression } from "./code.js";
 import { remap } from "./condition.js";
 import type { Writer } from "./writer.js";
@@ -155,8 +155,7 @@ function views(out: mut<Writer>, tree: Tree, row: Enumeration): void {
 function release(out: mut<Writer>, tree: Tree, row: Enumeration): void {
     let form = new ReleaseForm(row.fails, row.executor, false, row.arms.count <= smallRelease);
     form.binders = typeParameters(tree, row.releaseParameters, "", true);
-    const args = typeParameters(tree, row.parameters, row.lifetime ? "<'_" : "", false);
-    releaseHeader(out, concat(row.name, args), form);
+    releaseApplication(out, tree, row, form);
     out.text(" match self {");
     out.depth += 1;
     for (let i: uint32 = 0; i < row.arms.count; i += 1) {

@@ -1,4 +1,4 @@
-import { structParameters, fieldStorage, releaseParameters } from "./generic.js";
+import { structParameters, fieldStorage, releaseArguments, releaseParameters } from "./generic.js";
 import { definitionHome, type OutputModules } from "../../selection/modules.js";
 import { rowCount } from "@platform/list";
 import { environment } from "./environment.js";
@@ -217,6 +217,7 @@ function structure(
         const parameters = structParameters(tree, forms.families.arity(program, type));
         row.parameters = parameters;
         if (method !== null) {
+            row.releaseArguments = releaseArguments(tree, typesOf, type);
             row.releaseParameters = releaseParameters(tree, typesOf, type);
         }
         const marker = forms.families.marker(program, forms.fields, type);

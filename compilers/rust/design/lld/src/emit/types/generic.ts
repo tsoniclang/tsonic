@@ -99,6 +99,11 @@ export function wrapped(tree: mut<Tree>, storage: Type, value: Type): Type {
     design();
 }
 
+/** [lld] Retain fixed arguments as typed Rust values in the implementation target. Leave the target absent for a fully general declaration. */
+export function releaseArguments(tree: mut<Tree>, forms: Forms, owner: TypeId): Run<Type> | null {
+    design();
+}
+
 /** [lld] Bind the end traits on the implementation independently of the arguments on the declaration. An explicit release that calls a generic cleanup hook must satisfy the same bound as that method on each varying receiver parameter, including an element ended by the hook inside raw storage. Use the receiver application of the hook, retaining fixed arguments, and propagate the required application through owning storage. Native Drop requires no additional bound. */
 export function releaseParameters(tree: mut<Tree>, forms: Forms, owner: TypeId): Run<Type> | null {
     design();

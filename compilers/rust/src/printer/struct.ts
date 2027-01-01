@@ -34,6 +34,7 @@ import {
     inputType,
     printType,
     renderType,
+    releaseApplication,
     typeParameters,
 } from "./types.js";
 import type { Writer } from "./writer.js";
@@ -373,7 +374,7 @@ function releaseImpl(out: mut<Writer>, tree: Tree, row: Struct): void {
         const small = release.actions.count <= smallRelease;
         let form = new ReleaseForm(release.fails, release.executor, release.changes, small);
         form.binders = binders;
-        releaseHeader(out, name, form);
+        releaseApplication(out, tree, row, form);
         out.depth += 1;
         out.line();
         cleanupBody(out, tree, release);
@@ -383,15 +384,21 @@ function releaseImpl(out: mut<Writer>, tree: Tree, row: Struct): void {
         out.endExecutor();
     }
     if (release.certain) {
-        certainRelease(out, name, release.executor, binders);
+        certainRelease(out, tree, row, release.executor, binders);
     }
 }
 
 // The selected end of this value cannot fail, so its one caller that knows this needs no result.
-function certainRelease(out: mut<Writer>, name: string, executor: string | null, binders: owned<string>): void {
+function certainRelease(
+    out: mut<Writer>,
+    tree: Tree,
+    row: Struct,
+    executor: string | null,
+    binders: owned<string>,
+): void {
     let form = new ReleaseForm(false, executor, false, true);
     form.binders = binders;
-    releaseHeader(out, name, form);
+    releaseApplication(out, tree, row, form);
     endCall(out, true, executor !== null);
     out.text("self");
     endTail(out, executor !== null);

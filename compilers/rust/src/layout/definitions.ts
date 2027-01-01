@@ -8,6 +8,7 @@ import { Id } from "@base/identity/id";
 import type { IdList } from "@base/identity/list";
 import { PairIndex } from "@base/identity/pair-index";
 import { zeros, type Uint32Vector } from "@base/identity/uint32-vector";
+import { Cleanup } from "@core/storage/layout";
 import type { InstanceId, InstanceKey } from "@core/storage/key";
 import { type borrow, is, move, type mut, type uint32 } from "@platform/core";
 import { rowAt, rowCount } from "@platform/list";
@@ -16,6 +17,7 @@ import { Host, type SelectedBody } from "@program/targets/control/bodies";
 import type { Selection } from "@program/targets/control/select";
 import type { Definitions, Representatives } from "@program/targets/definitions";
 import {
+    kindArray,
     kindBlock,
     kindCallable,
     kindRecord,
@@ -412,6 +414,123 @@ function fieldTaken(program: Program, fields: FieldNames, type: TypeId, name: st
     return false;
 }
 
+function representationGroups(
+    program: Program,
+    ends: EndPlan,
+    source: Definitions,
+    types: IdList<TypeRow>,
+    exposed: uint32,
+): Representatives {
+    const selection: borrow<Selection> = ends.selection;
+    let ranks = zeros(program.types.count());
+    const initial = layoutCounts(source.groups, program.types.count(), types);
+    let layouts = zeros(program.types.count());
+    for (let i: uint32 = 0; i < types.count(); i += 1) {
+        const type = types.at(i);
+        const first = source.groups.layout(type);
+        if (initial.at(first.position) < 2) {
+            continue;
+        }
+        if (
+            i < exposed ||
+            ends.stepGroup(type) !== null ||
+            ends.boxes.has(type) ||
+            (!program.types.kind(type).same(kindRecord) &&
+                (program.implicit(type) !== program.implicit(first) || ends.bitwise(type) !== ends.bitwise(first))) ||
+            !(tagged(program, type)
+                ? supportedChoice(program, source, type, ends.boxes)
+                : supported(program, selection, source, type))
+        ) {
+            layouts.replace(type.position, type.position + 1);
+        } else {
+            const key = program.types.count() + ends.operation(type) + 1;
+            layouts.replace(type.position, key);
+            const order = rank(program, ends, type);
+            ranks.replace(type.position, order);
+        }
+    }
+    return refine(program, ends, source, layouts, ranks);
+}
+
+// A single element may have an ordinary Rust destructor even when its
+// container must explicitly visit every live member in reverse order.
+function orderedElement(
+    program: Program,
+    ends: EndPlan,
+    source: Definitions,
+    id: InstanceId,
+    position: uint32,
+): boolean {
+    const body = ends.selection.body(id.position, new Host());
+    for (let i: uint32 = 0; i < rowCount(body.bindings); i += 1) {
+        const binding = rowAt(body.bindings, i);
+        const open = binding.declared;
+        if (open === null || !binding.mode.owned() || ends.operation(binding.type) === 0) {
+            continue;
+        }
+        const kind = program.types.kind(open);
+        if (!kind.same(kindList) && !kind.same(kindArray)) {
+            continue;
+        }
+        const item = program.types.at(program.types.argument(open, 0)).shape;
+        if (is<Variable>(item) && !item.asked && slotOf(program, source, id, item) === position) {
+            return true;
+        }
+    }
+    return false;
+}
+
+function layoutVariation(
+    program: Program,
+    source: Definitions,
+    groups: Representatives,
+    types: IdList<TypeRow>,
+): PairIndex {
+    let slots = new PairIndex();
+    for (let i: uint32 = 0; i < types.count(); i += 1) {
+        const current = types.at(i);
+        const first = groups.layout(current);
+        if (first.same(current)) {
+            continue;
+        }
+        const width = arity(program, source, first);
+        for (let j: uint32 = 0; j < width; j += 1) {
+            const original = argument(program, source, first, first, j);
+            if (!original.same(argument(program, source, first, current, j))) {
+                slots.insert(first.position, j, 1);
+            }
+        }
+    }
+    return move(slots);
+}
+
+// Rust requires a Drop implementation for the entire declared receiver.
+// A fixed argument or a method-only bound requires a consuming end instead.
+function needsExplicitHook(
+    program: Program,
+    ends: EndPlan,
+    source: Definitions,
+    positions: PairIndex,
+    hook: InstanceId,
+): boolean {
+    const owner = program.instance(hook).application.owner;
+    if (owner === null) {
+        return false;
+    }
+    const width = arity(program, source, owner);
+    for (let j: uint32 = 0; j < width; j += 1) {
+        const actual = argument(program, source, owner, owner, j);
+        if (
+            positions.lookup(hook.position, j) === null ||
+            ends.operation(actual) !== 0 ||
+            (ends.ends(actual) && orderedElement(program, ends, source, hook, j))
+        ) {
+            return true;
+        }
+    }
+    return false;
+}
+
 export class Families {
     readonly ends: borrow<EndPlan, ends>;
     readonly bounds: Bounds;
@@ -421,45 +540,58 @@ export class Families {
     private readonly positions: PairIndex;
     private readonly layouts: Uint32Vector;
 
-    constructor(program: Program, ends: EndPlan, source: Definitions, types: IdList<TypeRow>, exposed: uint32) {
-        const selection: borrow<Selection> = ends.selection;
-        let ranks = zeros(program.types.count());
-        const initial = layoutCounts(source.groups, program.types.count(), types);
-        let layouts = zeros(program.types.count());
-        for (let i: uint32 = 0; i < types.count(); i += 1) {
-            const type = types.at(i);
-            const first = source.groups.layout(type);
-            if (initial.at(first.position) < 2) {
-                continue;
+    private readonly layoutPositions: PairIndex;
+
+    constructor(program: Program, ends: mut<EndPlan>, source: Definitions, types: IdList<TypeRow>, exposed: uint32) {
+        let groups = representationGroups(program, ends, source, types, exposed);
+        let positions = variation(program, source, groups);
+        let counts = layoutCounts(groups, program.types.count(), types);
+        while (true) {
+            let changed = false;
+            for (let i: uint32 = 0; i < types.count(); i += 1) {
+                const type = types.at(i);
+                if (counts.at(groups.layout(type).position) < 2 || !ends.nativeEnd(type)) {
+                    continue;
+                }
+                const cleanup = program.cleanup(type);
+                const hook = is<Cleanup>(cleanup) ? cleanup.hook : null;
+                if (hook !== null && needsExplicitHook(program, ends, source, positions, groups.routine(hook))) {
+                    ends.requireHook(type);
+                    changed = true;
+                }
             }
-            if (
-                i < exposed ||
-                ends.stepGroup(type) !== null ||
-                ends.boxes.has(type) ||
-                (!program.types.kind(type).same(kindRecord) &&
-                    (program.implicit(type) !== program.implicit(first) ||
-                        ends.bitwise(type) !== ends.bitwise(first))) ||
-                !(tagged(program, type)
-                    ? supportedChoice(program, source, type, ends.boxes)
-                    : supported(program, selection, source, type))
-            ) {
-                layouts.replace(type.position, type.position + 1);
-            } else {
-                const key = program.types.count() + ends.operation(type) + 1;
-                layouts.replace(type.position, key);
-                const order = rank(program, ends, type);
-                ranks.replace(type.position, order);
+            if (!changed) {
+                break;
             }
+            ends.propagate();
+            groups = representationGroups(program, ends, source, types, exposed);
+            positions = variation(program, source, groups);
+            counts = layoutCounts(groups, program.types.count(), types);
         }
-        const groups = refine(program, ends, source, layouts, ranks);
         this.source = source;
-        this.layouts = layoutCounts(groups, program.types.count(), types);
+        this.layouts = move(counts);
+        this.layoutPositions = layoutVariation(program, source, groups, types);
         this.routines = routineCounts(groups, program.instances());
-        const positions = variation(program, source, groups);
-        this.bounds = new Bounds(program, selection, source, groups, positions);
+        this.bounds = new Bounds(program, ends.selection, source, groups, positions);
         this.positions = move(positions);
         this.ends = ends;
         this.groups = move(groups);
+    }
+
+    orderedElement(program: Program, id: InstanceId, position: uint32): boolean {
+        return orderedElement(program, this.ends, this.source, id, position);
+    }
+
+    fixedRelease(program: Program, owner: TypeId, position: uint32): boolean {
+        if (this.ends.nativeEnd(owner)) {
+            return false;
+        }
+        const cleanup = program.cleanup(owner);
+        const hook = is<Cleanup>(cleanup) ? cleanup.hook : null;
+        if (hook !== null) {
+            return !this.varying(hook, position);
+        }
+        return this.layoutPositions.lookup(this.groups.layout(owner).position, position) === null;
     }
 
     arity(program: Program, type: TypeId): uint32 {

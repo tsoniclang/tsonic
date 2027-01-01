@@ -1,6 +1,6 @@
 /** [lld]
  * Record the union name and the selected arm at the declaration, including a borrowed view. The whole enum gets no record.
- * Use the owner parameters and the exact bounds of the selected arm actions on an applied release.
+ * Retain fixed receiver arguments through contained storage. Use the owner parameters and the exact bounds of the selected arm actions on an applied release.
  * Emit the lifetime before the parameter list. Copy and clone for generic loan views depend only on the stored fields. A borrowed field can be copied without a bound on its domain.
  * Owns: Enums, their loans and the functions for their arms.
  * Excludes: Choosing ownership, control flow or evaluation order.

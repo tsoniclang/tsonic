@@ -1,4 +1,5 @@
 /** [lld]
+ * Use the selected release arguments in the ordinary type printer between the trait and signature. Retain the declaration arguments for a universal receiver.
  * Keep source origins independent of field spelling. The field table includes generated captures.
  * Use _identity for empty reference classes and _ts0_stride for a conditional identity marker. Their contents are never read.
  * Record authored declarations of structures and fields at their emitted words. Do not record markers, uniqueness padding or synthetic storage.

@@ -1,4 +1,5 @@
 /** [lld]
+ * Finalize the physical end plan together with the selected layout groups before placing modules.
  * Resolve callable demand after foreign adapters and before selecting environment storage or emitting source modules.
  * Request joined loan facts for the selected Rust families and the implementations of their static requirements.
  * Prepare the physical release classifier before the family choices. Supply it to the naming and emission phases through those choices.

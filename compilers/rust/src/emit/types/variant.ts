@@ -1,4 +1,4 @@
-import { structParameters, variantStorage, releaseParameters } from "./generic.js";
+import { structParameters, variantStorage, releaseArguments, releaseParameters } from "./generic.js";
 import { job } from "../releases/work.js";
 import { IdList } from "@base/identity/list";
 import type { mut, uint32 } from "@platform/core";
@@ -70,6 +70,7 @@ export function variant(tree: mut<Tree>, program: Program, union: TypeId, layout
     );
     enumeration.parameters = parameters;
     if (count !== 0 && releases) {
+        enumeration.releaseArguments = releaseArguments(tree, forms, union);
         enumeration.releaseParameters = releaseParameters(tree, forms, union);
     }
     enumeration.group = group;

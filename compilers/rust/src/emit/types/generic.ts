@@ -1,5 +1,6 @@
 import { Cleanup } from "@core/storage/layout";
 import type { Term } from "../../layout/bounds.js";
+import type { Families } from "../../layout/definitions.js";
 import type { Layout } from "../../layout/layout.js";
 import { nullable } from "../../layout/union.js";
 import { optionalPayload } from "@program/types/type-contents";
@@ -45,14 +46,42 @@ function endBound(layout: Layout, type: TypeId, ordered: boolean): string | null
     return executor === null ? name : concat(name, concat("With<", concat(executor, ">")));
 }
 
+export function releaseArguments(tree: mut<Tree>, forms: Forms, owner: TypeId): Run<Type> | null {
+    const families: borrow<Families> = forms.layout.families;
+    const count = families.arity(forms.program, owner);
+    let partial = false;
+    for (let i: uint32 = 0; i < count; i += 1) {
+        if (families.fixedRelease(forms.program, owner, i)) {
+            partial = true;
+            break;
+        }
+    }
+    if (!partial) {
+        return null;
+    }
+    let actuals = new IdList<Type>();
+    for (let i: uint32 = 0; i < count; i += 1) {
+        const actual = families.fixedRelease(forms.program, owner, i)
+            ? argument(tree, forms, null, null, families.argument(forms.program, owner, owner, i))
+            : parameter(i);
+        actuals.append(tree.types.add(actual));
+    }
+    return tree.types.run(actuals);
+}
+
 export function releaseParameters(tree: mut<Tree>, forms: Forms, owner: TypeId): Run<Type> | null {
     const count = forms.layout.families.arity(forms.program, owner);
     const cleanup = forms.program.cleanup(owner);
     const hook = is<Cleanup>(cleanup) && !forms.layout.nativeEnd(owner) ? cleanup.hook : null;
     let slots = new IdList<Type>();
     for (let i: uint32 = 0; i < count; i += 1) {
+        if (forms.layout.families.fixedRelease(forms.program, owner, i)) {
+            continue;
+        }
         let slot = parameter(i);
-        const ordered = forms.layout.families.orderedStorage(forms.program, owner, i);
+        const ordered =
+            forms.layout.families.orderedStorage(forms.program, owner, i) ||
+            (hook !== null && forms.layout.families.orderedElement(forms.program, hook, i));
         const called = hook !== null && forms.layout.families.varying(hook, i);
         if (ordered || called || forms.program.types.kind(owner).same(kindUnion)) {
             const argument = forms.layout.families.argument(forms.program, owner, owner, i);
@@ -60,7 +89,7 @@ export function releaseParameters(tree: mut<Tree>, forms: Forms, owner: TypeId):
         }
         slots.append(tree.types.add(slot));
     }
-    return count === 0 ? null : tree.types.run(slots);
+    return slots.count() === 0 ? null : tree.types.run(slots);
 }
 
 function endOfParameter(page: Source, id: InstanceId, position: uint32): string | null {
@@ -71,7 +100,8 @@ function endOfParameter(page: Source, id: InstanceId, position: uint32): string 
         owner !== null && position < width
             ? page.layout.families.argument(page.program, owner, owner, position)
             : page.program.at(app.actuals, position - width);
-    return endBound(page.layout, type, false);
+    const ordered = page.layout.nativeEnd(type) && page.layout.families.orderedElement(page.program, id, position);
+    return endBound(page.layout, type, ordered);
 }
 
 // Each application in a predicate quantifies its own fresh loans.

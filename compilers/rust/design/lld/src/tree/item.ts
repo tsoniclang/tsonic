@@ -164,6 +164,8 @@ export class Packing implements ImplicitlyCopyable {
 }
 
 export class Struct implements ImplicitlyCopyable {
+    /** [lld] Actual arguments of a partially specialized release target, independent of the declared binders. */
+    releaseArguments: Run<Type> | null;
     releaseParameters: Run<Type> | null;
     parameters: Run<Type> | null;
     marker: string | null;
@@ -309,6 +311,8 @@ export class LoanEnum implements ImplicitlyCopyable {
 }
 
 export class Enumeration implements ImplicitlyCopyable {
+    /** [lld] Typed receiver arguments for a partial release implementation on the selected payloads. */
+    releaseArguments: Run<Type> | null;
     releaseParameters: Run<Type> | null;
     parameters: Run<Type> | null;
     group: uint32 | null;

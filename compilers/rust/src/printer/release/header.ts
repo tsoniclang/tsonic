@@ -45,6 +45,12 @@ export class ReleaseForm implements ImplicitlyCopyable {
 
 // The writer names the executor only if the body uses it, so every caller ends with out.endExecutor() behind that body.
 export function releaseHeader(out: mut<Writer>, name: string, form: ReleaseForm): void {
+    releaseTrait(out, form);
+    out.text(name);
+    releaseSignature(out, form);
+}
+
+export function releaseTrait(out: mut<Writer>, form: ReleaseForm): void {
     const executor = form.executor;
     out.line();
     out.text("impl");
@@ -59,7 +65,10 @@ export function releaseHeader(out: mut<Writer>, name: string, form: ReleaseForm)
         out.text(">");
     }
     out.text(" for ");
-    out.text(name);
+}
+
+export function releaseSignature(out: mut<Writer>, form: ReleaseForm): void {
+    const executor = form.executor;
     out.text(form.small ? " { #[inline] fn " : " { fn ");
     out.text(form.fails ? "try_release" : "release");
     if (executor !== null) {

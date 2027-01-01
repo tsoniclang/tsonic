@@ -554,8 +554,9 @@ fn main() {
 test("generic exchange clears the rejected input and retires its list on failure", () => {
     const { project, diagnostic } = emit(`
 import { drop } from "lang:classes";
-class First { @drop end(this: mut<this>): void {} }
-class Second { @drop end(this: mut<this>): void {} }
+class Leaf { @drop end(this: mut<this>): void {} }
+class First { field: Leaf; constructor() { this.field = new Leaf(); } }
+class Second { field: Leaf; constructor() { this.field = new Leaf(); } }
 class Box<T> { rows: T[]; constructor() { this.rows = []; } }
 function exchange<T>(box: mut<Box<T>>, position: uint32, item: owned<T>): origins<T, box> {
     const last = box.rows.len();

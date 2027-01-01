@@ -8,6 +8,8 @@ import {
     queueName,
     ReleaseForm,
     releaseHeader,
+    releaseTrait,
+    releaseSignature,
     smallRelease,
     stepOwner,
 } from "./release/header.js";
@@ -23,10 +25,24 @@ import {
 import { concat, decimal } from "../platform/format.js";
 import { type Captured, type ClosureCase, type FunctionValue, type JobValue, TaskStart } from "../tree/expression.js";
 import type { ArrowForm, Parameter, Type } from "../tree/type.js";
-import type { Arrow } from "../tree/item.js";
+import { type Arrow, type Enumeration, Struct } from "../tree/item.js";
 import { type ImplicitlyCopyable, is, type mut, type uint32 } from "@platform/core";
 import type { Tree } from "../tree/tree.js";
 import type { Writer } from "./writer.js";
+
+export function releaseApplication(out: mut<Writer>, tree: Tree, row: Struct | Enumeration, form: ReleaseForm): void {
+    releaseTrait(out, form);
+    out.text(is<Struct>(row) ? row.name : row.name);
+    const prefix = is<Struct>(row) ? lifetimePrefix(row.form.lifetimes, "'_") : row.lifetime ? "<'_" : "";
+    const actuals = is<Struct>(row) ? row.releaseArguments : row.releaseArguments;
+    if (actuals === null) {
+        const parameters = is<Struct>(row) ? row.parameters : row.parameters;
+        out.text(typeParameters(tree, parameters, prefix, false));
+    } else {
+        argumentsOf(out, tree, actuals, prefix);
+    }
+    releaseSignature(out, form);
+}
 
 export function parameter(out: mut<Writer>, tree: Tree, row: Parameter): void {
     const source = tree.localName(row.name);

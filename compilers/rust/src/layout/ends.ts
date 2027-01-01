@@ -71,6 +71,14 @@ export class EndPlan {
         this.planEnds(program);
     }
 
+    requireHook(this: mut<EndPlan>, owner: TypeId): void {
+        this.orderedEnds.replace(owner.position, 1);
+    }
+
+    propagate(this: mut<EndPlan>): void {
+        this.selection.facts.contents.owned().spread(this.orderedEnds);
+    }
+
     operation(type: TypeId): uint32 {
         if (!this.ends(type) || this.nativeEnd(type)) {
             return 0;
@@ -245,7 +253,7 @@ export class EndPlan {
     // Drop borrows the receiver. No part can require a move from it, and
     // no reference may depend on extending a checked loan until unwinding.
     drops(program: Program, type: TypeId): boolean {
-        if (this.caller(type)) {
+        if (this.orderedEnds.at(type.position) !== 0 || this.caller(type)) {
             return false;
         }
         if (!this.ends(type) || this.releasing.throws(type) || this.releasing.group(type) !== null) {
@@ -301,6 +309,6 @@ export class EndPlan {
                 this.orderedEnds.replace(i, 1);
             }
         }
-        this.selection.facts.contents.owned().spread(this.orderedEnds);
+        this.propagate();
     }
 }

@@ -33,6 +33,16 @@ export class ReleaseForm implements ImplicitlyCopyable {
 /** [lld] The number of actions or arms up to which a generated release has `#[inline]`. */
 export const smallRelease: uint32 = 8;
 
+/** [lld] Print the implementation binders and end trait up to the receiver type. */
+export function releaseTrait(out: mut<Writer>, form: ReleaseForm): void {
+    design();
+}
+
+/** [lld] Complete a release header after the caller has printed the receiver application. */
+export function releaseSignature(out: mut<Writer>, form: ReleaseForm): void {
+    design();
+}
+
 export function releaseHeader(out: mut<Writer>, name: string, form: ReleaseForm): void {
     design();
 }

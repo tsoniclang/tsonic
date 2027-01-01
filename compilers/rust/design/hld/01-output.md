@@ -1026,22 +1026,11 @@ element would have native destruction as a separate local.
 
 ### Release paths of generic definitions
 
-Classify Rust storage before refining definitions. A value with no
-physical release or with ordinary Rust drop on every path contributes
-the native key. Preserve planned calls, including an observable release
-order, failure, an executor input and a recursive queue. Shared compares the selected fields, calls, endings and continuations.
-Supply physical layout and routine keys to that comparison. Use the
-same Rust type parameter when a bound can express the operation. Keep
-ordinary native drop free of a release bound. A routine which explicitly
-ends ordered storage must carry the selected end requirement of its
-elements, even if a single element drops natively. Obtain that requirement
-from the operation on the storage. A release implementation calling an
-owner hook has the same receiver application as that hook. Retain fixed
-arguments and bind the varying ones with the required traits. Preserve
-that application through the owning fields of enclosing types. Distinguish explicit
-fallible or executor-dependent work when its calling convention differs.
-Keep a concrete queued recursive payload separate. Rank the more general
-representative first within each compatible group. Rank never joins groups.
+Classify Rust storage before refining definitions. Use the native key for no physical release or ordinary Rust drop on every path. Preserve observable order, failure, executor inputs and recursive queues. Shared compares selected fields, calls, endings and continuations with the Rust layout and routine keys.
+
+Use a type parameter when a bound expresses the operation. Ordinary native drop needs no release bound. An explicit end of ordered storage requires its element operation even if a single element drops natively. A release calling a hook uses the hook's receiver application, retaining fixed arguments and binding the varying ones with the required traits. Preserve that application through owning fields of enclosing types.
+
+Distinguish explicit fallible or executor-dependent calls when their conventions differ. Keep concrete queued recursive payloads separate. Rank the more general representative first within each compatible group. Rank never joins groups.
 
 Use the selected record pattern for an open structural value. Its
 parameter identities, declaration and field roles come from shared,
