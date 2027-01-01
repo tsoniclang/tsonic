@@ -40,7 +40,7 @@ import { eventAt, outcomesAt, handled } from "../frame/events.js";
 import type { ExpressionId, Frame } from "../frame/frame.js";
 import type { Source } from "../frame/source.js";
 import { ArmSource } from "../values/arm.js";
-import { inPlace, reachPlace } from "../values/held.js";
+import { atDestination, reachPlace } from "../values/held.js";
 import { converts, readStored } from "../values/storage.js";
 import { storedView, convertUnion, wholeArgument } from "../values/union.js";
 import { identity } from "../../layout/class.js";
@@ -469,7 +469,7 @@ export function finishUse(
         if (saveOwner) {
             frame.saveOwner(page, temporary, actual);
             delivered = ownerValue(frame, temporary, false, use.mode.mutable());
-        } else if (inPlace(frame, page, use, temporary, actual)) {
+        } else if (atDestination(frame, actual)) {
             const name = frame.name(temporary);
             frame.tree.substitute(name, actual);
         } else {

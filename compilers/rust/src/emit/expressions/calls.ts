@@ -6,11 +6,11 @@ import { IdList } from "@base/identity/list";
 import { Call, Literal, Read } from "@core/bodies/expressions";
 import type { ExpressionKind } from "@core/bodies/expressions";
 import { BindingRef, ExpressionRef } from "@core/bodies/structure";
-import { ListAction, MachineTarget, listPush } from "@core/operations/machine";
+import { MachineTarget } from "@core/operations/machine";
 import type { ClosureId, ClosureKey, ExternalKey, InstanceKey } from "@core/storage/key";
 import type { CallSignature } from "@core/storage/signature";
 import { Error, is } from "@platform/core";
-import type { borrow, mut, uint32, ImplicitlyCopyable } from "@platform/core";
+import type { borrow, ImplicitlyCopyable, mut, uint32 } from "@platform/core";
 import { rowAt, rowCount } from "@platform/list";
 import { Callable, DispatchSlot, Task } from "@program/targets/control/bodies";
 import type { Invocation, Target as SharedTarget } from "@program/targets/control/bodies";
@@ -21,8 +21,8 @@ import type { PassingMode } from "@types/rows/type-rows";
 import { kindString, kindUnion, kindVoid } from "@types/domains/domains";
 import type { TypeId, TypeRow } from "@types/rows/type-rows";
 import { proceed } from "../cleanup/entries.js";
-import { adjacentInput, apart, computed, directBase, jointGrant, transferablePrefix } from "./adjacent.js";
-import { borrowPlace, literalRead, readsUnion, sharedReference } from "./places.js";
+import { directBase, jointGrant } from "./adjacent.js";
+import { borrowPlace, literalRead, readsUnion } from "./places.js";
 import { separate } from "./separate.js";
 import { eventAt } from "../frame/events.js";
 import type { ExpressionId, Frame } from "../frame/frame.js";
@@ -45,14 +45,12 @@ import {
     Indirect,
     Invoke,
     Load,
-    Method,
     Variable,
     Chosen,
     IfValue,
     Optional,
     TailValue,
 } from "../../tree/expression.js";
-import type { Binding } from "../../tree/binding.js";
 import type { Expression } from "../../tree/expression.js";
 import type { Run } from "../../tree/run.js";
 import { Hold, Store } from "../../tree/statement.js";
@@ -174,102 +172,6 @@ function literalHome(frame: mut<Frame>, page: Source, use: Use): ExpressionId | 
     return is<Literal>(kind) ? stable(frame.tree, new Forms(page.program, page.layout), kind.constant) : null;
 }
 
-// Only the adjacent suffix can move into this call. Walk it backwards
-// without changing the order of the arguments themselves.
-function transferInputs(
-    frame: mut<Frame>,
-    page: Source,
-    call: Call<Use, Invocation>,
-    values: mut<IdList<Expression>>,
-    keeps: boolean,
-): void {
-    const receiver: borrow<Use | null> = call.receiver;
-    const offset: uint32 = receiver === null ? 0 : 1;
-    const limit = transferablePrefix(frame, page, call, values);
-    for (let count = values.count(); count > offset; count -= 1) {
-        const index = count - 1;
-        const use = rowAt(call.inputs, index - offset);
-        const argument = frame.tree.expressionAt(values.at(index));
-        if (!is<Variable>(argument) || argument.take || argument.write || use.mode.mutable()) {
-            return;
-        }
-        const name = argument.name;
-        const held = frame.held(name);
-        if (held === null || frame.tree.reads(name) !== 1) {
-            return;
-        }
-        const bounded = !keeps || frame.tree.isReference(held);
-        const moves = index < limit && ownResult(frame, page, use, name, bounded) && apart(page, call, index, use);
-        if (
-            !moves &&
-            (!simpleTransfer(frame, page, use, name, held) || !independent(frame, call, values, index, held))
-        ) {
-            return;
-        }
-        const direct = frame.unhold(name, true);
-        if (direct === null) {
-            throw new Error("Missing adjacent Rust input");
-        }
-        values.replace(index, direct);
-    }
-}
-
-// A value that this input computes, held only until the loans before it start. The address of a
-// temporary cannot leave the call in a result that lends.
-function ownResult(frame: Frame, page: Source, use: Use, name: Id<Binding>, bounded: boolean): boolean {
-    const origin = frame.origins.get(name.position);
-    const type = page.body.expression(use.expression).type;
-    const plain = use.mode.owned() || !page.layout.pointer(type, use.mode) || bounded;
-    return (
-        use.save === null &&
-        use.separated === null &&
-        use.convert === null &&
-        computed(page, use) &&
-        plain &&
-        (use.mode.owned() || !page.program.types.kind(type).same(kindUnion)) &&
-        !frame.tree.mixed(name) &&
-        origin !== null &&
-        origin.position === use.expression.position &&
-        !page.layout.ends(type)
-    );
-}
-
-function simpleTransfer(frame: Frame, page: Source, use: Use, name: Id<Binding>, held: ExpressionId): boolean {
-    if (use.separated !== null || use.convert !== null || frame.tree.mixed(name)) {
-        return false;
-    }
-    const value = frame.tree.expressionAt(held);
-    if (is<Address>(value) && (value.mutable || !use.mode.read())) {
-        return false;
-    }
-    const place = is<Address>(value) ? frame.tree.expressionAt(value.place) : value;
-    if (!is<Variable>(place) || place.write || place.take || frame.lentChange(page, place.name)) {
-        return false;
-    }
-    const saved = use.save;
-    if (saved === null) {
-        const origin = frame.origins.get(name.position);
-        return origin !== null && origin.position === use.expression.position;
-    }
-    const storage = rowAt(frame.storage, saved.position);
-    if (storage.explicitEnd || storage.guardedLoan || !frame.name(saved).same(name)) {
-        return false;
-    }
-    const row = page.body.binding(saved);
-    return (
-        !row.mutable &&
-        !row.mode.mutable() &&
-        row.type.same(page.body.expression(use.expression).type) &&
-        !row.storage.escapes &&
-        !row.storage.suspended &&
-        !row.storage.captured &&
-        !row.storage.conditional &&
-        !row.storage.requiresBacking &&
-        !page.layout.families.groups.storedLoan(row.storage) &&
-        !row.storage.addressRequired
-    );
-}
-
 export function prepareInput(
     frame: mut<Frame>,
     page: Source,
@@ -346,8 +248,6 @@ export function handoff(
     const lends = is<Id<TypeRow>>(signature)
         ? is<Callable>(call.target.target) && page.program.types.resultBinding(signature).count() !== 0
         : !signature.content.owned();
-    const keeps = lends || (!is<Id<TypeRow>>(signature) && page.layout.carriesLoan(signature.result));
-    transferInputs(frame, page, call, values, keeps);
     for (let i: uint32 = 0; i < values.count(); i += 1) {
         const use: borrow<Use> = receiver !== null && i === 0 ? receiver : rowAt(call.inputs, i - offset);
         const deferred = is<Lend>(use.access) && !is<Immediate>(use.activation);
@@ -432,7 +332,7 @@ export function handoff(
         }
     }
     proceed(frame, page, call.handoff);
-    finishInputs(frame, page, call, values, keeps);
+    finishInputs(frame, page, call, values);
 }
 
 function finishInputs(
@@ -440,34 +340,8 @@ function finishInputs(
     page: Source,
     call: Call<Use, Invocation>,
     values: mut<IdList<Expression>>,
-    keeps: boolean,
 ): void {
-    const receiver: borrow<Use | null> = call.receiver;
-    const signature: borrow<CallSignature | TypeId> = call.target.signature;
     const destination: borrow<SharedTarget> = call.target.target;
-    const pushes =
-        is<MachineTarget>(destination) &&
-        is<ListAction>(destination.operation) &&
-        listPush.same(destination.operation.action);
-    if (
-        (pushes || (is<Id<InstanceKey>>(destination) && !is<Id<TypeRow>>(signature))) &&
-        call.bounds === null &&
-        call.callee === null
-    ) {
-        const offset: uint32 = receiver === null ? 0 : 1;
-        const limit = transferablePrefix(frame, page, call, values);
-        for (let count = limit; count > 0; count -= 1) {
-            const i = count - 1;
-            const use: borrow<Use> = receiver !== null && i === 0 ? receiver : rowAt(call.inputs, i - offset);
-            if (use.save === null || !apart(page, call, i, use)) {
-                continue;
-            }
-            const argument = values.at(i);
-            const optional = keeps ? argument : optionalInput(frame, page, use, argument);
-            const direct = optional.same(argument) ? adjacentInput(frame, page, use, argument, keeps) : optional;
-            values.replace(i, direct);
-        }
-    }
     const needsCaller = is<Id<ExternalKey>>(destination)
         ? externalExecutor(page.program, page.layout.selection, destination)
         : call.target.requiresExecutor;
@@ -475,110 +349,6 @@ function finishInputs(
         const owns = taskBody(frame, page, call) !== null;
         callerArgument(frame.tree, values, owns);
     }
-}
-
-// Keep a payload borrow in the call. An owned temporary lives through
-// the statement. Its referent cannot be returned by this invocation.
-function optionalInput(frame: mut<Frame>, page: Source, use: Use, value: ExpressionId): ExpressionId {
-    const saved = use.save;
-    if (
-        saved === null ||
-        !use.mode.read() ||
-        use.separated !== null ||
-        jointGrant(page, use) !== null ||
-        is<Deferred>(use.activation)
-    ) {
-        return value;
-    }
-    const argument = frame.tree.expressionAt(value);
-    const view = is<Method>(argument) && argument.name === "as_ref";
-    const supplied = is<Method>(argument) && view ? argument.value : is<Optional>(argument) ? argument.value : null;
-    if (supplied === null) {
-        return value;
-    }
-    const row = page.body.binding(saved);
-    const storage = rowAt(frame.storage, saved.position);
-    const item = frame.tree.expressionAt(supplied);
-    const source = is<Address>(item) ? frame.tree.expressionAt(item.place) : item;
-    if (
-        !is<Variable>(source) ||
-        !source.name.same(frame.name(saved)) ||
-        source.write ||
-        source.take ||
-        frame.tree.mixed(source.name) ||
-        frame.tree.reads(source.name) !== 1 ||
-        storage.explicitEnd ||
-        storage.guardedLoan ||
-        row.mutable ||
-        row.storage.captured ||
-        row.storage.suspended ||
-        row.storage.escapes ||
-        row.storage.requiresBacking ||
-        frame.lentArm(saved)
-    ) {
-        return value;
-    }
-    const held = frame.held(source.name);
-    if (held === null) {
-        return value;
-    }
-    const inner = frame.tree.expressionAt(held);
-    if (is<Address>(item)) {
-        const origin = page.body.expression(use.expression);
-        if (
-            view ||
-            item.mutable ||
-            !item.reference ||
-            !row.mode.owned() ||
-            !row.type.same(origin.type) ||
-            !is<Call<Use, Invocation>>(origin.kind) ||
-            page.layout.ends(row.type) ||
-            page.layout.carriesLoan(row.type) ||
-            page.layout.families.groups.storedLoan(row.storage)
-        ) {
-            return value;
-        }
-        const input = frame.unhold(source.name, true);
-        if (input === null) {
-            return value;
-        }
-        const reference = sharedReference(frame, input);
-        return frame.expression(new Optional(reference));
-    }
-    if (view) {
-        if (
-            !is<Optional>(inner) ||
-            inner.payload !== null ||
-            !row.mode.owned() ||
-            page.layout.ends(row.type) ||
-            page.layout.carriesLoan(row.type)
-        ) {
-            return value;
-        }
-        const payload = inner.value;
-        if (payload !== null && frame.tree.isReference(payload)) {
-            return value;
-        }
-        if (frame.unhold(source.name, true) === null) {
-            return value;
-        }
-        const reference = payload === null ? null : sharedReference(frame, payload);
-        return frame.expression(new Optional(reference));
-    }
-    if (
-        is<Optional>(argument) &&
-        argument.payload === null &&
-        is<Address>(inner) &&
-        !inner.mutable &&
-        inner.reference &&
-        directBase(frame, inner.place, false) !== null
-    ) {
-        const input = frame.unhold(source.name, true);
-        if (input !== null) {
-            return frame.expression(new Optional(input));
-        }
-    }
-    return value;
 }
 
 class CallForm implements ImplicitlyCopyable {

@@ -1,3 +1,4 @@
+import { type LaunchAction, type ArmAction, type ForeignAccess, type Adjustment } from "./choices.js";
 /** [lld]
  * Owns: Closed Rust expression rows of one tree.
  * Store each explicit type argument at its particular invocation.
@@ -288,7 +289,7 @@ export class Completion implements ImplicitlyCopyable {
 export class Launch implements ImplicitlyCopyable {
     readonly value: Id<Expression>;
     readonly release: uint32;
-    readonly action: string;
+    readonly action: LaunchAction;
     readonly completion: Completion | null;
     /** [lld] Map retention over the successful handle only when the producer itself returns a native Result. */
     readonly fallibleProducer: boolean;
@@ -296,7 +297,7 @@ export class Launch implements ImplicitlyCopyable {
     constructor(
         value: Id<Expression>,
         release: uint32,
-        action: owned<string>,
+        action: LaunchAction,
         completion: Completion | null,
         fallibleProducer: boolean,
     ) {
@@ -397,8 +398,8 @@ export class JobValue implements ImplicitlyCopyable {
 /** [lld] A scalar conversion uses its conversion name. A boxed job carries its complete selected callable form. */
 export class Adapt implements ImplicitlyCopyable {
     readonly value: Id<Expression>;
-    readonly form: string | ArrowForm;
-    constructor(value: Id<Expression>, form: string | ArrowForm) {
+    readonly form: Adjustment | ArrowForm;
+    constructor(value: Id<Expression>, form: Adjustment | ArrowForm) {
         design();
     }
 }
@@ -406,9 +407,9 @@ export class Adapt implements ImplicitlyCopyable {
 export class ForeignName implements ImplicitlyCopyable {
     readonly path: string;
     readonly actuals: Run<Type>;
-    readonly access: string;
+    readonly access: ForeignAccess;
 
-    constructor(path: owned<string>, actuals: Run<Type>, access: owned<string>) {
+    constructor(path: owned<string>, actuals: Run<Type>, access: ForeignAccess) {
         design();
     }
 }
@@ -483,8 +484,8 @@ export class Extract implements ImplicitlyCopyable {
 export class Mapping implements ImplicitlyCopyable {
     readonly source: VariantPath;
     readonly target: VariantPath;
-    readonly action: string;
-    constructor(source: VariantPath, target: VariantPath, action: owned<string>) {
+    readonly action: ArmAction;
+    constructor(source: VariantPath, target: VariantPath, action: ArmAction) {
         design();
     }
 }

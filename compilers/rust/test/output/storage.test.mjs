@@ -765,8 +765,12 @@ test("type function parameters preserve different nominal heads and captured arg
     for (const { name, content } of rows) {
         const { project, diagnostic } = emit(content.source);
         assert.equal(diagnostic, null, name);
+        const text = project.files.map(file => file.text).join("\n");
+        const classes = name === cases[0] ? ["Tag", "Box", "Wrap"] : ["Use", "Pair"];
+        for (const owner of classes) {
+            assert.equal(text.match(new RegExp("\\bstruct " + owner + "\\w*\\s*<", "g"))?.length, 1, owner);
+        }
         if (name === cases[1]) {
-            const text = project.files.map(file => file.text).join("\n");
             assert.match(text, /Pair::<i32, String> \{ marker: PhantomData \}/);
             assert.match(text, /Pair::<String, i32> \{ marker: PhantomData \}/);
         }

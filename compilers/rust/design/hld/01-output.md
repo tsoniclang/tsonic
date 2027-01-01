@@ -158,6 +158,7 @@ Each folder holds at most 20 units directly, preferably 15. A source, native imp
         attribute.ts            A Rust item or field attribute.
         binding.ts              Bindings: a wanted name, or none.
         block.ts                The statements of a block.
+        choices.ts              Closed Rust choices for expressions, entries, fields and local storage.
         driver.ts               Closed calls and result duties of the selected executor.
         expression.ts           Expressions.
         instruction.ts          Checked element and growth rows of a machine instruction.
@@ -584,19 +585,20 @@ Rules 1, 3, 13 and 15. Only a source rename reported by Program.importName suppl
 
 Rule 62. An owned type parameter transferred directly to another owner retains its value representation, including a union value. Refine a read result by its actual return convention. A read of an indexed scalar returned by value requires Copy on the declared type parameter even if the source operation is a loan. A returned address retains its lifetime instead.
 
-Compute boxes and bitwise copies once, before naming. Start with Definitions on the host selection. Refine only for differences in Rust calling convention and storage. Preserve concrete entry points, externally named layouts, types with unresolved binders, target-specific storage, lifetime and cleanup obligations. A closed method names the applied receiver in its implementation header. Let shared propagate splits through calls and fields. Count the final groups, including the representative. A singleton is still a concrete definition.
+Compute boxes and bitwise copies before naming. Use the shared class representative for every application, including exported, packed and recursive classes. Only structural records and unions take Rust layout keys. Bind stored loans in declaration order. Keep the source parameters in order, including coincident actuals. A type function used only for its identity needs only a type witness. A field whose type is an application that Rust cannot spell with those binders takes the applied type as a native argument. For example, the word of an atomic owner can be AtomicBool or AtomicI32. Supply that storage type at each use of the one struct. A native wrapper or a different end never gives a class a second declaration.
+
+Use the written body and the static requirements of its final group. Preserve selected concrete entry points and closed arguments. Use a static operation for a choice the caller can forward. Apply shared rule 62 to each additional method group. For example, Rust's atomic fetch_add on AtomicI32 has no operation on AtomicBool. A selected machine operation requiring an exact native receiver can use a closed implementation. Record the native limitation at the method. Count additional storage and additional bodies separately by their first reason.
 
 Reserve one name in the module for each representative and link every member to it. All applications retain their selected rows. Check every selected member, emit one item, and preserve the actuals at each reference. Omit explicit arguments at a call only if every routine parameter occurs in an input whose Rust expression determines its type. Follow the open declaration through a list or a retained generic struct. Test the enclosing owner’s parameters separately from the member’s parameters. A qualified call to a closed implementation always identifies its receiver. An absent payload, an empty collection or an erased type by itself supplies no evidence. Result context alone does not discharge an input. Bind a parameter by declaration and position in the open type, never by equality of closed types. Substitute recursively in fields, parameters, results, lists and calls. Keep the storage decision of the closed occurrence, including references and the choice between a move, a bitwise copy and Clone. Do not require a trait merely because an actual type implements it.
 
 ### Type-only parameters and closed methods
 
-Rules 31 and 62. A type argument can determine the identity of a private value type without being one of its fields. Preserve that distinction in the Rust type. Never add a data word to represent it.
+Rules 31 and 62. A type argument can determine the identity of a value type without being one of its fields. Preserve that distinction in the Rust type. Never add a data word to represent it.
 
-* Layout examines the open field types of a shared, nominal, non-reference value in declaration order. Keep the existing exclusions for exported layouts, packing that requires a fixed layout, a parameter-dependent field requiring a lifetime or a target wrapper, and incompatible representations. For each retained parameter absent from the stored Rust fields, record its parameter position. A projection that occurs only in the source but is absent from the emitted fields does not count as storage.
+* Examine open fields in declaration order. A parameter used only to compute another native argument is absent from storage. Append each necessary native argument after the declared parameters, in field order. Count and list these arguments by class. A type constructor in a marker position has a distinct zero-sized Rust type for each closed head with its captured arguments.
 * Use one field named `marker`, distinguished by the usual field name rule when the source already uses that word. Give it `core::marker::PhantomData<fn() -> T>` for one parameter, and use a tuple result in declaration order for several. This mentions the parameter without owning a value, constraining its auto traits or affecting size. The field has no source position, initialization event or cleanup. Supply the marker in each construction. Keep source patterns independent of it.
-* A marker cannot require a trait on its type arguments. For an implicit bitwise index, emit unconditional Copy and Clone. Forward equality, hashing and debug formatting to the real fields of a typed index. Do not require these traits of the domain. Other products get exactly the copy operations justified by their real fields. No public layout changes.
-* A generic method group that operates uniformly on the receiver's parameters belongs to the open implementation. A method that requires an actual receiver goes in an implementation of the closed application. Key such a block by the receiver's identity and actuals. Keep declaration and call arguments in agreement, including zero-argument constructors. Never split the storage of the receiver to accommodate a closed body. Distinct closed implementations may reuse one member name. Keep name conflicts with overlapping open members visible to the planner.
-* A read convention needs a split only when the body or call must convert between different storage and selected read forms. Separate a returned loan view, slice or other representation requiring conversion. Whole input loans of ordinary nominal types with identical passing need no split based on the concrete type.
+* A marker cannot require a trait on its type arguments. For an implicit bitwise index, emit unconditional Copy and Clone. Forward equality, hashing and debug formatting to the real fields of a typed index. Do not require these traits of the domain. Other products get exactly the copy operations justified by their real fields.
+* Put uniform methods on the open receiver. A closed method names the complete application and shares the same struct. Distinct closed implementations may reuse one name. Only separate read forms requiring a conversion, such as a str slice with no String owner, need a separate implementation under rule 62.
 
 A statement which the writer has assembled transfers directly from the frame to the tree and from there to its row store. Inspect its destinations before that transfer. Keep a loan for an inspection alone.
 
@@ -604,7 +606,7 @@ A statement which the writer has assembled transfers directly from the frame to 
 
 Rules 16, 31 and 62. Allocate all members of an open implementation before names in an overlapping closed implementation, including suffixes needed by the open members. A constructor's working fields use the routine's own substitutions. A closed method has no open owner parameter in scope, even when the underlying struct has an open definition.
 
-Give each synthetic binding a storage purpose independent of any requested spelling. Only an actual unused closure environment can become a wildcard. A projection called environment, live or part remains a projection. Mutability, liveness and omission depend on storage purpose and uses.
+Use closed alternatives for task launches, entry arguments, arm conversions, foreign access, adaptations, pending releases and temporary roles. Only a continuation stores a child. Keep native names and authored text independent of these decisions. Only an actual unused closure environment can become a wildcard. A projection called environment, live or part remains a projection. Mutability, liveness and omission depend on storage purpose and uses.
 
 A checked arm of an existing loan union already carries the selected reference. A checked arm reached by borrowing an owning union can carry a reference to a box instead. Retain this distinction through each projection so an interface receives exactly its selected indirection. A branch whose two payloads print as a match requires a block after else.
 
@@ -638,7 +640,7 @@ Apply local style to the shared suggestion, including an exact source noun used 
 
 A pattern that narrows a named optional may shadow the stable local at its final read. Compare the tested access with its projection and the final use count, including takes, writes through the place and cleanup. An intervening access in a sibling arm also needs the original name. At naming time compare the complete routine. If the optional remains live, reserve a distinct name qualified by its presence. The pattern binds only inside the successful branch. Preserve an independent name for a captured, reassigned or indirectly addressed owner.
 
-At a direct, non-lending call, the parameter supplies the type of an absent argument. A generated, immutable save of literal absence needs no address or local type annotation there. A single adjacent saved optional whose payload is borrowed only for the call may supply that borrow inside Some at the point of evaluation. Never move a release, an activation or a fallible computation past another operation.
+At a direct, non-lending call the parameter supplies the type of an absent argument. To lend a whole owned string as the text payload of an option, write `Some(x.as_str())`. A text view already supplied by a caller needs no new owner.
 
 Measure resolved source columns in UTF-16 units on every compiler host. Only slicing and searching use native string offsets. A receiver contributes the arguments of its selected representation before any routine arguments. A fixed enum without an open family has no receiver arguments.
 
@@ -871,7 +873,7 @@ Use the name of the selected requirement at each interface call and implementati
 
 Carry the authored loop label from Loop or Traversal to its head. Resolve a transfer by statement identity, including jumps through cleanup. A named direct continue uses the original loop, whereas a continue that must run the step still exits its step block first. Use an unlabelled jump for the nearest compatible target. Print an authored label only for a transfer that needs it. Reserve the generated step and outer destinations in a separate label namespace, disambiguating an actual collision with the reserved target prefix. For integer range starts and integral bit masks omit the suffix only when the other operand fixes the primitive type.
 
-A fixed array with dense ordered parts and a joint installation uses one native array expression. Only an uninterrupted suffix of unannotated part bindings can enter the expression, and only when the parts have no saved owner or independent cleanup. Never move an initializer across a statement or change the order of failure and release. At a proven projection a scalar selector consumed there once may enter its index directly. A checked access retains the saved index for both the guard and the access.
+A fixed array with dense ordered parts and a joint installation uses one native array expression. Keep any statements of an independent element inside its expression. Use separate parts for independent cleanup, retained addresses and out-of-order installation. A checked access that needs its selector twice uses the selected save for both the check and the access.
 
 **[Rules 41 and 43–45](../../../shared/design/hld/output.md#variables-arguments-and-copies).** Place each unsaved argument directly in
 the call, as a value or the selected reference. Follow the order of the
@@ -894,7 +896,9 @@ borrow or a pending transfer when changing that order could change a
 failure, an effect or a release. Keep selected saves and support for loans
 that outlive the expression. Do not infer new rights from distinct names.
 
-A direct unary call returning an owned scalar may borrow an immediately preceding temporary in its argument expression. The input must be a fresh value with no independent release, no escape and no mutation. Any intervening transfer, activation work or conversion requiring storage keeps its own statement. When text growth receives a reference, pass that reference once.
+Shared selects the home once. Use.save names that home. When it is absent, the operand can stand at its use, including a steady read or infallible calculation across another operand. Never undo a completed statement to make that choice. A Rust reference to an existing owner can stand directly in an argument when the owner lives for the required interval.
+
+Rust may add a home when an addressable owner must survive the lending expression, when a separate statement or branch would cross an earlier effect or failure boundary, or when Rust takes a loan or evaluates a place in a different order (deferred receiver, simultaneous access or replacement). Count these extra homes by reason for a whole compiler, separately from shared saves. Keep a native test and a neighbouring case without a home for each reason. When text growth receives a reference, pass that reference once.
 
 Take source comments from the published site of the declaration. Carry each line to the typed item, keeping documentation distinct from ordinary comments and outside of executable expressions.
 
@@ -958,8 +962,7 @@ selects the family and propagates the Rust representation restrictions.
 
 A fixed loan in a field that does not mention a parameter retains its
 lifetime in an otherwise generic struct. Put lifetime parameters before
-type parameters in the declaration, implementation and uses. Specialize
-an individual method independently when its representation requires it.
+type parameters in the declaration, implementation and uses. Apply rule 62 independently to each method.
 For a field declared as a reference to a type parameter, preserve
 the address lifetime of the field. A nominal argument carries its
 internal lifetimes within the parameter. Do not redeclare those names
@@ -1028,7 +1031,7 @@ element would have native destruction as a separate local.
 
 ### Release paths of generic definitions
 
-Classify Rust storage before refining definitions. Use the native key for no physical release or ordinary Rust drop on every path. Preserve observable order, failure, executor inputs and recursive queues. Shared compares selected fields, calls, endings and continuations with the Rust layout and routine keys.
+Classify Rust storage before refining definitions. Use the native key for no physical release or ordinary Rust drop on every path. Preserve observable order, failure, executor inputs and recursive queues. The class retains one declaration across all of these uses.
 
 Use a type parameter when a bound expresses the operation. Ordinary native drop needs no release bound. An owner parameter carried only by a marker needs no bound on its own. A method that owns a value of that parameter or forwards it to another operation can still require the bound. An explicit end of ordered storage requires its element operation even if a single element drops natively. A release calling a hook uses the hook's receiver application, retaining fixed arguments and binding the varying ones with the required traits. Preserve that application through owning fields of enclosing types.
 

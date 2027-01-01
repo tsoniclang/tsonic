@@ -1,3 +1,4 @@
+import { LiveHome, LocalHome, PartHome } from "../../tree/choices.js";
 import { kindUnion } from "@types/domains/domains";
 import { Temporary } from "../../tree/binding.js";
 import { primaryWord } from "./bindings.js";
@@ -206,7 +207,7 @@ export class Frame {
             return new Id<Binding>(found);
         }
         const id = this.tree.bindings.add(
-            new Binding(null, new Temporary("live", primaryWord(liveRole.names(null))), false, null),
+            new Binding(null, new Temporary(new LiveHome(), primaryWord(liveRole.names(null))), false, null),
         );
         this.flags.insert(scope, guard.position, id.position);
         return id;
@@ -259,7 +260,8 @@ export class Frame {
         if (type === null) {
             throw new Error("Missing Rust storage type");
         }
-        return routineStorage(this.tree, page, binding.declared, binding.type, type);
+        const declared = page.written().binding(id).type;
+        return routineStorage(this.tree, page, declared, binding.type, type);
     }
 
     constructor(tree: mut<Tree>, body: SelectedBody, cleanup: Cleanup, storage: owned<List<Home>>) {
@@ -343,60 +345,6 @@ export class Frame {
     }
     closeLabel(this: mut<Frame>): void {
         this.labels -= 1;
-    }
-    held(name: Id<Binding>): ExpressionId | null {
-        const count = this.pending.count();
-        if (this.blocks.count() === 0 || count <= this.blocks.at(this.blocks.count() - 1)) {
-            return null;
-        }
-        const last = this.tree.statementAt(this.pending.at(count - 1));
-        if (
-            !is<Hold>(last) ||
-            !last.target.same(name) ||
-            last.authored ||
-            last.annotation !== null ||
-            last.variant !== null
-        ) {
-            return null;
-        }
-        return last.value;
-    }
-
-    unhold(this: mut<Frame>, name: Id<Binding>, inline: boolean): ExpressionId | null {
-        let value = this.held(name);
-        const count = this.pending.count();
-        const reserved = this.reservations.count();
-        if (
-            value === null &&
-            inline &&
-            this.choices !== 0 &&
-            reserved !== 0 &&
-            this.blocks.count() !== 0 &&
-            count > this.blocks.at(this.blocks.count() - 1)
-        ) {
-            const last = this.tree.statementAt(this.pending.at(count - 1));
-            const slot = this.tree.statementAt(this.reservations.at(reserved - 1));
-            if (
-                is<Assign>(last) &&
-                !last.authored &&
-                !last.assembly &&
-                last.target.same(name) &&
-                is<Declare>(slot) &&
-                !slot.authored &&
-                slot.variable.name.same(name) &&
-                this.tree.reads(name) === 1
-            ) {
-                this.reservations.truncate(reserved - 1);
-                value = last.value;
-            }
-        }
-        if (value !== null) {
-            this.pending.truncate(count - 1);
-            if (inline) {
-                this.tree.substitute(name, value);
-            }
-        }
-        return value;
     }
     private activeName(label: uint32): string | null {
         for (let depth = this.loops.count(); depth > 0; depth -= 1) {
@@ -635,7 +583,7 @@ export class Frame {
         const name =
             saved ??
             this.tree.bindings.add(
-                new Binding(null, new Temporary("field", primaryWord(fieldRole.names(null))), optional, null),
+                new Binding(null, new Temporary(new LocalHome(), primaryWord(fieldRole.names(null))), optional, null),
             );
         if (optional && saved === null) {
             this.tree.markWrite(name);
@@ -844,7 +792,7 @@ export class Frame {
         }
         const root = page.body.binding(id);
         const candidates = fieldNames(page.program, root.type, index, root.names);
-        const key = this.tree.bindings.add(new Binding(null, new Temporary("part", null), false, null));
+        const key = this.tree.bindings.add(new Binding(null, new Temporary(new PartHome(), null), false, null));
         this.origins.suggest(key, candidates);
         this.parts.insert(id.position, index, key.position);
         return key;

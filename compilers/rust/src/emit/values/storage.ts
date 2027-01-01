@@ -1,3 +1,4 @@
+import { RawConstant, RawResult, RawStore, RawStoreConst } from "../../tree/choices.js";
 import { rowCount } from "@platform/list";
 import { is, type mut, type uint32 } from "@platform/core";
 import type { Id } from "@base/identity/id";
@@ -49,7 +50,7 @@ export function readStored(tree: mut<Tree>, place: Id<Expression>): Id<Expressio
     if (form === "usize" || form === "isize") {
         return tree.expressions.add(new Cast(place, form === "usize" ? "u64" : "i64"));
     }
-    return tree.expressions.add(new Adapt(place, form));
+    return tree.expressions.add(new Adapt(place, form === "raw-result" ? new RawResult() : new RawConstant()));
 }
 
 // The finished value in the form that the place stores.
@@ -68,5 +69,5 @@ export function writeStored(tree: mut<Tree>, place: Id<Expression>, value: Id<Ex
         const inputs = tree.expressions.run(none);
         return tree.expressions.add(new Builtin(mutable ? "core::ptr::null_mut" : "core::ptr::null", inputs, false));
     }
-    return tree.expressions.add(new Adapt(value, mutable ? "raw-store" : "raw-store-const"));
+    return tree.expressions.add(new Adapt(value, mutable ? new RawStore() : new RawStoreConst()));
 }

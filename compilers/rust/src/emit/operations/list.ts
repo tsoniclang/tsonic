@@ -8,7 +8,7 @@ import { proceed } from "../cleanup/entries.js";
 import { kindArray, kindSlice } from "@types/domains/domains";
 import type { ConstantId } from "@core/storage/constant";
 import type { Fault } from "@types/domains/operators";
-import { Address, Variable, Builtin, type Expression, Fallible, Method } from "../../tree/expression.js";
+import { Address, Builtin, type Expression, Fallible, Method } from "../../tree/expression.js";
 import { Hold, Pair } from "../../tree/statement.js";
 import { constant } from "../values/constant.js";
 import { Forms } from "../types/typing.js";
@@ -36,28 +36,6 @@ import {
     type Use,
 } from "@program/targets/control/events";
 import type { ExpressionId, Frame } from "../frame/frame.js";
-
-function selector(frame: mut<Frame>, page: Source, use: Use, index: ExpressionId): ExpressionId {
-    const saved = use.save;
-    const variable = frame.tree.expressionAt(index);
-    if (saved === null || !is<Variable>(variable) || !variable.name.same(frame.name(saved)) || use.convert !== null) {
-        return index;
-    }
-    const slot = page.body.binding(saved);
-    if (
-        slot.mutable ||
-        slot.storage.addressRequired ||
-        slot.storage.captured ||
-        slot.storage.escapes ||
-        slot.storage.suspended ||
-        slot.storage.requiresBacking ||
-        slot.storage.conditional ||
-        !page.program.types.kind(slot.type).numeric()
-    ) {
-        return index;
-    }
-    return frame.unhold(variable.name, true) ?? index;
-}
 
 export function bound(frame: mut<Frame>, page: Source, event: Event, base: ExpressionId): void {
     const check: borrow<Fault | BoundCheck | null> = event.check;
@@ -196,7 +174,7 @@ export function element(
         !is<Proven>(check.policy) &&
         (!is<TestOnly>(check.policy) || page.layout.test)
     ) {
-        const index = selector(frame, page, part.selector, operands.index);
+        const index = operands.index;
         const lent = page.program.types.kind(type).same(kindSlice) || readAddress(frame, page, node.base, base);
         let args = new IdList<Expression>();
         args.append(lent ? base : sharedReference(frame, base));
@@ -215,9 +193,7 @@ export function element(
     }
     bound(frame, page, event, base);
     proceed(frame, page, part.bounds);
-    const fold = direct && (check === null || (is<BoundCheck>(check) && is<Proven>(check.policy)));
-    const index = fold ? selector(frame, page, part.selector, operands.index) : operands.index;
-    return indexedPlace(frame, base, index, fixed);
+    return indexedPlace(frame, base, operands.index, fixed);
 }
 
 function immediateRead(frame: Frame, use: Use): boolean {

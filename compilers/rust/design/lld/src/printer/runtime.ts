@@ -1,7 +1,10 @@
+import { type Adjustment } from "../tree/choices.js";
 /** [lld]
  * Owns: Closed runtime operation expression.
  * Copy snapshots, use whole-chunk slice operations and gather in lane order. Zero extent needs no slice access.
  * Identify each operation at its own unsafe opening so the safety inventory counts the prefix copy and the single write independently.
+ * Print the prefix and suffix of each typed conversion around its one operand.
+ * Keep selection of an adaptation in the adapter or emitter.
  * Excludes: Choosing ownership, control flow or evaluation order.
  */
 
@@ -24,11 +27,11 @@ export function atomicEnd(out: mut<Writer>, row: AtomicMethod): void {
     design();
 }
 
-export function addressStart(out: mut<Writer>, name: string): void {
+export function adjustmentStart(out: mut<Writer>, name: Adjustment): void {
     design();
 }
 
 /** [lld] Keep both nullable store conversions as complete audited expressions. Qualify the null constructor beside its paired pointer casts. */
-export function addressEnd(out: mut<Writer>, name: string): void {
+export function adjustmentEnd(out: mut<Writer>, name: Adjustment): void {
     design();
 }

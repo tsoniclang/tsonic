@@ -1,3 +1,4 @@
+import { EnvironmentHome } from "../tree/choices.js";
 import { Temporary } from "../tree/binding.js";
 import { kindUnion } from "@types/domains/domains";
 import { ArmSource } from "./values/arm.js";
@@ -108,7 +109,7 @@ export function writeBody(link: mut<Link>, number: uint32, domain: Domain): Rout
             : link.tree.bindings.add(
                   new Binding(
                       null,
-                      new Temporary("environment", primaryWord(environmentRole.names(null))),
+                      new Temporary(new EnvironmentHome(), primaryWord(environmentRole.names(null))),
                       false,
                       null,
                   ),

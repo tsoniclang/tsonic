@@ -56,7 +56,7 @@ export function sealRoutine(frame: mut<Frame>, page: Source, block: Block, effec
     }
     const lending = bodyLending(page, signature, outputType, origins);
     const declared =
-        is<Id<InstanceKey>>(id) && page.layout.families.generic(id) ? page.layout.families.source.result(id) : null;
+        is<Id<InstanceKey>>(id) && page.layout.families.generic(id) ? page.written().signature.result.type : null;
     const native = routineStorage(frame.tree, page, declared, outputType, bare);
     const output = bound ? lentType(frame.tree, native, lending, lending.result()) : native;
     let inputs = new IdList<Parameter>();

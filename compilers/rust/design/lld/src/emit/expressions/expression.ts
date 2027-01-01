@@ -16,6 +16,9 @@
  * Limit a short-circuit decision to its own alternatives so a proof on the right cannot escape the join.
  * Pass a whole input requirement to each selected choice edge before observing that edge. Reach its installation after forming the requested address.
  * Excludes: Inferring effect order, rights or backing. A function value never enters the referenced body.
+ * Honor Use.save and plan any further Rust input home before writing its hold.
+ * Check address ownership, code before a later argument, and deferred or simultaneous loans.
+ * A dense sequence with no separate saves or releases evaluates its elements in their own operand blocks.
  */
 
 import { design } from "../../../design.js";

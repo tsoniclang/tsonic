@@ -1,3 +1,17 @@
+import {
+    DetachTask,
+    RetainTask,
+    StartTask,
+    BorrowField,
+    ForeignCall,
+    ReadConstant,
+    StoreField,
+    BorrowExecutor,
+    EmptyArrayValue,
+    OwnExecutor,
+    ReadAddress,
+    TextSlice,
+} from "../tree/choices.js";
 import { pathArguments } from "./types.js";
 import { conditional, logical, optionalPredicate, mapped } from "./condition.js";
 import {
@@ -72,7 +86,7 @@ import {
     printType,
     taskResult,
 } from "./types.js";
-import { addressEnd, addressStart, runtimeExpression } from "./runtime.js";
+import { adjustmentEnd, adjustmentStart, runtimeExpression } from "./runtime.js";
 import { acknowledgedCall, iteratorEnd, iteratorStart, iteratorStep, nativeError, nativePath } from "./foreign.js";
 import type { Id } from "@base/identity/id";
 import { Error, is, type mut, type uint32 } from "@platform/core";
@@ -517,20 +531,20 @@ function filled(out: mut<Writer>, tree: Tree, row: Filled): void {
 }
 function nativeMember(out: mut<Writer>, tree: Tree, row: Foreign): void {
     const access = row.target.access;
-    if (access === "constant") {
+    if (is<ReadConstant>(access)) {
         out.text(row.target.path);
         return;
     }
     out.path("tsonic_runtime::native");
     out.text("(move || ");
-    if (access === "borrow") {
+    if (is<BorrowField>(access)) {
         out.text("&");
     }
     out.text("(");
     expression(out, tree, tree.expressions.item(row.inputs, 0));
     out.text(").r#");
     out.text(row.target.path);
-    if (access === "write") {
+    if (is<StoreField>(access)) {
         out.text(" = ");
         expression(out, tree, tree.expressions.item(row.inputs, 1));
     }
@@ -591,7 +605,7 @@ function invocation(out: mut<Writer>, tree: Tree, row: Builtin | Invoke | Foreig
         if (worker !== null) {
             return handoff(out, tree, row, worker);
         }
-        if (row.target.access !== "call") {
+        if (!is<ForeignCall>(row.target.access)) {
             return nativeMember(out, tree, row);
         }
         out.path("tsonic_runtime::native");
@@ -799,51 +813,32 @@ function adapt(out: mut<Writer>, tree: Tree, row: Adapt): void {
         invokeJob(out, name);
         return out.text("}) }");
     }
-    if (name === "executor-loan") {
+    if (is<BorrowExecutor>(name)) {
         return out.executor();
     }
-    if (name === "executor-owner") {
+    if (is<OwnExecutor>(name)) {
         out.executorName();
         return out.text(".clone()");
     }
-    if (name === "text-slice") {
+    if (is<TextSlice>(name)) {
         out.text("&(");
         expression(out, tree, row.value);
         return out.text(")[..]");
     }
-    addressStart(out, name);
-    if (name === "empty-array") {
+    adjustmentStart(out, name);
+    if (is<EmptyArrayValue>(name)) {
         out.path("tsonic_runtime::Empty::from");
     }
-    if (name === "copy") {
+    if (is<ReadAddress>(name)) {
         out.text("*");
     }
     out.text("(");
     expression(out, tree, row.value);
     out.text(")");
-    addressEnd(out, name);
-    if (name === "optional-copy") {
-        out.text(".cloned()");
-    } else if (name === "option-string-read") {
-        out.text(".as_deref()");
-    } else if (name === "option-string-owner") {
-        out.text(".map(str::to_owned)");
-    } else if (name === "option-read") {
-        out.text(".as_ref()");
-    } else if (name === "option-block") {
-        out.text(".map(");
-        out.path("tsonic_runtime::Block::new");
-        out.text(")");
-    } else if (name === "option(copy)") {
-        out.text(".copied()");
-    } else if (name === "copy-str" || name === "copy-string") {
-        out.text(".to_owned()");
-    } else if (name === "cow-str") {
-        out.text(".into_owned()");
-    }
+    adjustmentEnd(out, name);
 }
 function launch(out: mut<Writer>, tree: Tree, row: Launch, propagate: boolean): void {
-    if (row.action === "retain") {
+    if (is<RetainTask>(row.action)) {
         if (!propagate && row.fallibleProducer) {
             printExpression(out, tree, row.value, false);
             out.text(".map(|task| ");
@@ -859,7 +854,7 @@ function launch(out: mut<Writer>, tree: Tree, row: Launch, propagate: boolean): 
         out.executor();
         return out.text(")");
     }
-    if (row.action === "detach") {
+    if (is<DetachTask>(row.action)) {
         out.path("crate::tsonic_driver::detach");
         out.text("(");
         expression(out, tree, row.value);
@@ -884,7 +879,7 @@ function launch(out: mut<Writer>, tree: Tree, row: Launch, propagate: boolean): 
         out.text("| ");
         out.path("tsonic_runtime::task::Delivery::from");
         out.text("((|| Ok(");
-    } else if (row.action === "start") {
+    } else if (is<StartTask>(row.action)) {
         beginTask(out, false);
     }
     expression(out, tree, row.value);

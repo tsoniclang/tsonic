@@ -39,6 +39,12 @@ export class Source {
         design();
     }
 
+    /** [lld] Read the declared types from the final written representative. Physical
+     * conventions and checks of nonrepresentative members use their own closed selection. */
+    written(): borrow<SelectedBody, this> {
+        design();
+    }
+
     /** [lld] Consult the selected result for a borrowing routine. */
     wholeResult(): boolean {
         design();

@@ -1,3 +1,4 @@
+import { type EndWork, ReleaseWork, NativeWork, VisitWork } from "../../tree/work.js";
 import { Host } from "@program/targets/control/bodies";
 import type { Selection } from "@program/targets/publication/select";
 import type { Input } from "@core/storage/signature";
@@ -87,17 +88,13 @@ export function environment(tree: mut<Tree>, forms: Forms, id: ClosureId): boole
         if (group !== null) {
             const plan: borrow<Releasing> = forms.layout.releasing;
             const child = forms.layout.stepGroup(slot.type);
-            const action =
+            const method: EndWork =
                 child !== null && child === group
-                    ? "visit"
-                    : plan.throws(slot.type)
-                      ? "attempt"
-                      : plan.has(slot.type)
-                        ? "release"
-                        : "native";
+                    ? new VisitWork()
+                    : plan.has(slot.type)
+                      ? new ReleaseWork(plan.throws(slot.type), executor)
+                      : new NativeWork();
             const queue = tree.queues.group(group, caller);
-            const method =
-                executor && action !== "visit" ? (plan.throws(slot.type) ? "attempt_with" : "release_with") : action;
             const type = tree.types.at(fields.at(index));
             const item = job(tree, queue, type, method);
             actions.append(tree.addStatement(new Defer(fieldName, item), 0));

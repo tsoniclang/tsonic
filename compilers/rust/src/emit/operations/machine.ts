@@ -1,3 +1,4 @@
+import { BoxOption } from "../../tree/choices.js";
 import type { Facts } from "@program/targets/selection/facts";
 import type { Source } from "../frame/source.js";
 import { type borrow, is, type mut, type uint32 } from "@platform/core";
@@ -115,6 +116,6 @@ export function machineCall(
     }
     // A list stores its items plainly. An optional value of the same type keeps a boxed one.
     return is<ListAction>(op) && listPop.same(op.action) && layout.boxes.has(type)
-        ? frame.expression(new Adapt(result, "option-block"))
+        ? frame.expression(new Adapt(result, new BoxOption()))
         : result;
 }

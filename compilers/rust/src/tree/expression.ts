@@ -1,3 +1,4 @@
+import { type LaunchAction, type ArmAction, type ForeignAccess, type Adjustment } from "./choices.js";
 import type { Block } from "./block.js";
 import type { Growth, MachineElement } from "./instruction.js";
 import {
@@ -366,14 +367,14 @@ export class Completion implements ImplicitlyCopyable {
 export class Launch implements ImplicitlyCopyable {
     readonly value: Id<Expression>;
     readonly release: uint32;
-    readonly action: string;
+    readonly action: LaunchAction;
     readonly completion: Completion | null;
     readonly fallibleProducer: boolean;
 
     constructor(
         value: Id<Expression>,
         release: uint32,
-        action: owned<string>,
+        action: LaunchAction,
         completion: Completion | null,
         fallibleProducer: boolean,
     ) {
@@ -482,8 +483,8 @@ export class JobValue implements ImplicitlyCopyable {
 
 export class Adapt implements ImplicitlyCopyable {
     readonly value: Id<Expression>;
-    readonly form: string | ArrowForm;
-    constructor(value: Id<Expression>, form: string | ArrowForm) {
+    readonly form: Adjustment | ArrowForm;
+    constructor(value: Id<Expression>, form: Adjustment | ArrowForm) {
         this.value = value;
         this.form = form;
     }
@@ -492,9 +493,9 @@ export class Adapt implements ImplicitlyCopyable {
 export class ForeignName implements ImplicitlyCopyable {
     readonly path: string;
     readonly actuals: Run<Type>;
-    readonly access: string;
+    readonly access: ForeignAccess;
 
-    constructor(path: owned<string>, actuals: Run<Type>, access: owned<string>) {
+    constructor(path: owned<string>, actuals: Run<Type>, access: ForeignAccess) {
         this.access = access;
         this.path = path;
         this.actuals = actuals;
@@ -587,8 +588,8 @@ export class Extract implements ImplicitlyCopyable {
 export class Mapping implements ImplicitlyCopyable {
     readonly source: VariantPath;
     readonly target: VariantPath;
-    readonly action: string;
-    constructor(source: VariantPath, target: VariantPath, action: owned<string>) {
+    readonly action: ArmAction;
+    constructor(source: VariantPath, target: VariantPath, action: ArmAction) {
         this.source = source;
         this.target = target;
         this.action = action;

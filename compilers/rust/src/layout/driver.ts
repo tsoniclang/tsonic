@@ -1,3 +1,4 @@
+import { BorrowExecutor, OwnExecutor } from "../tree/choices.js";
 import type { Id } from "@base/identity/id";
 import type { IdList } from "@base/identity/list";
 import type { ExternalId } from "@core/storage/key";
@@ -64,5 +65,5 @@ export function executorReference(tree: mut<Tree>, layout: Layout): Type | null 
 export function callerArgument(tree: mut<Tree>, inputs: mut<IdList<Expression>>, held: boolean): void {
     const binding = caller(tree);
     const value = tree.read(binding);
-    inputs.append(tree.expressions.add(new Adapt(value, held ? "executor-owner" : "executor-loan")));
+    inputs.append(tree.expressions.add(new Adapt(value, held ? new OwnExecutor() : new BorrowExecutor())));
 }

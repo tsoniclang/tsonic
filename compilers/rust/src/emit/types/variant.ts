@@ -1,3 +1,4 @@
+import { type EndWork, ReleaseWork, NativeWork, VisitWork } from "../../tree/work.js";
 import { structParameters, variantStorage, releaseArguments, releaseParameters } from "./generic.js";
 import { job } from "../releases/work.js";
 import { IdList } from "@base/identity/list";
@@ -47,8 +48,11 @@ export function variant(tree: mut<Tree>, program: Program, union: TypeId, layout
         variant.executor = release && layout.releaseExecutor(arm) !== null;
         if (group !== null) {
             const queue = tree.queues.group(group, executor);
-            const action = recursive ? "visit" : variant.fails ? "attempt" : release ? "release" : "native";
-            const method = !recursive && variant.executor ? (variant.fails ? "attempt_with" : "release_with") : action;
+            const method: EndWork = recursive
+                ? new VisitWork()
+                : release
+                  ? new ReleaseWork(variant.fails, variant.executor)
+                  : new NativeWork();
             variant.job = job(tree, queue, type, method);
         }
         arms.append(tree.variants.add(variant));

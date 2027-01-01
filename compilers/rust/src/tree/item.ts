@@ -1,3 +1,4 @@
+import { type GateMode } from "./choices.js";
 import type { owned, ImplicitlyCopyable, uint32 } from "@platform/core";
 import type { Id } from "@base/identity/id";
 import type { Expression, Remap, TaskStart } from "./expression.js";
@@ -33,9 +34,9 @@ export class Start implements ImplicitlyCopyable {
 
 export class Gate implements ImplicitlyCopyable {
     readonly waits: boolean;
-    readonly mode: string;
+    readonly mode: GateMode;
     readonly release: uint32;
-    constructor(waits: boolean, mode: owned<string>, release: uint32) {
+    constructor(waits: boolean, mode: GateMode, release: uint32) {
         this.waits = waits;
         this.mode = mode;
         this.release = release;

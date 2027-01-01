@@ -6,6 +6,9 @@
  * Owns: The type of Rust for a value, a loan, an input and a function value.
  * Use the actual arguments on a closed nominal and the declared arguments when writing a shared field.
  * Closed nominal arguments use the same cached value rows as other closed storage. No type cache entry contains a template parameter.
+ * Render a type constructor argument as a type witness. Each closed constructor including its
+ * captures has its own identity within this program. The witness carries no data or operations.
+ * Append the concrete storage arguments of a class after the ordinary arguments at each use.
  * Excludes: Reading verification instructions or deciding program behavior.
  */
 

@@ -1,3 +1,4 @@
+import { BoundGate, ValueGate } from "../../tree/choices.js";
 import { Routines } from "./routines.js";
 import { directories } from "./directories.js";
 import { Id } from "@base/identity/id";
@@ -411,7 +412,7 @@ function exported(out: mut<Writer>, tree: Tree, item: Export, name: string): voi
     const fails = gate.waits || row.fails;
     out.text("pub fn ");
     out.text(name);
-    out.text(gate.mode === "value" ? "(" : concat(generics(row.output), "("));
+    out.text(is<ValueGate>(gate.mode) ? "(" : concat(generics(row.output), "("));
     for (let i: uint32 = 0; i < item.inputs.count; i += 1) {
         if (i !== 0) {
             out.text(", ");
@@ -428,12 +429,12 @@ function exported(out: mut<Writer>, tree: Tree, item: Export, name: string): voi
     if (gate.waits) {
         out.path("tsonic_runtime::task::Task");
         out.text("<");
-    } else if (gate.mode === "bound") {
+    } else if (is<BoundGate>(gate.mode)) {
         out.path("tsonic_runtime::Borrowed");
         out.text("<'a, ");
     }
     printType(out, tree, row.output);
-    if (gate.waits || gate.mode === "bound") {
+    if (gate.waits || is<BoundGate>(gate.mode)) {
         out.text(">");
     }
     if (fails) {
@@ -514,12 +515,12 @@ function exportResult(out: mut<Writer>, row: Boundary, fails: boolean, executor:
     if (fails) {
         out.text("::core::result::Result::Ok(");
     }
-    if (gate.mode === "bound") {
+    if (is<BoundGate>(gate.mode)) {
         out.path("tsonic_runtime::Borrowed::bind");
         out.text("(");
     }
     ownedResult(out, gate.release, concat(executor, ".clone()"));
-    if (gate.mode === "bound") {
+    if (is<BoundGate>(gate.mode)) {
         out.text(")");
     }
     out.text(fails ? ") }" : " }");

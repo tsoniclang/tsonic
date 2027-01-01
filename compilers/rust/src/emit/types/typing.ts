@@ -135,9 +135,9 @@ function machineType(tree: mut<Tree>, forms: Forms, row: Carrier): Type | null {
 
 function appliedType(tree: mut<Tree>, forms: Forms, id: TypeId, spelling: Type): Type | null {
     let args = new IdList<Type>();
-    const count = forms.layout.families.arity(forms.program, id);
+    const count = forms.layout.families.width(forms.program, id);
     for (let i: uint32 = 0; i < count; i += 1) {
-        const child = valueRow(tree, forms, forms.layout.families.argument(forms.program, id, id, i));
+        const child = valueRow(tree, forms, forms.layout.families.storageArgument(forms.program, id, i));
         if (child === null) {
             return null;
         }
@@ -159,6 +159,12 @@ function choiceType(tree: mut<Tree>, forms: Forms, id: TypeId, loan: boolean): T
 
 function buildValue(tree: mut<Tree>, forms: Forms, id: TypeId): Type | null {
     const program: borrow<Program> = forms.program;
+    // A closed constructor is interned with its captured arguments.
+    // Its type witness is never read, evaluated or stored as data.
+    if (program.types.constructorArity(id) !== 0) {
+        const unit = tree.types.add(new Type("()", null, null, null));
+        return new Type("", unit, id.position + 1, null);
+    }
     const carrier = program.types.carrier(id);
     if (carrier !== null) {
         return machineType(tree, forms, carrier);
@@ -210,7 +216,10 @@ function buildValue(tree: mut<Tree>, forms: Forms, id: TypeId): Type | null {
             ) {
                 applied.application = forms.layout.structs.application(id, true);
             }
-            return appliedType(tree, forms, id, applied);
+            const built = appliedType(tree, forms, id, applied);
+            return built !== null && nativeOwner(program, id)
+                ? new Type("tsonic_runtime::Native", tree.types.add(built), null, null)
+                : built;
         }
         let item = new Type(path, null, null, null);
         item.lifetimes = forms.layout.lifetimeCount(id);

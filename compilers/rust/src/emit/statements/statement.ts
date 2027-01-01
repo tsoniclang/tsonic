@@ -1,3 +1,4 @@
+import { TextSlice } from "../../tree/choices.js";
 import { cloneValue } from "../types/generic.js";
 import { boundProven, presentHomes, enterDecision } from "./patterns.js";
 import type { CountedLoop } from "@program/targets/selection/counting";
@@ -545,7 +546,7 @@ function writeChoose(frame: mut<Frame>, page: Source, id: StatementRef, node: Ch
     const other = excluded ? excludedBlock(frame) : block(frame, page, miss);
     const type = page.body.expression(node.subject.expression).type;
     const value = page.program.types.kind(type).same(kindString)
-        ? frame.expression(new Adapt(subject, "text-slice"))
+        ? frame.expression(new Adapt(subject, new TextSlice()))
         : subject;
     const choice = new Match(value, frame.tree.arms.run(arms), other);
     frame.statement(choice);

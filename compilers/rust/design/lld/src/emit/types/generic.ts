@@ -20,6 +20,9 @@ import type { PairIndex } from "@base/identity/pair-index";
  * Omit the call argument list when each declared routine parameter has a type-determining input. Follow the retained Rust structure of the open input and distinguish enclosing type parameters by declaration.
  * Substitute the owner and the method independently at a qualified call. A nonuniform member has its own closed implementation on the shared type.
  * Excludes: Combining applications, selecting a different mode, inventing a missing origin, or modifying cached closed types.
+ * Emit declared class parameters in order. A native field with no open Rust spelling uses
+ * the corresponding additional argument of that struct. Keep those arguments through a closed impl.
+ * An actual selected by a type function retains its identity, including the arguments it captures.
  */
 import { design } from "../../../design.js";
 import type { InstanceId } from "@core/storage/key";

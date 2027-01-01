@@ -1,3 +1,4 @@
+import { type GateMode, BoundGate, LoanGate, OptionalGate, ValueGate } from "../../tree/choices.js";
 import type { Selection } from "@program/targets/publication/select";
 import { bodyExecutor, executorReference } from "../../layout/driver.js";
 import { internal } from "../../selection/diagnostic.js";
@@ -85,6 +86,16 @@ function expose(tree: mut<Tree>, layout: Layout, type: Type, link: uint32, plann
     return new Type("tsonic_runtime::Borrowed", tree.types.add(value), null, null);
 }
 
+function entryMode(loan: boolean, optional: boolean, nested: boolean): GateMode {
+    if (loan) {
+        return new LoanGate();
+    }
+    if (optional) {
+        return new OptionalGate();
+    }
+    return nested ? new BoundGate() : new ValueGate();
+}
+
 export function entryPoint(tree: mut<Tree>, forms: Forms, entry: Entry, alias: string): Export | Refusal {
     const instance = forms.program.instance(entry.instance);
     const item = forms.layout.routines.at(entry.instance);
@@ -109,7 +120,7 @@ export function entryPoint(tree: mut<Tree>, forms: Forms, entry: Entry, alias: s
     const optional = optionalLoan(tree, result);
     const nested =
         origins.count() !== 0 && !loan && !optional && scalarType(forms.program.types.storageKind(id)) === null;
-    const mode = loan ? "loan" : optional ? "optional" : nested ? "bound" : "value";
+    const mode = entryMode(loan, optional, nested);
     let output = loan ? tied(result) : optional ? new Type("optional-bound", result.inner, null, null) : result;
     if (output === null) {
         return internal("public dynamic loan", site);
@@ -127,15 +138,15 @@ export function entryPoint(tree: mut<Tree>, forms: Forms, entry: Entry, alias: s
     if (!loan) {
         lending.merge();
     }
-    if (mode !== "value") {
+    if (!is<ValueGate>(mode)) {
         output = lentType(tree, output, lending, lending.result());
     }
     let linked = zeros(signature.inputs.count);
-    let wrap = waits || mode !== "value" || release !== 0;
+    let wrap = waits || !is<ValueGate>(mode) || release !== 0;
     if ((loan || optional) && origins.count() === 0) {
         return internal("the public result origin", site);
     }
-    for (let i: uint32 = 0; mode !== "value" && i < origins.count(); i += 1) {
+    for (let i: uint32 = 0; !is<ValueGate>(mode) && i < origins.count(); i += 1) {
         const origin = origins.at(i);
         const at = originIndex(origin.parameter, signature.receiver);
         if (at >= signature.inputs.count) {
@@ -174,7 +185,7 @@ export function entryPoint(tree: mut<Tree>, forms: Forms, entry: Entry, alias: s
         if (exposed === null) {
             return internal("a checked public loan provider", site);
         }
-        if (mode !== "value") {
+        if (!is<ValueGate>(mode)) {
             exposed = lentType(tree, exposed, lending, lending.input(i));
         }
         if (stored || erased || planned || optionalLoan(tree, type)) {

@@ -11,6 +11,8 @@
  * For a native recursive descent attach the concrete child field and its container kind to Drop. Otherwise retain the consuming steps.
  * Select each field and getter spelling and the local Unicode exception before printing.
  * Ask Layout.consumes before writing a hook on an owned receiver by dot. A competing consuming method requires the qualified call with its original borrow.
+ * Declare a single struct for all applications of a class. Append its native field arguments.
+ * A method needing a concrete machine receiver or end has no influence on that declaration.
  * Excludes: Reading verification instructions or deciding program behavior.
  */
 

@@ -92,3 +92,62 @@ export function projected(present: boolean, left: boolean): int32 {
         "assert_eq!(library::projected(false,true),-1);assert_eq!(library::projected(true,true),6);assert_eq!(library::projected(true,false),7);",
     );
 });
+
+test("a lasting loan keeps its owner, an existing value lends directly", () => {
+    const { project, diagnostic } = emit(`
+class Item { n: int32; constructor(n: int32) { this.n = n; } }
+function inspect(x: Item): borrow<Item, x> { return x; }
+function consume(x: Item): int32 { return x.n; }
+export function lasts(n: int32): int32 {
+    const item = new Item(n);
+    const loan: borrow<Item> = inspect(item);
+    return consume(loan) + loan.n;
+}
+export function direct(n: int32): int32 { return consume(new Item(n)); }`);
+    assert.equal(diagnostic, null);
+    const text = project.files.find(f => f.path === "app/main.rs").text;
+    assert.match(part(text, "lasts("), /let item = Item::new\(n\);[\s\S]*inspect\(&item\)/);
+    assert.match(part(text, "direct("), /consume\(&Item::new\(n\)\)/);
+    checkClient(project, "assert_eq!(library::lasts(6), 12); assert_eq!(library::direct(6), 6);");
+});
+
+test("a failed first element skips later work and a successful list keeps source order", () => {
+    const { project, diagnostic } = emit(`
+function take(counter: mut<int32>, fail: boolean): int32 {
+    counter += 1;
+    if (fail) { throw new Error("stop"); }
+    return counter;
+}
+export function trace(fail: boolean): int32 {
+    let count: int32 = 0;
+    try {
+        const rows: int32[] = [take(count, fail), take(count, false)];
+        return 10 * rows[0] + rows[1];
+    } catch (e) { return count; }
+}
+export function straight(x: int32): int32[] { return [x, x + 1]; }`);
+    assert.equal(diagnostic, null);
+    const code = project.files.find(f => f.path === "app/main.rs").text;
+    assert.doesNotMatch(part(code, "straight("), /let \w+ = x;/);
+    checkClient(
+        project,
+        "assert_eq!(library::trace(true), 1); assert_eq!(library::trace(false), 12); assert_eq!(library::straight(4), vec![4, 5]);",
+    );
+});
+
+test("a deferred write reads its old element first while an independent value stays in the argument", () => {
+    const { project, diagnostic } = emit(
+        source +
+            `
+export function independent(t: mut<Table>, n: uint32): void { add(t.rows, new Row(n)); }
+export function third(t: Table): uint32 { return t.rows[2].position; }`,
+    );
+    assert.equal(diagnostic, null);
+    const code = project.files.find(f => f.path === "app/main.rs").text;
+    assert.match(part(code, "again("), /let \w+ = Row::new\(first\.position\);/);
+    assert.match(part(code, "independent("), /add\w*\(&mut t\.rows, Row::new\(n\)\)/);
+    checkClient(
+        project,
+        "let mut a = library::table(); library::again(&mut a)?; assert_eq!(library::third(&a)?,4); let mut b = library::table(); library::independent(&mut b,7); assert_eq!(library::third(&b)?,7);",
+    );
+});

@@ -1,3 +1,24 @@
+import { is } from "@platform/core";
+import {
+    type Adjustment,
+    BoxOption,
+    CloneOption,
+    CopyOption,
+    LendOption,
+    LendTextOption,
+    OwnText,
+    OwnTextOption,
+    TakeCow,
+    RawConst,
+    RawConstant,
+    RawOutput,
+    RawRead,
+    RawResult,
+    RawStore,
+    RawStoreConst,
+    RawString,
+    RawWrite,
+} from "../tree/choices.js";
 import { concat } from "../platform/format.js";
 import { Error, type mut, type uint32 } from "@platform/core";
 import type { Id } from "@base/identity/id";
@@ -212,34 +233,53 @@ export function atomicEnd(out: mut<Writer>, row: AtomicMethod): void {
 
 // Convert precisely at the foreign boundary. NonNull's null niche
 // represents absence in both the result and an initialized output slot.
-export function addressStart(out: mut<Writer>, name: string): void {
-    if (name === "raw-output") {
+export function adjustmentStart(out: mut<Writer>, name: Adjustment): void {
+    if (is<RawOutput>(name)) {
         out.path("core::ptr::from_mut");
     }
-    if (name === "raw-result" || name === "raw-constant") {
+    if (is<RawResult>(name) || is<RawConstant>(name)) {
         out.path("core::ptr::NonNull::new");
         out.text("(");
     }
 }
 
-export function addressEnd(out: mut<Writer>, name: string): void {
-    if (name === "raw-read" || name === "raw-address") {
+export function adjustmentEnd(out: mut<Writer>, name: Adjustment): void {
+    if (is<RawRead>(name)) {
         out.text(".as_ptr().cast()");
-    } else if (name === "raw-write") {
+    } else if (is<RawWrite>(name)) {
         out.text(".as_mut_ptr().cast()");
-    } else if (name === "raw-string") {
+    } else if (is<RawString>(name)) {
         out.text(".as_ptr()");
-    } else if (name === "raw-const") {
+    } else if (is<RawConst>(name)) {
         out.text(".as_ptr().cast_const().cast()");
-    } else if (name === "raw-output") {
+    } else if (is<RawOutput>(name)) {
         out.text(".cast()");
-    } else if (name === "raw-result") {
+    } else if (is<RawResult>(name)) {
         out.text(".cast())");
-    } else if (name === "raw-constant") {
+    } else if (is<RawConstant>(name)) {
         out.text(".cast_mut().cast())");
-    } else if (name === "raw-store") {
+    } else if (is<RawStore>(name)) {
         out.text(".map_or(core::ptr::null_mut(), |p| p.as_ptr().cast())");
-    } else if (name === "raw-store-const") {
+    } else if (is<RawStoreConst>(name)) {
         out.text(".map_or(core::ptr::null(), |p| p.as_ptr().cast_const().cast())");
+    }
+    if (is<CloneOption>(name)) {
+        out.text(".cloned()");
+    } else if (is<LendTextOption>(name)) {
+        out.text(".as_deref()");
+    } else if (is<OwnTextOption>(name)) {
+        out.text(".map(str::to_owned)");
+    } else if (is<LendOption>(name)) {
+        out.text(".as_ref()");
+    } else if (is<BoxOption>(name)) {
+        out.text(".map(");
+        out.path("tsonic_runtime::Block::new");
+        out.text(")");
+    } else if (is<CopyOption>(name)) {
+        out.text(".copied()");
+    } else if (is<OwnText>(name)) {
+        out.text(".to_owned()");
+    } else if (is<TakeCow>(name)) {
+        out.text(".into_owned()");
     }
 }

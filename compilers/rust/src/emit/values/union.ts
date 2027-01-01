@@ -1,3 +1,14 @@
+import {
+    type ArmAction,
+    BorrowBlockArm,
+    CloneArm,
+    OwnTextArm,
+    ReadArm,
+    ReboxArm,
+    SameArm,
+    OwnTextOption,
+    TextSlice,
+} from "../../tree/choices.js";
 import type { InstanceKey } from "@core/storage/key";
 import { cloneValue } from "../types/generic.js";
 import { localMode } from "../frame/bindings.js";
@@ -94,7 +105,7 @@ export function nativeCode(tree: mut<Tree>, forms: Forms, code: TypeId, value: I
             armWord(forms, code, arm),
         );
         const source = tag(tree, forms, code, arm, true);
-        arms.append(tree.mappings.add(new Mapping(source, path, text ? "to_owned" : "same")));
+        arms.append(tree.mappings.add(new Mapping(source, path, text ? new OwnTextArm() : new SameArm())));
     }
     return tree.expressions.add(new Remap(value, tree.mappings.run(arms), false, false));
 }
@@ -394,7 +405,7 @@ function retag(tree: mut<Tree>, first: Remap, next: Remap): Remap | null {
         for (let j: uint32 = 0; j < next.mappings.count; j += 1) {
             const after = tree.mappings.at(tree.mappings.item(next.mappings, j));
             if (before.target.path === after.source.path && before.target.optional === after.source.optional) {
-                if (after.action !== "same") {
+                if (!is<SameArm>(after.action)) {
                     return null;
                 }
                 target = after.target;
@@ -441,9 +452,19 @@ function packPayload(frame: mut<Frame>, page: Source, source: ArmSource, target:
         return pack(frame.tree, forms, target, source.type, value);
     }
     const payload = sharedPayload(frame, page, source);
-    const value = page.program.types.kind(source.type).same(kindString)
-        ? frame.expression(new Adapt(payload, "text-slice"))
-        : payload;
+    let value = payload;
+    if (page.program.types.kind(source.type).same(kindString)) {
+        const address = frame.tree.expressionAt(payload);
+        const place = is<Address>(address) ? address.place : null;
+        const root = place === null ? null : frame.tree.expressionAt(place);
+        value =
+            place !== null &&
+            is<Variable>(root) &&
+            !frame.lentRead(page, root.name) &&
+            !frame.lentChange(page, root.name)
+                ? frame.expression(new Method(place, "as_str"))
+                : frame.expression(new Adapt(payload, new TextSlice()));
+    }
     if (optionalPayload(page.program, target) !== null) {
         return frame.expression(new Optional(value));
     }
@@ -515,7 +536,7 @@ export function convertUnion(
         }
         if (!read && source.loan && page.program.implicit(single)) {
             if (text) {
-                return frame.expression(new Adapt(origin, "option-string-owner"));
+                return frame.expression(new Adapt(origin, new OwnTextOption()));
             }
             return frame.expression(new Method(origin, page.layout.bitwise(single) ? "copied" : "cloned"));
         }
@@ -530,20 +551,24 @@ export function convertUnion(
         }
         const from = tag(frame.tree, forms, source.type, arm, source.loan);
         const to = tag(frame.tree, forms, target, arm, read);
-        let action = "same";
+        let action: ArmAction = new SameArm();
         if (source.loan && !read && page.layout.pointer(arm, readPassing) && page.program.implicit(arm)) {
-            action = page.layout.boxes.has(arm) ? "rebox" : page.layout.bitwise(arm) ? "scalar" : "clone";
+            action = page.layout.boxes.has(arm)
+                ? new ReboxArm()
+                : page.layout.bitwise(arm)
+                  ? new ReadArm()
+                  : new CloneArm();
         } else if (copyArm && !absence(page.program, arm)) {
-            action = page.layout.bitwise(arm) && !page.layout.boxes.has(arm) ? "scalar" : "clone";
+            action = page.layout.bitwise(arm) && !page.layout.boxes.has(arm) ? new ReadArm() : new CloneArm();
         } else if (reference && !absence(page.program, arm)) {
             if (page.layout.boxes.has(arm)) {
-                action = "block";
+                action = new BorrowBlockArm();
             } else if (!page.layout.pointer(arm, readPassing)) {
-                action = "scalar";
+                action = new ReadArm();
             }
         }
-        if (action === "clone" && page.program.types.kind(arm).same(kindString)) {
-            action = "to_owned";
+        if (is<CloneArm>(action) && page.program.types.kind(arm).same(kindString)) {
+            action = new OwnTextArm();
         }
         maps.append(frame.tree.mappings.add(new Mapping(from, to, action)));
     }

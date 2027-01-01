@@ -52,6 +52,14 @@ export class Source {
     readonly layout: borrow<Layout, layout>;
     readonly body: borrow<SelectedBody, body>;
     readonly cleanup: Cleanup;
+    written(): borrow<SelectedBody, this> {
+        const id = this.body.id;
+        if (is<Id<InstanceKey>>(id) && this.layout.families.groups.routine(id).same(id)) {
+            return this.layout.families.groups.written(this.layout.selection, id);
+        }
+        return this.body;
+    }
+
     wholeResult(): boolean {
         const routine = this.body.id;
         const result = this.body.signature.result;

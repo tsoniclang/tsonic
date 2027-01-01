@@ -1,3 +1,5 @@
+import { is } from "@platform/core";
+import { NativeWork, VisitWork, OptionalWork, UnboxWork, RangeWork } from "../../tree/work.js";
 import { type mut, type uint32 } from "@platform/core";
 import { concat, decimal } from "../../platform/format.js";
 import type { Tree } from "../../tree/tree.js";
@@ -28,11 +30,11 @@ function queue(out: mut<Writer>, tree: Tree, group: Queue): void {
         out.text("Job");
         out.text(decimal(i));
         out.text("(");
-        if (row.action === "range") {
+        if (is<RangeWork>(row.action)) {
             out.text("<");
         }
         renderType(out, tree, row.type, loans);
-        if (row.action === "range") {
+        if (is<RangeWork>(row.action)) {
             out.text(" as IntoIterator>::IntoIter");
         }
         out.text("),");
@@ -76,7 +78,7 @@ export function enqueue(out: mut<Writer>, tree: Tree, index: uint32, value: stri
     out.text(decimal(index));
     out.text("(");
     out.text(value);
-    if (item.action === "range") {
+    if (is<RangeWork>(item.action)) {
         out.text(".into_iter()");
     }
     out.text("))");
@@ -87,30 +89,30 @@ function resume(out: mut<Writer>, tree: Tree, row: Work, index: uint32): void {
     out.line();
     out.text("Self::Job");
     out.text(decimal(index));
-    out.text(method === "range" ? "(mut items) => { " : "(value) => { ");
-    const child = row.child;
-    if (child !== null) {
-        if (method === "range") {
+    out.text(is<RangeWork>(method) ? "(mut items) => { " : "(value) => { ");
+    if (is<RangeWork | OptionalWork | UnboxWork>(method)) {
+        const child = is<RangeWork>(method) ? method.child : is<OptionalWork>(method) ? method.child : method.child;
+        if (is<RangeWork>(method)) {
             out.text("if let Some(value) = items.next_back() { ");
             out.steps();
             out.text(".push(Self::Job");
             out.text(decimal(index));
             out.text("(items)); ");
-        } else if (method === "some") {
+        } else if (is<OptionalWork>(method)) {
             out.text("if let Some(value) = value { ");
         }
-        enqueue(out, tree, child, method === "unbox" ? "value.into_inner()" : "value");
-        out.text(method === "unbox" ? "; Ok(())" : "; } Ok(())");
-    } else if (method === "visit") {
+        enqueue(out, tree, child, is<UnboxWork>(method) ? "value.into_inner()" : "value");
+        out.text(is<UnboxWork>(method) ? "; Ok(())" : "; } Ok(())");
+    } else if (is<VisitWork>(method)) {
         out.path("tsonic_runtime::Step::step");
         out.text("(value, ");
         out.steps();
         out.text(")");
-    } else if (method === "native") {
+    } else if (is<NativeWork>(method)) {
         out.text("let _released = value; Ok(())");
     } else {
-        const fails = method === "attempt" || method === "attempt_with";
-        const executor = method === "attempt_with" || method === "release_with";
+        const fails = method.fails;
+        const executor = method.executor;
         endCall(out, fails, executor);
         out.text("value");
         if (executor) {

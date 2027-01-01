@@ -1,3 +1,4 @@
+import { type TemporaryRole } from "./choices.js";
 /** [lld]
  * Owns: Bindings: a wanted name, or none.
  * Separate the purpose of a synthetic home from its printable word.
@@ -19,9 +20,9 @@ export class LocalName implements ImplicitlyCopyable {
 }
 
 export class Temporary implements ImplicitlyCopyable {
-    readonly role: string;
+    readonly role: TemporaryRole;
     readonly word: string | null;
-    constructor(role: owned<string>, word: owned<string | null>) {
+    constructor(role: TemporaryRole, word: owned<string | null>) {
         design();
     }
 }
@@ -34,7 +35,7 @@ export class Binding implements ImplicitlyCopyable {
     /** [lld] An initial acquisition still appears before a redirected continuation. */
     redirected: boolean;
     readonly wanted: string | null;
-    readonly role: string | null;
+    readonly role: TemporaryRole | null;
     readonly local: LocalName | null;
 
     readonly parts: Id<Binding> | null;

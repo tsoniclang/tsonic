@@ -15,16 +15,46 @@ export class Queue implements ImplicitlyCopyable {
 
 // Each alternative owns either one checked end or the unvisited suffix
 // of a collection. A continuation identifies the exact child alternative.
+export class VisitWork implements ImplicitlyCopyable {}
+export class NativeWork implements ImplicitlyCopyable {}
+export class ReleaseWork implements ImplicitlyCopyable {
+    readonly fails: boolean;
+    readonly executor: boolean;
+    constructor(fails: boolean, executor: boolean) {
+        this.fails = fails;
+        this.executor = executor;
+    }
+}
+
+export type EndWork = VisitWork | NativeWork | ReleaseWork;
+
+export class RangeWork implements ImplicitlyCopyable {
+    readonly child: uint32;
+    constructor(child: uint32) {
+        this.child = child;
+    }
+}
+export class OptionalWork implements ImplicitlyCopyable {
+    readonly child: uint32;
+    constructor(child: uint32) {
+        this.child = child;
+    }
+}
+export class UnboxWork implements ImplicitlyCopyable {
+    readonly child: uint32;
+    constructor(child: uint32) {
+        this.child = child;
+    }
+}
+
 export class Work implements ImplicitlyCopyable {
     readonly queue: Queue;
     readonly type: Type;
-    readonly action: string;
-    readonly child: uint32 | null;
-    constructor(queue: Queue, type: Type, action: owned<string>, child: uint32 | null) {
+    readonly action: EndWork | RangeWork | OptionalWork | UnboxWork;
+    constructor(queue: Queue, type: Type, action: EndWork | RangeWork | OptionalWork | UnboxWork) {
         this.queue = queue;
         this.type = type;
         this.action = action;
-        this.child = child;
     }
 }
 

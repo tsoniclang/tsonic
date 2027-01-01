@@ -1,3 +1,4 @@
+import { type GateMode } from "./choices.js";
 /** [lld]
  * A structure stores its field spellings separately from its authored origin.
  * Store release binders independently of the ordinary declaration. A release requirement belongs on the implementation that calls it.
@@ -43,9 +44,9 @@ export class Start implements ImplicitlyCopyable {
 
 export class Gate implements ImplicitlyCopyable {
     readonly waits: boolean;
-    readonly mode: string;
+    readonly mode: GateMode;
     readonly release: uint32;
-    constructor(waits: boolean, mode: owned<string>, release: uint32) {
+    constructor(waits: boolean, mode: GateMode, release: uint32) {
         design();
     }
 }

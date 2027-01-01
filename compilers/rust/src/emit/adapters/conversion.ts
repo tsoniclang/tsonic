@@ -1,3 +1,26 @@
+import {
+    ArgumentHome,
+    MutableHome,
+    type Adjustment,
+    CloneOption,
+    CopyOption,
+    EmptyArrayValue,
+    LendOption,
+    LendTextOption,
+    OwnText,
+    OwnTextOption,
+    RawConst,
+    RawConstant,
+    RawOutput,
+    RawRead,
+    RawResult,
+    RawStore,
+    RawStoreConst,
+    RawString,
+    RawWrite,
+    ReadAddress,
+    TakeCow,
+} from "../../tree/choices.js";
 import { Temporary } from "../../tree/binding.js";
 import { primaryWord } from "../frame/bindings.js";
 import { argumentRole, callbackRole } from "@program/targets/selection/suggestions";
@@ -69,7 +92,7 @@ function incoming(
             child !== null && emptyArray(tree.types.at(child))
                 ? tree.expressions.add(new Method(value, "as_array"))
                 : value;
-        return tree.expressions.add(new Adapt(read, "copy"));
+        return tree.expressions.add(new Adapt(read, new ReadAddress()));
     }
     const target = type.inner;
     if (target !== null && (type.name === "&" || type.name === "&mut") && emptyArray(tree.types.at(target))) {
@@ -92,7 +115,9 @@ function incoming(
         if (!side.temporary || item === null || forms.layout.releasing.has(item) || !forms.program.implicit(item)) {
             return null;
         }
-        const owned = forms.program.types.kind(item).same(kindString) ? "option-string-owner" : "optional-copy";
+        const owned: Adjustment = forms.program.types.kind(item).same(kindString)
+            ? new OwnTextOption()
+            : new CloneOption();
         const copy = tree.expressions.add(new Adapt(value, owned));
         return tree.expressions.add(new Address(copy, false, true));
     }
@@ -113,13 +138,18 @@ function incoming(
         return type.name === "&mut" ? value : null;
     }
     if (form === "raw-variadic") {
-        return type.name === "&mut" ? tree.expressions.add(new Adapt(value, "mut")) : null;
+        return type.name === "&mut" ? value : null;
     }
     if (form === "raw-read" || form === "raw-write" || form === "raw-string") {
         if (type.name !== (form === "raw-write" ? "&mut" : "&")) {
             return null;
         }
-        return tree.expressions.add(new Adapt(value, form));
+        return tree.expressions.add(
+            new Adapt(
+                value,
+                form === "raw-read" ? new RawRead() : form === "raw-write" ? new RawWrite() : new RawString(),
+            ),
+        );
     }
     if (form === "usize" && type.name === "u64") {
         return tree.expressions.add(new Cast(value, "usize"));
@@ -135,7 +165,7 @@ function incoming(
 
 function outgoing(tree: mut<Tree>, value: Id<Expression>, form: string, type: Type): Id<Expression> | null {
     if (form === "direct" && emptyArray(type)) {
-        return tree.expressions.add(new Adapt(value, "empty-array"));
+        return tree.expressions.add(new Adapt(value, new EmptyArrayValue()));
     }
     if (form === "direct" || form === "never") {
         return value;
@@ -147,10 +177,10 @@ function outgoing(tree: mut<Tree>, value: Id<Expression>, form: string, type: Ty
         return tree.expressions.add(new Cast(value, "i64"));
     }
     if (form === "option(copy)" && type.name === "Option") {
-        return tree.expressions.add(new Adapt(value, form));
+        return tree.expressions.add(new Adapt(value, new CopyOption()));
     }
     if (form === "copy") {
-        return tree.expressions.add(new Adapt(value, form));
+        return tree.expressions.add(new Adapt(value, new ReadAddress()));
     }
     // A native loan already is the reference of the signature. Its origins come from the checked contract.
     if ((form === "borrow" && type.name === "&") || (form === "mut" && type.name === "&mut")) {
@@ -164,7 +194,7 @@ function outgoing(tree: mut<Tree>, value: Id<Expression>, form: string, type: Ty
         return null;
     }
     if (form === "copy-str" || form === "copy-string" || form === "cow-str") {
-        return tree.expressions.add(new Adapt(value, form));
+        return tree.expressions.add(new Adapt(value, form === "cow-str" ? new TakeCow() : new OwnText()));
     }
     return null;
 }
@@ -316,7 +346,7 @@ function rawAddress(
         if (!side.input || !pointerClass(forms.program, side.id)) {
             return null;
         }
-        return tree.expressions.add(new Adapt(value, text));
+        return tree.expressions.add(new Adapt(value, text === "raw-address" ? new RawRead() : new RawConst()));
     }
     // The Rust reader describes raw returns as nullable. Only a source
     // contract requiring a live address can bind one as a plain Pointer.
@@ -326,7 +356,9 @@ function rawAddress(
         pointerClass(forms.program, side.id) &&
         (text === "raw-result" || text === "raw-constant")
     ) {
-        const checked = tree.expressions.add(new Adapt(value, text));
+        const checked = tree.expressions.add(
+            new Adapt(value, text === "raw-result" ? new RawResult() : new RawConstant()),
+        );
         return tree.expressions.add(new Method(checked, "unwrap"));
     }
     const item = optionalPayload(forms.program, side.id);
@@ -338,9 +370,14 @@ function rawAddress(
             return null;
         }
     } else if (side.input) {
-        return tree.expressions.add(new Adapt(value, text === "raw-result" ? "raw-store" : "raw-store-const"));
+        return tree.expressions.add(new Adapt(value, text === "raw-result" ? new RawStore() : new RawStoreConst()));
     }
-    return tree.expressions.add(new Adapt(value, text));
+    return tree.expressions.add(
+        new Adapt(
+            value,
+            text === "raw-output" ? new RawOutput() : text === "raw-result" ? new RawResult() : new RawConstant(),
+        ),
+    );
 }
 
 export function convert(
@@ -377,7 +414,7 @@ export function convert(
         !forms.layout.pointer(side.id, readPassing) &&
         forms.layout.bitwise(side.id)
     ) {
-        return tree.expressions.add(new Adapt(value, "copy"));
+        return tree.expressions.add(new Adapt(value, new ReadAddress()));
     }
     const simple = side.input ? incoming(tree, forms, value, text, side) : outgoing(tree, value, text, side.type);
     if (simple !== null) {
@@ -419,7 +456,7 @@ export function convert(
         return outgoing(tree, raw, child, side.type);
     }
     if (!side.input && spelling === "deref") {
-        const raw = tree.expressions.add(new Adapt(value, "copy"));
+        const raw = tree.expressions.add(new Adapt(value, new ReadAddress()));
         return outgoing(tree, raw, child, side.type);
     }
     const name = side.type.name;
@@ -447,7 +484,7 @@ export function convert(
         const empty = spelling === "array" && emptyArray(side.type);
         const source = empty && side.input ? tree.expressions.add(new Method(value, "into_array")) : value;
         const result = tree.expressions.add(new Converted(source, local, spelling, body, side.close));
-        return empty && !side.input ? tree.expressions.add(new Adapt(result, "empty-array")) : result;
+        return empty && !side.input ? tree.expressions.add(new Adapt(result, new EmptyArrayValue())) : result;
     }
     return null;
 }
@@ -562,23 +599,23 @@ function argument(
     ) {
         const item = optionalPayload(forms.program, side.id);
         const text = item !== null && forms.program.types.kind(item).same(kindString);
-        return tree.expressions.add(new Adapt(value, text ? "option-string-read" : "option-read"));
+        return tree.expressions.add(new Adapt(value, text ? new LendTextOption() : new LendOption()));
     }
     if (conversion === "&mut") {
         return name === "&mut" ? value : null;
     }
     if (conversion === "&") {
-        return name === "&" ? value : tree.expressions.add(new Adapt(value, "copy"));
+        return name === "&" ? value : tree.expressions.add(new Adapt(value, new ReadAddress()));
     }
     if (conversion === "ref-copy(copy)") {
-        const inner = tree.expressions.add(new Adapt(value, "copy"));
-        return name === "&" ? inner : tree.expressions.add(new Adapt(inner, "copy"));
+        const inner = tree.expressions.add(new Adapt(value, new ReadAddress()));
+        return name === "&" ? inner : tree.expressions.add(new Adapt(inner, new ReadAddress()));
     }
     if (conversion === "str" || conversion === "ref-copy(copy-str)") {
         if (name !== "&") {
             return null;
         }
-        return conversion === "str" ? value : tree.expressions.add(new Adapt(value, "copy"));
+        return conversion === "str" ? value : tree.expressions.add(new Adapt(value, new ReadAddress()));
     }
     return convert(tree, forms, value, conversion, side);
 }
@@ -606,7 +643,7 @@ function callback(tree: mut<Tree>, forms: Forms, type: TypeId, input: CallbackIn
             return null;
         }
         const name = tree.bindings.add(
-            new Binding(null, new Temporary("argument", primaryWord(argumentRole.names(null))), false, null),
+            new Binding(null, new Temporary(new ArgumentHome(), primaryWord(argumentRole.names(null))), false, null),
         );
         names.append(name);
         const variable = tree.expressions.add(new Variable(name));
@@ -628,7 +665,7 @@ function callback(tree: mut<Tree>, forms: Forms, type: TypeId, input: CallbackIn
         callerArgument(tree, args, false);
     }
     const local = tree.bindings.add(
-        new Binding(null, new Temporary("callback", primaryWord(callbackRole.names(null))), false, null),
+        new Binding(null, new Temporary(new MutableHome(), primaryWord(callbackRole.names(null))), false, null),
     );
     const form = forms.layout.arrow(forms.program, type);
     const held = input.owned && !form.pointer;
