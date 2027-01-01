@@ -97,8 +97,8 @@ __extension List(Planned):
             abort("a defect of the compiler: an element that cannot move")
 
 
-comptime ReadOf[T: Movable, o: ImmOrigin]: Copyable & Deinitable = StringSpan[o] if T == String else (
-    downcast[T, Copyable & Deinitable] if conforms_to(T, TrivialRegisterPassable) else Pointer[T, o]
+comptime ReadOf[T: Movable, o: ImmOrigin]: ImplicitlyCopyable & Deinitable = StringSpan[o] if T == String else (
+    downcast[T, ImplicitlyCopyable & Deinitable] if conforms_to(T, TrivialRegisterPassable) else Pointer[T, o]
 )
 
 
@@ -108,7 +108,7 @@ def lendany[T: Movable, //, o: ImmOrigin](ref[o] value: T) -> ReadOf[T, o]:
     comptime if T == String:
         return rebind_var[ReadOf[T, o]](rebind[StringSpan[o]](StringSpan(rebind[String](value))))
     elif conforms_to(T, TrivialRegisterPassable):
-        return rebind_var[ReadOf[T, o]](rebind[downcast[T, Copyable & Deinitable]](value).copy())
+        return rebind_var[ReadOf[T, o]](rebind[downcast[T, ImplicitlyCopyable & Deinitable]](value))
     else:
         return rebind_var[ReadOf[T, o]](Pointer(to=value))
 
@@ -119,6 +119,6 @@ def copyany[T: Movable, o: ImmOrigin](loan: ReadOf[T, o]) -> T:
     comptime if T == String:
         return rebind_var[T](String(rebind[StringSpan[o]](loan)))
     elif conforms_to(T, TrivialRegisterPassable):
-        return rebind_var[T](loan.copy())
+        return rebind_var[T](loan)
     else:
         return rebind_var[T](rebind[Pointer[downcast[T, Copyable], o]](loan)[].copy())
