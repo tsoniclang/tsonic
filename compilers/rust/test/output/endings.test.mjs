@@ -656,5 +656,5 @@ export function run(): void { finishBoth(left, right); }
     assert.equal(diagnostic, null);
     const main = project.files.find(file => file.path === "app/main.rs").text;
     assert.equal(main.match(/\bfn finish(?:_\d+)?[<(]/g)?.length, 1, main);
-    runClient(project, "fn main() { library::run().unwrap(); }");
+    runClient(project, "fn main() { let (): () = library::run(); }");
 });
