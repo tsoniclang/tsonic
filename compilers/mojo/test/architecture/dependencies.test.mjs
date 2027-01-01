@@ -161,6 +161,14 @@ async function installed(root, seen, add) {
     }
 }
 
+const gpuModules = new Set([
+    "max.gpu",
+    "max.gpu.host",
+    "max.gpu.host.device_attribute",
+    "max.gpu.host.device_graph",
+    "max.gpu.primitives.warp",
+]);
+
 function imports(source, area, add, linked = []) {
     const statement = /^\s*(?:from\s+([\w.]+)\s+import\s+.+|import\s+([^#\n]+))/gm;
     for (const [, from, modules] of source.matchAll(statement)) {
@@ -174,6 +182,7 @@ function imports(source, area, add, linked = []) {
                 area,
                 name,
                 linked.includes(name) ||
+                    (area === "@tsonic/platform-mojo" && gpuModules.has(name)) ||
                     ["std", "tsonic_runtime", "tsonic_program", "tsonic_frames", "tsonic_types"].includes(root),
             );
         }
@@ -208,6 +217,11 @@ function javascript(files, area, add) {
 }
 
 function pixi(source, area, add) {
+    const pins = new Map([["mojo-compiler", "==1.3.0"]]);
+    const gpu = area === "@tsonic/gpu";
+    if (gpu) {
+        pins.set("max-core", "==26.8.0");
+    }
     let section;
     for (const line of source.split("\n").map(s => s.trim())) {
         if (!line || line.startsWith("#")) {
@@ -219,7 +233,16 @@ function pixi(source, area, add) {
             continue;
         }
         const entry = /^([\w-]+)\s*=\s*"([^"]+)"\s*(?:#.*)?$/.exec(line);
-        add(area, line, section === "[dependencies]" && entry?.[1] === "mojo-compiler" && entry[2] === "==1.3.0");
+        const allowed = section === "[dependencies]" && entry !== null && pins.get(entry[1]) === entry[2];
+        add(area, line, allowed);
+        if (allowed) {
+            pins.delete(entry[1]);
+        }
+    }
+    if (gpu) {
+        for (const [name, version] of pins) {
+            add(area, "missing " + name + " " + version, false);
+        }
     }
 }
 
@@ -265,6 +288,53 @@ test("reject indirect packages, misleading scopes, alias targets and nonstandard
     );
     pixi('[dependencies]\nmojo-compiler = "==1.3.0"\nthird = "1"', "package", rows.add);
     assert.equal(rows.rejected.size, 6);
+});
+
+test("only the GPU package pairs the pinned MAX runtime with the pinned Mojo compiler", () => {
+    const compiler = 'mojo-compiler = "==1.3.0"';
+    const max = 'max-core = "==26.8.0"';
+    for (const [area, lines, allowed] of [
+        ["@tsonic/gpu", [compiler, max], true],
+        ["@tsonic/gpu", [max, compiler], true],
+        ["@tsonic/gpu", [compiler], false],
+        ["@tsonic/gpu", [max], false],
+        ["@tsonic/gpu", [compiler, 'max-core = "==26.8.1"'], false],
+        ["@tsonic/gpu", ['mojo-compiler = "==1.3.1"', max], false],
+        ["@tsonic/gpu", [compiler, max, 'max-core-extra = "==26.8.0"'], false],
+        ["@tsonic/gpu", [compiler, max, max], false],
+        ["@tsonic/gpu-extra", [compiler, max], false],
+        ["@tsonic/platform-mojo", [compiler, max], false],
+    ]) {
+        const rows = inventory();
+        pixi(["[dependencies]", ...lines].join("\n"), area, rows.add);
+        assert.equal(rows.rejected.size === 0, allowed, area + " " + lines.join(", "));
+    }
+});
+
+test("only the Mojo platform imports the five GPU modules", () => {
+    const platform = "@tsonic/platform-mojo";
+    const rows = inventory();
+    imports(
+        "from max.gpu import global_idx\nimport max.gpu.host, max.gpu.host.device_attribute\n" +
+            "from max.gpu.host.device_graph import DeviceGraph\nimport max.gpu.primitives.warp as warp",
+        platform,
+        rows.add,
+    );
+    assert.equal(rows.listed.size, 5);
+    assert.equal(rows.rejected.size, 0);
+    for (const [area, name] of [
+        [platform, "max"],
+        [platform, "max.gpu.host.other"],
+        [platform, "max.gpu.host.device_graph_extra"],
+        [platform, "max.gpu.primitives"],
+        [platform + "-extra", "max.gpu"],
+        ["@tsonic/gpu", "max.gpu.host"],
+        ["output", "max.gpu.primitives.warp"],
+    ]) {
+        const denied = inventory();
+        imports("import " + name, area, denied.add);
+        assert.deepEqual([...denied.rejected], [area + " -> " + name]);
+    }
 });
 
 test("only the two compiler tool edges use the pinned TypeScript version", () => {
@@ -327,7 +397,7 @@ test("library dependencies and native module imports", async context => {
             locked(await manifest(join(path, "package-lock.json")), rows.add);
         }
         const native = join(path, "pixi.toml");
-        if (existsSync(native)) {
+        if (area === "@tsonic/gpu" || existsSync(native)) {
             pixi(await read(native), area, rows.add);
         }
         await sources(join(path, "src"), area, rows.add);
