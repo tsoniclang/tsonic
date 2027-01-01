@@ -237,6 +237,8 @@ A steady value never waits in a synchronous body: a literal, a module constant o
 | `f(x.count, x.add())` | a home for `x.count`, because the call changes `x` |
 | `f(first(), second())` | none, both stand in order |
 | `f(first(), a[index()])` with a home for the index | a home for `first()`, which has to run before the statement of the index |
+| `const p: mut<T> = a[i]; p.add()`, and nothing assigns `i` | none for `i`. The change reaches the element, and the index only selects it |
+| `const p: mut<T> = a[i]; i = 0; p.add()` | a home for `i`, because the variable itself changes |
 | `compare(5)` with a lent constant | none, the reader takes it at once |
 | `start(5)` whose task keeps the loan | a home for the constant |
 
