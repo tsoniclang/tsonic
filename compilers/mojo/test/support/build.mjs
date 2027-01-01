@@ -247,8 +247,9 @@ export function buildMojo(source, options = [], expected = []) {
     throw failure;
 }
 
-export function runMojo(source, options = []) {
-    return limited(buildMojo(source, options), []);
+export function runMojo(source, options = [], check) {
+    const flags = check ? [...options, ...check.flags] : options;
+    return limited(buildMojo(source, flags), [], {}, check);
 }
 
 export { join };

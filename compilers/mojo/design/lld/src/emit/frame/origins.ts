@@ -13,6 +13,12 @@ import type { Run } from "../../tree/run.js";
 import type { Type } from "../../tree/type.js";
 import type { Link } from "./link.js";
 
+/** [lld] Give the origins in one stored type their own input parameters. A constructor
+ * or a typed release step reuses those parameters throughout its signature and body. */
+export function argumentLoans(link: mut<Link>, value: Id<Type>): Id<Type> {
+    design();
+}
+
 /** [lld] Enter the explicit constructor with the closed class arguments. Bind the
  * origins inside each argument by declaration position, independently of every other
  * argument. Keep the arguments even when no origin parameter is needed. */
@@ -20,7 +26,7 @@ export function bindArguments(link: mut<Link>, owner: TypeId, value: Id<Type>): 
     design();
 }
 
-/** [lld] Substitute the argument of the declared class parameter only. Types that
+/** [lld] Only an active constructor supplies a class parameter. With no constructor arguments, skip the lookup before inspecting the result type. Types that
  * happen to equal an application do not select that parameter. */
 export function boundArgument(link: Link, owner: TypeId, declared: TypeId | null): Id<Type> | null {
     design();

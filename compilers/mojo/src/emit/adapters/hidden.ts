@@ -5,7 +5,13 @@ import { Error, is, move, type mut, type uint32 } from "@platform/core";
 import { rowAt, rowCount } from "@platform/list";
 import type { TypeId } from "@types/rows/type-rows";
 import { plainType } from "../../layout/shape.js";
-import { runtimeKnown, runtimeStepblock, runtimeStepobject, runtimeTakeobject } from "../../runtime/catalog.js";
+import {
+    runtimeKnown,
+    runtimePayloadtype,
+    runtimeStepblock,
+    runtimeStepobject,
+    runtimeTakeobject,
+} from "../../runtime/catalog.js";
 import type { Expression } from "../../tree/expression.js";
 import { operatorEqual } from "../../tree/operator.js";
 import { If, type Statement } from "../../tree/statement.js";
@@ -16,7 +22,7 @@ import { ending } from "../releases/ending.js";
 import { objectName, captureCount, captureName, captureSlot, environmentType } from "../types/environment.js";
 import { binary, type ExpressionId, integer, load, member, method0, shown } from "../frame/expression.js";
 import type { Step } from "../releases/stepped.js";
-import { valueType } from "../types/typing.js";
+import { valueType, wildcard } from "../types/typing.js";
 
 // step.place().name
 function part(step: mut<Step>, name: string): ExpressionId {
@@ -30,7 +36,13 @@ function object(step: mut<Step>, statements: mut<IdList<Statement>>, concrete: T
     const given = part(step, objectName);
     if (number !== null) {
         const list = step.list();
-        const after = integer(step.link.tree, number);
+        const stored = valueType(step.link, concrete);
+        let place = given;
+        if (wildcard(step.link, stored)) {
+            const pointer = applied(step.link, runtimeKnown, stored, given);
+            place = load(step.link.tree, pointer, true);
+        }
+        const after = step.callback(concrete, number, place, runtimePayloadtype);
         let inputs = new IdList<Expression>();
         inputs.append(given);
         inputs.append(list);
@@ -48,11 +60,9 @@ function object(step: mut<Step>, statements: mut<IdList<Statement>>, concrete: T
 function environment(step: mut<Step>, statements: mut<IdList<Statement>>, id: ClosureId): void {
     const given = part(step, objectName);
     const block = step.list();
-    const zero = integer(step.link.tree, 0);
     let inputs = new IdList<Expression>();
     inputs.append(given);
     inputs.append(block);
-    inputs.append(zero);
     const freed = runtimeCalls(step.link, runtimeStepblock, inputs);
     step.call(statements, freed);
     const form = environmentType(step.link, id);

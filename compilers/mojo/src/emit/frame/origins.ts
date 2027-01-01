@@ -30,7 +30,7 @@ import type { Link } from "./link.js";
 
 // Applied parameters own the origins inside them. The containing record owns
 // the loan of the parameter, even if it also stores that loan as a type argument.
-function argumentLoans(link: mut<Link>, value: Id<Type>): Id<Type> {
+export function argumentLoans(link: mut<Link>, value: Id<Type>): Id<Type> {
     const name = link.tree.types.at(value).name;
     const from = link.tree.types.at(value).inputs;
     if (from.count === 0) {
@@ -78,8 +78,11 @@ function argumentIndex(link: Link, owner: TypeId, declared: TypeId | null): uint
 
 export function boundArgument(link: Link, owner: TypeId, declared: TypeId | null): Id<Type> | null {
     const args = link.constructorArguments;
+    if (args === null) {
+        return null;
+    }
     const index = argumentIndex(link, owner, declared);
-    return args === null || index === null ? null : link.tree.types.item(args, index);
+    return index === null ? null : link.tree.types.item(args, index);
 }
 
 export function finishArguments(link: mut<Link>, owner: TypeId, value: Id<Type>): Id<Type> {

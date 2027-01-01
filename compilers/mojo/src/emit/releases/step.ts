@@ -1,3 +1,7 @@
+import { Specialize } from "../../tree/expression.js";
+import { intrinsicAnyType, intrinsicNoneType } from "../../tree/intrinsic.js";
+import type { Run } from "../../tree/run.js";
+import { argumentLoans } from "../frame/origins.js";
 import { Cleanup, type Field } from "@core/storage/layout";
 import { Id } from "@base/identity/id";
 import { IdList } from "@base/identity/list";
@@ -10,9 +14,11 @@ import { fieldAt, fieldRun } from "../../layout/class.js";
 import { plainType } from "../../layout/shape.js";
 import { insideOf } from "../../layout/step.js";
 import { dispatched, onlyArm, tagged } from "../../layout/union.js";
-import { concat, decimal } from "../../platform/format.js";
 import {
     runtimeAddressof,
+    runtimeReleaseAction,
+    runtimeReleasePayload,
+    runtimePayloadtype,
     runtimeEndvalue,
     runtimeFailure,
     runtimeForget,
@@ -30,25 +36,21 @@ import { FunctionItem } from "../../tree/item.js";
 import { absent } from "../../tree/literal.js";
 import { operatorEqual, operatorIs } from "../../tree/operator.js";
 import { Routine } from "../../tree/routine.js";
+import { Evaluate, Handler, If, Inferred, Protect, Return, type Statement, Variable } from "../../tree/statement.js";
 import {
-    Evaluate,
-    Handler,
-    If,
-    Inferred,
-    jumpBreak,
-    Protect,
-    Return,
-    type Statement,
-    Variable,
-    While,
-} from "../../tree/statement.js";
-import { Parameter, conventionChange, conventionOwn, Outcome } from "../../tree/type.js";
+    Parameter,
+    TypeParameter,
+    type Type,
+    conventionRead,
+    conventionChange,
+    conventionOwn,
+    Outcome,
+} from "../../tree/type.js";
 import { runtimeCall } from "../adapters/apply.js";
 import {
     binary,
     type ExpressionId,
     integer,
-    invoke1,
     invoke2,
     member,
     method0,
@@ -56,27 +58,18 @@ import {
     reference,
     take,
     typeValue,
-    negated,
     shown,
 } from "../frame/expression.js";
 import { containerRelease, ending, hooked, released, releaseProducer, stepRelease } from "./ending.js";
 import { hidden } from "../adapters/hidden.js";
 import type { Link } from "../frame/link.js";
 import { still } from "../slots/moved.js";
-import { add, call, Step } from "./stepped.js";
-import { loopParameter } from "../frame/arguments.js";
-import { openInput, valueType } from "../types/typing.js";
+import { add, call, Step, binderName, stepName } from "./stepped.js";
+import { loopParameter, loopInput } from "../frame/arguments.js";
+import { openInput, valueType, runtime1 } from "../types/typing.js";
 import { itemName } from "../values/fields.js";
 import { owningRelease } from "./pending.js";
 import { armBranch } from "../types/variant.js";
-
-const runner = "runsteps";
-// The same for types whose release needs the loop.
-const loopedRunner = "runlooped";
-
-function stepName(number: uint32): string {
-    return concat("step_", decimal(number));
-}
 
 // Whether the output releases values of the type by steps.
 // A type in a signature can have layout alone, with no consuming site. The adapter
@@ -288,43 +281,89 @@ function content(step: mut<Step>): IdList<Statement> {
     return move(result);
 }
 
-function releasesInput(link: mut<Link>, binding: Id<Binding>): IdList<Parameter> {
-    let inputs = new IdList<Parameter>();
-    const type = link.runtimeType(runtimeReleases);
-    inputs.append(link.tree.parameters.add(new Parameter(conventionChange, binding, type)));
-    return move(inputs);
-}
-
-function write(
+function routine(
     link: mut<Link>,
     name: string,
     inputs: IdList<Parameter>,
-    throws: boolean,
+    outcome: Outcome,
     statements: IdList<Statement>,
-): void {
+): FunctionItem {
     const binding = link.common(name);
-    const error = throws ? link.runtimeType(runtimeFailure) : null;
     const parameters = link.tree.parameters.run(inputs);
     const body = link.tree.block(statements);
-    link.item(new FunctionItem(binding, new Routine(parameters, new Outcome(null, error), body, false, null)));
+    return new FunctionItem(binding, new Routine(parameters, outcome, body, false, null));
 }
 
-// def step_1(mut releases: Releases) raises Failure
+// Infer every origin from the actual payload and return a thin function with those arguments.
+function writeBinder(
+    link: mut<Link>,
+    number: uint32,
+    variables: Run<TypeParameter>,
+    executor: Id<Type>,
+    payload: Id<Type>,
+): void {
+    let args = new IdList<Type>();
+    for (let i: uint32 = 0; i < variables.count; i += 1) {
+        const id = link.tree.typeParameters.item(variables, i);
+        const key = link.tree.typeParameters.at(id).binding;
+        args.append(link.plain(key));
+    }
+    const actual = link.tree.types.run(args);
+    const binding = link.common(stepName(number));
+    const callee = link.tree.addExpression(new Specialize(binding, actual));
+    let statements = new IdList<Statement>();
+    add(link, statements, new Return(callee));
+    let inputs = new IdList<Parameter>();
+    const token = link.tree.bindings.add(new Binding("payload"));
+    const witness = runtime1(link, runtimeReleasePayload, payload);
+    inputs.append(link.tree.parameters.add(new Parameter(conventionRead, token, witness)));
+    const output = runtime1(link, runtimeReleaseAction, executor);
+    let item = routine(link, binderName(number), inputs, new Outcome(output, null), statements);
+    item.variables = variables;
+    link.item(item);
+}
+
+// Steps that need no executor may run on either kind of traversal.
 function writeStep(link: mut<Link>, type: TypeId, number: uint32): void {
-    const releases = link.tree.bindings.add(new Binding("releases"));
-    let inputs = releasesInput(link, releases);
-    const loop = link.layout.releaseLooped(type) ? loopParameter(link, inputs) : null;
-    let step = new Step(link, releases, type, loop);
+    const looped = link.layout.releaseLooped(type);
+    let vars = new IdList<TypeParameter>();
+    let executor = link.plain(intrinsicNoneType);
+    if (looped) {
+        executor = loopInput(link).type;
+    } else {
+        const key = link.tree.bindings.add(new Binding("Executor"));
+        const bound = link.plain(intrinsicAnyType);
+        vars.append(link.tree.typeParameters.add(new TypeParameter(key, bound, null)));
+        executor = link.plain(key);
+    }
+    const stored = valueType(link, type);
+    const payload = argumentLoans(link, stored);
+    const generics = vars.count() === 0 ? null : link.tree.typeParameters.run(vars);
+    const variables = link.signature(generics);
+    if (!payload.same(stored) && variables !== null) {
+        writeBinder(link, number, variables, executor, payload);
+    }
+    let step = new Step(link, type, executor, payload);
+    let inputs = new IdList<Parameter>();
+    const stack = runtime1(step.link, runtimeReleases, executor);
+    inputs.append(step.link.tree.parameters.add(new Parameter(conventionChange, step.releases, stack)));
+    if (looped) {
+        step.loop = loopParameter(step.link, inputs);
+    } else {
+        const unused = step.link.tree.bindings.add(new Binding("executor"));
+        inputs.append(step.link.tree.parameters.add(new Parameter(conventionRead, unused, executor)));
+    }
     const statements = content(step);
-    write(step.link, stepName(number), inputs, true, statements);
+    const error = step.link.runtimeType(runtimeFailure);
+    let item = routine(step.link, stepName(number), inputs, new Outcome(null, error), statements);
+    item.variables = variables;
+    step.link.item(item);
 }
 
 // Only a throwing type can leave an error. Forget the shell of a stack value even on failure.
 function run(step: mut<Step>, work: ExpressionId, forget: ExpressionId | null): Statement {
-    const name = step.link.common(step.loop === null ? runner : loopedRunner);
-    const callee = reference(step.link.tree, name);
-    const loop = step.loop;
-    const started = loop === null ? invoke1(step.link.tree, callee, work) : invoke2(step.link.tree, callee, work, loop);
+    const loop = step.loop ?? step.link.tree.addExpression(absent);
+    const started = method1(step.link.tree, work, "run", loop);
     const throws = step.link.layout.releasing.throws(step.type);
     if (throws && forget === null) {
         return new Evaluate(started, true);
@@ -398,8 +437,9 @@ function entry(step: mut<Step>, held: ExpressionId, number: uint32): IdList<Stat
         }
     }
     const at = runtimeCall(step.link, runtimeAddressof, held);
-    const first = integer(step.link.tree, number);
-    const list = step.link.runtimeType(runtimeReleases);
+    const type = step.type;
+    const first = step.callback(type, number, held, runtimePayloadtype);
+    const list = runtime1(step.link, runtimeReleases, step.executor);
     const callee = typeValue(step.link.tree, list);
     const initial = invoke2(step.link.tree, callee, at, first);
     add(step.link, statements, new Variable(step.releases, list, initial));
@@ -416,7 +456,6 @@ function entry(step: mut<Step>, held: ExpressionId, number: uint32): IdList<Stat
 // def release_1(var value: Node) raises Failure
 function writeRelease(link: mut<Link>, type: TypeId, number: uint32): void {
     const value = link.tree.bindings.add(new Binding("value"));
-    const releases = link.tree.bindings.add(new Binding("releases"));
     const stored = valueType(link, type);
     const form = openInput(link, stored);
     let inputs = new IdList<Parameter>();
@@ -424,75 +463,17 @@ function writeRelease(link: mut<Link>, type: TypeId, number: uint32): void {
     const loop = link.layout.releaseLooped(type) ? loopParameter(link, inputs) : null;
     const held = reference(link.tree, value);
     const throws = link.layout.releasing.throws(type);
-    let step = new Step(link, releases, type, loop);
+    const executor = loop === null ? link.plain(intrinsicNoneType) : loopInput(link).type;
+    let step = new Step(link, type, executor, stored);
+    step.loop = loop;
     const statements = entry(step, held, number);
-    write(step.link, stepRelease(number), inputs, throws, statements);
+    const error = throws ? step.link.runtimeType(runtimeFailure) : null;
+    const item = routine(step.link, stepRelease(number), inputs, new Outcome(null, error), statements);
+    step.link.item(item);
 }
 
-// def runsteps(mut releases: Releases) raises Failure: calls the step of each entry until nothing is left. With the loop it
-// can call every step, and without it those that do not need it.
-function writeRunner(link: mut<Link>, looped: boolean): void {
-    const releases = link.tree.bindings.add(new Binding("releases"));
-    let inputs = releasesInput(link, releases);
-    const loop = looped ? loopParameter(link, inputs) : null;
-    let rest: Block | null = null;
-    for (let position = link.program.types.count(); position > 0; position -= 1) {
-        const type = new Id<TypeRow>(position - 1);
-        const number = link.layout.steps.at(type);
-        const needs = link.layout.releaseLooped(type);
-        if (number === null || !used(link, type) || link.names.structs.pending.has(type) || (needs && !looped)) {
-            continue;
-        }
-        const list = reference(link.tree, releases);
-        const name = link.common(stepName(number));
-        const callee = reference(link.tree, name);
-        let one = new IdList<Statement>();
-        const stepped =
-            loop !== null && needs ? invoke2(link.tree, callee, list, loop) : invoke1(link.tree, callee, list);
-        call(link, one, stepped);
-        const yes = link.tree.block(one);
-        if (rest === null) {
-            rest = yes;
-            continue;
-        }
-        const step = member(link.tree, list, "step");
-        const wanted = integer(link.tree, number);
-        const test = binary(link.tree, operatorEqual, step, wanted);
-        let outer = new IdList<Statement>();
-        add(link, outer, new If(test, yes, rest));
-        rest = link.tree.block(outer);
-    }
-    if (rest === null) {
-        return;
-    }
-    const list = reference(link.tree, releases);
-    const failure = link.tree.bindings.add(new Binding("failure"));
-    const error = reference(link.tree, failure);
-    const caught = take(link.tree, error);
-    const failed = method1(link.tree, list, "fail", caught);
-    let store = new IdList<Statement>();
-    call(link, store, failed);
-    let inside = new IdList<Statement>();
-    const handler = new Handler(failure, link.tree.block(store));
-    add(link, inside, new Protect(rest, handler, null));
-    let statements = new IdList<Statement>();
-    const advance = method0(link.tree, list, "advance");
-    const done = negated(link.tree, advance);
-    let stop = new IdList<Statement>();
-    add(link, stop, jumpBreak);
-    const end = link.tree.block(stop);
-    add(link, inside, new If(done, end, null));
-    const body = link.tree.block(inside);
-    add(link, statements, new While(null, body));
-    const finished = method0(link.tree, list, "finish");
-    call(link, statements, finished);
-    write(link, looped ? loopedRunner : runner, inputs, true, statements);
-}
-
-// The steps of all types of the output that have one, the function that calls them, and the release of a value from outside.
+// Only the types that actually require traversal get steps.
 export function writeSteps(link: mut<Link>): void {
-    let looped = false;
-    let direct = false;
     for (let position: uint32 = 0; position < link.program.types.count(); position += 1) {
         const type = new Id<TypeRow>(position);
         const number = link.layout.steps.at(type);
@@ -503,18 +484,7 @@ export function writeSteps(link: mut<Link>): void {
             owningRelease(link, type, number);
             continue;
         }
-        if (link.layout.releaseLooped(type)) {
-            looped = true;
-        } else {
-            direct = true;
-        }
         writeStep(link, type, number);
         writeRelease(link, type, number);
-    }
-    if (direct) {
-        writeRunner(link, false);
-    }
-    if (looped) {
-        writeRunner(link, true);
     }
 }

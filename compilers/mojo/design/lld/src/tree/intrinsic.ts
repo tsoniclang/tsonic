@@ -20,6 +20,7 @@ class NumberName implements ImplicitlyCopyable {
 
 export type { Intrinsic, NumberName };
 
+export const intrinsicAnyType = new Intrinsic("AnyType");
 export const intrinsicMovable = new Intrinsic("Movable");
 export const intrinsicCopyable = new Intrinsic("Copyable");
 export const intrinsicImplicitlyCopyable = new Intrinsic("ImplicitlyCopyable");

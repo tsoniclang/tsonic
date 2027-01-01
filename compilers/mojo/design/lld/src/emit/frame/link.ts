@@ -110,7 +110,7 @@ export class Link {
         design();
     }
 
-    /** [lld] Name an origin inside an applied class argument for this constructor only.
+    /** [lld] Name an origin in a class argument or the payload of a typed release continuation.
      * Its input and explicit receiver use the same name. Leave the owner's loan slots alone. */
     argumentOrigin(this: mut<Link>, change: boolean): Id<Type> {
         design();
