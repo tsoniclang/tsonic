@@ -2,6 +2,7 @@
  * The published use of one child: access, mode, points, home, backing and activation. Each answer has one owner. The
  * access comes from the verified transfer, the mode of a call input from the called signature, and the home from
  * saving.ts. This file combines them and adds the order between operands.
+ * An immediate consumer may receive a freshly computed operand even if the verifier introduced a place for its address. Choose a save when the operand must survive a later saved child or a deferred use.
  */
 
 import { design } from "../../../design.js";

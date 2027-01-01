@@ -130,6 +130,12 @@ export class BodyRows {
     }
 
     /** [lld] Fail on an unsealed build. A proof-only Body cannot be constructed. */
+    /** [lld] A static requirement can fail at this exact invocation in another member.
+     * Domain zero of the joined table holds declared end duties, domain one holds additional failing calls. */
+    joinedCall(id: OperationId): boolean {
+        design();
+    }
+
     /** [lld] Read the joined duty at the original slot of a written proof. A generated
      * home or an ordinary application has no additional obligation. */
     joinedEnd(slot: SlotId): uint32 {

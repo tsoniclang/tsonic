@@ -7,6 +7,7 @@
  * Build one slot producer index for use binding, access, homes and later observations. The questions about one use
  * stand beside this index: held.ts, saving.ts and operands.ts.
  * The working indices die when publication finishes.
+ * Build the selected action plan once before choosing homes. Use the same plan when publishing departures.
  */
 
 import type { Uint32Vector } from "../../../base/identity/uint32-vector.js";
@@ -18,6 +19,7 @@ import type { StorageUses } from "../selection/storage.js";
 import type { Frame, Install } from "../../../core/bodies/release.js";
 import type { BindingRef, BodyStamp, ExpressionRef, Point } from "../../../core/bodies/structure.js";
 import type { PointUses } from "../../../core/bodies/uses.js";
+import type { Actions } from "../control/exits.js";
 import type { Verified } from "../../../core/bodies/verified.js";
 import type { ConstantId } from "../../../core/storage/constant.js";
 import type { PlaceId } from "../../../core/storage/place.js";
@@ -81,6 +83,7 @@ export class Observations {
     readonly owner: BodyStamp;
     /** [lld] Borrow the verified body addressed by number. */
     readonly code: borrow<Verified, program>;
+    readonly actions: Actions;
     /** [lld] Index that body's links once for uses, outcomes and suspension. */
     readonly names: origins<BodyNames, program | selected>;
     readonly points: PointUses;

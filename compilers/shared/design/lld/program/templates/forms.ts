@@ -8,6 +8,7 @@
  * Never change a closed application or use a target to construct proof steps.
  * Use the declaration identity across reconstructions of the same template.
  * A fresh occurrence stamp identifies a tree and cannot identify a declaration.
+ * Join failures of direct static requirements at their expression positions, independently of the joined ends. Recheck exactly the missing duties and call outcomes. A member with every duty and route uses its ordinary proof.
  */
 import { design } from "../../design.js";
 import type { Arena } from "../../base/identity/arena.js";

@@ -1,3 +1,4 @@
+import { Actions, ActionScope, type Retained } from "../control/exits.js";
 import { heldReads } from "./held.js";
 import type { Body, TemplateTypes } from "../../../core/bodies/body.js";
 import { BodyNames, Suggestion } from "../selection/suggestions.js";
@@ -14,7 +15,7 @@ import {
 } from "../../../core/bodies/expressions.js";
 import { Fillers, wholeSlot } from "../../../core/bodies/fillers.js";
 import { type Child } from "../../../core/bodies/links.js";
-import { Install, type Frame, type Support as ProofSupport } from "../../../core/bodies/release.js";
+import { type Action, Install, type Frame, type Support as ProofSupport } from "../../../core/bodies/release.js";
 import {
     BindingRef,
     type BodyStamp,
@@ -178,6 +179,7 @@ export class Observations {
     readonly domain: Domain;
     readonly owner: BodyStamp;
     readonly code: borrow<Verified, program>;
+    readonly actions: Actions;
     readonly names: origins<BodyNames, program | selected>;
     readonly points: PointUses;
     readonly homes: Homes;
@@ -213,7 +215,13 @@ export class Observations {
         let names = new BodyNames(program, selected.names, code);
         const makers = new Fillers(code.body);
         const points = new PointUses(code, makers);
-        let homes = new Homes(program, selected, new PublishedProof(number, code), points, makers);
+        let kept = createList<Retained>();
+        for (let i: uint32 = 0; i < code.actionCount(); i += 1) {
+            appendRow<Retained>(kept, new Id<Action>(i));
+        }
+        const actions = new Actions(program, code, kept, new ActionScope(selected, number));
+        let homes = new Homes(program, selected, new PublishedProof(number, code, actions), points, makers);
+        this.actions = move(actions);
         const transfers = new Transfers(program, code, homes.outline, points, homes.delayed);
         this.movedPlaces = homes.transferred(transfers);
         const tree = code.body.structure();

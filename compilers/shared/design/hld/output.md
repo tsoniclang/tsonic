@@ -148,6 +148,11 @@ substitution at each position. In `pair<A, B>(a: A, b: B)`, both actuals can be 
 cannot tell the writer which parameter to put on `b`. Keep the open origin of a field, slot, result and
 expression alongside its closed selection. Never reinterpret a checked type or restore a discarded branch.
 
+The written routine covers the failure routes of every retained requirement call in its group.
+Prefer a member with all those routes. Where different witnesses can fail at different calls,
+verify the missing routes with the joined end duties. Preserve the handler and cleanup of each call.
+A closed caller keeps its own failure convention, including a total call to a shared fallible routine.
+
 One native class represents every application of a generic class. The compiler cannot grant an
 exception. To propose one, present the source, actual output and evidence that the target cannot
 express one class. All compiler maintainers must agree on that case before implementation.

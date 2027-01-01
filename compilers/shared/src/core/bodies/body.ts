@@ -272,6 +272,14 @@ export class BodyRows {
         );
     }
 
+    joinedCall(id: OperationId): boolean {
+        const joined: borrow<PairIndex | null> = this.joined;
+        if (joined === null) {
+            return false;
+        }
+        return joined.lookup(id.position, 1) !== null;
+    }
+
     joinedEnd(slot: SlotId): uint32 {
         const open: borrow<TemplateTypes | null> = this.template;
         const ends: borrow<PairIndex | null> = this.joined;

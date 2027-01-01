@@ -1,5 +1,6 @@
 /** [lld]
  * Owns: One walk along control: joins, rounds of loops, ends of scopes, and protected regions
+ * A written requirement with a joined failure has a failed successor as well as its ordinary completion. Keep its operation, scope and existing failure, handler and finalizer machinery.
  * Excludes: Decisions of a rule
  */
 

@@ -2,6 +2,7 @@
  * Bind contextual starts and their continuations to the points that own them.
  * Suspension and cleanup use the same outcomes as ordinary execution.
  * Locate starts and arrivals in the same body outline that determined the homes.
+ * Borrow the same action decisions used for the operand lifetimes.
  */
 
 import { design } from "../../../design.js";
@@ -90,7 +91,7 @@ export class Departures {
     /** [lld] All references use this one binding and point map. */
     readonly view: borrow<Observations, view>;
     /** [lld] Account for every candidate storage release and the selected effects of each duty. */
-    readonly actions: Actions;
+    readonly actions: borrow<Actions, view>;
 
     /** [lld] A reached operation has a Suspend start with a Possible answer. Independent of ReadyTasks.completes. */
     readonly canSuspend: boolean;

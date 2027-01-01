@@ -14,6 +14,7 @@
  * Owns: Binding homes, slot state, traversal counters and cleanup storage for one selected body.
  * Compute requirements from verified operations, supports, releases and frames once.
  * Distinguish proof slots from actual producers. Preserve the slot identities used by cleanup.
+ * Use the selected action plan for both the lifetime and the end of a temporary. A storage-only end cannot extend an otherwise immediate operand. Count every semantic end and every dependent loan. Keep independent installation, suspension and partial storage requirements.
  * Excludes: Choosing expression access or a native layout.
  */
 
@@ -37,7 +38,7 @@ import type { borrow, ImplicitlyCopyable, mut, uint32 } from "../../../platform/
 import type { List } from "../../../platform/list.js";
 import type { Facts } from "../selection/facts.js";
 import type { Outline } from "../../rows/outline.js";
-import type { Initializations } from "./exits.js";
+import type { Actions, Initializations } from "./exits.js";
 
 /** [lld] Source identity and lexical home of this binding. */
 export class DeclarationSite implements ImplicitlyCopyable {
@@ -146,7 +147,9 @@ export class PublishedProof {
     readonly number: uint32;
     readonly code: borrow<Verified, code>;
 
-    constructor(number: uint32, code: Verified) {
+    readonly actions: borrow<Actions, actions>;
+
+    constructor(number: uint32, code: Verified, actions: Actions) {
         design();
     }
 }

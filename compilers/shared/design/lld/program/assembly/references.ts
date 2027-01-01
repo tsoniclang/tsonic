@@ -7,7 +7,10 @@
  * Check the converting operation at a cast. Moving its operand at that same point is not the cast result.
  * Require a checked view of the same root for a narrowed read. Its type must match the Test or Borrow
  * view or the result slot of its Copy or Move. Check membership in the stored union independently.
- * A short circuit with no arm installations can be a statement of type void. Its value form is boolean.
+ * A short circuit with no arm installations can be a statement of type void. Its value form is boolean,
+ * including a predicate whose installations disappeared during specialization. Never accept void with a value installation.
+ * The type of a prefix agrees with its result unless the result chain terminates at a non-returning expression.
+ * Follow only result edges, check each intermediate row independently, and reject a cycle.
  * When a narrowed invocation produces a different type, the next operation must
  * widen exactly its temporary at the next phase of that same invocation. Match
  * the selected signature to the temporary and the expression to the widened result.

@@ -437,7 +437,7 @@ function operand(view: Observations, child: Child, later: boolean, waits: boolea
         : taken === null
           ? new Immediate()
           : activationOf(view, child, taken);
-    const home = savedIn(view, child, !later && place === null && cut === null && is<Immediate>(activation));
+    const home = savedIn(view, child, !later && cut === null && (activation === null || is<Immediate>(activation)));
     const slot = is<Id<Slot>>(home) ? home : waits ? beforeSavedOperand(view.code, view.points, ref) : null;
     if (is<SelectOnly>(action) && slot !== null && rowCount(support) === 0) {
         support = baseSupport(view, ref, slot);

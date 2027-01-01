@@ -311,7 +311,11 @@ export class Forward<K, V> {
         reports: mut<Reports>,
     ): boolean {
         const operation = course.body.rows.operations.at(id).operation;
-        const outcome = outcomeOf(course, operation);
+        const ordinary = outcomeOf(course, operation);
+        const outcome =
+            !ordinary.fails && course.body.rows.joinedCall(id)
+                ? new Outcome(ordinary.reached, true, ordinary.completes)
+                : ordinary;
         const spills = !rule.skips(id) && rule.spills(null, id);
         exchangeRow(this.outcomes, id.position, outcome);
         if (

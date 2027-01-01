@@ -12,7 +12,6 @@ import { zeros, Uint32Vector } from "../../../base/identity/uint32-vector.js";
 import { Edge } from "../../../core/bodies/edge.js";
 import type { Child, Pause, Site } from "../../../core/bodies/links.js";
 import {
-    type Action,
     type ActionId,
     AfterLoop,
     type ClosingId,
@@ -144,14 +143,12 @@ import {
 } from "../control/events.js";
 import {
     Actions,
-    ActionScope,
     Flags,
     frameOccupancy,
     lexical,
     proofOnly,
     replacementAt,
     separationPoint,
-    type Retained,
 } from "../control/exits.js";
 import {
     type AlternativesAt,
@@ -489,14 +486,6 @@ function checkAt(view: Observations, point: Point): Fault | BoundCheck | null {
     return null;
 }
 
-function work(view: Observations): Actions {
-    let kept = createList<Retained>();
-    for (let i: uint32 = 0; i < view.code.actionCount(); i += 1) {
-        appendRow<Retained>(kept, new Id<Action>(i));
-    }
-    return new Actions(view.program, view.code, kept, new ActionScope(view.selected, view.number));
-}
-
 function immediate(view: Observations, ready: ReadyTasks, op: OperationId): ImmediateProducer | null {
     const at = ready.at(view.number, op);
     if (at === null) {
@@ -513,7 +502,7 @@ function immediate(view: Observations, ready: ReadyTasks, op: OperationId): Imme
 export class Departures {
     readonly owners: origins<SignalOwners, view>;
     readonly view: borrow<Observations, view>;
-    readonly actions: Actions;
+    readonly actions: borrow<Actions, view>;
     readonly canSuspend: boolean;
     private readonly ready: borrow<ReadyTasks, ready>;
     private readonly waits: Uint32Vector;
@@ -531,7 +520,7 @@ export class Departures {
         let reachability = new Reachability(view, blocks);
         let points = createList<Point | null>();
         const owners = new SignalOwners(code);
-        const actions = work(view);
+        const actions: borrow<Actions> = view.actions;
         const flags = new Flags(code, actions, view.homes.initial);
         let conflict: Point | null = null;
         let starts = new Starts(code);
@@ -603,7 +592,7 @@ export class Departures {
         }
         this.waits = selectedWaits(view, actions, landings);
         this.owners = move(owners);
-        this.actions = move(actions);
+        this.actions = actions;
         this.view = view;
         this.ready = ready;
         this.outline = new Destinations(move(reachability), move(landings), move(starts));

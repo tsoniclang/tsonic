@@ -15,21 +15,20 @@ import type { Observations } from "./observations.js";
  * 1. The parent acquires the value: a switch subject that it does not read in place, a retained tested value, a
  *    traversed source and the result of each cursor request. Its home is the destination of the acquisition write. A
  *    traversal of a loan keeps its source where it is, unless it is suspended.
- * 2. The child is the index of an element or of an insertion. Its home is the index that the bounds check read, so that
- *    the access uses the checked value.
- * 3. The child computes the base of a selected or lent place. Its home is the root of that place. A selector never
- *    supplies it, even with the type of the base.
- * 4. The child is lent. The new value needs an address, so its home is the whole backing of the loan. There is none for
- *    a choice of two loans. There is none for a scalar that one immediate reader of the call takes: a number, a Boolean
- *    or a character, computed or constant, with one consumer and one loan, neither captured, suspended, escaping,
- *    conditional nor partial. A target can lend such a value where it stands.
+ * 2. An access and its check must read the same index. Keep a computed or changing index once. A fixed read
+ *    with no effect can stand at both points, provided its value is unchanged and no frame needs it.
+ * 3. Keep the root of a computed place if selection needs it later. An immediate test or field read ending
+ *    at its parent can take a fresh value directly. Retain escaping and suspended roots.
+ * 4. A computed call operand with an immediate reader may stand at the call. Its value and its loan must have
+ *    a single use, with no retained address, delayed activation, suspension, later saved operand or independent end.
+ *    The bounds of the loan, the written operand order and the selected cleanup decide this for every type.
  * 5. The use takes a temporary. Its home is that temporary if `held` says so. A copy that only widens into a borrowed
  *    input has the home of its source, or the proof that the call reads the original.
  *
  * A home that cleanup requires always wins. Then follows the value that this expression itself produced for a later end.
  * Two different results leave the choice to the use. Null when the expression can stand at its use.
  *
- * `direct` is true for an operand without a place, a separation, a deferred activation and a later saved operand.
+ * `direct` is true for an operand without a separation, a deferred activation or a later saved operand.
  */
 export function savedIn(view: Observations, child: Child, direct: boolean): SlotId | StableInput | null {
     design();
