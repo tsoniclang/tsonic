@@ -661,7 +661,7 @@ function writeInterpolate(
         return grown(frame, way, type, target, calls);
     }
     const result = join(frame, items, texts);
-    if (texts && readsDestination(reading, frame, id, node)) {
+    if (texts && readsDestination(reading, frame, id, node.parts, null)) {
         const saved = frame.temporary(result, false);
         return movedOut(frame.link, reading.body.expression(id).type, saved);
     }

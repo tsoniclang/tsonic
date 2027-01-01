@@ -343,6 +343,32 @@ test("read text takes static bytes or lends a field and keeps a String at an esc
     assert.equal(runOutput(files, "span-input"), "");
 });
 
+test("generic text loans keep the element address and a self-reading call finishes before assignment", () => {
+    const source = `
+        import { borrow } from "lang:ownership";
+        class Message {
+            readonly text: string;
+            constructor(text: string) { this.text = text; }
+        }
+        function first<T>(rows: T[]): borrow<T, rows> { return rows[0]; }
+        function both(a: string, b: string): string { return \`\${a}\${b}\`; }
+        function matches(word: string): boolean { return word === "left"; }
+        export function main(): void {
+            const words: string[] = ["left"];
+            const messages: Message[] = [new Message("right")];
+            if (!matches(first<string>(words))) throw new Error("loan");
+            let text = "start";
+            text = both(text, first<string>(words));
+            text = both(first<Message>(messages).text, text);
+            if (text !== "rightstartleft") throw new Error("assignment");
+        }
+    `;
+    const { files } = projectsOf({ source }).projects[0];
+    const code = files.map(file => file.text).join("\n");
+    assert.doesNotMatch(code, /\btext = both\([^\n]*\btext\b/);
+    assert.equal(runOutput(files, "generic-text-loan"), "");
+});
+
 test("text reads from list elements, map keys and stored views do not create String owners", async () => {
     const source = `
         import { Map } from "common:collections";

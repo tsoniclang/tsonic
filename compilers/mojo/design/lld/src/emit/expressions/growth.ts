@@ -1,3 +1,5 @@
+import type { List } from "@platform/list";
+/** [lld] A call that reads its destination must finish into a separate local before a replacement can reuse that storage. Test the receiver and each argument against both the destination and its backing, using the same overlap test as interpolation. */
 /** [lld] Select fixed array literals by their initialization shape. Permit an empty list expression only on direct owned delivery with no partial storage, suspended receiver, cleanup or later save. */
 /** [lld] Fixed growth outside a generic constructor uses the selected closed list type. */
 /** [lld]
@@ -83,6 +85,12 @@ export function writeGrown(frame: mut<Frame>): boolean {
 }
 
 /** [lld] For a sum delivered to the current store, use the checked places and their backing storage to decide whether direct result construction would overwrite an operand. Separate record fields do not conflict. This does not grant permission to grow a place. */
-export function readsDestination(reading: Reading, frame: Frame, id: ExpressionRef, node: Interpolate<Use>): boolean {
+export function readsDestination(
+    reading: Reading,
+    frame: Frame,
+    id: ExpressionRef,
+    parts: List<Use>,
+    receiver: Use | null,
+): boolean {
     design();
 }

@@ -1,3 +1,4 @@
+import type { List } from "@platform/list";
 import { FieldPath, type Location } from "@program/targets/control/events";
 import { kindList } from "@types/domains/domains";
 import type { InstallValue } from "@program/targets/control/cleanup";
@@ -191,7 +192,22 @@ function sameStorage(target: Location | null, source: Location | null): boolean 
     return true;
 }
 
-export function readsDestination(reading: Reading, frame: Frame, id: ExpressionRef, node: Interpolate<Use>): boolean {
+function overlapping(target: Use, source: Use): boolean {
+    return (
+        sameStorage(target.place, source.place) ||
+        sameStorage(target.wholeBacking, source.place) ||
+        sameStorage(target.place, source.wholeBacking) ||
+        sameStorage(target.wholeBacking, source.wholeBacking)
+    );
+}
+
+export function readsDestination(
+    reading: Reading,
+    frame: Frame,
+    id: ExpressionRef,
+    parts: List<Use>,
+    receiver: Use | null,
+): boolean {
     const growing = frame.growing;
     if (growing === null) {
         return false;
@@ -201,14 +217,11 @@ export function readsDestination(reading: Reading, frame: Frame, id: ExpressionR
         return false;
     }
     const target: borrow<Use> = row.place;
-    for (let i: uint32 = 0; i < rowCount(node.parts); i += 1) {
-        const source = rowAt(node.parts, i);
-        if (
-            sameStorage(target.place, source.place) ||
-            sameStorage(target.wholeBacking, source.place) ||
-            sameStorage(target.place, source.wholeBacking) ||
-            sameStorage(target.wholeBacking, source.wholeBacking)
-        ) {
+    if (receiver !== null && overlapping(target, receiver)) {
+        return true;
+    }
+    for (let i: uint32 = 0; i < rowCount(parts); i += 1) {
+        if (overlapping(target, rowAt(parts, i))) {
             return true;
         }
     }

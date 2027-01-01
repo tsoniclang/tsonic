@@ -1,3 +1,4 @@
+/** [lld] Keep a result separate from a destination whose storage is lent to that call. A returned loan of a retained parameter is loaded from its pointer before a concrete consumer chooses a view. */
 /** [lld] Use the callee’s direct result convention both on success and in a protected local. Expose a whole read by loading its pointer once. */
 /** [lld] Build the protected block once. Reuse a multi-statement invocation directly. Introduce an assignment only when a single expression produces a result. */
 import { Block } from "../../tree/block.js";

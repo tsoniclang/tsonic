@@ -1,3 +1,4 @@
+import { readsDestination } from "../expressions/growth.js";
 import { Block } from "../../tree/block.js";
 import { Id } from "@base/identity/id";
 import { Call } from "@core/bodies/expressions";
@@ -361,6 +362,7 @@ export function callResult(
         result !== null &&
         !named &&
         (replacement !== null ||
+            (mode.owned() && readsDestination(reading, frame, node, call.inputs, call.receiver)) ||
             (outcomes.completed !== null &&
                 is<Path>(outcomes.completed) &&
                 !passThrough(reading, frame, outcomes.completed.transfer)))
