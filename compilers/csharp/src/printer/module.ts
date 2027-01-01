@@ -9,7 +9,7 @@ import { callbacks } from "./callback.js";
 import { activation } from "./runtime/async.js";
 import { quoted } from "./machine/words.js";
 import { attributes, methodAttributes } from "./attribute.js";
-import { work, policy } from "./runtime/work.js";
+import { ending, work, policy } from "./runtime/work.js";
 import { operand, parameterList } from "./code.js";
 import { type Routine, Direct, ReadyTask, IteratorBody, GatedBody } from "../tree/routine.js";
 import { Symbols, typeName } from "./types.js";
@@ -108,8 +108,7 @@ function method(symbols: mut<Symbols>, lines: mut<string[]>, row: Routine, tree:
     const modifiers = methodModifiers(symbols, row);
     const signature =
         ctor && receiver !== null
-            ? (args.len() === 0 ? "public " : "internal ") +
-              symbols.structOf(row.method)
+            ? (args.len() === 0 ? "public " : "internal ") + symbols.structOf(row.method)
             : `${modifiers}${type} ${symbols.method(row.method)}${parameters}`;
     const backing = ctor && receiver !== null && row.variables[receiver].type.separate ? " : this()" : "";
     methodAttributes(lines, row);
@@ -287,6 +286,14 @@ export function printModule(symbols: mut<Symbols>, tree: Tree, types: Struct[]):
                 symbols.bodies.set(owner, move(methods));
             }
             symbols.bodies[owner].push(lines.join("\n"));
+        }
+    }
+    for (const item of types) {
+        const end: borrow<Routine | null> = item.end;
+        if (end !== null) {
+            symbols.active = symbols.modules.homes.get(item.id);
+            const lines = ending(symbols, end);
+            symbols.ends.set(item.type.struct(), move(lines));
         }
     }
     for (const item of types) {

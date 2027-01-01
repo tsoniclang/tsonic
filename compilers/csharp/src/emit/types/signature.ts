@@ -107,7 +107,8 @@ export function formalSlot(
                   : program.types.argument(key.actuals, i - subject.offset);
         actuals.push(new Written(open, subject.actual(program, i), 0));
     }
-    const declared = input === null ? table.definitions.result(target) : table.definitions.binding(target, input);
+    const written = new Id<InstanceKey>(table.routines.first(target.position));
+    const declared = input === null ? table.definitions.result(written) : table.definitions.binding(written, input);
     const scope = scopes.enterCall(subject, move(actuals));
     return slotType(shapes, scopes, new Written(declared, closed, scope));
 }

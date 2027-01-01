@@ -89,7 +89,7 @@ export class Routines {
 
     body(selected: Selection, number: uint32): borrow<SelectedBody, this | selected> {
         return number < this.closed.count()
-            ? this.groups.written(selected, new Id<InstanceKey>(number))
+            ? this.groups.implementation(selected, this.groups.routine(new Id<InstanceKey>(number)))
             : selected.body(number, new Host());
     }
 }

@@ -371,7 +371,7 @@ export function writeConditional(
     const condition = writeUse(frame, source, node.test);
     const stored = frame.storedResult !== null && !node.yes.mode.owned() && !node.no.mode.owned();
     const target = stored ? null : source.body.expression(id).type;
-    if (!stored && !writable && frame.type.optional && node.yes.mode.read() && node.no.mode.read()) {
+    if (!stored && !writable && frame.type.optional && lentChoice(source, node.yes, node.no)) {
         frame.type = optionalLoan(frame.type);
     }
     const statement = frame.type.keyword === "void";
@@ -428,6 +428,7 @@ export function writeConditional(
     const places =
         !stored &&
         (writable ||
+            frame.type.lentOptional ||
             (addressable(frame, source, node.yes, first) &&
                 addressable(frame, source, node.no, second) &&
                 (!frame.type.union || returning || sameLayout(frame, first, second)) &&
@@ -449,7 +450,7 @@ export function writeConditional(
         frame.returnPlace = null;
         return frame.add(new DefaultValue());
     }
-    if (places && !writable && node.yes.mode.read() && node.no.mode.read()) {
+    if (places && !writable && (frame.type.lentOptional || (node.yes.mode.read() && node.no.mode.read()))) {
         const type = frame.type;
         const element = type.indirect ? "global::Tsonic.Runtime.Owner" : type.keyword;
         frame.type = new Type(`global::Tsonic.Runtime.Ref<${element}>`);
@@ -722,6 +723,13 @@ function lazy(frame: mut<Frame>, source: Source, left: uint32, node: ShortCircui
     }
     frame.emit(new If(condition, block, simple ? null : skip));
     return result;
+}
+
+// Each side lends its value or has none, and one of them lends.
+function lentChoice(source: Source, yes: Use, no: Use): boolean {
+    const first = absence(source.program, source.body.expression(yes.expression).type);
+    const second = absence(source.program, source.body.expression(no.expression).type);
+    return (yes.mode.read() || first) && (no.mode.read() || second) && !(first && second);
 }
 
 function armResult(frame: mut<Frame>, source: Source, use: Use, point: Point | null, target: TypeId | null): uint32 {

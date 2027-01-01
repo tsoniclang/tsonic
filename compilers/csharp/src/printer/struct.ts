@@ -36,7 +36,8 @@ export function printType(item: Struct, members: string[] | null, symbols: Symbo
             `[${abi}.StructLayout(${abi}.LayoutKind.Explicit, Size = ${placement.size}, Pack = ${placement.alignment})]`,
         );
     }
-    const stored = item.type.retained && item.type.copyMethod();
+    const copied = item.type.copyMethod();
+    const stored = item.type.retained && (copied || item.parameters.len() !== 0);
     const policy = stored
         ? ` : StoredValue<${symbols.spelling(item.definition())}>`
         : item.unionPattern
@@ -80,9 +81,11 @@ export function printType(item: Struct, members: string[] | null, symbols: Symbo
     }
     if (stored) {
         const name = symbols.spelling(item.definition());
-        lines.push(
-            `    static ${name} StoredValue<${name}>.Duplicate(${name} value) => value${item.type.operation("Copy")};`,
-        );
+        if (copied) {
+            lines.push(
+                `    static ${name} StoredValue<${name}>.Duplicate(${name} value) => value${item.type.operation("Copy")};`,
+            );
+        }
         lines.push(
             `    static void StoredValue<${name}>.Release(ref ${name} value) => value${item.type.operation("End")};`,
         );
@@ -214,7 +217,12 @@ function variantStorage(lines: mut<string[]>, item: Struct, symbols: Symbols): v
     lines.push(
         `    internal ${name} Take${item.type.storageSuffix}() { var value = this; this = default; return value; }`,
     );
-    materialize(lines, item, false, symbols);
+    if (item.type.copyMethod()) {
+        materialize(lines, item, false, symbols);
+    }
+    if (formEnd(lines, item, symbols)) {
+        return;
+    }
     lines.push(`    internal void End${item.type.storageSuffix}()`);
     lines.push("    {");
     lines.push("        switch (Tag)");
@@ -274,6 +282,17 @@ function endCondition(item: Struct): string {
     return tests.len() > 1 ? tests.join(" | ") : "";
 }
 
+function formEnd(lines: mut<string[]>, item: Struct, symbols: Symbols): boolean {
+    const text: borrow<string[] | null> = symbols.ends.get(item.type.struct());
+    if (text === null) {
+        return false;
+    }
+    for (const line of text) {
+        lines.push(line);
+    }
+    return true;
+}
+
 function recordStorage(lines: mut<string[]>, item: Struct, symbols: Symbols): void {
     const name = symbols.spelling(item.definition());
     lines.push(
@@ -293,6 +312,9 @@ function recordStorage(lines: mut<string[]>, item: Struct, symbols: Symbols): vo
         }
         lines.push("        return value;");
         lines.push("    }");
+    }
+    if (formEnd(lines, item, symbols)) {
+        return;
     }
     lines.push(`    internal void End${item.type.storageSuffix}()`);
     lines.push("    {");

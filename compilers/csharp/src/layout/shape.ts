@@ -164,7 +164,7 @@ export function prepareShapes(
     for (const type of applied) {
         products.push(type);
     }
-    joinFlags(program, table, indices, aggregates);
+    joinFlags(program, selected, table, indices, aggregates);
     namePolicies(program, selected, table, used);
     table.payloads = payloadNames(program, selected.facts.names, products);
     for (let i: uint32 = 0; i < program.types.count(); i += 1) {
@@ -237,13 +237,28 @@ function joinCells(program: Program, table: ShapeTable, cells: Set<uint32>): Set
     return move(result);
 }
 
-function joinFlags(program: Program, table: ShapeTable, indices: Uint32Vector, aggregates: mut<Type[]>): void {
+// What one application needs, the struct has for all of them.
+function joinFlags(
+    program: Program,
+    selected: Selection,
+    table: ShapeTable,
+    indices: Uint32Vector,
+    aggregates: mut<Type[]>,
+): void {
     let interior = zeros(table.generics.count());
+    let retained = zeros(table.generics.count());
     for (let i: uint32 = 0; i < program.types.count(); i += 1) {
-        const form = table.generics.number(new Id<TypeRow>(i));
+        const type = new Id<TypeRow>(i);
+        const form = table.generics.number(type);
         const index = indices.at(i);
-        if (form !== null && index !== 0 && aggregates[index - 1].interior) {
+        if (form === null || index === 0) {
+            continue;
+        }
+        if (aggregates[index - 1].interior) {
             interior.replace(form, 1);
+        }
+        if (aggregates[index - 1].retained || selected.facts.hasDuty(type)) {
+            retained.replace(form, 1);
         }
     }
     for (let i: uint32 = 0; i < program.types.count(); i += 1) {
@@ -251,6 +266,7 @@ function joinFlags(program: Program, table: ShapeTable, indices: Uint32Vector, a
         const index = indices.at(i);
         if (form !== null && index !== 0) {
             aggregates[index - 1].interior = interior.at(form) !== 0;
+            aggregates[index - 1].retained = retained.at(form) !== 0;
             aggregates[index - 1].product = program.types.count() + form;
         }
     }

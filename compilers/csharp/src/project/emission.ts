@@ -19,7 +19,7 @@ import { type Struct, distinct, identifierKey } from "../tree/item.js";
 import { foreignCalls } from "../printer/foreign.js";
 import { nativeSymbols } from "../printer/symbol.js";
 import { Notices } from "../printer/attribute.js";
-import type { Routine } from "../tree/routine.js";
+import { type Routine } from "../tree/routine.js";
 import { CheckedElement, Invoke, Reference, Syntax, type Expression } from "../tree/expression.js";
 import { Assign, Declare, Return, LocalFunction, type Statement } from "../tree/statement.js";
 import { type Tree, SourceFiles } from "../tree/tree.js";
@@ -161,6 +161,14 @@ export function emitProject(program: Program, options: CSharpOptions, selection:
     const written = layout.structs.len();
     let types = emitTypes(program, layout, support);
     layout.requests.runtime = move(support);
+    for (const item of types) {
+        const end: borrow<Routine | null> = item.end;
+        if (end !== null) {
+            for (const policy of end.endPolicies) {
+                layout.policies.insert(policy);
+            }
+        }
+    }
     const missing = emitModule(program, choices, layout, tree);
     if (missing !== null) {
         return refused(missing);

@@ -55,6 +55,13 @@ export function writeEnd(frame: mut<Frame>, source: Source, end: End): void {
             frame.emit(new Evaluate(free));
             return;
         }
+        if (source.layout.shapes.table.generics.number(end.type) !== null) {
+            if (native.storage()) {
+                const call = frame.add(new Syntax(["", native.operation("End")], [value]));
+                frame.emit(new Evaluate(call));
+            }
+            return;
+        }
         const hook = end.hook;
         const layout = source.program.cleanup(end.type);
         if (is<Cleanup>(layout) && layout.parts.count !== 0) {

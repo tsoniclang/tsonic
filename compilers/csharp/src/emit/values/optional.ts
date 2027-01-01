@@ -45,7 +45,7 @@ export function adapt(frame: mut<Frame>, value: uint32, wanted: Type): uint32 {
     let result: uint32;
     if (wanted.lentOptional) {
         const method = actual.optional ? "Maybe.Place" : "Absent.Place";
-        result = frame.add(new Syntax([`ref global::Tsonic.Runtime.${method}(in `, ")"], [source]));
+        result = frame.add(placeStep([`global::Tsonic.Runtime.${method}(in `, ")"], [source]));
     } else if (wanted.optional) {
         result = actual.lentOptional
             ? frame.add(new Syntax([`global::Tsonic.Runtime.${wanted.itemRelease}.Read(in `, ")"], [source]))
@@ -62,7 +62,7 @@ export function adapt(frame: mut<Frame>, value: uint32, wanted: Type): uint32 {
 
 function absent(frame: mut<Frame>, wanted: Type): uint32 {
     if (wanted.lentOptional) {
-        return frame.add(new Syntax([`ref global::Tsonic.Runtime.Absent.Of<${wanted.keyword}>()`], []));
+        return frame.add(placeStep([`global::Tsonic.Runtime.Absent.Of<${wanted.keyword}>()`], []));
     }
     let value = new DefaultValue();
     value.keyword = wanted.keyword;
@@ -115,13 +115,10 @@ function fromLoan(frame: mut<Frame>, program: Program, to: TypeId, value: uint32
     const held = frame.keep(value);
     if (wanted.lentOptional) {
         const none = `.Tag == 0U ? ref global::Tsonic.Runtime.Absent.Of<${inside}>() : ref `;
-        return frame.add(new Syntax(["ref (", none, `.As<${inside}>())`], [held, held]));
+        return frame.add(placeStep(["(", none, `.As<${inside}>())`], [held, held]));
     }
     const wrap = wanted.optional ? `new ${wanted.keyword}(` : "(";
     return frame.add(
-        new Syntax(
-            ["(", `.Tag == 0U ? default(${wanted.keyword}) : ${wrap}`, `.Read<${inside}>()))`],
-            [held, held],
-        ),
+        new Syntax(["(", `.Tag == 0U ? default(${wanted.keyword}) : ${wrap}`, `.Read<${inside}>()))`], [held, held]),
     );
 }

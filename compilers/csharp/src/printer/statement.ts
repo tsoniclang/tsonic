@@ -152,6 +152,13 @@ function release(symbols: Symbols, value: ReleaseValue): string {
     if (value.block) {
         return place + ".Free();";
     }
+    if (!value.retireWith.isEmpty()) {
+        return collect(symbols, `${place}.Retire(${symbols.spelling(value.retireWith)});`, value.collect);
+    }
+    const slot = value.slot;
+    if (slot !== null) {
+        return collect(symbols, symbols.spelling(slot.endOf(place)) + ";", value.collect);
+    }
     const retire = value.retire;
     if (retire !== null) {
         return collect(symbols, `${place}.Retire(${symbols.executor.delegate(retire)});`, value.collect);

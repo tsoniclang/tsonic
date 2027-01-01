@@ -210,6 +210,8 @@ export class MachineUnit {
     booleanWord: boolean;
     pointerWord: boolean;
     release: uint32 | null;
+    // The method that ends the element, where the parameters of a declaration write its type.
+    endWith: string;
     arguments: Operand[];
 
     constructor(method: MachineMethod, owner: string, element: string, instrument: boolean) {
@@ -220,6 +222,7 @@ export class MachineUnit {
         this.booleanWord = false;
         this.pointerWord = false;
         this.release = null;
+        this.endWith = "";
         this.arguments = [];
     }
 }

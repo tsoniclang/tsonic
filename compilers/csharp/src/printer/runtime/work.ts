@@ -61,14 +61,33 @@ export function policy(symbols: mut<Symbols>, lines: mut<string[]>, row: Routine
     lines.push(`        public void Release(ref ${type} value) => End(${actual}ref value);`);
     lines.push(`        public static void End(${input}ref ${type} value)`);
     lines.push("        {");
-    if (row.collecting) {
-        lines.push(`            ${symbols.support("Fault")}? releaseError = null;`);
-    }
-    control(symbols, lines, row, "            ", null);
-    lines.push("            value = default;");
-    if (row.collecting) {
-        lines.push("            if (releaseError != null) throw releaseError;");
-    }
+    steps(symbols, lines, row, "            ", "value");
     lines.push("        }");
     lines.push("    }");
+}
+
+// Every end runs, and the first failure leaves when the place is empty.
+function steps(symbols: mut<Symbols>, lines: mut<string[]>, row: Routine, indent: string, place: string): void {
+    if (row.collecting) {
+        lines.push(`${indent}${symbols.support("Fault")}? releaseError = null;`);
+    }
+    control(symbols, lines, row, indent, null);
+    lines.push(`${indent}${place} = default;`);
+    if (row.collecting) {
+        lines.push(`${indent}if (releaseError != null) throw releaseError;`);
+    }
+}
+
+// The End of a generic struct.
+export function ending(symbols: mut<Symbols>, row: Routine): string[] {
+    let lines: string[] = [];
+    symbols.enter(row);
+    lines.push(`    internal void End${row.result.storageSuffix}()`);
+    lines.push("    {");
+    if (row.result.separate) {
+        lines.push("        if (data == null) return;");
+    }
+    steps(symbols, lines, row, "        ", "this");
+    lines.push("    }");
+    return move(lines);
 }

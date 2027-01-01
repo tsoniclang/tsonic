@@ -1,3 +1,4 @@
+import { formEnd } from "../cleanup/form.js";
 import { openField } from "../../layout/application.js";
 import { siteOf } from "@program/targets/refusal";
 import { comments } from "../comments.js";
@@ -21,6 +22,7 @@ import { Type } from "../../tree/type.js";
 
 export function emitTypes(program: Program, layout: Layout, used: mut<Runtime>): Struct[] {
     let declarations: Struct[] = [];
+    const members = applications(layout);
     let written = new Set<uint32>();
     for (const id of layout.structs) {
         const number = layout.shapes.table.generics.number(id);
@@ -28,7 +30,7 @@ export function emitTypes(program: Program, layout: Layout, used: mut<Runtime>):
             continue;
         }
         if (tagged(program, id)) {
-            const union = variant(program, layout, id);
+            const union = variant(program, layout, id, number === null ? [] : members[number]);
             used.declaration(union);
             declarations.push(move(union));
             continue;
@@ -38,6 +40,7 @@ export function emitTypes(program: Program, layout: Layout, used: mut<Runtime>):
         const definition = form === null ? native.keyword : form.definition();
         let payload = identity(program, id) ? new Type(definition) : native.named(definition);
         payload.product = native.product;
+        payload.moveOnly = number === null ? native.moveOnly : moveOnly(layout.shapes, members[number]);
         if (identity(program, id) && largePayload(layout.shapes, id)) {
             payload.indirect = true;
             payload.separate = true;
@@ -85,10 +88,40 @@ export function emitTypes(program: Program, layout: Layout, used: mut<Runtime>):
             );
             declaration.fields.push(value);
         }
+        if (number !== null) {
+            declaration.end = formEnd(layout, scopes, declaration, members[number]);
+        }
         used.declaration(declaration);
         declarations.push(move(declaration));
     }
     return move(declarations);
+}
+
+// The applications of each generic declaration.
+function applications(layout: Layout): Map<uint32, TypeId[]> {
+    let result = new Map<uint32, TypeId[]>();
+    for (const id of layout.structs) {
+        const number = layout.shapes.table.generics.number(id);
+        if (number === null) {
+            continue;
+        }
+        if (!result.containsKey(number)) {
+            let types: TypeId[] = [];
+            result.set(number, move(types));
+        }
+        result[number].push(id);
+    }
+    return move(result);
+}
+
+// A struct can be copied if one of its applications can.
+export function moveOnly(shapes: Shapes, members: TypeId[]): boolean {
+    for (const type of members) {
+        if (!aggregateType(shapes, type).moveOnly) {
+            return false;
+        }
+    }
+    return true;
 }
 
 // The declaration names its own parameters. Every struct that it applies is spelled with them.

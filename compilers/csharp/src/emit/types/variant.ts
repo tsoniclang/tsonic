@@ -1,3 +1,4 @@
+import { formEnd } from "../cleanup/form.js";
 import { kindInterface } from "@types/domains/domains";
 import type { Facts } from "@program/targets/selection/facts";
 import type { Program } from "@program/rows/program";
@@ -9,13 +10,17 @@ import type { Definitions } from "@program/targets/definitions";
 import { openArm } from "../../layout/application.js";
 import { constraints, type GenericForm } from "../../layout/generic.js";
 import { Scopes, Written } from "../../layout/scopes.js";
-import { openForm } from "./struct.js";
+import { openForm, moveOnly } from "./struct.js";
 import { Struct } from "../../tree/item.js";
 
-export function variant(program: Program, layout: Layout, type: TypeId): Struct {
+export function variant(program: Program, layout: Layout, type: TypeId, members: TypeId[]): Struct {
     const form: borrow<GenericForm | null> = layout.shapes.table.generics.form(type);
     const native = aggregateType(layout.shapes, type);
-    let result = new Struct(form === null ? native : native.named(form.definition()));
+    let own = form === null ? native : native.named(form.definition());
+    if (form !== null) {
+        own.moveOnly = moveOnly(layout.shapes, members);
+    }
+    let result = new Struct(own);
     result.id = type.position;
     let scopes = new Scopes();
     if (form !== null) {
@@ -74,5 +79,8 @@ export function variant(program: Program, layout: Layout, type: TypeId): Struct 
         result.fields.push(field);
     }
     result.unionPattern = eligible && result.fields.len() > 1;
+    if (form !== null) {
+        result.end = formEnd(layout, scopes, result, members);
+    }
     return move(result);
 }

@@ -61,7 +61,7 @@ function project(plan: PackedPlacement, item: mut<Struct>): string | null {
 }
 
 export function packedTypes(program: Program, layout: Layout, types: mut<Struct[]>): Refusal | null {
-    for (let i: uint32 = 0; i < layout.structs.len(); i += 1) {
+    for (let i: uint32 = 0; i < types.len(); i += 1) {
         const type = new Id<TypeRow>(types[i].id);
         const plan: borrow<PackedPlacement | null> = program.packed(type);
         if (plan === null) {

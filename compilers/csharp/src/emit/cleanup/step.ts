@@ -1,3 +1,4 @@
+import { optionalPayload } from "@program/types/type-contents";
 import { carrierBlock, carrierUnsafeCell } from "@types/rows/carrier";
 import { fieldMember } from "../../tree/expression.js";
 import { type Shapes, separate } from "../../layout/size.js";
@@ -53,6 +54,25 @@ function arm(steps: EndStack, type: TypeId, place: Reference, routine: mut<Routi
     routine.expressions.push(move(active));
     routine.expressionTypes.push(routine.result);
     routine.add(new If(at, yes, null), site);
+}
+
+// The value inside a Maybe<T> ends where it stands, if there is one.
+function present(steps: EndStack, type: TypeId, place: Reference, routine: mut<Routine>, group: uint32 | null): void {
+    const yes = routine.child();
+    routine.enter(yes);
+    let child = location(place);
+    child.fields.push(new Member("Value", null));
+    stepRelease(steps, type, child, routine, group);
+    routine.leave();
+    if (routine.blocks[yes].nodes.len() === 0) {
+        return;
+    }
+    let held = location(place);
+    held.fields.push(new Member("HasValue", null));
+    const at = routine.expressions.len();
+    routine.expressions.push(move(held));
+    routine.expressionTypes.push(routine.result);
+    routine.add(new If(at, yes, null), new Line("", 1, 1, true));
 }
 
 // Whole aggregates share the same field walk as collection elements.
@@ -111,6 +131,21 @@ export function stepRelease(
         place.slot < routine.variables.len() &&
         (!routine.variables[place.slot].type.listForm.isEmpty() || routine.variables[place.slot].type.plainCollection())
     ) {
+        return;
+    }
+    const line = new Line("", 1, 1, true);
+    if (steps.shapes.table.generics.number(type) !== null) {
+        const form = armType(steps.shapes, type);
+        if (form.storage()) {
+            let release = new ReleaseValue(location(place), null, "End" + form.storageSuffix);
+            release.collect = routine.collecting && releasing.throws(type);
+            routine.add(move(release), line);
+        }
+        return;
+    }
+    const payload = optionalPayload(steps.program, type);
+    if (payload !== null && armType(steps.shapes, type).optional) {
+        present(steps, payload, place, routine, group);
         return;
     }
     // Removing the last live element and freeing its raw block are

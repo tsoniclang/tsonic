@@ -76,6 +76,8 @@ export class Symbols {
     supportImports: string;
 
     readonly applications: Map<uint32, Applied>;
+    // The End of each generic struct, by the number of the struct.
+    ends: Map<uint32, string[]>;
 
     constructor(
         tree: Tree,
@@ -88,6 +90,7 @@ export class Symbols {
         this.modules = move(modules);
         this.active = null;
         this.applications = move(applications);
+        this.ends = new Map<uint32, string[]>();
         this.host = "";
         this.imports = new Map<uint32, Imports>();
         this.executor = new ExecutorInputs(tree);

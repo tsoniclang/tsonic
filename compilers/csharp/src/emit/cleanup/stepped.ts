@@ -65,13 +65,8 @@ export function stepped(program: Program, layout: Layout, tree: mut<Tree>, used:
     }
     let actions = new Set<uint32>();
     for (const type of layout.structs) {
-        if (layout.releasing.group(type) !== null) {
+        if (layout.releasing.group(type) !== null && layout.shapes.table.generics.number(type) === null) {
             actions.insert(type.position);
-        }
-    }
-    for (const id of layout.nullable) {
-        if (layout.releasing.group(new Id<TypeRow>(id)) !== null) {
-            actions.insert(id);
         }
     }
     // Lists and arrays can themselves implement Indexed. They have no
@@ -110,6 +105,10 @@ function policies(layout: Layout, tree: mut<Tree>, used: mut<Runtime>, queue: mu
             continue;
         }
         const type = new Id<TypeRow>(id);
+        // A generic struct has its end itself.
+        if (layout.shapes.table.generics.number(type) !== null) {
+            continue;
+        }
         let policy = new Routine(id, armType(layout.shapes, type));
         policy.authored = layout.shapes.table.endNames[id];
         policy.collecting = layout.releasing.throws(type);

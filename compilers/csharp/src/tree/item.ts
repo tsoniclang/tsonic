@@ -1,3 +1,4 @@
+import { type Routine } from "./routine.js";
 import { numberedName } from "@base/text/digits";
 import type { Attribute } from "./attribute.js";
 import type { Type } from "./type.js";
@@ -45,6 +46,8 @@ export class Struct {
     stem: string;
     parameters: string[];
     constraints: string;
+    // What the struct of a generic declaration does at its end.
+    end: Routine | null;
     notes: Notes;
     fieldNotes: Map<uint32, Notes>;
     placement: Placement | null;
@@ -69,6 +72,7 @@ export class Struct {
         this.stem = type.keyword;
         this.parameters = [];
         this.constraints = "";
+        this.end = null;
         this.type = type;
         this.placement = null;
         this.notes = new Notes();

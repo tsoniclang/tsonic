@@ -373,7 +373,7 @@ export function itemType(shapes: Shapes, scopes: Scopes | null, written: Written
         const optional = optionalType(shapes, scopes, written, true);
         return optional === null ? item : placed(shapes, optional, written);
     }
-    if (item.variable || item.optional || item.product !== null) {
+    if (item.variable || item.optional || shapes.table.generics.number(type) !== null) {
         return item;
     }
     // A zero-filled matrix duplicates independently allocated zero rows.
@@ -420,6 +420,11 @@ export function itemPolicy(shapes: Shapes, item: Type): string {
         return `CompilerServices.Release${shapes.table.endNames[id]}`;
     }
     return item.storage() ? `StoredItems<${name}>` : `PlainItems<${name}>`;
+}
+
+// The method that ends one element, for a container that calls it.
+export function endMethod(shapes: Shapes, item: Type): string {
+    return `global::Tsonic.Runtime.Transfer.End<${slotName(item)}, ${itemPolicy(shapes, item)}>`;
 }
 
 export function taskType(shapes: Shapes, type: TypeId): Type | null {
@@ -531,12 +536,9 @@ function aggregateWritten(shapes: Shapes, scopes: Scopes | null, written: Writte
     const args = "<" + argumentTypes(shapes, scopes, written).join(", ") + ">";
     let result = row.named(form.stem + args);
     result.product = shapes.table.generics.product(shapes.program, written.type);
-    if (result.indirect) {
-        result.itemRelease = `CompilerServices.Release${form.stem}${args}`;
-    } else {
+    if (result.storage()) {
         result.itemRelease = `StoredItems<${form.stem}${args}>`;
     }
-    result.retained = result.retained || written.open(shapes.program);
     return result;
 }
 

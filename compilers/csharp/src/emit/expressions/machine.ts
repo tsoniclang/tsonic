@@ -1,3 +1,6 @@
+import { expressionType, itemSlot } from "../types/declared.js";
+import { type Shapes } from "../../layout/size.js";
+import { endMethod } from "../../layout/typing.js";
 import type { Frame } from "../frame/frame.js";
 import type { Source } from "../frame/source.js";
 import type { Call } from "@core/bodies/expressions";
@@ -20,7 +23,6 @@ import { armTag, tagged } from "../../layout/union.js";
 import { outsideHolder } from "./places.js";
 import { spanType } from "../frame/bindings.js";
 import { storage } from "../../layout/shape.js";
-import { carrierValue } from "../../layout/typing.js";
 import { kindBoolean } from "@types/domains/domains";
 import { rolePointer } from "@source/facts";
 
@@ -92,7 +94,14 @@ export function emitMachine(
     }
     const method = machineMethod(op);
     const carrier = source.program.types.carrier(target.type);
-    const owner = carrier === null ? null : carrierValue(source.layout.shapes, carrier);
+    const created = method.name === "Create";
+    const shapes: borrow<Shapes> = source.layout.shapes;
+    const owner =
+        carrier === null
+            ? null
+            : created
+              ? frame.type
+              : expressionType(shapes, frame.scopes, source.body, rowAt(call.inputs, 0).expression);
     // A stored loan reaches the slot again at each use, with the index of now.
     const reached = frame.storedResult !== null && projection(target) !== null;
     const place: borrow<Location | null> = source.body.place(rowAt(call.inputs, 0));
@@ -117,8 +126,13 @@ export function emitMachine(
             method.name === "End" &&
             (source.layout.shapes.selected.facts.hasDuty(element) || storage(source.layout.shapes, element))
         ) {
-            code.release = element.position;
-            frame.routine.endPolicies.push(element.position);
+            const item = owner === null ? null : itemSlot(shapes, frame.scopes, owner, element);
+            if (item !== null && !item.itemRelease.isEmpty()) {
+                code.endWith = endMethod(shapes, item);
+            } else {
+                code.release = element.position;
+                frame.routine.endPolicies.push(element.position);
+            }
         }
     }
     const result = frame.type;

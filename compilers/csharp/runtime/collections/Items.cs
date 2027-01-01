@@ -23,7 +23,7 @@ internal readonly struct PlainItems<T> : Items<T>
 
 internal interface StoredValue<T> where T : struct
 {
-    static abstract T Duplicate(T value);
+    static virtual T Duplicate(T value) => throw new System.InvalidOperationException("Copy of a move-only value");
     static abstract void Release(ref T value);
 }
 
