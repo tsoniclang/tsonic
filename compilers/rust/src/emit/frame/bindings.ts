@@ -69,7 +69,7 @@ export class Origins {
         if (reads !== null && !tree.mixed(id) && tree.reads(id) === reads) {
             return source.word;
         }
-        const word = source.word;
+        const word: borrow<string> = source.word;
         const stem = startsAt(word, 0, "r#") ? (sliceUnits(word, 2, unitLength(word)) ?? word) : word;
         return names.available(concat("present_", stem));
     }

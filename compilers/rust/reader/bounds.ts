@@ -209,7 +209,7 @@ export class Bounds {
                 const full = nativePath(doc, path);
                 if (full === "core::borrow::Borrow" || full === "equivalent::Equivalent") {
                     const query = full === "core::borrow::Borrow" ? right : left;
-                    const key = full === "core::borrow::Borrow" ? left : right;
+                    const key: borrow<string> = full === "core::borrow::Borrow" ? left : right;
                     if ((this.keys.get(query) ?? key) !== key) {
                         this.error = "conflicting key constraints";
                     }

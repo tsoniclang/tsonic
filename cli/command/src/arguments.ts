@@ -38,7 +38,7 @@ export function requestOf(words: Slice<string>): Request | null {
     if (words.len() === 0) {
         return null;
     }
-    const command = words[0];
+    const command: borrow<string> = words[0];
     const alone = words.len() === 1;
     if (command === "help" || command === "--help" || command === "--version") {
         return alone ? new Request(command, null, defaultFindings, false) : null;

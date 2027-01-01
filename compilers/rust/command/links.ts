@@ -288,8 +288,8 @@ function addressInputs(program: Program, row: External, link: Link): boolean {
     for (let i: uint32 = 0; i < inputs.count; i += 1) {
         const input = program.input(program.at(inputs, i));
         const type = input.type;
-        const conversion = link.conversions[i];
-        const expected = link.inputs[i];
+        const conversion: borrow<string> = link.conversions[i];
+        const expected: borrow<string> = link.inputs[i];
         if (conversion === "raw-output") {
             continue;
         }
@@ -407,7 +407,7 @@ function supply(
     // The adapter adds the caller's executor after the last declared input.
     for (let input: uint32 = 0; input < link.conversions.len(); input += 1) {
         if (!caller || input !== count) {
-            const form = link.conversions[input];
+            const form: borrow<string> = link.conversions[input];
             if (form === "send-once") {
                 linkValue(options, workerContract(external, input) ? "worker" : "FnOnce(direct)");
             } else {

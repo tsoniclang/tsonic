@@ -257,8 +257,8 @@ class Sources {
     }
 
     private load(this: mut<Sources>, reader: mut<Reader>, index: uint32): Library {
-        const folder = this.queue[index].folder;
-        const module = this.queue[index].module;
+        const folder: borrow<string> = this.queue[index].folder;
+        const module: borrow<string> = this.queue[index].module;
         const all = this.queue[index].all;
         if (folder === this.application || standard(module.split("::")[0])) {
             return all ? reader.read(folder, module) : reader.select(folder, module, this.queue[index].names);
@@ -283,7 +283,7 @@ class Sources {
         for (let step: uint32 = 0; step < this.pending.len(); step += 1) {
             const i = this.pending[step];
             this.queue[i].queued = false;
-            const folder = this.queue[i].folder;
+            const folder: borrow<string> = this.queue[i].folder;
             let lib = this.load(reader, i);
             if (!lib.error.isEmpty()) {
                 answer.refuse(lib.code, lib.error);
@@ -375,7 +375,7 @@ class Sources {
             }
         }
         for (let i: uint32 = 0; i < work.len(); i += 1) {
-            const key = work[i];
+            const key: borrow<string> = work[i];
             if (!users.containsKey(key)) {
                 continue;
             }

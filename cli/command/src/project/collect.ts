@@ -115,8 +115,8 @@ export class Collecting {
             this.findings.add(settingsName, "FILE05", `Cannot resolve ${specifier} from ${wrapper}. ${reason}`);
             return;
         }
-        const instance = this.libraries.packages[meaning.owner].instance;
-        const module = meaning.module;
+        const instance: borrow<string> = this.libraries.packages[meaning.owner].instance;
+        const module: borrow<string> = meaning.module;
         this.add(meaning.owner, module, meaning.file, target);
         if (!this.findings.none()) {
             return;
@@ -364,7 +364,7 @@ export class Collecting {
         file: Located,
         target: T,
     ): void {
-        const instance = this.libraries.packages[owner].instance;
+        const instance: borrow<string> = this.libraries.packages[owner].instance;
         if (!this.added.insert(`${instance} ${module}`)) {
             return;
         }

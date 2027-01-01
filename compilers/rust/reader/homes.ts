@@ -96,7 +96,7 @@ export class Homes {
         let at: uint32 = 0;
         while (at < this.entries.len()) {
             const item = this.entries[at].item;
-            const path = this.entries[at].path;
+            const path: borrow<string> = this.entries[at].path;
             at += 1;
             if (doc.json.key(doc.inner(item)) !== "module") {
                 continue;

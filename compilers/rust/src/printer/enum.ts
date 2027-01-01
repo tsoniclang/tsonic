@@ -1,6 +1,6 @@
 import { Authored } from "./files.js";
 import { concat } from "../platform/format.js";
-import { is, move, type mut, type uint32 } from "@platform/core";
+import { type borrow, is, move, type mut, type uint32 } from "@platform/core";
 import { endCall, endTail, ReleaseForm, smallRelease } from "./release/header.js";
 import { enumStep } from "./release/step.js";
 import { LoanEnum, type Enumeration } from "../tree/item.js";
@@ -15,7 +15,7 @@ import type { Writer } from "./writer.js";
 function enumCopies(out: mut<Writer>, tree: Tree, row: Enumeration | LoanEnum, copy: boolean): void {
     const args = is<LoanEnum>(row) ? row.parameters : row.parameters;
     const arms = is<LoanEnum>(row) ? row.arms : row.arms;
-    const name = is<LoanEnum>(row) ? row.name : row.name;
+    const name: borrow<string> = is<LoanEnum>(row) ? row.name : row.name;
     const prefix = (is<LoanEnum>(row) ? row.lifetime : row.lifetime) ? "<'a" : "";
     const bits = is<LoanEnum>(row) || row.copies.bits;
     out.line();
@@ -65,7 +65,7 @@ function enumCopies(out: mut<Writer>, tree: Tree, row: Enumeration | LoanEnum, c
 }
 
 export function enumeration(out: mut<Writer>, tree: Tree, row: Enumeration | LoanEnum): void {
-    const name = is<LoanEnum>(row) ? row.name : row.name;
+    const name: borrow<string> = is<LoanEnum>(row) ? row.name : row.name;
     const parameters = is<LoanEnum>(row) ? row.parameters : row.parameters;
     const copies = is<LoanEnum>(row) || row.copies.allowed;
     const bits = is<LoanEnum>(row) || row.copies.bits;

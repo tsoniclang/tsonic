@@ -36,7 +36,7 @@ export interface Source {
     component(run: Run<Constant, ProgramPool>, position: uint32): ConstantId;
     change(run: Run<ChangedElement, ProgramPool>, position: uint32): ChangedElement;
     target(delivery: Delivery, position: uint32): InstanceId;
-    className(type: TypeId): string;
+    className(type: TypeId): borrow<string, this>;
     descriptions(): borrow<Descriptions, this>;
     quotations(): borrow<Quotations, this>;
     types(): borrow<Types, this>;

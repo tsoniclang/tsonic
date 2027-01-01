@@ -64,7 +64,7 @@ export class Libraries {
         target: T,
         findings: mut<Findings>,
     ): Meaning | null {
-        const folder = this.packages[asks].folder;
+        const folder: borrow<string> = this.packages[asks].folder;
         const application = !this.packages[asks].installed;
         return this.fromFolder(folder, application, specifier, target, findings);
     }

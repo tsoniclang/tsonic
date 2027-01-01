@@ -102,7 +102,7 @@ export class ClosedSource implements Source {
     target(delivery: Delivery, position: uint32): InstanceId {
         return this.rows.pool.at(delivery.functions, position);
     }
-    className(type: TypeId): string {
+    className(type: TypeId): borrow<string, this> {
         return this.rows.className(type);
     }
     descriptions(): borrow<Descriptions, this> {

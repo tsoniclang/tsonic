@@ -207,7 +207,7 @@ export function advance(
         if (cell === null || !is<TextValue>(cell.value)) {
             throw new Error("Expected text");
         }
-        const text = cell.value.text;
+        const text: borrow<string> = cell.value.text;
         if (position >= unitLength(text)) {
             return false;
         }

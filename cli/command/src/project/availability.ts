@@ -189,7 +189,7 @@ export class Coverage {
         findings: mut<Findings>,
     ): void {
         const owner = this.rows[position].owner;
-        const module = this.rows[position].module;
+        const module: borrow<string> = this.rows[position].module;
         const pkg: borrow<Package> = libraries.packages[owner];
         if (!pkg.library || pkg.settings.targets.names.len() === 1) {
             return;
@@ -216,7 +216,7 @@ export class Coverage {
     ): void {
         const { position, path, form } = question;
         const owner = this.rows[position].owner;
-        const module = this.rows[position].module;
+        const module: borrow<string> = this.rows[position].module;
         const pkg: borrow<Package> = libraries.packages[owner];
         const content = this.sources.preview(path, findings);
         if (content === null) {
@@ -311,7 +311,7 @@ export class Coverage {
         }
         const count = form ? this.rows[from].initial.len() : this.rows[from].body.len();
         for (let i: uint32 = 0; i < count; i += 1) {
-            const name = form ? this.rows[from].initial[i] : this.rows[from].body[i];
+            const name: borrow<string> = form ? this.rows[from].initial[i] : this.rows[from].body[i];
             if (!contains(targets, name)) {
                 this.lose(from, name, new Loss(text, text));
             } else if (to !== null && contains(this.rows[to].initial, name)) {

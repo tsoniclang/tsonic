@@ -39,7 +39,7 @@ import {
     Variable,
     Part,
 } from "../tree/expression.js";
-import { is, type mut, type uint32 } from "@platform/core";
+import { type borrow, is, type mut, type uint32 } from "@platform/core";
 import { concat, decimal } from "../platform/format.js";
 import type { Binding } from "../tree/binding.js";
 import type { Tree } from "../tree/tree.js";
@@ -343,7 +343,7 @@ export function store(out: mut<Writer>, tree: Tree, row: Store): void {
     const value = tree.expressionAt(row.value);
     const place = tree.expressionAt(row.place);
     if (is<Binary>(value) && value.left.same(row.place) && is<Variable | Load | Field>(place)) {
-        const op = value.operator.text;
+        const op: borrow<string> = value.operator.text;
         if (op === "+" || op === "-" || op === "*") {
             out.text(" ");
             out.text(op);

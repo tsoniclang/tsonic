@@ -33,7 +33,7 @@ export function computeFails(operation: Compute): boolean {
     if (is<OpenCompute>(operation)) {
         return operation.fails;
     }
-    // The texts of two positions can be different.
+    // A bound operation carries the failure decision of its selected implementation.
     return is<Bound>(operation) && operation.fails;
 }
 

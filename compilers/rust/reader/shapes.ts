@@ -455,8 +455,8 @@ function constant(item: mut<Item>, forms: Forms, row: uint32): void {
 // Extend each existing choice independently. A single argument can take
 // one form, determined by its own raw pointer row.
 function addressChoices(lib: mut<Library>, forms: mut<Forms>, home: Home, base: uint32): void {
-    const id = lib.items[base].path;
-    const name = lib.items[base].name;
+    const id: borrow<string> = lib.items[base].path;
+    const name: borrow<string> = lib.items[base].name;
     const j: borrow<Json> = forms.doc.json;
     const sig = j.get(forms.doc.inner(home.item), "sig");
     let choices: AddressChoice[] = [new AddressChoice("")];
@@ -487,7 +487,7 @@ function addressChoices(lib: mut<Library>, forms: mut<Forms>, home: Home, base: 
             break;
         }
         forms.choice = move(choice);
-        const suffix = forms.choice.suffix;
+        const suffix: borrow<string> = forms.choice.suffix;
         if (!suffix.isEmpty()) {
             let variant = new Item(lib.instance, name, id + suffix, "");
             variant.link.path = home.path;
@@ -661,7 +661,7 @@ function union(lib: mut<Library>, doc: Document, homes: Homes, home: Home): bool
         const arm = name + "_" + variant;
         arms.push(arm + args);
         let item = new Item(lib.instance, arm, home.path + "::" + variant, "");
-        const owner = item.id;
+        const owner: borrow<string> = item.id;
         item.type = true;
         item.text = "export declare class " + arm + forms.bounds.declaration;
         item.whole("category", "owner");

@@ -150,7 +150,7 @@ export function foreign(
 
 // Use the closed arguments even when none of the data inputs names T.
 function foreignName(tree: mut<Tree>, forms: Forms, id: ExternalId, links: Links, link: Link): ForeignName | null {
-    const path = link.path;
+    const path: borrow<string> = link.path;
     const result = links.conversion(link, link.count - 1);
     const address = link.count > 1 && links.conversion(link, link.count - 2) === "raw-variadic";
     const actuals = forms.program.external(id).application.actuals;

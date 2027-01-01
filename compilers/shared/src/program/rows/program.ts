@@ -440,7 +440,7 @@ export class ProgramRows {
         return this.classes.at(new Id<ClassLayout>(position));
     }
 
-    className(type: TypeId): string {
+    className(type: TypeId): borrow<string, this> {
         const layout: borrow<ClassLayout | null> = this.classLayout(type);
         if (layout === null) {
             throw new Error("Expected a class");
