@@ -11,7 +11,17 @@ import type { ConstantId } from "../../../core/storage/constant.js";
 import type { InstanceId, ExternalId } from "../../../core/storage/key.js";
 import type { TypeId } from "../../../types/rows/type-rows.js";
 import type { SourceSite } from "../../rows/program.js";
-import type { Component, Change, Departure, EntryKey, Event, FrameOccupancy, Guard, Location } from "./events.js";
+import type {
+    Component,
+    Change,
+    Context,
+    Departure,
+    EntryKey,
+    Event,
+    FrameOccupancy,
+    Guard,
+    Location,
+} from "./events.js";
 
 /** [lld] Propagate this incoming failure unchanged. No local work or transfer handling is required. */
 export class PassOn implements ImplicitlyCopyable {}

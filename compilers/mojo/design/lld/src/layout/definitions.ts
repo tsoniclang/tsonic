@@ -74,10 +74,6 @@ export class Families {
     member(id: InstanceId, owner: TypeId): boolean {
         design();
     }
-    /** [lld] Return the rank of the single varying parameter that supplies the release operation, or null for a fixed contract. */
-    releaseParameter(program: Program, layout: Layout, owner: TypeId): uint32 | null {
-        design();
-    }
     constraint(program: Program, layout: Layout, type: TypeId): Intrinsic {
         design();
     }
@@ -87,4 +83,8 @@ export class Families {
     applied(type: TypeId): boolean {
         design();
     }
+}
+/** [lld] The declared type of a field with the variables of its definition. Null outside a shared definition. */
+export function openField(program: Program, source: Definitions, type: TypeId, position: uint32): TypeId | null {
+    design();
 }

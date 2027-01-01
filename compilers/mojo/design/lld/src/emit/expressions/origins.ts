@@ -3,6 +3,7 @@
  * Excludes: The owner of a returned loan, which returning.ts selects, and the variable of the choice.
  */
 
+import type { Tree } from "../../tree/tree.js";
 import type { CapturedOrigins } from "../types/receiver.js";
 import { design } from "../../../design.js";
 import type { Id } from "@base/identity/id";
@@ -18,7 +19,7 @@ import type { Held } from "../frame/held.js";
 import type { Link } from "../frame/link.js";
 import type { Reading } from "../frame/source.js";
 
-/** [lld] Collect the places that one loan can refer to. Take them from Use.support, or from Use.place for a direct loan. Follow the fields of a place up to the first element or payload, so that a loan of self.rows excludes no other field. A loan behind a stored one has the origin parameter of its record. Without a name for every supplier, or for a change, the erased origin stays: Mojo refuses two elements of one list for change in one call. */
+/** [lld] Collect the places that one loan can refer to. An input or an owned local, or a field inside it, names itself through Use.place. Take every other place from Use.support. The path of a lent input starts with its loan, which lasts as long as the function. A span names the origin of its bytes: left.origin. Follow the fields of a place up to the first element or payload, so that a loan of self.rows excludes no other field. A loan behind a stored one has the origin parameter of its record. Without a name for every supplier, or for a change, the erased origin stays: Mojo refuses two elements of one list for change in one call. */
 export class Owners {
     constructor(mode: PassingMode) {
         design();
@@ -77,5 +78,9 @@ export class JoinedLoan implements ImplicitlyCopyable {
 
 /** [lld] The loan of one branch. An optional result takes its arm or None, and Mojo makes the optional. */
 export function granted(link: mut<Link>, joined: JoinedLoan, source: TypeId, value: ExpressionId): ExpressionId {
+    design();
+}
+/** [lld] Whether the origin names the value or an object that it is a field of. Mojo converts such a place by itself. Every other place gets the origin by a cast. */
+export function covers(tree: Tree, origin: Id<Type>, value: ExpressionId): boolean {
     design();
 }

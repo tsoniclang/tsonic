@@ -290,6 +290,35 @@ The [file disposition](writer.md#file-disposition) lists the transitions. This i
         names.test.mjs        grouped imports, authored aliases and native clients in both naming modes
         origins.test.mjs      the origins of results, locals and inputs
         positions.test.mjs    positions across calls, suspension and restoration
+        loans.test.mjs        each program in loans/ is emitted, compiled by Mojo and run
+        loans/
+          objects/            one program for each form of an object that holds loans
+            cell-of-shared-owner.ts                      a loan from the cell of a shared owner
+            copied-view-in-an-object.ts                  a small view with loans, copied into an object
+            fields-beside-a-changed-one.ts               loans of two fields while a third one changes
+            finally-in-a-generic-class.ts                one definition of each method with a finally block
+            generic-owner-of-a-value-with-loans.ts       a generic owner of a value with a loan
+            guard-of-a-shared-value.ts                   a guard that keeps the grant of its object
+            interface-of-an-object-with-loans.ts         an interface value over an object with loans
+            interface-over-two-changes.ts                an interface value over two loans for change
+            nested-loans-in-fields.ts                    an object in an object, both with loans
+            object-over-fields-of-another.ts             an object made from the loans of another one
+            own-methods-in-a-constructor.ts              a constructor that calls its own methods
+            several-owners-of-one-object.ts              one object with loans from several owners
+            shared-owners-of-the-library.ts              Rc, Weak and Mutex with their guards
+          values/             one program for each form of a lent value or result
+            choice-in-a-generic-body.ts                  a choice between loans of a type variable
+            cursor-of-a-generic-list.ts                  a cursor over a generic list
+            joined-text-inputs.ts                        a choice between texts that come as spans
+            loan-from-a-planned-owner.ts                 a loan from an owner whose end can fail
+            loan-from-an-input.ts                        a result that lends from an input
+            optional-loan-beside-a-local.ts              an optional input or a local value
+            optional-loan-of-a-field.ts                  an optional loan of a field
+            owned-results-with-loans.ts                  owned results that hold loans of an input
+            parts-of-a-lent-union.ts                     a lent union as a smaller union
+            table-of-optional-values.ts                  a generic table of optional and mixed values
+            union-input-of-a-generic-constructor.ts      a lent union into a generic constructor
+            union-input-of-an-interface.ts               a lent union through an interface
         device-methods.test.mjs  device methods and captures
         safety.mjs            inventory of native operations
         safety.test.mjs       classification and rejection

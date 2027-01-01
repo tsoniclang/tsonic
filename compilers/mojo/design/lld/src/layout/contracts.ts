@@ -45,6 +45,10 @@ export class Projection {
     constructor(key: RequirementKey) {
         design();
     }
+    /** [lld] One more requirement of the contract with the method that answers it. Each member is there once. */
+    add(this: mut<Projection>, key: RequirementKey, method: InstanceId): void {
+        design();
+    }
     same(program: Program, source: Definitions, groups: Representatives, other: Projection): boolean {
         design();
     }

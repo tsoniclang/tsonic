@@ -12,8 +12,9 @@ const folder = new URL("loans/", import.meta.url);
 // LOANS_PART=1/4 runs the second of four parts, so that the parts run side by side.
 const [part, parts] = (process.env.LOANS_PART ?? "0/1").split("/").map(Number);
 
-for (const name of readdirSync(folder).filter((_, index) => index % parts === part)) {
-    const source = readFileSync(new URL(name, folder), "utf8");
+const programs = ["objects", "values"].flatMap(group => readdirSync(new URL(group, folder)).map(name => [group, name]));
+for (const [group, name] of programs.filter((_, index) => index % parts === part)) {
+    const source = readFileSync(new URL(group + "/" + name, folder), "utf8");
     const library = source.includes('from "common:');
     // LOANS_LIBRARY=0 leaves out the programs that need the built command.
     const skip = library && process.env.LOANS_LIBRARY === "0";

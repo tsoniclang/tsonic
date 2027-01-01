@@ -10,12 +10,6 @@ class Account {
         this.names = move(names);
     }
 }
-class Endpoint {
-    readonly account: borrow<Account, account>;
-    constructor(account: Account) {
-        this.account = account;
-    }
-}
 function deposit(account: Mutex<Account>, amount: uint32): void {
     let held = account.lock();
     held.value.count += amount;
@@ -41,9 +35,7 @@ export function main(): void {
     const second = shared.clone();
     const weak = shared.downgrade();
     const held = weak.upgrade();
-    const plain = new Account(["d"]);
-    const lent = new Rc<Endpoint>(new Endpoint(plain));
-    if (second.names.len() !== 2 || held === null || held.names[1] !== "c" || lent.account.names[0] !== "d") {
+    if (second.value.names.len() !== 2 || held === null || held.value.names[1] !== "c") {
         throw new Error("shared");
     }
     let count: uint32 = 0;

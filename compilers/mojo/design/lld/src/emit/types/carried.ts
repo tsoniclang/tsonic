@@ -2,6 +2,8 @@
  * Owns: Which inputs of a routine bring along the origins of its object or its result.
  * Excludes: The names of these origins, which origins.ts writes.
  */
+import type { mut } from "@platform/core";
+import type { SignatureInput, Type } from "../../tree/type.js";
 import { design } from "../../../design.js";
 import type { Id } from "@base/identity/id";
 import type { BindingRef } from "@core/bodies/structure";
@@ -15,12 +17,36 @@ export function infersOrigins(link: Link, id: Id<InstanceKey>): boolean {
     design();
 }
 
-/** [lld] An interface value comes by its bits, so that a loan of it has the origin that the value carries: source.origin_r. */
-export function interfaceLoan(link: Link, type: TypeId, mode: PassingMode): boolean {
-    design();
-}
-
 /** [lld] Whether the constructor input is a record whose loans go into the object. Its type names the origins of the object. */
 export function carriedInput(link: Link, body: SelectedBody, id: BindingRef): boolean {
+    design();
+}
+/** [lld] Whether the constructor takes the origin for reading of its object from this record, which it stores for change. Only the first such record does, and only if no other input gives a loan for reading. */
+export function leadsReads(link: Link, body: SelectedBody, id: BindingRef): boolean {
+    design();
+}
+/** [lld] Whether a constructor stores the loan of this input for change. Null without a stored loan. The origin of a stored loan is a parameter of the class. */
+export function storedAccess(link: Link, body: SelectedBody, id: BindingRef): boolean | null {
+    design();
+}
+/** [lld] The type of a value that goes into the object of a constructor, with the origins of the object. */
+export function storedContent(link: mut<Link>, source: TypeId | null, type: TypeId, content: PassingMode): Id<Type> {
+    design();
+}
+/** [lld] The form of an input whose loans go into the object of a constructor: source: Reader[Self.origin_r]. */
+export function storedInput(
+    link: mut<Link>,
+    source: TypeId | null,
+    type: TypeId,
+    content: PassingMode,
+): SignatureInput {
+    design();
+}
+/** [lld] Whether the object of the constructor has several loans for change, whose origins are erased. */
+export function storesErased(link: Link, body: SelectedBody): boolean {
+    design();
+}
+/** [lld] The writer of an input and each of its callers ask here for the form of a text. Only an input that no result, pause, capture or interface keeps is a span. */
+export function textInput(link: Link, body: SelectedBody, id: BindingRef): boolean {
     design();
 }

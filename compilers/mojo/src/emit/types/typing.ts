@@ -1,4 +1,3 @@
-import { viewOrigins } from "../values/choice.js";
 import type { InstanceKey, ClosureKey } from "@core/storage/key";
 import { Host, type Target, type Invocation } from "@program/targets/control/bodies";
 import type { UnionSupply } from "@program/targets/control/select";
@@ -27,7 +26,7 @@ import { fieldAt, fieldRun, ownStruct, rawPointer } from "../../layout/class.js"
 import { NativeOrigins, loanForm, loanMaybe, loanUnion, loanValue, loanView, loanWide } from "../../layout/loan.js";
 import { foreignClassName } from "../../layout/release.js";
 import { nativeCount, typeName } from "../../layout/shape.js";
-import { dispatched, onlyArm, shaped } from "../../layout/union.js";
+import { dispatched, onlyArm, shaped, absence } from "../../layout/union.js";
 import {
     runtimeAsyncSequence,
     runtimeBox,
@@ -295,6 +294,19 @@ export function loanRecord(link: Link, type: TypeId): boolean {
         (readsLoans(link, type) || changesLoans(link, type)) &&
         link.program.classLayout(type) !== null
     );
+}
+
+// How many origins a view of the union carries.
+export function viewOrigins(link: Link, union: TypeId): uint32 {
+    const type = link.names.families.groups.layout(union);
+    let count: uint32 = 0;
+    for (let i: uint32 = 0; i < link.program.types.memberCount(type); i += 1) {
+        const arm = link.program.types.member(type, i);
+        if (!absence(link.program, arm) && !loanForm(link.program, arm, false).whole) {
+            count += 1;
+        }
+    }
+    return count;
 }
 
 export function inferredView(link: mut<Link>, type: TypeId, source: TypeId | null): Id<Type> {

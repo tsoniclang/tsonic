@@ -1,7 +1,6 @@
 import { loanForm, loanMaybe } from "../layout/loan.js";
 import { kindUnion } from "@types/domains/domains";
 import type { PassingMode, TypeId } from "@types/rows/type-rows";
-import { viewOrigins } from "./values/choice.js";
 import { intrinsicPointer, intrinsicStringSpan, intrinsicStaticOrigin, intrinsicReceiver } from "../tree/intrinsic.js";
 import { settle } from "./expressions/places.js";
 import { movedOut } from "./slots/moved.js";
@@ -41,6 +40,7 @@ import { capturedInput, capturedName, captureName } from "./types/environment.js
 import { needsFrame } from "../selection/frames.js";
 import { carriedInput, leadsReads, storedAccess, storedInput, storesErased, textInput } from "./types/carried.js";
 import {
+    viewOrigins,
     loanRecord,
     inferredType,
     interfaceLoan,
