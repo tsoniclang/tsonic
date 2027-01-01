@@ -113,6 +113,7 @@ const needsAddress: uint32 = 2;
 const replacesWhole: uint32 = 4;
 const storesLoan: uint32 = 8;
 const lendsToInterface: uint32 = 16;
+const lastingPlace: uint32 = 32;
 
 export class LoanNeeds implements ImplicitlyCopyable {
     readonly stored: boolean;
@@ -167,6 +168,10 @@ export class StorageUses {
 
     loans(node: uint32): LoanNeeds {
         return new LoanNeeds(this.locations.at(node), node);
+    }
+
+    requiresPlace(node: uint32): boolean {
+        return (this.locations.at(node) & (lastingPlace | storesLoan | needsAddress | lendsToInterface)) !== 0;
     }
 
     requiresBacking(node: uint32): boolean {
@@ -856,7 +861,7 @@ export function storage(program: Program, selected: StorageScope): StorageUses {
     loans.towardsOrigins(lasting, zeros(loans.edgeCount()));
     referents.close(loans, program);
     for (let i: uint32 = 0; i < nodes.count(); i += 1) {
-        const backing: uint32 = lasting.at(i) !== 0 ? locations.at(i) : 0;
+        const backing: uint32 = lasting.at(i) !== 0 ? locations.at(i) | lastingPlace : 0;
         locations.replace(i, backing | referents.needs(i));
     }
     return new StorageUses(move(parents), move(marks), move(inputs), move(locations));
