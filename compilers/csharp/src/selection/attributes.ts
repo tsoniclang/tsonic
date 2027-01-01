@@ -334,6 +334,12 @@ function argumentProperties(layout: Layout, tree: Tree, types: mut<Struct[]>): v
         }
         for (let j: uint32 = 0; j < types[i].fields.len(); j += 1) {
             const part = types[i].fields[j];
+            if (j < fieldRun(layout.shapes.program, type).count) {
+                const field = fieldAt(layout.shapes.program, type, j);
+                if (field.content.owned() && layout.releasing.has(field.type)) {
+                    continue;
+                }
+            }
             if (
                 (part.scalar ||
                     part.keyword === "global::Tsonic.Runtime.Managed" ||

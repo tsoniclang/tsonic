@@ -76,9 +76,9 @@ export function widenValue(frame: mut<Frame>, source: Source, node: Cast<Use>, v
 
 export function deliverValue(frame: mut<Frame>, source: Source, from: TypeId, to: TypeId, value: uint32): uint32 {
     if (
-        sameStruct(source.program, from, to) &&
         frame.routine.expressionTypes[value].keyword === "global::Tsonic.Runtime.UnionLoan" &&
-        tagged(source.program, to)
+        tagged(source.program, to) &&
+        (!tagged(source.program, from) || sameStruct(source.program, from, to))
     ) {
         const previous = frame.type;
         frame.type = armType(source.layout.shapes, to);

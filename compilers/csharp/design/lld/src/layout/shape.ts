@@ -40,6 +40,7 @@ export function selectedPlain(shapes: Shapes, type: TypeId): Type | null {
 /** [lld] Join native instance surfaces by selected declaration and shared group. Preserve constructor presence and reject conflicting selected method groups. A phantom actual can be any selectable value layout independent of field spelling. */
 /** [lld] Refine the native product keys through shared field dependencies before naming. Keep a dependent nominal only with a representable family for every nested application. */
 /** [lld] Separate circular CLR type applications before comparing methods. Other applications of the same product may still share. */
+// Assign policy names after product names. Reserve both nested spellings against product keys used as support aliases.
 // Consider only class definitions for product applications, even when other kinds share layouts.
 export function prepareShapes(
     program: Program,

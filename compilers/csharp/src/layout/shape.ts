@@ -212,17 +212,6 @@ export function prepareShapes(
 ): origins<ShapeTable, program | selected> {
     let table = new ShapeTable(program, selected);
     table.styleNames = styleNames;
-    let stemsForEnds = new Set<string>();
-    for (let i: uint32 = 0; i < program.types.count(); i += 1) {
-        const type = new Id<TypeRow>(i);
-        if (!program.types.open(type)) {
-            const name =
-                program.types.kind(type).same(kindUnion) && selected.facts.names.home(type) === null
-                    ? carrierName(program, selected.facts.names, type)
-                    : selected.facts.names.type(type);
-            table.endNames.set(i, distinct(identifierKey(className(title(name, true))), stemsForEnds));
-        }
-    }
     let indices = zeros(program.types.count());
     let aggregates: Type[] = [];
     const shapes = new Shapes(program, table, selected, owners, declarations);
@@ -287,6 +276,22 @@ export function prepareShapes(
         aggregates.push(calculate(shapes, type, productName(title(name, styleNames), used)));
         indices.replace(type.position, aggregates.len());
         products.push(type);
+    }
+    let stemsForEnds = new Set<string>();
+    for (let i: uint32 = 0; i < program.types.count(); i += 1) {
+        const type = new Id<TypeRow>(i);
+        if (!program.types.open(type)) {
+            const name =
+                program.types.kind(type).same(kindUnion) && selected.facts.names.home(type) === null
+                    ? carrierName(program, selected.facts.names, type)
+                    : selected.facts.names.type(type);
+            const stem = identifierKey(className(title(name, true)));
+            let policy = distinct(stem, stemsForEnds);
+            while (used.contains("Release" + policy) || used.contains("Unwind" + policy)) {
+                policy = distinct(stem, stemsForEnds);
+            }
+            table.endNames.set(i, policy);
+        }
     }
     table.payloads = payloadNames(program, selected.facts.names, products);
     for (let i: uint32 = 0; i < program.types.count(); i += 1) {

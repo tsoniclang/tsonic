@@ -20,7 +20,7 @@ export function widenValue(frame: mut<Frame>, source: Source, node: Cast<Use>, v
     design();
 }
 
-/** [lld] Deliver an already checked alternative into its destination representation, including byte absence, tagged storage and exact identity. Types with one struct need no conversion. For them at a value delivery, materialize the selected union from a borrowed descriptor. A loan destination uses unionRead directly. */
+/** [lld] Deliver an already checked alternative into its destination representation, including byte absence, tagged storage and exact identity. Types with one struct need no conversion. For a matching union or an individual arm saved as a descriptor, read the selected union from that descriptor at value delivery. A loan destination uses unionRead directly. */
 export function deliverValue(frame: mut<Frame>, source: Source, from: TypeId, to: TypeId, value: uint32): uint32 {
     design();
 }

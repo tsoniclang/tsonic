@@ -975,3 +975,27 @@ export function main(): void {
     assert.match(code, /Choice item = first\s*\?/);
     assert.match(code, /\(\(Choice\)\(new Left\(.*?\)\)\)\.Copy\(\)/);
 });
+
+test("a saved arm supplies the original payload after a later argument mutates its place", () => {
+    const code = run(`import { Copy } from "lang:capabilities";
+class First implements Copy { n: int32; constructor(n: int32) { this.n = n; } }
+class Second implements Copy { n: int32; constructor(n: int32) { this.n = n; } }
+class Input { at: First; constructor(n: int32) { this.at = new First(n); } }
+class Result {
+    value: First | Second;
+    constructor(value: First | Second, other: First) {
+        this.value = value;
+        if (other.n !== 3) throw new Error("other");
+    }
+}
+function read(row: mut<Input>): First { row.at = new First(9); return new First(3); }
+function get(row: mut<Input>): int32 {
+    const choice = new Result(row.at, read(row));
+    return is<First>(choice.value) ? choice.value.n : 0;
+}
+export function main(): void {
+    let row = new Input(1);
+    if (get(row) !== 1 || row.at.n !== 9) throw new Error("choice");
+}`);
+    assert.match(code, /internal Result\(in FirstOrSecond value,/);
+});

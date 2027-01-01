@@ -26,10 +26,11 @@ function constructorStorage(
 ): void {
     if (row.explicitReceiver) {
         const storage = row.variables[receiver].type;
+        const name = symbols.spelling(storage.keyword);
         const initial = storage.indirect
-            ? `${symbols.support("Owner")}.Create<${storage.keyword}>()`
+            ? `${symbols.support("Owner")}.Create<${name}>()`
             : storage.separate
-              ? `new ${storage.keyword}()`
+              ? `new ${name}()`
               : "default";
         const cell = row.variables[receiver].backing;
         lines.push(

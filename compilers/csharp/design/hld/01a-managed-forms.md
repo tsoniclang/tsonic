@@ -39,6 +39,12 @@ These choices belong to native expression and statement construction.
   form, suspension facts and native restrictions in [part 5](05-tasks-and-threads.md)
   determine continuation storage.
 
+A saved argument can represent one arm by a loan before another
+argument changes the original place. A parameter taking the whole
+union reads the saved tag and payload once. A parameter taking a loan
+keeps the descriptor. A field passed by reference to a release policy
+requires storage even if no constructor appears in a selected body.
+
 ## Output text
 
 Use these forms whenever the checked facts permit them. Spelling is derived from the checked declaration and its scope. Internal names only fill gaps or disambiguate.

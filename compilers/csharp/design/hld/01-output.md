@@ -278,6 +278,9 @@ by identifier, including when a value hides a module. Reserve authored names
 before generated ones in each C# scope. Use shared plain stems when unique,
 then the shared closed argument spelling for competing applications. Resolve
 remaining conflicts in stable declaration order, skipping reserved siblings.
+Allocate nested release and unwind policy names after product names.
+A nested type hides a file alias even in a sibling policy's signature.
+Use the file binding for the receiver allocation as for its declaration.
 Select names from the ordered alternatives in the shared facts. Keep an
 authored candidate in its selected style when C# permits it. Combine generated words
 as camelCase for parameters and locals and PascalCase for members and

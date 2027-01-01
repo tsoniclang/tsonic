@@ -37,7 +37,7 @@ function localTask(symbols: mut<Symbols>, lines: mut<string[]>, row: Routine, tr
     design();
 }
 
-/** [lld] Establish explicit receiver storage and allocate the cells of owned fields once before the first initializer. A borrowed field receives its source cell when installed. */
+/** [lld] Resolve the receiver through the same file binding as its declaration. Establish explicit receiver storage and allocate the cells of owned fields once before the first initializer. A borrowed field receives its source cell when installed. */
 function constructorStorage(
     symbols: Symbols,
     lines: mut<string[]>,
