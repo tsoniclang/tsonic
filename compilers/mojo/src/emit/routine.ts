@@ -39,7 +39,7 @@ import {
 import { load, member, reference, type ExpressionId } from "./frame/expression.js";
 import { capturedInput, capturedName, captureName } from "./types/environment.js";
 import { needsFrame } from "../selection/frames.js";
-import { carriedInput } from "./types/carried.js";
+import { carriedInput, leadsReads, storedAccess, storedInput, storesErased, textInput } from "./types/carried.js";
 import {
     loanRecord,
     inferredType,
@@ -54,10 +54,6 @@ import {
     cellInput,
     boundContent,
     declaredInput,
-    storedAccess,
-    storedInput,
-    storesErased,
-    textInput,
     declaredType,
     wholeUnion,
     wholeResult,
@@ -428,20 +424,17 @@ function retained(frame: mut<Frame>, id: BindingRef): Id<Type> | null {
     return frame.link.plain(change ? originChange : originRead);
 }
 
-// A stored record shares its one origin for change with the object: headers: Headers[Self.origin_m].
-function recordInput(
-    link: mut<Link>,
-    source: TypeId | null,
-    type: TypeId,
-    mode: PassingMode,
-    stored: boolean,
-): Id<Type> {
-    if (!stored || !changesLoans(link, type)) {
-        return inferredType(link, source, type, mode.read());
+// A stored record shares its origins with the object: headers: Headers[Self.origin_r, Self.origin_m].
+function recordInput(frame: mut<Frame>, id: BindingRef, change: boolean): Id<Type> {
+    const row = frame.body.binding(id);
+    const read = leadsReads(frame.link, frame.body, id);
+    if (!read && (!change || !changesLoans(frame.link, row.type))) {
+        return inferredType(frame.link, row.declared, row.type, row.mode.read());
     }
-    const closed = declaredType(link, source, type);
-    const change = link.plain(originChange);
-    return readFrom(link, closed, null, change);
+    const closed = declaredType(frame.link, row.declared, row.type);
+    const reads = read ? frame.link.plain(originRead) : null;
+    const changes = change ? frame.link.plain(originChange) : null;
+    return readFrom(frame.link, closed, reads, changes);
 }
 
 function parameter(
@@ -498,7 +491,7 @@ function parameter(
             : maybe
               ? boundContent(frame.link, row.declared, row.type, row.mode, origin)
               : record
-                ? recordInput(frame.link, row.declared, row.type, row.mode, origin !== null)
+                ? recordInput(frame, id, origin !== null)
                 : view
                   ? inferredView(frame.link, row.type, row.declared)
                   : form.type;

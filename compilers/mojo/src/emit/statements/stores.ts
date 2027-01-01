@@ -32,8 +32,8 @@ import type { Reading } from "../frame/source.js";
 import { followed, movable, movedOut } from "../slots/moved.js";
 import { leaveParts, ownedParts } from "../slots/parts.js";
 import { partHome } from "../slots/split.js";
-import { changesLoans, readsLoans, storedAccess, storedContent, storesErased } from "../types/typing.js";
-import { carriedInput } from "../types/carried.js";
+import { carriedInput, storedAccess, storedContent, storesErased } from "../types/carried.js";
+import { changesLoans, readsLoans } from "../types/typing.js";
 import { grant } from "../expressions/origins.js";
 import { loanForm, loanValue } from "../../layout/loan.js";
 import { AbsentLiteral } from "../../tree/literal.js";
@@ -326,16 +326,18 @@ function builtField(reading: Reading, place: Location | null): uint32 | null {
 }
 
 // Whether the value is an input that has the origins of the object already.
-function storedExactly(reading: Reading, frame: Frame, use: Use): boolean {
+function storedExactly(reading: Reading, frame: Frame, use: Use, type: TypeId, held: Held): boolean {
     const kind: borrow<ExpressionKind<Use, Invocation, Suspension>> = reading.body.expression(use.expression).kind;
     if (!is<Read>(kind) || !is<BindingRef>(kind.root)) {
         return false;
     }
+    const inferred = readsLoans(frame.link, type) || storesErased(frame.link, reading.body);
+    if (carriedInput(frame.link, reading.body, kind.root)) {
+        return held.same(heldValue) || !inferred;
+    }
+    // The loan of the input has the origin of the object, and not the loans inside the input.
     const change = storedAccess(frame.link, reading.body, kind.root);
-    return (
-        carriedInput(frame.link, reading.body, kind.root) ||
-        (change !== null && !(change && storesErased(frame.link, reading.body)))
-    );
+    return change !== null && !inferred && !(held.same(heldValue) && changesLoans(frame.link, type));
 }
 
 // The field has the origins of the object. Every other loan has its own.
@@ -353,14 +355,13 @@ function storedLoan(
     }
     const built = reading.body.binding(form.receiver).type;
     const type = fieldAt(reading.program, built, position).type;
-    const erased = storesErased(frame.link, reading.body);
     const nested = readsLoans(frame.link, type) || changesLoans(frame.link, type);
     const value = holding(frame.link, given, held);
     if (
         frame.link.inDevice() ||
         (!nested && (use.mode.owned() || loanForm(reading.program, type, use.mode.mutable()).same(loanValue))) ||
         is<AbsentLiteral>(frame.link.tree.expressions.at(given)) ||
-        (storedExactly(reading, frame, use) && (held.same(heldValue) || !(readsLoans(frame.link, type) || erased)))
+        storedExactly(reading, frame, use, type, held)
     ) {
         return value;
     }

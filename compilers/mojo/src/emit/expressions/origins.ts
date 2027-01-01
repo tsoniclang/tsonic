@@ -59,14 +59,13 @@ export class Owners {
     // The suppliers of one loan. Shared names them by their place in this body.
     add(this: mut<Owners>, reading: Reading, frame: mut<Frame>, use: Use): void {
         const own: borrow<Location | null> = use.place;
-        const first = own === null ? null : ownedPath(reading, own);
-        if (own !== null && first !== null) {
-            this.place(reading, frame, own, first);
+        if (own !== null && ownedPath(reading, own)) {
+            this.place(reading, frame, own);
             return;
         }
         const count = rowCount(use.support);
         for (let i: uint32 = 0; i < count; i += 1) {
-            this.place(reading, frame, rowAt(use.support, i).backing, 0);
+            this.place(reading, frame, rowAt(use.support, i).backing);
         }
         const place: borrow<Location | null> = use.place;
         if (count !== 0 || use.literalLoanEscapes) {
@@ -75,7 +74,7 @@ export class Owners {
         if (place === null) {
             this.known = false;
         } else {
-            this.place(reading, frame, place, 0);
+            this.place(reading, frame, place);
         }
     }
 
@@ -96,7 +95,7 @@ export class Owners {
         this.bring(record);
     }
 
-    private place(this: mut<Owners>, reading: Reading, frame: mut<Frame>, location: Location, first: uint32): void {
+    private place(this: mut<Owners>, reading: Reading, frame: mut<Frame>, location: Location): void {
         const root = location.root;
         if (!is<BindingRef>(root)) {
             // A constant lives as long as the program.
@@ -108,6 +107,7 @@ export class Owners {
         }
         const home = frame.home(root);
         const row = reading.body.binding(root);
+        const first = loanStep(reading, location);
         for (let i = first; i < rowCount(location.path); i += 1) {
             if (is<Deref>(rowAt(location.path, i))) {
                 const record = frame.link.tree.expressions.at(home);
@@ -193,25 +193,33 @@ export class Owners {
     }
 }
 
-// Where the fields start in the path of an input or of an owned local. The path of a lent input starts with its loan.
-// Null for any other place.
-function ownedPath(reading: Reading, place: Location): uint32 | null {
+// The path of a lent input starts with its loan. The loan lasts as long as the function, so that the input names it.
+function loanStep(reading: Reading, place: Location): uint32 {
+    const root = place.root;
+    return is<BindingRef>(root) &&
+        !reading.body.binding(root).mode.owned() &&
+        isInput(reading.body.signature, root) &&
+        rowCount(place.path) !== 0 &&
+        is<Deref>(rowAt(place.path, 0))
+        ? 1
+        : 0;
+}
+
+// Whether the place is an input or an owned local, or a field inside it.
+function ownedPath(reading: Reading, place: Location): boolean {
     const root = place.root;
     if (!is<BindingRef>(root)) {
-        return null;
+        return false;
     }
-    const owned = reading.body.binding(root).mode.owned();
-    if (!owned && !isInput(reading.body.signature, root)) {
-        return null;
+    if (!reading.body.binding(root).mode.owned() && !isInput(reading.body.signature, root)) {
+        return false;
     }
-    const count = rowCount(place.path);
-    const first: uint32 = !owned && count !== 0 && is<Deref>(rowAt(place.path, 0)) ? 1 : 0;
-    for (let i = first; i < count; i += 1) {
+    for (let i = loanStep(reading, place); i < rowCount(place.path); i += 1) {
         if (!is<FieldPath>(rowAt(place.path, i))) {
-            return null;
+            return false;
         }
     }
-    return first;
+    return true;
 }
 
 function isInput(signature: Signature, id: BindingRef): boolean {
@@ -334,6 +342,27 @@ function named(tree: Tree, place: Id<Type>, value: ExpressionId): boolean {
         return is<Reference>(row) && row.binding.same(name);
     }
     return is<Receiver>(row);
+}
+
+// Whether the origin names the value or an object that it is a field of. Mojo converts such a place by itself.
+export function covers(tree: Tree, origin: Id<Type>, value: ExpressionId): boolean {
+    const name = tree.types.at(origin).name;
+    if (!is<OriginOfPlaces>(name)) {
+        return false;
+    }
+    let place = value;
+    while (true) {
+        for (let i: uint32 = 0; i < name.places.count; i += 1) {
+            if (named(tree, tree.types.item(name.places, i), place)) {
+                return true;
+            }
+        }
+        const row = tree.expressions.at(place);
+        if (!is<Member>(row)) {
+            return false;
+        }
+        place = row.value;
+    }
 }
 
 // Shared proves that the owners keep the place. The loan gets their origin.

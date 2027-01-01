@@ -38,7 +38,7 @@ import type { Frame } from "../frame/frame.js";
 import type { Link } from "../frame/link.js";
 import { fieldChoice, insertField, takeName } from "./fields.js";
 import { makeChoice, nativeChoice, presentChoice, readChoice, recordChoice } from "./choice.js";
-import { spanArm, armType, valueType } from "../types/typing.js";
+import { exactOrigins, spanArm, armType, valueType } from "../types/typing.js";
 
 // Union_a1b2c3d4(parts)
 export function inUnion(link: mut<Link>, union: TypeId, parts: ExpressionId): ExpressionId {
@@ -195,7 +195,11 @@ export function widenValue(link: mut<Link>, from: TypeId, to: TypeId, value: Exp
         // Mojo makes one conversion from a literal and not two.
         const seen = dispatched(link.program.types.kind(from));
         if (!link.tree.form(inside).contextual && !seen) {
-            return inside;
+            if (!exactOrigins(link, type)) {
+                return inside;
+            }
+            // The arm keeps its own origins. Only the whole optional gets those of its variable.
+            return plainInvoke(link, intrinsicOptional, inside);
         }
         const union = valueType(link, to);
         const callee = typeValue(link.tree, union);

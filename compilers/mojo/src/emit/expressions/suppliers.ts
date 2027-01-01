@@ -14,10 +14,10 @@ import { absence } from "../../layout/union.js";
 import type { Expression } from "../../tree/expression.js";
 import { intrinsicRebind, intrinsicRebindVar } from "../../tree/intrinsic.js";
 import type { Type } from "../../tree/type.js";
-import { type ExpressionId, typeValue } from "../frame/expression.js";
+import { type ExpressionId, load, typeValue } from "../frame/expression.js";
 import type { Frame } from "../frame/frame.js";
 import type { Link } from "../frame/link.js";
-import { heldSpan, rebound } from "../frame/held.js";
+import { heldRead, heldSpan, holding, rebound } from "../frame/held.js";
 import type { Reading } from "../frame/source.js";
 import { infersOrigins } from "../types/carried.js";
 import {
@@ -31,7 +31,7 @@ import {
     valueType,
 } from "../types/typing.js";
 import { declaredOwner } from "./calls.js";
-import { grant, Owners } from "./origins.js";
+import { covers, grant, Owners } from "./origins.js";
 import { deliveredType } from "./places.js";
 
 // An input of a constructor call that gives the object a loan.
@@ -133,10 +133,15 @@ function joinedReads(
 // The argument with the origin of the object, where Mojo does not convert it by itself.
 function supplied(frame: mut<Frame>, supplier: Supplier, origin: Id<Type> | null, value: ExpressionId): ExpressionId {
     if (!supplier.carried && supplier.mode.read() && spanArm(frame.link, supplier.type)) {
-        return origin === null ? value : grant(frame.link, origin, value, heldSpan);
+        return origin === null ? holding(frame.link, value, heldSpan) : grant(frame.link, origin, value, heldSpan);
     }
     if (!supplier.carried && !optionalLoan(frame, supplier)) {
-        return value;
+        if (origin === null || !supplier.mode.read() || covers(frame.link.tree, origin, value)) {
+            return value;
+        }
+        // An element or the place behind a loan has an origin of its own.
+        const loan = grant(frame.link, origin, value, heldRead);
+        return load(frame.link.tree, loan, false);
     }
     const whole = !supplier.mode.owned() && loanForm(frame.link.program, supplier.type, supplier.mode.mutable()).whole;
     const closed = whole ? contentType(frame.link, supplier.type, supplier.mode) : valueType(frame.link, supplier.type);

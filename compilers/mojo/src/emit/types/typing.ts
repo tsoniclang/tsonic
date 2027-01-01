@@ -1,14 +1,6 @@
 import { viewOrigins } from "../values/choice.js";
-import type { BindingRef } from "@core/bodies/structure";
 import type { InstanceKey, ClosureKey } from "@core/storage/key";
-import {
-    ConstructorBody,
-    Host,
-    type Signature,
-    type Target,
-    type SelectedBody,
-    type Invocation,
-} from "@program/targets/control/bodies";
+import { Host, type Target, type Invocation } from "@program/targets/control/bodies";
 import type { UnionSupply } from "@program/targets/control/select";
 import { rowCount, rowAt } from "@platform/list";
 import { ClassType } from "@types/rows/type-rows";
@@ -342,15 +334,6 @@ export function inferredType(link: mut<Link>, source: TypeId | null, type: TypeI
     return link.plain(binding);
 }
 
-// The type of a value that goes into the object of a constructor, with the origins of the object.
-export function storedContent(link: mut<Link>, source: TypeId | null, type: TypeId, content: PassingMode): Id<Type> {
-    const inside = link.inside;
-    link.inside = true;
-    const result = declaredContent(link, source, type, content);
-    link.inside = inside;
-    return result;
-}
-
 function specialized(link: mut<Link>, source: TypeId | null, type: TypeId): Id<Type> {
     const binding = link.struct(type);
     if (shaped(link.program, type)) {
@@ -422,7 +405,7 @@ function variableIndex(
 }
 
 // The scope here belongs to the callee, even when a concrete caller supplies the text.
-function variableLoan(link: Link, id: Id<InstanceKey>, source: TypeId | null): boolean {
+export function variableLoan(link: Link, id: Id<InstanceKey>, source: TypeId | null): boolean {
     if (source === null || !link.program.types.at(source).open) {
         return false;
     }
@@ -841,96 +824,9 @@ export function wholeUnion(link: Link, type: TypeId, supply: UnionSupply | null)
     return (form.same(loanUnion) || form.same(loanWide)) && link.names.structs.at(type).readName !== null;
 }
 
-// The form of an input whose loans go into the object of a constructor: source: Reader[Self.origin_r].
-export function storedInput(
-    link: mut<Link>,
-    source: TypeId | null,
-    type: TypeId,
-    content: PassingMode,
-): SignatureInput {
-    const inside = link.inside;
-    link.inside = true;
-    const result = declaredInput(link, source, type, content);
-    link.inside = inside;
-    return result;
-}
-
-// Whether the object of a constructor has several loans for change, whose origins are erased.
-export function storesErased(link: Link, body: SelectedBody): boolean {
-    const id = body.id;
-    const built = is<Id<InstanceKey>>(id) ? link.names.constructors.type(id) : null;
-    return built !== null && link.layout.erasesChanges(built);
-}
-
 // An interface value comes by its bits, so that a loan of it has the origin that the value carries.
 export function interfaceLoan(link: Link, type: TypeId, mode: PassingMode): boolean {
     return !mode.owned() && dispatched(link.program.types.kind(type)) && readsLoans(link, type);
-}
-
-// Whether a constructor stores the loan of this input for change. Null without a stored loan.
-// The origin of a stored loan is a parameter of the class.
-export function storedAccess(link: Link, body: SelectedBody, id: BindingRef): boolean | null {
-    if (!is<ConstructorBody>(body.form) || link.inDevice()) {
-        return null;
-    }
-    const input = body.binding(id);
-    if (interfaceLoan(link, input.type, input.mode)) {
-        return null;
-    }
-    const signature: borrow<Signature> = body.signature;
-    const origins = link.program.types.binding(signature.result.origins);
-    for (let index: uint32 = 0; index < origins.count(); index += 1) {
-        const row = origins.at(index);
-        const position = row.parameter;
-        if (
-            position !== null &&
-            !row.carried &&
-            row.fieldCount() !== 0 &&
-            rowAt(signature.parameters, position).position === id.position
-        ) {
-            return row.access.mutable();
-        }
-    }
-    return null;
-}
-
-// A result that names the input returns its place, so the input keeps its String.
-function returnsInput(link: Link, body: SelectedBody, id: BindingRef): boolean {
-    const signature: borrow<Signature> = body.signature;
-    const origins = link.program.types.binding(signature.result.origins);
-    for (let index: uint32 = 0; index < origins.count(); index += 1) {
-        const position = origins.at(index).parameter;
-        if (position !== null && rowAt(signature.parameters, position).position === id.position) {
-            return true;
-        }
-    }
-    return false;
-}
-
-// The writer of an input and each of its callers ask here for the form of a text.
-export function textInput(link: Link, body: SelectedBody, id: BindingRef): boolean {
-    const row = body.binding(id);
-    return (
-        (row.mode.read() && spanArm(link, row.type) && storedAccess(link, body, id) !== null) ||
-        spanInput(link, body, id)
-    );
-}
-
-function spanInput(link: Link, body: SelectedBody, id: BindingRef): boolean {
-    const row = body.binding(id);
-    if (body.canSuspend || link.inDevice() || !row.mode.read() || !link.program.types.kind(row.type).same(kindString)) {
-        return false;
-    }
-    const key = body.id;
-    return (
-        (!is<Id<InstanceKey>>(key) || !variableLoan(link, key, row.declared)) &&
-        !returnsInput(link, body, id) &&
-        !row.storage.suspended &&
-        // A stored text is a span with the origin of its bytes. It needs no address of a String.
-        (!row.storage.addressRequired || link.names.families.groups.storedLoan(row.storage)) &&
-        !row.storage.captured &&
-        !link.names.families.groups.interfaceLoan(row.storage)
-    );
 }
 
 export function inputForm(link: mut<Link>, type: TypeId, content: PassingMode): SignatureInput {
