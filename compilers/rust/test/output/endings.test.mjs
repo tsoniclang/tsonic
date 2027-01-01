@@ -658,3 +658,39 @@ export function run(): void { finishBoth(left, right); }
     assert.equal(main.match(/\bfn finish(?:_\d+)?[<(]/g)?.length, 1, main);
     runClient(project, "fn main() { let (): () = library::run(); }");
 });
+
+for (const [first, second] of [
+    ["Single", "Pair"],
+    ["Pair", "Single"],
+]) {
+    test(`ordered map storage releases native and explicit values together, ${first} first`, () => {
+        const { project, diagnostic } = emit(`
+import { Map } from "common:collections";
+import { drop } from "lang:classes";
+class Leaf { @drop end(this: mut<this>): void {} }
+class Single {
+    field: Leaf;
+    constructor() { this.field = new Leaf(); }
+}
+class Pair {
+    first: Leaf;
+    second: Leaf;
+    constructor() { this.first = new Leaf(); this.second = new Leaf(); }
+}
+export function run(): uint32 {
+    let first = new Map<string, ${first}>();
+    let second = new Map<string, ${second}>();
+    first.set("first", new ${first}());
+    second.set("second", new ${second}());
+    return first.len() + second.len();
+}`);
+        assert.equal(diagnostic, null, JSON.stringify(diagnostic));
+        const rows = project.files.find(file => file.path.endsWith("collections/rows.rs")).text;
+        assert.match(rows, /impl<U: (?:tsonic_runtime::)?Release> Release for Rows\w*<String, U>/);
+        assert.match(
+            rows,
+            /impl<U: (?:tsonic_runtime::)?Release> Release for Row(?:_\d+)?<String, U>[^]*?Release::release\(self\.value\)/,
+        );
+        runClient(project, "fn main() { assert_eq!(library::run().unwrap(), 2); }");
+    });
+}
