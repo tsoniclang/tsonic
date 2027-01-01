@@ -82,6 +82,16 @@ for (const [name, text, expected] of [
         [true, false],
     ],
     ["two calls", "function run(): int32 { return pair(next(), failing(4)); }", [false, false]],
+    [
+        "a new value that becomes a union before another new value",
+        "function run(): int32 { return record(new Push(next()), new Pop(failing(4))); } class Push { n: int32; constructor(n: int32) { this.n = n; } } class Pop { n: int32; constructor(n: int32) { this.n = n; } } function record(a: owned<Push | Pop>, b: owned<Push | Pop>): int32 { return is<Push>(a) ? 1 : 2; }",
+        [false, false],
+    ],
+    [
+        "a field that becomes an optional before its owner changes",
+        "function run(): int32 { let x = new Box(1); return chosen(x.count, x.add()); } function chosen(a: int32 | null, b: int32): int32 { return (a ?? 0) - b; }",
+        [true, false],
+    ],
     ["a later index", "function run(): int32 { const a = [1, 2]; return pair(next(), a[at()]); }", [true, false]],
     [
         "a steady value before an index",
