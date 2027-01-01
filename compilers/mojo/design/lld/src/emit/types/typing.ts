@@ -137,6 +137,7 @@ export function exactOrigins(link: mut<Link>, type: Id<Type>): boolean {
     design();
 }
 
+/** [lld] Keep the parameter chosen for a record or union by its shape. Only a class member can take its variable from a method input, so only there look up its declaration position again. */
 export function declaredType(link: mut<Link>, source: TypeId | null, type: TypeId): Id<Type> {
     design();
 }

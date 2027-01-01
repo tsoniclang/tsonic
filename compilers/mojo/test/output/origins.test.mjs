@@ -1,6 +1,5 @@
 // The origins of loans in the output: Mojo infers them wherever the source of the loan is in sight.
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import { projectsOf } from "../support/emission.mjs";
 import { memoryCheck } from "../support/build.mjs";
@@ -1018,53 +1017,4 @@ test("each writable span binds its own origin and a subslice keeps the caller's 
     assert.notEqual(parameters[1], parameters[2]);
     assert.doesNotMatch(code, /MutUnsafeAnyOrigin/);
     assert.equal(runOutput(files, "independent-spans", undefined, [], memoryCheck()), "");
-});
-
-const guardedOwner = readFileSync(new URL("loans/moves/owner-beside-a-kept-object.ts", import.meta.url), "utf8");
-
-test("a guarded local initialized once takes its change origin from its initial value", () => {
-    const { code, files } = fileOf(guardedOwner);
-    assert.match(code, /var bodies = Keep\(Bodies\(log\)\)/);
-    assert.doesNotMatch(code, /bodies\.fill\(|Bodies\[MutUnsafeAnyOrigin\]/);
-    assert.match(code, /bodies\.take\(\)\.release\(\)/);
-    assert.equal(runOutput(files, "guarded-initial", undefined, [], memoryCheck()), "");
-});
-
-test("a guarded local that is replaced retains its separately declared storage", () => {
-    const source = guardedOwner.replace(
-        "let bodies = new Bodies(log);",
-        "let other = new Log(); let bodies = new Bodies(other); bodies = new Bodies(log);",
-    );
-    const { code, files } = fileOf(source);
-    assert.match(code, /var bodies: Keep\[/);
-    assert.match(code, /bodies\.fill\(Bodies\(other\)\)/);
-    assert.doesNotMatch(code, /var bodies = Keep\(/);
-    assert.equal(runOutput(files, "guarded-replacement", undefined, [], memoryCheck()), "");
-});
-
-test("a guarded local installed only after a failing operation starts vacant", () => {
-    const source =
-        guardedOwner
-            .slice(0, guardedOwner.indexOf("export function main"))
-            .replace(
-                "let bodies = new Bodies(log);",
-                "let bodies: Bodies; prepare(inspecting); bodies = new Bodies(log);",
-            ) +
-        `
-        function prepare(fail: boolean): void { if (fail) throw new Error("before fill"); }
-        export function main(): void {
-            if (compile(false) !== 2) throw new Error("success");
-            try {
-                compile(true);
-            } catch (error) {
-                if (error.message !== "before fill") throw new Error("failure");
-                return;
-            }
-            throw new Error("missing failure");
-        }`;
-    const { code, files } = fileOf(source);
-    assert.match(code, /var bodies: Keep\[/);
-    assert.match(code, /prepare\(inspecting\)[\s\S]*bodies\.fill\(Bodies\(log\)\)/);
-    assert.doesNotMatch(code, /var bodies = Keep\(/);
-    assert.equal(runOutput(files, "guarded-later-fill", undefined, [], memoryCheck()), "");
 });

@@ -444,7 +444,6 @@ export function lendInitial(
     return true;
 }
 
-// Without the name that `save` gives, so that a local that nothing reads has no name in the output.
 // The selected declaration supplies the only value ever installed in this home.
 // Direct construction lets Mojo infer the origins without borrowing the same place twice.
 function startsFilled(frame: Frame, id: BindingRef): boolean {
@@ -474,6 +473,7 @@ function startsFilled(frame: Frame, id: BindingRef): boolean {
     );
 }
 
+// Without the name that `save` gives, so that a local that nothing reads has no name in the output.
 export function settle(reading: Reading, frame: mut<Frame>, id: BindingRef, value: ExpressionId): void {
     const binding = reading.body.binding(id);
     const form = rowAt(frame.storage, id.position);

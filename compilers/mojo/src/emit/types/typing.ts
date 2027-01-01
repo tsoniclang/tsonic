@@ -578,7 +578,7 @@ export function declaredType(link: mut<Link>, source: TypeId | null, type: TypeI
     if (index !== null && scope !== null) {
         const binding = link.tree.typeParameters.at(link.tree.typeParameters.item(scope, index)).binding;
         const method = link.memberRoutine;
-        const position = variablePosition(link, source, link.genericOwner);
+        const position = method === null ? null : variablePosition(link, source, link.genericOwner);
         const supplied = method !== null && position !== null && suppliedPosition(link, method, position);
         const member = link.genericOwner !== null && link.genericRoutine === null && !supplied;
         return link.plain(new VariableName(binding, member));

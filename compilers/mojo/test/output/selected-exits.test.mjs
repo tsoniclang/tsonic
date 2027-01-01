@@ -1,4 +1,6 @@
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { memoryCheck } from "../support/build.mjs";
 import test from "node:test";
 import { engine, runAll } from "../support/adapter.mjs";
 import { projectsOf } from "../support/emission.mjs";
@@ -537,4 +539,59 @@ export function main(): void {
     assert.match(calculation, /return n \+ times\(k, k\) \+ negate\(k\)/);
     assert.doesNotMatch(calculation, /\bvar t_\d+/);
     assert.equal(runOutput(files, "stable-input"), "");
+});
+
+function checkedOwner(name, source) {
+    const { files } = projectsOf({ source }).projects[0];
+    assert.equal(runOutput(files, name, undefined, [], memoryCheck()), "");
+    return files.map(file => file.text).join("\n");
+}
+
+const guardedOwner = readFileSync(new URL("loans/moves/owner-beside-a-kept-object.ts", import.meta.url), "utf8");
+
+test("a guarded local initialized once takes its change origin from its initial value", () => {
+    const code = checkedOwner("guarded-initial", guardedOwner);
+    assert.match(code, /var bodies = Keep\(Bodies\(log\)\)/);
+    assert.doesNotMatch(code, /bodies\.fill\(|Bodies\[MutUnsafeAnyOrigin\]/);
+    assert.match(code, /bodies\.take\(\)\.release\(\)/);
+});
+
+test("a guarded local that is replaced retains its separately declared storage", () => {
+    const source = guardedOwner.replace(
+        "let bodies = new Bodies(log);",
+        "let other = new Log(); let bodies = new Bodies(other); bodies = new Bodies(log);",
+    );
+    const code = checkedOwner("guarded-replacement", source);
+    assert.match(code, /var bodies: Keep\[/);
+    assert.match(code, /bodies\.fill\(Bodies\(other\)\)/);
+    assert.doesNotMatch(code, /var bodies = Keep\(/);
+});
+
+test("a guarded local installed only after a failing operation starts vacant", () => {
+    const source =
+        guardedOwner
+            .slice(0, guardedOwner.indexOf("export function main"))
+            .replace(
+                "let bodies = new Bodies(log);",
+                "let bodies: Bodies; prepare(inspecting); bodies = new Bodies(log);",
+            ) +
+        `
+        function prepare(fail: boolean): void { if (fail) throw new Error("before fill"); }
+        export function main(): void {
+            if (compile(false) !== 2) throw new Error("success");
+            try {
+                compile(true);
+            } catch (error) {
+                if (error.message !== "before fill") throw new Error("failure");
+                return;
+            }
+            throw new Error("missing failure");
+        }`;
+    const code = checkedOwner("guarded-later-fill", source);
+    assert.match(code, /var bodies: Keep\[/);
+    assert.match(
+        code,
+        /prepare\(inspecting\)\s+except failure:\s+rows\.take\(\)\.release\(\)\s+raise failure\^\s+var (\w+) = Bodies\(log\)\s+occupied = True\s+bodies\.fill\(\1\^\)/,
+    );
+    assert.doesNotMatch(code, /var bodies = Keep\(/);
 });
