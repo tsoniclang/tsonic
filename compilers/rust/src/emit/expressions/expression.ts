@@ -45,24 +45,14 @@ import type { Outcome, Suspension, Use } from "@program/targets/control/events";
 import type { Facts } from "@program/targets/selection/facts";
 import { optionalPayload } from "@program/types/type-contents";
 import { opShiftRightUnsigned } from "@syntax/tokens/operators";
-import { kindArray, kindBoolean, kindChar, kindList, kindNever, kindVoid, kindString } from "@types/domains/domains";
+import { kindArray, kindList, kindNever, kindVoid, kindString } from "@types/domains/domains";
 import { relationEqual } from "@types/domains/operators";
 import { readPassing } from "@types/rows/type-rows";
 import { invocationEffect, plain } from "../adapters/plain.js";
 import { proceed } from "../cleanup/entries.js";
 import { continues } from "../cleanup/route.js";
-import {
-    adjacentInput,
-    prepareInput,
-    taskBody,
-    directInput,
-    heldInput,
-    constantElement,
-    handoff,
-    invoke,
-    ownCircle,
-    pinned,
-} from "./calls.js";
+import { constantElement, fieldOwner, inspected } from "./adjacent.js";
+import { prepareInput, taskBody, directInput, heldInput, handoff, invoke, ownCircle, pinned } from "./calls.js";
 import {
     appendRange,
     installField,
@@ -111,7 +101,7 @@ import { ArmSource, common } from "../values/arm.js";
 import { zeroArray } from "../values/array.js";
 import { constant } from "../values/constant.js";
 import { arithmetic, checked, convert, logicalRight, relation, single } from "../values/number.js";
-import { fieldPlace } from "../values/storage.js";
+import { converts, fieldPlace } from "../values/storage.js";
 import { convertUnion, deliverUnion, readMember, storedView, test, widen, resultUnion } from "../values/union.js";
 import { wholeArm, coalesceTest, lendArms, lentFallback, sameForm, view } from "../values/view.js";
 import { identity } from "../../layout/class.js";
@@ -120,6 +110,7 @@ import { absence, nullable } from "../../layout/union.js";
 import { concat } from "../../platform/format.js";
 import { arrowPath, closureName } from "../../selection/names.js";
 import {
+    Field,
     Absurd,
     Address,
     FunctionValue as Arrow,
@@ -294,12 +285,7 @@ function writeProjection(frame: mut<Frame>, page: Source, use: Use, node: Projec
                 return ownerValue(frame, home, is<MoveValue>(use.access), use.mode.mutable());
             }
         }
-        const kind = page.program.types.kind(page.body.expression(use.expression).type);
-        const scalar = kind.numeric() || kind.same(kindBoolean) || kind.same(kindChar);
-        const object =
-            scalar && is<Call<Use, Invocation>>(base) && !use.mode.mutable()
-                ? adjacentInput(frame, page, node.base, value)
-                : value;
+        const object = fieldOwner(frame, page, use, node.base, value);
         return fieldPlace(frame.tree, forms, object, type, part.position);
     }
     if (is<ThroughLoan>(part)) {
@@ -314,9 +300,14 @@ function writeProjection(frame: mut<Frame>, page: Source, use: Use, node: Projec
         ) {
             return value;
         }
-        return page.layout.pointer(type, node.base.mode) || frame.tree.isReference(value)
-            ? frame.expression(new Load(value, true))
-            : value;
+        if (!page.layout.pointer(type, node.base.mode) && !frame.tree.isReference(value)) {
+            return value;
+        }
+        if (is<Field>(frame.tree.expressionAt(value)) && !converts(frame.tree, value)) {
+            // The field holds the loan itself, so a call can lend it again without an address of its referent.
+            frame.tree.referenceResult(value);
+        }
+        return frame.expression(new Load(value, true));
     }
     const loan = storedView(frame, page, node.base);
     const owner = new ArmSource(type, value, loan, node.base.mode.mutable());
@@ -331,7 +322,8 @@ function writeProjection(frame: mut<Frame>, page: Source, use: Use, node: Projec
 }
 
 function writeTypeTest(frame: mut<Frame>, page: Source, id: ExpressionRef, node: TypeTest<Use>): ExpressionId | null {
-    const value = operand(frame, page, node.value);
+    const input = operand(frame, page, node.value);
+    const value = inspected(frame, page, node.value, input);
     return test(frame, page, node, value);
 }
 
@@ -412,8 +404,10 @@ function writeCompare(frame: mut<Frame>, page: Source, id: ExpressionRef, node: 
         const equal = sameObject(frame, first, second);
         return node.relation.same(relationEqual) ? equal : frame.expression(new Negated(equal));
     }
-    const left = comparisonOperand(frame, page, node.left);
-    const right = comparisonOperand(frame, page, node.right);
+    const first = comparisonOperand(frame, page, node.left);
+    const second = comparisonOperand(frame, page, node.right);
+    const right = inspected(frame, page, node.right, second);
+    const left = inspected(frame, page, node.left, first);
     return frame.expression(new Binary(left, relation(node.relation), right));
 }
 

@@ -6,6 +6,8 @@ import { enumStep } from "./release/step.js";
 import { LoanEnum, type Enumeration } from "../tree/item.js";
 import type { Tree } from "../tree/tree.js";
 import { typeParameters, renderType } from "./types.js";
+import { printExpression } from "./code.js";
+import { remap } from "./condition.js";
 import type { Writer } from "./writer.js";
 
 // Rust derive infers a Copy bound on the domain of a borrowed application.
@@ -105,11 +107,48 @@ export function enumeration(out: mut<Writer>, tree: Tree, row: Enumeration | Loa
     if (is<LoanEnum>(row)) {
         return;
     }
+    views(out, tree, row);
     if (recursive) {
         return enumStep(out, tree, row);
     }
     if (row.releases) {
         release(out, tree, row);
+    }
+}
+
+// The borrowed conversions of this enum that the program uses.
+function views(out: mut<Writer>, tree: Tree, row: Enumeration): void {
+    const path = concat("crate::tsonic_types::", row.name);
+    let first = true;
+    for (let i: uint32 = 0; i < tree.views.count(); i += 1) {
+        const view = tree.views.row(i);
+        if (view.source !== path) {
+            continue;
+        }
+        out.line();
+        if (first) {
+            out.text(concat("impl", typeParameters(tree, row.parameters, "", true)));
+            out.text(concat(" ", row.name));
+            out.text(typeParameters(tree, row.parameters, row.lifetime ? "<'_" : "", false));
+            out.text(" {");
+            out.depth += 1;
+            out.line();
+            first = false;
+        } else {
+            out.line();
+        }
+        out.text(concat("pub fn ", concat(view.name, "(&self) -> ")));
+        out.path(view.target);
+        const shared = view.name === "view" ? row.parameters : null;
+        out.text(typeParameters(tree, shared, view.lifetime ? "<'_" : "", false));
+        out.text(" { ");
+        remap(out, tree, view.arms, printExpression);
+        out.text(" }");
+    }
+    if (!first) {
+        out.depth -= 1;
+        out.line();
+        out.text("}");
     }
 }
 

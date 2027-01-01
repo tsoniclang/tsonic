@@ -43,6 +43,10 @@ export class Source {
     wholeResult(): boolean {
         design();
     }
+    /** [lld] Whether the binding is the receiver or a parameter of this body. Rust keeps the storage behind two inputs apart. */
+    isInput(id: BindingRef): boolean {
+        design();
+    }
     /** [lld] Retain the inputs independently of the mutable native tree. */
     constructor(program: Program, layout: Layout, body: SelectedBody, cleanup: owned<Cleanup>) {
         design();

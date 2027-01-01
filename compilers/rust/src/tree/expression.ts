@@ -408,6 +408,7 @@ export type Expression =
     | FunctionValue
     | Indirect
     | Remap
+    | UnionView
     | Matches
     | Extract
     | Optional
@@ -578,6 +579,21 @@ export class Remap implements ImplicitlyCopyable {
         this.partial = partial;
         this.value = value;
         this.mappings = mappings;
+    }
+}
+
+// The read view of a union. The method beside the union holds the arms of this conversion.
+export class UnionView implements ImplicitlyCopyable {
+    readonly source: string;
+    readonly method: string;
+    readonly optional: boolean;
+    readonly arms: Remap;
+
+    constructor(source: string, method: string, optional: boolean, arms: Remap) {
+        this.source = source;
+        this.method = method;
+        this.optional = optional;
+        this.arms = arms;
     }
 }
 

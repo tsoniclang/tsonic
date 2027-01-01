@@ -40,7 +40,9 @@ import {
     Matches,
     Method,
     Optional,
+    Receiver,
     Remap,
+    UnionView,
     Fallible,
     Invoke,
     TailValue,
@@ -51,9 +53,12 @@ import {
 import { kindCallable, kindInt32, kindString, kindUnion } from "@types/domains/domains";
 import type { Tree } from "../../tree/tree.js";
 import { concat } from "../../platform/format.js";
-import { absence, nullable } from "../../layout/union.js";
+import { absence, nullable, tagged, type UnionNames } from "../../layout/union.js";
+import type { Families } from "../../layout/definitions.js";
+import { ViewMethod } from "../../tree/item.js";
+import { snakeCase } from "@base/text/name-style";
 import type { ExpressionId, Frame } from "../frame/frame.js";
-import { Forms, valueType } from "../types/typing.js";
+import { carriesAddress, Forms, valueType } from "../types/typing.js";
 import { ArmSource, armPath, armWord, pack, selectArm } from "./arm.js";
 
 export function tag(tree: mut<Tree>, forms: Forms, union: TypeId, arm: TypeId, loan: boolean): VariantPath {
@@ -526,13 +531,55 @@ export function convertUnion(
     }
     const mapping = new Remap(origin, frame.tree.mappings.run(maps), reference, partial);
     const before = frame.tree.expressionAt(origin);
-    if (is<Remap>(before)) {
-        const direct = retag(frame.tree, before, mapping);
+    if (is<Remap>(before) || is<UnionView>(before)) {
+        const first = is<UnionView>(before) ? before.arms : before;
+        const direct = retag(frame.tree, first, mapping);
         if (direct !== null) {
             return frame.expression(direct);
         }
     }
-    return frame.expression(mapping);
+    return (read && reference ? viewOf(frame, forms, source.type, target, mapping) : null) ?? frame.expression(mapping);
+}
+
+// A borrowed union gives its view through one method beside its definition.
+// Two different unions share a method only when neither has type parameters.
+// A missing absent arm stays a match, because its source is an Option.
+function viewOf(frame: mut<Frame>, forms: Forms, source: TypeId, target: TypeId, arms: Remap): ExpressionId | null {
+    const program: borrow<Program> = forms.program;
+    const given = nullable(program, source);
+    const wanted = nullable(program, target);
+    if (!tagged(program, source) || !tagged(program, target) || (given && !wanted)) {
+        return null;
+    }
+    const same = program.types.withoutAbsence(source).same(program.types.withoutAbsence(target));
+    const families: borrow<Families> = forms.layout.families;
+    if (!same && (families.applied(source) || families.applied(target))) {
+        return null;
+    }
+    let maps = new IdList<Mapping>();
+    for (let i: uint32 = 0; i < arms.mappings.count; i += 1) {
+        const arm = frame.tree.mappings.at(frame.tree.mappings.item(arms.mappings, i));
+        if (arm.source.path === "") {
+            continue;
+        }
+        const from = new VariantPath(arm.source.path, false, arm.source.word);
+        const to = new VariantPath(arm.target.path, false, arm.target.word);
+        maps.append(frame.tree.mappings.add(new Mapping(from, to, arm.action)));
+    }
+    if (maps.count() === 0) {
+        return null;
+    }
+    const names: borrow<UnionNames> = forms.layout.structs.unions;
+    const word = names.name(program, target, false);
+    const method = same ? "view" : concat("as_", forms.layout.styleNames ? snakeCase(word) : word);
+    const self = frame.expression(new Receiver(false));
+    const body = new Remap(self, frame.tree.mappings.run(maps), false, arms.partial);
+    const path = names.path(program, source, false);
+    const loan = names.path(program, target, true);
+    const row = new ViewMethod(path, method, loan, carriesAddress(forms, target), body);
+    frame.tree.addView(row);
+    const view = frame.expression(new UnionView(path, method, given, arms));
+    return wanted && !given ? frame.expression(new Optional(view)) : view;
 }
 
 // The result of a call in the type that the caller sees. A generic function can name a wider union than its caller.
@@ -580,4 +627,18 @@ export function resultUnion(
         throw new Error("Missing Rust arm of a call result");
     }
     return arm;
+}
+
+// A module names the conversions, and the file of the types defines them. Their arms hold only names.
+export function shareViews(tree: mut<Tree>, part: Tree): void {
+    for (let i: uint32 = 0; i < part.views.count(); i += 1) {
+        const row = part.views.row(i);
+        let arms = new IdList<Mapping>();
+        for (let j: uint32 = 0; j < row.arms.mappings.count; j += 1) {
+            arms.append(tree.mappings.add(part.mappings.at(part.mappings.item(row.arms.mappings, j))));
+        }
+        const self = tree.expressions.add(new Receiver(false));
+        const body = new Remap(self, tree.mappings.run(arms), row.arms.reference, row.arms.partial);
+        tree.addView(new ViewMethod(row.source, row.name, row.target, row.lifetime, body));
+    }
 }

@@ -26,7 +26,16 @@ import { Queues } from "./work.js";
 import type { DriverCalls } from "./driver.js";
 import { Usage } from "./usage.js";
 import { PairIndex } from "@base/identity/pair-index";
-import type { Item, PublicName, StoredField, Supplier, ThreadCondition, TraitMethod, Variant } from "./item.js";
+import type {
+    Item,
+    PublicName,
+    StoredField,
+    Supplier,
+    ThreadCondition,
+    TraitMethod,
+    Variant,
+    ViewMethod,
+} from "./item.js";
 import type { Mark } from "./attribute.js";
 import { Id } from "@base/identity/id";
 import { IdList } from "@base/identity/list";
@@ -109,6 +118,10 @@ export class Tree {
     variants: Rows<Variant>;
     projections: Rows<Projection>;
     mappings: Rows<Mapping>;
+    views: Rows<ViewMethod>;
+    addView(this: mut<Tree>, row: ViewMethod): void {
+        design();
+    }
     conditions: Rows<ThreadCondition>;
     templateParts: Rows<TemplatePart>;
     arms: Rows<MatchArm>;

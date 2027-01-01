@@ -9,6 +9,7 @@
  * Excludes: Source semantics or an executable copy of shared instructions.
  */
 
+import type { Remap } from "./expression.js";
 import { design } from "../../design.js";
 import type { ImplicitlyCopyable, uint32 } from "@platform/core";
 import type { Id } from "@base/identity/id";
@@ -267,6 +268,19 @@ export class Variant implements ImplicitlyCopyable {
     readonly recursive: boolean;
     executor: boolean;
     constructor(name: string, type: Type, release: boolean, fails: boolean, recursive: boolean) {
+        design();
+    }
+}
+
+// One conversion of a borrowed union, as a method of its enum.
+export class ViewMethod implements ImplicitlyCopyable {
+    readonly source: string;
+    readonly name: string;
+    readonly target: string;
+    readonly lifetime: boolean;
+    readonly arms: Remap;
+
+    constructor(source: string, name: string, target: string, lifetime: boolean, arms: Remap) {
         design();
     }
 }

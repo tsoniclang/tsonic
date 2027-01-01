@@ -124,3 +124,8 @@ export function wholeArgument(
 ): ExpressionId {
     design();
 }
+
+/** [lld] Take over the conversions that a module uses. The file of the types defines them as methods of their enums. */
+export function shareViews(tree: mut<Tree>, part: Tree): void {
+    design();
+}

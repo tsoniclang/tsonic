@@ -27,6 +27,7 @@ import type { Mark } from "../tree/attribute.js";
 import { resolved } from "../layout/attributes.js";
 import { EntryContext, Layout } from "../layout/layout.js";
 import { emitModule } from "../emit/module.js";
+import { shareViews } from "../emit/values/union.js";
 import { concat } from "../platform/format.js";
 import {
     type Draft,
@@ -151,6 +152,7 @@ export function emitSelected(program: Program, options: RustOptions, output: mut
         return refused(issue);
     }
     types.usage.include(root.usage);
+    shareViews(types, root);
     const arrows = emitArrows(types, program, layout, structs);
     if (arrows !== null) {
         return refused(arrows);
@@ -209,6 +211,7 @@ function addModules(
             return tree;
         }
         root.usage.include(tree.usage);
+        shareViews(root, tree);
         const boundary = requiresBoundary(tree);
         if (boundary) {
             root.moduleBoundary = true;

@@ -1,7 +1,7 @@
 import type { BindingRef } from "@core/bodies/structure";
 import type { InstanceKey } from "@core/storage/key";
 import { Id } from "@base/identity/id";
-import { rowAt, rowCount } from "@platform/list";
+import { type List, rowAt, rowCount } from "@platform/list";
 import type { Program } from "@program/rows/program";
 import type { Layout } from "../../layout/layout.js";
 import type { Cleanup } from "@program/targets/control/cleanup";
@@ -81,6 +81,21 @@ export class Source {
         for (let i: uint32 = 0; i < rowCount(signature.parameters); i += 1) {
             if (rowAt(signature.parameters, i).position === id.position) {
                 return this.layout.wholeInput(routine, receiver === null ? i : i + 1, binding.type);
+            }
+        }
+        return false;
+    }
+
+    // The receiver or a parameter of this body.
+    isInput(id: BindingRef): boolean {
+        const receiver = this.body.signature.receiver;
+        if (receiver !== null && receiver.position === id.position) {
+            return true;
+        }
+        const parameters: borrow<List<BindingRef>> = this.body.signature.parameters;
+        for (let i: uint32 = 0; i < rowCount(parameters); i += 1) {
+            if (rowAt(parameters, i).position === id.position) {
+                return true;
             }
         }
         return false;

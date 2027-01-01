@@ -1,6 +1,6 @@
 import type { ImplicitlyCopyable, uint32 } from "@platform/core";
 import type { Id } from "@base/identity/id";
-import type { Expression, TaskStart } from "./expression.js";
+import type { Expression, Remap, TaskStart } from "./expression.js";
 import type { Block } from "./block.js";
 import type { Run } from "./run.js";
 import type { ArrowForm, Type } from "./type.js";
@@ -319,6 +319,23 @@ export class Variant implements ImplicitlyCopyable {
         this.release = release;
         this.name = name;
         this.type = type;
+    }
+}
+
+// One conversion of a borrowed union, as a method of its enum.
+export class ViewMethod implements ImplicitlyCopyable {
+    readonly source: string;
+    readonly name: string;
+    readonly target: string;
+    readonly lifetime: boolean;
+    readonly arms: Remap;
+
+    constructor(source: string, name: string, target: string, lifetime: boolean, arms: Remap) {
+        this.source = source;
+        this.name = name;
+        this.target = target;
+        this.lifetime = lifetime;
+        this.arms = arms;
     }
 }
 

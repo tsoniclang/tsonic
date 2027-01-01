@@ -19,7 +19,7 @@ import type { Source } from "../frame/source.js";
 import { Forms } from "../types/typing.js";
 import { ArmSource, common, patternPath, selectArm } from "../values/arm.js";
 import { constant } from "../values/constant.js";
-import { fieldPlace } from "../values/storage.js";
+import { converts, fieldPlace } from "../values/storage.js";
 import { resultPassing } from "../../layout/loan.js";
 import { fieldPath } from "../../layout/packed.js";
 import { absence } from "../../layout/union.js";
@@ -163,6 +163,10 @@ export function selectPlace(
                 continue;
             }
             if (previousReference || frame.tree.isReference(result) || page.layout.pointer(type, readPassing)) {
+                if (previousReference && !converts(frame.tree, result)) {
+                    // The field is the reference itself, so a call lends it again without an address.
+                    frame.tree.referenceResult(result);
+                }
                 result = frame.expression(new Load(result, true));
             }
         } else {
