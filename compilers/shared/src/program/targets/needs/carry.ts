@@ -1,4 +1,8 @@
+import type { PrimitiveWitness } from "../../../types/domains/operators.js";
 import type { Demand } from "../../rows/demand.js";
+import { Call as Invoke } from "../../../core/bodies/expressions.js";
+import type { Child } from "../../../core/bodies/links.js";
+import type { Target } from "../../../core/operations/call.js";
 import type { Slot } from "../../../core/storage/slot.js";
 import type { BodyList } from "../../rows/body-list.js";
 import type { Body, TemplateTypes } from "../../../core/bodies/body.js";
@@ -15,6 +19,7 @@ import {
     type InstanceId,
     type ExternalKey,
     InstanceKey,
+    OverloadKey,
     RequirementKey,
 } from "../../../core/storage/key.js";
 import type { Program } from "../../rows/program.js";
@@ -230,7 +235,33 @@ class Solver {
             }
             const tree = body.structure();
             for (let j: uint32 = 0; j < open.expressions.count(); j += 1) {
-                this.image(wanted, map, open.expressions.at(j), rowAt(tree.expressions, j).type);
+                const expression = rowAt(tree.expressions, j);
+                this.image(wanted, map, open.expressions.at(j), expression.type);
+                // Explicit arguments may occur only in the key. A witness's
+                // method arguments are not the interface member's arguments.
+                const call = rowAt(open.calls, j);
+                if (!is<InstanceKey>(call) || call.made() || !is<Invoke<Child, Target>>(expression.kind)) {
+                    continue;
+                }
+                const target: borrow<Target> = expression.kind.target;
+                const actual = is<Id<InstanceKey>>(target)
+                    ? program.instance(target).application
+                    : is<Id<ExternalKey>>(target)
+                      ? program.external(target).application
+                      : null;
+                if (actual === null) {
+                    continue;
+                }
+                if (call.actuals.count !== actual.actuals.count) {
+                    throw new Error("Declared and selected argument counts differ");
+                }
+                if (call.owner !== null && actual.owner !== null) {
+                    this.image(wanted, map, call.owner, actual.owner);
+                }
+                for (let k: uint32 = 0; k < call.actuals.count; k += 1) {
+                    const argument = program.types.argument(call.actuals, k);
+                    this.image(wanted, map, argument, program.at(actual.actuals, k));
+                }
             }
         }
     }
@@ -349,7 +380,7 @@ class Solver {
         let map = new Arguments();
         if (is<Call>(fact)) {
             const key = fact.open;
-            if (key === null) {
+            if (key === null || is<OverloadKey>(key)) {
                 throw new Error("No arguments for a declared call");
             }
             const receiver: TypeId | null = is<RequirementKey>(key) ? key.owner : key.owner;
@@ -434,7 +465,7 @@ class Solver {
     ): void {
         if (this.publishing) {
             const target = this.target(term, method);
-            this.supplied.record(new Supplied(term, id, contract, form, null, target, null));
+            this.supplied.record(new Supplied(term, id, contract, form, null, target, null, null));
         }
     }
 
@@ -505,7 +536,7 @@ class Solver {
             if (excluded !== null) {
                 return new Unreachable(id, excluded, term, contract);
             }
-            if (checked.answer !== null) {
+            if (checked.answer !== null || checked.primitive !== null) {
                 return new FromTerm(term, contract);
             }
         }
@@ -837,7 +868,7 @@ function closedUses(program: Program, selected: Selection, solver: mut<Solver>, 
             }
             const fact: borrow<Fact> = row.fact;
             const contract = carries(program, solver.terms, bound(row), bindings);
-            if (is<Call>(fact) && !is<RequirementKey>(fact.open)) {
+            if (is<Call>(fact) && !is<RequirementKey | OverloadKey>(fact.open)) {
                 continue;
             }
             for (let k: uint32 = 0; k < rowCount(row.sites); k += 1) {
@@ -846,6 +877,7 @@ function closedUses(program: Program, selected: Selection, solver: mut<Solver>, 
                 let test: TestAnswer | null = null;
                 let excluded: Site | null = null;
                 let answer: InstanceId | ExternalId | null = null;
+                let primitive: PrimitiveWitness | null = null;
                 if (path === null) {
                     const proof: borrow<TemplateTypes | null> = program.instance(root).code.body.rows.template;
                     if (proof === null || rowCount(proof.choices) === 0) {
@@ -861,10 +893,15 @@ function closedUses(program: Program, selected: Selection, solver: mut<Solver>, 
                     } else if (uses.excluded(path, site)) {
                         excluded = site;
                     } else if (is<Call>(fact)) {
-                        answer = selectedTarget(groups, uses.target(path, site));
+                        const target = uses.target(path, site);
+                        if (target === null || is<Id<InstanceKey> | Id<ExternalKey>>(target)) {
+                            answer = selectedTarget(groups, target);
+                        } else {
+                            primitive = target;
+                        }
                     }
                 }
-                solver.supplied.record(new Supplied(term, id, contract, null, excluded, answer, move(test)));
+                solver.supplied.record(new Supplied(term, id, contract, null, excluded, answer, primitive, move(test)));
             }
         }
     }

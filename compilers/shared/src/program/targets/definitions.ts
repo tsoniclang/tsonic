@@ -3,7 +3,7 @@ import type { DeclarationId } from "../../names/declarations/declaration.js";
 import { Id } from "../../base/identity/id.js";
 import type { Uint32Vector } from "../../base/identity/uint32-vector.js";
 import type { BindingRef, ExpressionRef } from "../../core/bodies/structure.js";
-import { type InstanceId, InstanceKey, RequirementKey } from "../../core/storage/key.js";
+import { type InstanceId, InstanceKey, OverloadKey, RequirementKey } from "../../core/storage/key.js";
 import {
     Error,
     is,
@@ -256,7 +256,7 @@ export class Definitions {
         return open === null ? null : open.expressions.at(ref.position);
     }
 
-    private target(id: InstanceId, ref: ExpressionRef): InstanceKey | RequirementKey | null {
+    private target(id: InstanceId, ref: ExpressionRef): InstanceKey | RequirementKey | OverloadKey | null {
         this.scope.selected.body(id.position, new Host()).expression(ref);
         const open: borrow<TemplateTypes | null> = this.scope.program.instance(id).code.body.rows.template;
         return open === null ? null : rowAt(open.calls, ref.position);

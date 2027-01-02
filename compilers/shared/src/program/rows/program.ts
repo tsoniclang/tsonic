@@ -1,3 +1,4 @@
+import type { NumericOperator } from "../../syntax/tokens/operators.js";
 import type { Verified } from "../../core/bodies/verified.js";
 import type { BodyStamps } from "../../core/bodies/structure.js";
 import type { Driver, EntryPoints } from "./driver.js";
@@ -108,6 +109,16 @@ export class MemberProof implements ImplicitlyCopyable {
     }
 }
 
+export class BinaryMethod implements ImplicitlyCopyable {
+    readonly operator: NumericOperator;
+    readonly proof: MemberProof;
+
+    constructor(operator: NumericOperator, proof: MemberProof) {
+        this.operator = operator;
+        this.proof = proof;
+    }
+}
+
 export class Implementation {
     readonly receiver: TypeId;
     readonly contract: DeclarationId;
@@ -137,12 +148,20 @@ export class DeclaredSignature implements ImplicitlyCopyable {
 }
 
 export class StaticMember implements ImplicitlyCopyable {
+    readonly operator: NumericOperator | null;
     readonly declaration: DeclarationId;
     readonly name: string;
     readonly receiver: PassingMode | null;
     readonly signature: TypeId;
 
-    constructor(declaration: DeclarationId, name: owned<string>, receiver: PassingMode | null, signature: TypeId) {
+    constructor(
+        declaration: DeclarationId,
+        name: owned<string>,
+        receiver: PassingMode | null,
+        signature: TypeId,
+        operator: NumericOperator | null,
+    ) {
+        this.operator = operator;
         this.declaration = declaration;
         this.name = name;
         this.receiver = receiver;
@@ -196,6 +215,7 @@ export class ProgramRows {
     written: Arena<Verified>;
     writtenAt: PairIndex;
     implementations: List<Implementation>;
+    operators: List<BinaryMethod>;
     hooks: PairIndex;
     enclosing: PairIndex;
     receiverAliases: PairIndex;
@@ -262,6 +282,7 @@ export class ProgramRows {
         this.written = new Arena<Verified>();
         this.writtenAt = new PairIndex();
         this.implementations = createList<Implementation>();
+        this.operators = createList<BinaryMethod>();
         this.hooks = new PairIndex();
         this.enclosing = new PairIndex();
         this.receiverAliases = new PairIndex();

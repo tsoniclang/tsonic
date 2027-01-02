@@ -138,10 +138,13 @@ export function genericCases() {
         failureFinally,
         differentExit,
         temporaryExit,
+        callChoices,
         boundRecursion,
         foldedPhases,
         endConstruction,
         nativeConstruction,
+        appliedConversion,
+        phantomApplication,
     ];
 }
 
@@ -432,6 +435,45 @@ function loanLayout(api) {
     assert.equal(groups[boxes[0].number + 1], groups[boxes[1].number + 1]);
 }
 
+function appliedConversion(api) {
+    const { assembly, selected, rows } = subjectRows(
+        api,
+        `
+        function convert<A extends int32 | uint8, B extends int32 | uint8>(value: A): B {
+            return B(value);
+        }
+        function caller<X extends int32 | uint8, Y extends int32 | uint8>(value: Y): X {
+            return convert<Y,X>(value);
+        }
+        export function run(left: int32, right: uint8): void {
+            caller<uint8,int32>(left);
+            caller<int32,uint8>(right);
+        }
+    `,
+        "caller",
+    );
+    assert.equal(rows.length, 2);
+    for (const row of rows) {
+        assert.equal(api.appliedConversion(assembly, selected, row.number), true);
+    }
+}
+
+function phantomApplication(api) {
+    const { assembly, selected, rows } = subjectRows(
+        api,
+        `
+        function ignore<T>(): void {}
+        function caller<X>(): void { ignore<X[]>(); }
+        export function run(): void { caller<int32>(); caller<string>(); }
+    `,
+        "caller",
+    );
+    assert.equal(rows.length, 2);
+    for (const row of rows) {
+        assert.equal(api.phantomImage(assembly, selected, row.number), true);
+    }
+}
+
 function nativeConstruction(api) {
     const { assembly, selected, rows } = subjectRows(
         api,
@@ -507,47 +549,128 @@ function boundRecursion(api) {
     }
 }
 
+function callChoices(api) {
+    const read = (source, name) => {
+        const { assembly, selected, rows } = subjectRows(api, source, name);
+        assert.ok(rows.length > 1);
+        const result = rows.map(row => api.callChoices(assembly, selected, row.number));
+        for (const value of result) {
+            assert.equal(value[0], 0, name);
+            assert.deepEqual(value, result[0]);
+        }
+        return result[0].slice(1);
+    };
+    const operator = `
+        import { Add } from "lang:capabilities";
+        import { operators } from "lang:arithmetic";
+        class Count {
+            static [operators.add](a: Count, b: Count): Count { return new Count(); }
+        }
+        function twice<T extends Add>(value: T): T { return value + value; }
+    `;
+    const few = read(
+        operator +
+            `
+        export function run(): void { twice<int32>(3); twice<float64>(1.5); }
+    `,
+        "twice",
+    );
+    const all = read(
+        operator +
+            `
+        export function run(): void {
+            twice<Count>(new Count()); twice<string>("a"); twice<int32>(3); twice<float64>(1.5);
+        }
+    `,
+        "twice",
+    );
+    // Fourteen numeric types, text and Count. Count is not used in few.
+    assert.deepEqual(few, [1, 16, 2, 0, 0]);
+    assert.deepEqual(all, [1, 16, 2, 1, 1]);
+    const overload = read(
+        `
+        import { base } from "lang:comptime";
+        type Key = base<string | int32>;
+        function scalar(x: int32): uint32 { return 1; }
+        function scalar(x: string): uint32 { return 2; }
+        function hash<K extends Key>(key: K): uint32 { return scalar(base(key)); }
+        export function run(): void { hash<int32>(3); hash<string>("x"); }
+    `,
+        "hash",
+    );
+    assert.deepEqual(overload, [2, 2, 0, 0, 2]);
+    const machine = read(
+        `
+        function map<T, U>(items: T[], f: (item: T) => U): origins<U[], f> {
+            let out: U[] = [];
+            for (const x of items) { out.push(f(x)); }
+            return move(out);
+        }
+        export function run(): void {
+            const a: int32[] = [1, 2];
+            const b = map(a, n => n === 2);
+            map(b, bit => bit ? 1 : 2);
+        }
+    `,
+        "map",
+    );
+    assert.ok(machine.length >= 10);
+}
+
 function temporaryExit(api) {
     const { assembly, selected, rows } = subjectRows(
         api,
         `
         class File { @drop close(this: mut<File>): void {} }
-        function read<T>(x: T): void {}
-        function inspect<T>(make: () => T): void { read<T>(make()); }
-        export function run(): void { inspect<File>(() => new File()); }
+        function finish<T>(x: owned<T>, stop: boolean): void {
+            if (stop) { return; }
+        }
+        export function run(stop: boolean): void {
+            finish<File>(new File(), stop);
+            finish<int32>(1, stop);
+        }
     `,
-        "inspect",
+        "finish",
     );
-    assert.equal(rows.length, 1);
-    const number = rows[0].number;
     const needs = api.coverageNeeds(assembly, selected);
-    const property = () => api.coverageProperty(assembly, selected, needs, number);
-    const prefix = api.coveragePrefix(assembly, selected, needs, number);
-    assert.ok(prefix > 0);
-    const plan = api.coveragePlan(needs, selected, number);
-    const empty = plan.entries.find(entry => api.variantStart(entry.start) === "NoWork");
-    const exit = plan.entries.find(entry => {
-        if (api.variantStart(entry.start) !== "StepRef") {
-            return false;
+    const property = number => api.coverageProperty(assembly, selected, needs, number);
+    // Simulate a verifier-only temporary in one closed member. Ordinary
+    // argument temporaries already have a binding in the source prefix.
+    let exercised = false;
+    for (const row of rows) {
+        const { number, bindings } = row;
+        const closed = api.coverageClosedPlan(selected, number);
+        const steps = closed.generals.flatMap(plan => plan.steps);
+        const end = steps.find(
+            step => api.variantStep(step) === "Action" && api.variantWork(step.value.work) === "EndValue",
+        );
+        if (!end) {
+            continue;
         }
-        const ref = entry.start.value;
-        const step = plan.generals[ref.plan.position].steps[ref.position];
-        if (api.variantStep(step) !== "Action") {
-            return false;
+        const open = api.coveragePlan(needs, selected, number);
+        const empty = open.entries.find(entry => api.variantStart(entry.start) === "NoWork");
+        assert.ok(empty);
+        assert.equal(property(number), 0);
+        const location = end.value.work.value.value;
+        const original = location.root;
+        const position = bindings.length;
+        assert.ok(position >= api.coveragePrefix(assembly, selected, needs, number));
+        const entries = open.entries.map(entry => entry.start);
+        bindings.push({ ...bindings[original.value.position], temporary: true });
+        location.root = { ...original, value: { ...original.value, position } };
+        for (const entry of open.entries) {
+            entry.start = empty.start;
         }
-        const work = step.value.work;
-        return api.variantWork(work) === "EndValue" && work.value.value.root.value.position >= prefix;
-    });
-    assert.ok(empty);
-    assert.ok(exit);
-    assert.equal(property(), 0);
-    // The closed member still ends the argument temporary. Remove only
-    // that cleanup from the corresponding exit of the joined body.
-    const previous = exit.start;
-    exit.start = empty.start;
-    assert.equal(property(), 11);
-    exit.start = previous;
-    assert.equal(property(), 0);
+        assert.equal(property(number), 11);
+        location.root = original;
+        bindings.pop();
+        open.entries.forEach((entry, i) => {
+            entry.start = entries[i];
+        });
+        assert.equal(property(number), 0);
+        exercised = true;
+    }
+    assert.ok(exercised);
 }
 
 function differentExit(api) {

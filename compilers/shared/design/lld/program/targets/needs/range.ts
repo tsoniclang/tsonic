@@ -65,7 +65,11 @@ export class CallRange implements ImplicitlyCopyable {
 
 /** [lld]
  * `bounds` are the declared bounds in source order. `types` has the admitted declarations as open
- * types: `Above`, `Box<T>`, `int32`. `every` is true without a bound that limits them, and `types` is
+ * types: `Above`, `Box<T>`, `int32`. For a binary operator include structural class
+ * declarations and every eligible scalar under its operand and result constraints.
+ * Use the same primitive rule as overload resolution. Count primitive failures
+ * by operation and domain. Transfer capability predicates filter these scalars
+ * but alone do not establish a finite range. `every` is true without a bound that limits them, and `types` is
  * empty then. A parameter that stands twice in the subject stays one parameter.
  * `uniform` holds for a bounded, nonempty range if each admitted type answers each bound exactly once
  * under its own bounds alone. Unrestricted ranges and missing answers give no such proof.

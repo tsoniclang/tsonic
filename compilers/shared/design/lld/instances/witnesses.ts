@@ -7,16 +7,14 @@
  * or instructions in the closed body.
  */
 
-import type { NumericOperation } from "../types/domains/operators.js";
+import type { PrimitiveWitness } from "../types/domains/operators.js";
 import { design } from "../design.js";
 import { type RequirementTarget, SlotTarget } from "../core/operations/call.js";
 import { type ExternalId, type InstanceId, InstanceKey } from "../core/storage/key.js";
 import type { Reports } from "../diagnostics/reports.js";
-import { type ImplicitlyCopyable, type mut, type uint32 } from "../platform/core.js";
+import { type mut, type uint32 } from "../platform/core.js";
 import type { TypeId, TypeList, TypeRange } from "../types/rows/type-rows.js";
 
-export class StringJoin implements ImplicitlyCopyable {}
-export type PrimitiveWitness = NumericOperation | StringJoin;
 export type ProjectedWitness = InstanceKey | SlotTarget | PrimitiveWitness;
 export type SelectedWitness = InstanceId | ExternalId | SlotTarget | PrimitiveWitness;
 

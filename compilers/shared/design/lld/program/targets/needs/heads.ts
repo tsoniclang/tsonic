@@ -103,6 +103,8 @@ export function mapped(program: Program, terms: mut<Terms>, subject: Subject, de
 export function implementation(program: Program, term: TypeId, need: Need): DeclarationId | null {
     design();
 }
+/** [lld] The second subject to substitute. A member's interface on Call,
+ * the right operand or conversion destination on Operate, null otherwise. */
 export function bound(need: Need): Subject | null {
     design();
 }

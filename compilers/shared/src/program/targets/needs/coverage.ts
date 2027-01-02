@@ -3,7 +3,13 @@ import { Uint32Vector, zeros } from "../../../base/identity/uint32-vector.js";
 import type { TemplateTypes } from "../../../core/bodies/body.js";
 import type { BodyList } from "../../rows/body-list.js";
 import { Id } from "../../../base/identity/id.js";
-import { type BodyId, type InstanceKey, type ExternalKey, type ClosureKey } from "../../../core/storage/key.js";
+import {
+    type BodyId,
+    type InstanceKey,
+    type ExternalKey,
+    type ClosureKey,
+    RequirementKey,
+} from "../../../core/storage/key.js";
 import type { DeclarationId } from "../../../names/declarations/declaration.js";
 import {
     BindingRef,
@@ -16,7 +22,7 @@ import {
     Resume,
     Point,
 } from "../../../core/bodies/structure.js";
-import { Call as Invoke } from "../../../core/bodies/expressions.js";
+import { Call as Invoke, Scalar, Interpolate } from "../../../core/bodies/expressions.js";
 import { MachineTarget } from "../../../core/operations/machine.js";
 import {
     is,
@@ -423,6 +429,38 @@ function sameModes(a: Invoke<Use, Invocation>, b: Invoke<Use, Invocation>): bool
     return true;
 }
 
+// Only a binary requirement can lower to a primitive, at its checked
+// invocation. The common route and check comparison still applies.
+function primitiveCall(
+    requirements: Requirements,
+    own: DeclarationId,
+    site: Site,
+    open: Invoke<Use, Invocation>,
+    closed: PublishedExpression,
+): uint32 {
+    const target: borrow<Target> = open.target.target;
+    if (
+        !is<Declared>(target) ||
+        !is<RequirementKey>(target.key) ||
+        open.callee !== null ||
+        open.receiver !== null ||
+        rowCount(open.inputs) !== 2 ||
+        !(is<Scalar<Use>>(closed)
+            ? closed.right !== null
+            : is<Interpolate<Use>>(closed) && rowCount(closed.parts) === 2)
+    ) {
+        return 4;
+    }
+    const keys = requirements.declared().here(own, site);
+    for (let i: uint32 = 0; i < keys.count(); i += 1) {
+        const fact: borrow<Fact> = requirements.need(keys.at(i)).fact;
+        if (is<Call>(fact) && is<RequirementKey>(fact.open) && fact.open.member.same(target.key.member)) {
+            return 0;
+        }
+    }
+    return 4;
+}
+
 function invocation(
     requirements: Requirements,
     own: DeclarationId,
@@ -503,10 +541,9 @@ function operation(routes: Routes, requirements: Requirements, own: DeclarationI
                 const a: borrow<PublishedExpression> = open.expression(node).kind;
                 const b: borrow<PublishedExpression> = closed.expression(local).kind;
                 if (is<Invoke<Use, Invocation>>(a) && a.invoke.phase === before.point.phase) {
-                    if (!is<Invoke<Use, Invocation>>(b)) {
-                        return new Gap(application, site, 4);
-                    }
-                    const callDifference = invocation(requirements, own, site, a, b);
+                    const callDifference = is<Invoke<Use, Invocation>>(b)
+                        ? invocation(requirements, own, site, a, b)
+                        : primitiveCall(requirements, own, site, a, b);
                     if (callDifference !== 0) {
                         return new Gap(application, site, callDifference);
                     }

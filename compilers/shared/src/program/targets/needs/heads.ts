@@ -3,7 +3,8 @@ import { declared } from "../families.js";
 import { Arguments, variables, argument, sameSubject, owner } from "./substitution.js";
 import { IdList } from "../../../base/identity/list.js";
 import type { DeclarationId, Declaration } from "../../../names/declarations/declaration.js";
-import { type ExternalKey, InstanceKey, RequirementKey } from "../../../core/storage/key.js";
+import { type ExternalKey, InstanceKey, OverloadKey, RequirementKey } from "../../../core/storage/key.js";
+import { NumericOperation, StringJoin } from "../../../types/domains/operators.js";
 import type { Program } from "../../rows/program.js";
 import { type Needs, sameFact } from "./sites.js";
 import { Id } from "../../../base/identity/id.js";
@@ -26,6 +27,7 @@ import {
     Requirement,
     type Site,
     Copy,
+    Operate,
     End,
     Need,
     Parameter,
@@ -227,7 +229,7 @@ function expands(program: Program, needs: Needs, id: NeedId, ranges: Ranges): bo
         return false;
     }
     const key = fact.open;
-    if (key === null || (is<InstanceKey>(key) && key.made())) {
+    if (key === null || is<OverloadKey>(key) || (is<InstanceKey>(key) && key.made())) {
         return false;
     }
     const actuals = is<RequirementKey>(key) ? key.actuals : key.actuals;
@@ -468,10 +470,16 @@ export function implementation(program: Program, term: TypeId, need: Need): Decl
 
 export function bound(need: Need): Subject | null {
     const fact: borrow<Fact> = need.fact;
+    if (is<Operate>(fact)) {
+        return fact.second;
+    }
     if (!is<Call>(fact)) {
         return null;
     }
     const key = fact.open;
+    if (is<OverloadKey>(key)) {
+        return key.signature;
+    }
     if (!is<RequirementKey>(key)) {
         return null;
     }
@@ -601,6 +609,23 @@ export class Suppliers {
         const old = rowAt(this.rows, prior);
         const a = old.answer;
         const b = row.answer;
+        const x = old.primitive;
+        const y = row.primitive;
+        if ((a !== null && y !== null) || (b !== null && x !== null)) {
+            throw new Error("Two implementation kinds for one term");
+        }
+        if (
+            x !== null &&
+            y !== null &&
+            !(is<StringJoin>(x)
+                ? is<StringJoin>(y)
+                : is<NumericOperation>(y) &&
+                  x.operator.same(y.operator) &&
+                  x.policy.same(y.policy) &&
+                  x.domain.same(y.domain))
+        ) {
+            throw new Error("Two primitive operations for one term");
+        }
         if (a !== null && b !== null) {
             if (
                 is<Id<InstanceKey>>(a) ? !is<Id<InstanceKey>>(b) || !a.same(b) : !is<Id<ExternalKey>>(b) || !a.same(b)
@@ -624,12 +649,14 @@ export class Suppliers {
         if ((left === null && right !== null) || (old.excluded !== null && row.excluded === null)) {
             row.form = form;
             row.answer = method;
+            row.primitive = x ?? y;
             replaceRow(this.rows, prior, move(row));
             return;
         }
         let retained = editRow(this.rows, prior);
         retained.form = form;
         retained.answer = method;
+        retained.primitive = x ?? y;
     }
 }
 

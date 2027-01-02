@@ -48,6 +48,10 @@ export class ScalarSet implements ImplicitlyCopyable {
         design();
     }
     // [lld] Every member is a number or a string. Independent of the catalog order.
+    /** [lld] The primitive binary operator rule shared by overload selection and declaration ranges. */
+    supplies(operator: NumericOperator): boolean {
+        design();
+    }
     numericOrText(): boolean {
         design();
     }

@@ -1,3 +1,4 @@
+import { OpenNumber } from "../../types/builtins/open-numbers.js";
 import { Specialization as BodySpecialization } from "../../instances/occurrences.js";
 import { type Step, stepType } from "../../core/storage/place.js";
 import type { Slot } from "../../core/storage/slot.js";
@@ -41,6 +42,7 @@ import {
     ExternalKey,
     type InstanceId,
     InstanceKey,
+    OverloadKey,
     RequirementKey,
     ModuleConstantKey,
 } from "../../core/storage/key.js";
@@ -146,8 +148,9 @@ export function origins(
     path: uint32,
     map: Relocation | null,
     demand: Demand,
-    types: Types,
+    headers: Headers,
 ): TemplateTypes {
+    const types: borrow<Types> = headers.types();
     const body: borrow<Body> = code.body;
     let choices = createList<Branch>();
     for (let i: uint32 = 0; i < rowCount(code.choices); i += 1) {
@@ -164,7 +167,7 @@ export function origins(
     let declared = new IdList<TypeRow>();
     let calculations = createList<CalculationSite>();
     let identities = createList<TypeIdentity>();
-    let calls = createList<InstanceKey | RequirementKey | null>();
+    let calls = createList<InstanceKey | RequirementKey | OverloadKey | null>();
     const expressions: borrow<List<ExpressionRow>> = body.structure().expressions;
     for (let i: uint32 = 0; i < rowCount(expressions); i += 1) {
         declared.append(rowAt(expressions, i).type);
@@ -179,7 +182,9 @@ export function origins(
         }
         if (is<Literal>(kind)) {
             const value = shared.constants.at(kind.constant);
-            if (is<StaticConstant>(value)) {
+            if (is<OpenNumber>(value)) {
+                appendRow(calculations, new CalculationSite(i, value.type, null, null));
+            } else if (is<StaticConstant>(value)) {
                 appendRow(calculations, new CalculationSite(i, value.term, null, null));
             }
             if (is<TypeKeyConstant>(value) && types.open(value.subject)) {
@@ -188,7 +193,7 @@ export function origins(
         }
         const key = is<InvocationNode<Child, Target>>(kind) ? kind.target : null;
         if (is<CopyTarget>(key)) {
-            appendRow<InstanceKey | RequirementKey | null>(
+            appendRow<InstanceKey | RequirementKey | OverloadKey | null>(
                 calls,
                 map === null ? null : copyOwner(key, map, demand, types),
             );
@@ -197,14 +202,23 @@ export function origins(
         if (is<RequirementTarget>(key)) {
             const head = key.head;
             if (is<Id<TypeRow>>(head)) {
-                appendRow<InstanceKey | RequirementKey | null>(
+                appendRow<InstanceKey | RequirementKey | OverloadKey | null>(
                     calls,
                     new RequirementKey(key.owner, head, key.requirement, key.actuals, key.signature),
                 );
-                continue;
+            } else {
+                const inputs = headers.scalarCalls().parameters(head, key.signature);
+                if (inputs === null || inputs.count === 0) {
+                    throw new Error("Missing overload parameters for a scalar family");
+                }
+                appendRow<InstanceKey | RequirementKey | OverloadKey | null>(
+                    calls,
+                    new OverloadKey(types.argument(inputs, 0), head, inputs, key.signature),
+                );
             }
+            continue;
         }
-        appendRow<InstanceKey | RequirementKey | null>(
+        appendRow<InstanceKey | RequirementKey | OverloadKey | null>(
             calls,
             is<Id<InstanceKey>>(key)
                 ? shared.applications.at(key)
@@ -729,7 +743,7 @@ class Filling {
                 const fields = new SharedFields(headers.types(), shapes);
                 const code = this.part.code(i);
                 const change = new BodySpecialization(fields, map);
-                let template = origins(this.shared, code, whole.body(path), path, map, demand, headers.types());
+                let template = origins(this.shared, code, whole.body(path), path, map, demand, headers);
                 if (i === 0) {
                     template.signature = this.signature(headers);
                 }

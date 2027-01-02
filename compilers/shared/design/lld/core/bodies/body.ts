@@ -25,7 +25,7 @@ import type { NamedElement } from "../operations/parts.js";
 import type { MemberField, Place, Step, Taken } from "../storage/place.js";
 import { Pool } from "../storage/pool.js";
 import { Run, type BodyPool } from "../storage/run.js";
-import type { InstanceKey, RequirementKey } from "../storage/key.js";
+import type { InstanceKey, OverloadKey, RequirementKey } from "../storage/key.js";
 import type { Slot, SlotId } from "../storage/slot.js";
 import type { PassingMode, TypeId, TypeRow } from "../../types/rows/type-rows.js";
 
@@ -202,7 +202,7 @@ export class TemplateTypes {
     readonly choices: List<Branch>;
     identities: List<TypeIdentity>;
     calculations: List<CalculationSite>;
-    calls: List<InstanceKey | RequirementKey | null>;
+    calls: List<InstanceKey | RequirementKey | OverloadKey | null>;
     /** [lld] Declared types in the original place-step prefix. Substitution appends synthesized steps outside it. The retained declared steps stay a prefix after compaction. */
     readonly steps: IdList<TypeRow>;
     readonly owner: BodyStamp;

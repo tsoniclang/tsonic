@@ -12,6 +12,20 @@ import { type ImplicitlyCopyable } from "../../platform/core.js";
 import type { DeclarationId } from "../../names/declarations/declaration.js";
 import type { NodeId } from "../../syntax/nodes/node.js";
 
+/** [lld] The lexical scalar call and its open signature identify the checked
+ * overload family. The ordered parameters select its winner. The first
+ * independent parameter is the subject, and the signature carries the rest. */
+export class OverloadKey implements ImplicitlyCopyable {
+    readonly owner: TypeId;
+    readonly site: NodeId;
+    readonly actuals: TypeRange;
+    readonly signature: TypeId;
+
+    constructor(owner: TypeId, site: NodeId, actuals: TypeRange, signature: TypeId) {
+        design();
+    }
+}
+
 /** [lld] Retain the typed interface constraint before choosing a concrete witness. */
 export class RequirementKey implements ImplicitlyCopyable {
     readonly owner: TypeId;

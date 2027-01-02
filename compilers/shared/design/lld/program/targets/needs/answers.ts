@@ -7,6 +7,7 @@ import type { ImplicitlyCopyable, borrow, mut, owned, uint32 } from "../../../pl
 import type { List } from "../../../platform/list.js";
 import type { TypeId, TypeRow } from "../../../types/rows/type-rows.js";
 import type { ExternalId, InstanceId } from "../../../core/storage/key.js";
+import type { PrimitiveWitness } from "../../../types/domains/operators.js";
 import type { Program } from "../../rows/program.js";
 import type { Answer, Copy, End, Need, NeedId, Remapped, RequirementId } from "./need.js";
 import type { Rules, Site, Subject } from "./need.js";
@@ -102,6 +103,8 @@ export class FromCaller implements ImplicitlyCopyable {
     }
 }
 export class FromTerm implements ImplicitlyCopyable {
+    /** [lld] The same substituted contract as Requirement. The interface of a member call,
+     * or the second operand or destination of an operation. Null otherwise. */
     readonly contract: Subject | null;
     readonly term: TypeId;
     constructor(term: TypeId, contract: Subject | null) {
@@ -109,6 +112,8 @@ export class FromTerm implements ImplicitlyCopyable {
     }
 }
 export class Built {
+    /** [lld] The same substituted contract as Requirement. The interface of a member call,
+     * or the second operand or destination of an operation. Null otherwise. */
     readonly contract: Subject | null;
     readonly subject: Subject;
     readonly form: uint32;
@@ -121,6 +126,10 @@ export class Built {
 /** [lld] A concrete answer is keyed by term, need and substituted contract.
  * A reached Choice has exactly the test for that whole term. An excluded row or another fact has none. */
 export class Supplied {
+    /** [lld] A primitive implementation and a method are mutually exclusive. Neither is present for a condition or an absent use. */
+    primitive: PrimitiveWitness | null;
+    /** [lld] The same substituted contract as Requirement. The interface of a member call,
+     * or the second operand or destination of an operation. Null otherwise. */
     readonly contract: Subject | null;
     readonly term: TypeId;
     readonly need: NeedId;
@@ -138,6 +147,7 @@ export class Supplied {
         form: uint32 | null,
         excluded: Site | null,
         answer: InstanceId | ExternalId | null,
+        primitive: PrimitiveWitness | null,
         test: owned<TestAnswer | null>,
     ) {
         design();
@@ -148,6 +158,8 @@ export class Unreachable implements ImplicitlyCopyable {
     readonly need: NeedId;
     readonly site: Site;
     readonly subject: Subject;
+    /** [lld] The same substituted contract as Requirement. The interface of a member call,
+     * or the second operand or destination of an operation. Null otherwise. */
     readonly contract: Subject | null;
     constructor(need: NeedId, site: Site, subject: Subject, contract: Subject | null) {
         design();

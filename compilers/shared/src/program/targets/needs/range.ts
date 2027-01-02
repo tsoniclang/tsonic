@@ -1,10 +1,14 @@
+import { scalarCount, scalarKind, ScalarSet } from "../../../types/builtins/open-numbers.js";
+import { NumericOperation } from "../../../types/domains/operators.js";
+import { TransferCapability } from "../../../names/declarations/standard.js";
+import { arithmeticFails } from "../../../types/builtins/faults.js";
 import { Id } from "../../../base/identity/id.js";
 import { Uint32Vector } from "../../../base/identity/uint32-vector.js";
 import { Arena } from "../../../base/identity/arena.js";
 import { PairIndex } from "../../../base/identity/pair-index.js";
 import { RequirementKey } from "../../../core/storage/key.js";
 import type { DeclarationId, Declaration } from "../../../names/declarations/declaration.js";
-import type { StaticContract, Implementation, StaticMember } from "../../rows/program.js";
+import type { StaticContract, MemberProof, StaticMember } from "../../rows/program.js";
 import type { Program } from "../../rows/program.js";
 import { type Fact, Call, type Need, type NeedId } from "./need.js";
 import { IdList } from "../../../base/identity/list.js";
@@ -21,6 +25,9 @@ import {
 import { type List, createList, rowAt, rowCount, appendRow } from "../../../platform/list.js";
 import {
     BaseSet,
+    Capability,
+    Variable,
+    SelfType,
     Claim,
     Equal,
     InterfaceType,
@@ -190,8 +197,13 @@ class Alternatives {
         this.executor = null;
     }
 
-    add(this: mut<Alternatives>, program: Program, item: Implementation, index: uint32): void {
-        const method = rowAt(item.methods, index);
+    primitive(this: mut<Alternatives>, fails: boolean): void {
+        this.fails = addEffect(this.fails, fails);
+        this.waits = addEffect(this.waits, false);
+        this.executor = addEffect(this.executor, false);
+    }
+
+    add(this: mut<Alternatives>, program: Program, method: MemberProof | null): void {
         this.fails = addEffect(this.fails, method === null ? null : program.rows.failure(method.method));
         this.waits = addEffect(this.waits, method === null ? null : method.waits);
         this.executor = addEffect(this.executor, method === null ? null : method.executor);
@@ -313,6 +325,110 @@ class Admitted {
     }
 }
 
+// Match one declared operator slot. Self may occur as the default
+// argument of the interface as well as directly in its signature.
+function operandRank(program: Program, owner: InterfaceType, term: TypeId, receiver: TypeId, offered: TypeId): uint32 {
+    let expected = term;
+    const shape = program.types.at(term).shape;
+    if (is<Variable>(shape) && shape.declaration.same(owner.declaration) && shape.position < owner.actuals.count) {
+        expected = program.types.argument(owner.actuals, shape.position);
+    }
+    if (is<SelfType>(program.types.at(expected).shape)) {
+        expected = receiver;
+    }
+    if (expected.same(offered)) {
+        return 1;
+    }
+    return program.types.open(expected) || program.types.open(offered) ? 2 : 0;
+}
+
+function operatorRank(
+    program: Program,
+    owner: InterfaceType,
+    signature: TypeId,
+    left: TypeId,
+    right: TypeId,
+    result: TypeId,
+): uint32 {
+    const a = operandRank(program, owner, program.types.parameterType(signature, 0), left, left);
+    const b = operandRank(program, owner, program.types.parameterType(signature, 1), left, right);
+    const c = operandRank(program, owner, program.types.resultType(signature), left, result);
+    if (a === 0 || b === 0 || c === 0) {
+        return 0;
+    }
+    return a === 1 && b === 1 && c === 1 ? 1 : 2;
+}
+
+function operators(
+    program: Program,
+    owner: InterfaceType,
+    bound: uint32,
+    bounds: IdList<TypeRow>,
+    admitted: mut<Admitted>,
+    effects: mut<Alternatives>,
+    asked: boolean,
+): void {
+    const declared = program.rows.contract(owner.declaration);
+    if (declared === null || rowCount(declared.members) !== 1) {
+        return;
+    }
+    const member = rowAt(declared.members, 0);
+    const op = member.operator;
+    if (op === null || program.types.parameterCount(member.signature) !== 2) {
+        return;
+    }
+    for (let i: uint32 = 0; i < scalarCount; i += 1) {
+        const kind = scalarKind(i);
+        const set = ScalarSet.member(kind);
+        if (set === null || !set.supplies(op)) {
+            continue;
+        }
+        const type = program.types.existingPrimitive(kind);
+        const rank = operatorRank(program, owner, member.signature, type, type, type);
+        if (rank === 0) {
+            continue;
+        }
+        let accepted = true;
+        for (let k: uint32 = 0; k < bounds.count(); k += 1) {
+            const condition = program.types.at(bounds.at(k)).shape;
+            if (is<Capability>(condition) && is<TransferCapability>(condition.declaration)) {
+                accepted =
+                    accepted && (condition.declaration.implicit() ? program.implicit(type) : program.copies(type));
+            }
+        }
+        if (!accepted) {
+            continue;
+        }
+        admitted.include(type, bound, rank === 1);
+        if (asked) {
+            const domain = kind.domain();
+            effects.primitive(domain !== null && arithmeticFails(NumericOperation.select(op, domain), null));
+        }
+    }
+    for (let i: uint32 = 0; i < rowCount(program.rows.operators); i += 1) {
+        const candidate = rowAt(program.rows.operators, i);
+        if (!candidate.operator.same(op)) {
+            continue;
+        }
+        const signature = program.rows.declaredSignature(candidate.proof.method).type;
+        const left = program.types.parameterType(signature, 0);
+        const rank = operatorRank(
+            program,
+            owner,
+            member.signature,
+            left,
+            program.types.parameterType(signature, 1),
+            program.types.resultType(signature),
+        );
+        if (rank !== 0) {
+            admitted.include(left, bound, rank === 1 && !program.types.open(signature));
+            if (asked) {
+                effects.add(program, candidate.proof);
+            }
+        }
+    }
+}
+
 function declaredRange(
     program: Program,
     index: Implementations,
@@ -338,6 +454,15 @@ function declaredRange(
         if (owner === null) {
             continue;
         }
+        operators(
+            program,
+            owner,
+            i,
+            bounds,
+            admitted,
+            effects,
+            role !== null && owner.declaration.same(role.declaration),
+        );
         for (let j: uint32 = 0; j < index.count(owner.declaration); j += 1) {
             const item = rowAt(program.rows.implementations, index.at(owner.declaration, j));
             const rank = match(program, item.actuals, owner.actuals);
@@ -355,7 +480,7 @@ function declaredRange(
                 owner.declaration.same(role.declaration) &&
                 match(program, item.actuals, role.actuals) !== 0
             ) {
-                effects.add(program, item, member);
+                effects.add(program, rowAt(item.methods, member));
             }
         }
     }
@@ -366,6 +491,20 @@ function declaredRange(
             throw new Error("No contract for a bound call");
         }
         contract = effects.contract(program, rowAt(declared.members, member));
+    }
+    for (let i: uint32 = 0; i < bounds.count(); i += 1) {
+        const condition = program.types.at(bounds.at(i)).shape;
+        if (is<Capability>(condition) && is<TransferCapability>(condition.declaration)) {
+            for (let j: uint32 = 0; j < admitted.types.count(); j += 1) {
+                const type = admitted.types.at(j);
+                if (
+                    ScalarSet.member(program.types.kind(type)) !== null &&
+                    (condition.declaration.implicit() ? program.implicit(type) : program.copies(type))
+                ) {
+                    admitted.include(type, i, true);
+                }
+            }
+        }
     }
     const uniform = admitted.complete(bounds.count());
     const every = bounds.count() === 0;

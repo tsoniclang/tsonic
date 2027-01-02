@@ -8,7 +8,7 @@ import type { Arena } from "../base/identity/arena.js";
 import { appendRow, createList, rowAt, rowCount } from "../platform/list.js";
 import { IdList } from "../base/identity/list.js";
 import type { TypeRow } from "../types/rows/type-rows.js";
-import type { InstanceKey, RequirementKey } from "../core/storage/key.js";
+import type { InstanceKey, OverloadKey, RequirementKey } from "../core/storage/key.js";
 import { Id } from "../base/identity/id.js";
 import { Uint32Vector, zeros } from "../base/identity/uint32-vector.js";
 import {
@@ -262,7 +262,7 @@ function projectTemplate(body: Body, rows: mut<BodyRows>, uses: Uses, kept: Kept
     let calculations = createList<CalculationSite>();
     let next: uint32 = 0;
     let at: uint32 = 0;
-    let calls = createList<InstanceKey | RequirementKey | null>();
+    let calls = createList<InstanceKey | RequirementKey | OverloadKey | null>();
     const owner = body.rows.owner;
     for (let i: uint32 = 0; i < open.expressions.count(); i += 1) {
         const keep = uses.retained().expression(new ExpressionRef(owner, i));
@@ -284,7 +284,7 @@ function projectTemplate(body: Body, rows: mut<BodyRows>, uses: Uses, kept: Kept
         }
         if (keep) {
             expressions.append(open.expressions.at(i));
-            appendRow<InstanceKey | RequirementKey | null>(calls, rowAt(open.calls, i));
+            appendRow<InstanceKey | RequirementKey | OverloadKey | null>(calls, rowAt(open.calls, i));
         }
     }
     let result = new TemplateTypes(

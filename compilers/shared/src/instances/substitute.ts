@@ -3,7 +3,7 @@ import type { BodyStamps } from "../core/bodies/structure.js";
 import type { Code } from "./part.js";
 import { Occurrences, type Specialization } from "./occurrences.js";
 import { sealStructure } from "./structure.js";
-import { StringJoin } from "./witnesses.js";
+
 import { arithmeticFails } from "../types/builtins/faults.js";
 import { Id } from "../base/identity/id.js";
 import type { Ways } from "../core/bodies/ways.js";
@@ -47,7 +47,7 @@ import { Borrow, Copy, Move, Write } from "../core/operations/transfer.js";
 import { Error, is, move, type borrow, type mut, type owned, type uint32 } from "../platform/core.js";
 import { kindNever, kindTask, kindVoid, kindUnion } from "../types/domains/domains.js";
 import type { TypeId } from "../types/rows/type-rows.js";
-import { NumericConversion, NumericOperation } from "../types/domains/operators.js";
+import { NumericConversion, NumericOperation, StringJoin } from "../types/domains/operators.js";
 import { allOf } from "./retention/kept.js";
 import { closed } from "./numbers.js";
 import { build, place, test, widen } from "./normalize.js";

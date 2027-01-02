@@ -19,6 +19,8 @@ import {
     type Answer,
     Call as CallNeed,
     End as EndNeed,
+    Operate as OperationNeed,
+    Shape as ShapeNeed,
     Lend as LendNeed,
     Parameter as Extra,
     type Rule,
@@ -32,7 +34,8 @@ import {
 import { type Contract, effectNever, type Range } from "../../../src/program/targets/needs/range.js";
 import { AsWritten, ByParameter, Fixed, WrittenDefinitions } from "../../../src/program/targets/needs/supply.js";
 import { Call } from "../../../src/core/bodies/expressions.js";
-import { RequirementKey } from "../../../src/core/storage/key.js";
+import { NumericOperation, StringJoin } from "../../../src/types/domains/operators.js";
+import { OverloadKey, RequirementKey } from "../../../src/core/storage/key.js";
 import { ExternalForms } from "../../../src/program/targets/external-forms.js";
 import { PairIndex } from "../../../src/base/identity/pair-index.js";
 import { mutablePassing, type PassingMode } from "../../../src/types/rows/type-rows.js";
@@ -350,6 +353,104 @@ class EndLanguage implements Language {
         }
         return new Supply(17, move(parts));
     }
+}
+
+// Force an operation on the whole argument to a call with no value inputs.
+class ShapeLanguage implements Language {
+    private readonly names: Rules;
+    private readonly policy: Id<Rule>;
+    constructor() {
+        let rules = new Rules();
+        this.policy = rules.add("A complete type argument");
+        this.names = move(rules);
+    }
+    rules(): borrow<Rules, this> {
+        return this.names;
+    }
+    answer(need: Need, _range: Range): Answer {
+        return is<ShapeNeed>(need.fact) ? new Extra(this.policy) : new Native();
+    }
+    onClass(_need: Need): boolean {
+        return false;
+    }
+    supply(id: NeedId, _need: Need, _subject: TypeId, _grows: boolean): Supply {
+        let parts = createList<Part>();
+        appendRow(parts, new Part(id, null, false));
+        return new Supply(19, move(parts));
+    }
+}
+
+export function phantomImage(assembly: Assembly, selected: Selection, number: uint32): boolean {
+    const program: borrow<Program> = assembly.program;
+    const id = new Id<InstanceKey>(number);
+    const owner = program.rows.sourceOwner(id);
+    if (owner === null) {
+        return false;
+    }
+    const needs = new Needs(program, selected);
+    const language = new ShapeLanguage();
+    const requirements = new Requirements(program, selected, needs, null, language);
+    const head = requirements.of(owner);
+    const supplied = requirements.instance(id);
+    const argument = program.at(program.instance(id).application.actuals, 0);
+    for (let i: uint32 = 0; i < head.count(); i += 1) {
+        const row = requirements.at(head.at(i));
+        if (is<ShapeNeed>(requirements.need(row.need).fact)) {
+            const value = rowAt(supplied, i);
+            return (
+                is<FromTerm>(value) &&
+                program.types.kind(value.term).same(kindList) &&
+                program.types.argument(value.term, 0).same(argument)
+            );
+        }
+    }
+    return false;
+}
+
+// caller<X, Y> passes <Y, X>. The source and the destination must both
+// be in caller coordinates, including the application supplied at the entry.
+export function appliedConversion(assembly: Assembly, selected: Selection, number: uint32): boolean {
+    const program: borrow<Program> = assembly.program;
+    const id = new Id<InstanceKey>(number);
+    const own = program.rows.sourceOwner(id);
+    if (own === null) {
+        return false;
+    }
+    const needs = new Needs(program, selected);
+    const language = new TestLanguage();
+    const requirements = new Requirements(program, selected, needs, null, language);
+    const head = requirements.of(own);
+    const supplied = requirements.instance(id);
+    const application = program.instance(id).application;
+    const first = program.types.parameterAt(own, 0);
+    const second = program.types.parameterAt(own, 1);
+    for (let i: uint32 = 0; i < head.count(); i += 1) {
+        const row = requirements.at(head.at(i));
+        if (!is<OperationNeed>(requirements.need(row.need).fact)) {
+            continue;
+        }
+        const source = row.subject;
+        const target = row.contract;
+        const value = rowAt(supplied, i);
+        if (
+            first === null ||
+            second === null ||
+            !is<Id<TypeRow>>(source) ||
+            !source.same(second) ||
+            !is<Id<TypeRow>>(target) ||
+            !target.same(first) ||
+            !is<FromTerm>(value)
+        ) {
+            return false;
+        }
+        const result = value.contract;
+        return (
+            is<Id<TypeRow>>(result) &&
+            result.same(program.at(application.actuals, 0)) &&
+            value.term.same(program.at(application.actuals, 1))
+        );
+    }
+    return false;
 }
 
 export function nativeConstruction(assembly: Assembly, selected: Selection, number: uint32): boolean {
@@ -717,6 +818,60 @@ export function coveragePrefix(assembly: Assembly, selected: Selection, needs: N
     const template: borrow<TemplateTypes | null> = selected.facts.bodies.written(assembly.program, form).body.rows
         .template;
     return template === null ? 0 : template.bindingCount;
+}
+
+// Count the declaration alternatives independently of the witnesses
+// selected by the calls in this particular program.
+export function callChoices(assembly: Assembly, selected: Selection, number: uint32): List<uint32> {
+    const program: borrow<Program> = assembly.program;
+    const id = new Id<InstanceKey>(number);
+    const own = program.rows.sourceOwner(id);
+    if (own === null) {
+        throw new Error("Missing owner of a written call");
+    }
+    const needs = new Needs(program, selected);
+    const language = new TestLanguage();
+    const requirements = new Requirements(program, selected, needs, null, language);
+    const joined = needs.written.body(selected, needs.written.form(id));
+    const gap = uncovered(program, selected, requirements, joined, id);
+    let values = createList<uint32>();
+    const property: uint32 = gap === null ? 0 : gap.property;
+    appendRow(values, property);
+    const rows = needs.of(own);
+    const supplied = requirements.supplied();
+    for (let i: uint32 = 0; i < rows.count(); i += 1) {
+        const key = rows.at(i);
+        const fact: borrow<Fact> = needs.at(key).fact;
+        if (!is<CallNeed>(fact)) {
+            continue;
+        }
+        const tag: uint32 = is<OverloadKey>(fact.open) ? 2 : is<RequirementKey>(fact.open) ? 1 : 0;
+        appendRow(values, tag);
+        appendRow(values, requirements.range(key).types.count());
+        let numbers: uint32 = 0;
+        let strings: uint32 = 0;
+        let functions: uint32 = 0;
+        for (let j: uint32 = 0; j < rowCount(supplied); j += 1) {
+            const row = rowAt(supplied, j);
+            if (row.need.same(key)) {
+                if (is<NumericOperation>(row.primitive)) {
+                    numbers += 1;
+                } else if (is<StringJoin>(row.primitive)) {
+                    strings += 1;
+                } else if (row.answer !== null) {
+                    functions += 1;
+                }
+            }
+        }
+        appendRow(values, numbers);
+        appendRow(values, strings);
+        appendRow(values, functions);
+    }
+    return move(values);
+}
+
+export function coverageClosedPlan(selected: Selection, number: uint32): borrow<Cleanup, selected> {
+    return selected.body(number, new Host()).plan();
 }
 
 export function coveragePlan(needs: Needs, selected: Selection, number: uint32): borrow<Cleanup, needs | selected> {

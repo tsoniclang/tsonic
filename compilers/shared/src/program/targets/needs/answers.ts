@@ -1,6 +1,7 @@
 import { Arguments, variables, argument, sameSubject } from "./substitution.js";
 import { IdList } from "../../../base/identity/list.js";
 import { type ExternalId, type InstanceId } from "../../../core/storage/key.js";
+import type { PrimitiveWitness } from "../../../types/domains/operators.js";
 import type { Program } from "../../rows/program.js";
 import { Arena } from "../../../base/identity/arena.js";
 import { Id } from "../../../base/identity/id.js";
@@ -233,6 +234,7 @@ export class Built {
     }
 }
 export class Supplied {
+    primitive: PrimitiveWitness | null;
     readonly contract: Subject | null;
     readonly term: TypeId;
     readonly need: NeedId;
@@ -247,6 +249,7 @@ export class Supplied {
         form: uint32 | null,
         excluded: Site | null,
         answer: InstanceId | ExternalId | null,
+        primitive: PrimitiveWitness | null,
         test: owned<TestAnswer | null>,
     ) {
         this.contract = contract;
@@ -255,6 +258,10 @@ export class Supplied {
         this.test = move(test);
         this.excluded = excluded;
         this.answer = answer;
+        this.primitive = primitive;
+        if (answer !== null && primitive !== null) {
+            throw new Error("A method and a primitive cannot supply one use");
+        }
         this.form = form;
     }
 }

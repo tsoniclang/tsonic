@@ -25,7 +25,14 @@ import type { ExpressionKind } from "../../../core/bodies/expressions.js";
 import { Choose, type StatementKind } from "../../../core/bodies/statements.js";
 import type { ConstantId } from "../../../core/storage/constant.js";
 import type { OpenOperation } from "../../../types/builtins/open-numbers.js";
-import type { BodyId, ExternalId, InstanceId, InstanceKey, RequirementKey } from "../../../core/storage/key.js";
+import type {
+    BodyId,
+    ExternalId,
+    InstanceId,
+    InstanceKey,
+    OverloadKey,
+    RequirementKey,
+} from "../../../core/storage/key.js";
 import type { CallSignature } from "../../../core/storage/signature.js";
 import type { MachineTarget } from "../../../core/operations/machine.js";
 import type { SourceSite } from "../../rows/program.js";
@@ -201,8 +208,8 @@ export class Callable implements ImplicitlyCopyable {
 }
 
 export class Declared implements ImplicitlyCopyable {
-    readonly key: InstanceKey | RequirementKey;
-    constructor(key: InstanceKey | RequirementKey) {
+    readonly key: InstanceKey | RequirementKey | OverloadKey;
+    constructor(key: InstanceKey | RequirementKey | OverloadKey) {
         this.key = key;
     }
 }

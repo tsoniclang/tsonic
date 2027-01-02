@@ -40,7 +40,9 @@ export class Written {
 
     /** [lld] Validate the form stamp, path and binding extent even for an absent result.
      * Resolve declared bindings by original declaration. For an added home, follow
-     * the original source slot across both proofs and resolve its local home.
+     * the original source slot across both proofs. Match verifier-created error
+     * storage by role and offered constants by the source yield and phase.
+     * Never infer correspondence from two suffixes having the same length.
      * Null means the member has no corresponding place. */
     binding(id: BodyId, at: BindingRef): BindingRef | null {
         design();

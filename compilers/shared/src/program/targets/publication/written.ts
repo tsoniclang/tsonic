@@ -2,10 +2,12 @@ import type { BodyList } from "../../rows/body-list.js";
 import { PairIndex } from "../../../base/identity/pair-index.js";
 import { zeros, Uint32Vector } from "../../../base/identity/uint32-vector.js";
 import type { Body, TemplateTypes } from "../../../core/bodies/body.js";
-import type { Id } from "../../../base/identity/id.js";
+import type { Verified } from "../../../core/bodies/verified.js";
+import type { Frame } from "../../../core/bodies/release.js";
+import { Id } from "../../../base/identity/id.js";
 import type { BodyId, InstanceKey } from "../../../core/storage/key.js";
 import { type Occurrence, ExpressionRef, StatementRef, BindingRef } from "../../../core/bodies/structure.js";
-import { type borrow, Error, is, move, type uint32 } from "../../../platform/core.js";
+import { type borrow, Error, is, move, type mut, type uint32 } from "../../../platform/core.js";
 import { appendRow, createList, type List, rowAt, rowCount } from "../../../platform/list.js";
 import type { Program } from "../../rows/program.js";
 import { homePositions } from "../control/homes.js";
@@ -18,6 +20,65 @@ import { Members } from "./members.js";
 import { Observations } from "./observations.js";
 import { publishBody } from "./publish.js";
 import type { Selection } from "./select.js";
+
+// A constant offered by a generator first acquires a slot in verification.
+// Its source yield survives renumbering even if earlier yields disappeared.
+function offers(code: Verified, positions: Uint32Vector): PairIndex {
+    let result = new PairIndex();
+    for (let i: uint32 = 0; i < code.frameRowCount(); i += 1) {
+        const frame = code.frameRow(new Id<Frame>(i));
+        const ready = frame.ready;
+        if (ready === null) {
+            continue;
+        }
+        const original = code.body.sourcePhase(code.body.structure().link(frame.point).point);
+        const node = original.point.node;
+        if (original.conversion || !is<StatementRef>(node)) {
+            throw new Error("An offer needs a source yield");
+        }
+        const local = positions.at(ready.position) - 1;
+        const previous = result.insert(node.position, original.point.phase, local);
+        if (previous !== null && previous !== local) {
+            throw new Error("One source yield has two different homes");
+        }
+    }
+    return move(result);
+}
+
+function verifiedHomes(
+    homes: mut<PairIndex>,
+    member: uint32,
+    joined: Verified,
+    actual: Verified,
+    prefix: uint32,
+    local: Uint32Vector,
+): void {
+    const positions = homePositions(joined);
+    const error = joined.body.error;
+    const target = actual.body.error;
+    if (error !== null && target !== null && positions.at(error.position) > prefix) {
+        homes.insert(member, positions.at(error.position) - 1, local.at(target.position) - 1);
+    }
+    if (joined.frameRowCount() === 0) {
+        return;
+    }
+    const selected = offers(actual, local);
+    for (let i: uint32 = 0; i < joined.frameRowCount(); i += 1) {
+        const frame = joined.frameRow(new Id<Frame>(i));
+        const ready = frame.ready;
+        if (ready === null || positions.at(ready.position) <= prefix) {
+            continue;
+        }
+        const original = joined.body.sourcePhase(joined.body.structure().link(frame.point).point);
+        const node = original.point.node;
+        if (!original.conversion && is<StatementRef>(node)) {
+            const paired = selected.lookup(node.position, original.point.phase);
+            if (paired !== null) {
+                homes.insert(member, positions.at(ready.position) - 1, paired);
+            }
+        }
+    }
+}
 
 // Use the identity of the verified tree, including its path. It is shared only by
 // members of one proof. A target may group several proofs in one definition later.
@@ -78,6 +139,7 @@ export class Written {
                             throw new Error("Generated home crosses a template path");
                         }
                         const local = homePositions(code);
+                        verifiedHomes(homes, member, view.code, code, template.bindingCount, local);
                         for (let j = template.bindingCount; j < slots.count(); j += 1) {
                             const slot = slots.at(j);
                             if (slot >= template.slots.count()) {

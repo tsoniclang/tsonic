@@ -20,7 +20,7 @@ import { Uint32Vector, zeros } from "../../base/identity/uint32-vector.js";
 import type { Body, TemplateTypes } from "../../core/bodies/body.js";
 import type { BodyStamps } from "../../core/bodies/structure.js";
 import type { Constant } from "../../core/storage/constant.js";
-import { type BodyId, ClosureKey, InstanceKey, RequirementKey } from "../../core/storage/key.js";
+import { type BodyId, ClosureKey, InstanceKey, OverloadKey, RequirementKey } from "../../core/storage/key.js";
 import type { Slot } from "../../core/storage/slot.js";
 import { chosenForm } from "../../instances/tidy.js";
 import { type borrow, Error, is, move, type mut, type uint32 } from "../../platform/core.js";
@@ -121,7 +121,7 @@ function required(body: Body, open: TemplateTypes, position: uint32): uint32 | n
     if (
         !is<ExpressionRef>(node) ||
         node.position >= rowCount(open.calls) ||
-        !is<RequirementKey>(rowAt(open.calls, node.position))
+        !is<RequirementKey | OverloadKey>(rowAt(open.calls, node.position))
     ) {
         return null;
     }
@@ -147,7 +147,11 @@ function intact(body: Body, open: TemplateTypes, whole: Body): boolean {
         const id = new Id<OperationRow>(i);
         const actual = body.sourcePhase(body.structure().link(id).point);
         const expected = whole.structure().link(id).point;
-        if (actual.conversion || !samePoint(actual.point, expected)) {
+        if (
+            actual.conversion ||
+            !samePoint(actual.point, expected) ||
+            (is<Call>(whole.row(id).operation) && !is<Call>(body.row(id).operation) && required(body, open, i) !== null)
+        ) {
             return false;
         }
     }
@@ -213,9 +217,6 @@ export class Forms {
                 const course = new Course(body, effects, evidence, askRight);
                 for (let j: uint32 = 0; j < body.operationCount(); j += 1) {
                     const op = body.row(new Id<OperationRow>(j)).operation;
-                    if (!is<Call>(op)) {
-                        continue;
-                    }
                     const expression = required(body, open, j);
                     if (expression !== null && outcomeOf(course, op).fails) {
                         failures.insert(family, expression, 1);
@@ -262,7 +263,7 @@ export class Forms {
                     equal = maximum.at(family, site) === (initial.lookup(member, site) ?? 0);
                 }
                 for (let j: uint32 = 0; equal && j < rowCount(open.calls); j += 1) {
-                    if (is<RequirementKey>(rowAt(open.calls, j))) {
+                    if (is<RequirementKey | OverloadKey>(rowAt(open.calls, j))) {
                         const site = open.sourceExpression(j);
                         equal = failures.lookup(family, site) === null || own.lookup(member, site) !== null;
                     }
@@ -330,7 +331,7 @@ export class Forms {
         for (let path: uint32 = 0; path < part.count(); path += 1) {
             const code = part.code(path);
             const types = this.facts.headers.types();
-            let open = origins(this.proof.shared, code, code.body, path, null, this.symbolic, types);
+            let open = origins(this.proof.shared, code, code.body, path, null, this.symbolic, this.facts.headers);
             if (path === 0) {
                 const result = types.resultType(this.symbolic.header(root.position).signature);
                 open.signature = types.kind(result).same(kindVoid) ? null : result;

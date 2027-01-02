@@ -41,7 +41,7 @@
 
 import type { Body, TemplateTypes } from "../../core/bodies/body.js";
 import type { Code } from "../../instances/part.js";
-import type { Types } from "../../types/formation/formation.js";
+
 import { design } from "../../design.js";
 import type { BodyStamps } from "../../core/bodies/structure.js";
 import { Projected } from "./pending.js";
@@ -92,6 +92,7 @@ export class ApplicationOutput {
 }
 
 /** [lld] Build the declared columns for a projection of a whole template.
+ * Keep ordered scalar overload parameters from the checked lexical coverage.
  * Resolve copy targets only for closed relocation. A symbolic copy still has its checked subject. */
 export function origins(
     shared: Shared,
@@ -100,7 +101,7 @@ export function origins(
     path: uint32,
     map: Relocation | null,
     demand: Demand,
-    types: Types,
+    headers: Headers,
 ): TemplateTypes {
     design();
 }

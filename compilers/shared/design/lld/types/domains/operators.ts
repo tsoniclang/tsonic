@@ -70,6 +70,11 @@ export function maskedIndex(
     design();
 }
 
+/** [lld] A checked primitive implementation of a binary requirement. Keep the selected
+ * numeric policy or text joining, with no invented method id. */
+export class StringJoin implements ImplicitlyCopyable {}
+export type PrimitiveWitness = NumericOperation | StringJoin;
+
 export class NumericOperation implements ImplicitlyCopyable {
     readonly operator: NumericOperator;
     readonly domain: NumericDomain;

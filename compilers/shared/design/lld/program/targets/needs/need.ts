@@ -8,7 +8,7 @@ import { design } from "../../../design.js";
 import type { Id } from "../../../base/identity/id.js";
 import type { BindingRef, Point } from "../../../core/bodies/structure.js";
 import type { OpenForm } from "../../../types/builtins/open-numbers.js";
-import type { InstanceKey, RequirementKey } from "../../../core/storage/key.js";
+import type { InstanceKey, OverloadKey, RequirementKey } from "../../../core/storage/key.js";
 import type { DeclarationId } from "../../../names/declarations/declaration.js";
 import type { ImplicitlyCopyable, borrow, mut, owned, uint32 } from "../../../platform/core.js";
 import type { List } from "../../../platform/list.js";
@@ -70,8 +70,8 @@ export class Site implements ImplicitlyCopyable {
  */
 export class Call {
     readonly target: Target;
-    readonly open: InstanceKey | RequirementKey | null;
-    constructor(target: owned<Target>, open: InstanceKey | RequirementKey | null) {
+    readonly open: InstanceKey | RequirementKey | OverloadKey | null;
+    constructor(target: owned<Target>, open: InstanceKey | RequirementKey | OverloadKey | null) {
         design();
     }
 }
@@ -195,6 +195,10 @@ export type Subject = TypeId | Id<Remapped>;
 /** [lld]
  * What the head of a definition has to have. `place` is the definition itself or its class.
  * `need` is the need that began it, in this definition or in one that it calls.
+ * The contract on a Call is the interface type. On Operate it is the second operand
+ * or the destination of a conversion. Keep it even when it equals the subject.
+ * Substitute it with the subject in the caller. The original fact stays in source coordinates.
+ * Only unary operations have no second type.
  * Two requirements of a definition are one if their fact, place, subject and substituted bound are the same. Keep the stronger answer.
  */
 export class Requirement {

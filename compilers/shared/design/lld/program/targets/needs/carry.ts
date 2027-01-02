@@ -14,8 +14,10 @@
  * parameters of the requirement:
  *   a closed argument: the supplier is recorded and nothing goes on. This includes
  *   a composed term for which verification gives a closed image. Index the images by
- *   complete substitution before solving, using paired fields, slots, expressions and
- *   results. They supply applications and never decide the form of a declaration.
+ *   complete substitution before solving, using paired fields, slots, expressions,
+ *   results and direct call arguments. An explicit type argument need never occur
+ *   in a value. Match it to its own callee argument, including external calls.
+ *   These pairs supply applications and never decide the form of a declaration.
  *   an open term that the caller writes, or a remapped one: ask supply.
  * A remapped subject whose parameters come back to the same places is the same subject. So
  * swap<A, B> that calls swap<B, A> has two requirements and ends. A subject grows only if one argument

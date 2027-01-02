@@ -1,17 +1,15 @@
 import { PairIndex } from "../base/identity/pair-index.js";
 import { Id } from "../base/identity/id.js";
 import { appendRow, createList, type List, rowAt, rowCount } from "../platform/list.js";
-import type { NumericOperation } from "../types/domains/operators.js";
+import type { PrimitiveWitness } from "../types/domains/operators.js";
 import { IdList } from "../base/identity/list.js";
 import { type RequirementTarget, SlotTarget } from "../core/operations/call.js";
 import { type ExternalId, type InstanceId, InstanceKey } from "../core/storage/key.js";
 import type { Reports } from "../diagnostics/reports.js";
-import { Error, type ImplicitlyCopyable, is, move, type mut, type uint32 } from "../platform/core.js";
+import { Error, is, move, type mut, type uint32 } from "../platform/core.js";
 import type { TypeId, TypeList, TypeRange, TypeRow } from "../types/rows/type-rows.js";
 import { Keys } from "./keys.js";
 
-export class StringJoin implements ImplicitlyCopyable {}
-export type PrimitiveWitness = NumericOperation | StringJoin;
 export type ProjectedWitness = InstanceKey | SlotTarget | PrimitiveWitness;
 export type SelectedWitness = InstanceId | ExternalId | SlotTarget | PrimitiveWitness;
 

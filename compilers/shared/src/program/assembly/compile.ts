@@ -80,6 +80,7 @@ import {
     ProgramRows,
     StaticContract,
     StaticMember,
+    BinaryMethod,
     Implementation,
     DeclaredField,
     MemberProof,
@@ -371,7 +372,17 @@ function publishContract(
             return;
         }
         name(bindings, member, rows);
-        appendRow(members, new StaticMember(member, rows.nameOfDeclaration(member), header.receiver, header.signature));
+        const family = bindings.operatorMethod(member);
+        appendRow(
+            members,
+            new StaticMember(
+                member,
+                rows.nameOfDeclaration(member),
+                header.receiver,
+                header.signature,
+                family === null ? null : family.slot.operation,
+            ),
+        );
     }
     const contract = new StaticContract(type, rows.nameOfDeclaration(id), move(members));
     rows.addContract(id, move(contract));
@@ -455,6 +466,13 @@ function publishDeclarations(bindings: Bindings, headers: Headers, rows: mut<Pro
             const parent = bindings.parent(id);
             if (parent !== null && is<ClassHeader>(headers.at(parent))) {
                 rows.enclosing.insert(id.position, 0, parent.position);
+                const family = bindings.operatorMethod(id);
+                if (family !== null && family.slot.operation !== null) {
+                    appendRow(
+                        rows.operators,
+                        new BinaryMethod(family.slot.operation, memberProof(headers, id, header)),
+                    );
+                }
                 // The function type contains only ordinary parameters. An explicit
                 // receiver has its own checked annotation, including restricted receivers.
                 const routine = syntax.production(definition);
@@ -525,6 +543,13 @@ function publishDeclarations(bindings: Bindings, headers: Headers, rows: mut<Pro
     publishImplementations(headers, rows);
 }
 
+function memberProof(headers: Headers, method: DeclarationId, header: CallableHeader): MemberProof {
+    const waits = header.suspension !== null && header.suspension.waits();
+    const native = header.external;
+    const executor = native === null ? null : headers.rules(native).effects.needsExecutor;
+    return new MemberProof(method, waits, executor);
+}
+
 function publishImplementations(headers: Headers, rows: mut<ProgramRows>): void {
     for (let i: uint32 = 0; i < headers.types().count(); i += 1) {
         const receiver = new Id<TypeRow>(i);
@@ -548,10 +573,7 @@ function publishImplementations(headers: Headers, rows: mut<ProgramRows>): void 
                 if (!is<CallableHeader>(header)) {
                     throw new Error("Missing implementation header");
                 }
-                const waits = header.suspension !== null && header.suspension.waits();
-                const native = header.external;
-                const executor = native === null ? null : headers.rules(native).effects.needsExecutor;
-                appendRow<MemberProof | null>(methods, new MemberProof(method, waits, executor));
+                appendRow<MemberProof | null>(methods, memberProof(headers, method, header));
             }
             appendRow(
                 rows.implementations,

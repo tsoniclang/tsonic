@@ -13,7 +13,7 @@ import {
 import { hashPair } from "../../platform/words.js";
 import { NumericBits } from "../../platform/bits.js";
 import { Error, is, type ImplicitlyCopyable, type uint32 } from "../../platform/core.js";
-import { NumericOperator, opComplement, opNegate, opPositive, shift } from "../../syntax/tokens/operators.js";
+import { NumericOperator, opAdd, opComplement, opNegate, opPositive, shift } from "../../syntax/tokens/operators.js";
 import { floating, Kind, kindBoolean, kindString, kindChar } from "../domains/domains.js";
 import { arithmeticFails } from "./faults.js";
 import type { Literal } from "../domains/literals.js";
@@ -69,6 +69,9 @@ export class ScalarSet implements ImplicitlyCopyable {
 
     numeric(): boolean {
         return this.bits >> numericTypes === 0;
+    }
+    supplies(operator: NumericOperator): boolean {
+        return operator.same(opAdd) ? this.numericOrText() : this.numeric();
     }
     numericOrText(): boolean {
         const text = ScalarSet.member(kindString);

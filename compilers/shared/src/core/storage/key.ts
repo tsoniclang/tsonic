@@ -7,6 +7,20 @@ import type { NodeId } from "../../syntax/nodes/node.js";
 
 // Identities that bodies refer to. What they stand for is in `Program`.
 
+export class OverloadKey implements ImplicitlyCopyable {
+    readonly owner: TypeId;
+    readonly site: NodeId;
+    readonly actuals: TypeRange;
+    readonly signature: TypeId;
+
+    constructor(owner: TypeId, site: NodeId, actuals: TypeRange, signature: TypeId) {
+        this.owner = owner;
+        this.site = site;
+        this.actuals = actuals;
+        this.signature = signature;
+    }
+}
+
 // An interface member promised by a static bound, before substitution.
 export class RequirementKey implements ImplicitlyCopyable {
     readonly owner: TypeId;

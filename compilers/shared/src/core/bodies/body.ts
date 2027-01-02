@@ -34,7 +34,7 @@ import type { NamedElement } from "../operations/parts.js";
 import type { MemberField, Place, Step, Taken } from "../storage/place.js";
 import { Pool } from "../storage/pool.js";
 import { Run, type BodyPool } from "../storage/run.js";
-import type { InstanceKey, RequirementKey } from "../storage/key.js";
+import type { InstanceKey, OverloadKey, RequirementKey } from "../storage/key.js";
 import type { Slot, SlotId } from "../storage/slot.js";
 import type { PassingMode, TypeId, TypeRow } from "../../types/rows/type-rows.js";
 
@@ -275,7 +275,7 @@ export class TemplateTypes {
     readonly choices: List<Branch>;
     identities: List<TypeIdentity>;
     calculations: List<CalculationSite>;
-    calls: List<InstanceKey | RequirementKey | null>;
+    calls: List<InstanceKey | RequirementKey | OverloadKey | null>;
     readonly steps: IdList<TypeRow>;
     readonly owner: BodyStamp;
     readonly slots: IdList<TypeRow>;
@@ -308,7 +308,7 @@ export class TemplateTypes {
         this.expressions = move(expressions);
         this.identities = createList<TypeIdentity>();
         this.calculations = createList<CalculationSite>();
-        this.calls = createList<InstanceKey | RequirementKey | null>();
+        this.calls = createList<InstanceKey | RequirementKey | OverloadKey | null>();
     }
 
     shift(statement: boolean, position: uint32, phase: uint32): PhaseOrigin | null {

@@ -14,6 +14,7 @@ import type { Program } from "../../rows/program.js";
 import type { Point } from "../../../core/bodies/structure.js";
 import type { SiteCheck } from "../control/events.js";
 import type { Selection } from "../publication/select.js";
+import { type PrimitiveWitness } from "../../../types/domains/operators.js";
 import type { Site } from "./need.js";
 import type { TestAnswer } from "./answers.js";
 import type { Needs } from "./sites.js";
@@ -37,7 +38,7 @@ export class Uses {
     excluded(application: BodyId, site: Site): boolean {
         design();
     }
-    target(application: BodyId, site: Site): InstanceId | ExternalId | null {
+    target(application: BodyId, site: Site): InstanceId | ExternalId | PrimitiveWitness | null {
         design();
     }
     /** [lld] Return the point in the published application corresponding to this written event.

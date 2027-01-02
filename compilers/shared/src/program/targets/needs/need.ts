@@ -1,7 +1,7 @@
 import { Arena } from "../../../base/identity/arena.js";
 import { Id } from "../../../base/identity/id.js";
 import { BindingRef, Point, samePoint } from "../../../core/bodies/structure.js";
-import type { InstanceKey, RequirementKey } from "../../../core/storage/key.js";
+import type { InstanceKey, OverloadKey, RequirementKey } from "../../../core/storage/key.js";
 import type { DeclarationId } from "../../../names/declarations/declaration.js";
 import {
     Error,
@@ -83,8 +83,8 @@ export class Site implements ImplicitlyCopyable {
 
 export class Call {
     readonly target: Target;
-    readonly open: InstanceKey | RequirementKey | null;
-    constructor(target: owned<Target>, open: InstanceKey | RequirementKey | null) {
+    readonly open: InstanceKey | RequirementKey | OverloadKey | null;
+    constructor(target: owned<Target>, open: InstanceKey | RequirementKey | OverloadKey | null) {
         this.target = move(target);
         this.open = open;
     }

@@ -1,5 +1,5 @@
 import { scalarChoices } from "../../types/formation/scalar-choices.js";
-import { type NumericOperator, opAdd, operatorSlot } from "../../syntax/tokens/operators.js";
+import { type NumericOperator, operatorSlot } from "../../syntax/tokens/operators.js";
 import {
     is,
     move,
@@ -225,7 +225,7 @@ export class OperatorUse implements ImplicitlyCopyable {
         let matches = createList<OperatorEvidence>();
         if (left.same(right)) {
             const set = scalarChoices(types, left);
-            if (set !== null && (operator.same(opAdd) ? set.numericOrText() : set.numeric())) {
+            if (set !== null && set.supplies(operator)) {
                 appendRow(matches, new OperatorEvidence(left, null, null));
                 return move(matches);
             }

@@ -108,6 +108,9 @@ export function maskedIndex(
     );
 }
 
+export class StringJoin implements ImplicitlyCopyable {}
+export type PrimitiveWitness = NumericOperation | StringJoin;
+
 export class NumericOperation implements ImplicitlyCopyable {
     readonly operator: NumericOperator;
     readonly domain: NumericDomain;

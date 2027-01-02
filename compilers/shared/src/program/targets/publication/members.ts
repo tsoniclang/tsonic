@@ -8,7 +8,7 @@ import type { Body, TemplateTypes } from "../../../core/bodies/body.js";
 import { Call } from "../../../core/bodies/expressions.js";
 import { type BodyStamp, ExpressionRef, type Point } from "../../../core/bodies/structure.js";
 import type { OperationId, OperationRow } from "../../../core/operations/operation.js";
-import { InstanceKey, RequirementKey } from "../../../core/storage/key.js";
+import { InstanceKey, OverloadKey, RequirementKey } from "../../../core/storage/key.js";
 import type { Slot, SlotId } from "../../../core/storage/slot.js";
 import type { TypeId } from "../../../types/rows/type-rows.js";
 import { Error, type borrow, is, move, type mut, type uint32 } from "../../../platform/core.js";
@@ -116,7 +116,10 @@ function callbacks(selected: Selection, calls: PairIndex, position: uint32): Lis
     return present ? move(answer) : null;
 }
 
-function contract(program: Program, key: InstanceKey | RequirementKey): TypeId {
+function contract(program: Program, key: InstanceKey | RequirementKey | OverloadKey): TypeId {
+    if (is<OverloadKey>(key)) {
+        return key.signature;
+    }
     if (is<RequirementKey>(key)) {
         return key.signature;
     }
@@ -283,7 +286,7 @@ export class Members {
         let effects = new CallEffects(fails, executor, acknowledged, retained, move(supplied));
         if (
             key !== null &&
-            (is<RequirementKey>(key) ||
+            (is<RequirementKey | OverloadKey>(key) ||
                 (!key.made() &&
                     (calls.count() === 0 ||
                         key.actuals.open ||

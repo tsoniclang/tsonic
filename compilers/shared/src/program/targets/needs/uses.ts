@@ -1,8 +1,9 @@
+import { type PrimitiveWitness, StringJoin } from "../../../types/domains/operators.js";
 import type { BodyList } from "../../rows/body-list.js";
 import { Id } from "../../../base/identity/id.js";
 import { IdList } from "../../../base/identity/list.js";
 import type { Body, TemplateTypes } from "../../../core/bodies/body.js";
-import { Call, TypeTest } from "../../../core/bodies/expressions.js";
+import { Call, TypeTest, Scalar, Interpolate } from "../../../core/bodies/expressions.js";
 import { ExpressionRef, Point, StatementRef, type Occurrence } from "../../../core/bodies/structure.js";
 import {
     type BodyId,
@@ -186,7 +187,7 @@ export class Uses {
         return this.event(application, site) === null;
     }
 
-    target(application: BodyId, site: Site): InstanceId | ExternalId | null {
+    target(application: BodyId, site: Site): InstanceId | ExternalId | PrimitiveWitness | null {
         const local = this.local(application, site);
         if (local === null || !is<ExpressionRef>(local)) {
             return null;
@@ -194,7 +195,16 @@ export class Uses {
         const member = this.selected.body(this.number(application), new Host());
         const expression = member.expression(local);
         const operation: borrow<PublishedExpression> = expression.kind;
-        if (!expression.reachable || !is<Call<Use, Invocation>>(operation)) {
+        if (!expression.reachable) {
+            return null;
+        }
+        if (is<Scalar<Use>>(operation) && operation.right !== null) {
+            return operation.operation;
+        }
+        if (is<Interpolate<Use>>(operation) && rowCount(operation.parts) === 2) {
+            return new StringJoin();
+        }
+        if (!is<Call<Use, Invocation>>(operation)) {
             return null;
         }
         const target: borrow<Target> = operation.target.target;

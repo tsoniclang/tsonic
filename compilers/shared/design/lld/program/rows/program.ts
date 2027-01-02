@@ -1,3 +1,4 @@
+import type { NumericOperator } from "../../syntax/tokens/operators.js";
 /** [lld]
  * Retain the first local spelling per importing module and source declaration, replacing an unrenamed import only with an explicit rename. Index closed imported aliases by type. All queries are optional. A closed alias precedes a nominal fallback. A missing import contributes no name.
  * Owns: `ProgramRows`, which are filled once, and `Program`, which supplies closed layout facts to the type store and
@@ -103,6 +104,17 @@ export class MemberProof implements ImplicitlyCopyable {
     }
 }
 
+/** [lld] A binary operator declared on a class can satisfy a slot structurally
+ * even if no instance ever uses it and there is no explicit implements clause. */
+export class BinaryMethod implements ImplicitlyCopyable {
+    readonly operator: NumericOperator;
+    readonly proof: MemberProof;
+
+    constructor(operator: NumericOperator, proof: MemberProof) {
+        design();
+    }
+}
+
 export class Implementation {
     readonly receiver: TypeId;
     readonly contract: DeclarationId;
@@ -128,12 +140,19 @@ export class DeclaredSignature implements ImplicitlyCopyable {
 }
 
 export class StaticMember implements ImplicitlyCopyable {
+    readonly operator: NumericOperator | null;
     readonly declaration: DeclarationId;
     readonly name: string;
     readonly receiver: PassingMode | null;
     readonly signature: TypeId;
 
-    constructor(declaration: DeclarationId, name: owned<string>, receiver: PassingMode | null, signature: TypeId) {
+    constructor(
+        declaration: DeclarationId,
+        name: owned<string>,
+        receiver: PassingMode | null,
+        signature: TypeId,
+        operator: NumericOperator | null,
+    ) {
         design();
     }
 }
@@ -188,6 +207,7 @@ export class ProgramRows {
     /** [lld] A closed application names its shared proof, including when another application
      * supplied the complete proof. Lookup of a path uses this name and the original path. */
     implementations: List<Implementation>;
+    operators: List<BinaryMethod>;
     hooks: PairIndex;
     enclosing: PairIndex;
     receiverAliases: PairIndex;

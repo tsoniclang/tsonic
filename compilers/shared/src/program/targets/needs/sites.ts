@@ -28,7 +28,7 @@ import {
 import type { Body, TemplateTypes } from "../../../core/bodies/body.js";
 import { Call as Invoke, FunctionValue } from "../../../core/bodies/expressions.js";
 import { BindingRef, Point, samePoint } from "../../../core/bodies/structure.js";
-import { ExternalKey, ClosureKey, InstanceKey, RequirementKey } from "../../../core/storage/key.js";
+import { ExternalKey, ClosureKey, InstanceKey, OverloadKey, RequirementKey } from "../../../core/storage/key.js";
 import { MachineTarget } from "../../../core/operations/machine.js";
 import type { DeclaredField, Program } from "../../rows/program.js";
 import type { Selection } from "../publication/select.js";
@@ -88,6 +88,14 @@ function sameArguments(program: Program, left: TypeRange, right: TypeRange): boo
 function sameCall(program: Program, left: Call, right: Call): boolean {
     const a = left.open;
     const b = right.open;
+    if (is<OverloadKey>(a)) {
+        return (
+            is<OverloadKey>(b) &&
+            a.site.same(b.site) &&
+            a.signature.same(b.signature) &&
+            sameArguments(program, a.actuals, b.actuals)
+        );
+    }
     if (is<RequirementKey>(a)) {
         return (
             is<RequirementKey>(b) &&
@@ -258,20 +266,18 @@ class Collect {
         }
     }
 
-    private call(
-        this: mut<Collect>,
-        open: TemplateTypes,
-        body: SelectedBody,
-        id: uint32,
-        invocation: Invoke<Use, Invocation>,
-    ): void {
+    private call(this: mut<Collect>, open: TemplateTypes, id: uint32, invocation: Invoke<Use, Invocation>): void {
         const key = rowAt(open.calls, id);
         const target: borrow<Target> = invocation.target.target;
         const site = new Site(open.path, invocation.invoke);
         let subject: TypeId | null = null;
         if (key !== null) {
-            const owner: TypeId | null = is<RequirementKey>(key) ? key.owner : key.owner;
-            const actuals = is<RequirementKey>(key) ? key.actuals : key.actuals;
+            const owner: TypeId | null = is<RequirementKey>(key)
+                ? key.owner
+                : is<OverloadKey>(key)
+                  ? key.owner
+                  : key.owner;
+            const actuals = is<RequirementKey>(key) ? key.actuals : is<OverloadKey>(key) ? key.actuals : key.actuals;
             if (owner !== null && this.program.types.open(owner)) {
                 subject = owner;
                 this.shape(owner, site);
@@ -289,7 +295,7 @@ class Collect {
         }
         const callee: borrow<Use | null> = invocation.callee;
         if (callee !== null) {
-            const type = body.expression(callee.expression).type;
+            const type = open.expressions.at(callee.expression.position);
             this.shape(type, site);
             if (subject === null && this.program.types.open(type)) {
                 subject = type;
@@ -297,7 +303,7 @@ class Collect {
         }
         const receiver: borrow<Use | null> = invocation.receiver;
         if (subject === null && receiver !== null) {
-            subject = body.expression(receiver.expression).type;
+            subject = open.expressions.at(receiver.expression.position);
         }
         if (subject === null && is<MachineTarget>(target)) {
             subject = target.type;
@@ -385,7 +391,7 @@ class Collect {
                 this.add(type, new Copy(), site);
             }
             if (is<Invoke<Use, Invocation>>(kind)) {
-                this.call(open, body, i, kind);
+                this.call(open, i, kind);
             } else if (is<FunctionValue<Use>>(kind) && this.program.types.open(type)) {
                 this.add(type, new Call(kind.functionId, rowAt(open.calls, i)), new Site(path, kind.complete));
             }
