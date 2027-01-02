@@ -453,9 +453,10 @@ function policyName(program: Program, table: ShapeTable, row: PolicyStruct): str
     const member = number === null ? "Number" : table.generics.asked.members.at(number).name;
     switch (row.kind) {
         case policyClosed:
-            return (
-                member + (number === null ? digits(program, row.term) : (table.endNames.get(row.term.position) ?? ""))
-            );
+            if (number === null && !row.identity) {
+                return member + digits(program, row.term);
+            }
+            return (number === null ? "Identity" : member) + (table.endNames.get(row.term.position) ?? "");
         case policyClass:
             return member + formStemOf(table, row.term);
         case policyOptional:

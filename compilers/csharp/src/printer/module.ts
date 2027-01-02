@@ -149,8 +149,9 @@ function method(symbols: mut<Symbols>, lines: mut<string[]>, row: Routine, tree:
     }
     const type = givesUnit(row) ? symbols.support("Unit") : symbols.spelling(typeName(row.result));
     const ctor = member && row.constructs;
-    const parameters = symbols.arguments(row.method, row.ownerParameters, row.ownParameters);
-    const where = symbols.spelling((member ? "" : row.ownerConstraints) + row.ownConstraints);
+    // The class of an arrow has the parameters and their bounds, so nothing in it repeats them.
+    const parameters = arrow ? "" : symbols.arguments(row.method, row.ownerParameters, row.ownParameters);
+    const where = arrow ? "" : symbols.spelling((member ? "" : row.ownerConstraints) + row.ownConstraints);
     // The second method or the class of a function that waits or yields has the same type parameters.
     const helper = `${row.method}${parameters}`;
     const modifiers = methodModifiers(symbols, row);

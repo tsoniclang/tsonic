@@ -24,7 +24,7 @@ import { discard, type Frame, loaded, loanContent, ordinaryLoan, stableHome } fr
 import type { Source } from "../frame/source.js";
 import { armSlot, fieldSlot, itemSlot, localType, writtenOf } from "../types/declared.js";
 import { elementOf, ElementUse } from "./array.js";
-import { constantOperand } from "./constant.js";
+import { constantValue } from "./symbolic.js";
 import { reachable } from "./optional.js";
 
 export function projection(
@@ -50,20 +50,17 @@ export function projection(
     }
     if (is<SavedIndex>(part)) {
         const key = part.index;
-        const item = is<BindingRef>(key)
-            ? new Reference(frame.homes.local(key))
-            : constantOperand(source.layout.shapes, key);
-        if (item === null) {
-            throw new Error("No operand for a saved index");
+        if (is<BindingRef>(key)) {
+            const local = frame.homes.local(key);
+            frame.type = frame.routine.variables[local].type;
+            const held = frame.add(new Reference(local));
+            return elementOf(frame, source, base, new ElementUse(held, part.type, false, true));
         }
-        if (is<Reference>(item)) {
-            frame.type = frame.routine.variables[item.slot].type;
-        } else if (is<Literal>(item)) {
-            frame.type = item.type;
-        } else {
-            throw new Error("Expected an integral saved index");
+        const index = constantValue(frame, source, key);
+        const constant: borrow<Expression> = frame.routine.expressions[index];
+        if (is<Literal>(constant)) {
+            frame.routine.expressionTypes[index] = constant.type;
         }
-        const index = frame.add(move(item));
         return elementOf(frame, source, base, new ElementUse(index, part.type, false, true));
     }
     if (frame.routine.expressionTypes[base].address) {

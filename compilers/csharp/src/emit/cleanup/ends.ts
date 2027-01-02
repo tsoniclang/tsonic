@@ -19,10 +19,17 @@ import { eventAt } from "../frame/events.js";
 import type { Fault } from "@types/domains/operators";
 import { kindCallable, kindInterface } from "@types/domains/domains";
 import type { TypeId } from "@types/rows/type-rows";
-import { BoundCheck, type Change, type Guard, Location, MeasuredLength } from "@program/targets/control/events";
+import {
+    BoundCheck,
+    type Change,
+    type Guard,
+    Location,
+    MeasuredLength,
+    type SymbolicLiteral,
+} from "@program/targets/control/events";
 import { Type } from "../../tree/type.js";
 import type { ConstantId } from "@core/storage/constant";
-import { constantOperand } from "../values/constant.js";
+import { constantValue } from "../values/symbolic.js";
 
 export function writeEnd(frame: mut<Frame>, source: Source, end: End): void {
     if (is<EndValue>(end)) {
@@ -277,16 +284,16 @@ export function flag(frame: mut<Frame>, guard: Guard, snapshot: boolean): uint32
     return frame.add(new Reference(home));
 }
 
-function bound(frame: mut<Frame>, source: Source, input: Location | ConstantId | MeasuredLength): uint32 {
+function bound(
+    frame: mut<Frame>,
+    source: Source,
+    input: Location | ConstantId | SymbolicLiteral | MeasuredLength,
+): uint32 {
     if (is<MeasuredLength>(input)) {
         return frame.add(new Reference(frame.homes.local(input.binding)));
     }
     if (is<Location>(input)) {
         return location(frame, source, input);
     }
-    const value = constantOperand(source.layout.shapes, input);
-    if (value === null) {
-        throw new Error("Missing bound constant");
-    }
-    return frame.add(move(value));
+    return constantValue(frame, source, input);
 }

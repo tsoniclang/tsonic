@@ -157,6 +157,21 @@ function writeInvocation(
     const policy: borrow<PolicyCall | null> = written.policy;
     const called: borrow<Called | null> = written.called;
     let code = new Invoke(0, policy === null ? executor : source.layout.memberExecutors.contains(policy.member));
+    if (policy !== null && policy.body === null) {
+        // Every answer is an operation of C#: default(TAdd).Add(left, right).
+        let parts: string[] = [`${policy.text}(`];
+        let inputs: uint32[] = [];
+        for (const value of values) {
+            if (inputs.len() !== 0) {
+                parts.push(", ");
+            }
+            inputs.push(value);
+        }
+        parts.push(")");
+        const operation = frame.add(new Syntax(move(parts), move(inputs)));
+        const value = protectedValue(frame, source, event, operation, "");
+        return finishValue(frame, source, call.invoke, value, "");
+    }
     let form: CallableForm | null = null;
     let first: uint32 = 0;
     if (is<Forward>(kernel) && source.layout.shapes.table.routines.owner(kernel.number) === null) {
@@ -172,7 +187,7 @@ function writeInvocation(
         code.method = called.body;
         code.applied = callArguments(source.layout.shapes, frame.scopes, called);
     } else if (policy !== null) {
-        code.method = policy.body;
+        code.method = policy.body ?? 0;
         code.policy = policy.text;
     } else if (is<Id<ClosureKey>>(target)) {
         const arrow = source.layout.shapes.selected.facts.bodies.closure(target);

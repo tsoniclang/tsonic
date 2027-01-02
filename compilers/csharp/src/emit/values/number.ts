@@ -156,17 +156,6 @@ export function choice(frame: mut<Frame>, source: Source, id: ExpressionRef, val
     return frame.add(new Syntax([`${member}(`, ")"], [value]));
 }
 
-// A number that is a parameter, or is computed from one: default(N).Value. Null for any other literal.
-export function parameterNumber(frame: mut<Frame>, source: Source, id: ExpressionRef): uint32 | null {
-    const shapes: borrow<Shapes> = source.layout.shapes;
-    const asked = questionAt(shapes, source.body, pointOf(source.body, id), fact => is<Constant>(fact));
-    if (asked === null) {
-        return null;
-    }
-    const text = numberText(shapes, frame.scopes, source.body, asked);
-    return frame.add(new Syntax([text], []));
-}
-
 // An operation on a type parameter: default(TAdd).Add(left, right), or the operator if .NET has an interface for it.
 export function calculation(
     frame: mut<Frame>,

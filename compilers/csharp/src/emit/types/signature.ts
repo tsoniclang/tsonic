@@ -3,18 +3,18 @@ import { Id } from "@base/identity/id";
 import { IdList } from "@base/identity/list";
 import type { Call as Calling } from "@core/bodies/expressions";
 import type { BindingRef, ExpressionRef } from "@core/bodies/structure";
-import { type ExternalKey, InstanceKey, RequirementKey } from "@core/storage/key";
+import { type ClosureKey, type ExternalKey, InstanceKey, OverloadKey, RequirementKey } from "@core/storage/key";
 import { CallSignature } from "@core/storage/signature";
 import { MachineTarget } from "@core/operations/machine";
 import type { DeclarationId } from "@names/declarations/declaration";
 import type { ImplicitlyCopyable } from "@platform/core";
-import { rowAt, rowCount } from "@platform/list";
+import { type List, rowAt, rowCount } from "@platform/list";
 import type { Program, StaticMember } from "@program/rows/program";
 import { Declared, type Invocation, type SelectedBody, Target } from "@program/targets/control/bodies";
 import type { Use as Operand } from "@program/targets/control/events";
 import type { Definitions, Formal } from "@program/targets/definitions";
 import type { Requirements } from "@program/targets/needs/carry";
-import { Call, type Requirement } from "@program/targets/needs/need";
+import { Call, type Requirement, type Site } from "@program/targets/needs/need";
 import { optionalPayload } from "@program/types/type-contents";
 import { Types } from "@types/formation/formation";
 import { PassingMode, type TypeId, TypeRange } from "@types/rows/type-rows";
@@ -85,6 +85,9 @@ export function bodyScopes(shapes: Shapes, body: SelectedBody): Scopes {
 // Gives the function of a body its parameters and their bounds.
 export function openParameters(shapes: Shapes, body: SelectedBody, scopes: mut<Scopes>, row: mut<Routine>): void {
     const generics: borrow<Generics> = shapes.table.generics;
+    if (is<Id<ClosureKey>>(body.id) && !mentions(shapes, body)) {
+        return;
+    }
     const form = around(shapes, body.number);
     if (form !== null) {
         const head = generics.head(form);
@@ -104,6 +107,54 @@ export function openParameters(shapes: Shapes, body: SelectedBody, scopes: mut<S
     }
 }
 
+// Whether the text of an arrow has a parameter of the function around it. The class of one without has no parameters.
+function mentions(shapes: Shapes, body: SelectedBody): boolean {
+    const program: borrow<Program> = shapes.program;
+    for (let i: uint32 = 0; i < rowCount(body.bindings); i += 1) {
+        if (program.types.open(rowAt(body.bindings, i).type)) {
+            return true;
+        }
+    }
+    for (let i: uint32 = 0; i < body.expressionCount(); i += 1) {
+        if (program.types.open(body.expression(body.expressionRef(i)).type)) {
+            return true;
+        }
+    }
+    const own = shapes.table.routines.owner(body.number);
+    if (own === null) {
+        return false;
+    }
+    const requirements: borrow<Requirements> = shapes.table.generics.asked.requirements;
+    const path = shapes.table.routines.path(body.number);
+    const needs = requirements.declared().of(own);
+    for (let i: uint32 = 0; i < needs.count(); i += 1) {
+        const sites: borrow<List<Site>> = requirements.need(needs.at(i)).sites;
+        for (let j: uint32 = 0; j < rowCount(sites); j += 1) {
+            if (rowAt(sites, j).path === path) {
+                return true;
+            }
+        }
+    }
+    return false;
+}
+
+// What stands between `<` and `>` where the class of an arrow is made: the parameters of the function around it.
+export function arrowArguments(shapes: Shapes, body: SelectedBody): string {
+    if (!mentions(shapes, body)) {
+        return "";
+    }
+    const generics: borrow<Generics> = shapes.table.generics;
+    const form = around(shapes, body.number);
+    let names: string[] = form === null ? [] : generics.head(form).names();
+    const inner = generics.routine(shapes.table.routines.root(body.number));
+    if (inner !== null) {
+        for (const name of inner.names()) {
+            names.push(name.clone());
+        }
+    }
+    return names.len() === 0 ? "" : `<${names.join(", ")}>`;
+}
+
 // A written function and the scope in which its parameters stand for what one call gives.
 export class Called {
     readonly body: uint32;
@@ -117,9 +168,9 @@ export class Called {
 
 class Answer implements ImplicitlyCopyable {
     readonly member: uint32;
-    readonly body: uint32;
+    readonly body: uint32 | null;
 
-    constructor(member: uint32, body: uint32) {
+    constructor(member: uint32, body: uint32 | null) {
         this.member = member;
         this.body = body;
     }
@@ -129,18 +180,18 @@ class Answer implements ImplicitlyCopyable {
 export class PolicyCall {
     readonly text: string;
     readonly member: uint32;
-    // A written function that answers it.
-    readonly body: uint32;
+    // A written function that answers it. Null if every answer is an operation of C#.
+    readonly body: uint32 | null;
     // The function type in the parameters of the interface. It has no receiver.
     readonly signature: TypeId;
     readonly owner: TypeId;
     readonly scope: uint32;
 
-    constructor(text: string, answer: Answer, declared: StaticMember, owner: TypeId, scope: uint32) {
+    constructor(text: string, answer: Answer, signature: TypeId, owner: TypeId, scope: uint32) {
         this.text = text;
         this.member = answer.member;
         this.body = answer.body;
-        this.signature = declared.signature;
+        this.signature = signature;
         this.owner = owner;
         this.scope = scope;
     }
@@ -155,6 +206,14 @@ function addActuals(shapes: Shapes, types: mut<Arguments>, own: DeclarationId, a
             types.add(formal.type, new Written(actuals[i], 0));
         }
     }
+}
+
+function argumentsIn(program: Program, type: TypeId): TypeId[] {
+    let result: TypeId[] = [];
+    for (let i: uint32 = 0; i < program.types.argumentCount(type); i += 1) {
+        result.push(program.types.argument(type, i));
+    }
+    return move(result);
 }
 
 function actualsOf(program: Program, actuals: TypeRange): TypeId[] {
@@ -273,7 +332,7 @@ export function policyOf(
     const generics: borrow<Generics> = shapes.table.generics;
     const target: borrow<Target> = call.target.target;
     const key = is<Declared>(target) ? target.key : null;
-    if (!is<RequirementKey>(key)) {
+    if (!is<RequirementKey | OverloadKey>(key)) {
         return null;
     }
     const question = callQuestion(shapes, source.body, call);
@@ -282,15 +341,20 @@ export function policyOf(
     if (text === null || member === null) {
         throw new Error("A call through a bound without its answer");
     }
+    const answer = new Answer(member, source.layout.memberBodies.get(member));
+    if (is<OverloadKey>(key)) {
+        return new PolicyCall(text, answer, key.signature, key.owner, 0);
+    }
     const declared = contractMember(shapes, key);
     const old = scopes.called(id.position);
     let scope = old ?? 0;
     if (old === null) {
-        let types = typeArguments(shapes, new Written(key.contract, 0));
+        const contract = program.types.nominalOwner(key.contract);
+        let types = new Arguments();
+        addActuals(shapes, types, contract, argumentsIn(program, key.contract));
         addActuals(shapes, types, key.member, actualsOf(program, key.actuals));
         let use = new Use(move(types), 0);
         use.give(ordered(shapes, key.owner, key.member), new CallOrigin(source.body.id, question.need, question.site));
-        const contract = program.types.nominalOwner(key.contract);
         scope = scopes.answer(contract, move(use), new Written(key.owner, 0));
         scopes.call(id.position, scope);
     }
@@ -301,11 +365,7 @@ export function policyOf(
         const names = argumentNames(shapes, scopes, head, scope, types);
         own = names.len() === 0 ? "" : `<${names.join(", ")}>`;
     }
-    const body = source.layout.memberBodies.get(member);
-    if (body === null) {
-        throw new Error("A member of a bound that no selected class answers");
-    }
-    return new PolicyCall(text + own, new Answer(member, body), declared, key.owner, scope);
+    return new PolicyCall(text + own, answer, declared.signature, key.owner, scope);
 }
 
 function contractMember(shapes: Shapes, key: RequirementKey): StaticMember {

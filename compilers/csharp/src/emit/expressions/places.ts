@@ -26,6 +26,7 @@ import {
     type Location,
     MoveValue,
     SelectOnly,
+    SymbolicLiteral,
     type Use,
 } from "@program/targets/control/events";
 import type { TypeId } from "@types/rows/type-rows";
@@ -580,7 +581,7 @@ export function storedLocation(frame: mut<Frame>, source: Source, use: Use, valu
     // A call makes this value, and no local holds it, because nothing happens at its end. The loan holds it.
     const made = !named && ownedCall(source, use);
     const whole: borrow<Location | null> = made ? null : use.wholeBacking;
-    let temporary = is<Construct<Use> | Fill | Literal | FunctionValue<Use>>(kind);
+    let temporary = is<Construct<Use> | Fill | Literal | SymbolicLiteral | FunctionValue<Use>>(kind);
     // The access to a cell or a block gives a reference. The value behind it stays where it is.
     let referred = false;
     if (is<Call<Use, Invocation>>(kind)) {

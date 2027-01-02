@@ -2,19 +2,31 @@
 // share `interface HashItems<T>`. Copy and end are no members: every policy has them from `Items<T>`.
 import { Id } from "@base/identity/id";
 import { type Uint32Vector, zeros } from "@base/identity/uint32-vector";
-import { RequirementKey } from "@core/storage/key";
+import type { InstanceKey } from "@core/storage/key";
+import { OverloadKey, RequirementKey } from "@core/storage/key";
 import type { DeclarationId } from "@names/declarations/declaration";
 import { WrappingOperator } from "@names/declarations/core";
 import type { ImplicitlyCopyable } from "@platform/core";
 import type { Program } from "@program/rows/program";
 import type { Needs } from "@program/targets/needs/sites";
+import type { Target } from "@program/targets/control/bodies";
 import { Call, Choice, type Fact, type Need, type NeedId, Operate } from "@program/targets/needs/need";
 import { NumericOperator } from "@syntax/tokens/operators";
+import type { OpenForm } from "@types/builtins/open-numbers";
 import { Relation } from "@types/domains/operators";
-import { ClassType, InterfaceType } from "@types/rows/type-rows";
+import { ClassType, InterfaceType, TypeId } from "@types/rows/type-rows";
 import { distinct, identifierKey } from "../../tree/item.js";
 import { scalarName } from "../class.js";
 import { title } from "../platform.js";
+
+// The types of a member besides the one that answers.
+export const withNothing: uint32 = 0;
+// K and V of Rule<K, V>.
+export const withContract: uint32 = 1;
+// The inputs and the result of a function with one body for each type of its argument: HashItems<T1, TResult>.
+export const withSignature: uint32 = 2;
+// The second operand or the destination, if it is another type: ShiftLeftItems<T, U>.
+export const withSecond: uint32 = 3;
 
 // A member of a bound has the one declaration of its interface. Every other member is an operation or a test.
 export class PolicyMember implements ImplicitlyCopyable {
@@ -25,12 +37,16 @@ export class PolicyMember implements ImplicitlyCopyable {
     readonly contract: DeclarationId | null;
     // Its member. Null for an operation or a test.
     readonly declaration: DeclarationId | null;
+    readonly types: uint32;
 
-    constructor(name: string, need: NeedId, contract: DeclarationId | null, declaration: DeclarationId | null) {
+    constructor(name: string, need: Need, id: NeedId, program: Program) {
+        const fact: borrow<Fact> = need.fact;
+        const open = is<Call>(fact) ? fact.open : null;
         this.name = name;
-        this.need = need;
-        this.contract = contract;
-        this.declaration = declaration;
+        this.need = id;
+        this.contract = is<RequirementKey>(open) ? program.types.nominalOwner(open.contract) : null;
+        this.declaration = is<RequirementKey>(open) ? open.member : null;
+        this.types = typesOf(program, need);
     }
 }
 
@@ -51,7 +67,7 @@ export class Members {
         for (let i: uint32 = 0; i < count; i += 1) {
             const id = new Id<Need>(i);
             const need: borrow<Need> = needs.at(id);
-            const key = questionOf(program, need.fact);
+            const key = questionOf(program, need);
             if (key === null) {
                 continue;
             }
@@ -61,10 +77,8 @@ export class Members {
                 continue;
             }
             const fact: borrow<Fact> = need.fact;
-            const open = is<Call>(fact) ? fact.open : null;
-            const contract = is<RequirementKey>(open) ? program.types.nominalOwner(open.contract) : null;
             const name = distinct(identifierKey(title(nameOf(program, needs, fact), style)), taken);
-            this.rows.push(new PolicyMember(name, id, contract, bound(fact)));
+            this.rows.push(new PolicyMember(name, need, id, program));
             known.set(key, this.rows.len());
             this.index.replace(i, this.rows.len());
         }
@@ -98,8 +112,24 @@ function bound(fact: Fact): DeclarationId | null {
     return is<RequirementKey>(open) ? open.member : null;
 }
 
+function typesOf(program: Program, need: Need): uint32 {
+    const fact: borrow<Fact> = need.fact;
+    if (is<Call>(fact)) {
+        const open = fact.open;
+        return is<RequirementKey>(open) ? withContract : is<OverloadKey>(open) ? withSignature : withNothing;
+    }
+    if (!is<Operate>(fact)) {
+        return withNothing;
+    }
+    const form: borrow<OpenForm> = fact.operation;
+    const second = fact.second;
+    const other = is<TypeId>(form) ? program.types.open(form) : second !== null && !second.same(need.subject);
+    return other ? withSecond : withNothing;
+}
+
 // Equal questions have equal text. `===` and `!==` are one question.
-function questionOf(program: Program, fact: Fact): string | null {
+function questionOf(program: Program, need: Need): string | null {
+    const fact: borrow<Fact> = need.fact;
     const member = bound(fact);
     if (member !== null) {
         return `bound ${member.position}`;
@@ -107,7 +137,11 @@ function questionOf(program: Program, fact: Fact): string | null {
     if (is<Choice>(fact)) {
         return `test ${fact.test}`;
     }
-    return is<Operate>(fact) ? `operate ${operationOf(program, fact)}` : null;
+    if (is<Call>(fact)) {
+        const open = fact.open;
+        return is<OverloadKey>(open) ? `overload ${open.site.position}` : null;
+    }
+    return is<Operate>(fact) ? `operate ${typesOf(program, need)} ${operationOf(program, fact)}` : null;
 }
 
 function nameOf(program: Program, needs: Needs, fact: Fact): string {
@@ -117,6 +151,10 @@ function nameOf(program: Program, needs: Needs, fact: Fact): string {
     }
     if (is<Choice>(fact)) {
         return testName(program, needs, fact.test);
+    }
+    if (is<Call>(fact)) {
+        const target: borrow<Target> = fact.target;
+        return is<Id<InstanceKey>>(target) ? program.instance(target).name : "Call";
     }
     return is<Operate>(fact) ? operationOf(program, fact) : "";
 }

@@ -256,12 +256,15 @@ export function arrowClass(symbols: mut<Symbols>, row: Routine, body: string[], 
         }
     }
     const inputs = captures.len() === 0 ? "" : `(${captures.join(", ")})`;
-    let lines: string[] = [`    private sealed class ${name}${inputs} : ${symbols.spelling(row.base)}`, "    {"];
+    const parameters = symbols.arguments(row.method, row.ownerParameters, row.ownParameters);
+    const where = symbols.spelling(row.ownerConstraints + row.ownConstraints);
+    const head = `    private sealed class ${name}${parameters}${inputs} : ${symbols.spelling(row.base)}${where}`;
+    let lines: string[] = [head, "    {"];
     for (const field of fields) {
         lines.push(field);
     }
     if (captures.len() === 0) {
-        lines.push(`        internal static readonly ${name} Shared = new();`);
+        lines.push(`        internal static readonly ${name}${parameters} Shared = new();`);
     }
     for (const line of body) {
         for (const part of line.split("\n")) {

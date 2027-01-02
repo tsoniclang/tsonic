@@ -1,4 +1,3 @@
-import { functionKey } from "../../tree/callable.js";
 import { calledForm } from "../types/callable.js";
 import { writeLiteral } from "../values/literal.js";
 import { comparedValue } from "../values/transfer.js";
@@ -26,7 +25,6 @@ import {
     Binary,
     Child,
     Conditional as NativeConditional,
-    Environment,
     type Expression,
 } from "../../tree/expression.js";
 import { kindNever } from "@types/domains/domains";
@@ -70,7 +68,7 @@ import {
     AppendRange,
     Initializer,
 } from "@core/bodies/expressions";
-import { type Use, type Suspension, Lend, SelectOnly } from "@program/targets/control/events";
+import { type Use, type Suspension, Lend, SelectOnly, SymbolicLiteral } from "@program/targets/control/events";
 import {
     type Invocation,
     Forward,
@@ -136,8 +134,8 @@ import type { TypeId } from "@types/rows/type-rows";
 import { MachineTarget } from "@core/operations/machine";
 import { bindingSlot } from "../frame/bindings.js";
 import { Id } from "@base/identity/id";
-import { type InstanceKey, type ExternalKey, type ClosureKey } from "@core/storage/key";
-import { environmentMethod, captureHome } from "../types/environment.js";
+import type { ExternalKey } from "@core/storage/key";
+import { environmentOf, captureHome } from "../types/environment.js";
 
 export function writeExpression(frame: mut<Frame>, source: Source, id: ExpressionRef, writable: boolean): uint32 {
     const entry = source.body.expression(id);
@@ -157,7 +155,7 @@ export function writeExpression(frame: mut<Frame>, source: Source, id: Expressio
     const node: borrow<PublishedExpression> = entry.kind;
     const kernel: borrow<Forward | Submissions | null> = entry.kernel;
     let value: uint32;
-    if (is<Literal>(node)) {
+    if (is<Literal | SymbolicLiteral>(node)) {
         value = writeLiteral(frame, source, id, node);
     } else if (is<Read>(node)) {
         value = readPlace(frame, source, node);
@@ -614,17 +612,12 @@ export function writeFunctionValue(
     node: FunctionValue<Use>,
     forward: Forward | null,
 ): uint32 {
-    const method = environmentMethod(source, node, forward);
-    const target = node.functionId;
-    const native = forward === null && !is<Id<ClosureKey> | Id<InstanceKey>>(target);
-    const named = native || (forward === null && is<Id<InstanceKey>>(target));
-    // An arrow is a class itself. A function with a name has one class for each type that it is a value of.
-    let result = new Environment(method, named ? functionKey(method, native, frame.type.keyword) : "");
+    let result = environmentOf(source, node, forward, frame.type.keyword);
     if (rowCount(node.captures) === 0) {
         const bare = frame.add(move(result));
         return finishValue(frame, source, node.complete, bare, "");
     }
-    const nested = source.layout.shapes.body(method);
+    const nested = source.layout.shapes.body(result.method);
     for (let i: uint32 = 0; i < rowCount(node.captures); i += 1) {
         const id = rowAt(nested.signature.captures, i);
         const binding = nested.binding(id);

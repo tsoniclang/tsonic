@@ -36,7 +36,7 @@ import { Child, Negated, Syntax, Reference } from "../../tree/expression.js";
 import { type Point, BindingRef, samePoint } from "@core/bodies/structure";
 import { eventAt, handled, emitGroup } from "../frame/events.js";
 import { location } from "../expressions/places.js";
-import { constantOperand } from "../values/constant.js";
+import { constantValue } from "../values/symbolic.js";
 import { protectedStep, selectNative, suffix } from "./ordered.js";
 
 export function projectCleanup(body: SelectedBody, homes: Homes): Cleanup {
@@ -292,11 +292,7 @@ function action(frame: mut<Frame>, source: Source, row: Action, installation: ui
             const value = frame.add(new Reference(index));
             frame.emit(new Assign(destination, value, "="));
         } else {
-            const operand = constantOperand(source.layout.shapes, input);
-            if (operand === null) {
-                throw new Error("No replacement constant");
-            }
-            const value = frame.add(move(operand));
+            const value = constantValue(frame, source, input);
             frame.emit(new Assign(destination, value, "="));
         }
         // A handoff already owns completion at the same point. A store

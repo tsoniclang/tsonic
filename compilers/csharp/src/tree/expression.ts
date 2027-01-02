@@ -450,9 +450,12 @@ export class TextCall {
 export class Environment {
     readonly method: uint32;
     readonly key: string;
+    // For an arrow that names a parameter of the function around it: <T, TItems>.
+    parameters: string;
     captures: uint32[];
     constructor(method: uint32, key: string) {
         this.method = method;
+        this.parameters = "";
         this.key = key;
         this.captures = [];
     }

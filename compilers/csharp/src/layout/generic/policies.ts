@@ -11,7 +11,8 @@ import { type List, rowAt, rowCount } from "@platform/list";
 import type { Program } from "@program/rows/program";
 import type { Definitions } from "@program/targets/definitions";
 import type { Supplied, TestAnswer } from "@program/targets/needs/answers";
-import { Constant, type NeedId, type Subject } from "@program/targets/needs/need";
+import { Constant, type Fact, type NeedId, type Subject } from "@program/targets/needs/need";
+import type { PrimitiveWitness } from "@types/domains/operators";
 import type { TypeId } from "@types/rows/type-rows";
 import { typeOwner } from "../application.js";
 import type { Asked } from "./heads.js";
@@ -33,6 +34,8 @@ export class PolicyStruct {
     // The closed type, the number term, or one application of the class.
     readonly term: TypeId;
     readonly need: NeedId;
+    // Whether the number names the type itself: typeid<T>().
+    readonly identity: boolean;
     // Null for a number.
     readonly member: uint32 | null;
     // The interface of the member as this type answers it: Rule<K, V>.
@@ -40,19 +43,23 @@ export class PolicyStruct {
     readonly owner: DeclarationId | null;
     // The function that the member calls. Null for an operation of C#, for a test and for a number.
     readonly answer: InstanceId | ExternalId | null;
+    // The operation of C# that answers a member of a bound, as `+` answers Add for a number.
+    readonly primitive: PrimitiveWitness | null;
     // For a test: one answer for every value of the type, or the alternatives of a union that pass.
     readonly constant: boolean | null;
     readonly passing: TypeId[];
     name: string;
 
-    constructor(kind: uint32, row: Supplied, member: uint32 | null, owner: DeclarationId | null) {
+    constructor(kind: uint32, row: Supplied, identity: boolean, member: uint32 | null, owner: DeclarationId | null) {
         this.kind = kind;
+        this.identity = identity;
         this.term = row.term;
         this.need = row.need;
         this.member = member;
         this.contract = row.contract;
         this.owner = owner;
         this.answer = row.answer;
+        this.primitive = row.primitive;
         const test: borrow<TestAnswer | null> = row.test;
         let passing: TypeId[] = [];
         for (let i: uint32 = 0; test !== null && i < test.yes.count(); i += 1) {
@@ -75,18 +82,20 @@ export class Policies {
         for (let i: uint32 = 0; i < rowCount(supplied); i += 1) {
             const row: borrow<Supplied> = rowAt(supplied, i);
             const member = asked.members.number(row.need);
-            if (member === null && !is<Constant>(asked.requirements.need(row.need).fact)) {
+            const fact: borrow<Fact> = asked.requirements.need(row.need).fact;
+            if (member === null && !is<Constant>(fact)) {
                 continue;
             }
+            const identity = is<Constant>(fact) && fact.identity;
             if (row.excluded !== null) {
-                this.add(policyExcluded, row, member, null);
+                this.add(policyExcluded, row, identity, member, null);
             } else if (row.form === null) {
-                this.add(policyClosed, row, member, null);
+                this.add(policyClosed, row, identity, member, null);
             } else if (row.form === formNumber) {
-                this.add(policyNumber, row, member, null);
+                this.add(policyNumber, row, identity, member, null);
             } else if (row.form === formApplied) {
                 const owner = typeOwner(program, source, row.term);
-                this.add(owner === null ? policyOptional : policyClass, row, member, owner);
+                this.add(owner === null ? policyOptional : policyClass, row, identity, member, owner);
             }
         }
     }
@@ -95,13 +104,14 @@ export class Policies {
         this: mut<Policies>,
         kind: uint32,
         row: Supplied,
+        identity: boolean,
         member: uint32 | null,
         owner: DeclarationId | null,
     ): void {
         const key = keyOf(kind, owner === null ? row.term.position : owner.position, member, row.contract);
         if (!this.index.containsKey(key)) {
             this.index.set(key, this.rows.len());
-            this.rows.push(new PolicyStruct(kind, row, member, owner));
+            this.rows.push(new PolicyStruct(kind, row, identity, member, owner));
         }
     }
 

@@ -7,6 +7,8 @@ import type { Program } from "@program/rows/program";
 import { Requirements } from "@program/targets/needs/carry";
 import {
     Call,
+    Copy,
+    End,
     type Fact,
     Operate,
     type Requirement,
@@ -19,10 +21,11 @@ import { TypeId } from "@types/rows/type-rows";
 import { scalarName } from "../class.js";
 import type { Scopes } from "../scopes.js";
 import type { Shapes } from "../size.js";
-import { contractTypes, itemType, slotName } from "../typing.js";
+import { AskedOf, itemType, memberTypes, slotName } from "../typing.js";
 import { ownStructs, staticTypes } from "./answers.js";
 import { services, subjectAt } from "./arguments.js";
 import { Generics } from "./classes.js";
+import { withSignature } from "./members.js";
 import { type Head, headField, headInput, headMember, headNumber, type HeadParameter, headStorage } from "./heads.js";
 
 const runtime: string = "global::Tsonic.Runtime.";
@@ -75,8 +78,8 @@ export function memberBound(shapes: Shapes, scopes: mut<Scopes>, id: Requirement
     if (number === null) {
         throw new Error("A requirement without a member");
     }
-    const names: string[] = [subjectName(shapes, scopes, requirement.subject)];
-    return memberInterface(shapes, scopes, number, move(names), requirement.contract);
+    const own = subjectName(shapes, scopes, requirement.subject);
+    return memberInterface(shapes, scopes, number, own, requirement.contract);
 }
 
 // The interface of a member with the type that answers and the parameters of the contract.
@@ -84,14 +87,15 @@ export function memberInterface(
     shapes: Shapes,
     scopes: mut<Scopes>,
     member: uint32,
-    own: owned<string[]>,
+    own: string,
     contract: Subject | null,
 ): string {
-    let names = move(own);
-    for (const argument of contractTypes(shapes, scopes, contract, 0)) {
+    const row = shapes.table.generics.asked.members.at(member);
+    let names: string[] = row.types === withSignature ? [] : [own];
+    for (const argument of memberTypes(shapes, scopes, new AskedOf(row.need, contract), 0)) {
         names.push(slotName(argument));
     }
-    return `${services(shapes.table.generics.asked.members.at(member).name)}Items<${names.join(", ")}>`;
+    return `${services(row.name)}Items<${names.join(", ")}>`;
 }
 
 // The interface that the type itself implements.
@@ -107,7 +111,7 @@ function nativeBound(shapes: Shapes, scopes: mut<Scopes>, own: string, requireme
             return "";
         }
         let names: string[] = [own];
-        for (const argument of contractTypes(shapes, scopes, requirement.contract, 0)) {
+        for (const argument of memberTypes(shapes, scopes, new AskedOf(requirement.need, requirement.contract), 0)) {
             names.push(slotName(argument));
         }
         return `${services(program.name(program.types.nominalOwner(open.contract)))}<${names.join(", ")}>`;

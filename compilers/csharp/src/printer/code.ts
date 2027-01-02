@@ -877,7 +877,7 @@ function environment(symbols: Symbols, value: Environment): string {
     if (!value.key.isEmpty()) {
         return symbols.functionValue(value.key);
     }
-    const name = symbols.qualified(value.method);
+    const name = symbols.qualified(value.method) + value.parameters;
     if (value.captures.len() === 0) {
         return name + ".Shared";
     }

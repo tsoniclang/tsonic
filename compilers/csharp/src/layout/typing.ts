@@ -31,6 +31,7 @@ import {
 } from "@types/domains/domains";
 import { type Carrier, carrierBlock, carrierUnsafeCell, carrierWord } from "@types/rows/carrier";
 import type { TypeId } from "@types/rows/type-rows";
+import type { ImplicitlyCopyable } from "@platform/core";
 import { CallableForm, CallableInput, callableName } from "../tree/callable.js";
 import { bindingType, Type } from "../tree/type.js";
 import { backedElement, nativeBlock, structOwner, wide } from "./backing.js";
@@ -58,6 +59,7 @@ import {
     typeArguments,
 } from "./generic/arguments.js";
 import type { GenericForm, Generics } from "./generic/classes.js";
+import { type Members, withNothing, withSecond, withSignature } from "./generic/members.js";
 import {
     Asked,
     Head,
@@ -858,7 +860,7 @@ function memberName(shapes: Shapes, scopes: mut<Scopes>, row: HeadParameter, sou
         const term = subjectAt(shapes, scopes, supplier.subject, source.scope);
         const item = itemType(shapes, scopes, term);
         let names: string[] = [slotName(item)];
-        for (const part of contractTypes(shapes, scopes, supplier.contract, source.scope)) {
+        for (const part of memberTypes(shapes, scopes, new AskedOf(need, supplier.contract), source.scope)) {
             names.push(slotName(part));
         }
         return `${services(generics.policies.excluded(generics.asked, need).name)}<${names.join(", ")}>`;
@@ -943,12 +945,41 @@ export function operationPolicy(shapes: Shapes, scopes: mut<Scopes>, asked: Call
     return partName(shapes, scopes, rowAt(suppliers, 0), asked.need, 0);
 }
 
-// The K and V of Rule<K, V>.
-export function contractTypes(shapes: Shapes, scopes: mut<Scopes>, contract: Subject | null, scope: uint32): Type[] {
+// A question with the interface, the signature or the second type that one use of it has.
+export class AskedOf implements ImplicitlyCopyable {
+    readonly need: NeedId;
+    readonly contract: Subject | null;
+
+    constructor(need: NeedId, contract: Subject | null) {
+        this.need = need;
+        this.contract = contract;
+    }
+}
+
+// The K and V of Rule<K, V>, the inputs and the result of a signature, or the second type of an operation.
+export function memberTypes(shapes: Shapes, scopes: mut<Scopes>, asked: AskedOf, scope: uint32): Type[] {
     const program: borrow<Program> = shapes.program;
+    const members: borrow<Members> = shapes.table.generics.asked.members;
+    const number = members.number(asked.need);
+    const form = number === null ? withNothing : members.at(number).types;
+    const contract = asked.contract;
     let result: Type[] = [];
-    if (contract !== null) {
+    if (contract !== null && form !== withNothing) {
         const written = subjectAt(shapes, scopes, contract, scope);
+        if (form === withSecond) {
+            result.push(itemType(shapes, scopes, written));
+            return move(result);
+        }
+        if (form === withSignature) {
+            for (let i: uint32 = 0; i < program.types.parameterCount(written.type); i += 1) {
+                result.push(itemType(shapes, scopes, written.part(program.types.parameterType(written.type, i))));
+            }
+            const given = program.types.resultType(written.type);
+            if (!program.types.kind(given).same(kindVoid)) {
+                result.push(itemType(shapes, scopes, written.part(given)));
+            }
+            return move(result);
+        }
         for (let i: uint32 = 0; i < program.types.argumentCount(written.type); i += 1) {
             result.push(itemType(shapes, scopes, written.part(program.types.argument(written.type, i))));
         }
