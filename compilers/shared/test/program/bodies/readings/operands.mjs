@@ -764,10 +764,12 @@ export function computedInputs(api) {
     for (const [parameters, expression, arguments_] of [
         ["T extends Plain, U extends Plain", "is<T>(uint8(0))", ["uint8, int32", "uint16, uint8", "uint8, uint16"]],
         ["N extends comptime<int32>, U extends Plain", "N === 0", ["0, int32", "3, uint8", "0, uint16"]],
+        ["N extends comptime<uint32>, U extends Plain", "twice(N) === 1", ["0, int32", "3, uint8", "0, uint16"]],
     ]) {
         const source = `
             import { Plain } from "lang:capabilities";
             import { comptime } from "lang:comptime";
+            function twice(n: uint32): uint32 { return n * 2 + 1; }
             function decide<${parameters}>(): uint8 {
                 const known = comptime(${expression});
                 if (known) return 1;

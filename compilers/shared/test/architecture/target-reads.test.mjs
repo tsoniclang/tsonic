@@ -405,6 +405,25 @@ test("layout reads closed type arguments, integer spelling and a known external 
     assert.throws(() => check(reader.replace("applied(t)", "actuals(t)")), /Types.actuals/);
 });
 
+test("a writer reads constructor holes and computed inputs without forming a type", () => {
+    const reader = `
+        import type { Types } from "@types/formation/formation";
+        import type { BoundEntry, TypeId } from "@types/rows/type-rows";
+        import type { Needs } from "@program/targets/needs/sites";
+        import type { Evaluations } from "@program/targets/needs/evaluations";
+        import type { Computed } from "@program/targets/control/events";
+        function read(types: Types, t: TypeId, hole: BoundEntry, needs: Needs, value: Computed, rows: Evaluations) {
+            const template = types.constructorInfo(t).template;
+            const inputs = needs.inputs(value);
+            const count = rows.count();
+            return hole.depth === 0 ? hole.position : count;
+        }
+    `;
+    check(reader);
+    assert.throws(() => check(reader.replace("constructorInfo(t)", "knownUnion(t)")), /Types.knownUnion/);
+    assert.throws(() => check(reader.replace("hole.position", "(hole.position = 0)")), /write to BoundEntry.position/);
+});
+
 test("a writer can look up the checked field position without replacing the lookup", () => {
     const reader = `
         import type { Program } from "@program/rows/program";

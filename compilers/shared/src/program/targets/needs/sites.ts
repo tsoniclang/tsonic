@@ -32,7 +32,7 @@ import {
     InterfaceType,
     Variable,
 } from "../../../types/rows/type-rows.js";
-import type { Body, TemplateTypes } from "../../../core/bodies/body.js";
+import type { Body, EvaluationInputs, TemplateTypes } from "../../../core/bodies/body.js";
 import { Call as Invoke, FunctionValue } from "../../../core/bodies/expressions.js";
 import { BindingRef, Point, samePoint, StatementRef } from "../../../core/bodies/structure.js";
 import { ExternalKey, ClosureKey, InstanceKey, OverloadKey, RequirementKey } from "../../../core/storage/key.js";
@@ -186,6 +186,8 @@ class Collect {
     private questions: PairIndex;
     private named: PairIndex;
     tests: List<Question>;
+    dependencies: List<IdList<Need>>;
+    computations: PairIndex;
     private last: PairIndex;
     private heads: Uint32Vector;
     private previous: Uint32Vector;
@@ -198,6 +200,8 @@ class Collect {
         this.questions = new PairIndex();
         this.named = new PairIndex();
         this.tests = createList<Question>();
+        this.dependencies = createList<IdList<Need>>();
+        this.computations = new PairIndex();
         this.last = new PairIndex();
         this.heads = new Uint32Vector(0xffff_ffff);
         this.previous = new Uint32Vector(0xffff_ffff);
@@ -209,9 +213,9 @@ class Collect {
         this.own = own;
     }
 
-    private add(this: mut<Collect>, subject: TypeId, fact: owned<Fact>, site: Site): void {
+    private add(this: mut<Collect>, subject: TypeId, fact: owned<Fact>, site: Site): NeedId | null {
         if (!this.program.types.open(subject) && !(is<Choice>(fact) && fact.pattern !== null)) {
-            return;
+            return null;
         }
         const next = rowCount(this.rows);
         const key = this.last.count();
@@ -227,7 +231,7 @@ class Collect {
                 if (rowCount(row.sites) === 0 || !rowAt(row.sites, rowCount(row.sites) - 1).same(site)) {
                     appendRow(row.sites, site);
                 }
-                return;
+                return new Id<Need>(index - 1);
             }
             index = this.previous.at(index - 1);
         }
@@ -237,6 +241,32 @@ class Collect {
         this.previous.append(this.heads.at(bucket));
         this.heads.replace(bucket, next + 1);
         appendRow(this.rows, new Need(this.own, move(fact), subject, move(sites)));
+        return new Id<Need>(next);
+    }
+
+    private evaluation(this: mut<Collect>, input: EvaluationInputs, value: Computed, site: Site): void {
+        const at = value.at;
+        if (this.computations.insert(at.owner.serial, at.position, rowCount(this.dependencies)) !== null) {
+            throw new Error("Duplicate computed operand");
+        }
+        let inputs = new IdList<Need>();
+        let seen = new PairIndex();
+        for (let i: uint32 = 0; i < input.terms.count(); i += 1) {
+            const free = variables(this.program, input.terms.at(i));
+            for (let j: uint32 = 0; j < free.count(); j += 1) {
+                const parameter = free.at(j);
+                if (seen.insert(parameter.position, 0, 0) !== null) {
+                    continue;
+                }
+                const identity = this.program.types.staticDomain(parameter) === null;
+                const id = this.add(parameter, new Constant(identity), site);
+                if (id === null) {
+                    throw new Error("Closed parameter of a computed value");
+                }
+                inputs.append(id);
+            }
+        }
+        appendRow(this.dependencies, move(inputs));
     }
 
     private shape(this: mut<Collect>, type: TypeId, site: Site): void {
@@ -510,8 +540,16 @@ class Collect {
         for (let i: uint32 = 0; i < rowCount(proof.structure().statements); i += 1) {
             this.bounds(body.statement(new StatementRef(body.owner, i)).events, path);
         }
+        this.expressions(open, body);
+        this.conditions(open, proof);
+        this.exits(body, path);
+    }
+
+    private expressions(this: mut<Collect>, open: TemplateTypes, body: SelectedBody): void {
+        const path = open.path;
         let identity: uint32 = 0;
         let calculation: uint32 = 0;
+        let computed: uint32 = 0;
         for (let i: uint32 = 0; i < open.expressions.count(); i += 1) {
             const ref = body.expressionRef(i);
             const expression = body.expression(ref);
@@ -520,6 +558,13 @@ class Collect {
             this.bounds(events, path);
             const point = rowCount(events) === 0 ? new Point(ref, 0) : rowAt(events, 0).point;
             const site = new Site(path, point);
+            if (computed < rowCount(open.evaluations) && rowAt(open.evaluations, computed).expression === i) {
+                if (!is<SymbolicLiteral>(kind) || !is<Computed>(kind.value) || kind.install === null) {
+                    throw new Error("Missing evaluation in a written body");
+                }
+                this.evaluation(rowAt(open.evaluations, computed), kind.value, new Site(path, kind.install));
+                computed += 1;
+            }
             const type = open.expressions.at(i);
             this.shape(type, site);
             if (expression.copied) {
@@ -568,6 +613,13 @@ class Collect {
                 calculation += 1;
             }
         }
+        if (computed !== rowCount(open.evaluations)) {
+            throw new Error("Unmatched evaluation in a written body");
+        }
+    }
+
+    private conditions(this: mut<Collect>, open: TemplateTypes, proof: Body): void {
+        const path = open.path;
         for (let i: uint32 = 0; i < proof.rows.operations.count(); i += 1) {
             const id = new Id<OperationRow>(i);
             const test = proof.row(id).operation;
@@ -628,7 +680,6 @@ class Collect {
                 this.program.types.kind(proof.rows.pool.at(test.arms, 0)).same(kindAbsence);
             this.add(subject, new Choice(point, prior ?? next, false, absence, pattern), new Site(path, point));
         }
-        this.exits(body, path);
     }
 
     private question(this: mut<Collect>, start: uint32, term: TypeId): uint32 {
@@ -656,6 +707,8 @@ export class Needs {
 
     readonly written: origins<Written, program | selected>;
     private readonly tests: List<Question>;
+    private readonly dependencies: List<IdList<Need>>;
+    private readonly computations: PairIndex;
     private readonly rows: List<Need>;
     private readonly first: PairIndex;
     private readonly values: PairIndex;
@@ -765,6 +818,12 @@ export class Needs {
                 found.body(bodies.written(program, number).body, written.body(selected, number));
             }
         }
+        const empty = createList<IdList<Need>>();
+        const noComputations = new PairIndex();
+        this.dependencies = move(found.dependencies);
+        found.dependencies = move(empty);
+        this.computations = move(found.computations);
+        found.computations = move(noComputations);
         const noTests = createList<Question>();
         const noNeeds = createList<Need>();
         const noOwners = new PairIndex();
@@ -799,6 +858,14 @@ export class Needs {
 
     test(test: uint32): borrow<Question, this> {
         return rowAt(this.tests, test);
+    }
+
+    inputs(value: Computed): borrow<IdList<Need>, this> {
+        const index = this.computations.lookup(value.at.owner.serial, value.at.position);
+        if (index === null) {
+            throw new Error("Unknown computed operand");
+        }
+        return rowAt(this.dependencies, index);
     }
 
     literal(own: DeclarationId, literal: SymbolicLiteral): NeedId | null {

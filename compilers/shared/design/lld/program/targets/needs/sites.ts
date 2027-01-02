@@ -1,4 +1,7 @@
 /** [lld]
+ * At installation collect each distinct free parameter of the verified operand
+ * in first-use order. A number or flag asks for its static value. A type or
+ * type function asks for identity even when two applications share storage.
  * A computed literal has its own evaluation table. It is never an ordinary number
  * selected by the result type or an identity supplied by the first parameter.
  * At an invocation with element release, require End on its open element independently
@@ -40,7 +43,7 @@ import type { Uint32Vector } from "../../../base/identity/uint32-vector.js";
 import type { AliasUse, TypeId, TypeRow } from "../../../types/rows/type-rows.js";
 import type { borrow, origins, owned, uint32 } from "../../../platform/core.js";
 import type { Program } from "../../rows/program.js";
-import type { SymbolicLiteral } from "../control/events.js";
+import type { Computed, SymbolicLiteral } from "../control/events.js";
 import type { Written } from "../publication/written.js";
 import type { Selection } from "../publication/select.js";
 import type { Fact, Need, NeedId, Site } from "./need.js";
@@ -89,6 +92,11 @@ export class Needs {
 
     /** [lld] Direct reference to the Constant need for this operand, including
      * distinct operands used at one point. Function addresses use Call. */
+    /** [lld] The requirements of a computed operand in parameter order. A closed operand has none. */
+    inputs(value: Computed): borrow<IdList<Need>, this> {
+        design();
+    }
+
     literal(own: DeclarationId, literal: SymbolicLiteral): NeedId | null {
         design();
     }

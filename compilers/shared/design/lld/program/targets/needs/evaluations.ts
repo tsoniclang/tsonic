@@ -1,5 +1,5 @@
 /** [lld] One computed value per written expression, including an expression in an arrow.
- * Read the distinct free parameters in first-use order from the verified operand terms.
+ * Read the parameters from the ordered needs of the verified operand. The evaluation and its callers use the same dependencies.
  * Keep one row per selected member of the written form, including exclusions. Read
  * the member through the same occurrence and phase correspondence as every other use.
  * Every reached result is a typed closed constant. Check the complete value, including

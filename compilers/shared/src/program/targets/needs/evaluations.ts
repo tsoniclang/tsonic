@@ -31,7 +31,6 @@ import {
 import { Host, type PublishedExpression } from "../control/bodies.js";
 import { SymbolicLiteral, Computed } from "../control/events.js";
 import { Site } from "./need.js";
-import { variables } from "./substitution.js";
 import { applicationArguments } from "./heads.js";
 import type { Program } from "../../rows/program.js";
 import type { Selection } from "../publication/select.js";
@@ -174,15 +173,9 @@ function evaluation(
     }
     const site = new Site(path, kind.install);
     let parameters = new IdList<TypeRow>();
-    let seen = new PairIndex();
-    for (let i: uint32 = 0; i < input.terms.count(); i += 1) {
-        const free = variables(program, input.terms.at(i));
-        for (let j: uint32 = 0; j < free.count(); j += 1) {
-            const parameter = free.at(j);
-            if (seen.insert(parameter.position, 0, 0) === null) {
-                parameters.append(parameter);
-            }
-        }
+    const inputs = needs.inputs(kind.value);
+    for (let i: uint32 = 0; i < inputs.count(); i += 1) {
+        parameters.append(needs.at(inputs.at(i)).subject);
     }
     let answers = createList<Evaluated>();
     let prefixes = new PairIndex();

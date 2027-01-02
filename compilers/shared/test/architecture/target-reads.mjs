@@ -154,7 +154,7 @@ allow("platform/words", `hashPair`);
 
 allow(
     "types/rows/type-rows",
-    "Application ConstructorType Type TypeId TypeRow TypeRange Variable Primitive ClassType InterfaceType Signature RecordType UnionType LibraryType StaticValue StaticCalculation PassingMode readPassing mutablePassing ownedPassing sameTypeId",
+    "Application BoundEntry ConstructorType Type TypeId TypeRow TypeRange Variable Primitive ClassType InterfaceType Signature RecordType UnionType LibraryType StaticValue StaticCalculation PassingMode readPassing mutablePassing ownedPassing sameTypeId",
 );
 allow("types/builtins/open-numbers", "OpenNumber OpenForm OpenOperation ScalarSet");
 allow("names/declarations/core", "CoreMarker");
@@ -353,6 +353,7 @@ const fieldTypes = new Map([
 ]);
 
 const fields = new Map([
+    ["types/rows/type-rows.BoundEntry", words("position depth")],
     ["ArmPath", words("type")],
     ["program/targets/control/bodies.Result", words("type mode origins")],
     [
@@ -382,7 +383,7 @@ const fields = new Map([
     ["Subject", words("routine owner offset count actual position alias plain names mark")],
     ["Dependence", words("first at refused none chosen asked")],
     ["program/targets/parameters/dependence.Needs", words("mark close hide marked refuses hides")],
-    ["program/targets/needs/sites.Needs", words("at of here count test")],
+    ["program/targets/needs/sites.Needs", words("at of here count test inputs")],
     ["program/targets/needs/members.Members", words("at count number asked bound answers providers")],
     ["program/targets/needs/members.Member", words("need contract declaration word")],
     [
@@ -391,7 +392,7 @@ const fields = new Map([
             "evaluations declared need at groups terms test direct supplied range providers answer answers of instance type supply check functionBody",
         ),
     ],
-    ["program/targets/needs/evaluations.Evaluations", words("at")],
+    ["program/targets/needs/evaluations.Evaluations", words("at entry count position")],
     ["program/targets/needs/evaluations.Evaluation", words("value parameters rows")],
     ["program/targets/needs/evaluations.Evaluated", words("application actuals result")],
     ["program/targets/needs/evaluations.ExcludedValue", words("site")],
@@ -446,7 +447,7 @@ const fields = new Map([
     ["PackedPlacement", words("type cap count at field alignment size stride")],
     [
         "Types",
-        words(`binding nominalOwner nativeKey staticValue staticDomain scalars scalarBases at count open carrier applied argument arguments typeKind kind storageKind representation element extent parameterCount parameterAt parameterAccess parameterType resultType
+        words(`binding nominalOwner nativeKey constructorInfo staticValue staticDomain scalars scalarBases at count open carrier applied argument arguments typeKind kind storageKind representation element extent parameterCount parameterAt parameterAccess parameterType resultType
         resultBinding resultBindingId name fixed length alternative alternativeCount argumentCount hiddenArgument fieldName fieldPosition fieldAccess member memberCount size withoutAbsence`),
     ],
 ]);

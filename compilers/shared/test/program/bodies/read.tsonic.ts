@@ -1820,6 +1820,34 @@ export function evaluatedBooleans(assembly: Assembly, selected: Selection, numbe
             continue;
         }
         const evaluation = requirements.evaluations.at(kind.value);
+        const inputs = needs.inputs(kind.value);
+        const install = kind.install;
+        if (install === null || inputs.count() !== evaluation.parameters.count()) {
+            throw new Error("Missing requirements for an evaluated operand");
+        }
+        for (let j: uint32 = 0; j < inputs.count(); j += 1) {
+            const input = inputs.at(j);
+            const need = needs.at(input);
+            const fact: borrow<Fact> = need.fact;
+            const identity = program.types.staticDomain(need.subject) === null;
+            if (
+                !is<ConstantNeed>(fact) ||
+                fact.identity !== identity ||
+                !need.subject.same(evaluation.parameters.at(j))
+            ) {
+                throw new Error("Wrong parameter for an evaluated operand");
+            }
+            let installed = false;
+            for (let k: uint32 = 0; k < rowCount(need.sites); k += 1) {
+                const point = rowAt(need.sites, k).at;
+                if (is<Point>(point) && samePoint(install, point)) {
+                    installed = true;
+                }
+            }
+            if (!installed || requirements.direct(input) === null) {
+                throw new Error("Missing parameter requirement at an evaluation site");
+            }
+        }
         if (!evaluation.value.type.same(item.type) || evaluation.value.at.position !== i) {
             throw new Error("Wrong evaluation identity");
         }
