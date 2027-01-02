@@ -158,6 +158,8 @@ export function genericCases() {
         independentFields,
         overlappingRecords,
         contractShapes,
+        contractScopes,
+        applicationInputs,
     ];
 }
 
@@ -316,6 +318,7 @@ function absenceQuestion(api) {
     );
     assert.equal(rows.length, 1);
     assert.deepEqual(api.disposalPlan(assembly, selected, rows[0].number), [0, 0, 1, 0]);
+    assert.deepEqual(api.supplierTests(assembly, selected, rows[0].number), [2]);
 }
 
 function discardedCalls(api) {
@@ -556,6 +559,47 @@ function nestedApplication(api) {
     for (const row of rows) {
         assert.equal(api.nestedImage(assembly, selected, row.number), true);
     }
+}
+
+function contractScopes(api) {
+    const source = `
+        interface Rule<K> { score(n: K): uint32; }
+        class Wrapper<K> implements Rule<K> {
+            score(n: K): uint32 { return 3; }
+        }
+        function ask<K, R extends Rule<K>>(r: R, key: K): uint32 { return r.score(key); }
+        function forward<X, R extends Rule<X>>(r: R, key: X): uint32 { return ask<X, R>(r, key); }
+        function twice<A>(key: A): uint32 { return forward<A, Wrapper<A>>(new Wrapper<A>(), key); }
+        export function run(): uint32 { return twice<int32>(1) + twice<string>("two"); }
+    `;
+    const assembly = checked(api, { library: true, source });
+    const selected = api.textSelection(assembly, "run");
+    const body = api.textBody(selected, "forward", null);
+    assert.equal(api.contractScopes(assembly, selected, body.number), true);
+}
+
+function applicationInputs(api) {
+    const source = `
+        import { typefn } from "lang:comptime";
+        class Box<T> { value: T; constructor(value: owned<T>) { this.value = move(value); } }
+        class Both<F extends typefn<1>, T> {
+            first: origins<F<T>, first>;
+            second: origins<F<int32>, second>;
+            constructor(first: owned<F<T>>, second: owned<F<int32>>) {
+                this.first = move(first);
+                this.second = move(second);
+            }
+        }
+        function both<F extends typefn<1>, T>(a: owned<F<T>>, b: owned<F<int32>>): uint32 {
+            const pair = new Both<F, T>(move(a), move(b));
+            return 2;
+        }
+        export function run(): uint32 { return both<Box, string>(new Box<string>("x"), new Box<int32>(7)); }
+    `;
+    const assembly = checked(api, { library: true, source });
+    const selected = api.textSelection(assembly, "run");
+    const body = api.textBody(selected, "both", null);
+    assert.equal(api.applicationInputs(assembly, selected, body.number), 2);
 }
 
 function contractShapes(api) {

@@ -27,7 +27,7 @@ import { type borrow, Error, is, move, type mut, type owned, type uint32 } from 
 import { moduleQuotes } from "../applications/translation.js";
 import { checkPairedBodies, compareForms } from "../../signatures/relations/form.js";
 import { checkPublicForms } from "../../signatures/relations/portable.js";
-import { kindRecord, kindUnion, kindRefined, kindCallable } from "../../types/domains/domains.js";
+import { kindInterface, kindRecord, kindUnion, kindRefined, kindCallable } from "../../types/domains/domains.js";
 import type { Headers } from "../../signatures/contracts/completed.js";
 import {
     AliasHeader,
@@ -717,6 +717,15 @@ export function compile(
     const calculations = move(types.calculations);
     types.calculations = move(published);
     move(calculations).publish(types.calculations);
+    // A written implementation can be the only mention of its applied interface.
+    for (let i: uint32 = 0; i < rowCount(rows.implementations); i += 1) {
+        const claim = rowAt(rows.implementations, i);
+        let actuals = new IdList<TypeRow>();
+        for (let j: uint32 = 0; j < claim.actuals.count; j += 1) {
+            actuals.append(types.argument(claim.actuals, j));
+        }
+        types.nominal(claim.contract, actuals, kindInterface);
+    }
     const patterns = recordPatterns(types, rows);
     rows.recordPatterns = move(patterns);
     rows.closeThreadBounds(types);

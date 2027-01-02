@@ -26,6 +26,7 @@ import {
     Shape as ShapeNeed,
     Lend as LendNeed,
     Parameter as Extra,
+    type Requirement,
     type Rule,
     Constant as ConstantNeed,
     Choice as ChoiceNeed,
@@ -61,7 +62,7 @@ import { type List, appendRow, createList, rowAt, rowCount } from "../../../src/
 import { FieldPart, type TypeContents } from "../../../src/program/types/type-contents.js";
 import { kindList, kindUnion, kindUInt32, kindInt32, kindRecord } from "../../../src/types/domains/domains.js";
 import type { Types } from "../../../src/types/formation/formation.js";
-import { ClassType, type TypeId, type TypeRow } from "../../../src/types/rows/type-rows.js";
+import { Application, ClassType, InterfaceType, type TypeId, type TypeRow } from "../../../src/types/rows/type-rows.js";
 import type { Assembly, Program, StaticContract } from "../../../src/program/rows/program.js";
 import {
     Calculation,
@@ -522,6 +523,79 @@ export function contractShapes(assembly: Assembly, selected: Selection, name: st
     return count;
 }
 
+// A forwarded member uses the caller's parameters. Its generic implementation
+// must be printable once using just the declaration of the implementing class.
+export function contractScopes(assembly: Assembly, selected: Selection, number: uint32): boolean {
+    const program: borrow<Program> = assembly.program;
+    const needs = new Needs(program, selected);
+    const requirements = new Requirements(program, selected, needs, null, new TestLanguage());
+    const caller = program.rows.sourceOwner(new Id<InstanceKey>(number));
+    if (caller === null) {
+        throw new Error("Expected an enclosing function");
+    }
+    let forwarded = false;
+    for (let i: uint32 = 0; i < requirements.count(); i += 1) {
+        const row = requirements.at(new Id<Requirement>(i));
+        const contract = row.contract;
+        if (contract !== null) {
+            requirements.type(row.place, contract);
+            if (row.place.same(caller) && is<CallNeed>(requirements.need(row.need).fact)) {
+                forwarded = true;
+            }
+        }
+    }
+    let declared = false;
+    const supplied = requirements.supplied();
+    for (let i: uint32 = 0; i < rowCount(supplied); i += 1) {
+        const row = rowAt(supplied, i);
+        if (row.form === null || !is<CallNeed>(requirements.need(row.need).fact)) {
+            continue;
+        }
+        const receiver = program.types.at(row.term).shape;
+        if (!is<ClassType>(receiver)) {
+            continue;
+        }
+        const contract = row.contract;
+        const key = program.types.parameterAt(receiver.declaration, 0);
+        if (key === null || !is<Id<TypeRow>>(contract) || !is<InterfaceType>(program.types.at(contract).shape)) {
+            return false;
+        }
+        requirements.type(receiver.declaration, contract);
+        requirements.type(receiver.declaration, row.term);
+        if (!program.types.argument(row.term, 0).same(key) || !program.types.argument(contract, 0).same(key)) {
+            return false;
+        }
+        declared = true;
+    }
+    return forwarded && declared;
+}
+
+export function applicationInputs(assembly: Assembly, selected: Selection, number: uint32): uint32 {
+    const program: borrow<Program> = assembly.program;
+    const needs = new Needs(program, selected);
+    const requirements = new Requirements(program, selected, needs, null, new ShapeLanguage());
+    const own = program.rows.sourceOwner(new Id<InstanceKey>(number));
+    if (own === null) {
+        throw new Error("Expected a generic definition");
+    }
+    let count: uint32 = 0;
+    const head = requirements.of(own);
+    for (let i: uint32 = 0; i < head.count(); i += 1) {
+        const row = requirements.at(head.at(i));
+        const subject = row.subject;
+        if (
+            is<ShapeNeed>(requirements.need(row.need).fact) &&
+            is<Application>(program.types.at(requirements.terms().term(subject)).shape)
+        ) {
+            if (!is<Id<TypeRow>>(subject)) {
+                throw new Error("An existing application was remapped again");
+            }
+            count += 1;
+        }
+    }
+    return count;
+}
+
 export function nestedImage(assembly: Assembly, selected: Selection, number: uint32): boolean {
     const program: borrow<Program> = assembly.program;
     const id = new Id<InstanceKey>(number);
@@ -871,6 +945,12 @@ export function supplierTests(assembly: Assembly, selected: Selection, number: u
         if (record.excluded !== null || !is<ChoiceNeed>(need.fact)) {
             if (answer !== null) {
                 throw new Error("Only a reached question has a test");
+            }
+            continue;
+        }
+        if (program.types.open(record.term)) {
+            if (answer !== null) {
+                throw new Error("An open test acquired a closed answer");
             }
             continue;
         }

@@ -83,6 +83,7 @@ export class Questions {
         program: Program,
         language: Language,
         use: NeedId,
+        own: DeclarationId,
         fact: NeedId | End | Copy,
         term: TypeId,
     ): NeedId {
@@ -111,7 +112,18 @@ export function mapped(
 ): Arguments {
     design();
 }
-export function implementation(program: Program, term: TypeId, need: Need): DeclarationId | null {
+/** [lld] The method that implements a request, with the receiver and applied interface
+ * from the same checked clause. A finalizer has no interface. */
+export class Provider implements ImplicitlyCopyable {
+    readonly receiver: TypeId;
+    readonly contract: TypeId | null;
+    readonly method: DeclarationId;
+    constructor(receiver: TypeId, contract: TypeId | null, method: DeclarationId) {
+        design();
+    }
+}
+
+export function implementation(program: Program, term: TypeId, need: Need): Provider | null {
     design();
 }
 /** [lld] The second subject to substitute. A member's interface on Call,

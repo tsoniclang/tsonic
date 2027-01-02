@@ -336,6 +336,11 @@ export class Types {
         design();
     }
 
+    /** [lld] Return the interface type of a checked implementation by its interned argument sequence. */
+    declaredInterface(declaration: DeclarationId, actuals: TypeRange): TypeId {
+        design();
+    }
+
     specializedStorage(type: TypeId): boolean {
         design();
     }

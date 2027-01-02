@@ -9,6 +9,14 @@
  * Growth is a distinct question, since only proper parts may be requested then.
  * A Shape that writes an interface, class, named record or union is a use of its declaration. Carry the requirements
  * placed on that declaration through its arguments, including nested uses, even for a native Shape.
+ * A contract in a head is written at its placement. A constructed argument writes the
+ * contract in the caller. For a generic class implementation, the definition itself writes
+ * the checked receiver and contract in the class binders. Visit the nested type uses in
+ * each of these scopes, including uses reached only by substitution. Register a scope
+ * and term once and revisit its reader on changes to the declarations on which it depends.
+ * Use the whole view of a reached test after substitution, including a compound view
+ * such as T | null. Read the partition proved by that selected use, without recomputing
+ * a test from the body's narrowed value or from the target language.
  * A closed contract or alias can be named without any storage demand. Supply
  * it through its checked actuals, just as for a closed stored class.
  * Keep method requirements on their own calls. A runtime carrier without a declaration has no such edge.

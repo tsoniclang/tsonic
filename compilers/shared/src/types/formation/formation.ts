@@ -864,6 +864,14 @@ export class Types {
         return type;
     }
 
+    declaredInterface(declaration: DeclarationId, actuals: TypeRange): TypeId {
+        const known = this.interfaces.lookup(declaration.position, actuals.domain);
+        if (known === null) {
+            throw new Error("Missing declared application of a checked interface");
+        }
+        return new Id<TypeRow>(known);
+    }
+
     specializedStorage(type: TypeId): boolean {
         const shape: borrow<Type> = this.at(type).shape;
         return is<ClassType>(shape) && shape.fixed;

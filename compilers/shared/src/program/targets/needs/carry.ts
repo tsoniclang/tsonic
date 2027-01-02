@@ -29,9 +29,11 @@ import type { Selection } from "../publication/select.js";
 import { Groups } from "./groups.js";
 import { type Needs } from "./sites.js";
 import { Id } from "../../../base/identity/id.js";
+import { Uint32Vector, zeros } from "../../../base/identity/uint32-vector.js";
 import { PairIndex } from "../../../base/identity/pair-index.js";
 import {
     Error,
+    type ImplicitlyCopyable,
     type borrow,
     type origins,
     is,
@@ -86,6 +88,7 @@ import {
     application,
     mapped,
     implementation,
+    type Provider,
     bound,
     sameContract,
     carries,
@@ -96,6 +99,19 @@ import {
     MethodInputs,
     methodArguments,
 } from "./heads.js";
+
+class Writing implements ImplicitlyCopyable {
+    readonly use: NeedId;
+    readonly place: DeclarationId;
+    readonly subject: Subject;
+    readonly previous: uint32;
+    constructor(use: NeedId, place: DeclarationId, subject: Subject, previous: uint32) {
+        this.use = use;
+        this.place = place;
+        this.subject = subject;
+        this.previous = previous;
+    }
+}
 
 class Solver {
     private readonly program: borrow<Program, program>;
@@ -119,6 +135,8 @@ class Solver {
     private answers: List<Supply>;
     private mappedShapes: PairIndex;
     private directShapes: PairIndex;
+    private first: Uint32Vector;
+    private writings: List<Writing>;
     private typeValues: List<List<Supplier>>;
     private empty: List<Supplier>;
     values: List<List<Supplier>>;
@@ -145,6 +163,8 @@ class Solver {
         this.answers = createList<Supply>();
         this.mappedShapes = new PairIndex();
         this.directShapes = new PairIndex();
+        this.first = zeros(needs.count());
+        this.writings = createList<Writing>();
         this.typeValues = createList<List<Supplier>>();
         this.empty = createList<Supplier>();
         this.values = createList<List<Supplier>>();
@@ -287,7 +307,7 @@ class Solver {
         return stored === null ? null : new Id<Requirement>(stored);
     }
 
-    private insert(this: mut<Solver>, own: DeclarationId, request: Request): RequirementId {
+    private insert(this: mut<Solver>, use: NeedId, own: DeclarationId, request: Request): RequirementId {
         const id = request.id;
         let place = own;
         const names = receiverNames(this.program, own);
@@ -318,6 +338,7 @@ class Solver {
         if (this.publishing) {
             throw new Error("Unsettled requirement during supplier publication");
         }
+        this.writeType(use, place, contract);
         this.work.changed(place);
         if (
             this.methods.count(place) !== 0 &&
@@ -338,6 +359,7 @@ class Solver {
                 new Requirement(member, member, id, subject, onMember, answer),
             );
             if (this.heads.revision !== size) {
+                this.writeType(use, member, onMember);
                 this.work.changed(member);
             }
         }
@@ -443,6 +465,7 @@ class Solver {
         this: mut<Solver>,
         language: Language,
         use: NeedId,
+        own: DeclarationId,
         request: Request,
         method: DeclarationId | null,
         answer: uint32,
@@ -463,7 +486,7 @@ class Solver {
             const part = rowAt(rowAt(this.answers, answer).parts, i);
             const at = part.at;
             const child = at === null ? subject : this.terms.part(this.program, subject, at);
-            const id = this.facts.part(this.program, language, use, part.fact, this.terms.term(child));
+            const id = this.facts.part(this.program, language, use, own, part.fact, this.terms.term(child));
             const contract = id.same(request.id) ? request.contract : bound(this.facts.need(id));
             const item = new Request(id, child, contract, part.onClass);
             include(parts, this.program, this.facts, item);
@@ -473,34 +496,63 @@ class Solver {
 
     private record(
         this: mut<Solver>,
+        use: NeedId,
         term: TypeId,
         id: NeedId,
         contract: Subject | null,
         form: uint32 | null,
-        method: DeclarationId | null,
+        provider: Provider | null,
     ): void {
+        let receiver = term;
+        let bound = contract;
+        if (provider !== null && provider.contract !== null && form !== null) {
+            const place = owner(this.program, provider.receiver);
+            if (place === null) {
+                throw new Error("Missing declaration of a class supplier");
+            }
+            receiver = provider.receiver;
+            bound = provider.contract;
+            this.writeType(use, place, receiver);
+            this.writeType(use, place, bound);
+        }
         if (this.publishing) {
-            const target = this.target(term, method);
-            this.supplied.record(new Supplied(term, id, contract, form, null, target, null, null));
+            const target = this.target(receiver, provider === null ? null : provider.method);
+            this.supplied.record(new Supplied(receiver, id, bound, form, null, target, null, null));
         }
     }
 
-    // A nested type can be needed only by a supplier. Its open term is
-    // relative to the caller, even when its outer constructor came from a callee.
-    private writeType(this: mut<Solver>, language: Language, use: NeedId, subject: Subject): void {
+    // Register each use of an open type in its own binders. Attach it to the
+    // first reader so a change to any dependency replays the same equations.
+    private writeType(this: mut<Solver>, use: NeedId, place: DeclarationId, subject: Subject | null): void {
+        if (subject === null) {
+            return;
+        }
         const term = this.terms.term(subject);
         if (!this.program.types.open(term) || is<Variable>(this.program.types.at(term).shape)) {
             return;
         }
-        const scope = this.needs.at(use).own.position;
-        const index = rowCount(this.typeValues);
+        const index = rowCount(this.writings);
+        const known = is<Id<TypeRow>>(subject)
+            ? this.directShapes.insert(place.position, subject.position, index)
+            : this.mappedShapes.insert(place.position, subject.position, index);
+        if (known !== null) {
+            return;
+        }
+        const previous: uint32 = this.publishing ? 0 : this.first.at(use.position);
+        appendRow(this.writings, new Writing(use, place, subject, previous));
+        if (!this.publishing) {
+            this.first.replace(use.position, index + 1);
+            this.work.ask(use);
+        }
+    }
+
+    private writeArguments(this: mut<Solver>, language: Language, index: uint32): void {
+        const entry = rowAt(this.writings, index);
+        const use = entry.use;
+        const place = entry.place;
+        const subject = entry.subject;
+        const term = this.terms.term(subject);
         if (this.publishing) {
-            const known = is<Id<TypeRow>>(subject)
-                ? this.directShapes.insert(scope, subject.position, index)
-                : this.mappedShapes.insert(scope, subject.position, index);
-            if (known !== null) {
-                return;
-            }
             appendRow(this.typeValues, createList<Supplier>());
         }
         const shape = this.program.types.at(term).shape;
@@ -509,14 +561,14 @@ class Solver {
         if (child !== null) {
             const map = this.terms.mapping(this.program, subject);
             const nested = this.terms.substitute(this.program, child, map);
-            this.writeType(language, use, nested);
+            this.writeType(use, place, nested);
         }
         if (parts !== null) {
             const map = this.terms.mapping(this.program, subject);
             for (let i: uint32 = 0; i < parts.count; i += 1) {
                 const next = this.program.types.argument(parts, i);
                 const nested = this.terms.substitute(this.program, next, map);
-                this.writeType(language, use, nested);
+                this.writeType(use, place, nested);
             }
         }
         const name = owner(this.program, term);
@@ -532,11 +584,10 @@ class Solver {
         for (let i: uint32 = 0; i < rowCount(requests); i += 1) {
             const request = rowAt(requests, i);
             if (sameSubject(subject, request.subject)) {
-                const declaration = this.needs.at(use).own;
-                const root = this.insert(declaration, request);
+                const root = this.insert(use, place, request);
                 appendRow<Supplier>(values, new FromCaller(root));
             } else {
-                const value = this.provide(language, use, request);
+                const value = this.provide(language, use, place, request);
                 appendRow<Supplier>(values, move(value));
             }
         }
@@ -552,26 +603,32 @@ class Solver {
             if (excluded !== null) {
                 return new Unreachable(id, excluded, term, contract);
             }
-            if (checked.answer !== null || checked.primitive !== null) {
+            if (checked.answer !== null || checked.primitive !== null || checked.test !== null) {
                 return new FromTerm(term, contract);
             }
         }
         if (this.publishing) {
             const method = implementation(this.program, term, this.facts.need(id));
-            this.record(term, id, contract, null, method);
+            this.record(id, term, id, contract, null, method);
         }
         return new FromTerm(term, contract);
     }
 
-    private provide(this: mut<Solver>, language: Language, use: NeedId, request: Request): Supplier {
+    private provide(
+        this: mut<Solver>,
+        language: Language,
+        use: NeedId,
+        own: DeclarationId,
+        request: Request,
+    ): Supplier {
         const subject = request.subject;
         const term = this.terms.term(subject);
-        const own = this.needs.at(use).own;
+        this.writeType(use, own, request.contract);
         if (!this.program.types.open(term)) {
             return this.concrete(term, request.id, request.contract);
         }
         if (is<Variable>(this.program.types.at(term).shape)) {
-            return new FromCaller(this.insert(own, request));
+            return new FromCaller(this.insert(use, own, request));
         }
         const expanding = this.facts.ranges.get(use).expands;
         let grows = expanding && !is<Id<TypeRow>>(subject);
@@ -586,19 +643,20 @@ class Solver {
         }
         const answer = this.query(language, request.id, term, grows);
         const form = rowAt(this.answers, answer).form;
-        const method = implementation(this.program, term, this.facts.need(request.id));
-        this.record(term, request.id, request.contract, form, method);
-        const requests = this.parts(language, use, request, method, answer);
+        const provider = implementation(this.program, term, this.facts.need(request.id));
+        this.record(use, term, request.id, request.contract, form, provider);
+        const method = provider === null ? null : provider.method;
+        const requests = this.parts(language, use, own, request, method, answer);
         appendRow(this.stack, request);
-        this.writeType(language, use, subject);
+        this.writeType(use, own, subject);
         let parts = createList<Supplier>();
         for (let i: uint32 = 0; i < rowCount(requests); i += 1) {
             const next = rowAt(requests, i);
             if (sameSubject(subject, next.subject)) {
-                const caller = this.insert(own, next);
+                const caller = this.insert(use, own, next);
                 appendRow<Supplier>(parts, new FromCaller(caller));
             } else {
-                const supplier = this.provide(language, use, next);
+                const supplier = this.provide(language, use, own, next);
                 appendRow<Supplier>(parts, move(supplier));
             }
         }
@@ -626,19 +684,20 @@ class Solver {
     private evaluate(this: mut<Solver>, language: Language, use: NeedId): List<Supplier> {
         let values = createList<Supplier>();
         const current = this.needs.at(use);
+        const own = current.own;
         if (
             !is<Call>(current.fact) &&
             this.direct(use) === null &&
             (!is<Shape>(current.fact) || is<Parameter>(this.facts.answer(use)))
         ) {
             const request = new Request(use, current.subject, bound(current), language.onClass(current));
-            const supplier = this.provide(language, use, request);
+            const supplier = this.provide(language, use, own, request);
             appendRow<Supplier>(values, move(supplier));
         } else {
             let inputs = createList<Request>();
             this.inputs(language, use, inputs);
             for (let i: uint32 = 0; i < rowCount(inputs); i += 1) {
-                const supplier = this.provide(language, use, rowAt(inputs, i));
+                const supplier = this.provide(language, use, own, rowAt(inputs, i));
                 appendRow<Supplier>(values, move(supplier));
             }
         }
@@ -660,7 +719,7 @@ class Solver {
                 const directNeed = this.needs.at(id);
                 const request = new Request(id, directNeed.subject, bound(directNeed), language.onClass(directNeed));
                 const declaration = directNeed.own;
-                const head = this.insert(declaration, request);
+                const head = this.insert(id, declaration, request);
                 this.roots.insert(i, 0, head.position);
             }
             if (build || call) {
@@ -673,6 +732,12 @@ class Solver {
                 break;
             }
             this.evaluate(language, use);
+            let cursor = this.first.at(use.position);
+            while (cursor !== 0) {
+                const index = cursor - 1;
+                cursor = rowAt(this.writings, index).previous;
+                this.writeArguments(language, index);
+            }
         }
         this.publishing = true;
         for (let i: uint32 = 0; i < count; i += 1) {
@@ -702,7 +767,7 @@ class Solver {
                 appendRow<Supplier>(parts, move(supplier));
             } else {
                 const request = new Request(id, term, contract, false);
-                const supplier = this.provide(language, id, request);
+                const supplier = this.provide(language, id, declaration, request);
                 appendRow<Supplier>(parts, move(supplier));
             }
         }
@@ -748,6 +813,9 @@ class Solver {
                 index = this.closeHead(declaration, map, language);
             }
             this.instances.insert(i, 0, index);
+        }
+        for (let i: uint32 = 0; i < rowCount(this.writings); i += 1) {
+            this.writeArguments(language, i);
         }
     }
 
@@ -844,25 +912,6 @@ function applicationArguments(program: Program, needs: Needs, root: InstanceId, 
     return move(bindings);
 }
 
-function actual(program: Program, root: InstanceId, declaration: DeclarationId, type: TypeId): TypeId | null {
-    const shape = program.types.at(type).shape;
-    if (!is<Variable>(shape) || shape.asked) {
-        return null;
-    }
-    const key = program.instance(root).application;
-    if (shape.declaration.same(declaration)) {
-        return shape.position < key.actuals.count ? program.at(key.actuals, shape.position) : null;
-    }
-    const receiver = key.owner;
-    if (receiver !== null) {
-        const name = owner(program, receiver);
-        if (name !== null && name.same(shape.declaration) && shape.position < program.types.argumentCount(receiver)) {
-            return program.types.argument(receiver, shape.position);
-        }
-    }
-    return null;
-}
-
 // Add executable answers only from selected uses. In particular an open
 // implementation is not the closed routine at the same numeric position.
 function closedUses(program: Program, selected: Selection, solver: mut<Solver>, groups: Groups, uses: Uses): void {
@@ -880,11 +929,16 @@ function closedUses(program: Program, selected: Selection, solver: mut<Solver>, 
         for (let j: uint32 = 0; j < rows.count(); j += 1) {
             const id = rows.at(j);
             const row = solver.needs.at(id);
-            const term = actual(program, root, declaration, row.subject);
-            if (term === null) {
+            const fact: borrow<Fact> = row.fact;
+            const shape = program.types.at(row.subject).shape;
+            // Tests ask about the declared view, which can be an entire application or union.
+            if (is<Variable>(shape) ? shape.asked : !is<Choice>(fact)) {
                 continue;
             }
-            const fact: borrow<Fact> = row.fact;
+            const term = solver.terms.substitute(program, row.subject, bindings);
+            if (!is<Id<TypeRow>>(term) || program.types.open(term)) {
+                continue;
+            }
             const contract = carries(program, solver.terms, bound(row), bindings);
             if (is<Call>(fact) && !is<RequirementKey | OverloadKey>(fact.open)) {
                 continue;

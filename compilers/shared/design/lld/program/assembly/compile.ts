@@ -1,4 +1,6 @@
 /** [lld]
+ * Intern the declared interface application of each checked implementation before sealing
+ * the type table. This records the claim in the receiver's binders without demanding an instance.
  * Keep the declaration name of every proved overload winner, including
  * members used only by an open operation.
  * Publish written binder names by variable identity and generic union

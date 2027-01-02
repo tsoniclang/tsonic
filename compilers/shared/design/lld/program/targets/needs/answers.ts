@@ -134,6 +134,8 @@ export class Built {
 }
 /** [lld] What the written call passes. It is the same for every application of the body, so it always exists, also where some application does not reach the call. */
 /** [lld] A concrete answer is keyed by term, need and substituted contract.
+ * For a constructed class method, term and contract name the checked implementation
+ * as declared by the class. Built retains both arguments in the caller's binders.
  * A reached Choice has exactly the test for that whole term. An excluded row or another fact has none. */
 export class Supplied {
     /** [lld] A primitive implementation and a method are mutually exclusive. Neither is present for a condition or an absent use. */

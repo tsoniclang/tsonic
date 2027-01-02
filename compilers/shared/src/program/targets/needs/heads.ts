@@ -310,6 +310,7 @@ export class Questions {
         program: Program,
         language: Language,
         use: NeedId,
+        own: DeclarationId,
         fact: NeedId | End | Copy,
         term: TypeId,
     ): NeedId {
@@ -318,7 +319,6 @@ export class Questions {
             return fact;
         }
         const origin = this.needs.at(use);
-        const own = origin.own;
         const next = rowCount(this.answers);
         const prior = is<End>(fact)
             ? this.ends.insert(own.position, term.position, next)
@@ -461,7 +461,18 @@ export function mapped(
     return move(map);
 }
 
-export function implementation(program: Program, term: TypeId, need: Need): DeclarationId | null {
+export class Provider implements ImplicitlyCopyable {
+    readonly receiver: TypeId;
+    readonly contract: TypeId | null;
+    readonly method: DeclarationId;
+    constructor(receiver: TypeId, contract: TypeId | null, method: DeclarationId) {
+        this.receiver = receiver;
+        this.contract = contract;
+        this.method = method;
+    }
+}
+
+export function implementation(program: Program, term: TypeId, need: Need): Provider | null {
     const name = owner(program, term);
     if (name === null) {
         return null;
@@ -469,7 +480,7 @@ export function implementation(program: Program, term: TypeId, need: Need): Decl
     const fact: borrow<Fact> = need.fact;
     if (is<End>(fact)) {
         const method = program.rows.hooks.lookup(name.position, 0);
-        return method === null ? null : new Id<Declaration>(method);
+        return method === null ? null : new Provider(term, null, new Id<Declaration>(method));
     }
     if (!is<Call>(fact)) {
         return null;
@@ -485,7 +496,7 @@ export function implementation(program: Program, term: TypeId, need: Need): Decl
     if (contract === null || body === null) {
         throw new Error("Missing interface in supplier");
     }
-    let found: DeclarationId | null = null;
+    let found: Provider | null = null;
     for (let i: uint32 = 0; i < rowCount(program.rows.implementations); i += 1) {
         const candidate = rowAt(program.rows.implementations, i);
         if (!candidate.contract.same(contract)) {
@@ -501,10 +512,14 @@ export function implementation(program: Program, term: TypeId, need: Need): Decl
             }
             const evidence = rowAt(candidate.methods, j);
             if (evidence !== null) {
-                if (found !== null && !found.same(evidence.method)) {
+                const claim = program.types.declaredInterface(candidate.contract, candidate.actuals);
+                if (
+                    found !== null &&
+                    (!found.method.same(evidence.method) || found.contract === null || !found.contract.same(claim))
+                ) {
                     throw new Error("Unresolved implementation of a composed requirement");
                 }
-                found = evidence.method;
+                found = new Provider(candidate.receiver, claim, evidence.method);
             }
         }
     }
