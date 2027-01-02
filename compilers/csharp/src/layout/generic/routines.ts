@@ -154,6 +154,11 @@ export class Routines {
         return this.forms.limits.omits(declaration, position);
     }
 
+    // The fields of this struct stand in a box, because .NET refuses it together with other structs.
+    boxed(type: TypeId): boolean {
+        return this.forms.limits.boxed(type);
+    }
+
     // The native form of this type can be written with its parameters.
     spells(program: Program, definitions: Definitions, written: Written): boolean {
         return spellable(program, definitions, this.forms.limits, written);

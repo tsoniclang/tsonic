@@ -185,6 +185,7 @@ export function emitProject(program: Program, options: CSharpOptions, selection:
     }
     const root = tree.root;
     executorInputs(selected, executor, root !== null && !root.executor.isEmpty(), exports);
+    passedInputs(tree, exports);
     if (written !== layout.structs.len()) {
         return refused(internal("late aggregate layout", null));
     }
@@ -382,6 +383,26 @@ function preparePublications(exports: Publication[], layout: mut<Layout>, tree: 
         }
     }
     return handles;
+}
+
+// An exported function is called as its written body declares it.
+function passedInputs(tree: Tree, exports: mut<Publication[]>): void {
+    let rows = new Map<uint32, uint32>();
+    for (let i: uint32 = 0; i < tree.methods.len(); i += 1) {
+        rows.set(tree.methods[i].method, i);
+    }
+    for (let i: uint32 = 0; i < exports.len(); i += 1) {
+        const id = exports[i].id;
+        const applied: borrow<Applied | null> = tree.applied.get(id);
+        const row = rows.get(applied === null ? id : applied.body);
+        if (row === null) {
+            throw new Error("An export without its written function");
+        }
+        const method: borrow<Routine> = tree.methods[row];
+        for (let j: uint32 = 0; j < exports[i].inputs.len(); j += 1) {
+            exports[i].inputs[j].passed = method.variables[method.inputs[j]].mode;
+        }
+    }
 }
 
 function addHandles(project: mut<CSharpProject>, exports: Publication[]): void {

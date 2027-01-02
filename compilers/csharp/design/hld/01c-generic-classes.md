@@ -234,41 +234,40 @@ A closed type at such a parameter has one policy in the whole program, `Compiler
 
 Complete the walk over the stored fields before selecting declarations that only type arguments mention. Traverse every emitted argument transitively, even when its layout has no other use.
 
-.NET refuses two structs that reach each other through the arguments of generic structs, also if nothing is stored inline:
+.NET refuses a program in which two or more different structs reach each other through fields and type arguments, also if nothing is stored inline:
 
     struct Node { Arena<Edge> edges; }
     struct Edge { Arena<Node> nodes; }          TypeLoadException
 
-It accepts a struct that only reaches itself this way, such as `struct Node { Arena<Node> children; }`.
+`layout/generic/loading.ts` decides once for the program what to do, before any form. It follows these links:
 
-Often no value of the argument is stored at all. `Key<Row>` only says which table an index belongs to:
+| From | To | Kind |
+|---|---|---|
+| a struct | the struct of each field | inline |
+| a struct | each struct that an argument of a field's struct names, at any depth | argument |
+| `Maybe<T>`, `Fixed<T, …>`, `Interior<T>` | `T` | inline |
+| a union | the struct of each alternative | as a field |
 
-    class Key<Row> { index: uint32; }
-    class Edge { next: Key<Row>; }          struct Edge { Key next; }
-    class Row { edge: Edge; }               struct Row { Edge edge; }
+A class, an array, a function value and an interface value end the walk. So do their arguments. A struct does not link to its own arguments by naming them again as an argument: in `struct Arena<T> { ListBlock<T, TItems> rows; }` the type `Arena<Node>` has no link to `Node`. With `struct Arena<T> { T first; }` it has one. A union keeps its alternatives in a nested struct. It is therefore already two structs, and a union with a list of itself is refused. A struct with a list of itself is accepted: `struct Node { Arena<Node> children; }`.
 
-If an argument for such a parameter closes a cycle in the program, the struct does not have the parameter: `struct Key { uint index; }`. The source has checked already that no index goes to another table. `layout/generic/loading.ts` decides this once for the declaration, before any form. A field of another declaration that passes the parameter on loses it as well. A function that uses it elsewhere, such as `make<Row>(): Row[]`, has the parameter itself. All other parameters stay, also unused ones.
+A group of structs that reach each other is taken apart in two steps:
 
-A cycle through a stored argument remains. Find the cycles through two or more declarations once, in the order of the program, and cut each at its first field whose class is generic and whose storage needs no parameter that lies on the cycle.
+1. **A parameter that no field stores.** `Key<Row>` only says which table an index belongs to. If its argument is a link in such a group, the struct does not have the parameter:
 
-A class that is cut anywhere keeps its fields in one storage struct and nothing beside it. The storage struct has the references to values of a parameter type as `object`, and only the parameters that a field stores inline. A cycle that only consists of values stored inline would be a struct that contains itself, and the language refuses it. So every cycle has a field that can be cut. In `Node → Arena<Edge> → Edge → Maybe<Arena<Node>>` the last field stores its arena inline and stays as it is, and `Arena<Edge>` is cut.
+       class Key<Row> { index: uint32; }
+       class Edge { next: Key<Row>; }          struct Edge { Key next; }
+       class Row { edge: Edge; }               struct Row { Edge edge; }
 
-    internal struct ArenaStorage { internal object _block; internal uint _count; }
+   The source has checked already that no index goes to another table. A field of another declaration that passes the parameter on loses it as well. A function that uses it elsewhere, such as `make<Row>(): Row[]`, has the parameter itself. All other parameters stay, also unused ones.
 
-    internal struct Arena<T, TItems> where TItems : struct, Items<T>
-    {
-        private ArenaStorage _storage;
-        private ListBlock<T, TItems> Block => Unsafe.As<ListBlock<T, TItems>>(_storage._block);
-    }
+2. **A box.** In each group that remains, one struct keeps its fields in a `StrongBox<Storage>`, as a struct with a large payload does. `StrongBox` is a class, so the walk ends there. The struct is one that names another member of the group as an argument. Among these, take the one with the fewest type parameters, then the first in the program. So `ObjectValue` gets the box and not `Map`, whose other applications would pay for it:
 
-    internal struct Node
-    {
-        private ArenaStorage _edges;
-        [UnscopedRef]
-        internal ref Arena<Edge, PlainItems<Edge>> Edges => ref Unsafe.As<ArenaStorage, Arena<Edge, PlainItems<Edge>>>(ref _edges);
-    }
+       type Value = TextValue | ListValue | ObjectValue;
+       class ObjectValue { fields: Map<string, Value>; }
 
-Two facts carry this, and neither compares two layouts. A struct whose only field is another struct has that struct at offset zero, with the same size, alignment and reference map. And `_block` only ever receives a block of exactly this type, because the constructor and the methods of `Arena` are its only writers. The returned reference lives as long as the reference to the node, which `UnscopedRef` states to the compiler. A test for each cut class compares size and alignment, and runs a collection between a write through one form and a read through the other.
+Repeat this until no group is left. Every step removes a link, so it ends. A generic declaration has one placement for all its applications.
+
+The box costs one allocation for each value of that struct. Handwritten C# makes such a type a class, with the same allocation. Structs outside of these groups keep their fields inline.
 
 ## Local transfers of a parameter type under rule 62
 

@@ -11,6 +11,8 @@ export class Transport implements ImplicitlyCopyable {
     workerOwner: string;
     readonly armIndex: uint32;
     mode: string;
+    /** [lld] What stands in front of the argument, as the written function declares the input: "in ", "ref " or nothing. Filled in by project/emission.ts after all bodies are written. */
+    passed: string;
     byReference: boolean;
     kept: boolean;
     native: string;

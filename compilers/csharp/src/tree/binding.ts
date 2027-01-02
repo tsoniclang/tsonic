@@ -11,7 +11,10 @@ export class Transport implements ImplicitlyCopyable {
     taskPart: Type | null;
     workerOwner: string;
     readonly armIndex: uint32;
+    // How the source passes the value.
     mode: string;
+    // What stands in front of the argument, as the written function declares the input: "in ", "ref " or nothing.
+    passed: string;
     byReference: boolean;
     kept: boolean;
     native: string;
@@ -36,6 +39,7 @@ export class Transport implements ImplicitlyCopyable {
         this.native = native;
         this.spelling = native;
         this.mode = "";
+        this.passed = "";
         this.byReference = false;
         this.kept = false;
         this.conversion = "";

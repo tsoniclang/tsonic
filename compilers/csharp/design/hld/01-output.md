@@ -121,6 +121,7 @@ Check the remaining files against this list in both directions.
           ends.test.mjs
           forms.test.mjs
           levels.test.mjs
+          loading.test.mjs
           products.test.mjs
           results.test.mjs
           shared-bodies.test.mjs

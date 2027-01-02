@@ -44,7 +44,6 @@ class Arguments {
     add(this: mut<Arguments>, symbols: Symbols, slot: Transport, waits: boolean, parameter: string): void {
         const i = this.inputs.len();
         const mutable = slot.mode === "ref ";
-        const passed = slot.mode === "in " && slot.type.interior ? "ref " : slot.mode;
         const mode = mutable ? "ref " : "";
         this.publicInputs.push(`${mode}${slot.native} @${parameter}`);
         this.forward.push(`${mode}@${parameter}`);
@@ -57,7 +56,7 @@ class Arguments {
             this.leases.push(`        using var lease${i} = a${i}.Encoded_Cell.Acquire(${slot.mode !== "in "});`);
             const place = slot.kept
                 ? `${symbols.support("Loan")}.From(lease${i}, static place => ref place.Value)`
-                : `${passed}lease${i}.Value`;
+                : `${slot.passed}lease${i}.Value`;
             this.args.push(slot.mode === "" ? `lease${i}.Take()` : place);
             if (mutable && slot.type.indirect) {
                 this.writes.push(`            a${i} = ${slot.native}.Encoded_Receive(lease${i}.Take());`);
@@ -99,7 +98,7 @@ class Arguments {
             slot.native === slot.type.keyword &&
             slot.conversion.isEmpty()
         ) {
-            this.args.push(`ref a${i}`);
+            this.args.push(`${slot.passed}a${i}`);
             return;
         }
         const type = slot.type.keyword;
@@ -111,7 +110,7 @@ class Arguments {
             slot.armIndex === 0 &&
             slot.conversion.isEmpty()
         ) {
-            this.args.push(`${passed}a${i}`);
+            this.args.push(`${slot.passed}a${i}`);
             return;
         }
         if (waits && slot.mode !== "") {
@@ -141,7 +140,7 @@ class Arguments {
         } else if (slot.type.storage() && slot.mode === "" && slot.conversion !== "LentDelegate") {
             this.args.push(`${name}${slot.type.operation("Take")}`);
         } else {
-            this.args.push(`${passed}${name}`);
+            this.args.push(`${slot.passed}${name}`);
         }
     }
 }
