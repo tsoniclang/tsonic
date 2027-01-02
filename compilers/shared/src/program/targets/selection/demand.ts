@@ -461,7 +461,7 @@ export class Discovery {
                 this.instance(context, clone, at);
             }
         }
-        const part = releasedElement(context.program.types, op);
+        const part = releasedElement(context.program.types, op.target);
         if (part !== null) {
             this.put(part, end, at);
         }

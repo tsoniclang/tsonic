@@ -36,6 +36,7 @@ import type { Body, TemplateTypes } from "../../../core/bodies/body.js";
 import { Call as Invoke, FunctionValue } from "../../../core/bodies/expressions.js";
 import { BindingRef, Point, samePoint, StatementRef } from "../../../core/bodies/structure.js";
 import { ExternalKey, ClosureKey, InstanceKey, OverloadKey, RequirementKey } from "../../../core/storage/key.js";
+import { releasedElement } from "../../../core/operations/call.js";
 import { MachineTarget } from "../../../core/operations/machine.js";
 import type { DeclaredField, Program } from "../../rows/program.js";
 import type { Selection } from "../publication/select.js";
@@ -388,8 +389,14 @@ class Collect {
         if (subject === null && receiver !== null) {
             subject = open.expressions.at(receiver.expression.position);
         }
-        if (subject === null && is<MachineTarget>(target)) {
-            subject = target.type;
+        if (is<MachineTarget>(target)) {
+            const released = releasedElement(this.program.types, target);
+            if (released !== null) {
+                this.add(released, new End(), site);
+            }
+            if (subject === null) {
+                subject = target.type;
+            }
         }
         if (subject !== null && this.program.types.open(subject)) {
             this.add(subject, new Call(copyTarget(target), key), site);

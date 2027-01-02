@@ -169,6 +169,7 @@ export function genericCases() {
         checkedOperations,
         branchEnds,
         closedFunctionHead,
+        machineElementRequirements,
         nativeCellHolders,
         wholeChoice,
         discardedCalls,
@@ -508,6 +509,52 @@ function storageJoinOrder(api) {
         for (const { number } of rows) {
             assert.equal(api.coverageProperty(assembly, selected, needs, number), 0, source);
         }
+    }
+}
+
+function machineElementRequirements(api) {
+    function check(source, name, expected) {
+        const { assembly, selected, rows } = subjectRows(api, source, name);
+        assert.equal(rows.length, 1, source);
+        assert.deepEqual(api.elementContract(assembly, selected, rows[0].number), expected, name + source);
+    }
+    const block = `
+        import { Block, end, take } from "lang:storage";
+        import { unsafe } from "lang:unsafe";
+        function finish<T>(rows: mut<Block<T>>): void { unsafe(() => end(rows, 0)); }
+        function forward<T>(rows: mut<Block<T>>): void { finish<T>(rows); }
+    `;
+    for (const [item, fails, executor] of [
+        ["class Item { tasks:Task<void>[]; constructor() { this.tasks=[]; } }", true, false],
+        [
+            `async function ready():Task<void> {}
+          async function turn(t:owned<Task<void>>):Task<void> { await move(t); }
+          class Item { @drop close(this: mut<Item>): void { const task = turn(ready()); } }`,
+            true,
+            true,
+        ],
+    ]) {
+        const source = `${block} ${item}
+            export function run(rows: mut<Block<Item>>): void { forward<Item>(rows); }`;
+        for (const name of ["finish", "forward"]) {
+            check(source, name, [true, fails, executor]);
+        }
+    }
+    check(
+        `${block}
+        function extract<T>(rows: mut<Block<T>>): T { return unsafe(() => take(rows, 0)); }
+        export function run(rows: mut<Block<int32>>): int32 { return extract<int32>(rows); }`,
+        "extract",
+        [false, false, false],
+    );
+    for (const step of ["items.clear()", "items.resize(size, seed)"]) {
+        check(
+            `import { Clone } from "lang:capabilities";
+            function change<T extends Clone>(items:mut<T[]>, size:uint32, seed:T):void { ${step}; }
+            export function run(items:mut<int32[]>, n:uint32):void { change<int32>(items,n,1); }`,
+            "change",
+            [true, false, false],
+        );
     }
 }
 

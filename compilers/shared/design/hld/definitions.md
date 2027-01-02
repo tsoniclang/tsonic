@@ -46,6 +46,8 @@ A need is a fact about the source. It says what a definition does with its type 
 | `Shape`    | writes a type with a parameter in it, also in a field, a head or a local                                                     | `F<T>`, `T[N]`, `T \| null`                                                |
 | `Choice`   | keeps or drops statements by a compile-time test on a parameter                                                              | `if (has<Clone>(x))`                                                       |
 
+An operation that can end an element has an `End` need on the open element type at its invocation, even when the collection is borrowed or the operation only ends elements on one path. This includes ending a block slot, clearing a list and reducing its length. Taking a value transfers it. It does not end the value. The invocation and the cleanup of the elements retain their separate failure and executor facts.
+
     function put<K, V>(rows: mut<Map<K, V>>, key: K, value: owned<V>): boolean {
         if (rows.last === key) { return false; }      // Operate, K
         rows.old = move(value);                       // End, V

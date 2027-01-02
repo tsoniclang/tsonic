@@ -865,6 +865,32 @@ export function endConstruction(assembly: Assembly, selected: Selection, number:
     return false;
 }
 
+export function elementContract(assembly: Assembly, selected: Selection, number: uint32): List<boolean> {
+    const program: borrow<Program> = assembly.program;
+    const needs = new Needs(program, selected);
+    const requirements = new Requirements(program, selected, needs, null, new TestLanguage());
+    const own = program.rows.sourceOwner(new Id<InstanceKey>(number));
+    if (own === null) {
+        throw new Error("Expected a definition with a borrowed container");
+    }
+    const head = requirements.of(own);
+    let end = false;
+    for (let i: uint32 = 0; i < head.count(); i += 1) {
+        const row = requirements.at(head.at(i));
+        if (is<EndNeed>(requirements.need(row.need).fact)) {
+            if (end || !program.types.open(requirements.terms().term(row.subject))) {
+                throw new Error("Expected one open end obligation");
+            }
+            end = true;
+        }
+    }
+    let result = createList<boolean>();
+    appendRow(result, end);
+    appendRow(result, selected.body(number, new Host()).signature.fails);
+    appendRow(result, selected.facts.needsExecutor(number));
+    return move(result);
+}
+
 class CellLanguage implements Language {
     private readonly names: Rules;
     private readonly program: borrow<Program, program>;

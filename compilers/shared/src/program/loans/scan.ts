@@ -273,7 +273,7 @@ function scanCall(table: mut<LoanTable>, at: LoanBody, call: Call, outside: Outs
     }
     if (is<Storage>(action)) {
         // End runs the slot's cleanup. The empty block has no element cleanup of its own.
-        const element = releasedElement(at.program.types, call);
+        const element = releasedElement(at.program.types, call.target);
         const released = element === null ? null : at.nodes.released(element);
         if (released !== null) {
             table.part(receiver, released, hasSeparateElements(at.program.types.kind(access.type)));

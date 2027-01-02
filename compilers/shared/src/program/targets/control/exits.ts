@@ -104,7 +104,7 @@ function domain(id: Retained): uint32 {
 
 export function rangeElement(program: Program, code: Verified, live: Range): TypeId {
     const op = code.body.row(live.bounds).operation;
-    const element = is<Call>(op) ? releasedElement(program.types, op) : null;
+    const element = is<Call>(op) ? releasedElement(program.types, op.target) : null;
     if (element === null) {
         throw new Error("Shortened collection has no element");
     }

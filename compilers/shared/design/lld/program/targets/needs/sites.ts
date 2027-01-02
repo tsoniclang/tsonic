@@ -1,4 +1,7 @@
 /** [lld]
+ * At an invocation with element release, require End on its open element independently
+ * of the container's mode and cleanup plan. Use the core operation's release rule.
+ * Keep the exact selected effects and the order of first occurrence.
  * A checked explicit clone and a plain implicit copy on the same subject
  * ask different questions. They retain distinct identities even at one site.
  * The invocation of a checked clone contributes a Copy of its open subject at that site. No particular application supplies a method requirement there.

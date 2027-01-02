@@ -386,7 +386,7 @@ export class Forms {
                         prior.include(member, site, value);
                     } else {
                         const call = outcomeOf(course, op).fails;
-                        const element = releasedElement(facts.headers.types(), op);
+                        const element = releasedElement(facts.headers.types(), op.target);
                         const range = element !== null && releaseFails(course, element);
                         failures.include(family, site, call, range);
                         own.include(member, site, call, range);

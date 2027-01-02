@@ -125,10 +125,10 @@ export function elementUse(target: Target): ElementAccess | null {
 }
 
 /** [lld]
- * Read the element released by a call even when it borrows the collection.
+ * Read the element released by the operation of a call even when it borrows the collection. Both checked calls and open machine targets use this rule.
  * Use the operation's element access and the collection's element argument.
  * Return null when the operation has no element release.
  */
-export function releasedElement(types: Types, call: Call): TypeId | null {
+export function releasedElement(types: Types, operation: Target): TypeId | null {
     design();
 }

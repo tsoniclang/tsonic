@@ -232,8 +232,8 @@ export function machineElementUse(target: MachineTarget): ElementAccess | null {
 }
 
 // The call itself releases these values, even when it only borrows the collection.
-export function releasedElement(types: Types, call: Call): TypeId | null {
-    const target = elementUse(call.target);
+export function releasedElement(types: Types, operation: Target): TypeId | null {
+    const target = elementUse(operation);
     if (target === null || !target.use.releases) {
         return null;
     }

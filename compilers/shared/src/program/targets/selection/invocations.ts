@@ -552,7 +552,7 @@ export class Invocations {
                 this.graph.connect(this.nodes.requirement(program.requirementAt(type, target.position)), body);
             }
         } else if (is<MachineTarget>(target)) {
-            const element = releasedElement(program.types, call);
+            const element = releasedElement(program.types, call.target);
             if (element !== null) {
                 this.graph.connect(this.nodes.release(element), body);
             }

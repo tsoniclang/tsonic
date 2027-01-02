@@ -473,7 +473,7 @@ class SlowSearch {
         if (clone !== null && this.body(program, new BodyList(program).instance(clone))) {
             return true;
         }
-        const element = releasedElement(program.types, call);
+        const element = releasedElement(program.types, call.target);
         return element !== null && this.release(program, element);
     }
 
