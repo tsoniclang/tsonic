@@ -157,6 +157,14 @@ field initialization runs only the supplied cleanup of the acquired
 prefix. Retain the receiver through recovering catches and pending
 returns. Ownership reaches the caller only at successful delivery.
 
+**A computed value for an input that changes.** C# passes only a variable with `ref`. A literal, the result of an operator, a conversion, a default value and a text made by a call have no place, so they get a variable before the call. A value that has a place is passed directly:
+
+    function twice<T>(value: mut<T>, run: (item: mut<T>) => void): void { … }
+    twice<int32>(1, run);
+
+    int value = 1;
+    Twice<int>(ref value, run);
+
 `void` needs no result. A function with no ordinary exit has no continuation
 at the call. Where C# requires a trailing statement even after an exhaustive
 switch or a call that never returns, put a compiler invariant failure there.

@@ -1,11 +1,12 @@
 // How C# expresses each need of a generic definition. The table is in design/hld/01d-generic-answers.md. An answer comes
 // from the need and its range alone: no application, no name and no library enters.
 import type { Id } from "@base/identity/id";
-import { type ExternalKey, RequirementKey } from "@core/storage/key";
+import { type ExternalKey, OverloadKey, RequirementKey } from "@core/storage/key";
 import { WrappingOperator } from "@names/declarations/core";
 import { createList } from "@platform/list";
 import type { Program } from "@program/rows/program";
 import { Callable, type Target } from "@program/targets/control/bodies";
+import type { Definitions } from "@program/targets/definitions";
 import { type Language, Part, Supply } from "@program/targets/needs/answers";
 import {
     type Answer,
@@ -30,13 +31,14 @@ import { NumericOperator } from "@syntax/tokens/operators";
 import { floating, type Kind, kindApplication, kindArray, kindChar, numeric } from "@types/domains/domains";
 import { Relation } from "@types/domains/operators";
 import { carrierWord } from "@types/rows/carrier";
-import { type TypeId, Variable } from "@types/rows/type-rows";
+import { InterfaceType, type TypeId, Variable } from "@types/rows/type-rows";
 import { inlineValue, openStruct, scalarName } from "../class.js";
 import type { Operations } from "./operation.js";
 import { contained, formInput, nameless, suppliesOf } from "./supplies.js";
 
 export class CSharpLanguage implements Language {
     private readonly program: borrow<Program, program>;
+    private readonly source: borrow<Definitions, source>;
     private readonly natives: borrow<Operations, natives>;
     private readonly table: Rules;
     private readonly unable: Id<Rule>;
@@ -44,8 +46,9 @@ export class CSharpLanguage implements Language {
     private readonly field: Id<Rule>;
     private readonly choice: Id<Rule>;
 
-    constructor(program: Program, natives: Operations) {
+    constructor(program: Program, source: Definitions, natives: Operations) {
         this.program = program;
+        this.source = source;
         this.natives = natives;
         let table = new Rules();
         this.unable = table.add("A type that cannot answer an interface");
@@ -82,14 +85,16 @@ export class CSharpLanguage implements Language {
             return this.by(!fact.identity && every(this.program, range, number), this.constant);
         }
         if (is<Shape>(fact)) {
-            return this.shape(need.subject, range);
+            return this.shape(need.subject);
         }
         // `value === null` reads Maybe<T>.HasValue, whatever T is.
         return this.by(is<Choice>(fact) && fact.absence, this.choice);
     }
 
     supply(id: NeedId, need: Need, subject: TypeId, grows: boolean): Supply {
-        return grows ? new Supply(formInput, createList<Part>()) : suppliesOf(this.program, id, need, subject);
+        return grows
+            ? new Supply(formInput, createList<Part>())
+            : suppliesOf(this.program, this.source, id, need, subject);
     }
 
     // Map<K, V, KItems> has the policy of K in its type, so its methods need none of their own.
@@ -110,17 +115,19 @@ export class CSharpLanguage implements Language {
             return this.by(this.natives.first(target) !== null, this.unable);
         }
         if (is<RequirementKey>(call.open)) {
-            return new Parameter(this.unable);
+            const native = ownStructs(this.program, range) || oneObject(this.program, call.open, range);
+            return this.by(native, this.unable);
         }
-        return new Native();
+        // The type of an argument chooses among several functions, and C# would choose before it knows the type.
+        return this.by(!is<OverloadKey>(call.open), this.unable);
     }
 
     // `T | null`, a class, a record and a union are structs with the same parameters, and a function type is a class with
     // the types of its inputs and its result. The type of a list has the policy of
     // its elements, a record that only a function writes has those of its parameters, and a fixed list or F<T> has no C# name at all.
-    private shape(subject: TypeId, range: Range): Answer {
+    private shape(subject: TypeId): Answer {
         const program: borrow<Program> = this.program;
-        if (nameless(program, subject)) {
+        if (nameless(program, this.source, subject)) {
             return new Parameter(this.unable);
         }
         if (inlineValue(program, subject)) {
@@ -129,13 +136,12 @@ export class CSharpLanguage implements Language {
         const kind = program.types.kind(subject);
         const fixed = kind.same(kindArray);
         const carrier = program.types.carrier(subject);
-        if (carrier !== null && carrier.kind.same(carrierWord)) {
-            return this.by(every(program, range, scalar), this.field);
-        }
-        if (fixed || kind.same(kindApplication)) {
+        // .NET adds atomically for each type of number, and has no such function for a number of type T.
+        const word = carrier !== null && carrier.kind.same(carrierWord);
+        if (word || fixed || kind.same(kindApplication)) {
             return new Parameter(this.field);
         }
-        return this.by(!contained(program, subject), this.unable);
+        return this.by(!contained(program, this.source, subject), this.unable);
     }
 }
 
@@ -169,6 +175,25 @@ export function staticTypes(program: Program, range: Range): boolean {
                 return false;
             }
         } else if (!names.insert(name)) {
+            return false;
+        }
+    }
+    return true;
+}
+
+// A bound that numbers answer beside own structs: MultiplyOf<R>.Default.Multiply(in left, in right). A parameter of the
+// interface or of the member itself would bring a second type into the object, which may be a reference type.
+export function oneObject(program: Program, asked: RequirementKey, range: Range): boolean {
+    if (ownStructs(program, range) || !staticTypes(program, range) || asked.actuals.count !== 0) {
+        return false;
+    }
+    const shape = program.types.at(asked.contract).shape;
+    if (!is<InterfaceType>(shape)) {
+        return false;
+    }
+    for (let i: uint32 = 0; i < shape.actuals.count; i += 1) {
+        const type = program.types.argument(shape.actuals, i);
+        if (!type.same(asked.owner) && scalarName(program.types.kind(type)) === null) {
             return false;
         }
     }

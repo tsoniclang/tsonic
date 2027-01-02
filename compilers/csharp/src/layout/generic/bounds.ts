@@ -24,7 +24,7 @@ import type { Scopes } from "../scopes.js";
 import type { Shapes } from "../size.js";
 import { AskedOf, itemType, memberNames } from "../typing.js";
 import { slotName } from "../spelling.js";
-import { ownStructs, staticTypes } from "./answers.js";
+import { ownStructs } from "./answers.js";
 import { services, subjectAt } from "./arguments.js";
 import { Generics } from "./classes.js";
 import { withSignature } from "./members.js";
@@ -69,11 +69,8 @@ function boundsOf(shapes: Shapes, scopes: mut<Scopes>, row: HeadParameter): stri
         return move(result);
     }
     for (const id of row.requirements) {
-        const requirement: borrow<Requirement> = generics.asked.requirements.at(id);
         const bound =
-            row.form === headMember
-                ? memberBound(shapes, scopes, id)
-                : nativeBound(shapes, scopes, row.name, requirement);
+            row.form === headMember ? memberBound(shapes, scopes, id) : nativeBound(shapes, scopes, row.name, id);
         if (!bound.isEmpty() && known.insert(bound)) {
             result.push(bound);
         }
@@ -101,31 +98,35 @@ export function memberInterface(
     own: string,
     contract: Subject | null,
 ): string {
+    const name = shapes.table.generics.asked.members.at(member).name;
+    return `${services(name)}Items<${memberArguments(shapes, scopes, member, own, contract)}>`;
+}
+
+// The type that answers, and those of the contract.
+export function memberArguments(
+    shapes: Shapes,
+    scopes: mut<Scopes>,
+    member: uint32,
+    own: string,
+    contract: Subject | null,
+): string {
     const row = shapes.table.generics.asked.members.at(member);
     let names: string[] = row.types === withSignature ? [] : [own];
     for (const name of memberNames(shapes, scopes, new AskedOf(row.need, contract), 0)) {
         names.push(name);
     }
-    return `${services(row.name)}Items<${names.join(", ")}>`;
+    return names.join(", ");
 }
 
 // The interface that the type itself implements.
-function nativeBound(shapes: Shapes, scopes: mut<Scopes>, own: string, requirement: Requirement): string {
+function nativeBound(shapes: Shapes, scopes: mut<Scopes>, own: string, id: RequirementId): string {
     const program: borrow<Program> = shapes.program;
     const requirements: borrow<Requirements> = shapes.table.generics.asked.requirements;
+    const requirement: borrow<Requirement> = requirements.at(id);
     const fact: borrow<Fact> = requirements.need(requirement.need).fact;
     const range = requirements.range(requirement.need);
     if (is<Call>(fact)) {
-        const open = fact.open;
-        // A static object for each type needs no bound.
-        if (!is<RequirementKey>(open) || staticTypes(program, range) || !ownStructs(program, range)) {
-            return "";
-        }
-        let names: string[] = [own];
-        for (const name of memberNames(shapes, scopes, new AskedOf(requirement.need, requirement.contract), 0)) {
-            names.push(name);
-        }
-        return `${services(program.name(program.types.nominalOwner(open.contract)))}<${names.join(", ")}>`;
+        return is<RequirementKey>(fact.open) && ownStructs(program, range) ? memberBound(shapes, scopes, id) : "";
     }
     if (is<Operate>(fact)) {
         return operatorBound(program, own, fact);

@@ -5,16 +5,19 @@
 //     struct SameMaybe<T, TSame> : SameItems<Maybe<T>> where TSame : struct, SameItems<T>
 //     struct NoClone<T> : CloneItems<T>
 // Shared lists what a supplier names, so nothing here looks at a body. Copy and end have the structs of the runtime.
-import type { ExternalId, InstanceId } from "@core/storage/key";
+import { Id } from "@base/identity/id";
+import { type ExternalId, type InstanceId, RequirementKey } from "@core/storage/key";
 import type { DeclarationId } from "@names/declarations/declaration";
 import { type List, rowAt, rowCount } from "@platform/list";
-import type { Program } from "@program/rows/program";
+import type { Implementation, Program } from "@program/rows/program";
 import type { Definitions } from "@program/targets/definitions";
 import type { Supplied, TestAnswer } from "@program/targets/needs/answers";
-import { Constant, type Fact, type NeedId, type Subject } from "@program/targets/needs/need";
+import { Call, Constant, type Fact, Native, type NeedId, type Subject } from "@program/targets/needs/need";
+import { kindNominal } from "@types/domains/domains";
 import type { PrimitiveWitness } from "@types/domains/operators";
-import type { TypeId } from "@types/rows/type-rows";
+import { ClassType, InterfaceType, TypeId, type TypeRow } from "@types/rows/type-rows";
 import { typeOwner } from "../application.js";
+import { ownStructs } from "./answers.js";
 import type { Asked } from "./heads.js";
 import { formApplied, formNumber } from "./supplies.js";
 
@@ -39,7 +42,13 @@ export class PolicyStruct {
     // Null for a number.
     readonly member: uint32 | null;
     // The interface of the member as this type answers it: Rule<K, V>.
-    readonly contract: Subject | null;
+    contract: Subject | null;
+    // The struct of the type itself has the member. Nothing else is written for it.
+    native: boolean;
+    // One object holds it: MultiplyOf<R>.Default.
+    oneObject: boolean;
+    // Wrap<K, R>, as the methods of the class have it.
+    self: TypeId | null;
     readonly owner: DeclarationId | null;
     // The function that the member calls. Null for an operation of C#, for a test and for a number.
     readonly answer: InstanceId | ExternalId | null;
@@ -57,6 +66,9 @@ export class PolicyStruct {
         this.need = row.need;
         this.member = member;
         this.contract = row.contract;
+        this.native = false;
+        this.oneObject = false;
+        this.self = null;
         this.owner = owner;
         this.answer = row.answer;
         this.primitive = row.primitive;
@@ -86,6 +98,20 @@ export class Policies {
             if (member === null && !is<Constant>(fact)) {
                 continue;
             }
+            if (is<Native>(asked.requirements.answer(row.need))) {
+                const asks = is<Call>(fact) && is<RequirementKey>(fact.open);
+                const range = asked.requirements.range(row.need);
+                if (asks && row.excluded === null && !ownStructs(program, range)) {
+                    this.add(policyClosed, row, false, member, null);
+                    const at = this.index.get(keyOf(policyClosed, row.term.position, member, row.contract));
+                    if (at !== null) {
+                        this.rows[at].oneObject = true;
+                    }
+                } else if (asks && row.excluded === null) {
+                    this.own(row, member, typeOwner(program, source, row.term), program);
+                }
+                continue;
+            }
             const identity = is<Constant>(fact) && fact.identity;
             if (row.excluded !== null) {
                 this.add(policyExcluded, row, identity, member, null);
@@ -98,6 +124,28 @@ export class Policies {
                 this.add(owner === null ? policyOptional : policyClass, row, identity, member, owner);
             }
         }
+    }
+
+    // A struct with parameters answers as its class declares it, whatever application is called.
+    private own(
+        this: mut<Policies>,
+        row: Supplied,
+        member: uint32 | null,
+        owner: DeclarationId | null,
+        program: Program,
+    ): void {
+        const key = `own ${owner === null ? row.term.position : owner.position} ${member ?? 0}`;
+        if (this.index.containsKey(key)) {
+            return;
+        }
+        let item = new PolicyStruct(owner === null ? policyClosed : policyClass, row, false, member, owner);
+        item.native = true;
+        if (owner !== null) {
+            item.contract = declaredContract(program, owner, row);
+            item.self = declaredSelf(program, owner);
+        }
+        this.index.set(key, this.rows.len());
+        this.rows.push(move(item));
     }
 
     private add(
@@ -170,4 +218,62 @@ function keyOf(kind: uint32, term: uint32, member: uint32 | null, contract: Subj
         default:
             return `${kind} ${term} ${question}`;
     }
+}
+
+// Rule<K, uint32> for `class Wrap<K, R> implements Rule<K, uint32>`.
+function declaredContract(program: Program, owner: DeclarationId, row: Supplied): TypeId {
+    const contract = row.contract;
+    const asked = is<TypeId>(contract) ? program.types.nominalOwner(contract) : null;
+    const rows: borrow<List<Implementation>> = program.rows.implementations;
+    for (let i: uint32 = 0; i < rowCount(rows); i += 1) {
+        const item = rowAt(rows, i);
+        if (
+            (asked === null || item.contract.same(asked)) &&
+            program.types.kind(item.receiver).same(kindNominal) &&
+            program.types.nominalOwner(item.receiver).same(owner)
+        ) {
+            const type = contractType(program, item);
+            if (type !== null) {
+                return type;
+            }
+        }
+    }
+    throw new Error("A class that answers without the contract that it declares");
+}
+
+function contractType(program: Program, item: Implementation): TypeId | null {
+    for (let i: uint32 = 0; i < program.types.count(); i += 1) {
+        const type = new Id<TypeRow>(i);
+        const shape = program.types.at(type).shape;
+        if (!is<InterfaceType>(shape) || !shape.declaration.same(item.contract)) {
+            continue;
+        }
+        let same = shape.actuals.count === item.actuals.count;
+        for (let j: uint32 = 0; same && j < item.actuals.count; j += 1) {
+            same = program.types.argument(shape.actuals, j).same(program.types.argument(item.actuals, j));
+        }
+        if (same) {
+            return type;
+        }
+    }
+    return null;
+}
+
+function declaredSelf(program: Program, owner: DeclarationId): TypeId {
+    for (let i: uint32 = 0; i < program.types.count(); i += 1) {
+        const type = new Id<TypeRow>(i);
+        const shape = program.types.at(type).shape;
+        if (!is<ClassType>(shape) || !shape.declaration.same(owner)) {
+            continue;
+        }
+        let own = true;
+        for (let j: uint32 = 0; own && j < shape.actuals.count; j += 1) {
+            const formal = program.types.parameterAt(owner, j);
+            own = formal !== null && program.types.argument(shape.actuals, j).same(formal);
+        }
+        if (own) {
+            return type;
+        }
+    }
+    throw new Error("A class without the type of its receiver");
 }

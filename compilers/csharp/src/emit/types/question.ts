@@ -1,14 +1,19 @@
 // What the written body asks at one of its places, and the parameter of the definition that answers it there.
 import { type ExpressionRef, Point } from "@core/bodies/structure";
+import { RequirementKey } from "@core/storage/key";
 import { rowAt, rowCount } from "@platform/list";
 import type { SelectedBody } from "@program/targets/control/bodies";
 import type { Requirements } from "@program/targets/needs/carry";
 import { Call, type ExitSite, type Fact, type NeedId, Site } from "@program/targets/needs/need";
+import { oneObject } from "../../layout/generic/answers.js";
+import { services } from "../../layout/generic/arguments.js";
+import { memberArguments } from "../../layout/generic/bounds.js";
 import { type HeadParameter, headInput, headType } from "../../layout/generic/heads.js";
 import { Members } from "../../layout/generic/members.js";
-import { CallOrigin, type Scopes } from "../../layout/scopes.js";
+import { CallOrigin, type Scopes, Written } from "../../layout/scopes.js";
 import type { Shapes, ShapeTable } from "../../layout/size.js";
-import { operationPolicy } from "../../layout/typing.js";
+import { slotName } from "../../layout/spelling.js";
+import { itemType, operationPolicy } from "../../layout/typing.js";
 
 export class Question {
     readonly need: NeedId;
@@ -63,6 +68,15 @@ export function memberText(shapes: Shapes, scopes: mut<Scopes>, body: SelectedBo
     if (requirements.direct(need) === null) {
         const policy = operationPolicy(shapes, scopes, new CallOrigin(body.id, need, asked.site));
         return `default(${policy}).${members.at(member).name}`;
+    }
+    const fact: borrow<Fact> = requirements.need(need).fact;
+    const open = is<Call>(fact) ? fact.open : null;
+    if (is<RequirementKey>(open) && oneObject(shapes.program, open, requirements.range(need))) {
+        const written = requirements.need(need).subject;
+        const own = slotName(itemType(shapes, scopes, new Written(written, 0)));
+        const name = members.at(member).name;
+        const parameters = memberArguments(shapes, scopes, member, own, open.contract);
+        return `${services(name)}Of<${parameters}>.Default.${name}`;
     }
     const row = answerOf(shapes, scopes, need);
     if (row === null) {

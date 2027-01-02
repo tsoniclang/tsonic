@@ -12,10 +12,15 @@ import {
 } from "../../tree/policy.js";
 import type { Type } from "../../tree/type.js";
 import { directCode } from "../code.js";
-import { type Symbols, typeName } from "../types.js";
+import { inlineHint } from "../attribute.js";
+import { NativeMembers, type Symbols, typeName } from "../types.js";
 
 // int Take<U, UItems>(ref T self, U key) where UItems : struct, Items<U>
 function headText(symbols: Symbols, head: PolicyHead): string {
+    return memberText(symbols, head, head.name, symbols.spelling(head.constraints));
+}
+
+function memberText(symbols: Symbols, head: PolicyHead, name: string, constraints: string): string {
     let inputs: string[] = [];
     if (!head.executor.isEmpty()) {
         inputs.push(`${symbols.spelling(head.executor)} caller`);
@@ -25,16 +30,81 @@ function headText(symbols: Symbols, head: PolicyHead): string {
     }
     const own = head.parameters.len() === 0 ? "" : `<${head.parameters.join(", ")}>`;
     const result = symbols.spelling(typeName(head.result));
-    return `${result} ${head.name}${own}(${inputs.join(", ")})${symbols.spelling(head.constraints)}`;
+    return `${result} ${name}${own}(${inputs.join(", ")})${constraints}`;
+}
+
+// A struct of the program that answers a bound itself. C# takes the constraints from the interface.
+//     bool KeepsItems<Above>.Keeps(in Above self, int n) => self.Keeps(n);
+export function nativeMembers(symbols: Symbols, rows: PolicyRow[], home: uint32): NativeMembers {
+    let result = new NativeMembers();
+    for (const row of rows) {
+        const head: borrow<PolicyHead | null> = row.head;
+        if (row.home === null || row.home !== home || head === null) {
+            continue;
+        }
+        const contract = symbols.spelling(row.contract);
+        result.contracts.push(contract);
+        for (const line of inlineHint().split("\n")) {
+            result.lines.push("    " + line);
+        }
+        const text = answerText(symbols, row);
+        result.lines.push(`    ${memberText(symbols, head, contract + "." + head.name, "")} => ${text};`);
+    }
+    return move(result);
 }
 
 export function memberInterface(symbols: Symbols, row: PolicyInterface): string[] {
-    return [
+    let lines: string[] = [
         `    internal interface ${row.name}<${row.parameters.join(", ")}>${symbols.spelling(row.constraints)}`,
         "    {",
         `        ${headText(symbols, row.head)};`,
         "    }",
     ];
+    if (row.objects.len() !== 0) {
+        staticObject(symbols, lines, row);
+    }
+    return move(lines);
+}
+
+// The one object that answers for a type. .NET knows its class, so the call is direct.
+function staticObject(symbols: Symbols, lines: mut<string[]>, row: PolicyInterface): void {
+    const types = row.parameters.join(", ");
+    const own = row.head.name + "Of";
+    const limits = symbols.spelling(row.constraints);
+    let inputs: string[] = [];
+    if (!row.head.executor.isEmpty()) {
+        inputs.push("caller");
+    }
+    for (const input of row.head.inputs) {
+        inputs.push(input.mode + input.name);
+    }
+    const text = headText(symbols, row.head);
+    const reference = row.head.result.refReturn.isEmpty() ? "" : "ref ";
+    lines.push(`    internal abstract class ${own}<${types}>${limits}`);
+    lines.push("    {");
+    lines.push(`        internal static readonly ${own}<${types}> Default = Select();`);
+    lines.push(`        internal abstract ${text};`);
+    lines.push(`        private static ${own}<${types}> Select()`);
+    lines.push("        {");
+    for (const item of row.objects) {
+        const made = `new ${row.head.name}Object<${item.parameters}, CompilerServices.${item.answer}>()`;
+        lines.push(
+            symbols.spelling(
+                `            if (typeof(${row.parameters[0]}) == typeof(${item.type})) return (${own}<${types}>)(object)${made};`,
+            ),
+        );
+    }
+    lines.push('            throw new global::System.InvalidOperationException("A type without an answer");');
+    lines.push("        }");
+    lines.push("    }");
+    const answer = `where TAnswer : struct, ${row.name}<${types}>`;
+    lines.push(
+        `    internal sealed class ${row.head.name}Object<${types}, TAnswer> : ${own}<${types}>${limits} ${answer}`,
+    );
+    lines.push("    {");
+    const call = `${reference}default(TAnswer).${row.head.name}(${inputs.join(", ")})`;
+    lines.push(`        internal override ${text} => ${call};`);
+    lines.push("    }");
 }
 
 // The written function with the inputs of the member.

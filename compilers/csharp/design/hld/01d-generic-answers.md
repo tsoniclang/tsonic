@@ -19,7 +19,6 @@ Shared says what a generic definition requires ([Generic definitions](../../../s
 | `Operate`: conversion | from a range with a floating-point number to one with a whole number | parameter: [a type that cannot answer an interface](#a-type-that-cannot-answer-an-interface) |
 | `Operate`: `===`, order | a range that admits another type, such as `string`, `boolean`, a struct of the program, a union or a shared object | parameter: [a type that cannot answer an interface](#a-type-that-cannot-answer-an-interface) |
 | `Copy`, `End` | no type of the range has an end, and a copy is the plain copy of C# | native: nothing is called |
-| `Copy`, `End` | only own structs | native: a member of the struct |
 | `Copy`, `End` | anything else | parameter: [a type that cannot answer an interface](#a-type-that-cannot-answer-an-interface) |
 | `Lend` | the loan is an input and no place keeps it | native: `in T`, `ref T` |
 | `Lend` | a place keeps the loan | native: `Loan<T>` |
@@ -28,8 +27,7 @@ Shared says what a generic definition requires ([Generic definitions](../../../s
 | `Constant` | anything else | parameter: [a value known at compile time](#a-value-known-at-compile-time) |
 | `Shape` | `T \| null`, a class, record or union with arguments | native: `Maybe<T>`, `Box<T, TItems>`. The requirements of the class go on |
 | `Shape` | a list, a task or a sequence | parameter: [a type that cannot answer an interface](#a-type-that-cannot-answer-an-interface). `ListBlock<T, TItems>` has the policy of its elements in its type |
-| `Shape` | an atomic word of numbers, `boolean` and `char` | native: `Word<T>` with the generic operations of `Interlocked` |
-| `Shape` | `T[N]`, `F<T>`, the operations of any other atomic word | parameter: [a field whose type C# cannot write](#a-field-whose-type-c-cannot-write) |
+| `Shape` | `T[N]`, `F<T>`, the operations of an atomic word | parameter: [a field whose type C# cannot write](#a-field-whose-type-c-cannot-write) |
 | `Choice` | the test of `T \| null` for `null` | native: `Maybe<T>.HasValue` |
 | `Choice` | a result that nobody uses, of a type with and without tasks | parameter: [a result that nobody uses](#a-result-that-nobody-uses) |
 | `Choice` | any other test | parameter: [a choice at compile time](#a-choice-at-compile-time) |
@@ -67,6 +65,15 @@ The bound names the members that the function requires, and nothing else of the 
 
 **Why the receiver is an input.** C# copies a value that it may only read before it calls an instance member on it through a bound. The program would then lose a change inside it, for example to a counter in a `Cell`. An input copies nothing. The member never reads its own `this`.
 
+**A type with a place that a read changes.** A method of such a class is no `readonly` member in C#, because it changes a field of its struct. Through an `in` input C# would call it on a copy, and the change would be lost. So the receiver has `ref` if some type that answers the member has such a place, in the interface, in every answer and in every caller:
+
+    class Above implements Rule { readonly hits: Cell<int32>; keeps(n: int32): boolean { this.hits.set(this.hits.get() + 1); … } }
+
+    internal interface KeepsItems<TSelf> { bool Keeps(ref TSelf self, int n); }
+    internal static bool Ask<R>(ref R rule, int n) where R : struct, KeepsItems<R> => default(R).Keeps(ref rule, n);
+
+The same holds for an input of the member whose type is a parameter of the interface, such as `K` in `take(key: K)`. A function that hands its `T` on to a parameter with `ref` has `ref` for its own `T` too. `spreadInteriors` in `layout/shape.ts` follows both relations until nothing changes.
+
 **Why the call goes through `default(R)`.** .NET compiles one machine body for all reference types. In that body the call of a static member, `R.Keeps(…)`, looks the function up while the program runs as soon as the interface names a reference type, as in `Rule<Above, string>`. With `default(R)` the exact struct is known and the call is direct. 100 million calls with a text take 163 ms with a static member, 62 ms with `default(R)` and 61 ms without a generic body. The same holds for every policy: `default(KItems).Same(in a, in b)`. The interfaces of the runtime and of the program have instance members for this reason. A policy answers every member itself, because a default member of an interface would box it. This includes the members that do nothing: `Enter` of a policy without the executor, and `Copy` and `Duplicate` of a type that only moves, which throw. The checker refuses a copy of such a type, so no program reaches them. Three interfaces keep static members. `Extent` of a fixed list returns a span over its storage, and .NET does not remove `default(S)` there: 217 instead of 32 ms for four numbers. `OwnedValue.Release` and `PendingAction.Step`: their input is not a value of the struct that answers, their body is long, and they run once for each end of a shared object. The interfaces of .NET for operators keep their static form. They name only the operand type, which is a number or a struct there.
 
 **The member is inlined.** `default(R)` exists only on paper if the member is inlined. `AggressiveInlining` is a request to .NET and no promise. The times of large receivers below are measurements and not a rule of .NET. Otherwise .NET clears a whole `R` at each call, 846 instead of 161 ms for a struct of 136 bytes. So each member is one call of the selected function and has `AggressiveInlining`. A policy struct has no fields, so the question does not arise there. A function that only forwards to another one keeps an explicit receiver, so that it stays a member of its class. A struct with three texts, with 64 texts and with 64 numbers all take the time of a body of their own. Evidence: `texts`, `receivers`, `large`, `extent`.
@@ -76,6 +83,14 @@ The bound names the members that the function requires, and nothing else of the 
 **A member that lends its receiver** has `[UnscopedRef]` on that input, in the interface and in every struct. A member with an answer that keeps the receiver takes `Loan<TSelf>`, and every answer and caller follows that form. The declared contract of the range says so (`keepsReceiver`), from every class that answers the interface, used or not. No use of the program enters.
 
 **A member with an answer that needs the executor** has it as its first input, `caller`. The declared contract decides this too. An answer without need of it ignores the input, and a caller that has no executor passes `null!`: such a caller reaches only answers without need of it.
+
+**Copy and end of own structs need a parameter.** The policy of the elements is part of the type of a list, and the types of one program have one C# name each:
+
+    class Row implements Rule { … }                       // nothing to end
+    class Node implements Rule { next: Node[]; … }        // recursive
+    function keep<R extends Rule>(rule: owned<R>): R[] { return [move(rule)]; }
+
+Closed code has `ListBlock<Row, PlainItems<Row>>` and `ListBlock<Node, ReleaseNode>`. C# cannot find a policy through `R`, so a body without a parameter could only write `ListBlock<R, StoredItems<R>>`, which is another type than the list of its caller. One policy for every own struct would print two more members in each struct and run a release loop over plain rows. A range in which nothing ends, and in which the copy is the plain copy of C#, needs no parameter.
 
 **Two members of one name.** Members of different declarations with one name have interfaces with different names, such as `KeepsItems` and `KeepsItems_2`. C# then chooses by the bound.
 
@@ -203,7 +218,7 @@ A list of fixed length is a `Fixed<int, V4<int>>`, an `OwnedFixed` if its elemen
 
 The runtime has one struct for each of the three forms: `FixedPlain<T, S>`, `FixedOwned<T, S, P>` and `FixedBlock<T, P>`.
 
-The type of an atomic word has a name, `Word<T>`, and the word holds the value itself. Its operations need a parameter unless the declared range has only numbers, `boolean` and `char`. `Interlocked.CompareExchange<T>` takes those and throws for a struct, and a pointer is a struct with one address. An addition has one instruction for each number type and none for `T`, and a loop of exchanges takes twice the time with four threads:
+The type of an atomic word has a name, `Word<T>`, and the word holds the value itself. Its operations need a parameter. `Interlocked.CompareExchange<T>` takes numbers, `bool` and `char` and throws for a struct, and a pointer is a struct with one address. A word of numbers alone would need none for that, but for its additions. An addition has one instruction for each number type and none for `T`, and a loop of exchanges takes twice the time with four threads:
 
     class Atomic<T extends Copy> { private readonly word: Word<T>; … }
 

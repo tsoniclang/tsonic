@@ -22,11 +22,12 @@ import { Scalar } from "@types/domains/value";
 import { Types } from "@types/formation/formation";
 import { StaticCalculation, TypeId, Variable } from "@types/rows/type-rows";
 import { declaredArguments, entered, giveContract, subjectAt } from "../../layout/generic/arguments.js";
-import { constraints, memberInterface, numberOf } from "../../layout/generic/bounds.js";
+import { constraints, memberArguments, memberInterface, numberOf } from "../../layout/generic/bounds.js";
 import type { GenericForm, Generics } from "../../layout/generic/classes.js";
 import { type Head, type HeadParameter, headType } from "../../layout/generic/heads.js";
 import { withSecond, withSignature } from "../../layout/generic/members.js";
 import {
+    type Policies,
     policyClass,
     policyExcluded,
     policyNumber,
@@ -39,7 +40,7 @@ import { Root, Scopes, Written } from "../../layout/scopes.js";
 import { scalarLiteral } from "../../layout/shape.js";
 import { Shapes } from "../../layout/size.js";
 import { slotName } from "../../layout/spelling.js";
-import { argumentNames, AskedOf, closedItem, itemType, memberTypes } from "../../layout/typing.js";
+import { argumentNames, AskedOf, closedItem, itemType, memberTypes, structType } from "../../layout/typing.js";
 import { storedTag, tagged } from "../../layout/union.js";
 import { Applied } from "../../tree/applied.js";
 import { type Expression, type Literal, Syntax } from "../../tree/expression.js";
@@ -47,6 +48,7 @@ import { distinct } from "../../tree/item.js";
 import {
     CallAnswer,
     DisposalAnswer,
+    ObjectCase,
     OperationAnswer,
     type PolicyAnswer,
     PolicyHead,
@@ -76,11 +78,33 @@ const noCall: string = 'throw new global::System.InvalidOperationException("No c
 export function policies(layout: Layout, tree: mut<Tree>): void {
     const generics: borrow<Generics> = layout.shapes.table.generics;
     for (let i: uint32 = 0; i < generics.asked.members.count(); i += 1) {
-        tree.interfaces.push(memberRow(layout, i));
+        let row = memberRow(layout, i);
+        objectCases(layout, i, row);
+        tree.interfaces.push(move(row));
     }
     for (let i: uint32 = 0; i < generics.policies.count(); i += 1) {
         const row: borrow<PolicyStruct> = generics.policies.at(i);
-        tree.answers.push(row.member === null ? numberRow(layout, row) : answerRow(layout, row, row.member));
+        let answer = row.member === null ? numberRow(layout, row) : answerRow(layout, row, row.member);
+        if (row.native) {
+            answer.home = structType(layout.shapes, row.term).struct();
+        }
+        tree.answers.push(move(answer));
+    }
+}
+
+// The types for which MultiplyOf<R>.Default has an object.
+function objectCases(layout: Layout, member: uint32, result: mut<PolicyInterface>): void {
+    const shapes: borrow<Shapes> = layout.shapes;
+    const policies: borrow<Policies> = shapes.table.generics.policies;
+    for (let i: uint32 = 0; i < policies.count(); i += 1) {
+        const row: borrow<PolicyStruct> = policies.at(i);
+        if (!row.oneObject || row.member === null || row.member !== member) {
+            continue;
+        }
+        let scopes = new Scopes(null);
+        const own = slotName(closedItem(shapes, row.term));
+        const parameters = memberArguments(shapes, scopes, member, own, row.contract);
+        result.objects.push(new ObjectCase(own, parameters, row.name));
     }
 }
 
@@ -175,7 +199,7 @@ function answerRow(layout: Layout, row: PolicyStruct, number: uint32): PolicyRow
     if (row.kind === policyExcluded) {
         return excludedRow(layout, row, number);
     }
-    const self = new Written(form === null ? row.term : form.type, 0);
+    const self = new Written(row.self ?? (form === null ? row.term : form.type), 0);
     const own = itemType(shapes, scopes, self);
     const place = new PolicyPlace(row.name, namesOf(outer), outer === null ? "" : constraints(shapes, scopes, outer));
     if (member.types === withSignature) {

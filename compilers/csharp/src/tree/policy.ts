@@ -43,7 +43,24 @@ export class PolicyHead {
     }
 }
 
+// One type of a static object, with the arguments of the interface and the struct that answers.
+export class ObjectCase {
+    // int
+    readonly type: string;
+    // int, int, int
+    readonly parameters: string;
+    readonly answer: string;
+
+    constructor(type: string, parameters: string, answer: string) {
+        this.type = type;
+        this.parameters = parameters;
+        this.answer = answer;
+    }
+}
+
 export class PolicyInterface {
+    // The types for which a static object answers: MultiplyOf<R>.Default.
+    objects: ObjectCase[];
     readonly name: string;
     // The type that answers, and those of the interface in the source: R, K, V.
     readonly parameters: string[];
@@ -53,6 +70,7 @@ export class PolicyInterface {
 
     constructor(name: string, parameters: owned<string[]>, head: owned<PolicyHead>) {
         this.name = name;
+        this.objects = [];
         this.constraints = "";
         this.parameters = move(parameters);
         this.head = move(head);
@@ -118,6 +136,8 @@ export class PolicyRow {
     // Null for a struct with a number, whose text is its value.
     readonly head: PolicyHead | null;
     readonly answer: PolicyAnswer;
+    // The struct of the type that has the member itself. Null for a struct of its own.
+    home: uint32 | null;
 
     constructor(
         place: owned<PolicyPlace>,
@@ -132,6 +152,7 @@ export class PolicyRow {
         this.contract = contract;
         this.head = move(head);
         this.answer = move(answer);
+        this.home = null;
     }
 }
 

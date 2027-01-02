@@ -46,7 +46,9 @@ import { storedArgument } from "../../selection/generic.js";
 import { externalExecutor } from "../../selection/runtime/executor.js";
 import type { CallableFamily, CallableForm } from "../../tree/callable.js";
 import {
+    Binary,
     BoundFailure,
+    Cast,
     CheckedElement,
     Child,
     DefaultValue,
@@ -54,10 +56,13 @@ import {
     FieldAccess,
     Invoke,
     Literal,
+    Negated,
+    NumericCall,
     placeStep,
     Reference,
     Syntax,
     TaskStart,
+    TextCall,
 } from "../../tree/expression.js";
 import { Assign, Declare, Evaluate, If, Raise, Try } from "../../tree/statement.js";
 import { Type } from "../../tree/type.js";
@@ -635,7 +640,10 @@ export function finishObservation(frame: mut<Frame>, source: Source, use: Use, v
 
 // The variable for such a value.
 export function changingPlace(frame: mut<Frame>, source: Source, use: Use, value: uint32): uint32 {
-    const place = made(source, use) ? frame.hold(value, "", source.body.expression(use.expression).names) : value;
+    const row: borrow<Expression> = frame.routine.expressions[value];
+    const fresh =
+        made(source, use) || is<Literal | Binary | Negated | NumericCall | Cast | DefaultValue | TextCall>(row);
+    const place = fresh ? frame.hold(value, "", source.body.expression(use.expression).names) : value;
     frame.routine.expressionTypes[place].interior = true;
     return place;
 }

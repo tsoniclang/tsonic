@@ -22,8 +22,12 @@ export class Type implements ImplicitlyCopyable {
     private throughPolicy(): boolean {
         return this.variable || this.optional;
     }
-    // default(KItems).Copy(key), or key.Copy().
+    // default(KItems).Copy(key), or key.Copy(). A struct can hold a function value that one application copies because
+    // nothing ends it there. The copy has the same object.
     copyOf(place: string): string {
+        if (this.callable && !this.throughPolicy()) {
+            return place;
+        }
         return this.throughPolicy() ? `default(${this.itemRelease}).Copy(${place})` : place + this.operation("Copy");
     }
     takeOf(place: string): string {

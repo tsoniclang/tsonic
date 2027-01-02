@@ -27,8 +27,20 @@ import type { Routine } from "../tree/routine.js";
 // A policy writes every member itself. A value that only moves has no copy.
 export const movesOnly = 'throw new global::System.InvalidOperationException("Copy of a value that only moves")';
 
+// The interfaces that the struct being printed answers itself, and its members for them.
+export class NativeMembers {
+    contracts: string[];
+    lines: string[];
+
+    constructor() {
+        this.contracts = [];
+        this.lines = [];
+    }
+}
+
 export class Symbols {
     executor: ExecutorInputs;
+    natives: NativeMembers;
     readonly root: RootCalls | null;
     readonly runtime: boolean;
     readonly locations: boolean;
@@ -106,6 +118,7 @@ export class Symbols {
         this.sourceRoot = "";
         this.hidden = conflicts(tree, types, this.modules);
         this.instanceNames = new Map<uint32, Set<string>>();
+        this.natives = new NativeMembers();
         this.scope = new Set<string>();
         this.cellFields = new Map<uint32, Set<uint32>>();
         this.indirectFields = new Map<uint32, Set<uint32>>();

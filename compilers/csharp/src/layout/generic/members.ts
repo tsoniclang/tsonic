@@ -8,7 +8,8 @@ import type { DeclarationId } from "@names/declarations/declaration";
 import type { ImplicitlyCopyable } from "@platform/core";
 import type { Program } from "@program/rows/program";
 import type { Target } from "@program/targets/control/bodies";
-import { Call, Choice, type Fact, type Need, type NeedId, Operate } from "@program/targets/needs/need";
+import type { Requirements } from "@program/targets/needs/carry";
+import { Call, Choice, type Fact, Native, type Need, type NeedId, Operate } from "@program/targets/needs/need";
 import type { Needs } from "@program/targets/needs/sites";
 import { NumericOperator } from "@syntax/tokens/operators";
 import type { OpenForm } from "@types/builtins/open-numbers";
@@ -54,7 +55,8 @@ export class Members {
     // By need: its member plus one.
     private index: Uint32Vector;
 
-    constructor(program: Program, needs: Needs, style: boolean) {
+    constructor(program: Program, requirements: Requirements, style: boolean) {
+        const needs = requirements.declared();
         this.rows = [];
         const count = needs.count();
         this.index = zeros(count);
@@ -66,7 +68,10 @@ export class Members {
         for (let i: uint32 = 0; i < count; i += 1) {
             const id = new Id<Need>(i);
             const need: borrow<Need> = needs.at(id);
-            const key = questionOf(program, need);
+            const fact: borrow<Fact> = need.fact;
+            const asks = is<Call>(fact) && is<RequirementKey>(fact.open);
+            // C# has an operator or a property for it, and no member.
+            const key = is<Native>(requirements.answer(id)) && !asks ? null : questionOf(program, need);
             if (key === null) {
                 continue;
             }
@@ -75,7 +80,6 @@ export class Members {
                 this.index.replace(i, old);
                 continue;
             }
-            const fact: borrow<Fact> = need.fact;
             const name = distinct(identifierKey(title(nameOf(program, needs, fact), style)), taken);
             this.rows.push(new PolicyMember(name, need, id, program));
             known.set(key, this.rows.len());

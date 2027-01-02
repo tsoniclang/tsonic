@@ -228,6 +228,8 @@ export class ShapeTable {
     // The parameters that stand for a value with an atomic word or an interior cell in one of the applications. Such a
     // value is read through `ref`.
     interiors: Set<uint32>;
+    // The members of bounds that such a value answers. Every answer and every caller has `ref` for the receiver.
+    interiorMembers: Set<uint32>;
     readonly routines: origins<Routines, sources | selected>;
     readonly definitions: borrow<Definitions, sources>;
     readonly limits: Limits;
@@ -296,6 +298,7 @@ export class ShapeTable {
         this.limits = move(limits);
         this.generics = move(generics);
         this.interiors = new Set<uint32>();
+        this.interiorMembers = new Set<uint32>();
         selected.facts.contents.owned().spread(platform);
         let released = zeros(program.types.count());
         for (let i: uint32 = 0; i < program.types.count(); i += 1) {

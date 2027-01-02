@@ -73,13 +73,18 @@ export function printType(item: Struct, members: string[] | null, symbols: Symbo
     const end: borrow<Routine | null> = item.end;
     const executor = end === null ? "" : end.executor;
     const pending = end !== null && end.stepped ? ", " + symbols.support("PendingAction") : "";
-    const policy = stored
-        ? ` : ${symbols.support("StoredValue")}<${symbols.spelling(item.definition())}>${pending}`
-        : item.handle !== null && end !== null
-          ? ` : ${symbols.support("OwnedValue")}${pending}`
-          : item.unionPattern
-            ? " : global::System.Runtime.CompilerServices.IUnion"
-            : "";
+    let bases: string[] = [];
+    if (stored) {
+        bases.push(`${symbols.support("StoredValue")}<${symbols.spelling(item.definition())}>${pending}`);
+    } else if (item.handle !== null && end !== null) {
+        bases.push(symbols.support("OwnedValue") + pending);
+    } else if (item.unionPattern) {
+        bases.push("global::System.Runtime.CompilerServices.IUnion");
+    }
+    for (const contract of symbols.natives.contracts) {
+        bases.push(contract);
+    }
+    const policy = bases.len() === 0 ? "" : " : " + bases.join(", ");
     if (item.unionPattern) {
         lines.push("[global::System.Runtime.CompilerServices.Union]");
     }
@@ -127,6 +132,9 @@ export function printType(item: Struct, members: string[] | null, symbols: Symbo
     }
     if (item.handle !== null) {
         formEnd(lines, item, symbols);
+    }
+    for (const line of symbols.natives.lines) {
+        lines.push(line);
     }
     if (members !== null) {
         for (const body of members) {

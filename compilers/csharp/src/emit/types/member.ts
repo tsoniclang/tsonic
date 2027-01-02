@@ -4,6 +4,7 @@ import { Id } from "@base/identity/id";
 import type { InstanceKey } from "@core/storage/key";
 import { WrappingOperator } from "@names/declarations/core";
 import type { DeclarationId } from "@names/declarations/declaration";
+import type { ImplicitlyCopyable } from "@platform/core";
 import { List, rowAt, rowCount } from "@platform/list";
 import { Implementation, type Program, type StaticContract, type StaticMember } from "@program/rows/program";
 import type { SelectedBody } from "@program/targets/control/bodies";
@@ -184,12 +185,14 @@ export function boundHead(
         let type = place.self;
         const kept = layout.keptReceivers.contains(place.number);
         type.address = kept;
-        inputs.push(new PolicyInput("self", kept ? "" : receiver.mutable() ? "ref " : "in ", type));
+        const changes = layout.shapes.table.interiorMembers.contains(place.number);
+        inputs.push(new PolicyInput("self", kept ? "" : receiver.mutable() || changes ? "ref " : "in ", type));
     }
     for (let i: uint32 = 0; i < types.parameterCount(signature); i += 1) {
         const declared = types.parameterType(signature, i);
         const slot = slotType(layout.shapes, scopes, new Written(declared, place.scope));
-        inputs.push(inputOf(layout, body, i, slot, types.open(declared)));
+        const changes = layout.shapes.table.interiors.contains(declared.position);
+        inputs.push(inputOf(layout, body, i, slot, new InputRole(types.open(declared), changes)));
     }
     const output = slotType(layout.shapes, scopes, new Written(types.resultType(signature), place.scope));
     let head = new PolicyHead(name, resultOf(layout, body, output), move(inputs));
@@ -202,8 +205,20 @@ export function boundHead(
     return move(head);
 }
 
+class InputRole implements ImplicitlyCopyable {
+    // The interface declares it with a parameter.
+    readonly open: boolean;
+    // Some type of that parameter has a place that a read changes.
+    readonly changes: boolean;
+
+    constructor(open: boolean, changes: boolean) {
+        this.open = open;
+        this.changes = changes;
+    }
+}
+
 // Without a body every answer is an operation of C#, which only reads.
-function inputOf(layout: Layout, body: SelectedBody | null, index: uint32, slot: Type, open: boolean): PolicyInput {
+function inputOf(layout: Layout, body: SelectedBody | null, index: uint32, slot: Type, role: InputRole): PolicyInput {
     if (body === null) {
         return new PolicyInput(`value${index + 1}`, "in ", slot);
     }
@@ -211,7 +226,8 @@ function inputOf(layout: Layout, body: SelectedBody | null, index: uint32, slot:
     const passed = bindingSlot(layout, body, id, slot).mode;
     // An interface takes `in V` for a type that it does not know, so a number for V comes by reference as well.
     let type = slot;
-    type.scalar = type.scalar && !open;
+    type.scalar = type.scalar && !role.open;
+    type.interior = type.interior || role.changes;
     const local = bindingSlot(layout, body, id, type);
     let input = new PolicyInput(body.binding(id).name ?? `value${index + 1}`, local.mode, local.type);
     input.passed = passed;
@@ -233,7 +249,7 @@ export function signatureHead(layout: Layout, number: uint32, name: string, coun
     const body: borrow<SelectedBody | null> = first === null ? null : layout.shapes.body(first);
     let inputs: PolicyInput[] = [];
     for (let i: uint32 = 0; i < count; i += 1) {
-        inputs.push(inputOf(layout, body, i, types[i], true));
+        inputs.push(inputOf(layout, body, i, types[i], new InputRole(true, false)));
     }
     const output = types.len() === count ? new Type("void") : types[count];
     let head = new PolicyHead(name, resultOf(layout, body, output), move(inputs));

@@ -54,7 +54,7 @@ export class Generics {
         const requirements: borrow<Requirements> = sources.requirements;
         this.program = program;
         this.source = source;
-        this.asked = new Asked(requirements, new Members(program, requirements.declared(), style));
+        this.asked = new Asked(requirements, new Members(program, requirements, style));
         this.heads = new Heads(new HeadSources(program, source, this.asked, limits, style));
         this.policies = new Policies(program, source, this.asked);
         let handed = createList<Supplier>();

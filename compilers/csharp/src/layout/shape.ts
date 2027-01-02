@@ -2,13 +2,14 @@ import { Id } from "@base/identity/id";
 import { IdList } from "@base/identity/list";
 import { PairIndex } from "@base/identity/pair-index";
 import { type Uint32Vector, zeros } from "@base/identity/uint32-vector";
-import type { InstanceKey } from "@core/storage/key";
+import { InstanceKey, RequirementKey } from "@core/storage/key";
 import type { ClassLayout, Field } from "@core/storage/layout";
+import type { DeclarationId } from "@names/declarations/declaration";
 import { rowAt, rowCount } from "@platform/list";
 import type { Program } from "@program/rows/program";
 import type { Definitions } from "@program/targets/definitions";
 import { Requirements } from "@program/targets/needs/carry";
-import { type Need, type NeedId, Shape } from "@program/targets/needs/need";
+import { Call, type Fact, type Need, type NeedId, Shape } from "@program/targets/needs/need";
 import type { Selection } from "@program/targets/publication/select";
 import type { Facts } from "@program/targets/selection/facts";
 import { optionalPayload } from "@program/types/type-contents";
@@ -26,7 +27,15 @@ import {
 import { whole } from "@types/domains/integers";
 import type { Scalar } from "@types/domains/value";
 import { carrierBlock } from "@types/rows/carrier";
-import { ClassType, RecordType, type TypeId, type TypeRow } from "@types/rows/type-rows";
+import {
+    ClassType,
+    InterfaceType,
+    RecordType,
+    type TypeId,
+    type TypeRange,
+    type TypeRow,
+    Variable,
+} from "@types/rows/type-rows";
 import { Literal } from "../tree/expression.js";
 import { distinct, identifierKey } from "../tree/item.js";
 import { Type } from "../tree/type.js";
@@ -219,6 +228,7 @@ export function prepareShapes(
     nameStorage(program, selected, table);
     let interiors = interiorParameters(new Shapes(program, table, selected, owners, declarations));
     table.interiors = move(interiors);
+    spreadInteriors(program, table);
     return move(table);
 }
 
@@ -297,6 +307,15 @@ function interiorParameters(shapes: Shapes): Set<uint32> {
             }
         }
     }
+    for (let i: uint32 = 0; i < program.types.count(); i += 1) {
+        const shape = program.types.at(new Id<TypeRow>(i)).shape;
+        for (let j: uint32 = 0; is<InterfaceType>(shape) && j < shape.actuals.count; j += 1) {
+            const formal = program.types.parameterAt(shape.declaration, j);
+            if (formal !== null && interiorValue(shapes, program.types.argument(shape.actuals, j))) {
+                result.insert(formal.position);
+            }
+        }
+    }
     const facts: borrow<Facts> = shapes.selected.facts;
     for (let i: uint32 = 0; i < program.instances(); i += 1) {
         const id = new Id<InstanceKey>(i);
@@ -329,6 +348,67 @@ function interiorParameters(shapes: Shapes): Set<uint32> {
         }
     }
     return move(result);
+}
+
+// A function that hands its T on to a parameter with `ref` needs `ref` for T itself. So does one that asks a member of a
+// bound that some answer needs with `ref`.
+function spreadInteriors(program: Program, table: mut<ShapeTable>): void {
+    let known: uint32 = 0;
+    while (known !== table.interiors.len() + table.interiorMembers.len()) {
+        known = table.interiors.len() + table.interiorMembers.len();
+        for (let i: uint32 = 0; i < program.types.count(); i += 1) {
+            const type = new Id<TypeRow>(i);
+            if (!program.types.open(type)) {
+                continue;
+            }
+            for (const use of argumentsOf(program, table.definitions, type)) {
+                handOn(program, table.interiors, use.formal, use.actual);
+            }
+            const shape = program.types.at(type).shape;
+            if (is<InterfaceType>(shape)) {
+                handAll(program, table.interiors, shape.declaration, shape.actuals);
+            }
+        }
+        const count = table.generics.asked.requirements.declared().count();
+        for (let i: uint32 = 0; i < count; i += 1) {
+            spreadCall(program, table, new Id<Need>(i));
+        }
+    }
+}
+
+function spreadCall(program: Program, table: mut<ShapeTable>, id: NeedId): void {
+    const need: borrow<Need> = table.generics.asked.requirements.need(id);
+    const fact: borrow<Fact> = need.fact;
+    const open = is<Call>(fact) ? fact.open : null;
+    if (is<InstanceKey>(open)) {
+        handAll(program, table.interiors, open.declaration(), open.actuals);
+        return;
+    }
+    const member = is<RequirementKey>(open) ? table.generics.asked.members.number(id) : null;
+    const subject = need.subject.position;
+    if (member === null) {
+        return;
+    }
+    if (table.interiors.contains(subject)) {
+        table.interiorMembers.insert(member);
+    } else if (table.interiorMembers.contains(member) && is<Variable>(program.types.at(need.subject).shape)) {
+        table.interiors.insert(subject);
+    }
+}
+
+function handAll(program: Program, interiors: mut<Set<uint32>>, declaration: DeclarationId, actuals: TypeRange): void {
+    for (let i: uint32 = 0; i < actuals.count; i += 1) {
+        const formal = program.types.parameterAt(declaration, i);
+        if (formal !== null) {
+            handOn(program, interiors, formal, program.types.argument(actuals, i));
+        }
+    }
+}
+
+function handOn(program: Program, interiors: mut<Set<uint32>>, formal: TypeId, actual: TypeId): void {
+    if (interiors.contains(formal.position) && is<Variable>(program.types.at(actual).shape)) {
+        interiors.insert(actual.position);
+    }
 }
 
 function interiorValue(shapes: Shapes, type: TypeId): boolean {
@@ -453,6 +533,9 @@ function nameMembers(program: Program, selected: Selection, table: mut<ShapeTabl
     }
     for (let i: uint32 = 0; i < table.generics.policies.count(); i += 1) {
         const row: borrow<PolicyStruct> = table.generics.policies.at(i);
+        if (row.native) {
+            continue;
+        }
         const name = identifierKey(policyName(program, table, row));
         table.generics.policies.name(i, distinct(name, used));
     }

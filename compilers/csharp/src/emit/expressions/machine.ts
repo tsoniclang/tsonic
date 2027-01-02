@@ -2,7 +2,9 @@ import type { Generics } from "../../layout/generic/classes.js";
 import { expressionType, itemSlot } from "../types/declared.js";
 import { type Shapes } from "../../layout/size.js";
 import { elementEnd } from "../../layout/typing.js";
-import { adapt, optionalForm } from "../values/optional.js";
+import { adapt, Conversion, optionalForm } from "../values/optional.js";
+import { deliverValue } from "../values/union.js";
+import type { Type } from "../../tree/type.js";
 import type { Frame } from "../frame/frame.js";
 import type { Source } from "../frame/source.js";
 import type { Call } from "@core/bodies/expressions";
@@ -118,6 +120,21 @@ function emitListStep(
     return frame.add(move(methodCall));
 }
 
+// The new value has the form of the place: null becomes default(Maybe<T>) for a place of type T | null.
+function replacement(
+    frame: mut<Frame>,
+    source: Source,
+    call: Call<Use, Invocation>,
+    value: uint32,
+    place: Type,
+): uint32 {
+    const from = source.body.expression(rowAt(call.inputs, 1).expression).type;
+    const to = source.body.expression(rowAt(call.inputs, 0).expression).type;
+    return from.same(to)
+        ? adapt(frame, value, place)
+        : deliverValue(frame, source, new Conversion(from, to), value, place);
+}
+
 export function emitMachine(
     frame: mut<Frame>,
     source: Source,
@@ -184,7 +201,9 @@ export function emitMachine(
     const exchanged = is<ReplaceValue>(op) && optionalForm(held) && held.optional !== result.optional;
     for (let i: uint32 = 0; i < values.len(); i += 1) {
         let value = i === 0 ? base : values[i];
-        if (exchanged && i !== 0) {
+        if (is<ReplaceValue>(op) && i === 1) {
+            value = replacement(frame, source, call, value, held);
+        } else if (exchanged && i !== 0) {
             value = adapt(frame, value, held);
         }
         if (reached && i !== 0) {

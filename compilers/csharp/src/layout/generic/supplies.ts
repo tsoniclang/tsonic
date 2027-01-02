@@ -2,7 +2,7 @@
 // design/hld/01d-generic-answers.md. Shared adds what the selected implementation and the declaration of a class require.
 import { appendRow, createList } from "@platform/list";
 import type { Program } from "@program/rows/program";
-import { declared } from "@program/targets/families";
+import type { Definitions } from "@program/targets/definitions";
 import { Part, Supply } from "@program/targets/needs/answers";
 import {
     Call,
@@ -29,6 +29,7 @@ import {
 import type { Types } from "@types/formation/formation";
 import { carrierBlock, carrierUnsafeCell } from "@types/rows/carrier";
 import { StaticCalculation, type TypeId, Variable } from "@types/rows/type-rows";
+import { shapeOf } from "../application.js";
 
 // The parameter or the whole term as the caller has it: R, TEntries.
 export const formOwn: uint32 = 0;
@@ -41,7 +42,7 @@ export const formNumber: uint32 = 3;
 // An ordinary input, for a number in a function that calls itself with a larger term.
 export const formInput: uint32 = 4;
 
-export function suppliesOf(program: Program, id: NeedId, need: Need, term: TypeId): Supply {
+export function suppliesOf(program: Program, source: Definitions, id: NeedId, need: Need, term: TypeId): Supply {
     const fact: borrow<Fact> = need.fact;
     // A loan has the form of its type: ref, in or Loan<T>.
     if (is<Lend>(fact)) {
@@ -55,7 +56,7 @@ export function suppliesOf(program: Program, id: NeedId, need: Need, term: TypeI
         if (kind.same(kindArray) || kind.same(kindApplication) || atomicWord(program, term)) {
             return whole(id);
         }
-        return inside(program, term);
+        return inside(program, source, term);
     }
     // One policy copies and ends the values of T, so a copy requires no more than an end.
     if (is<Copy | End>(fact)) {
@@ -63,7 +64,9 @@ export function suppliesOf(program: Program, id: NeedId, need: Need, term: TypeI
         if (program.types.kind(term).same(kindApplication)) {
             return whole(id);
         }
-        return contained(program, term) ? inside(program, term) : new Supply(formRuntime, createList<Part>());
+        return contained(program, source, term)
+            ? inside(program, source, term)
+            : new Supply(formRuntime, createList<Part>());
     }
     // `T | null` is compared through the comparison of T.
     if (is<Operate>(fact) && optionalPayload(program, term) !== null) {
@@ -93,10 +96,10 @@ function single(form: uint32, part: Part): Supply {
 }
 
 // The policies of the values inside. A list and a task have one value, and a record of a function one for each field.
-function inside(program: Program, term: TypeId): Supply {
+function inside(program: Program, source: Definitions, term: TypeId): Supply {
     let parts = createList<Part>();
     const types: borrow<Types> = program.types;
-    const count = nameless(program, term)
+    const count = nameless(program, source, term)
         ? types.kind(term).same(kindUnion)
             ? types.memberCount(term)
             : types.argumentCount(term)
@@ -113,12 +116,13 @@ function inside(program: Program, term: TypeId): Supply {
 }
 
 // A record or union that only a function writes, { key: K, value: V }. Its struct has the policy of every parameter in it.
-export function nameless(program: Program, term: TypeId): boolean {
+export function nameless(program: Program, source: Definitions, term: TypeId): boolean {
     const kind = program.types.kind(term);
-    return (
-        (kind.same(kindRecord) || (kind.same(kindUnion) && optionalPayload(program, term) === null)) &&
-        declared(program.types, term) === null
-    );
+    if (!kind.same(kindRecord) && (!kind.same(kindUnion) || optionalPayload(program, term) !== null)) {
+        return false;
+    }
+    const shape = shapeOf(program, source, term);
+    return shape === null || shape.name === null;
 }
 
 // N - 1 is computed from the struct of N, and N + M from both.
@@ -145,9 +149,12 @@ function variables(program: Program, term: TypeId, seen: mut<Set<uint32>>): void
 }
 
 // The policy of the value inside stands in the name of the type: ListBlock<T, TItems>, Job<T, TItems>.
-export function contained(program: Program, term: TypeId): boolean {
+export function contained(program: Program, source: Definitions, term: TypeId): boolean {
     const kind = program.types.kind(term);
     return (
-        optionalPayload(program, term) !== null || insideAt(kind) !== null || produces(kind) || nameless(program, term)
+        optionalPayload(program, term) !== null ||
+        insideAt(kind) !== null ||
+        produces(kind) ||
+        nameless(program, source, term)
     );
 }

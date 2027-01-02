@@ -22,10 +22,10 @@ import { activation, Generics } from "./runtime/async.js";
 import { arrowClass, formOf, functionClass } from "./runtime/callable.js";
 import { withCaller } from "./runtime/executor.js";
 import { frameMethod } from "./runtime/frame.js";
-import { memberAnswer, memberInterface } from "./runtime/items.js";
+import { memberAnswer, memberInterface, nativeMembers } from "./runtime/items.js";
 import { ending, policy, work } from "./runtime/work.js";
 import { printType } from "./struct.js";
-import { Symbols, typeName } from "./types.js";
+import { NativeMembers, Symbols, typeName } from "./types.js";
 
 function constructorStorage(
     symbols: Symbols,
@@ -347,10 +347,12 @@ export function printModule(symbols: mut<Symbols>, tree: Tree, types: Struct[]):
         const home = symbols.modules.homes.get(item.id);
         if (home !== null) {
             symbols.active = home;
+            symbols.natives = nativeMembers(symbols, tree.answers, item.type.struct());
             const members: borrow<string[] | null> = symbols.bodies.get(item.stem);
             parts[positions[home]].members.push(printType(item, members, symbols));
         }
     }
+    symbols.natives = new NativeMembers();
     symbols.active = null;
     symbols.host = "";
     symbols.sourceRoot = root;
@@ -381,6 +383,9 @@ function helpers(symbols: mut<Symbols>, parts: mut<Part[]>, initial: uint32, tre
         append(parts, shared, memberInterface(symbols, row));
     }
     for (const row of tree.answers) {
+        if (row.home !== null) {
+            continue;
+        }
         append(parts, shared, memberAnswer(symbols, row));
     }
     for (const row of tree.policies) {
