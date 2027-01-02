@@ -87,6 +87,7 @@ import {
 } from "../../../core/bodies/statements.js";
 import {
     BindingRef,
+    type BodyStamp,
     ExpressionRef,
     Install,
     Point,
@@ -774,7 +775,7 @@ function expression(
         return parts === null ? missingObservation(view, id) : new Interpolate<Use>(move(parts));
     }
     if (is<FunctionValue<Child>>(op)) {
-        const stamp = view.stamp;
+        const stamp: borrow<BodyStamp | Members> = view.stamp;
         const target = is<Members>(stamp) ? stamp.functionValue(id.position) : op.functionId;
         if (target === null) {
             return missingObservation(view, id);

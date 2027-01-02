@@ -309,19 +309,22 @@ export class Members {
             appendRow<List<CallbackSupplier> | null>(supplied, move(input));
         }
         let effects = new CallEffects(fails, executor, acknowledged, retained, move(supplied));
-        const first: borrow<Invocation | null> = calls.count() === 0 ? null : reached(this.selected, calls, 0);
+        const native = calls.count() !== 0 && is<Id<ExternalKey>>(reached(this.selected, calls, 0).target);
         if (
             key !== null &&
             (is<RequirementKey | OverloadKey>(key) ||
                 (!key.made() &&
-                    (first === null || !is<Id<ExternalKey>>(first.target)) &&
-                    (first === null || key.actuals.open || (key.owner !== null && this.program.types.open(key.owner)))))
+                    !native &&
+                    (calls.count() === 0 ||
+                        key.actuals.open ||
+                        (key.owner !== null && this.program.types.open(key.owner)))))
         ) {
             return new Invocation(move(effects), new Declared(key), new Host(), contract(this.program, key), null);
         }
-        if (first === null) {
+        if (calls.count() === 0) {
             return null;
         }
+        const first = reached(this.selected, calls, 0);
         effects.scopedWorker = first.scopedWorker;
         return new Invocation(move(effects), copyTarget(first.target), first.domain, first.signature, first.device);
     }

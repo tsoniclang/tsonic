@@ -623,14 +623,20 @@ function collectionEnds(api) {
             const kinds = [];
             for (const region of open.regions) {
                 if (region && api.variantRegion(region.form) === "Ordered") {
-                    for (const end of region.form.value.ends) kinds.push(api.variantWork(end.work));
+                    for (const end of region.form.value.ends) {
+                        kinds.push(api.variantWork(end.work));
+                    }
                 }
             }
             for (const step of open.generals.flatMap(item => item.steps)) {
-                if (api.variantStep(step) === "Action") kinds.push(api.variantWork(step.value.work));
+                if (api.variantStep(step) === "Action") {
+                    kinds.push(api.variantWork(step.value.work));
+                }
             }
             assert.equal(kinds.includes("EndRange"), name === "shorten", name);
-            if (name === "leave") assert.ok(kinds.includes("EndValue"));
+            if (name === "leave") {
+                assert.ok(kinds.includes("EndValue"));
+            }
             assert.equal(api.coverageProperty(assembly, selected, needs, number), 0, name);
         }
     }
