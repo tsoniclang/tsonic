@@ -126,7 +126,7 @@ function listedReceiver(source: Source, node: Call<Use, Invocation>, target: Cal
 
 // A type that the callee declares, as the caller names it. A value with a parameter in its type already has the type of
 // its destination, since the source converts it.
-function namedBy(source: Source, declared: TypeId, own: TypeId): TypeId {
+export function namedBy(source: Source, declared: TypeId, own: TypeId): TypeId {
     return source.program.types.open(own) || source.program.types.open(declared) ? own : declared;
 }
 

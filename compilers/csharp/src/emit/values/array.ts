@@ -47,6 +47,18 @@ export function array(frame: mut<Frame>, source: Source, node: Construct<Use>, v
         }
         return frame.add(new Syntax(move(parts), move(children)));
     }
+    if (type.fixedRows) {
+        let parts: string[] = [`default(${type.itemRelease}).Create([`];
+        let children: uint32[] = [];
+        for (const value of values) {
+            if (children.len() !== 0) {
+                parts.push(", ");
+            }
+            children.push(value);
+        }
+        parts.push("])");
+        return frame.add(new Syntax(move(parts), move(children)));
+    }
     let result = new Aggregate(type);
     result.receiver = node.receiver.position;
     const id = source.body.binding(node.receiver).type;
@@ -75,8 +87,8 @@ export function enumerate(frame: mut<Frame>, collection: uint32): uint32 {
     if (type.view) {
         return frame.add(new Syntax(["", ".ReadOnlySpan()"], [collection]));
     }
-    if (!type.inlineStorage.isEmpty()) {
-        return frame.add(new Syntax(["", ".ReadPart()"], [collection]));
+    if (!type.partAfter(false).isEmpty()) {
+        return frame.add(new Syntax([type.partBefore(false), type.partAfter(false)], [collection]));
     }
     if (type.block && type.listForm.isEmpty()) {
         return frame.add(new Syntax(["", ".Part().ReadOnlySpan()"], [collection]));
@@ -91,6 +103,10 @@ export function extentOf(frame: mut<Frame>, collection: uint32): uint32 {
     }
     if (type.listForm === "list") {
         return frame.add(new Syntax(["(uint)", ".Count"], [collection]));
+    }
+    if (type.fixedRows) {
+        const before = "(uint)" + type.partBefore(false);
+        return frame.add(new Syntax([before, type.partAfter(false) + ".Length"], [collection]));
     }
     return frame.add(new Syntax(["", ".Count()"], [collection]));
 }
@@ -133,12 +149,15 @@ function elementAt(frame: Frame, collection: uint32, use: ElementUse): Syntax {
         return placeStep(["", "[(int)", "]"], [collection, index]);
     }
     const cast = indexCast(frame, index);
+    if (use.take && type.fixedRows) {
+        return new Syntax([`default(${type.itemRelease}).TakeAt(ref `, ", " + cast, ")"], [collection, index]);
+    }
     if (use.take && type.block) {
         return new Syntax(["", ".TakeAt(" + cast, ")"], [collection, index]);
     }
-    if (!type.inlineStorage.isEmpty()) {
-        const member = use.writable || type.writableView ? ".Part()" : ".ReadPart()";
-        return placeStep(["", member + "[(int)", "]"], [collection, index]);
+    const writable = use.writable || type.writableView;
+    if (!type.partAfter(writable).isEmpty()) {
+        return placeStep([type.partBefore(writable), type.partAfter(writable) + "[(int)", "]"], [collection, index]);
     }
     return placeStep(["", ".Element(" + cast, ")"], [collection, index]);
 }
@@ -186,11 +205,11 @@ export function sliceOf(frame: mut<Frame>, collection: uint32): uint32 {
         const row: borrow<Expression> = frame.routine.expressions[collection];
         const base = is<Reference>(row) ? collection : frame.keep(collection);
         result = frame.add(typedSyntax("new ", view.keyword, ["(", ", (uint)", ".Length)"], [base, base]));
-    } else if (!type.inlineStorage.isEmpty()) {
+    } else if (!type.partAfter(false).isEmpty()) {
         const entry: borrow<Expression> = frame.routine.expressions[collection];
         const read = is<Reference>(entry) && (entry.constant || frame.routine.variables[entry.slot].mode === "in ");
         frame.type = spanType(type, !read);
-        result = frame.add(new Syntax(["", read ? ".ReadPart()" : ".Part()"], [collection]));
+        result = frame.add(new Syntax([type.partBefore(!read), type.partAfter(!read)], [collection]));
     } else {
         result = frame.add(new Syntax(["", ".Part()"], [collection]));
     }

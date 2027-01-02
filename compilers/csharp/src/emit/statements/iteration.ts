@@ -170,7 +170,7 @@ export function traversalElement(
     if (
         !retainedLoan(source.layout.shapes.table.routines.definition(source.body.number), binding.storage) ||
         (!union && frame.routine.variables[home].mode.isEmpty()) ||
-        !type.inlineStorage.isEmpty() ||
+        !type.partAfter(false).isEmpty() ||
         type.stackOnly ||
         type.listForm === "list"
     ) {
@@ -379,7 +379,7 @@ export function collectTail(frame: mut<Frame>, source: Source, base: uint32, res
     const home = frame.homes.local(rest);
     const type = frame.routine.variables[home].type;
     const from = frame.routine.expressionTypes[base];
-    if (!from.inlineStorage.isEmpty() && type.listForm.isEmpty()) {
+    if (!from.partAfter(false).isEmpty() && type.listForm.isEmpty()) {
         const empty = frame.add(new Syntax(["default"], []));
         frame.emit(new Declare(home, empty, false));
         appendTail(frame, source, base, rest, first);

@@ -7,6 +7,7 @@ import type { Program } from "@program/rows/program";
 import { Requirements } from "@program/targets/needs/carry";
 import {
     Call,
+    Constant,
     Copy,
     End,
     type Fact,
@@ -54,7 +55,10 @@ function boundsOf(shapes: Shapes, scopes: mut<Scopes>, row: HeadParameter): stri
         return move(result);
     }
     if (row.form === headStorage) {
-        result.push(`${runtime}Items<${subjectName(shapes, scopes, row.subject)}>`);
+        const written = subjectAt(shapes, scopes, row.subject, 0);
+        const item = itemType(shapes, scopes, written);
+        const name = slotName(item);
+        result.push(item.fixedRows ? `${runtime}FixedItems<${item.viewItem}, ${name}>` : `${runtime}Items<${name}>`);
         return move(result);
     }
     for (const id of row.requirements) {
@@ -118,6 +122,9 @@ function nativeBound(shapes: Shapes, scopes: mut<Scopes>, own: string, requireme
     }
     if (is<Operate>(fact)) {
         return operatorBound(program, own, fact);
+    }
+    if (is<Constant>(fact)) {
+        return `global::System.Numerics.INumberBase<${own}>`;
     }
     return is<Copy | End>(fact) && ownStructs(program, range) ? `${runtime}StoredValue<${own}>` : "";
 }

@@ -381,6 +381,29 @@ class Writing {
         row.known = `global::Tsonic.Runtime.${row.plain ? "PlainItems" : "StoredItems"}<${row.name}>`;
     }
 
+    // The elements of a list of fixed length come from its policy, also if nothing copies or ends the list.
+    private elements(
+        this: mut<Writing>,
+        rows: mut<HeadParameter[]>,
+        names: mut<Names>,
+        id: RequirementId,
+        field: string,
+    ): void {
+        const subject = this.asked.requirements.at(id).subject;
+        const last = rows[rows.len() - 1].form;
+        const term = is<Id<Remapped>>(subject) ? this.asked.requirements.terms().term(subject) : subject;
+        if (
+            last !== headField ||
+            !this.program.types.kind(term).same(kindArray) ||
+            place(rows, new Served(subject, null), headStorage) !== null
+        ) {
+            return;
+        }
+        let policy = new HeadParameter(headStorage, names.made(field + "Items"), null, new Served(subject, null));
+        policy.requirements.push(id);
+        rows.push(move(policy));
+    }
+
     // Gives every requirement of this form a parameter, and only those of one term if there is one.
     add(
         this: mut<Writing>,
@@ -412,6 +435,7 @@ class Writing {
                 const name = names.made(this.nameOf(rows, row, form));
                 rows.push(new HeadParameter(form, name, positionOf(this.program, row.subject), served));
                 at = rows.len() - 1;
+                this.elements(rows, names, id, name);
             }
             rows[at].requirements.push(id);
             if (form === headType) {

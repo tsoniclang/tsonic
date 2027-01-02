@@ -643,7 +643,7 @@ export function writeTraversal(
     const protocol: borrow<Protocol<Use>> = node.protocol;
     const element = source.body.binding(node.item);
     const storage = frame.routine.expressionTypes[sourceValue];
-    const span = storage.view || (storage.block && storage.listForm.isEmpty()) || !storage.inlineStorage.isEmpty();
+    const span = storage.view || (storage.block && storage.listForm.isEmpty()) || !storage.partAfter(false).isEmpty();
     const each = forEachSource(frame, source, node, span);
     const expression: borrow<Expression> = frame.routine.expressions[sourceValue];
     const collection =

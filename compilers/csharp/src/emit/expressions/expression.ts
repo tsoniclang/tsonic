@@ -2,7 +2,16 @@ import { calledForm } from "../types/callable.js";
 import { writeLiteral } from "../values/literal.js";
 import { comparedValue } from "../values/transfer.js";
 import { formalType, operationSlot, storedSlot, Passed, calledOn, elementSlot } from "../types/signature.js";
-import { argumentType, dispatchLocation, type Formal, formalOf, localCall, madeForPlace, targetOf } from "./targets.js";
+import {
+    argumentType,
+    dispatchLocation,
+    type Formal,
+    formalOf,
+    localCall,
+    madeForPlace,
+    namedBy,
+    targetOf,
+} from "./targets.js";
 import { adapt, lentChoice, optionalForm, presentLoan, Conversion } from "../values/optional.js";
 import {
     type Frame,
@@ -749,10 +758,11 @@ export function writeArgument(
     const use = rowAt(node.inputs, index);
     const target: borrow<Target> = node.target.target;
     if (is<MachineTarget>(target)) {
-        const destination = target.storedInput(source.program.types, index);
-        if (destination === null) {
+        const stored = target.storedInput(source.program.types, index);
+        if (stored === null) {
             return writeUse(frame, source, use);
         }
+        const destination = namedBy(source, stored, source.body.expression(use.expression).type);
         const element = index === 0 ? null : elementSlot(source, frame.scopes, rowAt(node.inputs, 0), destination);
         const wanted = element ?? storedSlot(source, frame.scopes, id, use, destination);
         return writeInto(frame, source, use, destination, wanted);

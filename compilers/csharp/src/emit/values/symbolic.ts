@@ -51,7 +51,8 @@ function symbolic(frame: mut<Frame>, source: Source, literal: SymbolicLiteral): 
     }
     frame.type = armType(shapes, value.type);
     const site = siteIn(requirements.need(need), shapes.table.routines.path(source.body.number));
-    return frame.add(new Syntax([numberText(shapes, frame.scopes, source.body, new Question(need, site))], []));
+    const text = numberText(shapes, frame.scopes, source.body, new Question(need, site));
+    return frame.add(new Syntax([text], []));
 }
 
 // A requirement has one term, so each of its sites in a body has the same supplier.

@@ -74,6 +74,15 @@ export class Type implements ImplicitlyCopyable {
     // A parameter of the declaration that is written. Its values are taken, copied and ended through its policy.
     variable: boolean;
     itemRelease: string;
+    // A list of fixed length behind a parameter: its policy gives the elements.
+    fixedRows: boolean;
+    // The elements of a fixed list as a span: rows.ReadPart(), or default(TRowsItems).ReadPart(in rows). Empty for another list.
+    partBefore(writable: boolean): string {
+        return this.fixedRows ? `default(${this.itemRelease}).${writable ? "Part(ref " : "ReadPart(in "}` : "";
+    }
+    partAfter(writable: boolean): string {
+        return this.fixedRows ? ")" : this.inlineStorage.isEmpty() ? "" : writable ? ".Part()" : ".ReadPart()";
+    }
     // Maybe<T>.
     optional: boolean;
     // A read loan of `T | null`: a reference to the T that can be absent. The keyword is that of the T.
@@ -201,6 +210,7 @@ export class Type implements ImplicitlyCopyable {
         this.product = null;
         this.variable = false;
         this.itemRelease = "";
+        this.fixedRows = false;
         this.argument = false;
         this.optional = false;
         this.lentOptional = false;

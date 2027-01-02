@@ -176,7 +176,12 @@ function spelled(shapes: Shapes, scopes: mut<Scopes>, written: Written): Type {
     if (written.open(program)) {
         const parameter = scopes.parameter(program, shapes.table.generics.heads, written);
         if (parameter !== null) {
-            return parameterType(shapes, parameter);
+            let type = parameterType(shapes, parameter);
+            if (program.types.kind(written.type).same(kindArray)) {
+                type.fixedRows = true;
+                type.viewItem = slotName(itemType(shapes, scopes, part(program, written, 0)));
+            }
+            return type;
         }
         const actual = scopes.actual(program, written) ?? fieldActual(shapes, scopes, written);
         if (actual !== null) {
@@ -558,13 +563,22 @@ export function itemType(shapes: Shapes, scopes: mut<Scopes>, written: Written):
     if (item.variable || item.optional || item.callable || shapes.table.generics.form(type) !== null) {
         return item;
     }
+    // A generic function reaches the elements of a list of fixed length through its policy.
+    if (kind.same(kindArray)) {
+        const element = itemType(shapes, scopes, part(program, written, 0));
+        const own = `${slotName(element)}, `;
+        const storage = item.inlineStorage;
+        const policy = itemPolicy(shapes, element);
+        item.itemRelease = storage.isEmpty()
+            ? `FixedBlock<${own}${policy}>`
+            : item.keyword.startsWith("Owned")
+              ? `FixedOwned<${own}${storage}, ${policy}>`
+              : `FixedPlain<${own}${storage}>`;
+        return item;
+    }
     // The list of the runtime copies and ends its own elements. A task and a sequence end themselves.
     if ((item.block && item.inlineStorage.isEmpty()) || produces(kind)) {
         item.itemRelease = `StoredItems<${slotName(item)}>`;
-        return item;
-    }
-    // A zero-filled matrix duplicates independently allocated zero rows.
-    if (kind.same(kindArray) && item.policy === null) {
         return item;
     }
     if (
@@ -839,7 +853,9 @@ function callerName(shapes: Shapes, scopes: Scopes, requirement: RequirementId):
 function storageName(shapes: Shapes, scopes: mut<Scopes>, source: Source): string {
     const supplier: borrow<Supplier> = source.supplier;
     if (is<FromCaller>(supplier)) {
-        return callerName(shapes, scopes, supplier.requirement);
+        const term = termOf(shapes, scopes, source);
+        const item = itemType(shapes, scopes, term);
+        return item.fixedRows ? item.itemRelease : callerName(shapes, scopes, supplier.requirement);
     }
     const term = termOf(shapes, scopes, source);
     return itemPolicy(shapes, itemType(shapes, scopes, term));

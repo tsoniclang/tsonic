@@ -77,7 +77,8 @@ export class CSharpLanguage implements Language {
             return new Native();
         }
         if (is<Constant>(fact)) {
-            return new Parameter(this.constant);
+            // A number of type T: T.CreateTruncating(1).
+            return this.by(!fact.identity && every(this.program, range, number), this.constant);
         }
         if (is<Shape>(fact)) {
             return this.shape(need.subject, range);

@@ -215,3 +215,64 @@ internal static class FixedViews
         where S : struct, Extent<T,S> where P : struct, Items<T> =>
         ref S.Write(ref value.Data)[(int)--value.Live];
 }
+
+// What a generic function does with a list of fixed length. Only its callers know the type that holds the elements.
+internal interface FixedItems<T,TRows> : Items<TRows>
+{
+    Span<T> Part(ref TRows rows);
+    ReadOnlySpan<T> ReadPart(in TRows rows);
+    T TakeAt(ref TRows rows, uint index);
+    // Takes over the values.
+    TRows Create(scoped ReadOnlySpan<T> items);
+    TRows Zero(uint size);
+}
+
+internal readonly struct FixedPlain<T,S> : FixedItems<T,Fixed<T,S>> where S : struct, Extent<T,S>
+{
+    public bool Releases => false;
+    public bool Called => false;
+    public void Enter(object caller) {}
+    public Fixed<T,S> Copy(Fixed<T,S> value) => value;
+    public void Release(ref Fixed<T,S> value) {}
+    public Span<T> Part(ref Fixed<T,S> rows) => rows.Part();
+    public ReadOnlySpan<T> ReadPart(in Fixed<T,S> rows) => rows.ReadPart();
+    public T TakeAt(ref Fixed<T,S> rows, uint index) => rows.TakeAt(index);
+    public Fixed<T,S> Create(scoped ReadOnlySpan<T> items) => Fixed<T,S>.Create(items);
+    public Fixed<T,S> Zero(uint size) => Fixed<T,S>.Create(size);
+}
+
+internal struct FixedOwned<T,S,P> : FixedItems<T,OwnedFixed<T,S,P>>
+    where S : struct, Extent<T,S> where P : struct, Items<T>
+{
+    private object? caller;
+    public readonly bool Releases => true;
+    public readonly bool Called => true;
+    public void Enter(object caller) => this.caller = caller;
+    public readonly OwnedFixed<T,S,P> Copy(OwnedFixed<T,S,P> value) => value.Duplicate();
+    public readonly void Release(ref OwnedFixed<T,S,P> value) => value.Release(caller);
+    public readonly Span<T> Part(ref OwnedFixed<T,S,P> rows) => rows.Part();
+    public readonly ReadOnlySpan<T> ReadPart(in OwnedFixed<T,S,P> rows) => rows.ReadPart();
+    public readonly T TakeAt(ref OwnedFixed<T,S,P> rows, uint index) => rows.TakeAt(index);
+    public readonly OwnedFixed<T,S,P> Create(scoped ReadOnlySpan<T> items)
+    {
+        var result = OwnedFixed<T,S,P>.Create((uint)items.Length);
+        items.CopyTo(S.Write(ref result.Data));
+        return result;
+    }
+    public readonly OwnedFixed<T,S,P> Zero(uint size) => OwnedFixed<T,S,P>.Create(size);
+}
+
+internal struct FixedBlock<T,P> : FixedItems<T,ListBlock<T,P>> where P : struct, Items<T>
+{
+    private object? caller;
+    public readonly bool Releases => true;
+    public readonly bool Called => true;
+    public void Enter(object caller) => this.caller = caller;
+    public readonly ListBlock<T,P> Copy(ListBlock<T,P> value) => value.Duplicate();
+    public readonly void Release(ref ListBlock<T,P> value) => ((StoredValue<ListBlock<T,P>>)value).Release(caller);
+    public readonly Span<T> Part(ref ListBlock<T,P> rows) => rows.Part().Span();
+    public readonly ReadOnlySpan<T> ReadPart(in ListBlock<T,P> rows) => rows.Part().ReadOnlySpan();
+    public readonly T TakeAt(ref ListBlock<T,P> rows, uint index) => rows.TakeAt(index);
+    public readonly ListBlock<T,P> Create(scoped ReadOnlySpan<T> items) => ListBlock<T,P>.Adopt(items.ToArray());
+    public readonly ListBlock<T,P> Zero(uint size) => ListBlock<T,P>.Create(size);
+}

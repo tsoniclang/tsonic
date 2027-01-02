@@ -161,6 +161,8 @@ Each arrow and each named function that becomes a value is a class that derives 
 - A body that needs an object for a read input during the call makes it from the value: `Loan.Snapshot(in a0)`. Nobody can change the value during the call, so the body sees the same contents, and no other function pays. A type with a changeable cell is refused here with a diagnostic.
 - The executor follows [chapter 1c](01c-generic-classes.md): the first input if all functions of the name need it, otherwise the last input with the default `null!`.
 
+**An arrow in a generic function** has the parameters of that function, `Closure<T, TItems>(…) : Function<T, int>`, if its inputs, its result, its captures or its body mention one of them. An arrow that mentions none has no parameters, so all applications of the function share one class and one object of it.
+
 **A lent result** is a place, `ref readonly U Invoke(…)`, or `ref U` if the type lends it for changes. Two properties of the functions behind the name change it for the whole name. If one of them returns a loan that it keeps in an object, `Invoke` returns `Loan<U>`. If a lent type has a changeable cell, the place is `ref U`, because C# copies a value behind `ref readonly` before a call on it. A result `borrow<U, item> | null` has the name `FindingFunction`, and a result that is lent for changes `ChangingFunction`. A lent union keeps its `UnionLoan`.
 
 The call is a virtual call of C#. 100 million calls take 102 ms for numbers, 83 ms with a capture and 138 ms for texts. With a list of functions behind a passed type they take 207, 262 and 170 ms. A delegate takes 132, 129 and 169 ms, and it has no end. Evidence: `function`.
@@ -177,6 +179,10 @@ C# accepts only types as arguments. A number, a flag and the number of a type ar
 
 An ordinary input would need no type argument, but then `/` and `%` by 7 take 276 instead of 106 ms and by 8 277 instead of 50 ms, and a length in a type needs a type. The struct is named after its value. All equal values of a type have one struct in the program. A term such as `N - 1` in an argument is a generic struct that computes it: `struct Less1<N> : Number<uint>`. C# expands every call that it sees. A function that calls itself with such a term would not come to an end, so the number is an ordinary input there, `F(n - 1U)`. Shared says where (`expands`). `typeid<T>()` is a `Number<uint>` for each type that asks for it, and all types of a list share one interface. An ordinary `if (N > 4)` stays an `if` on `default(N).Value`, and the native compiler drops a side.
 
+The result of a calculation with such a number is written the same way at every place of a body: as an operand, as the bound of a check, as the index of a place and as the value of a cleared home.
+
+A literal of type `T` is a number of .NET and needs no struct: `T.CreateTruncating(1)` with the bound `where T : INumberBase<T>`. C# rounds a fraction to the nearest `float` and to the nearest `double` by itself, and a `float` made from a `double` is rounded twice. A fraction therefore names both: `typeof(T) == typeof(float) ? T.CreateTruncating(0.1F) : T.CreateTruncating(0.1)`. The native compiler keeps one side.
+
 Evidence: `constant-parameter`, `constant-argument`, `constant-length`, `statics`.
 
 ## A field whose type C# cannot write
@@ -184,6 +190,16 @@ Evidence: `constant-parameter`, `constant-argument`, `constant-length`, `statics
 C# has no type functions, no length of an array as a parameter, and no type chosen by another type. Such a field gets a type parameter of its own after the policies, named after the field, and a policy if it has something to end:
 
     struct Queue<F, FItems, TEntries, TEntriesItems>          Fixed<T, V4<T>>
+
+A list of fixed length is a `Fixed<int, V4<int>>`, an `OwnedFixed` if its elements have an end, or a `ListBlock` if it is large. No bound of C# gives the elements of a type that only the caller knows, so the policy of such a list gives them. It always stands in the head:
+
+    function at<N extends comptime<uint32>>(rows: int32[N], i: uint32): int32 { return i < N ? rows[i] : 0; }
+
+    static int At<TRows, TRowsItems, N>(in TRows rows, uint i) where TRowsItems : struct, FixedItems<int, TRows> where N : struct, Number<uint>
+        => i < default(N).Value ? default(TRowsItems).ReadPart(in rows)[(int)i] : 0;
+    internal interface FixedItems<T, TRows> : Items<TRows> { Span<T> Part(ref TRows rows); ReadOnlySpan<T> ReadPart(in TRows rows); … }
+
+The runtime has one struct for each of the three forms: `FixedPlain<T, S>`, `FixedOwned<T, S, P>` and `FixedBlock<T, P>`.
 
 An atomic word needs one only if it can be a pointer. `Interlocked.CompareExchange<T>` takes every number, `bool` and `char`, and it throws for a struct. An addition goes through the static object of its type, because a loop of exchanges takes twice the time with four threads. Atomicity and order come from the specified operations, as for the closed words: `Volatile.Read` and `Volatile.Write` or a full barrier with a plain access of a word that the processor reads in one step, and `Interlocked` for every change. `Word<T>` contains only widths for which .NET gives this guarantee.
 
