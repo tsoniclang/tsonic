@@ -34,9 +34,9 @@ import {
     type NeedId,
     Rules,
 } from "../../../src/program/targets/needs/need.js";
-import { type Contract, effectNever, type Range } from "../../../src/program/targets/needs/range.js";
+import { type Contract, effectNever, effectDiffers, type Range } from "../../../src/program/targets/needs/range.js";
 import { AsWritten, ByParameter, Fixed, WrittenDefinitions } from "../../../src/program/targets/needs/supply.js";
-import { Call, Literal } from "../../../src/core/bodies/expressions.js";
+import { Call, Literal, Start } from "../../../src/core/bodies/expressions.js";
 import type { Fault } from "../../../src/types/domains/operators.js";
 import { ScalarConstant, StaticConstant, TextConstant } from "../../../src/core/storage/constant.js";
 import { NumericOperation, StringJoin } from "../../../src/types/domains/operators.js";
@@ -335,9 +335,13 @@ export function frameArguments(assembly: Assembly, selected: Selection, number: 
             throw new Error("Alias field without a field site");
         }
         const fact: borrow<Fact> = need.fact;
-        copies += is<CopyNeed>(fact) ? 1 : 0;
-        ends += is<EndNeed>(fact) ? 1 : 0;
-        shapes += is<ShapeNeed>(fact) ? 1 : 0;
+        if (is<CopyNeed>(fact)) {
+            copies += 1;
+        } else if (is<EndNeed>(fact)) {
+            ends += 1;
+        } else if (is<ShapeNeed>(fact)) {
+            shapes += 1;
+        }
     }
     if (copies !== 2 || ends !== 2 || shapes !== 2) {
         throw new Error("Missing operations on the two varying alternatives of Frame");
@@ -733,6 +737,57 @@ export function factPaths(assembly: Assembly, selected: Selection, number: uint3
     return move(result);
 }
 
+export function disposalPlan(assembly: Assembly, selected: Selection, number: uint32): List<uint32> {
+    const program: borrow<Program> = assembly.program;
+    const needs = new Needs(program, selected);
+    const language = new TestLanguage();
+    const requirements = new Requirements(program, selected, needs, null, language);
+    const id = new Id<InstanceKey>(number);
+    const owner = program.rows.sourceOwner(id);
+    if (owner === null) {
+        throw new Error("A discarded call needs a source owner");
+    }
+    const joined = needs.written.body(selected, needs.written.form(id));
+    let starts: uint32 = 0;
+    for (let i: uint32 = 0; i < joined.expressionCount(); i += 1) {
+        const kind: borrow<PublishedExpression> = joined.expression(joined.expressionRef(i)).kind;
+        if (is<Start<Use>>(kind) && kind.background) {
+            starts += 1;
+        }
+    }
+    const ids = needs.of(owner);
+    let choices: uint32 = 0;
+    let absence: uint32 = 0;
+    for (let i: uint32 = 0; i < ids.count(); i += 1) {
+        const key = ids.at(i);
+        const fact: borrow<Fact> = needs.at(key).fact;
+        if (is<ChoiceNeed>(fact) && fact.absence) {
+            absence += 1;
+        }
+        if (is<ChoiceNeed>(fact) && fact.disposal) {
+            const contract: borrow<Contract | null> = requirements.range(key).contract;
+            if (
+                contract === null ||
+                contract.executor !== effectDiffers ||
+                contract.waits !== effectNever ||
+                rowCount(contract.inputs) !== 1 ||
+                !rowAt(contract.inputs, 0).owned()
+            ) {
+                throw new Error("Missing whole disposal contract");
+            }
+            choices += 1;
+        }
+    }
+    let values = createList<uint32>();
+    appendRow(values, starts);
+    appendRow(values, choices);
+    appendRow(values, absence);
+    const gap = uncovered(program, selected, requirements, joined, id);
+    const property: uint32 = gap === null ? 0 : gap.property;
+    appendRow(values, property);
+    return move(values);
+}
+
 // Each reached answer contributes one code. Zero and one are constant,
 // two or more carry the size of the selected set, plus one.
 export function supplierTests(assembly: Assembly, selected: Selection, number: uint32): List<uint32> {
@@ -940,6 +995,9 @@ export function callChoices(assembly: Assembly, selected: Selection, number: uin
         const fact: borrow<Fact> = needs.at(key).fact;
         if (!is<CallNeed>(fact)) {
             continue;
+        }
+        if (is<OverloadKey>(fact.open)) {
+            program.name(fact.open.member);
         }
         if (is<OverloadKey>(fact.open) && requirements.range(key).contract === null) {
             throw new Error("A lexical overload needs the effects of all winners");

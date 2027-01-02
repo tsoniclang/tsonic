@@ -52,6 +52,13 @@ export const omittedQuotes: uint32 = 1;
 export const omittedView: uint32 = 2;
 export const omittedSelection: uint32 = 4;
 
+/** [lld] Strongest additional work on an owned slot of a written form.
+ * Zero means no added duty. A physical end must preserve occupancy and
+ * the place without implying an operation on the stored value. */
+export const joinedStorage: uint32 = 1;
+export const joinedRelease: uint32 = 2;
+export const joinedFallible: uint32 = 3;
+
 /** [lld] Open subject of a typeid literal at its current expression position.
  * Store only parameter-dependent sites, in increasing expression order. */
 export class TypeIdentity implements ImplicitlyCopyable {

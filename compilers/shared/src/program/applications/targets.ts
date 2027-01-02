@@ -1,5 +1,17 @@
 import { StaticConstant, TextConstant } from "../../core/storage/constant.js";
-import type { Quotes } from "../../types/rows/type-rows.js";
+import { rowAt, rowCount } from "../../platform/list.js";
+import {
+    type Quotes,
+    conditionTerms,
+    BaseSet,
+    Fields,
+    Capability,
+    Claim,
+    InterfaceType,
+    Equal,
+    Either,
+    Together,
+} from "../../types/rows/type-rows.js";
 import { PairIndex } from "../../base/identity/pair-index.js";
 import { IdList } from "../../base/identity/list.js";
 import { contractConversion } from "../../types/relations/relations.js";
@@ -18,7 +30,15 @@ import type { Headers } from "../../signatures/contracts/completed.js";
 import { roleTaskSuspend } from "../../source/facts.js";
 import type { Span } from "../../source/span.js";
 import type { NodeId } from "../../syntax/nodes/node.js";
-import { type Kind, kindCallable, kindInterface, kindNominal, kindVariable } from "../../types/domains/domains.js";
+import {
+    type Kind,
+    kindCallable,
+    kindInterface,
+    kindNominal,
+    kindVariable,
+    kindTask,
+    kindApplication,
+} from "../../types/domains/domains.js";
 import { type TypeRow, type Input, PassingMode, type TypeId } from "../../types/rows/type-rows.js";
 import type { Selected } from "../../typing/rows/targets.js";
 import { selectedKey } from "../projection/applications.js";
@@ -179,6 +199,54 @@ export class ResolvedTargets implements Targets {
 
     open(type: TypeId): boolean {
         return this.headers.types().open(type);
+    }
+    disposal(type: TypeId): boolean | null {
+        const kind = this.kind(type);
+        if (!kind.same(kindVariable) && !kind.same(kindApplication)) {
+            return kind.same(kindTask);
+        }
+        const facts = this.headers.types().bounds.conditions(type);
+        for (let i: uint32 = 0; i < rowCount(facts); i += 1) {
+            const result = this.taskCondition(rowAt(facts, i).predicate);
+            if (result !== null) {
+                return result;
+            }
+        }
+        return null;
+    }
+
+    private taskCondition(predicate: TypeId): boolean | null {
+        const types = this.headers.types();
+        const shape = types.at(predicate).shape;
+        if (is<Equal>(shape)) {
+            const kind = types.kind(shape.expected);
+            return kind.open() ? null : kind.same(kindTask);
+        }
+        if (is<BaseSet | Fields | Claim | InterfaceType>(shape)) {
+            return false;
+        }
+        if (is<Capability>(shape)) {
+            return shape.declaration.transferRequirement() !== null ? false : null;
+        }
+        if (!is<Either | Together>(shape)) {
+            return null;
+        }
+        const terms = conditionTerms(shape);
+        let result: boolean | null = null;
+        for (let i: uint32 = 0; i < terms.count; i += 1) {
+            const arm = this.taskCondition(types.argument(terms, i));
+            if (is<Together>(shape)) {
+                if (arm !== null) {
+                    return arm;
+                }
+            } else {
+                if (arm === null || (result !== null && arm !== result)) {
+                    return null;
+                }
+                result = arm;
+            }
+        }
+        return result;
     }
     kind(type: TypeId): Kind {
         return this.headers.types().kind(type);

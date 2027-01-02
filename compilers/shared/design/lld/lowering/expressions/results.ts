@@ -18,7 +18,9 @@
  * When a call used as a statement yields an owned task, finish the
  * call once, then wrap it in a void Start with background set. Its
  * Handoff consumes the exact result and owns the Background operation.
- * Keep a possible transfer for an open result until specialization.
+ * Use the declared range before adding a transfer. Omit it for an
+ * ordinary range. Keep a mixed handoff until specialization chooses the
+ * disposal. A known task always has the ordinary background handoff.
  * A failed call cannot reach this point. Reading, moving or retaining
  * an existing task on its own introduces no background execution.
  * A clone with a selected routine evaluates its operand once as a read

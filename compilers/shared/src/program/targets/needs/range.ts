@@ -10,7 +10,7 @@ import { RequirementKey, OverloadKey } from "../../../core/storage/key.js";
 import type { DeclarationId, Declaration } from "../../../names/declarations/declaration.js";
 import type { StaticContract, MemberProof } from "../../rows/program.js";
 import type { Program } from "../../rows/program.js";
-import { type Fact, Call, type Need, type NeedId } from "./need.js";
+import { type Fact, Call, Choice, type Need, type NeedId } from "./need.js";
 import { IdList } from "../../../base/identity/list.js";
 import {
     Error,
@@ -34,6 +34,7 @@ import {
     Together,
     type TypeId,
     type PassingMode,
+    ownedPassing,
     type TypeRow,
     type TypeRange,
 } from "../../../types/rows/type-rows.js";
@@ -440,6 +441,7 @@ function declaredRange(
     bounds: owned<IdList<TypeRow>>,
     required: RequirementKey | null,
     overload: OverloadKey | null,
+    disposal: boolean,
     call: CallRange,
 ): Range {
     let admitted = new Admitted();
@@ -498,6 +500,15 @@ function declaredRange(
         }
         const method = rowAt(declared.members, member);
         contract = effects.contract(program, method.signature, method.receiver);
+    } else if (disposal) {
+        let inputs = createList<PassingMode>();
+        appendRow(inputs, ownedPassing);
+        contract = new Contract(
+            null,
+            move(inputs),
+            new Loans(false, false),
+            new MemberEffects(effectDiffers, effectNever, effectDiffers),
+        );
     } else if (overload !== null) {
         const proof = program.rows.overloadSites.lookup(overload.site.position, overload.signature.position);
         if (proof === null) {
@@ -581,9 +592,10 @@ export class Ranges {
         const key = is<Call>(fact) ? fact.open : null;
         const required = is<RequirementKey>(key) ? key : null;
         const bounds = conditions(program, need.subject, required);
-        let path: uint32 = call.expands ? 1 : 0;
+        const disposal = is<Choice>(fact) && fact.disposal;
+        let path: uint32 = disposal ? 2 : call.expands ? 1 : 0;
         for (let i: uint32 = 0; i < bounds.count(); i += 1) {
-            const next = this.paths.count() + 2;
+            const next = this.paths.count() + 3;
             path = this.paths.insert(path, bounds.at(i).position, next) ?? next;
         }
         const overload = is<OverloadKey>(key) ? key : null;
@@ -592,7 +604,7 @@ export class Ranges {
         // The bounds alone do not describe the winners of a lexical overload.
         const prior = overload === null ? this.ends.insert(path, member, number) : this.byNeed.lookup(id.position, 0);
         if (prior === null) {
-            this.rows.add(declaredRange(program, this.index, move(bounds), required, overload, call));
+            this.rows.add(declaredRange(program, this.index, move(bounds), required, overload, disposal, call));
         }
         const chosen = prior ?? number;
         const first = this.byNeed.insert(id.position, 0, chosen);

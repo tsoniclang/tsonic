@@ -38,6 +38,8 @@ export function sameFact(program: Program, a: Fact, b: Fact): boolean {
     design();
 }
 
+/** [lld] Give mixed disposal one identity distinct from both kinds of type test.
+ * Attach it to the handoff of the written Start, with the operand's open type. */
 export class Question {
     readonly predicate: TypeId | null;
     readonly alternatives: IdList<TypeRow>;

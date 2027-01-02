@@ -1,6 +1,7 @@
 /** [lld]
  * Owns: What the state is about: a slot, a field of another subject, or which of two fields arrived first. One id for
  *   each, and the fields below a subject
+ * A physical-only join adds plain storage duty to an otherwise empty slot.
  * For a written form, require release at every owned slot of an end-bound
  * declared type. Never drop a finish duty or impose a duty on a loan.
  * Excludes: State

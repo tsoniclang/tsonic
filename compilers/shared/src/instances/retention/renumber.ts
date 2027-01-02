@@ -426,7 +426,7 @@ export class Renumbering {
             return new Await(this.maybe(op.result), this.value(op.task));
         }
         if (is<Background>(op)) {
-            return new Background(this.slot(op.value));
+            return new Background(this.slot(op.value), op.mixed);
         }
         if (is<Yield>(op)) {
             return new Yield(this.value(op.value));

@@ -107,6 +107,14 @@ export class ResolvedTargets implements Targets {
     open(type: TypeId): boolean {
         design();
     }
+    /** [lld] Classify an owned discarded call result from its declaration alone.
+     * True means every admitted result is a task. False means no task.
+     * Null requires the closed supplier to choose. Combine disjunctions by
+     * union and conjunctions by restriction, including the subject's bounds.
+     * Preserve an unknown result for an unresolved application. */
+    disposal(type: TypeId): boolean | null {
+        design();
+    }
     kind(type: TypeId): Kind {
         design();
     }

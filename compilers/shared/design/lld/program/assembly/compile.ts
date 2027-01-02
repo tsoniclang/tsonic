@@ -1,4 +1,6 @@
 /** [lld]
+ * Keep the declaration name of every proved overload winner, including
+ * members used only by an open operation.
  * Publish written binder names by variable identity and generic union
  * alias spellings independently of layout demand. Record a generic
  * routine's binder once at its definition site. Publish the open self

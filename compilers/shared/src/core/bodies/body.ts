@@ -111,6 +111,10 @@ export const omittedQuotes: uint32 = 1;
 export const omittedView: uint32 = 2;
 export const omittedSelection: uint32 = 4;
 
+export const joinedStorage: uint32 = 1;
+export const joinedRelease: uint32 = 2;
+export const joinedFallible: uint32 = 3;
+
 export class TypeIdentity implements ImplicitlyCopyable {
     readonly expression: uint32;
     readonly subject: TypeId;

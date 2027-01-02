@@ -2,7 +2,7 @@ import { Id } from "../../base/identity/id.js";
 import { IdList } from "../../base/identity/list.js";
 import { PairIndex } from "../../base/identity/pair-index.js";
 import { Uint32Vector, zeros } from "../../base/identity/uint32-vector.js";
-import type { Body, BodyRows } from "../../core/bodies/body.js";
+import { type Body, type BodyRows, joinedFallible } from "../../core/bodies/body.js";
 import { ClosureBuild } from "../../core/operations/build.js";
 import { Call, elementUse, EvaluationTarget } from "../../core/operations/call.js";
 import type { ScopeId } from "../../core/storage/marks.js";
@@ -167,7 +167,7 @@ export class Fallible {
         if (!row.content.owned()) {
             return false;
         }
-        if (this.course.body.rows.joinedEnd(slot) === 2) {
+        if (this.course.body.rows.joinedEnd(slot) === joinedFallible) {
             return true;
         }
         if (this.course.evidence.delayed(row.type)) {

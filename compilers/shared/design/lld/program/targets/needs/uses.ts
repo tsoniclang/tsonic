@@ -31,6 +31,9 @@ export class Uses {
         design();
     }
 
+    /** [lld] For disposal, the surviving call result identifies a reached site.
+     * A retained background handoff means detach, an erased handoff with an
+     * ordinary operand means end. Check this against the actual result type. */
     test(application: BodyId, site: Site): boolean | IdList<TypeRow> | null {
         design();
     }

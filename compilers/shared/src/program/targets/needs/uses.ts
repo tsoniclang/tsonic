@@ -3,7 +3,8 @@ import type { BodyList } from "../../rows/body-list.js";
 import { Id } from "../../../base/identity/id.js";
 import { IdList } from "../../../base/identity/list.js";
 import type { Body, TemplateTypes } from "../../../core/bodies/body.js";
-import { Call, TypeTest, Scalar, Interpolate } from "../../../core/bodies/expressions.js";
+import { kindTask } from "../../../types/domains/domains.js";
+import { Call, Start, TypeTest, Scalar, Interpolate } from "../../../core/bodies/expressions.js";
 import { ExpressionRef, Point, StatementRef, type Occurrence } from "../../../core/bodies/structure.js";
 import {
     type BodyId,
@@ -169,6 +170,25 @@ export class Uses {
         const point = site.at;
         if (!is<Point>(point) || !is<ExpressionRef>(point.node)) {
             throw new Error("No type question at this site");
+        }
+        const written = this.needs.written;
+        const form = written.body(this.selected, written.form(application));
+        const expression: borrow<PublishedExpression> = form.expression(point.node).kind;
+        if (is<Start<Use>>(expression) && expression.background) {
+            const input = written.here(application, expression.task.expression);
+            const local = this.local(application, site);
+            if (input === null && local === null) {
+                return null;
+            }
+            if (!is<ExpressionRef>(input)) {
+                throw new Error("A disposal lost its result");
+            }
+            const closed = this.selected.body(this.number(application), new Host());
+            const task = this.program.types.kind(closed.expression(input).type).same(kindTask);
+            if (task !== (local !== null)) {
+                throw new Error("A disposal does not match the selected result");
+            }
+            return task;
         }
         const source = this.source(application, point);
         const member = this.member(application, site);

@@ -135,6 +135,7 @@ export interface Targets {
     size(extent: TypeId): uint32;
     // The type of the values of a map.
     kind(type: TypeId): Kind;
+    disposal(type: TypeId): boolean | null;
     open(type: TypeId): boolean;
     delivery(from: TypeId, seen: TypeId): DeliveryId;
     receiver(node: NodeId): NodeId | null;

@@ -143,7 +143,11 @@ export class Shape implements ImplicitlyCopyable {}
 export class Choice implements ImplicitlyCopyable {
     readonly point: Point;
     readonly test: uint32;
-    constructor(point: Point, test: uint32) {
+    readonly disposal: boolean;
+    readonly absence: boolean;
+    constructor(point: Point, test: uint32, disposal: boolean, absence: boolean) {
+        this.absence = absence;
+        this.disposal = disposal;
         this.point = point;
         this.test = test;
     }

@@ -99,6 +99,9 @@ export class Range {
 }
 
 /** [lld] One range for equal bounds, member and CallRange. Form it at the first question and keep it. */
+/** [lld] A mixed disposal consumes one owned input without waiting.
+ * Its executor requirement differs by supplier. Its contract must never
+ * alias a type test or another need on the same subject. */
 export class Ranges {
     /** [lld] Use declaration evidence published before either target selection or carrying.
      * No graph of symbolic effects or closed application ids passes the program boundary. */

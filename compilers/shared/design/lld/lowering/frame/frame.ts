@@ -91,6 +91,7 @@ export interface Targets {
     output(type: TypeId): PassingMode;
     size(extent: TypeId): uint32;
     kind(type: TypeId): Kind;
+    disposal(type: TypeId): boolean | null;
     open(type: TypeId): boolean;
     delivery(from: TypeId, seen: TypeId): DeliveryId;
     receiver(node: NodeId): NodeId | null;

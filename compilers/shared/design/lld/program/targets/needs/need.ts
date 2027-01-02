@@ -119,11 +119,17 @@ export class Constant implements ImplicitlyCopyable {
 
 export class Shape implements ImplicitlyCopyable {}
 
-/** [lld] The test that keeps or drops statements. An ordinary condition on a number is no choice. */
+/** [lld] A checked type question, including the whole disposal of a discarded
+ * result when the declaration allows both tasks and ordinary values. In that
+ * case the answer consumes the operand once. True detaches with the report
+ * and false ends the ordinary value. Absence identifies a single null arm,
+ * independent of the subject's layout. An ordinary numeric condition is no choice. */
 export class Choice implements ImplicitlyCopyable {
     readonly point: Point;
     readonly test: uint32;
-    constructor(point: Point, test: uint32) {
+    readonly disposal: boolean;
+    readonly absence: boolean;
+    constructor(point: Point, test: uint32, disposal: boolean, absence: boolean) {
         design();
     }
 }

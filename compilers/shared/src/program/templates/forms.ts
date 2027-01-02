@@ -19,7 +19,7 @@ import type { Arena } from "../../base/identity/arena.js";
 import { Id } from "../../base/identity/id.js";
 import { PairIndex } from "../../base/identity/pair-index.js";
 import { Uint32Vector, zeros } from "../../base/identity/uint32-vector.js";
-import type { Body, TemplateTypes } from "../../core/bodies/body.js";
+import { type Body, type TemplateTypes, joinedStorage, joinedRelease, joinedFallible } from "../../core/bodies/body.js";
 import type { BodyStamps } from "../../core/bodies/structure.js";
 import { Scalar } from "../../types/domains/value.js";
 import type { Shared } from "../applications/instantiate.js";
@@ -51,24 +51,25 @@ import { type borrow, Error, is, move, type mut, type uint32 } from "../../platf
 import { appendRow, createList, rowAt, rowCount } from "../../platform/list.js";
 import type { TypeId } from "../../types/rows/type-rows.js";
 import type { Effects } from "../../verify/effects/effects.js";
-import { dutyRelease } from "../../verify/state/evidence.js";
+import { dutyPlain, dutyRelease } from "../../verify/state/evidence.js";
 import { Facts, Group, type Pending, Projected } from "../applications/pending.js";
 import { BodyEvidence } from "../applications/sites.js";
 
 function level(evidence: BodyEvidence, effects: Effects, type: TypeId): uint32 {
-    if (!evidence.duty(type).same(dutyRelease)) {
-        return 0;
+    const duty = evidence.duty(type);
+    if (!duty.same(dutyRelease)) {
+        return duty.same(dutyPlain) ? joinedStorage : 0;
     }
     if (evidence.unreliable(type)) {
-        return 2;
+        return joinedFallible;
     }
     const hooks = evidence.hooks(type);
     for (let i: uint32 = 0; i < hooks.count(); i += 1) {
         if (effects.fails(hooks.at(i))) {
-            return 2;
+            return joinedFallible;
         }
     }
-    return 1;
+    return joinedRelease;
 }
 
 // Partition by declaration. Closed proofs keep their decisions. Only the
@@ -105,7 +106,7 @@ function partition(pending: Pending, facts: Facts): Uint32Vector {
     return move(result);
 }
 
-// No work < total end < fallible end. Each declaration in a group has
+// No work < physical storage < total end < fallible end. Each declaration in a group has
 // exactly one maximum, including when opposite arguments need an end.
 class Duties {
     private positions: PairIndex;

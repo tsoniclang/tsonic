@@ -1,3 +1,4 @@
+import { joinedRelease, joinedFallible } from "../../../core/bodies/body.js";
 import { endType } from "../../../core/bodies/accesses.js";
 import { wholeSlot } from "../../../core/bodies/fillers.js";
 import { Id } from "../../../base/identity/id.js";
@@ -239,10 +240,14 @@ export class Actions {
                 type !== null &&
                 scope.selected.contents.throws(type) &&
                 !scope.selected.failures.release(type);
-            if (is<Possible>(action.failure) && (joined === 2 || (!empty && !total))) {
+            if (is<Possible>(action.failure) && (joined === joinedFallible || (!empty && !total))) {
                 this.failing.replace(i, 1);
             }
-            if (this.fails(id) || joined !== 0 || (!omitted && required(program, code, action.work, type, scope))) {
+            if (
+                this.fails(id) ||
+                joined >= joinedRelease ||
+                (!omitted && required(program, code, action.work, type, scope))
+            ) {
                 this.requiredWork.replace(i, 1);
             }
             if (this.semantic(id) || storage.retained(code, id, action.work)) {

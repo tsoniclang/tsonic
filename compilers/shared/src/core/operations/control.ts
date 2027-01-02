@@ -125,8 +125,10 @@ export class Start implements ImplicitlyCopyable {
 // The thread owns the result of a call that stands alone. Delivery never suspends this body.
 export class Background implements ImplicitlyCopyable {
     readonly value: SlotId;
+    readonly mixed: boolean;
 
-    constructor(value: SlotId) {
+    constructor(value: SlotId, mixed: boolean) {
+        this.mixed = mixed;
         this.value = value;
     }
 }

@@ -40,15 +40,7 @@ import { Place, type Step, type Taken } from "../../core/storage/place.js";
 import { Run, type BodyPool } from "../../core/storage/run.js";
 import { Error, is, move, type owned, type mut, type uint32 } from "../../platform/core.js";
 import { appendRow, createList, editRow, type List, popRow, rowAt, rowCount } from "../../platform/list.js";
-import {
-    kindAbsence,
-    kindTask,
-    kindVariable,
-    kindApplication,
-    kindString,
-    kindUnion,
-    kindVoid,
-} from "../../types/domains/domains.js";
+import { kindAbsence, kindString, kindUnion, kindVoid } from "../../types/domains/domains.js";
 import { ownedPassing, readPassing, type PassingMode, type TypeId } from "../../types/rows/type-rows.js";
 import { OpenNumber } from "../../types/builtins/open-numbers.js";
 import { Scalar } from "../../types/domains/value.js";
@@ -144,14 +136,13 @@ function background(frame: mut<Frame>, row: TypedExpression, value: Id<Slot>): v
     if (!slot.content.owned()) {
         return;
     }
-    const kind = frame.targets.kind(slot.type);
-    // Substitution removes the transfer if an open result turns out to be an ordinary value.
-    if (kind.same(kindTask) || kind.same(kindVariable) || kind.same(kindApplication)) {
+    const task = frame.targets.disposal(slot.type);
+    if (task !== false) {
         const origin = new Origin(row.node, roleWritten);
         const type = frame.targets.primitive(kindVoid);
         frame.occurrences.wrap(frame.builder, origin, type);
         const at = frame.builder.point(new HandoffPhase());
-        frame.emitAt(origin, new Background(value), at);
+        frame.emitAt(origin, new Background(value, task === null), at);
         const task = frame.occurrences.child(at);
         frame.occurrences.endExpression(frame.builder, new Start<Child>(task, true), ownedPassing, null);
     }

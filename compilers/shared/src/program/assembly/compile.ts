@@ -551,6 +551,7 @@ function publishDeclarations(bindings: Bindings, headers: Headers, rows: mut<Pro
                 throw new Error("Missing signature of a proved scalar overload");
             }
             appendRow(winners, memberProof(headers, method, header));
+            name(bindings, method, rows);
         }
         rows.overloadSites.insert(calls.site(i), calls.signature(i), rowCount(rows.overloads));
         appendRow(rows.overloads, move(winners));

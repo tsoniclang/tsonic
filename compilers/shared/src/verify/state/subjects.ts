@@ -2,14 +2,14 @@ import { Arena } from "../../base/identity/arena.js";
 import { Id } from "../../base/identity/id.js";
 import { PairIndex } from "../../base/identity/pair-index.js";
 import { Uint32Vector, zeros } from "../../base/identity/uint32-vector.js";
-import type { Body } from "../../core/bodies/body.js";
+import { type Body, joinedStorage, joinedRelease } from "../../core/bodies/body.js";
 import type { ScopeId } from "../../core/storage/marks.js";
 import type { Origin } from "../../core/storage/origin.js";
 import { ArmStep, FieldStep, type Place, type PlaceId, type Step } from "../../core/storage/place.js";
 import { Slot, type SlotId } from "../../core/storage/slot.js";
 import { type borrow, type ImplicitlyCopyable, is, move, type mut, type uint32 } from "../../platform/core.js";
 import { ownedPassing, type TypeId } from "../../types/rows/type-rows.js";
-import { type Duty, dutyFinish, dutyNothing, dutyRelease, type Evidence } from "./evidence.js";
+import { type Duty, dutyFinish, dutyNothing, dutyPlain, dutyRelease, type Evidence } from "./evidence.js";
 import { leniency } from "./remainder.js";
 
 // A slot has the same position as its subject.
@@ -106,8 +106,14 @@ export class Subjects {
             const id = new Id<Slot>(position);
             const slot: Slot = body.rows.slots.at(id);
             const ordinary = slotDuty(slot, evidence, judges);
-            const joined = slot.content.owned() && body.rows.joinedEnd(id) !== 0 && !ordinary.same(dutyFinish);
-            rows.add(new SlotSubject(id, slot.type, joined ? dutyRelease : ordinary));
+            const joined: uint32 = slot.content.owned() ? body.rows.joinedEnd(id) : 0;
+            let duty = ordinary;
+            if (joined >= joinedRelease && !ordinary.same(dutyFinish)) {
+                duty = dutyRelease;
+            } else if (joined === joinedStorage && ordinary.same(dutyNothing)) {
+                duty = dutyPlain;
+            }
+            rows.add(new SlotSubject(id, slot.type, duty));
         }
         this.body = body;
         this.evidence = evidence;

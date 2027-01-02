@@ -114,10 +114,13 @@ export class Start implements ImplicitlyCopyable {
     }
 }
 
+/** [lld] A mixed handoff delegates the whole consumption to one supplier.
+ * Retain that property across renumbering and closed proof reuse. */
 export class Background implements ImplicitlyCopyable {
     readonly value: SlotId;
+    readonly mixed: boolean;
 
-    constructor(value: SlotId) {
+    constructor(value: SlotId, mixed: boolean) {
         design();
     }
 }

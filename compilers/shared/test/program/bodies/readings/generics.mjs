@@ -132,6 +132,9 @@ export function genericCases() {
         branchEnds,
         closedFunctionHead,
         wholeChoice,
+        discardedCalls,
+        absenceQuestion,
+        storageJoinOrder,
         voidCallbackField,
         arithmeticProof,
         loanLayout,
@@ -295,6 +298,76 @@ function subjectRows(api, source, name) {
         .map(({ number, device }) => api.readingBody(selected, number, device))
         .filter(row => row.definition.name === name);
     return { assembly, selected, rows };
+}
+
+function absenceQuestion(api) {
+    const { assembly, selected, rows } = subjectRows(
+        api,
+        `
+        function count<K>(rows:(K|null)[]):uint32 {
+            let n:uint32 = 0;
+            for (const value of rows) { if (value !== null) { n += 1; } }
+            return n;
+        }
+        export function run():uint32 { return count<int32>([1,null,2]); }
+    `,
+        "count",
+    );
+    assert.equal(rows.length, 1);
+    assert.deepEqual(api.disposalPlan(assembly, selected, rows[0].number), [0, 0, 1, 0]);
+}
+
+function discardedCalls(api) {
+    const text = "call<int32,string>(1, text);";
+    const task = "call<int32,Task<void>>(2, wait);";
+    const numbers = "call<int32,int32>(3, echo);";
+    for (const [parameters, result, calls, expected, answers] of [
+        ["T,U", "U", text, [1, 1, 0], [0]],
+        ["T,U", "U", task, [1, 1, 0], [1]],
+        ["T,U", "U", text + task, [1, 1, 0], [0, 1]],
+        ["T,U", "U", task + text, [1, 1, 0], [0, 1]],
+        ["T,U extends int32 | uint32", "U", numbers, [0, 0, 0], []],
+        ["T", "Task<void>", "call<int32>(4, wait);", [1, 0, 0], []],
+    ]) {
+        const source = `
+            function call<${parameters}>(item:T, f:(item:T)=>${result}):void { f(item); }
+            function text(item:int32):string { return "ok"; }
+            function echo(item:int32):int32 { return item; }
+            async function pause():Task<void> {}
+            async function wait(item:int32):Task<void> { await pause(); }
+            export async function run():Task<void> { ${calls} }
+        `;
+        const { assembly, selected, rows } = subjectRows(api, source, "call");
+        assert.equal(rows.length, Math.max(1, answers.length), source);
+        for (const { number } of rows) {
+            assert.deepEqual(
+                api.disposalPlan(assembly, selected, number),
+                [expected[0], expected[1], 0, expected[2]],
+                source,
+            );
+        }
+        assert.deepEqual(api.supplierTests(assembly, selected, rows[0].number).sort(), answers, source);
+    }
+}
+
+function storageJoinOrder(api) {
+    const calls = ["learn<int32>(true,1);", "learn<Job>(false,new Job());"];
+    for (const order of [calls, [...calls].reverse()]) {
+        const source = `
+            class Job { names:string[]; constructor() { this.names = ["job"]; } }
+            function take<V>(v:owned<V>):void {}
+            function learn<V>(flag:boolean,value:owned<V>):void {
+                if (flag) { take<V>(move(value)); }
+            }
+            export function run():void { ${order.join(" ")} }
+        `;
+        const { assembly, selected, rows } = subjectRows(api, source, "learn");
+        assert.equal(rows.length, 2);
+        const needs = api.coverageNeeds(assembly, selected);
+        for (const { number } of rows) {
+            assert.equal(api.coverageProperty(assembly, selected, needs, number), 0, source);
+        }
+    }
 }
 
 function wholeChoice(api) {

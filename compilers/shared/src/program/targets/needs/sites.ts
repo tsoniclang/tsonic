@@ -2,6 +2,8 @@ import { variables } from "./substitution.js";
 import { declared } from "../families.js";
 import type { BodyList } from "../../rows/body-list.js";
 import type { OperationRow } from "../../../core/operations/operation.js";
+import { kindAbsence } from "../../../types/domains/domains.js";
+import { Background } from "../../../core/operations/control.js";
 import { Test } from "../../../core/operations/compute.js";
 import { Id } from "../../../base/identity/id.js";
 import { IdList } from "../../../base/identity/list.js";
@@ -546,6 +548,20 @@ class Collect {
         for (let i: uint32 = 0; i < proof.rows.operations.count(); i += 1) {
             const id = new Id<OperationRow>(i);
             const test = proof.row(id).operation;
+            if (is<Background>(test) && test.mixed) {
+                const next = rowCount(this.tests);
+                const prior = this.named.insert(2, 0, next);
+                if (prior === null) {
+                    appendRow(this.tests, new Question(null, new IdList<TypeRow>()));
+                }
+                const point = proof.structure().link(id).point;
+                this.add(
+                    open.slots.at(test.value.position),
+                    new Choice(point, prior ?? next, true, false),
+                    new Site(path, point),
+                );
+                continue;
+            }
             if (!is<Test>(test) || !this.program.types.open(test.view)) {
                 continue;
             }
@@ -572,13 +588,17 @@ class Collect {
                 appendRow(this.tests, new Question(predicate, move(alternatives)));
             }
             const point = proof.structure().link(id).point;
-            this.add(test.view, new Choice(point, prior ?? next), new Site(path, point));
+            const absence =
+                predicate === null &&
+                test.arms.count === 1 &&
+                this.program.types.kind(proof.rows.pool.at(test.arms, 0)).same(kindAbsence);
+            this.add(test.view, new Choice(point, prior ?? next, false, absence), new Site(path, point));
         }
         this.exits(body, path);
     }
 
     private question(this: mut<Collect>, start: uint32, term: TypeId): uint32 {
-        const next = this.questions.count() + 2;
+        const next = this.questions.count() + 3;
         return this.questions.insert(start, term.position, next) ?? next;
     }
 }
