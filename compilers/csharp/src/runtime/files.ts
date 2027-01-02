@@ -7,6 +7,7 @@ export function needsFault(used: Runtime): boolean {
         used.tasks ||
         used.pending ||
         used.bindings ||
+        used.functions ||
         used.numbers ||
         used.faults ||
         used.collections ||
@@ -57,17 +58,22 @@ export function runtimeFiles(used: Runtime): string[] {
     if (used.small) {
         files.push("numbers/SmallFloat.cs");
     }
-    const loans = used.tasks || used.addresses || used.bindings || used.objects || used.records || used.foreign;
+    const loans =
+        used.tasks || used.addresses || used.bindings || used.functions || used.objects || used.records || used.foreign;
     if (used.readJoin) {
         files.push("storage/Ref.cs");
     }
     if (loans) {
         files.push("storage/Loan.cs");
     }
-    if (used.bindings || used.tasks) {
+    if (used.bindings) {
         files.push("storage/Binding.cs");
     }
-    if (used.pending || used.bindings || used.tasks) {
+    const functions = used.functions || used.bindings || used.tasks;
+    if (functions) {
+        files.push("storage/Callable.cs");
+    }
+    if (used.pending || functions) {
         files.push("storage/Pending.cs");
     }
     if (used.scalarReader) {

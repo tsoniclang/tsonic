@@ -196,6 +196,13 @@ function release(symbols: Symbols, value: ReleaseValue): string {
             call = releaseHome(symbols, stored, place, call);
         }
     }
+    if (value.callable) {
+        const called = value.caller ? ", " + symbols.executor.caller : "";
+        call = value.push
+            ? `${symbols.support("Callable")}.Push(ref pending, ref ${place});`
+            : `${symbols.support("Callable")}.End(ref ${place}${called});`;
+        return collect(symbols, call, value.collect);
+    }
     if (group !== null) {
         const action = value.binding
             ? symbols.support("Binding")

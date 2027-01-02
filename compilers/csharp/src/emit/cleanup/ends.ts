@@ -206,10 +206,12 @@ function endRange(frame: mut<Frame>, source: Source, end: EndRange): void {
 // What a function or an implementation holds can need the executor of the caller for its own end.
 function endOwner(frame: mut<Frame>, source: Source, type: TypeId, value: uint32, release: string): uint32 {
     const kind = source.program.types.kind(type);
-    if (
-        (kind.same(kindCallable) || kind.same(kindInterface)) &&
-        source.layout.shapes.selected.facts.needsExecutorRelease(type)
-    ) {
+    const called = source.layout.shapes.selected.facts.needsExecutorRelease(type);
+    if (kind.same(kindCallable)) {
+        const caller = called ? `, ${frame.routine.caller})` : ")";
+        return frame.add(runtimeCall("Callable", [".End(ref ", caller], [value]));
+    }
+    if (kind.same(kindInterface) && called) {
         const run = ".Run(" + frame.routine.caller + ", ref ";
         return frame.add(runtimeCall("Work<global::Tsonic.Runtime.Binding>", [run, ")"], [value]));
     }

@@ -6,15 +6,19 @@ import type { TypeRow } from "@types/rows/type-rows";
 import type { Program } from "@program/rows/program";
 import type { Layout } from "../../layout/layout.js";
 import { armType } from "../../layout/typing.js";
-import { Member, Reference } from "../../tree/expression.js";
+import { Reference } from "../../tree/expression.js";
 import { Routine } from "../../tree/routine.js";
 import type { Tree } from "../../tree/tree.js";
 import { EndStack, expand, stepRelease } from "./step.js";
 
-export function environmentEnd(layout: mut<Layout>, method: uint32): Routine | null {
+// The end of an arrow ends its captures, the last one first.
+export function environmentEnd(layout: mut<Layout>, arrow: Routine): Routine | null {
     const steps = new EndStack(layout.shapes, layout.releasing);
-    const body = layout.shapes.body(method);
-    let end = new Routine(method, new Type(`E${method}`));
+    const body = layout.shapes.body(arrow.method);
+    let end = new Routine(arrow.method, new Type(arrow.base));
+    for (const slot of arrow.captures) {
+        end.variables.push(arrow.variables[slot]);
+    }
     let i = rowCount(body.signature.captures);
     while (i !== 0) {
         i -= 1;
@@ -28,9 +32,7 @@ export function environmentEnd(layout: mut<Layout>, method: uint32): Routine | n
         if (layout.releasing.throws(field.type)) {
             end.collecting = true;
         }
-        let place = new Reference(0);
-        place.fields.push(new Member("f", i));
-        stepRelease(steps, field.type, place, end, layout.releasing.group(field.type));
+        stepRelease(steps, field.type, new Reference(i), end, layout.releasing.group(field.type));
     }
     if (end.statements.len() === 0) {
         return null;
@@ -51,7 +53,9 @@ export function stepped(program: Program, layout: Layout, tree: mut<Tree>, used:
         step.authored = layout.shapes.table.endNames[id];
         if (!step.result.emptyArray) {
             step.element = element.position;
-            step.elementBinding = armType(layout.shapes, element).binding;
+            const item = armType(layout.shapes, element);
+            step.elementBinding = item.binding && !item.callable;
+            step.elementCallable = item.callable;
         }
         if (layout.shapes.selected.facts.needsExecutorRelease(type)) {
             step.executor = layout.executor;

@@ -112,9 +112,7 @@ function importValue(symbols: Symbols, lines: mut<string[]>, shape: Projection):
         }
     }
     if (slot.type.storage()) {
-        lines.push(
-            `        return value${slot.type.operation("Take")}; } finally { value${slot.type.operation("End")}; }`,
-        );
+        lines.push(`        return ${slot.type.taken("value")}; } finally { ${slot.type.ended("value")}; }`);
     } else {
         lines.push("        return value;");
     }

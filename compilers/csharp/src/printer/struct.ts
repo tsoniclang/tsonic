@@ -4,7 +4,7 @@ import type { Notes } from "../tree/notes.js";
 import { tagged } from "./code.js";
 import { addressType } from "./machine/pointer.js";
 import { attributes, inlineHint } from "./attribute.js";
-import { typeName, type Symbols } from "./types.js";
+import { typeName, type Symbols, movesOnly } from "./types.js";
 import { type Placement, type Struct } from "../tree/item.js";
 
 export function printLayouts(widths: Set<uint32>, rawAddress: boolean, views: string, compare: boolean): string {
@@ -107,11 +107,8 @@ export function printType(item: Struct, members: string[] | null, symbols: Symbo
     }
     if (stored) {
         const name = symbols.spelling(item.definition());
-        if (copied) {
-            lines.push(
-                `    ${name} ${symbols.support("StoredValue")}<${name}>.Duplicate() => this${item.type.operation("Copy")};`,
-            );
-        }
+        const copy = copied ? `this${item.type.operation("Copy")}` : movesOnly;
+        lines.push(`    ${name} ${symbols.support("StoredValue")}<${name}>.Duplicate() => ${copy};`);
         lines.push(
             `    void ${symbols.support("StoredValue")}<${name}>.Release(object? caller) => End${item.type.storageSuffix}(${executor.isEmpty() ? "" : `(${executor})caller!`});`,
         );

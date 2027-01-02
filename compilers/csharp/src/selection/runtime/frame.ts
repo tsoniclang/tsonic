@@ -63,6 +63,8 @@ export function selectFrame(
         armTag(program, layout.shapes.table.generics, answer, flag),
         new RootRights(rights, stop, cancel.position, wake, program.types.argument(result, wake).position),
     );
+    root.poll = poll.position;
+    root.end = end.position;
     const report = driver.report;
     if (report !== null) {
         root.report = selected.facts.bodies.instance(report);

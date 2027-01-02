@@ -1,3 +1,4 @@
+import { Callables } from "./callable.js";
 import { type Choice, type ItemPolicy, type HookPolicy } from "./choice.js";
 import { Applied } from "./applied.js";
 import type { ImplicitlyCopyable } from "@platform/core";
@@ -21,7 +22,7 @@ export class Receiver {
 
 export class Dispatch {
     executor: string;
-    slot: uint32 | null;
+    readonly slot: uint32;
     receivers: Receiver[];
     kept: Set<uint32>;
     receiversKept: Set<uint32>;
@@ -29,13 +30,11 @@ export class Dispatch {
     result: Type;
     inputs: Variable[];
     targets: uint32[];
-    adapters: uint32[];
-    environments: Set<uint32>;
     managed: boolean;
 
-    constructor(id: uint32, result: Type) {
+    constructor(id: uint32, slot: uint32, result: Type) {
         this.executor = "";
-        this.slot = null;
+        this.slot = slot;
         this.receivers = [];
         this.kept = new Set<uint32>();
         this.receiversKept = new Set<uint32>();
@@ -43,8 +42,6 @@ export class Dispatch {
         this.result = result;
         this.inputs = [];
         this.targets = [];
-        this.adapters = [];
-        this.environments = new Set<uint32>();
         this.managed = false;
     }
 }
@@ -87,6 +84,9 @@ export class RootCalls implements ImplicitlyCopyable {
     readonly answer: Type;
     readonly present: uint32;
     readonly rights: RootRights;
+    // The function types of the two inputs.
+    poll: uint32;
+    end: uint32;
 
     constructor(body: uint32, executor: string, answer: Type, present: uint32, rights: RootRights) {
         this.body = body;
@@ -95,6 +95,8 @@ export class RootCalls implements ImplicitlyCopyable {
         this.present = present;
         this.rights = rights;
         this.report = null;
+        this.poll = 0;
+        this.end = 0;
     }
 }
 
@@ -126,7 +128,9 @@ export class Tree {
     choices: Choice[];
     items: ItemPolicy[];
     hooks: HookPolicy[];
-    environments: Routine[];
+    // The ends of the captures of an arrow, by the arrow.
+    environments: Map<uint32, Routine>;
+    callables: Callables;
     unwind: Routine[];
     constants: Data[];
     methods: Routine[];
@@ -144,7 +148,8 @@ export class Tree {
         this.choices = [];
         this.items = [];
         this.hooks = [];
-        this.environments = [];
+        this.environments = new Map<uint32, Routine>();
+        this.callables = new Callables();
         this.unwind = [];
         this.constants = [];
         this.methods = [];

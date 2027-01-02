@@ -3,7 +3,7 @@ import { printVector } from "./simd.js";
 import { printPointer } from "../machine/pointer.js";
 import { type Symbols, typeName } from "../types.js";
 import { tagged } from "../code.js";
-import { withCaller } from "./executor.js";
+import { functionBase, functionCall } from "./callable.js";
 
 function suspend(symbols: Symbols, lines: mut<string[]>, row: Adapter): void {
     const subscription = row.subscription;
@@ -12,17 +12,24 @@ function suspend(symbols: Symbols, lines: mut<string[]>, row: Adapter): void {
     }
     const action = row.delegates[0].type;
     const question = tagged(symbols, subscription.question, row.inputs.len() === 3 ? subscription.present : 0, "a2");
-    const deliver = "global::Tsonic.Runtime.Binding.Import(signal)";
+    const deliver = `Imported${row.delegates[0].id}.From(signal)`;
     const install = subscription.install;
     const args = symbols.passed(install, `a0, a1, ${question}, ${deliver}`);
     const stop = subscription.stop;
-    const cancel = withCaller(symbols.executor.caller, symbols.executor.callable(stop), "stop");
+    const base = functionBase(symbols, stop);
+    const cancel = functionCall(
+        symbols,
+        stop,
+        `((${base})stop)`,
+        [],
+        symbols.executor.callable(stop) ? "executor" : "",
+    );
     lines.push("        return global::Tsonic.Runtime.Registration.Start(resume => {");
     lines.push(
         `            var signal = new ${action}(value => resume(value.HasValue ? value.Value.Exception : null));`,
     );
     lines.push(`            return ${symbols.applied(install)}(${args});`);
-    lines.push(`        }, stop => D${stop}(${cancel}));`);
+    lines.push(`        }, stop => ${cancel});`);
 }
 
 function hostFailure(lines: mut<string[]>, row: Adapter): void {

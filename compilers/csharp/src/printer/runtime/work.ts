@@ -1,6 +1,6 @@
 import type { Routine } from "../../tree/routine.js";
 import { control, actions } from "../control.js";
-import { typeName, type Symbols } from "../types.js";
+import { typeName, type Symbols, movesOnly } from "../types.js";
 
 // The executor and the names of this body, outside of every method.
 function begin(symbols: mut<Symbols>, row: Routine, home: uint32 | null): void {
@@ -11,10 +11,9 @@ function begin(symbols: mut<Symbols>, row: Routine, home: uint32 | null): void {
 
 // A top-level action, including a whole tag test, is one resume point.
 // A push always ends that action. Advance before it can grow the buffer.
-export function work(symbols: mut<Symbols>, lines: mut<string[]>, row: Routine, environment: boolean): void {
+export function work(symbols: mut<Symbols>, lines: mut<string[]>, row: Routine): void {
     begin(symbols, row, null);
-    const action = environment ? `partial struct E${row.method}` : `readonly struct Unwind${row.authored}`;
-    lines.push(`    internal ${action} : ${symbols.support("PendingAction")}`);
+    lines.push(`    internal readonly struct Unwind${row.authored} : ${symbols.support("PendingAction")}`);
     lines.push("    {");
     lines.push(`    public static void Step(ref ${symbols.support("Pending")} pending)`);
     lines.push("    {");
@@ -33,9 +32,8 @@ function body(symbols: mut<Symbols>, lines: mut<string[]>, row: Routine): void {
         const action = row.elementBinding
             ? symbols.support("Binding")
             : `CompilerServices.Unwind${symbols.executor.endNames[element]}`;
-        lines.push(
-            `        if (value.Count() != 0) ${symbols.support("Work")}<${action}>.Push(ref pending, ref value.DetachLast());`,
-        );
+        const push = row.elementCallable ? symbols.support("Callable") : `${symbols.support("Work")}<${action}>`;
+        lines.push(`        if (value.Count() != 0) ${push}.Push(ref pending, ref value.DetachLast());`);
         lines.push(`        else { value.End(${symbols.spelling(symbols.executor.of(row.result))}); pending.Pop(); }`);
         return;
     }
@@ -64,14 +62,15 @@ export function policy(symbols: mut<Symbols>, lines: mut<string[]>, row: Routine
     );
     lines.push("    {");
     lines.push("        public bool Releases => true;");
-    if (row.result.copyMethod()) {
-        const copy = row.result.storage() ? row.result.copyOf("value") : "value";
-        lines.push(`        public ${type} Copy(${type} value) => ${copy};`);
-    }
+    const copied = row.result.storage() ? row.result.copyOf("value") : "value";
+    const copy = row.result.copyMethod() ? copied : movesOnly;
+    lines.push(`        public ${type} Copy(${type} value) => ${copy};`);
     lines.push(`        public bool Called => ${demanded ? "true" : "false"};`);
     if (demanded) {
         lines.push(`        private ${row.executor}? owner = caller;`);
         lines.push(`        public void Enter(object caller) => owner = (${row.executor})caller;`);
+    } else {
+        lines.push("        public void Enter(object caller) { }");
     }
     const actual = demanded
         ? 'owner ?? throw new global::System.InvalidOperationException("Release without its executor"), '

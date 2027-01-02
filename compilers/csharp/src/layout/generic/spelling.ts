@@ -3,7 +3,7 @@ import { applied, inlineCount, fieldRun, ownStruct } from "../class.js";
 import { argumentsOf, formKey, openField } from "../application.js";
 import { carrierBlock, carrierUnsafeCell } from "@types/rows/carrier";
 import { ClassType, ConstructorType, StaticValue, Variable, type TypeId } from "@types/rows/type-rows";
-import { kindArray, kindUnion } from "@types/domains/domains";
+import { kindArray, kindCallable, kindUnion } from "@types/domains/domains";
 import { optionalPayload } from "@program/types/type-contents";
 import type { Definitions } from "@program/targets/definitions";
 import type { Program } from "@program/rows/program";
@@ -67,7 +67,21 @@ export function spellable(program: Program, source: Definitions, limits: Limits,
     if (optionalPayload(program, written.type) !== null) {
         return false;
     }
-    // The alternatives of an open union without a name of its own are part of its name. A function value has one form.
+    if (kind.same(kindCallable)) {
+        for (let i: uint32 = 0; i < program.types.parameterCount(declared); i += 1) {
+            const part = new Written(
+                program.types.parameterType(declared, i),
+                program.types.parameterType(written.type, i),
+                0,
+            );
+            if (!spellable(program, source, limits, part)) {
+                return false;
+            }
+        }
+        const output = new Written(program.types.resultType(declared), program.types.resultType(written.type), 0);
+        return spellable(program, source, limits, output);
+    }
+    // The alternatives of an open union without a name of its own are part of its name.
     if (!applied(program, declared)) {
         return !kind.same(kindUnion);
     }

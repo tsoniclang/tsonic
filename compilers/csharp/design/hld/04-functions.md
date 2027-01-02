@@ -228,7 +228,9 @@ A function value is an object of a class that derives from the abstract class of
 
 **No captures.** The class has one object in a static field, `internal static readonly After Shared = new();`. Nothing is allocated where the value is used.
 
-**A named function or a function of another assembly.** The class calls it. It has no captures and one object as well.
+**A named function or a function of another assembly.** The class calls it. It has no captures and one object as well. `CompilerServices` contains it, with the name of the function: `DoubleFunction`. The same function as a value of two types has two classes.
+
+**An input that the body keeps or needs as an object.** `Invoke` has the form of the type, and the body makes the object at its start: `var itemLoan = Loan.Snapshot(item);`.
 
 **A waiting or yielding body.** `Invoke` starts the activation as any other function does. The activation has the object as a field and reads the captures through it. The same holds for the local function of a simple wait, which reads them directly.
 
@@ -238,14 +240,15 @@ A function value is an object of a class that derives from the abstract class of
     {
         internal virtual bool Releases => false;
         public virtual void Step(ref Pending pending) => pending.Pop();
-        internal static void End<F>(ref F? value) where F : Callable { … }
+        internal static void End<F>(ref F value, object? caller = null) where F : Callable? { … }
+        internal static void Push<F>(ref Pending pending, ref F value) where F : Callable? { … }
     }
 
 A class whose captures have something to end overrides both members. It is its own entry of the work list of [part 3](03-loans-and-releases.md), so a deep chain of functions ends without recursion and without another object. `move(() => use(a, b))` ends b before a, also on failure. The owner takes the object out of its place first and then runs the end, so a second end finds nothing. A lent function is the same reference, and its holder has nothing to end.
 
 **A call** is `f.Invoke(item)`. If shared knows the one function behind it, the static type of the local is its class and the call needs no table. A call that takes the captures, as for `once<() => T>`, first takes the object out of its place. The captures leave it through the events that shared supplies, and the remaining ones end in the body.
 
-**A delegate of C#.** An incoming delegate is a class as well, `Imported3(Func<int, int> target)`, and `Invoke` converts the inputs, calls it and turns an exception into a failure. Its end disposes the target. An outgoing value is a `CallbackOwner` whose method is the delegate. If such a delegate comes back, `Import` finds the function inside and returns it. `Callback`, `Entry` and `Job` call `target.Invoke`.
+**A delegate of C#.** An incoming delegate is a class as well, `Imported3(Func<int, int> function, bool owns)`. `Invoke` converts the inputs, calls the delegate and turns an exception into a failure. The end of an owner disposes the target of the delegate. `Imported3.From` makes an owner and `Imported3.Lend` a function that is only used during a call. An outgoing value is a `FunctionOwner<F>` whose method is the delegate. If such a delegate comes back, `From` finds the function inside and returns it. `Callback`, `Entry` and `Job` call `target.Invoke`.
 
 **An arrow that C# can write as a local function** stays one: it is only called in its own body, its captures are places of that body, and it has nothing to end.
 

@@ -33,8 +33,7 @@ internal static class Work<Action> where Action : struct, PendingAction
 
     internal static void Run<T>(ref T value) => Drive(new Pending(), ref value);
 
-    internal static void Run<Executor, T>(Executor caller, ref T value) =>
-        Drive(Pending.On(caller), ref value);
+    internal static void Run<T>(object caller, ref T value) => Drive(Pending.On(caller), ref value);
 
     private static void Drive<T>(Pending pending, ref T value)
     {
@@ -45,20 +44,19 @@ internal static class Work<Action> where Action : struct, PendingAction
 
 internal struct Pending
 {
-    // Only a demanded traversal owns a caller. Frames remain movable
-    // before they enter the traversal and carry no executor themselves.
-    private sealed class Owner<Executor>(Executor caller) : Stack<Frame>
-    {
-        internal readonly Executor Caller = caller;
-    }
-
     internal Fault? Error = null;
     private readonly Stack<Frame> frames;
-    public Pending() => frames = new();
-    private Pending(Stack<Frame> stack) => frames = stack;
-    internal static Pending On<Executor>(Executor caller) => new(new Owner<Executor>(caller));
-    internal readonly Executor Caller<Executor>() => frames is Owner<Executor> owner
-        ? owner.Caller : throw new System.InvalidOperationException("Release without its executor");
+    // The executor of the body that ends something. Only an end that needs it has one.
+    private readonly object? caller;
+    public Pending() : this(null) {}
+    private Pending(object? caller)
+    {
+        frames = new();
+        this.caller = caller;
+    }
+    internal static Pending On(object? caller) => new(caller);
+    internal readonly Executor Caller<Executor>() where Executor : class => (Executor)(caller
+        ?? throw new System.InvalidOperationException("Release without its executor"));
     internal readonly ref T Data<T>() => ref ((Cell<T>)frames.Peek()).Value;
     internal readonly uint Advance() => frames.Peek().Next++;
     internal readonly void Push(Frame frame) => frames.Push(frame);

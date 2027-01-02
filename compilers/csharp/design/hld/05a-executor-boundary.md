@@ -79,7 +79,7 @@ executor while preparing a fresh callback.
 
 A fresh job runs once, on another thread, and its body takes the
 callable. Print it as a class of its own that holds the callable and has
-one method: `Job7(Binding value) { void Invoke() => D7(value); }`. The
+one method: `Job7(Procedure value) { void Invoke() => value.Invoke(); }`. The
 owner of an ordinary callback checks the thread that created it, counts
 its calls and ends its callable when the provider removes it. None of
 these exists for a job.

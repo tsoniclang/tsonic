@@ -24,6 +24,7 @@ import {
 } from "@types/domains/domains";
 import { type Carrier, carrierBlock, carrierUnsafeCell, carrierWord } from "@types/rows/carrier";
 import type { TypeId } from "@types/rows/type-rows";
+import { CallableForm, CallableInput, callableName } from "../tree/callable.js";
 import { Type, bindingType } from "../tree/type.js";
 import { argumentsOf } from "./application.js";
 import { carrierType, Element } from "./carrier.js";
@@ -41,9 +42,10 @@ import {
 } from "./class.js";
 import { type GenericForm } from "./generic/classes.js";
 import { className, qualified } from "./platform.js";
+import { unionLoan } from "./loan.js";
 import { type Scopes, Written } from "./scopes.js";
 import { fits, type Shapes } from "./size.js";
-import { nullablePayload } from "./union.js";
+import { nullablePayload, tagged } from "./union.js";
 
 const owner: string = "global::Tsonic.Runtime.Owner";
 
@@ -153,6 +155,9 @@ function spelled(shapes: Shapes, scopes: Scopes | null, written: Written): Type 
     if (optional !== null) {
         return optional;
     }
+    if (program.types.kind(type).same(kindCallable)) {
+        return callableType(shapes, scopes, written);
+    }
     const plain = plainBinding(shapes, type);
     if (plain !== null) {
         return plain;
@@ -172,7 +177,82 @@ function spelled(shapes: Shapes, scopes: Scopes | null, written: Written): Type 
     );
 }
 
-// Use the selected closed payloads for function and interface values.
+// A function value is an object of a class that derives from the class of its type: Function<uint, string>. The parts are
+// written as the elements of a container are, so that a caller which knows only T names the same class.
+function callableType(shapes: Shapes, scopes: Scopes | null, written: Written): Type {
+    const form = callableForm(shapes, scopes, written);
+    const open = written.open(shapes.program);
+    let result = new Type(form.keyword());
+    result.binding = true;
+    result.callable = true;
+    // A body for several applications ends the function. A function without captures has nothing to end then.
+    result.retained = open || nativeBlock(shapes, written.type);
+    result.called = open || shapes.selected.facts.needsExecutorRelease(written.type);
+    if (result.retained) {
+        result.itemRelease = `CallableItems<${result.keyword}>`;
+    }
+    for (const input of form.inputs) {
+        result.include(input.type);
+    }
+    result.include(form.output);
+    return result;
+}
+
+export function callableForm(shapes: Shapes, scopes: Scopes | null, written: Written): CallableForm {
+    const program: borrow<Program> = shapes.program;
+    const type = written.type;
+    const declared = written.declared;
+    const origins = program.types.resultBinding(type);
+    let inputs: CallableInput[] = [];
+    let forms: string[] = [];
+    for (let i: uint32 = 0; i < program.types.parameterCount(type); i += 1) {
+        const closed = program.types.parameterType(type, i);
+        const open = declared === null ? null : program.types.parameterType(declared, i);
+        let item = itemType(shapes, scopes, new Written(open, closed, written.scope));
+        item.argument = true;
+        const access = program.types.parameterAccess(type, i);
+        item.writableView = item.view && access.mutable();
+        const form =
+            access.owned() || item.writableView
+                ? "value"
+                : origins.access.value() && origins.namesInput(false, i) && !item.view
+                  ? "loan"
+                  : access.mutable()
+                    ? "ref"
+                    : "in";
+        inputs.push(new CallableInput(item, form));
+        forms.push(form);
+    }
+    const closed = program.types.resultType(type);
+    const kind = program.types.kind(closed);
+    const open = declared === null ? null : program.types.resultType(declared);
+    const output = new Written(open, closed, written.scope);
+    let result = "void";
+    let item = new Type("void");
+    if (!kind.same(kindVoid) && !kind.same(kindNever)) {
+        item = itemType(shapes, scopes, output);
+        item.argument = true;
+        result = "value";
+        if (!origins.access.value()) {
+            const payload = payloadOf(program, output);
+            if (payload !== null) {
+                item = itemType(shapes, scopes, payload);
+                result = "optional";
+            } else if (tagged(program, closed)) {
+                item = unionLoan(item);
+            } else if (item.callable || item.binding) {
+                item.argument = false;
+                item.borrowed = true;
+            } else if (!item.view) {
+                result = origins.access.read() ? "read" : "change";
+            }
+        }
+    }
+    const name = callableName(forms, result);
+    return new CallableForm(`${name} ${forms.len()}`, move(inputs), item, result);
+}
+
+// Use the selected closed payloads for interface values.
 // An imported delegate without a closed construction can still own a target.
 export function plainBinding(shapes: Shapes, type: TypeId): Type | null {
     let value = plainType(shapes.program.types.storageKind(type));
@@ -396,7 +476,7 @@ export function itemType(shapes: Shapes, scopes: Scopes | null, written: Written
         const optional = optionalType(shapes, scopes, written, true);
         return optional === null ? item : placed(shapes, optional, written);
     }
-    if (item.variable || item.optional || shapes.table.generics.number(type) !== null) {
+    if (item.variable || item.optional || item.callable || shapes.table.generics.number(type) !== null) {
         return item;
     }
     // The list of the runtime copies and ends its own elements. A task and a sequence end themselves.

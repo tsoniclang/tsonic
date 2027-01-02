@@ -1,10 +1,9 @@
 import type { RootCalls } from "../../tree/tree.js";
 import type { Symbols } from "../types.js";
 import { tagged } from "../code.js";
-import { withCaller } from "./executor.js";
+import { functionBase, functionCall } from "./callable.js";
 
 export function frameMethod(symbols: Symbols, root: RootCalls): string[] {
-    const binding = "global::Tsonic.Runtime.Binding";
     const executor = root.executor.isEmpty() ? "" : root.executor + " executor, ";
     const parameters = executor + "global::Tsonic.Runtime.Root root, bool independent";
     const invoke = symbols.passed(root.body, "poll, end, independent");
@@ -13,9 +12,11 @@ export function frameMethod(symbols: Symbols, root: RootCalls): string[] {
     const end = "new global::System.Action(root.End)";
     const stop = symbols.field(root.rights.type.struct(), root.rights.stop);
     const wake = symbols.field(root.rights.type.struct(), root.rights.wake);
-    const caller = symbols.executor.callable(root.rights.cancel);
-    const cancel = `${caller ? "" : "static "}action => D${root.rights.cancel}(${withCaller(symbols.executor.caller, caller, "action")})`;
-    const notify = `static action => D${root.rights.notify}(action)`;
+    const caller = symbols.executor.callable(root.rights.cancel) ? "executor" : "";
+    const cancelled = `((${functionBase(symbols, root.rights.cancel)})action)`;
+    const notified = `((${functionBase(symbols, root.rights.notify)})action)`;
+    const cancel = `${caller.isEmpty() ? "static " : ""}action => ${functionCall(symbols, root.rights.cancel, cancelled, [], caller)}`;
+    const notify = `static action => ${functionCall(symbols, root.rights.notify, notified, [], "")}`;
     return [
         `    internal static void AdmitRoot(${parameters})`,
         "    {",
@@ -24,8 +25,8 @@ export function frameMethod(symbols: Symbols, root: RootCalls): string[] {
         "            bool? value = root.Poll();",
         `            return value.HasValue ? ${present} : default;`,
         "        }",
-        `        var poll = ${binding}.Import(${poll});`,
-        `        var end = ${binding}.Import(${end});`,
+        `        var poll = Imported${root.poll}.From(${poll});`,
+        `        var end = Imported${root.end}.From(${end});`,
         `        var rights = ${symbols.applied(root.body)}(${invoke});`,
         `        root.Install(rights.${stop}, ${cancel}, rights.${wake}, ${notify});`,
         "    }",

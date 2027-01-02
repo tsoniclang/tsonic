@@ -9,6 +9,7 @@ namespace Tsonic.Runtime;
 internal partial struct Job<T, Policy> : StoredValue<Job<T, Policy>> where Policy : struct, ReleaseItem<T>
 {
     // A task keeps the policy of its result from its start, so its end needs no caller.
+    Job<T, Policy> StoredValue<Job<T, Policy>>.Duplicate() => throw new System.InvalidOperationException("Copy of a value that only moves");
     void StoredValue<Job<T, Policy>>.Release(object? caller) => End();
 
     private Execution<T, Policy>? execution;

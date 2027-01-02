@@ -26,14 +26,7 @@ import type { ExpressionRef } from "@core/bodies/structure";
 import type { ClosureKey, ExternalKey, InstanceKey, RequirementKey } from "@core/storage/key";
 import { rowAt, rowCount } from "@platform/list";
 import type { Program } from "@program/rows/program";
-import {
-    Callable,
-    DispatchSlot,
-    Host,
-    type Invocation,
-    type SelectedBody,
-    type Target,
-} from "@program/targets/control/bodies";
+import { DispatchSlot, Host, type Invocation, type SelectedBody, type Target } from "@program/targets/control/bodies";
 import type { Suspension, Use } from "@program/targets/control/events";
 import type { Definitions, Representatives } from "@program/targets/definitions";
 import { Dependence, instanceTarget, Needs } from "@program/targets/parameters/dependence";
@@ -576,8 +569,8 @@ function plainEquality(program: Program, type: TypeId): boolean {
     return kind.numeric() || kind.same(kindBoolean) || kind.same(kindChar) || kind.same(kindString);
 }
 
-// A native function, a function value and an interface have one closed bridge for each signature. A nested function is
-// written once for each application of the outer one.
+// A native function and an interface have one closed bridge for each signature. A nested function is written once for
+// each application of the outer one. A function value is called through its class, which the parameters name.
 function callable(
     program: Program,
     source: Definitions,
@@ -595,7 +588,7 @@ function callable(
         return true;
     }
     const target: borrow<Target> = kind.target.target;
-    if (!is<Id<ExternalKey> | Id<ClosureKey> | Callable | DispatchSlot>(target)) {
+    if (!is<Id<ExternalKey> | Id<ClosureKey> | DispatchSlot>(target)) {
         return true;
     }
     if (is<Id<ExternalKey>>(target) && operations.first(target) !== null) {

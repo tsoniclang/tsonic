@@ -1,4 +1,5 @@
 import { binaryDigits } from "../platform/format.js";
+import { functionKey } from "../tree/callable.js";
 import type { Literal } from "../tree/expression.js";
 
 import type { Symbols } from "./types.js";
@@ -12,11 +13,11 @@ export function numberText(value: Literal, symbols: Symbols | null): string {
         const raw = `(((global::System.UInt128)${upper} << 64) | ${lower})`;
         return name === "global::System.Int128" ? `unchecked((global::System.Int128)${raw})` : raw;
     }
-    if (value.type.binding) {
-        const binding = symbols === null ? name : symbols.support("Binding");
-        return value.bits.word2 === 0
-            ? `new ${binding}(${value.bits.word3}U)`
-            : `${binding}.Native(${value.bits.word3}U)`;
+    if (value.type.callable) {
+        if (symbols === null) {
+            throw new Error("A function constant without the names of the program");
+        }
+        return symbols.functionValue(functionKey(value.bits.word3, value.bits.word2 !== 0, name));
     }
     if (name === "global::System.Half") {
         return `global::System.BitConverter.UInt16BitsToHalf(${value.bits.word3})`;

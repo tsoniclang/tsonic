@@ -23,9 +23,9 @@ A generic class or generic record has one C# declaration with all its parameters
         public static uint Hash(in string key) => Hashing.HashText(key);
     }
 
-**Fields whose native type depends on the argument.** An atomic word is an `int` for a number and an `object` for a reference, and C# has no associated types. Such a field gets a type parameter of its own after the policies, named after the field: `struct Atomic<T, TWord>`. Its operations are members of the policy. This also covers a field `F<T>` of a class with a type function as parameter. Such a field can have something to end, so it gets a policy as well: `struct Queue<F, FItems, TEntries, TEntriesItems>`.
+**Fields whose native type depends on the argument.** An atomic word that can be a pointer is an `int` for a number and an `object` for a reference, and C# has no associated types. Such a field gets a type parameter of its own after the policies, named after the field: `struct Atomic<T, TWord>`. Its operations are members of the policy. This also covers a field `F<T>` of a class with a type function as parameter. Such a field can have something to end, so it gets a policy as well: `struct Queue<F, FItems, TEntries, TEntriesItems>`.
 
-**Loans of a type argument.** A declaration lends the value of its parameter as a whole: `Cell<T>.get(): borrow<T>` gives a `Loan<Maybe<WaitSet>>` for `T = WaitSet | null`, and a `Loan<Binding>` for a function value. Ordinary code lends `T | null` as a reference to the `T` or as no reference. So a caller goes one step further at the place where it takes the result, and that step gives no reference while the value is absent:
+**Loans of a type argument.** A declaration lends the value of its parameter as a whole: `Cell<T>.get(): borrow<T>` gives a `Loan<Maybe<WaitSet>>` for `T = WaitSet | null`, and a `Loan<Function<uint, bool>>` for a function value. Ordinary code lends `T | null` as a reference to the `T` or as no reference. So a caller goes one step further at the place where it takes the result, and that step gives no reference while the value is absent:
 
     Loan<Maybe<WaitSet>> held = gate.Deref();
     Loan<WaitSet> current = Loan.Field(held, static place => ref Maybe.Reach(ref place.Value));

@@ -65,6 +65,8 @@ import {
 import { Id } from "@base/identity/id";
 import type { ExternalKey, InstanceKey, ClosureKey } from "@core/storage/key";
 import { mode } from "../frame/bindings.js";
+import { calledForm, calledResult } from "../types/callable.js";
+import type { CallableFamily, CallableForm } from "../../tree/callable.js";
 import { rowCount, rowAt } from "@platform/list";
 import { CallSignature } from "@core/storage/signature";
 import { storedArgument } from "../../selection/generic.js";
@@ -144,7 +146,7 @@ export function invoke(
 
 function invocationResult(source: Source, target: Target, type: Type, method: uint32): Type {
     const groups: borrow<Representatives> = source.layout.shapes.table.routines.groups;
-    if (is<Callable | DispatchSlot>(target)) {
+    if (is<DispatchSlot>(target)) {
         return selectedResult(groups, type, target.result, false);
     }
     const selected: borrow<Selection> = source.layout.shapes.selected;
@@ -177,6 +179,7 @@ function writeInvocation(
             ? externalExecutor(source.program, source.layout.shapes.selected, target)
             : invocation.requiresExecutor;
     let code = new Invoke(0, executor);
+    let form: CallableForm | null = null;
     let first: uint32 = 0;
     if (is<Forward>(kernel)) {
         code.method = kernel.number;
@@ -207,7 +210,19 @@ function writeInvocation(
         code.slot = target.position;
         code.direct = false;
     } else {
-        bindCallable(frame, source, call, code, values[0]);
+        const callee: borrow<Use | null> = call.callee;
+        if (callee === null) {
+            throw new Error("A callable invocation requires a callee");
+        }
+        const local = localCall(frame, source, callee);
+        if (local !== null) {
+            code.method = local;
+            code.lexical = true;
+        } else {
+            form = calledForm(source.layout.shapes, frame.scopes, source.body, callee.expression);
+            code.callee = new Child(values[0]);
+            code.family = form.family;
+        }
         first = 1;
     }
     code.retainsTask = invocation.retainsTask;
@@ -225,6 +240,11 @@ function writeInvocation(
         const value = values[first + i];
         const type = frame.routine.expressionTypes[value];
         code.arguments.push(new Child(value));
+        if (form !== null) {
+            const passed = source.layout.callables.families[form.family].mode(i);
+            code.modes.push(passed === "ref " ? passed : "");
+            continue;
+        }
         code.modes.push(
             type.address || type.view || (use.mode.read() && (!type.interior || type.union))
                 ? ""
@@ -233,6 +253,7 @@ function writeInvocation(
     }
     const signature = invocation.signature;
     let direct = is<Id<InstanceKey> | Id<ClosureKey>>(target);
+    let reference = "";
     if (is<CallSignature>(signature) && is<Id<ExternalKey>>(target)) {
         const output = resultType(frame.type, signature.content.read(), signature.content.owned(), true);
         const field =
@@ -246,6 +267,8 @@ function writeInvocation(
         if (!direct) {
             frame.type = output;
         }
+    } else if (form !== null) {
+        reference = functionResult(frame, form, source.layout.callables.families[form.family]);
     } else if (!is<Id<ExternalKey>>(target)) {
         const output = invocationResult(source, target, frame.type, code.method);
         // The answers to one member of a policy keep the loan that they return, or none of them does.
@@ -263,10 +286,24 @@ function writeInvocation(
             : null;
     const value = choice === null ? frame.add(move(code)) : frame.add(memberCall(choice.method, values));
     const type = frame.routine.expressionTypes[value];
-    const reference = is<CallSignature>(signature) && direct ? lentResult(signature.content, type) : "";
+    if (is<CallSignature>(signature) && direct) {
+        reference = lentResult(signature.content, type);
+    }
     const result = protectedValue(frame, source, event, value, reference);
     const ready = finishValue(frame, source, call.invoke, result, reference);
     return frame.storedResult !== null ? ready : loaded(frame, ready);
+}
+
+// The result of Invoke has the form of the function type. Gives how a local names it.
+function functionResult(frame: mut<Frame>, form: CallableForm, family: CallableFamily): string {
+    const output = calledResult(form, family);
+    frame.type = output;
+    if (output.refReturn.isEmpty()) {
+        return "";
+    }
+    frame.type.address = false;
+    frame.type.refReturn = "";
+    return output.refReturn === "ref " ? "ref " : "in ";
 }
 
 // How a local names a result that is a loan. The type can already say it.
@@ -453,41 +490,14 @@ export function protectedValue(
     return result;
 }
 
-function bindCallable(
-    frame: Frame,
-    source: Source,
-    call: Call<Use, Invocation>,
-    code: mut<Invoke>,
-    argument: uint32,
-): void {
-    const callee: borrow<Use | null> = call.callee;
-    if (callee === null) {
-        throw new Error("A callable invocation requires a callee");
-    }
-    const expression = source.body.expression(callee.expression);
-    const node: borrow<ExpressionKind<Use, Invocation, Suspension>> = expression.kind;
+// The local function of C# behind a name. Every other function value is an object.
+export function localCall(frame: Frame, source: Source, callee: Use): uint32 | null {
+    const node: borrow<ExpressionKind<Use, Invocation, Suspension>> = source.body.expression(callee.expression).kind;
     const root = is<Read>(node) ? node.root : null;
-    if (is<BindingRef>(root) && source.body.binding(root).storage.directCallOnly) {
-        const local = frame.homes.functions.get(root.position);
-        if (local !== null) {
-            code.method = local;
-            code.lexical = true;
-            return;
-        }
-        const target: borrow<Target> = call.target.target;
-        const known = is<Callable>(target) ? target.known : null;
-        if (is<Id<ClosureKey>>(known)) {
-            const selected: borrow<Selection> = source.layout.shapes.selected;
-            code.method = source.layout.shapes.table.routines.first(selected.facts.bodies.closure(known));
-            if (rowCount(source.layout.shapes.body(code.method).signature.captures) !== 0) {
-                code.callee = new Child(argument);
-            }
-            return;
-        }
+    if (!is<BindingRef>(root) || !source.body.binding(root).storage.directCallOnly) {
+        return null;
     }
-    code.callee = new Child(argument);
-    code.direct = false;
-    code.method = expression.type.position;
+    return frame.homes.functions.get(root.position);
 }
 
 function branchDecision(frame: Frame, point: Point): boolean {
@@ -719,15 +729,15 @@ export function argumentBody(source: Source, node: Call<Use, Invocation>): uint3
 
 export function dispatchLocation(source: Source, node: Call<Use, Invocation>, index: uint32): boolean {
     const target: borrow<Target> = node.target.target;
-    if (!is<Callable | DispatchSlot>(target)) {
+    if (!is<DispatchSlot>(target)) {
         return false;
     }
-    const binding: borrow<Use | null> = is<DispatchSlot>(target) ? node.receiver : node.callee;
+    const binding: borrow<Use | null> = node.receiver;
     if (binding === null) {
         return false;
     }
     const identity = source.body.expression(binding.expression).type.position;
-    const key = dispatchKey(identity, is<DispatchSlot>(target) ? target.position : null);
+    const key = dispatchKey(identity, target.position);
     return source.layout.locations.containsKey(key) && source.layout.locations[key].contains(index);
 }
 

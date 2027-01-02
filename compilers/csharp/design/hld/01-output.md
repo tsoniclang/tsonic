@@ -47,6 +47,7 @@ Check the remaining files against this list in both directions.
       storage/
         Binding.cs
         Block.cs
+        Callable.cs
         Capacity.cs
         Foreign.cs
         ForeignValue.cs
@@ -120,6 +121,7 @@ Check the remaining files against this list in both directions.
           bounds.test.mjs
           ends.test.mjs
           forms.test.mjs
+          functions.test.mjs
           levels.test.mjs
           loading.test.mjs
           products.test.mjs

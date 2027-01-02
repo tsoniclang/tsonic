@@ -239,6 +239,7 @@ export class ReleaseValue {
     policy: uint32 | null;
     group: uint32 | null;
     push: boolean;
+    callable: boolean;
     binding: boolean;
     collect: boolean;
     readonly place: Reference;
@@ -257,6 +258,7 @@ export class ReleaseValue {
         this.policy = null;
         this.group = null;
         this.binding = false;
+        this.callable = false;
         this.push = false;
         this.collect = false;
         this.storedReceiver = null;

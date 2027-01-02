@@ -11,6 +11,7 @@ import { armType } from "../layout/typing.js";
 import { Scopes } from "../layout/scopes.js";
 import type { Policies } from "../layout/generic/policies.js";
 import type { Routines } from "../layout/generic/routines.js";
+import { callableFamilies } from "./types/callable.js";
 import { application } from "./types/signature.js";
 import { storedInput } from "../layout/loan.js";
 import { Host } from "@program/targets/control/bodies";
@@ -24,6 +25,7 @@ import type { Program } from "@program/rows/program";
 import { Refusal } from "@program/targets/refusal";
 import type { Selection } from "@program/targets/publication/select";
 import type { Layout } from "../layout/layout.js";
+import { Callables } from "../tree/callable.js";
 import { Tree } from "../tree/tree.js";
 
 export function reserveModule(
@@ -63,7 +65,6 @@ export function reserveModule(
             tree.applied.set(i, move(applied));
         }
     }
-    tree.environments = replace(layout.environments, []);
     const badData = constants(program, selected, layout, tree);
     if (badData !== null) {
         return badData;
@@ -95,6 +96,9 @@ export function emitModule(
     if (data !== null) {
         return data;
     }
+    tree.environments = replace(layout.environments, new Map<uint32, Routine>());
+    tree.callables = replace(layout.callables, new Callables());
+    tree.callables.executor = layout.executor;
     const missing = dispatch(program, layout, choices, tree);
     if (missing !== null) {
         return missing;
@@ -114,11 +118,7 @@ function entries(program: Program, choices: Alternatives, layout: mut<Layout>, m
         layout.detached.insert(facts.bodies.instance(rowAt(facts.entries, i).instance));
     }
     keptReceivers(program, layout);
-    for (const family of choices.functions) {
-        for (const supplier of family.value) {
-            arm(layout, dispatchKey(family.key, null), layout.shapes.table.routines.first(supplier));
-        }
-    }
+    callableFamilies(program, choices, layout);
     for (const family of choices.deliveries) {
         for (const index of family.value) {
             const item = program.delivery(new Id<DeliveryKey>(index));

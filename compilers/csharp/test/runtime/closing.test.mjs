@@ -8,6 +8,7 @@ namespace Tsonic.Runtime;
 struct Item : ReleaseItem<int>
 {
     public bool Called => false;
+    public void Enter(object caller) { }
     public void Release(ref int id)
     {
         Probe.trace += id;
@@ -241,6 +242,7 @@ class Probe
     struct Result : ReleaseItem<int>
     {
         public bool Called => false;
+        public void Enter(object caller) { }
         public void Release(ref int n)
         {
             ++ends;
@@ -642,6 +644,7 @@ namespace Tsonic.Runtime;
 readonly struct Retire : ReleaseItem<int>
 {
     public bool Called => false;
+    public void Enter(object caller) { }
     public void Release(ref int n)
     {
         Probe.Trace += n;
@@ -692,7 +695,7 @@ test("a failed end keeps its caller for the child on the same work stack", () =>
         `using System;
 namespace Tsonic.Runtime;
 
-readonly record struct Caller(object Identity);
+sealed record Caller(object Identity);
 
 readonly struct Child : PendingAction
 {
@@ -748,6 +751,7 @@ namespace Tsonic.Runtime;
 readonly struct Retire(object owner) : ReleaseItem<int>
 {
     public bool Called => false;
+    public void Enter(object caller) { }
     public void Release(ref int value)
     {
         if (owner != Probe.Owner) { throw new Exception("wrong caller"); }

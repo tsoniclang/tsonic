@@ -8,8 +8,8 @@ namespace Tsonic.Runtime;
 // the returned stop action. Delivery and close consume it exclusively.
 internal sealed class Registration : Gate
 {
-    private Action<Binding>? cancel;
-    private Binding stop;
+    private Action<Callable>? cancel;
+    private Callable? stop;
     private Fault? outcome;
 
     private Registration(Flow owner) : base(owner) {}
@@ -22,8 +22,8 @@ internal sealed class Registration : Gate
     {
         if (closing || cancel == null) { return; }
         cancel = null;
-        var token = stop.Take();
-        try { token.End(); }
+        var token = Transfer.Take(ref stop);
+        try { Callable.End(ref token); }
         catch (Fault failure) { error = failure; }
         if (closing) { return; }
         outcome = error;
@@ -36,11 +36,11 @@ internal sealed class Registration : Gate
         {
             var invoke = cancel;
             cancel = null;
-            var token = stop.Take();
+            var token = Transfer.Take(ref stop);
             try
             {
-                try { invoke?.Invoke(token); }
-                finally { token.End(); }
+                try { invoke?.Invoke(token!); }
+                finally { Callable.End(ref token); }
             }
             catch (Fault problem) { throw new Closed(problem); }
             throw new Closed(failure);
@@ -49,14 +49,14 @@ internal sealed class Registration : Gate
         return default;
     }
 
-    private async Task<Unit> Begin(Func<Action<Fault?>, Binding> install, Action<Binding> invoke)
+    private async Task<Unit> Begin(Func<Action<Fault?>, Callable> install, Action<Callable> invoke)
     {
         stop = install(Deliver);
         cancel = invoke;
         return await this;
     }
 
-    internal static Job<Unit, PlainItems<Unit>> Start(Func<Action<Fault?>, Binding> install, Action<Binding> invoke)
+    internal static Job<Unit, PlainItems<Unit>> Start(Func<Action<Fault?>, Callable> install, Action<Callable> invoke)
     {
         var frame = new Execution<Unit, PlainItems<Unit>>();
         var wait = new Registration(frame);

@@ -1,3 +1,4 @@
+import { functionInputs } from "./runtime/callable.js";
 import { quoted } from "./machine/words.js";
 import type { Routine } from "../tree/routine.js";
 import {
@@ -211,10 +212,43 @@ export function construction(symbols: Symbols, value: Invoke): string | null {
     return symbols.structOf(value.method) + symbols.ownerOf(value.applied);
 }
 
+// What stands in front of a call on its line. Without an indent the call stays on that line.
+class CallLine {
+    readonly lead: string;
+    readonly indent: string | null;
+
+    constructor(lead: string, indent: string | null) {
+        this.lead = lead;
+        this.indent = indent;
+    }
+}
+
+// The call of a function value: test.Invoke(in item)
+function valueCall(symbols: Symbols, row: Routine, value: Invoke, callee: Operand, line: CallLine): string {
+    let args: string[] = [];
+    for (let i: uint32 = 0; i < value.arguments.len(); i += 1) {
+        args.push(argumentText(symbols, row, value, i));
+    }
+    const head = operand(symbols, row, callee) + ".Invoke";
+    const tail = value.retainsTask ? `.Retain(${symbols.admission()})` : "";
+    const caller = row.executor.isEmpty() ? "" : row.caller;
+    const inputs = functionInputs(symbols.callables.families[value.family], args, caller);
+    const indent = line.indent;
+    const list =
+        indent === null
+            ? "(" + inputs.join(", ") + ")"
+            : parameterList(indent + line.lead + head, inputs, tail + ";", indent);
+    return head + list + tail;
+}
+
 export function invocation(symbols: Symbols, row: Routine, value: Invoke, lead: string, indent: string | null): string {
     if (value.native && value.modes.len() !== 0 && value.modes[0] === "project") {
         const owner = operand(symbols, row, value.arguments[0]);
         return `${symbols.support("Loan")}.From(${owner}, CompilerServices.N${value.method})`;
+    }
+    const callee: borrow<Operand | null> = value.callee;
+    if (callee !== null) {
+        return valueCall(symbols, row, value, callee, new CallLine(lead, indent));
     }
     let args: string[] = [];
     const optional =
@@ -224,10 +258,6 @@ export function invocation(symbols: Symbols, row: Routine, value: Invoke, lead: 
         symbols.executor.optional.contains(symbols.body(value.method));
     if (!value.lexical && value.requiresExecutor && !optional) {
         args.push(row.caller);
-    }
-    const callee: borrow<Operand | null> = value.callee;
-    if (callee !== null) {
-        args.push(operand(symbols, row, callee));
     }
     const direct = value.direct && !value.native && value.slot === null && value.policy.isEmpty();
     const member = direct && symbols.members.contains(value.method);
@@ -265,9 +295,7 @@ export function invocation(symbols: Symbols, row: Routine, value: Invoke, lead: 
                   ? `CompilerServices.I${value.method}_${slot}`
                   : value.native
                     ? `CompilerServices.N${value.method}`
-                    : !value.direct
-                      ? `CompilerServices.D${value.method}`
-                      : `${symbols.qualified(value.method)}`;
+                    : `${symbols.qualified(value.method)}`;
     const types = direct && !value.lexical && ctor === null;
     const head = types ? name + symbols.given(value.applied) : name;
     const tail = value.retainsTask ? `.Retain(${symbols.admission()})` : "";
@@ -496,7 +524,7 @@ export function expression(symbols: Symbols, row: Routine, value: Expression, si
         return viewBinding(symbols, value);
     }
     if (is<Environment>(value)) {
-        return environment(symbols, row, value);
+        return environment(symbols, value);
     }
     if (is<TextLiteral>(value)) {
         return quoted(value.value);
@@ -844,21 +872,20 @@ function binaryExpression(symbols: Symbols, row: Routine, value: Binary, wrapped
     return wrapped || !value.modular ? converted : "unchecked" + converted;
 }
 
-function environment(symbols: Symbols, row: Routine, value: Environment): string {
+// new After(limit), After.Shared or CompilerServices.DoubleFunction.Shared
+function environment(symbols: Symbols, value: Environment): string {
+    if (!value.key.isEmpty()) {
+        return symbols.functionValue(value.key);
+    }
+    const name = symbols.qualified(value.method);
     if (value.captures.len() === 0) {
-        return `new ${symbols.support("Binding")}(${value.method}U)`;
+        return name + ".Shared";
     }
-    let fields: string[] = [];
-    for (let i: uint32 = 0; i < value.captures.len(); i += 1) {
-        const input = symbols.slots[value.captures[i]];
-        fields.push(`f${i} = ${input}`);
+    let captures: string[] = [];
+    for (const slot of value.captures) {
+        captures.push(symbols.slots[slot]);
     }
-    const type = `CompilerServices.E${value.method}`;
-    const data = `new ${type} { ${fields.join(", ")} }`;
-    if (symbols.environmentEnds.contains(value.method)) {
-        return `${symbols.support("Binding")}.Box<${type}, ${type}>(${value.method}U, ${data})`;
-    }
-    return `${symbols.support("Binding")}.Capture(${value.method}U, ${data})`;
+    return `new ${name}(${captures.join(", ")})`;
 }
 
 function collection(symbols: Symbols, row: Routine, value: CollectionCall, site: string): string {

@@ -62,6 +62,7 @@ readonly struct Counting : Items<int>
     internal static int Copies;
     public bool Releases => false;
     public bool Called => false;
+    public void Enter(object caller) { }
     public int Copy(int x) { ++Copies; return x; }
     public void Release(ref int value) {}
 }
@@ -175,6 +176,8 @@ static class Messages { internal const string Key="key", Bounds="bounds", Order=
 struct Failing : Items<int> {
     public bool Releases => true;
     public bool Called => false;
+    public void Enter(object caller) { }
+    public int Copy(int value) => throw new InvalidOperationException("Copy of a value that only moves");
     internal static int order;
     public void Release(ref int value) {
         int id = value; value = 0; order = order * 10 + id;
@@ -283,6 +286,7 @@ namespace Tsonic.Runtime;
 static class Probe {
     readonly struct Mark : ReleaseItem<int> {
         public bool Called => false;
+        public void Enter(object caller) { }
         internal static int ended;
         public void Release(ref int value) => ended = value;
     }

@@ -1,3 +1,5 @@
+import { functionClasses } from "../printer/runtime/callable.js";
+import { Callables } from "../tree/callable.js";
 import { itemPolicies } from "../emit/types/policy.js";
 import { type Applied } from "../tree/applied.js";
 import { Id } from "@base/identity/id";
@@ -215,6 +217,7 @@ export function emitProject(program: Program, options: CSharpOptions, selection:
     );
     const applied = replace(tree.applied, new Map<uint32, Applied>());
     let symbols = new Symbols(tree, types, project.runtime.len() !== 0, move(modules), move(applied));
+    symbols.callables = replace(tree.callables, new Callables());
     symbols.collect(tree, types);
     planImports(program, symbols, types, options.styleNames);
     symbols.sourceRoot = symbols.locations ? options.sourceRoot : "";
@@ -233,6 +236,10 @@ export function emitProject(program: Program, options: CSharpOptions, selection:
         project.files.push(new CSharpFile("generated/Report.cs", report));
     }
     bridges(project, symbols, tree);
+    const classes = functionClasses(symbols.callables);
+    if (!classes.isEmpty()) {
+        project.files.push(new CSharpFile("generated/Functions.cs", classes));
+    }
     writeParts(project, printModule(symbols, tree, types));
     writeTypes(project, layout, types, symbols, used.pointerIdentity);
     if (selection.main === null && !options.internalOnly) {

@@ -109,5 +109,6 @@ internal struct OwnedItems<T> : Items<Owner> where T : struct, OwnedValue
     public readonly bool Releases => true;
     public readonly bool Called => true;
     public void Enter(object caller) => this.caller = caller;
+    public readonly Owner Copy(Owner value) => throw new System.InvalidOperationException("Copy of a value that only moves");
     public readonly void Release(ref Owner value) => T.Release(ref value, caller);
 }

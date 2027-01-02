@@ -6,6 +6,8 @@ import type { ParameterRule, InputRules } from "@source/external";
 import type { TypeId, PassingMode } from "@types/rows/type-rows";
 import { kindCallable, kindList, kindString } from "@types/domains/domains";
 import type { Layout } from "../layout/layout.js";
+import type { Shapes } from "../layout/size.js";
+import { armType } from "../layout/typing.js";
 import { bindingType } from "../tree/type.js";
 import { DelegateCall, Transport } from "../tree/binding.js";
 import { transport } from "./arguments.js";
@@ -52,12 +54,13 @@ export function delegateName(program: Program, id: TypeId): string | null {
     return name(args, result.keyword);
 }
 
-function exported(program: Program, id: TypeId, mode: PassingMode, later: boolean): Transport | null {
+function exported(shapes: Shapes, id: TypeId, mode: PassingMode, later: boolean): Transport | null {
+    const program: borrow<Program> = shapes.program;
     const native = delegateName(program, id);
     if (native === null || (later && !mode.owned())) {
         return null;
     }
-    let type = bindingType();
+    let type = armType(shapes, id);
     type.borrowed = mode.read();
     let slot = new Transport(type, type, 0, native);
     slot.callback = id.position;
@@ -106,7 +109,8 @@ function singleMethod(program: Program, id: TypeId, consuming: boolean): Transpo
 }
 
 // Public delegates enter the same dispatch table as provider delegates.
-export function hostInput(program: Program, id: TypeId, mode: PassingMode): Transport | null {
+export function hostInput(shapes: Shapes, id: TypeId, mode: PassingMode): Transport | null {
+    const program: borrow<Program> = shapes.program;
     if (mode.mutable()) {
         return null;
     }
@@ -114,12 +118,12 @@ export function hostInput(program: Program, id: TypeId, mode: PassingMode): Tran
     if ((method && !mode.owned()) || (!method && !mode.read())) {
         return null;
     }
-    const selected = method ? singleMethod(program, id, true) : exported(program, id, mode, false);
+    const selected = method ? singleMethod(program, id, true) : exported(shapes, id, mode, false);
     if (selected === null) {
         return null;
     }
-    const binding = bindingType();
-    let slot = new Transport(binding, binding, 0, selected.native);
+    const value = method ? bindingType() : armType(shapes, id);
+    let slot = new Transport(value, value, 0, selected.native);
     slot.callback = id.position;
     slot.conversion = method ? "Delegate" : "LentDelegate";
     return slot;
@@ -172,10 +176,10 @@ export function callback(
     }
     const field = member(program, id);
     if (field !== null && mode.owned() && !rules.calls.later) {
-        return record(layout, program, id, exported(program, field, mode, false));
+        return record(layout, program, id, exported(layout.shapes, field, mode, false));
     }
     if (!program.types.kind(id).same(kindList)) {
-        return exported(program, id, mode, rules.calls.later);
+        return exported(layout.shapes, id, mode, rules.calls.later);
     }
     if (!mode.owned() || !rules.calls.later) {
         return null;
@@ -189,7 +193,7 @@ export function callback(
     if (block === null) {
         return null;
     }
-    let slot = new Transport(block, bindingType(), 0, native);
+    let slot = new Transport(block, armType(layout.shapes, item), 0, native);
     slot.callback = item.position;
     slot.retained = rules.calls.later;
     slot.conversion = "Delegates";
@@ -207,7 +211,8 @@ export class Results {
         this.calls = [];
     }
 
-    result(this: mut<Results>, program: Program, id: TypeId, rules: InputRules): Transport | null {
+    result(this: mut<Results>, shapes: Shapes, id: TypeId, rules: InputRules): Transport | null {
+        const program: borrow<Program> = shapes.program;
         if (!program.types.kind(id).same(kindCallable)) {
             const part = transport(program, id);
             return part === null ? null : new Transport(part, part, 0, part.keyword);
@@ -240,7 +245,7 @@ export class Results {
                 if (!rule.stated || rule.refusal !== null) {
                     return null;
                 }
-                const slot = exported(program, parameterType, parameterAccess, rule.later);
+                const slot = exported(shapes, parameterType, parameterAccess, rule.later);
                 if (slot === null) {
                     return null;
                 }
@@ -248,7 +253,7 @@ export class Results {
                 inputs.push(slot);
             }
         }
-        const output = this.result(program, program.types.resultType(id), rules);
+        const output = this.result(shapes, program.types.resultType(id), rules);
         if (output === null) {
             return null;
         }
@@ -259,9 +264,10 @@ export class Results {
         let call = new DelegateCall(id.position, native, output);
         call.inputs = move(inputs);
         this.calls.push(move(call));
-        const binding = bindingType();
-        let value = new Transport(binding, binding, 0, native);
+        const type = armType(shapes, id);
+        let value = new Transport(type, type, 0, native);
         value.conversion = "Delegate";
+        value.callback = id.position;
         return value;
     }
 }
@@ -274,9 +280,12 @@ export function delegateResult(
     search: mut<Results>,
 ): Transport | null {
     const field = member(program, id);
+    if (layout.select(program, field ?? id) === null) {
+        return null;
+    }
     if (field === null && !program.types.kind(id).same(kindCallable)) {
         return null;
     }
-    const value = search.result(program, field ?? id, rules);
+    const value = search.result(layout.shapes, field ?? id, rules);
     return field === null ? value : record(layout, program, id, value);
 }

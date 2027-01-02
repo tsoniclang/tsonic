@@ -1,3 +1,6 @@
+import { arrowForm } from "../types/callable.js";
+import type { CallableForm } from "../../tree/callable.js";
+import type { ImplicitlyCopyable } from "@platform/core";
 import type { Routines } from "../../layout/generic/routines.js";
 import type { Representatives } from "@program/targets/definitions";
 import { type Suggestion, valueRole } from "@program/targets/selection/suggestions";
@@ -158,8 +161,20 @@ export function nameLocal(routine: mut<Routine>, slot: uint32, names: Suggestion
     routine.variables[slot].name = distinct(routine.taken.contains(name) ? stem : name, routine.taken);
 }
 
+// An input of an arrow and the local that holds a place for it.
+export class PlacedInput implements ImplicitlyCopyable {
+    readonly formal: uint32;
+    readonly home: uint32;
+
+    constructor(formal: uint32, home: uint32) {
+        this.formal = formal;
+        this.home = home;
+    }
+}
+
 export class Homes {
     variables: uint32[];
+    placed: PlacedInput[];
     singletons: Map<uint32, uint32>;
     functions: Map<uint32, uint32>;
     releases: List<BindingRef>;
@@ -168,13 +183,11 @@ export class Homes {
 
     constructor(body: SelectedBody, layout: mut<Layout>, routine: mut<Routine>, scopes: Scopes) {
         this.variables = [];
+        this.placed = [];
         this.singletons = new Map<uint32, uint32>();
         this.functions = new Map<uint32, uint32>();
         this.releases = createList<BindingRef>();
         this.issue = null;
-        if (rowCount(body.signature.captures) !== 0) {
-            routine.taken.insert("context");
-        }
         if (is<SequenceBody | AsyncSequence>(body.form)) {
             routine.taken.insert("Produce");
             routine.taken.insert("Interrupted");
@@ -251,10 +264,16 @@ export class Homes {
             }
             routine.explicitReceiver = true;
         }
+        const arrow = arrowForm(layout, body);
+        if (arrow !== null && !layout.shapes.table.routines.needsExecutor(layout.shapes.selected, routine.method)) {
+            // The class can have the input for another function of its type.
+            routine.caller = distinct("executor", routine.taken);
+        }
         for (let i: uint32 = 0; i < rowCount(signature.parameters); i += 1) {
             const ref = rowAt(signature.parameters, i);
-            const slot = this.local(ref);
-            installInput(layout, routine, body, ref, slot);
+            const home = this.local(ref);
+            installInput(layout, routine, body, ref, home);
+            const slot = arrow === null ? home : this.formal(layout, routine, arrow, home);
             routine.inputs.push(slot);
             const notes = comments(layout.shapes.program, body.binding(ref).site);
             if (notes.before.len() !== 0 || notes.after.len() !== 0) {
@@ -293,18 +312,55 @@ export class Homes {
                 routine.variables[slot].name = lexical[i + 1];
                 routine.taken.insert(lexical[i + 1]);
             }
-        } else if (is<Ordinary>(body.form)) {
+        } else {
+            // The inputs of the constructor of its class. A loan is a Loan<T> there.
             for (let i: uint32 = 0; i < rowCount(signature.captures); i += 1) {
                 const slot = this.local(rowAt(signature.captures, i));
-                const field = `context.Data<CompilerServices.E${routine.method}>().f${i}`;
-                if (routine.variables[slot].mode.isEmpty()) {
-                    routine.variables[slot].name = field;
-                } else {
-                    routine.variables[slot].backing = field;
+                if (!routine.variables[slot].mode.isEmpty()) {
+                    routine.variables[slot].backing = routine.variables[slot].name;
                 }
                 routine.variables[slot].localStorage = false;
             }
         }
+    }
+
+    // The input as the class of the function type declares it. The next one of the routine is this one.
+    private formal(
+        this: mut<Homes>,
+        layout: mut<Layout>,
+        routine: mut<Routine>,
+        form: CallableForm,
+        home: uint32,
+    ): uint32 {
+        const input = routine.inputs.len();
+        const loan = layout.callables.families[form.family].loan(input);
+        const mode = layout.callables.families[form.family].mode(input);
+        const own = routine.variables[home];
+        let type = form.inputs[input].type;
+        type.address = loan;
+        layout.requests.runtime.type(type);
+        if (!own.type.unionLoan && (loan || !own.type.address)) {
+            let same = own;
+            same.type = type;
+            same.mode = mode;
+            same.scoped = false;
+            routine.variables[home] = same;
+            return home;
+        }
+        let formal = new Variable(type, mode, own.scope);
+        formal.name = own.name;
+        const slot = routine.variables.len();
+        routine.variables.push(formal);
+        if (!own.type.unionLoan) {
+            type.address = true;
+            routine.variables[home].type = type;
+        }
+        routine.variables[home].name = distinct(own.name + "Loan", routine.taken);
+        routine.variables[home].mode = "";
+        routine.variables[home].scoped = false;
+        layout.requests.runtime.addresses = true;
+        this.placed.push(new PlacedInput(slot, home));
+        return slot;
     }
 
     local(id: BindingRef): uint32 {

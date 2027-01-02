@@ -1,3 +1,5 @@
+import { functionKey } from "../../tree/callable.js";
+import { calledForm } from "../types/callable.js";
 import { writeLiteral } from "../values/literal.js";
 import { comparedValue } from "../values/transfer.js";
 import {
@@ -96,6 +98,7 @@ import {
     dispatchLocation,
     presentLeft,
     startBackground,
+    localCall,
 } from "./calls.js";
 import { retainedLoan, storedInput, unionInput, unionLoan, optionalLoan, lendsOptional } from "../../layout/loan.js";
 import { fieldAt } from "../../layout/class.js";
@@ -139,7 +142,7 @@ import { CallSignature } from "@core/storage/signature";
 import type { Representatives } from "@program/targets/definitions";
 import { listHome, bindingSlot } from "../frame/bindings.js";
 import { Id } from "@base/identity/id";
-import { type InstanceKey, type ExternalKey } from "@core/storage/key";
+import { type InstanceKey, type ExternalKey, type ClosureKey } from "@core/storage/key";
 import { environmentMethod, captureHome } from "../types/environment.js";
 
 export function writeExpression(frame: mut<Frame>, source: Source, id: ExpressionRef, writable: boolean): uint32 {
@@ -642,7 +645,11 @@ export function writeFunctionValue(
     forward: Forward | null,
 ): uint32 {
     const method = environmentMethod(source, node, forward);
-    let result = new Environment(method);
+    const target = node.functionId;
+    const native = forward === null && !is<Id<ClosureKey> | Id<InstanceKey>>(target);
+    const named = native || (forward === null && is<Id<InstanceKey>>(target));
+    // An arrow is a class itself. A function with a name has one class for each type that it is a value of.
+    let result = new Environment(method, named ? functionKey(method, native, frame.type.keyword) : "");
     if (rowCount(node.captures) === 0) {
         const bare = frame.add(move(result));
         return finishValue(frame, source, node.complete, bare, "");
@@ -791,6 +798,10 @@ export function writeArgument(
     const type = is<CallSignature>(signature)
         ? source.program.input(source.program.at(signature.inputs, receives && !listed ? index + 1 : index)).type
         : source.program.types.parameterType(signature, index);
+    const callee: borrow<Use | null> = node.callee;
+    if (is<Callable>(target) && callee !== null && localCall(frame, source, callee) === null) {
+        return writeInput(frame, source, callee, use, new Passed(type, null, index));
+    }
     const number = argumentBody(source, node);
     let interior = false;
     if (number !== null) {
@@ -827,7 +838,7 @@ export function writeArgument(
         }
     } else if (!use.mode.owned() && dispatchLocation(source, node, index)) {
         return writeStoredLoan(frame, source, use);
-    } else if (use.mode.read() && is<DispatchSlot | Callable>(target)) {
+    } else if (use.mode.read() && is<DispatchSlot>(target)) {
         const formal = armType(source.layout.shapes, type);
         if (lendsOptional(formal)) {
             return writeInto(frame, source, use, type, optionalLoan(formal));
@@ -842,6 +853,22 @@ export function writeArgument(
     const value = writeUse(frame, source, use);
     const placed = inputPlace(frame, source, use, type, value);
     return interior ? changingPlace(frame, source, use, placed) : placed;
+}
+
+// The argument in the form that the class of the function type declares for this input.
+function writeInput(frame: mut<Frame>, source: Source, callee: Use, use: Use, passed: Passed): uint32 {
+    const form = calledForm(source.layout.shapes, frame.scopes, source.body, callee.expression);
+    const family = source.layout.callables.families[form.family];
+    const index = passed.index ?? 0;
+    const input = form.inputs[index];
+    if (family.loan(index)) {
+        return storedLoan(frame, source, use, true);
+    }
+    if (input.form === "ref") {
+        return writeUse(frame, source, use);
+    }
+    const value = writeInto(frame, source, use, passed.type, input.type);
+    return family.interior.contains(index) ? changingPlace(frame, source, use, value) : value;
 }
 
 export function writeStoredLoan(frame: mut<Frame>, source: Source, use: Use): uint32 {

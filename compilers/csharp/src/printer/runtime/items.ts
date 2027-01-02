@@ -4,7 +4,7 @@ import { distinct } from "../../tree/item.js";
 import type { Routine, Variable } from "../../tree/routine.js";
 import type { Tree } from "../../tree/tree.js";
 import type { Type } from "../../tree/type.js";
-import { typeName, type Symbols } from "../types.js";
+import { typeName, type Symbols, movesOnly } from "../types.js";
 
 // The function with this number.
 function routineOf(tree: Tree, method: uint32): borrow<Routine, tree> {
@@ -159,10 +159,8 @@ export function itemPolicy(symbols: Symbols, row: ItemPolicy, tree: Tree): strin
         "    {",
         `        public ${row.called ? "readonly " : ""}bool Releases => default(${storage}).Releases;`,
     ];
-    // Items<T> has the answer for a value that only moves.
-    if (row.type.copyMethod()) {
-        lines.push(`        public ${type} Copy(${type} value) => default(${storage}).Copy(value);`);
-    }
+    const copy = row.type.copyMethod() ? `default(${storage}).Copy(value)` : movesOnly;
+    lines.push(`        public ${type} Copy(${type} value) => ${copy};`);
     lines.push(
         `        public void Release(ref ${type} value) => ${row.called ? "policy" : `default(${storage})`}.Release(ref value);`,
     );
@@ -172,6 +170,8 @@ export function itemPolicy(symbols: Symbols, row: ItemPolicy, tree: Tree): strin
         lines.push(
             `        public void Enter(object caller) => policy = ${symbols.support("Transfer")}.For<${type}, ${storage}>(caller);`,
         );
+    } else {
+        lines.push("        public void Enter(object caller) { }");
     }
     if (row.equal) {
         lines.push(`        public bool Same(${type} left, ${type} right) => left == right;`);

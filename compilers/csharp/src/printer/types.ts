@@ -1,6 +1,16 @@
+import { Callables, FunctionClass, functionKey } from "../tree/callable.js";
 import { type Applied } from "../tree/applied.js";
 import { receiverLoan } from "../tree/routine.js";
-import { Invoke, Reference, Aggregate, Syntax, type Operand } from "../tree/expression.js";
+import {
+    Invoke,
+    Reference,
+    Aggregate,
+    Syntax,
+    type Operand,
+    Environment,
+    type Expression,
+    Literal,
+} from "../tree/expression.js";
 import { Imports } from "../tree/names.js";
 import { importFields, importInitializer, importType, runtimeHead, supportDirectives, bindMembers } from "./imports.js";
 import { quoted } from "./machine/words.js";
@@ -24,6 +34,9 @@ import type { Routine } from "../tree/routine.js";
 
 // Slot numbers restart at zero in every routine. Share their spellings
 // across this output without keeping any names alive between projects.
+// A policy writes every member itself. A value that only moves has no copy.
+export const movesOnly = 'throw new global::System.InvalidOperationException("Copy of a value that only moves")';
+
 export class Symbols {
     executor: ExecutorInputs;
     readonly root: RootCalls | null;
@@ -53,7 +66,10 @@ export class Symbols {
     readonly members: Set<uint32>;
     readonly storedReceivers: Set<uint32>;
     readonly extensions: Set<uint32>;
-    readonly environmentEnds: Set<uint32>;
+    callables: Callables;
+    // Each function with a name that is a value, and the name of its class.
+    classes: Map<string, FunctionClass>;
+    functions: Map<string, string>;
     readonly methods: Map<uint32, string>;
     readonly modules: SourceFiles;
     readonly containers: Map<uint32, string>;
@@ -166,7 +182,9 @@ export class Symbols {
         this.members = move(members);
         this.storedReceivers = move(storedReceivers);
         this.extensions = move(extensions);
-        this.environmentEnds = environmentEnds(tree);
+        this.callables = new Callables();
+        this.classes = new Map<string, FunctionClass>();
+        this.functions = new Map<string, string>();
         this.bodies = new Map<string, string[]>();
         this.implementations = new Set<uint32>();
         this.constructors = move(constructors);
@@ -384,6 +402,47 @@ export class Symbols {
             : `(root, independent) => CompilerServices.AdmitRoot(${this.executor.caller}, root, independent)`;
     }
 
+    functionValue(key: string): string {
+        return `CompilerServices.${this.functions[key]}.Shared`;
+    }
+
+    private functionClass(this: mut<Symbols>, tree: Tree, key: string, row: FunctionClass): void {
+        if (this.classes.containsKey(key)) {
+            return;
+        }
+        let stem = "";
+        if (row.native) {
+            for (const adapter of tree.adapters) {
+                if (adapter.id === row.method) {
+                    const parts = adapter.name.split("<")[0].split(".");
+                    stem = identifierKey(parts[parts.len() - 1]);
+                }
+            }
+        } else {
+            stem = identifierKey(this.method(this.body(row.method)));
+        }
+        let taken = new Set<string>();
+        for (const name of this.functions) {
+            taken.insert(name.value);
+        }
+        this.functions.set(key, distinct(stem + "Function", taken));
+        this.classes.set(key, row);
+    }
+
+    // The functions behind the constants of the program.
+    private functionConstant(this: mut<Symbols>, tree: Tree, value: Operand): void {
+        if (is<Literal>(value) && value.type.callable) {
+            const native = value.bits.word2 !== 0;
+            const base = value.type.keyword;
+            const method = value.bits.word3;
+            this.functionClass(tree, functionKey(method, native, base), new FunctionClass(method, native, base));
+        } else if (is<Aggregate>(value)) {
+            for (const item of value.items) {
+                this.functionConstant(tree, item);
+            }
+        }
+    }
+
     private construct(this: mut<Symbols>, value: Operand): void {
         if (is<Aggregate>(value)) {
             const product = value.type.product;
@@ -412,6 +471,7 @@ export class Symbols {
             importFields(files, this.modules, item);
         }
         for (const item of tree.constants) {
+            this.functionConstant(tree, item.value);
             this.construct(item.value);
             const home = item.module;
             if (home !== null) {
@@ -435,7 +495,19 @@ export class Symbols {
                 this.instanceNames[owner].insert(identifierKey(this.modules.authored(row)));
             }
             const current = this.containers.get(row.method) ?? "";
-            for (const expression of row.expressions) {
+            if (!row.base.isEmpty()) {
+                importType(files[id], this.modules, row.base);
+            }
+            for (let i: uint32 = 0; i < row.expressions.len(); i += 1) {
+                const expression: borrow<Expression> = row.expressions[i];
+                if (is<Environment>(expression) && !expression.key.isEmpty()) {
+                    const native = expression.key.startsWith("N");
+                    const base = row.expressionTypes[i].keyword;
+                    this.functionClass(tree, expression.key, new FunctionClass(expression.method, native, base));
+                }
+                if (is<Literal>(expression)) {
+                    this.functionConstant(tree, expression);
+                }
                 if (is<Syntax>(expression)) {
                     if (!expression.qualifier.isEmpty()) {
                         importType(files[id], this.modules, expression.qualifier);
@@ -445,6 +517,7 @@ export class Symbols {
                     }
                 }
                 if (is<Aggregate>(expression)) {
+                    this.functionConstant(tree, expression);
                     this.construct(expression);
                     importInitializer(files[id], this.modules, expression);
                     if (expression.armIndex !== null && expression.armIndex === 0) {
@@ -873,14 +946,6 @@ function localNames(row: Routine, visible: Set<uint32>, reserved: Set<string>): 
         }
     }
     return move(chosen);
-}
-
-function environmentEnds(tree: Tree): Set<uint32> {
-    let ends = new Set<uint32>();
-    for (const row of tree.environments) {
-        ends.insert(row.method);
-    }
-    return move(ends);
 }
 
 // A function whose name is that of its class, and a function without a name.

@@ -74,6 +74,7 @@ internal readonly struct Turn<T>
 
 internal struct Cursor<T> : StoredValue<Cursor<T>>
 {
+    Cursor<T> StoredValue<Cursor<T>>.Duplicate() => throw new System.InvalidOperationException("Copy of a value that only moves");
     void StoredValue<Cursor<T>>.Release(object? caller) => End();
 
     // Converting a nested cursor can copy the descriptor. It must transfer

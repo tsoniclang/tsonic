@@ -54,11 +54,7 @@ export function adapterInputs(shapes: Shapes, type: string, row: mut<Adapter>): 
 
 export function dispatchInput(program: Program, selected: Selection, type: string, row: mut<Dispatch>): void {
     const id = new Id<TypeRow>(row.id);
-    const slot = row.slot;
-    const needed =
-        slot === null
-            ? selected.facts.needsExecutorValue(id)
-            : selected.facts.needsExecutorRequirement(program.requirementAt(id, slot));
+    const needed = selected.facts.needsExecutorRequirement(program.requirementAt(id, row.slot));
     if (needed) {
         row.executor = type;
     }

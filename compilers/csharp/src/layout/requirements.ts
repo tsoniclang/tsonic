@@ -6,11 +6,11 @@ import { Invoke, Reference, View, type Expression } from "../tree/expression.js"
 
 export class DispatchRequest {
     readonly type: uint32;
-    readonly slot: uint32 | null;
+    readonly slot: uint32;
     readonly site: SourceSite;
     readonly descriptor: boolean;
 
-    constructor(type: uint32, slot: uint32 | null, site: SourceSite, descriptor: boolean) {
+    constructor(type: uint32, slot: uint32, site: SourceSite, descriptor: boolean) {
         this.type = type;
         this.slot = slot;
         this.site = site;
@@ -24,7 +24,6 @@ export class Requirements {
     constants: Set<uint32>;
     dispatches: DispatchRequest[];
     callbacks: DispatchRequest[];
-    imported: Set<uint32>;
     required: NativeFields;
     retained: Map<uint32, uint32>;
     raw: Set<uint32>;
@@ -37,7 +36,6 @@ export class Requirements {
         this.constants = new Set<uint32>();
         this.dispatches = [];
         this.callbacks = [];
-        this.imported = new Set<uint32>();
         this.required = new NativeFields();
         this.retained = new Map<uint32, uint32>();
         this.raw = new Set<uint32>();
@@ -55,8 +53,11 @@ export class Requirements {
             this.constants.insert(value.slot);
         } else if (is<View>(value) && value.own && !value.type.view) {
             this.boxes.insert(value.concrete);
-        } else if (is<Invoke>(value) && !value.direct) {
-            this.dispatches.push(new DispatchRequest(value.method, value.slot, site, descriptor));
+        } else if (is<Invoke>(value)) {
+            const slot = value.slot;
+            if (slot !== null) {
+                this.dispatches.push(new DispatchRequest(value.method, slot, site, descriptor));
+            }
         }
     }
 
@@ -80,24 +81,10 @@ export class Requirements {
         if (row.impossible) {
             return;
         }
-        const subscription = row.subscription;
-        if (subscription !== null) {
-            this.callbacks.push(new DispatchRequest(subscription.stop, null, site, false));
-        } else {
-            for (const input of row.inputs) {
-                const id = input.callback;
-                if (id !== null) {
-                    this.callbacks.push(new DispatchRequest(id, input.conversion === "Method" ? 0 : null, site, false));
-                }
-            }
-        }
-        for (const delegate of row.delegates) {
-            this.imported.insert(delegate.id);
-            for (const input of delegate.inputs) {
-                const id = input.callback;
-                if (id !== null) {
-                    this.callbacks.push(new DispatchRequest(id, null, site, false));
-                }
+        for (const input of row.inputs) {
+            const id = input.callback;
+            if (id !== null && input.conversion === "Method") {
+                this.callbacks.push(new DispatchRequest(id, 0, site, false));
             }
         }
     }

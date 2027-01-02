@@ -23,8 +23,7 @@ export function delivery(
         return null;
     }
     result = resultType(result, signature.content.read(), signature.content.owned(), request.descriptor);
-    let row = new Dispatch(type, result);
-    row.slot = slot;
+    let row = new Dispatch(type, slot, result);
     for (let i: uint32 = 1; i < signature.inputs.count; i += 1) {
         const input = program.input(program.at(signature.inputs, i));
         const field = layout.select(program, input.type);

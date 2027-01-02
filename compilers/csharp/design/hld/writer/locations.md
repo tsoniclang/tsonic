@@ -261,11 +261,10 @@ without an address requirement may likewise provide a snapshot.
 
 ## Environments and native callbacks
 
-An ordinary closure reads its environment through the by-value
-`Binding context` parameter. Its captured loan fields are stable
-descriptors. A nested local function addresses the same field through
-`context`. This avoids closing over a CLR reference local and keeps
-mutations visible on successive calls. A lexical function has no
+An ordinary closure is an object, and its captures are the inputs of
+its constructor ([part 4](../04-functions.md#6-function-values)). A captured
+loan is a `Loan<T>`. A nested local function reads and changes the same
+captures, so a change is visible on successive calls. A lexical function has no
 separately owned environment. Its selected storage end is empty.
 
 A callback that the CLR invokes with a different signature needs an

@@ -124,11 +124,11 @@ class Arguments {
         }
         const source =
             slot.conversion === "LentDelegate"
-                ? `${symbols.support("Binding")}.Lend(a${i})`
+                ? `CompilerServices.Imported${slot.callback ?? 0}.Lend(a${i})`
                 : returned(symbols, slot, `a${i}`);
         this.conversions.push(`            ${name} = ${source};`);
         if (slot.type.storage()) {
-            this.ends.push(`            ${name}${slot.type.operation("End")};`);
+            this.ends.push(`            ${slot.type.ended(name)};`);
         }
         if (mutable) {
             this.writes.push(`            a${i} = ${converted(symbols, slot, name)};`);
@@ -138,7 +138,7 @@ class Arguments {
         } else if (slot.kept) {
             this.args.push(`${symbols.support("Loan")}.Of(t${i})`);
         } else if (slot.type.storage() && slot.mode === "" && slot.conversion !== "LentDelegate") {
-            this.args.push(`${name}${slot.type.operation("Take")}`);
+            this.args.push(slot.type.taken(name));
         } else {
             this.args.push(`${slot.passed}${name}`);
         }
@@ -235,7 +235,7 @@ function method(symbols: Symbols, output: mut<Output>, row: Publication, index: 
         output.calls.push(`            var result = ${call}${row.descriptorResult ? ".Value" : ""};`);
         if (!transfer && row.result.type.storage() && !row.readResult) {
             output.calls.push(
-                `            try { return ${exported}; } finally { result${row.result.type.operation("End")}; }`,
+                `            try { return ${exported}; } finally { ${row.result.type.ended("result")}; }`,
             );
         } else {
             output.calls.push(`            return ${exported};`);

@@ -2,7 +2,7 @@ import { copied } from "./values/transfer.js";
 import { optionalForm } from "./values/optional.js";
 import { comments } from "./comments.js";
 import { Declare, Label, Raise, Yield } from "../tree/statement.js";
-import { Syntax, Reference } from "../tree/expression.js";
+import { Syntax, Reference, runtimeCall } from "../tree/expression.js";
 import { rowAt, rowCount } from "@platform/list";
 import { replace } from "lang:storage";
 import { Requirements } from "../layout/requirements.js";
@@ -34,6 +34,7 @@ import { itemType } from "../layout/typing.js";
 import { lendsParameter, resultOf } from "./types/declared.js";
 import { openParameters } from "./types/signature.js";
 import { environmentEnd } from "./cleanup/stepped.js";
+import { arrowForm, calledResult } from "./types/callable.js";
 import type { CSharpOptions } from "../selection/options.js";
 import { methodAttributes } from "../selection/attributes.js";
 import type { Layout } from "../layout/layout.js";
@@ -60,8 +61,13 @@ export function writeBody(
         return internal("selected return type", body.definition.site);
     }
     const whole = lendsParameter(layout.shapes, body) || wholeUnion(selected.unions.result(number));
-    const output = selectedResult(layout.shapes.table.routines.groups, result, signature.result, whole);
-    routine.result = output;
+    const arrow = arrowForm(layout, body);
+    if (arrow === null) {
+        routine.result = selectedResult(layout.shapes.table.routines.groups, result, signature.result, whole);
+    } else {
+        routine.result = calledResult(arrow, layout.callables.families[arrow.family]);
+        routine.base = arrow.keyword();
+    }
     routine.styleNames = options.styleNames;
     nameRoutine(layout, body, number, routine);
     routine.constructs = is<ConstructorBody>(body.form);
@@ -98,12 +104,12 @@ export function writeBody(
     layout.requests.runtime.type(routine.result);
     if (!routine.lexical && routine.captures.len() !== 0) {
         layout.requests.runtime.addresses = true;
-        const end = environmentEnd(layout, number);
+        const end = environmentEnd(layout, routine);
         if (end !== null) {
             for (const id of end.endPolicies) {
                 layout.policies.insert(id);
             }
-            layout.environments.push(move(end));
+            layout.environments.set(number, move(end));
         }
     }
     if (routine.fallible) {
@@ -180,6 +186,15 @@ function nameFlow(routine: mut<Routine>): void {
 
 function initializeInputs(frame: mut<Frame>, source: Source, signature: Signature): void {
     const previous = frame.type;
+    // An input of an arrow has the form of the function type. A body that needs a place for it makes one.
+    const placed = replace(frame.homes.placed, []);
+    for (const input of placed) {
+        const place = frame.add(new Reference(input.formal));
+        const type = frame.routine.variables[input.home].type;
+        frame.type = type;
+        const made = frame.add(runtimeCall(type.unionLoan ? "UnionLoan" : "Loan", [".Snapshot(", ")"], [place]));
+        frame.emit(new Declare(input.home, made, false));
+    }
     for (let i: uint32 = 0; i < rowCount(signature.homes); i += 1) {
         const pair = rowAt(signature.homes, i);
         const input = frame.homes.local(pair.input);

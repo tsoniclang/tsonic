@@ -12,15 +12,15 @@ function fields(symbols: Symbols, lines: mut<string[]>, row: Routine): void {
         field(symbols, lines, row, id);
     }
     if (row.captures.len() !== 0) {
-        lines.push(`        internal ${symbols.support("Binding")} context;`);
+        lines.push(`        internal ${symbols.method(row.method)} self = default!;`);
     }
-    for (let i: uint32 = 0; i < row.captures.len(); i += 1) {
-        const index = row.captures[i];
+    for (const index of row.captures) {
         const slot = row.variables[index];
-        const suffix = slot.mode === "" ? "" : ".Value";
-        lines.push(
-            `        private ref ${typeName(slot.type)} ${symbols.slots[index]} => ref context.Data<CompilerServices.E${row.method}>().f${i}${suffix};`,
-        );
+        const type = symbols.spelling(typeName(slot.type));
+        const loan = !slot.backing.isEmpty();
+        const name = loan ? slot.backing : slot.name;
+        const written = loan ? `${symbols.support("Loan")}<${type}>` : type;
+        lines.push(`        private ref ${written} ${name} => ref self.${name};`);
     }
 }
 
@@ -60,7 +60,7 @@ export function activation(
         lines.push(`        flow.${row.caller} = ${row.caller};`);
     }
     if (row.captures.len() !== 0) {
-        lines.push("        flow.context = context;");
+        lines.push("        flow.self = this;");
     }
     for (const id of row.inputs) {
         lines.push(`        flow.${row.variables[id].name} = ${row.variables[id].name};`);

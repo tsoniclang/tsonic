@@ -9,10 +9,10 @@ namespace Tsonic.Runtime;
 internal sealed class Wake
 {
     private readonly Lock gate = new();
-    private Binding token;
-    private Action<Binding>? notify;
+    private Callable? token;
+    private Action<Callable>? notify;
 
-    internal void Install(Binding right, Action<Binding> send)
+    internal void Install(Callable right, Action<Callable> send)
     {
         token = right;
         notify = send;
@@ -20,18 +20,18 @@ internal sealed class Wake
 
     internal void Post()
     {
-        lock (gate) { notify?.Invoke(token); }
+        lock (gate) { notify?.Invoke(token!); }
     }
 
     internal void End()
     {
-        Binding owned;
+        Callable? owned;
         lock (gate)
         {
             notify = null;
-            owned = token.Take();
+            owned = Transfer.Take(ref token);
         }
-        owned.End();
+        Callable.End(ref owned);
     }
 }
 
@@ -39,8 +39,8 @@ internal sealed class Wake
 internal sealed class Root(Func<Wake, bool?> poll, Action close)
 {
     internal readonly Wake Wake = new();
-    private Binding stop;
-    private Action<Binding>? cancel;
+    private Callable? stop;
+    private Action<Callable>? cancel;
     private bool ended;
 
     internal void Start(Action<Root, bool> admit, bool independent)
@@ -53,7 +53,7 @@ internal sealed class Root(Func<Wake, bool?> poll, Action close)
         }
     }
 
-    internal void Install(Binding stop, Action<Binding> cancel, Binding wake, Action<Binding> notify)
+    internal void Install(Callable stop, Action<Callable> cancel, Callable wake, Action<Callable> notify)
     {
         this.stop = stop;
         this.cancel = cancel;
@@ -62,10 +62,10 @@ internal sealed class Root(Func<Wake, bool?> poll, Action close)
 
     internal bool? Poll() => ended ? true : poll(Wake);
 
-    internal Binding TakeStop()
+    internal Callable TakeStop()
     {
         cancel = null;
-        return stop.Take();
+        return Transfer.Take(ref stop)!;
     }
 
     internal void Stop()
@@ -73,9 +73,9 @@ internal sealed class Root(Func<Wake, bool?> poll, Action close)
         var invoke = cancel;
         if (invoke == null) { return; }
         cancel = null;
-        var token = stop.Take();
-        try { invoke(token); }
-        finally { token.End(); }
+        var token = Transfer.Take(ref stop);
+        try { invoke(token!); }
+        finally { Callable.End(ref token); }
     }
 
     internal void End()
@@ -86,7 +86,7 @@ internal sealed class Root(Func<Wake, bool?> poll, Action close)
         try { close(); }
         finally
         {
-            try { stop.End(); }
+            try { Callable.End(ref stop); }
             finally { Wake.End(); }
         }
     }

@@ -18,10 +18,10 @@ static class Probe
     static int steps;
     static readonly int owner = Environment.CurrentManagedThreadId;
 
-    static Binding Install(Action<Fault> notify)
+    static Callable Install(Action<Fault> notify)
     {
         deliver = notify;
-        return Binding.Import(new Action(() => stops++));
+        return new Right(new Action(() => stops++));
     }
 
     static async Task<int> Run(Flow body)
@@ -29,7 +29,7 @@ static class Probe
         int a = await Job<int, PlainItems<int>>.Import(first.Task, static n => n, true).Wait(body);
         if (Environment.CurrentManagedThreadId != owner) { throw new Exception("foreign resume"); }
         steps++;
-        await Registration.Start(Install, static token => token.Function<Action>()()).Wait(body);
+        await Registration.Start(Install, Right.Call).Wait(body);
         steps++;
         int b = await Job<int, PlainItems<int>>.Import(last.Task, static n => n, true).Wait(body);
         return a + b;
@@ -85,10 +85,10 @@ static class Probe
         public void Dispose() { released++; }
     }
 
-    static Binding Install(Action<Fault> notify)
+    static Callable Install(Action<Fault> notify)
     {
         deliver = notify;
-        return Binding.Import(new Action(new Token().Stop));
+        return new Right(new Action(new Token().Stop));
     }
 
     static void Main()
@@ -96,7 +96,7 @@ static class Probe
         var driver = new FrameProbe();
         for (int i = 0; i < 3; i++)
         {
-            var job = Registration.Start(Install, static right => right.Function<Action>()());
+            var job = Registration.Start(Install, Right.Call);
             job.Background(driver.Admit);
             var root = driver.Active;
             if (driver.Independent) { throw new Exception("background claim"); }
@@ -134,6 +134,7 @@ namespace Tsonic.Runtime;
 struct Item : ReleaseItem<int>
 {
     public bool Called => false;
+    public void Enter(object caller) { }
     internal static int Ends;
     public void Release(ref int n) { Ends++; throw new Fault("cleanup"); }
 }
@@ -343,16 +344,16 @@ static class Probe
     static readonly Fault refused = new Fault("refused");
     static readonly Fault release = new Fault("stop");
 
-    static Binding Open(Action<Fault> notify)
+    static Callable Open(Action<Fault> notify)
     {
         deliver = notify;
-        return Binding.Import(new Action(() => { stops++; throw release; }));
+        return new Right(new Action(() => { stops++; throw release; }));
     }
 
     static void Main()
     {
         var driver = new FrameProbe();
-        var failed = Registration.Start(Open, static token => token.Function<Action>()()).Retain(driver.Admit);
+        var failed = Registration.Start(Open, Right.Call).Retain(driver.Admit);
         if (driver.Active.Poll() != false) { throw new Exception("missing wait"); }
         var fault = new Fault("delivery");
         deliver(fault);
@@ -365,7 +366,7 @@ static class Probe
         }
         driver.Active.End();
 
-        var job = Registration.Start(Open, static token => token.Function<Action>()())
+        var job = Registration.Start(Open, Right.Call)
             .Retain(static (_, _) => throw refused);
         if (stops != 1) { throw new Exception("admission leak"); }
         deliver(null);
@@ -375,15 +376,15 @@ static class Probe
             throw new Exception("lost admission fault");
         }
         driver.Active.End();
-        var clean = Registration.Start(static _ => Binding.Import(new Action(() => {})),
-            static token => token.Function<Action>()()).Retain(static (_, _) => throw refused);
+        var clean = Registration.Start(static _ => new Right(new Action(() => {})),
+            Right.Call).Retain(static (_, _) => throw refused);
         var failure = clean.Publish(driver.Admit, static _ => 0);
         if (driver.Active.Poll() != true || failure.Exception?.InnerException != refused)
         {
             throw new Exception("wrong refusal after clean release");
         }
         driver.Active.End();
-        var rejected = Registration.Start(Open, static token => token.Function<Action>()());
+        var rejected = Registration.Start(Open, Right.Call);
         try { rejected.Background(static (_, _) => throw refused); throw new Exception("missing failure"); }
         catch (Fault error) when (error == release) {}
         if (stops != 2) { throw new Exception("wrong close count"); }
@@ -402,16 +403,16 @@ static class Probe
     static int stops;
     static Action<Fault> deliver;
 
-    static Binding Open(Action<Fault> notify)
+    static Callable Open(Action<Fault> notify)
     {
         deliver = notify;
-        return Binding.Import(new Action(() => stops++));
+        return new Right(new Action(() => stops++));
     }
 
     static void Main()
     {
         var driver = new FrameProbe();
-        var pending = Registration.Start(Open, static token => token.Function<Action>()()).Retain(driver.Admit);
+        var pending = Registration.Start(Open, Right.Call).Retain(driver.Admit);
         var retired = driver.Active;
         var stop = pending.Background(driver.Admit).TakeStop();
         retired.Wake.Post();
@@ -419,14 +420,14 @@ static class Probe
         {
             throw new Exception("background did not replace the old root");
         }
-        stop.Function<Action>()();
-        stop.End();
+        Right.Call(stop);
+        Callable.End(ref stop);
         driver.Active.End();
         if (driver.Stops != 2 || stops != 1) { throw new Exception("stop lost"); }
 
-        var next = Registration.Start(Open, static token => token.Function<Action>()());
+        var next = Registration.Start(Open, Right.Call);
         var unused = next.Background(driver.Admit).TakeStop();
-        unused.End();
+        Callable.End(ref unused);
         if (driver.Active.Poll() != false || stops != 1) { throw new Exception("discard cancelled"); }
         deliver(null);
         if (driver.Active.Poll() != true || driver.Wakes != 1) { throw new Exception("lost completion"); }

@@ -123,6 +123,7 @@ export class Routine {
     endPolicies: uint32[];
     element: uint32 | null;
     elementBinding: boolean;
+    elementCallable: boolean;
     // The end of a generic type that contains itself runs on the stack of the pending ends.
     stepped: boolean;
     unopened: uint32 | null;
@@ -132,6 +133,8 @@ export class Routine {
     result: Type;
     attributes: Attribute[];
     captures: uint32[];
+    // The function type whose class an arrow extends. A function with a name and a local function have none.
+    base: string;
     inputs: uint32[];
     variables: Variable[];
     expressions: Expression[];
@@ -439,6 +442,7 @@ export class Routine {
         this.endPolicies = [];
         this.element = null;
         this.elementBinding = false;
+        this.elementCallable = false;
         this.stepped = false;
         this.unopened = null;
         this.gated = false;
@@ -451,6 +455,7 @@ export class Routine {
         this.nested = [];
         this.attributes = [];
         this.captures = [];
+        this.base = "";
         this.inputs = [];
         this.variables = [];
         this.expressions = [];

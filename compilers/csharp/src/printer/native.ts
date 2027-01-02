@@ -1,3 +1,4 @@
+import { functionCall } from "./runtime/callable.js";
 import { type Type } from "../tree/type.js";
 import { printRawCall } from "./machine/pointer.js";
 import type { Symbols } from "./types.js";
@@ -24,7 +25,7 @@ function presentPart(symbols: Symbols, input: Transport, name: string): string {
 
 export function converted(symbols: Symbols, input: Transport, name: string): string {
     if (input.conversion === "Transfer") {
-        return name + input.type.operation("Take");
+        return input.type.taken(name);
     }
     if (input.conversion === "Descriptor") {
         return name;
@@ -124,7 +125,9 @@ export function returned(symbols: Symbols, output: Transport, call: string): str
         return `a0.Borrow(${call})`;
     }
     if (output.conversion === "Delegate") {
-        return `${symbols.support("Binding")}.Import(${call})`;
+        return output.type.callable
+            ? `CompilerServices.Imported${output.callback ?? 0}.From(${call})`
+            : `${symbols.support("Binding")}.Import(${call})`;
     }
     if (output.conversion === "Enumerator") {
         return `${symbols.spelling(output.type.keyword)}.Import(${call})`;
@@ -221,7 +224,7 @@ function imported(symbols: Symbols, output: Transport, call: string): string {
         return returned(symbols, output, call);
     }
     const owner = output.type.keyword;
-    return `new ${owner} { ${symbols.field(output.type.struct(), 0)} = ${symbols.support("Binding")}.Import(${call}.Item1) }`;
+    return `new ${owner} { ${symbols.field(output.type.struct(), 0)} = Imported${output.callback ?? 0}.From(${call}.Item1) }`;
 }
 
 // Import directly into the protected destination. A failing leaf must
@@ -243,6 +246,7 @@ function importField(symbols: Symbols, row: Adapter, field: Transport, from: str
 // dynamic call. Transfer an owned binding at start, after the provider has
 // reserved a place for the join. Until then the adapter still owns it.
 function capability(
+    symbols: Symbols,
     input: Transport,
     i: uint32,
     needed: boolean,
@@ -255,11 +259,10 @@ function capability(
         return false;
     }
     if (form === "Fresh") {
-        const caller = needed ? "executor, " : "";
+        const token = "global::Tsonic.Runtime.Foreign.Create(token)";
+        const call = functionCall(symbols, callback, `read${i}`, [token], needed ? "executor" : "");
         before.push(`var read${i} = a${i};`);
-        before.push(
-            `global::System.Action<${input.native}>? body${i} = token => D${callback}(${caller}read${i}, global::Tsonic.Runtime.Foreign.Create(token));`,
-        );
+        before.push(`global::System.Action<${input.native}>? body${i} = token => ${call};`);
         inputs.push(`new global::Tsonic.Native.ScopeBody<${input.native}>(ref body${i})`);
         return true;
     }
@@ -269,12 +272,12 @@ function capability(
     const unit = "global::Tsonic.Runtime.Unit";
     const worker = `global::Tsonic.Runtime.Dedicated<${unit}, global::Tsonic.Runtime.PlainItems<${unit}>>`;
     before.push(`global::System.Func<global::System.Action>? start${i} = () => {`);
-    before.push(`    var job = a${i}.Take();`);
+    before.push(`    var job = ${input.type.taken(`a${i}`)};`);
     before.push(`    return ${worker}.StartScoped(() => {`);
-    before.push(`        if (launch is null) D${callback}(job);`);
-    before.push("        else launch(job.Take());");
+    before.push(`        if (launch is null) ${functionCall(symbols, callback, "job", [], "")};`);
+    before.push(`        else launch(${input.type.taken("job")});`);
     before.push("        return default;");
-    before.push("    }, () => job.End());");
+    before.push(`    }, () => ${input.type.ended("job")});`);
     before.push("};");
     inputs.push(`new global::Tsonic.Native.BoundedJob(ref start${i})`);
     return true;
@@ -292,7 +295,7 @@ function prepare(symbols: Symbols, row: Adapter, inputs: mut<string[]>, before: 
         const callback = input.callback;
         const needed = callback !== null && symbols.executor.callback(callback);
         const caller = needed ? "executor, " : "";
-        if (capability(input, i, needed, inputs, before)) {
+        if (capability(symbols, input, i, needed, inputs, before)) {
             continue;
         }
         if (input.conversion === "Fields") {
@@ -301,34 +304,34 @@ function prepare(symbols: Symbols, row: Adapter, inputs: mut<string[]>, before: 
         }
         if (callback !== null && !input.entry.isEmpty()) {
             const prefix = input.retained ? "" : "using ";
-            const binding = input.retained ? `a${i}.Take()` : `a${i}`;
+            const binding = input.retained ? input.type.taken(`a${i}`) : `a${i}`;
             before.push(`${prefix}var cb${i} = new Entry${callback}(${binding}, ${input.retained});`);
             inputs.push(`new global::System.Action<${input.entry}>(cb${i}.Invoke)`);
             continue;
         }
         if (callback !== null && input.fresh) {
-            before.push(`var cb${i} = new Job${callback}(a${i}.Take());`);
+            before.push(`var cb${i} = new Job${callback}(${input.type.taken(`a${i}`)});`);
             inputs.push(`new ${input.native}(cb${i}.Invoke)`);
             continue;
         }
         if (callback !== null && input.conversion === "Delegates") {
             before.push(`var calls${i} = new ${input.native}[Capacity.Length(a${i}.Count())];`);
             before.push(
-                `for (uint j = 0; j < calls${i}.Length; ++j) calls${i}[j] = new Callback${callback}(${caller}a${i}.Element(j).Take(), true).Invoke;`,
+                `for (uint j = 0; j < calls${i}.Length; ++j) calls${i}[j] = new Callback${callback}(${caller}${input.scalar.taken(`a${i}.Element(j)`)}, true).Invoke;`,
             );
             inputs.push(`calls${i}`);
             continue;
         }
         if (callback !== null && input.conversion === "DelegateRecord") {
             before.push(
-                `using var cb${i} = new Callback${callback}(${caller}a${i}.${symbols.field(input.type.struct(), 0)}.Take(), true);`,
+                `using var cb${i} = new Callback${callback}(${caller}${input.scalar.taken(`a${i}.${symbols.field(input.type.struct(), 0)}`)}, true);`,
             );
             inputs.push(`new global::System.ValueTuple<${input.native}>(new ${input.native}(cb${i}.Invoke))`);
             continue;
         }
         if (callback !== null) {
             const own = input.retained;
-            const binding = own ? `a${i}.Take()` : `a${i}`;
+            const binding = own ? input.type.taken(`a${i}`) : `a${i}`;
             const prefix = own ? "" : "using ";
             before.push(`${prefix}var cb${i} = new Callback${callback}(${caller}${binding}, ${own});`);
             inputs.push(`new ${input.native}(cb${i}.Invoke)`);
@@ -443,8 +446,8 @@ function collect(symbols: Symbols, row: Adapter, call: string, before: mut<strin
     if (!product.storage()) {
         return "record";
     }
-    before.push(`return record${product.operation("Take")};`);
-    before.push(`} finally { record${product.operation("End")}; }`);
+    before.push(`return ${product.taken("record")};`);
+    before.push(`} finally { ${product.ended("record")}; }`);
     return "";
 }
 
@@ -493,10 +496,10 @@ export function adapter(symbols: Symbols, lines: mut<string[]>, row: Adapter): v
         const type = typeName(input.type);
         signature.push(`${input.mode}${type} a${i}`);
         if (input.conversion === "Receiver") {
-            signature.push("global::System.Action<global::Tsonic.Runtime.Binding>? launch = null");
+            signature.push(`global::System.Action<${type}>? launch = null`);
         }
         if ((input.type.storage() || input.conversion === "Receiver") && input.mode === "") {
-            cleanup.push(`a${i}${input.type.operation("End")};`);
+            cleanup.push(`${input.type.ended(`a${i}`)};`);
         }
     }
     const result = typeName(row.result.type);

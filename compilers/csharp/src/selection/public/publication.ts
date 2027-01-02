@@ -167,7 +167,7 @@ function publication(shapes: Shapes, entry: Entry, names: Names, ownership: Type
         const slice = program.types.kind(input.type).same(kindSlice);
         let field = slice
             ? forms.slice(shapes, input.type, input.content.mutable(), !waits)
-            : (hostInput(program, input.type, input.content) ?? forms.boundary(shapes, input.type));
+            : (hostInput(shapes, input.type, input.content) ?? forms.boundary(shapes, input.type));
         if (field !== null && !field.type.item.isEmpty()) {
             return forms.error(program, input.type, remedy(program, input.type));
         }

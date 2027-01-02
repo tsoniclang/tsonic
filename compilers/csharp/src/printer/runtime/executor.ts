@@ -53,12 +53,10 @@ export class ExecutorInputs {
             if (row.executor.isEmpty()) {
                 continue;
             }
-            const slot = row.slot;
-            if (slot === null) {
-                values.insert(row.id);
-            } else {
-                requirements.insert(`${row.id}_${slot}`);
-            }
+            requirements.insert(`${row.id}_${row.slot}`);
+        }
+        for (const id of tree.callables.called) {
+            values.insert(id);
         }
         this.methods = move(methods);
         this.optional = move(optional);

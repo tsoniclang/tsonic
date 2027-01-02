@@ -4,8 +4,10 @@ export class Type implements ImplicitlyCopyable {
     readonly keyword: string;
     // A loan of a union with the place of its value, UnionLoan.
     unionLoan: boolean;
-    // A function or interface value, Binding, and a value of that type or null.
+    // A function or interface value, and a value of that type or null. A function is an object of its own class,
+    // Function<T, U>, and an interface value a Binding.
     binding: boolean;
+    callable: boolean;
     optionalBinding: boolean;
     // The runtime types that hold a place of their own: Block<T>, Interior<T> and the word of an atomic value.
     memoryBlock: boolean;
@@ -25,13 +27,16 @@ export class Type implements ImplicitlyCopyable {
         return this.throughPolicy() ? `default(${this.itemRelease}).Copy(${place})` : place + this.operation("Copy");
     }
     takeOf(place: string): string {
-        return this.throughPolicy()
+        return this.throughPolicy() || this.callable
             ? `global::Tsonic.Runtime.Transfer.Take(ref ${place})`
             : place + this.operation("Take");
     }
     // The caller is the executor where the end runs in a body that has one.
     endOf(place: string, caller: string): string {
         const passed = this.called ? caller : "";
+        if (this.callable) {
+            return `global::Tsonic.Runtime.Callable.End(ref ${place}${passed.isEmpty() ? "" : ", " + passed})`;
+        }
         const shared = this.indirect && !this.itemRelease.isEmpty();
         if (this.throughPolicy() || shared) {
             const type = shared ? "global::Tsonic.Runtime.Owner" : this.keyword;
@@ -97,6 +102,7 @@ export class Type implements ImplicitlyCopyable {
     nestedTask: boolean;
     nestedSequence: boolean;
     nestedBinding: boolean;
+    nestedCallable: boolean;
     // It contains a Maybe<T>.
     nestedMaybe: boolean;
     policy: uint32 | null;
@@ -136,6 +142,13 @@ export class Type implements ImplicitlyCopyable {
     cell: boolean;
     address: boolean;
     refReturn: string;
+    // The end of the value at a place, and the value taken out of it, where no executor is needed.
+    ended(place: string): string {
+        return this.callable ? `global::Tsonic.Runtime.Callable.End(ref ${place})` : place + this.operation("End");
+    }
+    taken(place: string): string {
+        return this.callable ? `global::Tsonic.Runtime.Transfer.Take(ref ${place})` : place + this.operation("Take");
+    }
     wideInteger(): boolean {
         return this.keyword === "global::System.Int128" || this.keyword === "global::System.UInt128";
     }
@@ -152,7 +165,8 @@ export class Type implements ImplicitlyCopyable {
         this.nestedBlock = this.nestedBlock || part.nestedBlock || part.block || part.view;
         this.nestedTask = this.nestedTask || part.nestedTask || part.runner !== "";
         this.nestedSequence = this.nestedSequence || part.nestedSequence || part.item !== "";
-        this.nestedBinding = this.nestedBinding || part.nestedBinding || part.binding;
+        this.nestedBinding = this.nestedBinding || part.nestedBinding || (part.binding && !part.callable);
+        this.nestedCallable = this.nestedCallable || part.nestedCallable || part.callable;
         this.nestedMaybe = this.nestedMaybe || part.nestedMaybe || part.optional || part.lentOptional;
         this.smallElement = this.smallElement || part.smallElement || part.small();
     }
@@ -177,6 +191,7 @@ export class Type implements ImplicitlyCopyable {
         this.keyword = keyword;
         this.unionLoan = false;
         this.binding = false;
+        this.callable = false;
         this.optionalBinding = false;
         this.memoryBlock = false;
         this.cellPlace = false;
@@ -218,6 +233,7 @@ export class Type implements ImplicitlyCopyable {
         this.nestedTask = false;
         this.nestedSequence = false;
         this.nestedBinding = false;
+        this.nestedCallable = false;
         this.retainedElement = false;
         this.smallElement = false;
         this.foreignValue = false;

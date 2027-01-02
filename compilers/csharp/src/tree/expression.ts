@@ -161,6 +161,8 @@ export class Invoke {
     applied: Applied | null;
     // The member of a policy that answers for the type of the receiver: RItems.Next.
     policy: string;
+    // The class of the function value that is called, with its number of inputs.
+    family: string;
     readonly requiresExecutor: boolean;
     scopedWorker: uint32 | null;
     lexical: boolean;
@@ -176,6 +178,7 @@ export class Invoke {
     constructor(method: uint32, requiresExecutor: boolean) {
         this.applied = null;
         this.policy = "";
+        this.family = "";
         this.requiresExecutor = requiresExecutor;
         this.scopedWorker = null;
         this.retainsTask = false;
@@ -443,11 +446,14 @@ export class TextCall {
 }
 
 // A load has no replacement. A conditional exchange also has a comparand.
+// A function as a value. The key names the class of a function that is not written inside of it. It is empty for an arrow.
 export class Environment {
     readonly method: uint32;
+    readonly key: string;
     captures: uint32[];
-    constructor(method: uint32) {
+    constructor(method: uint32, key: string) {
         this.method = method;
+        this.key = key;
         this.captures = [];
     }
 }

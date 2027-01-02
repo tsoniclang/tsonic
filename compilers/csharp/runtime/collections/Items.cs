@@ -5,18 +5,18 @@ namespace Tsonic.Runtime;
 internal interface ReleaseItem<T>
 {
     void Release(ref T value);
-    // An end that needs the executor of its caller gets it before, with Transfer.For. No default answer: a default
-    // member of an interface would box the policy.
+    // An end that needs the executor of its caller gets it before, with Transfer.For. No member has a default answer:
+    // a default member of an interface would box the policy, and a forgotten one would lose the executor in silence.
     bool Called { get; }
-    void Enter(object caller) {}
+    void Enter(object caller);
 }
 
 internal interface Items<T> : ReleaseItem<T>
 {
     bool Releases { get; }
-    // No copy instruction can reach a move-only policy. A violation is
-    // a compiler defect and cannot be caught as a source-language failure.
-    T Copy(T value) => throw new System.InvalidOperationException("Copy of a move-only element");
+    // No copy instruction can reach a policy of a value that only moves. Such a policy throws here: a violation is a
+    // defect of the compiler and not a failure of the program.
+    T Copy(T value);
 }
 
 // The cleanup of a generic struct that has a body of its own for each application.
@@ -35,13 +35,14 @@ internal readonly struct PlainItems<T> : Items<T>
 {
     public bool Releases => false;
     public bool Called => false;
+    public void Enter(object caller) {}
     public T Copy(T value) => value;
     public void Release(ref T value) {}
 }
 
 internal interface StoredValue<T> where T : struct
 {
-    T Duplicate() => throw new System.InvalidOperationException("Copy of a move-only value");
+    T Duplicate();
     void Release(object? caller = null);
 }
 

@@ -1,20 +1,13 @@
 import type { Dispatch } from "@program/targets/selection/dispatch";
-import { kindCallable, kindInterface } from "@types/domains/domains";
 import { Id } from "@base/identity/id";
 import type { TypeRow } from "@types/rows/type-rows";
 import type { ExternalKey } from "@core/storage/key";
-import type { TypeId } from "@types/rows/type-rows";
 import type { Program } from "@program/rows/program";
 import type { Selection } from "@program/targets/publication/select";
 import type { CallSignature } from "@core/storage/signature";
 
-export function dispatchKey(type: uint32, slot: uint32 | null): string {
-    return slot === null ? `D${type}` : `I${type}_${slot}`;
-}
-
-export function descriptorConversion(program: Program, from: TypeId, to: TypeId): boolean {
-    const kind = program.types.kind(from);
-    return (kind.same(kindCallable) || kind.same(kindInterface)) && kind.same(program.types.kind(to));
+export function dispatchKey(type: uint32, slot: uint32): string {
+    return `I${type}_${slot}`;
 }
 
 export class Alternatives {

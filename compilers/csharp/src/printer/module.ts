@@ -8,6 +8,8 @@ import type { Execution } from "../tree/routine.js";
 import { frameMethod } from "./runtime/frame.js";
 import { withCaller } from "./runtime/executor.js";
 import { callbacks } from "./callback.js";
+import { arrowClass, formOf, functionClass } from "./runtime/callable.js";
+import type { CallableFamily, FunctionClass } from "../tree/callable.js";
 import { Generics, activation } from "./runtime/async.js";
 import { attributes, methodAttributes } from "./attribute.js";
 import { ending, work, policy } from "./runtime/work.js";
@@ -59,17 +61,49 @@ function methodModifiers(symbols: Symbols, row: Routine): string {
     return row.variables[receiver].mode === "in " ? visibility + "readonly " : visibility;
 }
 
+// Where a method takes the executor. An arrow takes it as the class of its type says, also if it does not use it.
+class ExecutorInput {
+    readonly type: string;
+    readonly name: string;
+    readonly first: boolean;
+    readonly last: boolean;
+
+    constructor(symbols: Symbols, row: Routine) {
+        if (row.base.isEmpty()) {
+            this.type = row.executor;
+            this.name = row.caller;
+            this.first = !row.executor.isEmpty() && !row.optionalExecutor;
+            this.last = row.optionalExecutor;
+            return;
+        }
+        const form = formOf(symbols, row.base);
+        const family: borrow<CallableFamily> = symbols.callables.families[form.family];
+        this.type = symbols.callables.executor;
+        this.name = row.caller;
+        this.first = family.first();
+        this.last = family.last();
+    }
+}
+
+// C# admits no reference among the inputs of an iterator.
+function byValue(inputs: string[]): string[] {
+    let result: string[] = [];
+    for (const input of inputs) {
+        const space = input.startsWith("in ") ? input.find(" ") : null;
+        result.push(space === null ? input : input.slice(input.next(space) ?? input.end(), input.end()));
+    }
+    return move(result);
+}
+
 function method(symbols: mut<Symbols>, lines: mut<string[]>, row: Routine, tree: Tree): void {
     leading(lines, row.notes, "    ", true);
     let args: string[] = [];
     let names: string[] = [];
-    if (!row.executor.isEmpty() && !row.optionalExecutor) {
-        args.push(row.executor + " " + row.caller);
-        names.push(row.caller);
-    }
-    if (row.captures.len() !== 0) {
-        args.push(symbols.support("Binding") + " context");
-        names.push("context");
+    const arrow = !row.base.isEmpty();
+    const executor = new ExecutorInput(symbols, row);
+    if (executor.first) {
+        args.push(executor.type + " " + executor.name);
+        names.push(executor.name);
     }
     const receiver = row.receiver;
     const member = receiver !== null && !row.explicitReceiver;
@@ -102,9 +136,9 @@ function method(symbols: mut<Symbols>, lines: mut<string[]>, row: Routine, tree:
         args.push(parameter(argument, row.inputNotes.get(id)));
         names.push(slot.mode + slot.name);
     }
-    if (row.optionalExecutor) {
-        args.push(`${row.executor} ${row.caller} = null!`);
-        names.push(row.caller);
+    if (executor.last) {
+        args.push(`${executor.type} ${executor.name} = null!`);
+        names.push(executor.name);
     }
     const type = symbols.spelling(typeName(row.result));
     const ctor = member && row.constructs;
@@ -116,7 +150,11 @@ function method(symbols: mut<Symbols>, lines: mut<string[]>, row: Routine, tree:
     const signature =
         ctor && receiver !== null
             ? (args.len() === 0 ? "public " : "internal ") + symbols.structOf(row.method)
-            : `${modifiers}${type} ${symbols.method(row.method)}${parameters}`;
+            : arrow
+              ? `internal override ${type} Invoke`
+              : `${modifiers}${type} ${symbols.method(row.method)}${parameters}`;
+    // An arrow is an object, and its helpers reach the captures through it.
+    const scope = arrow ? "private " : "private static ";
     const backing = ctor && receiver !== null && row.variables[receiver].type.separate ? " : this()" : "";
     methodAttributes(lines, row);
     const head = "    " + signature;
@@ -134,15 +172,15 @@ function method(symbols: mut<Symbols>, lines: mut<string[]>, row: Routine, tree:
             `        catch (${symbols.support("Fault")} error) { return new(${task}.FromException<${result}>(error)${release}); }`,
         );
         lines.push("    }");
-        lines.push(methodHeader(`    private static ${result} Ready${helper}`, args, where));
+        lines.push(methodHeader(`    ${scope}${result} Ready${helper}`, args, where));
         lines.push("    {");
     } else if (is<IteratorBody>(form) && !form.asyncRequest && row.unopened === null) {
-        lines.push(`        return ${type}.Import(Items${helper}(${names.join(", ")}));`);
+        lines.push(`        return ${type}.Import(Items${helper}(${byValue(names).join(", ")}));`);
         lines.push("    }");
         lines.push(
             methodHeader(
-                `    private static global::System.Collections.Generic.IEnumerator<${symbols.spelling(row.result.item)}> Items${helper}`,
-                args,
+                `    ${scope}global::System.Collections.Generic.IEnumerator<${symbols.spelling(row.result.item)}> Items${helper}`,
+                byValue(args),
                 where,
             ),
         );
@@ -160,15 +198,6 @@ function method(symbols: mut<Symbols>, lines: mut<string[]>, row: Routine, tree:
         }
         lines.push("    }");
         return;
-    }
-    for (let i: uint32 = 0; !is<Direct>(form) && i < row.captures.len(); i += 1) {
-        const id = row.captures[i];
-        const slot = row.variables[id];
-        const suffix = slot.mode === "" ? "" : ".Value";
-        const access = slot.mode === "in " ? "ref readonly" : "ref";
-        lines.push(
-            `        ${access} var ${symbols.slots[id]} = ref context.Data<CompilerServices.E${row.method}>().f${i}${suffix};`,
-        );
     }
     if (row.constructs && receiver !== null) {
         constructorStorage(symbols, lines, row, receiver, type);
@@ -278,6 +307,9 @@ export function printModule(symbols: mut<Symbols>, tree: Tree, types: Struct[]):
         let lines: string[] = [];
         symbols.enter(row);
         method(symbols, lines, row, tree);
+        if (!row.base.isEmpty()) {
+            lines = arrowClass(symbols, row, lines, tree);
+        }
         const receiver = row.receiver;
         if (receiver === null || row.explicitReceiver) {
             if (parts[position].lines.len() !== 0) {
@@ -317,11 +349,6 @@ export function printModule(symbols: mut<Symbols>, tree: Tree, types: Struct[]):
 function helpers(symbols: mut<Symbols>, parts: mut<Part[]>, initial: uint32, tree: Tree): void {
     const shared = initial;
     let lines: string[] = [];
-    for (const row of tree.methods) {
-        if (!row.lexical && row.captures.len() !== 0) {
-            environment(lines, row);
-        }
-    }
     for (const note of tree.notes) {
         lines.push(`    // deprecated ${quoted(note.label)} ${quoted(note.text)}`);
     }
@@ -353,14 +380,9 @@ function helpers(symbols: mut<Symbols>, parts: mut<Part[]>, initial: uint32, tre
         policy(symbols, lines, row);
         append(parts, shared, lines);
     }
-    for (const row of tree.environments) {
-        lines = [];
-        work(symbols, lines, row, true);
-        append(parts, shared, lines);
-    }
     for (const row of tree.unwind) {
         lines = [];
-        work(symbols, lines, row, false);
+        work(symbols, lines, row);
         append(parts, shared, lines);
     }
     for (const row of tree.adapters) {
@@ -381,9 +403,21 @@ function helpers(symbols: mut<Symbols>, parts: mut<Part[]>, initial: uint32, tre
     for (const row of tree.dispatches) {
         lines = [];
         dispatch(symbols, lines, row, tree, false);
-        if (!row.executor.isEmpty() && workers.contains(row.id) && (row.slot === null || row.slot === 0)) {
+        if (!row.executor.isEmpty() && workers.contains(row.id) && row.slot === 0) {
             dispatch(symbols, lines, row, tree, true);
         }
+        append(parts, shared, lines);
+    }
+    let adapters = new Map<uint32, uint32>();
+    for (let i: uint32 = 0; i < tree.adapters.len(); i += 1) {
+        adapters.set(tree.adapters[i].id, i);
+    }
+    let named: FunctionClass[] = [];
+    for (const row of symbols.classes) {
+        named.push(row.value);
+    }
+    for (const row of named) {
+        const lines = functionClass(symbols, row, tree, adapters);
         append(parts, shared, lines);
     }
 }
@@ -405,7 +439,7 @@ function dispatch(symbols: Symbols, lines: mut<string[]>, row: Dispatch, tree: T
     }
     const output = typeName(row.result);
     const slot = row.slot;
-    const name = slot === null ? `D${row.id}` : `I${row.id}_${slot}`;
+    const name = `I${row.id}_${slot}`;
     lines.push(methodHeader(`    internal static ${output} ${name}`, parameters, ""));
     lines.push("    {");
     if (row.managed) {
@@ -415,41 +449,26 @@ function dispatch(symbols: Symbols, lines: mut<string[]>, row: Dispatch, tree: T
         const action = output === "void" ? invoke + " return;" : "return " + invoke;
         lines.push(`        if (target.Key == ${binding}.DelegateTag) { ${action} }`);
     }
-    const single = !plain && row.targets.len() + row.adapters.len() === 1;
+    const single = !plain && row.targets.len() === 1;
     if (!single) {
         lines.push("        switch (target.Key)");
         lines.push("        {");
-    }
-    for (const id of row.adapters) {
-        if (plain && symbols.executor.adapters.contains(id)) {
-            continue;
-        }
-        const passed = withCaller(symbols.executor.caller, symbols.executor.adapters.contains(id), native.join(", "));
-        const call = `N${id}(${passed});`;
-        const action = output === "void" ? call + " return;" : "return " + call;
-        lines.push(single ? `        ${action}` : `            case ${binding}.NativeTag | ${id}U: ${action}`);
     }
     for (let i: uint32 = 0; i < row.targets.len(); i += 1) {
         const method = row.targets[i];
         if (plain && symbols.takesExecutor(method)) {
             continue;
         }
-        let armIndex = method;
-        let prefix = row.environments.contains(method) ? "target" : "";
-        if (slot !== null) {
-            const receiver: borrow<Receiver> = row.receivers[i];
-            armIndex = receiver.armIndex;
-            if (receiver.type.view) {
-                prefix = `target.Range<${typeName(receiver.type)}>()`;
-            } else if (row.receiversKept.contains(method) && receiver.mode !== "") {
-                prefix = `target.Place<${typeName(receiver.type)}>()`;
-            } else {
-                prefix =
-                    receiver.mode === ""
-                        ? `target.Consume<${typeName(receiver.type)}>()`
-                        : `${receiver.mode}target.Data<${typeName(receiver.type)}>()`;
-            }
-        }
+        const receiver: borrow<Receiver> = row.receivers[i];
+        const armIndex = receiver.armIndex;
+        const own = typeName(receiver.type);
+        let prefix = receiver.type.view
+            ? `target.Range<${own}>()`
+            : row.receiversKept.contains(method) && receiver.mode !== ""
+              ? `target.Place<${own}>()`
+              : receiver.mode === ""
+                ? `target.Consume<${own}>()`
+                : `${receiver.mode}target.Data<${own}>()`;
         // Dispatch uses the location directly only in arms whose formal holds it.
         const routine: borrow<Routine> = tree.methods[symbols.rows[symbols.body(method)]];
         const offset = routine.inputs.len() - row.inputs.len();
@@ -472,19 +491,6 @@ function dispatch(symbols: Symbols, lines: mut<string[]>, row: Dispatch, tree: T
     if (!single) {
         lines.push("            default: throw new global::System.InvalidOperationException();");
         lines.push("        }");
-    }
-    lines.push("    }");
-}
-
-function environment(lines: mut<string[]>, row: Routine): void {
-    const name = `E${row.method}`;
-    lines.push(`    internal partial struct ${name}`);
-    lines.push("    {");
-    for (let i: uint32 = 0; i < row.captures.len(); i += 1) {
-        const slot = row.variables[row.captures[i]];
-        const type = typeName(slot.type);
-        const field = slot.mode === "" ? type : `Loan<${type}>`;
-        lines.push(`        internal ${field} f${i};`);
     }
     lines.push("    }");
 }

@@ -1,6 +1,5 @@
 import { blockKind, nativeBlock, wide } from "./backing.js";
 import { typed, payloadOf } from "./generic/spelling.js";
-import type { Routine } from "../tree/routine.js";
 import { Requirements } from "./requirements.js";
 import { rolePointer } from "@source/facts";
 import { type Shapes, separate, fits } from "./size.js";
@@ -17,9 +16,13 @@ import { storedHandle, opaqueValue, fieldAt, fieldRun, inlineCount, ownStruct, p
 import { tagged } from "./union.js";
 import { argumentsOf } from "./application.js";
 import { Written } from "./scopes.js";
+import { replace } from "lang:storage";
+import { CallableFamily, type CallableForm, Callables } from "../tree/callable.js";
+import type { Routine } from "../tree/routine.js";
 import {
     aggregateType,
     armType,
+    callableForm,
     carrierValue,
     foreignType,
     handleValue,
@@ -43,6 +46,13 @@ export class Layout {
     cells: Set<uint32>;
     locals: Map<uint32, string[]>;
     executor: string;
+    callables: Callables;
+    // The function type of each arrow that is a value.
+    arrows: Map<uint32, uint32>;
+    // The ends of the captures of an arrow, by the arrow.
+    environments: Map<uint32, Routine>;
+    private signed: Set<uint32>;
+    private calls: TypeId[];
     locations: Map<string, Set<uint32>>;
     // The members of policies with an answer that keeps a loan of its receiver. Every caller supplies that loan.
     keptReceivers: Set<uint32>;
@@ -50,7 +60,6 @@ export class Layout {
     members: Map<string, uint32>;
     symbols: Set<string>;
     named: Set<uint32>;
-    environments: Routine[];
     containers: Set<uint32>;
     policies: Set<uint32>;
     structs: TypeId[];
@@ -80,13 +89,17 @@ export class Layout {
         this.cells = new Set<uint32>();
         this.locals = new Map<uint32, string[]>();
         this.executor = "";
+        this.callables = new Callables();
+        this.arrows = new Map<uint32, uint32>();
+        this.environments = new Map<uint32, Routine>();
+        this.signed = new Set<uint32>();
+        this.calls = [];
         this.locations = new Map<string, Set<uint32>>();
         this.keptReceivers = new Set<uint32>();
         this.detached = new Set<uint32>();
         this.members = new Map<string, uint32>();
         this.symbols = new Set<string>();
         this.named = new Set<uint32>();
-        this.environments = [];
         this.containers = new Set<uint32>();
         this.policies = new Set<uint32>();
         this.structs = [];
@@ -117,7 +130,59 @@ export class Layout {
     select(this: mut<Layout>, program: Program, type: TypeId): Type | null {
         const start = this.structs.len();
         const answer = this.physical(program, type);
-        return answer !== null && this.arguments(program, start) ? answer : null;
+        return answer !== null && this.complete(program, start) ? answer : null;
+    }
+
+    // The type arguments of a struct or of a function class are followed after the physical walk closes.
+    private complete(this: mut<Layout>, program: Program, start: uint32): boolean {
+        let next = start;
+        while (next < this.structs.len() || this.calls.len() !== 0) {
+            if (!this.arguments(program, next)) {
+                return false;
+            }
+            next = this.structs.len();
+            const calls = replace(this.calls, []);
+            for (const call of calls) {
+                if (!this.signature(program, call)) {
+                    return false;
+                }
+            }
+        }
+        return true;
+    }
+
+    private signature(this: mut<Layout>, program: Program, type: TypeId): boolean {
+        for (let i: uint32 = 0; i < program.types.parameterCount(type); i += 1) {
+            if (this.physical(program, program.types.parameterType(type, i)) === null) {
+                return false;
+            }
+        }
+        const result = program.types.resultType(type);
+        if (!program.types.kind(result).same(kindNever) && this.physical(program, result) === null) {
+            return false;
+        }
+        const form = callableForm(this.shapes, null, new Written(null, type, 0));
+        for (const input of form.inputs) {
+            this.policy(input.type);
+        }
+        this.policy(form.output);
+        this.family(form);
+        const name = form.keyword();
+        this.callables.types.set(type.position, name);
+        this.callables.forms.set(name, move(form));
+        return true;
+    }
+
+    // The class of the name exists from its first type on.
+    private family(this: mut<Layout>, form: CallableForm): void {
+        if (!this.callables.families.containsKey(form.family)) {
+            let inputs: string[] = [];
+            for (const input of form.inputs) {
+                inputs.push(input.form);
+            }
+            const name = form.family.split(" ")[0];
+            this.callables.families.set(form.family, new CallableFamily(name, move(inputs), form.result));
+        }
     }
 
     // Phantom type parameters select declarations without contributing any bytes
@@ -152,6 +217,12 @@ export class Layout {
         if (inside !== null) {
             this.policy(itemType(this.shapes, null, inside));
             return this.physical(program, inside.type) === null ? null : armType(this.shapes, type);
+        }
+        if (program.types.kind(type).same(kindCallable)) {
+            if (this.signed.insert(type.position)) {
+                this.calls.push(type);
+            }
+            return armType(this.shapes, type);
         }
         const scalar = plainBinding(this.shapes, type);
         if (scalar !== null) {
@@ -262,7 +333,7 @@ export class Layout {
         if (!program.types.kind(payload).same(kindNever) && !this.element(program, entry, payload)) {
             return null;
         }
-        return this.arguments(program, start) ? entry : null;
+        return this.complete(program, start) ? entry : null;
     }
 
     private element(this: mut<Layout>, program: Program, container: Type, type: TypeId): boolean {

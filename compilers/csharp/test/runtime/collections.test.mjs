@@ -19,6 +19,7 @@ struct Value : Items<int>
 {
     public bool Releases => true;
     public bool Called => false;
+    public void Enter(object caller) { }
     public int Copy(int value) => value;
     public void Release(ref int value)
     {
@@ -94,6 +95,7 @@ struct Tracked : Items<int>
 {
     public bool Releases => true;
     public bool Called => false;
+    public void Enter(object caller) { }
     internal static int ends, copies;
     public int Copy(int value) { ++copies; return value; }
     public void Release(ref int value)
@@ -246,6 +248,8 @@ readonly struct EndOn(object caller) : Items<int>
 {
     public bool Releases => true;
     public bool Called => false;
+    public void Enter(object caller) { }
+    public int Copy(int value) => throw new InvalidOperationException("Copy of a value that only moves");
     public void Release(ref int item)
     {
         if (caller != Probe.Owner) { throw new Exception("missing caller"); }

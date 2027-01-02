@@ -45,6 +45,7 @@ export class Runtime {
     records: boolean;
     policies: boolean;
     bindings: boolean;
+    functions: boolean;
     message: boolean;
     scalarReader: boolean;
     format: boolean;
@@ -80,6 +81,7 @@ export class Runtime {
         this.records = false;
         this.policies = false;
         this.bindings = false;
+        this.functions = false;
         this.message = false;
         this.scalarReader = false;
         this.format = false;
@@ -119,7 +121,10 @@ export class Runtime {
         if (type.item !== "" || type.nestedSequence) {
             this.sequences = true;
         }
-        if (type.binding || type.nestedBinding) {
+        if (type.callable || type.nestedCallable) {
+            this.functions = true;
+        }
+        if ((type.binding && !type.callable) || type.nestedBinding) {
             this.bindings = true;
         }
         if (type.unionLoan) {
@@ -170,7 +175,7 @@ export class Runtime {
             this.operand(value);
         }
         if (is<Environment>(value)) {
-            this.bindings = true;
+            this.functions = true;
         }
         if (is<Syntax>(value) && value.qualifier === "global::Tsonic.Runtime.StringScalars") {
             this.scalarReader = true;

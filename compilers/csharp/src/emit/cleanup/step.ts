@@ -212,8 +212,8 @@ export function stepRelease(
         call.policy = type.position;
         routine.endPolicies.push(type.position);
     } else {
-        call.binding =
-            steps.program.types.kind(type).same(kindInterface) || steps.program.types.kind(type).same(kindCallable);
+        call.binding = steps.program.types.kind(type).same(kindInterface);
+        call.callable = steps.program.types.kind(type).same(kindCallable);
         call.group = type.position;
         call.caller = steps.shapes.selected.facts.needsExecutorRelease(type);
         call.push = group !== null && target === group;
@@ -282,10 +282,12 @@ export function expand(steps: EndStack, type: TypeId, place: Reference, routine:
     }
     if (wide(steps.shapes, type) || nativeBlock(steps.shapes, type) || platformOwner(program, type)) {
         const kind = program.types.kind(type);
-        const binding = kind.same(kindInterface) || kind.same(kindCallable);
+        const callable = kind.same(kindCallable);
+        const binding = kind.same(kindInterface) || callable;
         let end = new ReleaseValue(location(place), null, binding ? "" : "End");
         if (binding) {
-            end.binding = true;
+            end.binding = !callable;
+            end.callable = callable;
             end.group = type.position;
             end.caller = steps.shapes.selected.facts.needsExecutorRelease(type);
         } else if (blockKind(kind)) {
