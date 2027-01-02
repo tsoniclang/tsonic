@@ -139,7 +139,7 @@ First replace the terms and bring equal ones together. Only then a subject can g
 | `Shape` | the native form, which only the target can name |
 | `Choice` | the answer |
 
-Two applications that agree there stay together. Those that never reach the need agree with each other.
+Compare every site of the need in the order of the source. Applications that agree at all sites stay together. A site that one application does not reach says nothing about the others, so it separates nothing.
 
 A caller that does not know which of the bodies it means has a need `Call` with several bodies. The target is asked about this call again, now with that number: native selection, a parameter that names the body, or `Separate`. Carrying and dividing are one work list with one owner, since each can begin the other again. Requirements only increase and groups only divide, so it ends.
 

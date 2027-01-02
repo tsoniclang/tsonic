@@ -30,18 +30,21 @@ import type { BodyId } from "../../../core/storage/key.js";
 import type { Program } from "../../rows/program.js";
 import type { ExternalForms } from "../external-forms.js";
 import type { Selection } from "../publication/select.js";
-import type { Answer, Fact, Need, NeedId, Remapped, Requirement, RequirementId } from "./need.js";
+import type { Answer, Copy, End, Need, NeedId, Remapped, Requirement, RequirementId } from "./need.js";
 import type { Rules, Separate, Site, Subject } from "./need.js";
 import type { Groups } from "./groups.js";
 import type { Range } from "./range.js";
 import type { Needs } from "./sites.js";
 
-/** [lld] One thing that the caller has to have: a fact about a term of the caller, on the definition or on its class. */
+/** [lld]
+ * One thing that the caller has to have: a fact about a term of the caller, on the definition or on its class.
+ * The fact is that of a need which exists, so a part refers to the need and copies no call.
+ */
 export class Part implements ImplicitlyCopyable {
-    readonly fact: Fact;
+    readonly fact: NeedId | End | Copy;
     readonly subject: Subject;
     readonly onClass: boolean;
-    constructor(fact: Fact, subject: Subject, onClass: boolean) {
+    constructor(fact: NeedId | End | Copy, subject: Subject, onClass: boolean) {
         design();
     }
 }

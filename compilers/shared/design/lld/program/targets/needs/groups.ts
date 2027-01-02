@@ -1,7 +1,8 @@
 /** [lld]
  * Which applications share a body. Start with one group for each definition and each answer of its
  * choices. For an arrow the key is its path and the group of the body around it.
- * Divide a group only by a need that the target answered with Separate. Compare at its first site:
+ * Divide a group only by a need that the target answered with Separate. Compare at every site of the need,
+ * in the order of the source:
  *   Call: the written body or native link that is selected, with its suppliers;
  *   Operate: the closed operation: the kind of number, the rounding and the check;
  *   Copy: whether the value is copied as it is or by a body, and by which;
@@ -10,7 +11,9 @@
  *   Constant: the value, or the type whose identity is read;
  *   Shape: the number from Language.form;
  *   Choice: the answer.
- * An application that does not reach the need has a value of its own, equal for all such applications.
+ * A site that one of the two applications does not reach separates nothing. Only the sites that both
+ * reach are compared. So three applications can agree in pairs and still not all agree: put an application
+ * into the first group in program order whose values, collected over its members, agree at every site.
  * The first member in the order of the program names the group. No preference among members exists,
  * because the written body belongs to none of them.
  * A class has one group. A record or union can divide at a Shape where two alternatives become one.

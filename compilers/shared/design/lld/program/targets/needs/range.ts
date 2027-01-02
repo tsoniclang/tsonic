@@ -95,7 +95,7 @@ export class Range {
     }
 }
 
-/** [lld] One range for equal bounds and member. Form it at the first question and keep it. */
+/** [lld] One range for equal bounds, member and CallRange. Form it at the first question and keep it. */
 export class Ranges {
     constructor(program: Program, effects: Effects) {
         design();

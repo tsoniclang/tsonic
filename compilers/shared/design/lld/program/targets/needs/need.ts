@@ -60,6 +60,7 @@ export class Site implements ImplicitlyCopyable {
 /** [lld]
  * `target` is the checked reference of the call: a body, a native or machine operation, a slot or a function
  * value. `open` is its application or requirement as the source writes it, null for the last two.
+ * A call target can own a list, so this is no copyable row. Only the need owns it and others use the NeedId.
  * Two calls are the same need if their open keys are the same. Without one, compare the targets.
  */
 export class Call {
