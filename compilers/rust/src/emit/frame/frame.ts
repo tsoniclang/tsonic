@@ -98,7 +98,6 @@ export class Frame {
     decisions: PairIndex;
     closedPatterns: PairIndex;
     wholeInputs: PairIndex;
-    requirements: PairIndex;
     readBase: ExpressionRef | null;
     initialRead: ExpressionRef | null;
     // Restore the enclosing suggestion after each nested expression.
@@ -272,7 +271,6 @@ export class Frame {
         this.decisions = new PairIndex();
         this.closedPatterns = new PairIndex();
         this.wholeInputs = new PairIndex();
-        this.requirements = new PairIndex();
         this.readBase = null;
         this.initialRead = null;
         this.suggestion = null;

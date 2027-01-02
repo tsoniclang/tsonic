@@ -103,6 +103,9 @@ class Solver {
     private closed: PairIndex;
     private instances: PairIndex;
     private images: PairIndex;
+    private ordinary: PairIndex;
+    private growing: PairIndex;
+    private answers: List<Supply>;
     private mappedShapes: PairIndex;
     private directShapes: PairIndex;
     private typeValues: List<List<Supplier>>;
@@ -127,6 +130,9 @@ class Solver {
         this.closed = new PairIndex();
         this.instances = new PairIndex();
         this.images = new PairIndex();
+        this.ordinary = new PairIndex();
+        this.growing = new PairIndex();
+        this.answers = createList<Supply>();
         this.mappedShapes = new PairIndex();
         this.directShapes = new PairIndex();
         this.typeValues = createList<List<Supplier>>();
@@ -364,13 +370,35 @@ class Solver {
         this.read(language, use, to, map, destination, false);
     }
 
+    // A use can be visited during declaration, several times as callees
+    // gain requirements, and once at publication. Ask each question once.
+    private query(this: mut<Solver>, language: Language, id: NeedId, term: TypeId, grows: boolean): uint32 {
+        const next = rowCount(this.answers);
+        const found = grows
+            ? this.growing.insert(id.position, term.position, next)
+            : this.ordinary.insert(id.position, term.position, next);
+        if (found !== null) {
+            return found;
+        }
+        const supply = language.supply(id, this.facts.need(id), term, grows);
+        if (grows) {
+            for (let i: uint32 = 0; i < rowCount(supply.parts); i += 1) {
+                if (rowAt(supply.parts, i).at === null) {
+                    throw new Error("An expanding supplier requires a proper part");
+                }
+            }
+        }
+        appendRow(this.answers, move(supply));
+        return next;
+    }
+
     private parts(
         this: mut<Solver>,
         language: Language,
         use: NeedId,
         request: Request,
         method: DeclarationId | null,
-        supply: Supply,
+        answer: uint32,
     ): List<Request> {
         const subject = request.subject;
         const term = this.terms.term(subject);
@@ -383,8 +411,9 @@ class Solver {
                 this.read(language, use, method, map, parts, true);
             }
         }
-        for (let i: uint32 = 0; i < rowCount(supply.parts); i += 1) {
-            const part = rowAt(supply.parts, i);
+        const count = rowCount(rowAt(this.answers, answer).parts);
+        for (let i: uint32 = 0; i < count; i += 1) {
+            const part = rowAt(rowAt(this.answers, answer).parts, i);
             const at = part.at;
             const child = at === null ? subject : this.terms.part(this.program, subject, at);
             const id = this.facts.part(this.program, language, use, part.fact, this.terms.term(child));
@@ -514,17 +543,11 @@ class Solver {
                 grows = true;
             }
         }
-        const supply = language.supply(request.id, this.facts.need(request.id), term, grows);
-        if (grows) {
-            for (let i: uint32 = 0; i < rowCount(supply.parts); i += 1) {
-                if (rowAt(supply.parts, i).at === null) {
-                    throw new Error("An expanding supplier requires a proper part");
-                }
-            }
-        }
+        const answer = this.query(language, request.id, term, grows);
+        const form = rowAt(this.answers, answer).form;
         const method = implementation(this.program, term, this.facts.need(request.id));
-        this.record(term, request.id, request.contract, supply.form, method);
-        const requests = this.parts(language, use, request, method, supply);
+        this.record(term, request.id, request.contract, form, method);
+        const requests = this.parts(language, use, request, method, answer);
         appendRow(this.stack, request);
         this.writeType(language, use, subject);
         let parts = createList<Supplier>();
@@ -539,17 +562,18 @@ class Solver {
             }
         }
         popRow(this.stack);
-        return new Built(subject, request.contract, supply.form, move(parts));
+        return new Built(subject, request.contract, form, move(parts));
     }
 
     // A declaration builds a composed operation under the same rule as a caller.
     // Requiring the outer operation again would make a class supply its own end.
-    private constructed(language: Language, id: NeedId): boolean {
-        const need = this.needs.at(id);
-        if (is<Variable>(this.program.types.at(need.subject).shape)) {
+    private constructed(this: mut<Solver>, language: Language, id: NeedId): boolean {
+        const subject = this.needs.at(id).subject;
+        if (is<Variable>(this.program.types.at(subject).shape)) {
             return false;
         }
-        const supply = language.supply(id, need, need.subject, false);
+        const answer = this.query(language, id, subject, false);
+        const supply = rowAt(this.answers, answer);
         for (let i: uint32 = 0; i < rowCount(supply.parts); i += 1) {
             if (rowAt(supply.parts, i).at === null) {
                 return false;
@@ -561,7 +585,11 @@ class Solver {
     private evaluate(this: mut<Solver>, language: Language, use: NeedId): List<Supplier> {
         let values = createList<Supplier>();
         const current = this.needs.at(use);
-        if (!is<Call>(current.fact) && this.direct(use) === null && is<Parameter>(this.facts.answer(use))) {
+        if (
+            !is<Call>(current.fact) &&
+            this.direct(use) === null &&
+            (!is<Shape>(current.fact) || is<Parameter>(this.facts.answer(use)))
+        ) {
             const request = new Request(use, current.subject, bound(current), language.onClass(current));
             const supplier = this.provide(language, use, request);
             appendRow<Supplier>(values, move(supplier));
@@ -586,10 +614,11 @@ class Solver {
             const call = is<Call>(fact);
             const direct = is<Call>(fact) && is<InstanceKey>(fact.open);
             const extra = is<Parameter>(this.facts.answer(id));
-            const build = shape || (!call && extra && this.constructed(language, id));
+            const build = shape || (!call && this.constructed(language, id));
             if (!build && (!direct || extra)) {
-                const request = new Request(id, row.subject, bound(row), language.onClass(row));
-                const declaration = row.own;
+                const directNeed = this.needs.at(id);
+                const request = new Request(id, directNeed.subject, bound(directNeed), language.onClass(directNeed));
+                const declaration = directNeed.own;
                 const head = this.insert(declaration, request);
                 this.roots.insert(i, 0, head.position);
             }

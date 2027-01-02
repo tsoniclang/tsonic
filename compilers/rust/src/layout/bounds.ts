@@ -1,7 +1,9 @@
 import type { WrittenDefinitions } from "@program/targets/needs/supply";
 import type { IdList } from "@base/identity/list";
 import { endLinks, endSubject, type EndPlan } from "./ends.js";
-import { kindRecord, kindArray, kindList, kindUnion } from "@types/domains/domains";
+import { scalarChoices } from "@types/formation/scalar-choices";
+import { ScalarSet } from "@types/builtins/open-numbers";
+import { kindString, kindRecord, kindArray, kindList, kindUnion } from "@types/domains/domains";
 import { arity, argument } from "./union.js";
 import { Id } from "@base/identity/id";
 import { PairIndex } from "@base/identity/pair-index";
@@ -15,7 +17,7 @@ import type { Selection } from "@program/targets/publication/select";
 import type { Definitions } from "@program/targets/definitions";
 import type { Groups } from "@program/targets/needs/groups";
 import type { Requirements } from "@program/targets/needs/carry";
-import { Call, End, type NeedId, type Subject, type Fact } from "@program/targets/needs/need";
+import { Call, Copy, Operate, End, type NeedId, type Subject, type Fact } from "@program/targets/needs/need";
 import { routineSubject } from "@program/targets/parameters/subject";
 import { InterfaceType, Variable, type TypeId, type TypeRow } from "@types/rows/type-rows";
 
@@ -84,13 +86,11 @@ function mixedEnd(ends: EndPlan, a: TypeId, b: TypeId): boolean {
 // parameter then needs the release operation whichever member came first.
 export class Variation {
     varying: PairIndex;
-    cloning: PairIndex;
     explicit: PairIndex;
     places: PairIndex;
 
     constructor() {
         this.varying = new PairIndex();
-        this.cloning = new PairIndex();
         this.explicit = new PairIndex();
         this.places = new PairIndex();
     }
@@ -106,9 +106,6 @@ export class Variation {
     compare(this: mut<Variation>, ends: EndPlan, group: uint32, slot: uint32, a: TypeId, b: TypeId): void {
         if (!a.same(b)) {
             this.varying.insert(group, slot, 1);
-            if (!ends.bitwise(a) || !ends.bitwise(b)) {
-                this.cloning.insert(group, slot, 1);
-            }
         }
         if (mixedEnd(ends, a, b)) {
             this.explicit.insert(group, slot, 1);
@@ -428,7 +425,7 @@ function demand(view: Choices, required: mut<PairIndex>, id: InstanceId, subject
     }
     const slot = view.slot(id, open);
     if (slot !== null) {
-        required.insert(id.position, slot, 1);
+        required.insert(id.position, slot, open.position);
         return;
     }
     const kind = view.program.types.kind(open);
@@ -447,6 +444,28 @@ function demand(view: Choices, required: mut<PairIndex>, id: InstanceId, subject
             demand(view, required, id, view.child(subject, view.program.types.argument(open, i)));
         }
     }
+}
+
+// A T which happens to have only been called with i32 is still a T.
+// Rust Copy implies Clone. Use the weaker bound unless the declared
+// domain itself admits only scalar values that copy bit for bit.
+function copyDemand(view: Choices): PairIndex {
+    let required = new PairIndex();
+    for (let i: uint32 = 0; i < view.program.instances(); i += 1) {
+        const id = new Id<InstanceKey>(i);
+        if (!view.selected.facts.index.body(i) || !view.groups.instance(id).same(id)) {
+            continue;
+        }
+        const definition = view.rules.written.at(id);
+        for (let j: uint32 = 0; j < definition.requirements.count(); j += 1) {
+            const row = view.requirements.at(definition.requirements.at(j));
+            const fact: borrow<Fact> = view.requirements.need(row.need).fact;
+            if (is<Copy>(fact) || is<Operate>(fact)) {
+                demand(view, required, id, row.subject);
+            }
+        }
+    }
+    return move(required);
 }
 
 function releaseDemand(view: Choices, ends: EndPlan): PairIndex {
@@ -556,6 +575,7 @@ export class Bounds {
     readonly clauses: List<Bound>;
     private readonly groups: Uint32Vector;
     private readonly implementations: Uint32Vector;
+    private readonly copies: PairIndex;
     private readonly releases: PairIndex;
     private readonly suppliers: PairIndex;
     constructor(
@@ -571,6 +591,18 @@ export class Bounds {
         let terms = createList<Term>();
         let direct = createList<Bound>();
         collect(view, witnesses, terms, direct);
+        const copies = copyDemand(view);
+        let modes = new PairIndex();
+        const text = ScalarSet.member(kindString);
+        for (let i: uint32 = 0; i < copies.count(); i += 1) {
+            const id = new Id<InstanceKey>(copies.leftAt(i));
+            const position = copies.rightAt(i);
+            const formal = new Id<TypeRow>(copies.valueAt(i));
+            const choices = scalarChoices(program.types, formal);
+            const bitwise = choices !== null && text !== null && (choices.bits & text.bits) === 0;
+            modes.insert(id.position, position, bitwise ? 1 : 2);
+        }
+        this.copies = move(modes);
         const releases = releaseDemand(view, ends);
         let foreign = new PairIndex();
         let demands = new PairIndex();
@@ -631,6 +663,11 @@ export class Bounds {
 
     routed(id: InstanceId, position: uint32, operation: uint32): boolean {
         return this.policies.lookup(id.position, position * 4 + operation) !== null;
+    }
+
+    copyBound(id: InstanceId, position: uint32): string | null {
+        const mode = this.copies.lookup(id.position, position);
+        return mode === null ? null : mode === 1 ? "Copy" : "Clone";
     }
 
     requiredEnd(id: InstanceId, position: uint32, operation: uint32): TypeId | null {

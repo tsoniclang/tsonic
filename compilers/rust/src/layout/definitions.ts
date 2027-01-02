@@ -375,9 +375,6 @@ function variation(program: Program, ends: EndPlan, source: Definitions, require
         for (let j: uint32 = 0; j < terms.count; j += 1) {
             if (terms.alias(program, j) === null) {
                 positions.varying.insert(first.position, j, 1);
-                if (!ends.bitwise(terms.actual(program, j))) {
-                    positions.cloning.insert(first.position, j, 1);
-                }
             }
         }
         if (first.same(id)) {
@@ -776,10 +773,6 @@ export class Families {
     }
     varying(id: InstanceId, position: uint32): boolean {
         return this.routinesBySlot.varying.lookup(this.groups().instance(id).position, position) !== null;
-    }
-
-    needsClone(id: InstanceId, position: uint32): boolean {
-        return this.routinesBySlot.cloning.lookup(this.groups().instance(id).position, position) !== null;
     }
 
     binder(program: Program, id: InstanceId, open: TypeId): uint32 | null {

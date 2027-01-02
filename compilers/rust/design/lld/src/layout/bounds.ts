@@ -9,7 +9,9 @@ import type { Requirements } from "@program/targets/needs/carry";
  * For a value call retain the selected callable convention and captures. For an external call use the admitted link.
  * Compare operands and result with the exact native trait, including conversions, NaN, overflow and the selected checks.
  * A source number can be a const argument. A computed array extent must be legal in a Rust type. TypeId is no numeric supplier.
- * Map a checked copy to the required Copy or Clone operation. A mention, loan or move alone never requests a clone.
+ * Select bounds from the substituted Copy and Operate requirements in the written head, including
+ * forwarded requirements. Use Copy for a known scalar range excluding strings. General copying
+ * uses Clone, which is also available on Copy types. Never turn a move or a loan into a clone.
  * Use ordinary destruction only where it implements the selected step. Check a direct local trait on a foreign type
  * before the marker on a foreign trait. Select this marker on the original subject. Keep distinct steps on the same type. An explicit step on a container keeps the outer
  * walk and consumes only the elements it owns. Preserve failure, hook receiver, executor and queue at each step.
@@ -74,7 +76,6 @@ export class Bound implements ImplicitlyCopyable {
 /** [lld] Differences between a selected representative and its family, by parameter and by stored position. */
 export class Variation {
     varying: PairIndex;
-    cloning: PairIndex;
     explicit: PairIndex;
     places: PairIndex;
     constructor() {
@@ -84,7 +85,7 @@ export class Variation {
     place(this: mut<Variation>, ends: EndPlan, group: uint32, slot: uint32, a: TypeId, b: TypeId): void {
         design();
     }
-    /** [lld] Compare the substitutions at this position, including clone and consuming end needs. */
+    /** [lld] Compare the substitutions at this position, including consuming end needs. */
     compare(this: mut<Variation>, ends: EndPlan, group: uint32, slot: uint32, a: TypeId, b: TypeId): void {
         design();
     }
@@ -126,6 +127,10 @@ export class Bounds {
         design();
     }
 
+    /** [lld] Bound on the binder for this copy. Null for positions with no copy duty. */
+    copyBound(id: InstanceId, position: uint32): string | null {
+        design();
+    }
     /** [lld] The selected type requiring this operation, directly or through a called definition. */
     requiredEnd(id: InstanceId, position: uint32, operation: uint32): TypeId | null {
         design();

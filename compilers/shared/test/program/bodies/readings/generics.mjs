@@ -141,6 +141,7 @@ export function genericCases() {
         boundRecursion,
         foldedPhases,
         endConstruction,
+        nativeConstruction,
     ];
 }
 
@@ -431,6 +432,23 @@ function loanLayout(api) {
     assert.equal(groups[boxes[0].number + 1], groups[boxes[1].number + 1]);
 }
 
+function nativeConstruction(api) {
+    const { assembly, selected, rows } = subjectRows(
+        api,
+        `
+        class Container<T> { read(): int32 { return 7; } }
+        function observe<T>(source: Container<T>): int32 { return source.read(); }
+        export function run(): int32 {
+            const source = new Container<int32>();
+            return observe<int32>(source);
+        }
+    `,
+        "observe",
+    );
+    assert.equal(rows.length, 1);
+    assert.equal(api.nativeConstruction(assembly, selected, rows[0].number), true);
+}
+
 function endConstruction(api) {
     const { assembly, selected, rows } = subjectRows(
         api,
@@ -494,7 +512,7 @@ function temporaryExit(api) {
         api,
         `
         class File { @drop close(this: mut<File>): void {} }
-        function read<T>(x: borrow<T>): void {}
+        function read<T>(x: T): void {}
         function inspect<T>(make: () => T): void { read<T>(make()); }
         export function run(): void { inspect<File>(() => new File()); }
     `,

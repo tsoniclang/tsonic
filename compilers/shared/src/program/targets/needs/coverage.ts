@@ -84,7 +84,7 @@ import type { Selection } from "../publication/select.js";
 import type { Written } from "../publication/written.js";
 import type { Requirements } from "./carry.js";
 import { Built, FromCaller, FromTerm, Unreachable, type Supplier } from "./answers.js";
-import { Site, Call, Choice, HeadSite, FieldSite, Parameter, type NeedId } from "./need.js";
+import { type Fact, Site, Call, Choice, HeadSite, FieldSite, Parameter, Shape, type NeedId } from "./need.js";
 import type { Uses } from "./uses.js";
 
 export function endBinding(work: End): BindingRef | null {
@@ -136,14 +136,18 @@ function supported(requirements: Requirements, supplier: Supplier): boolean {
 function supplied(requirements: Requirements, body: BodyId, need: NeedId, site: Site): boolean {
     const values = requirements.supply(body, need, site);
     const direct = requirements.direct(need);
-    if (is<Parameter>(requirements.answer(need))) {
-        if (direct === null) {
-            if (rowCount(values) !== 1 || is<Call>(requirements.need(need).fact)) {
+    const extra = is<Parameter>(requirements.answer(need));
+    const fact: borrow<Fact> = requirements.need(need).fact;
+    if (direct === null) {
+        if (is<Call>(fact)) {
+            if (extra) {
                 return false;
             }
-        } else if (!is<Parameter>(requirements.at(direct).answer)) {
+        } else if ((!is<Shape>(fact) || extra) && rowCount(values) !== 1) {
             return false;
         }
+    } else if (extra && !is<Parameter>(requirements.at(direct).answer)) {
+        return false;
     }
     for (let i: uint32 = 0; i < rowCount(values); i += 1) {
         if (!supported(requirements, rowAt(values, i))) {

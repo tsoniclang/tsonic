@@ -11,7 +11,6 @@ import { Literal } from "../../tree/literal.js";
 import type { Expression } from "../../tree/expression.js";
 import { Id } from "@base/identity/id";
 import { IdList } from "@base/identity/list";
-import type { PairIndex } from "@base/identity/pair-index";
 import type { ExternalId, InstanceId, InstanceKey } from "@core/storage/key";
 import { Error, is, type mut, type uint32 } from "@platform/core";
 import { sliceUnits } from "@platform/strings";
@@ -193,13 +192,7 @@ function predicates(tree: mut<Tree>, page: Source, id: InstanceId, start: uint32
     return rows.count() === 0 ? null : tree.types.run(rows);
 }
 
-function parameters(
-    tree: mut<Tree>,
-    offset: uint32,
-    count: uint32,
-    requirements: PairIndex | null,
-    page: Source | null,
-): Run<Type> | null {
+function parameters(tree: mut<Tree>, offset: uint32, count: uint32, page: Source | null): Run<Type> | null {
     if (count === 0) {
         return null;
     }
@@ -212,16 +205,11 @@ function parameters(
             }
         }
         let slot = parameter(offset + i);
-        if (requirements !== null) {
-            if (requirements.lookup(offset + i, 1) !== null) {
-                slot.requirement = "Copy";
-            } else if (requirements.lookup(offset + i, 2) !== null) {
-                slot.requirement = "Clone";
-            }
-        }
         if (page !== null) {
             const key = page.body.id;
             if (is<Id<InstanceKey>>(key)) {
+                const families: borrow<Families> = page.layout.families;
+                slot.requirement = families.bounds.copyBound(families.groups().instance(key), offset + i);
                 const release = endOfParameter(page.layout, key, offset + i);
                 if (release !== null) {
                     const prior = slot.requirement;
@@ -271,7 +259,7 @@ export function readParameters(tree: mut<Tree>, forms: Forms, type: TypeId): Run
 }
 
 export function structParameters(tree: mut<Tree>, count: uint32): Run<Type> | null {
-    return parameters(tree, 0, count, null, null);
+    return parameters(tree, 0, count, null);
 }
 
 function ownerCount(page: Source, id: InstanceId): uint32 {
@@ -576,7 +564,12 @@ export function copyUse(page: Source, use: Use, value: Id<Expression>): Cloned |
     if (is<Id<InstanceKey>>(key)) {
         const position = copyParameter(page, key, use);
         if (position !== null) {
-            return page.layout.families.needsClone(key, position) ? new Cloned(value, "") : null;
+            const families: borrow<Families> = page.layout.families;
+            const bound = families.bounds.copyBound(families.groups().instance(key), position);
+            if (bound === null) {
+                throw new Error("A generic copy has no declared obligation");
+            }
+            return bound === "Clone" ? new Cloned(value, "") : null;
         }
     }
     const type = page.body.expression(use.expression).type;
@@ -589,23 +582,7 @@ export function copyUse(page: Source, use: Use, value: Id<Expression>): Cloned |
     return cloneValue(page, type, value);
 }
 
-export function requireCopy(requirements: mut<PairIndex>, page: Source, use: Use): void {
-    const key = page.body.id;
-    if (is<Id<InstanceKey>>(key)) {
-        const position = copyParameter(page, key, use);
-        if (position !== null) {
-            requirements.insert(position, page.layout.families.needsClone(key, position) ? 2 : 1, 1);
-        }
-    }
-}
-
-export function bindRoutine(
-    tree: mut<Tree>,
-    requirements: mut<PairIndex>,
-    page: Source,
-    item: mut<Routine>,
-    id: InstanceId,
-): void {
+export function bindRoutine(tree: mut<Tree>, page: Source, item: mut<Routine>, id: InstanceId): void {
     const owner = receiver(page, id);
     if (!page.layout.families.generic(id)) {
         if (owner !== null && item.item.owner !== null) {
@@ -617,11 +594,11 @@ export function bindRoutine(
     const offset = ownerCount(page, id);
     const count = page.program.instance(id).application.actuals.count;
     item.predicates = predicates(tree, page, id, item.result.declared);
-    item.parameters = parameters(tree, offset, count, requirements, page);
+    item.parameters = parameters(tree, offset, count, page);
     if (owner === null) {
         return;
     }
-    const retained = parameters(tree, 0, offset, requirements, page);
+    const retained = parameters(tree, 0, offset, page);
     const width = page.layout.families.width(page.program, owner);
     item.ownerParameters = retained;
     if (width > offset) {

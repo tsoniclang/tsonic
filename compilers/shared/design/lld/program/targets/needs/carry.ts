@@ -1,9 +1,12 @@
 /** [lld]
  * Ask the target for each need and carry the requirements to the callers.
  * When a definition gains a requirement, revisit its callers.
- * At the declaration, an additional operation on a composed subject is constructed
+ * At the declaration, a native or additional operation on a composed subject is constructed
  * like an argument whenever the language supplies all outer work. Calls keep
- * their own argument lists. A request for the entire subject stays direct.
+ * their own argument lists, as do native type applications. A request for the entire subject stays direct.
+ * Keep this decision at the site, including for a native loan whose outer work requires no parts.
+ * The first answer to a supply question is reused during propagation and publication.
+ * Growth is a distinct question, since only proper parts may be requested then.
  * A Shape that writes a class, named record or union is a use of its declaration. Carry the requirements
  * placed on that declaration through its arguments, including nested uses, even for a native Shape.
  * Keep method requirements on their own calls. A runtime carrier without a declaration has no such edge.

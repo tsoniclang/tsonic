@@ -2,7 +2,6 @@ import type { ExternalId } from "@core/storage/key";
 import type { Id } from "@base/identity/id";
 import type { Cloned } from "../../tree/expression.js";
 import type { Expression } from "../../tree/expression.js";
-import type { PairIndex } from "@base/identity/pair-index";
 /** [lld]
  * Project the fields of a structural record through its shared pattern. Preserve block storage and substitute its open element with the same family operation as elsewhere.
  * Build the routine predicates from substituted subjects and trait arguments. Give each loan in an applied predicate a distinct quantified name beyond the surrounding declaration.
@@ -75,23 +74,14 @@ export function fieldStorage(tree: mut<Tree>, forms: Forms, owner: TypeId, index
 export function routineStorage(tree: mut<Tree>, page: Source, open: TypeId | null, id: TypeId, storage: Type): Type {
     design();
 }
-/** [lld] Ask for a bound at an actual copy, including a lent projection delivered as a scalar value. A whole loan delivered by address needs none. */
-/** [lld] Copy the selected use with the same operation used to infer its bound. A fixed string read supplies a slice, even when other parameters vary. A bitwise copy needs no expression. */
+/** [lld] Use the copy bound already selected in the written head. No target pass
+ * may infer a second bound while emitting an expression. A bitwise copy needs no expression. */
 export function copyUse(page: Source, use: Use, value: Id<Expression>): Cloned | null {
     design();
 }
 
-export function requireCopy(requirements: mut<PairIndex>, page: Source, use: Use): void {
-    design();
-}
 /** [lld] Attach separate binder lists for the implementation and method. */
-export function bindRoutine(
-    tree: mut<Tree>,
-    requirements: mut<PairIndex>,
-    page: Source,
-    item: mut<Routine>,
-    id: InstanceId,
-): void {
+export function bindRoutine(tree: mut<Tree>, page: Source, item: mut<Routine>, id: InstanceId): void {
     design();
 }
 /** [lld] Get the explicit type arguments for the destination, using the caller's binders when in a generic definition. */

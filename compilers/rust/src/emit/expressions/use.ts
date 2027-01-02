@@ -1,4 +1,4 @@
-import { copyUse, requireCopy } from "../types/generic.js";
+import { copyUse } from "../types/generic.js";
 import { localMode } from "../frame/bindings.js";
 import { readPassing } from "@types/rows/type-rows";
 import { Call, Field as Member, Projection, Read, ThroughLoan } from "@core/bodies/expressions";
@@ -255,9 +255,6 @@ export function observe(frame: mut<Frame>, page: Source, use: Use, value: Expres
     if (is<Lend>(use.access)) {
         return lendAtActivation(frame, page, use, selectedPlace);
     }
-    if (is<CopyValue>(use.access)) {
-        requireCopy(frame.requirements, page, use);
-    }
     const stable = use.sourceUnchanged && use.mode.read();
     if (!stable && is<MoveValue>(use.access)) {
         const selected = frame.tree.expressionAt(value);
@@ -363,15 +360,6 @@ function lendAtActivation(frame: mut<Frame>, page: Source, use: Use, place: Expr
     }
     const scalar =
         use.mode.read() && !page.layout.pointer(expression.type, use.mode) && page.layout.bitwise(expression.type);
-    // A lent field or element may be delivered by value, for example as
-    // Some(row.key). A whole generic read returns its address instead.
-    if (
-        scalar &&
-        is<Projection<Use>>(expression.kind) &&
-        frame.wholeInputs.lookup(use.expression.position, 0) === null
-    ) {
-        requireCopy(frame.requirements, page, use);
-    }
     if (readAddress(frame, page, use, selectedPlace)) {
         if (scalar) {
             // A loan of a scalar is the value itself.

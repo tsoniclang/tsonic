@@ -19,6 +19,7 @@ import {
     type Answer,
     Call as CallNeed,
     End as EndNeed,
+    Lend as LendNeed,
     Parameter as Extra,
     type Rule,
     Constant as ConstantNeed,
@@ -349,6 +350,41 @@ class EndLanguage implements Language {
         }
         return new Supply(17, move(parts));
     }
+}
+
+export function nativeConstruction(assembly: Assembly, selected: Selection, number: uint32): boolean {
+    const program: borrow<Program> = assembly.program;
+    const id = new Id<InstanceKey>(number);
+    const needs = new Needs(program, selected);
+    const language = new TestLanguage();
+    const requirements = new Requirements(program, selected, needs, null, language);
+    const definitions = new WrittenDefinitions(program, selected, requirements);
+    const definition = definitions.at(id);
+    const own = definition.own;
+    if (own === null) {
+        return false;
+    }
+    const declared = needs.of(own);
+    let found = false;
+    for (let i: uint32 = 0; i < declared.count(); i += 1) {
+        const key = declared.at(i);
+        const need = needs.at(key);
+        if (!is<LendNeed>(need.fact) || !is<ClassType>(program.types.at(need.subject).shape)) {
+            continue;
+        }
+        const site = rowAt(need.sites, 0);
+        const values = definition.supply(key, site, requirements);
+        if (
+            requirements.direct(key) !== null ||
+            !is<AsWritten>(definition.form(key, site, requirements)) ||
+            rowCount(values) !== 1 ||
+            !is<Built>(rowAt(values, 0))
+        ) {
+            return false;
+        }
+        found = true;
+    }
+    return found;
 }
 
 export function endConstruction(assembly: Assembly, selected: Selection, number: uint32, whole: boolean): boolean {
