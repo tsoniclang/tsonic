@@ -52,10 +52,8 @@ export class Type implements ImplicitlyCopyable {
     operation(name: string): string {
         return "." + name + this.storageSuffix + "()";
     }
-    // The type as the declaration writes it, as it is in this body, and the scope of its parameters. Null outside of a
-    // generic body.
-    declared: uint32 | null;
-    closed: uint32 | null;
+    // The type of the source, with the parameters of the scope in it.
+    term: uint32 | null;
     scope: uint32;
     // The struct that declares it, shared by all its applications.
     product: uint32 | null;
@@ -76,8 +74,6 @@ export class Type implements ImplicitlyCopyable {
     // A parameter of the declaration that is written. Its values are taken, copied and ended through its policy.
     variable: boolean;
     itemRelease: string;
-    // For an application of a class that answers for an interface: the one policy of the class with the same arguments.
-    appliedPolicy: string;
     // Maybe<T>.
     optional: boolean;
     // A read loan of `T | null`: a reference to the T that can be absent. The keyword is that of the T.
@@ -200,13 +196,11 @@ export class Type implements ImplicitlyCopyable {
         this.elementEnd = "";
         this.storageSuffix = "";
         this.nullableReference = false;
-        this.declared = null;
-        this.closed = null;
+        this.term = null;
         this.scope = 0;
         this.product = null;
         this.variable = false;
         this.itemRelease = "";
-        this.appliedPolicy = "";
         this.argument = false;
         this.optional = false;
         this.lentOptional = false;

@@ -1,114 +1,169 @@
-// What the type parameters of a declaration ask of their policies: where RItems : struct, Items<R>, TakeItems<R, K, V, VItems>.
-import { Id } from "@base/identity/id";
-import type { TypeRow } from "@types/rows/type-rows";
-import { NativeParameter, Written } from "../scopes.js";
+// What a declaration asks of its type parameters:
+//     where KItems : struct, Items<K> where KHash : struct, HashItems<K> where R : struct, Rule<R, K, V>
+// A native answer bounds the type itself, and every other one bounds the parameter that holds the answer.
+import { RequirementKey } from "@core/storage/key";
+import { WrappingOperator } from "@names/declarations/core";
+import type { Program } from "@program/rows/program";
+import { Requirements } from "@program/targets/needs/carry";
+import {
+    Call,
+    type Fact,
+    Operate,
+    type Requirement,
+    type RequirementId,
+    type Subject,
+} from "@program/targets/needs/need";
+import { NumericOperator } from "@syntax/tokens/operators";
+import { Relation } from "@types/domains/operators";
+import { TypeId } from "@types/rows/type-rows";
+import { scalarName } from "../class.js";
+import type { Scopes } from "../scopes.js";
 import type { Shapes } from "../size.js";
-import { itemPolicy, itemType, slotName } from "../typing.js";
-import type { Generics, GenericForm } from "./classes.js";
-import type { BoundArgument } from "./contracts.js";
+import { contractTypes, itemType, slotName } from "../typing.js";
+import { ownStructs, staticTypes } from "./answers.js";
+import { services, subjectAt } from "./arguments.js";
+import { Generics } from "./classes.js";
+import { type Head, headField, headInput, headMember, headNumber, type HeadParameter, headStorage } from "./heads.js";
 
-// `names` has every parameter that a bound can name, `own` those that the declaration introduces.
-export function constraints(shapes: Shapes, names: NativeParameter[], own: NativeParameter[]): string {
-    const generics: borrow<Generics> = shapes.table.generics;
+const runtime: string = "global::Tsonic.Runtime.";
+
+// The scope is that of the declaration itself.
+export function constraints(shapes: Shapes, scopes: mut<Scopes>, head: Head): string {
     let text = "";
-    for (const row of own) {
-        if (row.policy.isEmpty()) {
-            continue;
-        }
-        text += ` where ${row.policy} : struct, global::Tsonic.Runtime.Items<${row.name}>`;
-        for (const member of generics.policies.bounds(row.declaration, row.position)) {
-            const passed: borrow<BoundArgument[] | null> = generics.policies.passed(
-                row.declaration,
-                row.position,
-                member,
-            );
-            text += ", " + memberBound(shapes, names, row.name, member, passed);
+    for (const row of head.rows) {
+        const bounds = boundsOf(shapes, scopes, row);
+        if (bounds.len() !== 0) {
+            text += ` where ${row.name} : struct, ${bounds.join(", ")}`;
         }
     }
     return text;
 }
 
-export function formConstraints(shapes: Shapes, form: GenericForm): string {
-    let text = constraints(shapes, form.names, form.names);
-    for (const row of form.extras) {
-        if (!row.policy.isEmpty()) {
-            text += ` where ${row.policy} : struct, global::Tsonic.Runtime.Items<${row.name}>`;
-        }
-    }
-    if (!form.hook.isEmpty()) {
-        text += ` where ${form.hook} : struct, global::Tsonic.Runtime.EndHook<${form.definition()}>`;
-    }
-    return text;
-}
-
-// EqualItems<K>, CompilerServices.HashItems<K>, CompilerServices.TakeItems<R, K, V, VItems>
-export function memberBound(
-    shapes: Shapes,
-    names: NativeParameter[],
-    own: string,
-    member: uint32,
-    passed: BoundArgument[] | null,
-): string {
-    if (member === 0) {
-        return `global::Tsonic.Runtime.EqualItems<${own}>`;
-    }
-    const generics: borrow<Generics> = shapes.table.generics;
-    let text = own;
-    if (passed !== null) {
-        for (const name of boundNames(memberParameters(shapes, names, member, passed))) {
-            text += ", " + name;
-        }
-    }
-    return `CompilerServices.${generics.member(member)}Items<${text}>`;
-}
-
-// The types that stand for the parameters of the interface of a member, each with the policy that its signature needs.
-export function memberParameters(
-    shapes: Shapes,
-    names: NativeParameter[],
-    member: uint32,
-    passed: BoundArgument[],
-): NativeParameter[] {
-    const generics: borrow<Generics> = shapes.table.generics;
-    let result: NativeParameter[] = [];
-    for (let i: uint32 = 0; i < passed.len(); i += 1) {
-        const row = passed[i];
-        const needs = generics.policies.needs(member, i);
-        const closed = row.closed;
-        if (closed !== null) {
-            const item = itemType(shapes, null, new Written(null, new Id<TypeRow>(closed.position), 0));
-            const policy = needs ? itemPolicy(shapes, item) : "";
-            result.push(new NativeParameter(slotName(item), policy, 0, 0));
-            continue;
-        }
-        const own = named(names, row);
-        if (own === null || own.name.isEmpty() || (needs && own.policy.isEmpty())) {
-            throw new Error("Missing a parameter that a bound names");
-        }
-        result.push(new NativeParameter(own.name, needs ? own.policy : "", row.declaration, row.position));
-    }
-    return move(result);
-}
-
-// K, V, VItems
-export function boundNames(rows: NativeParameter[]): string[] {
+function boundsOf(shapes: Shapes, scopes: mut<Scopes>, row: HeadParameter): string[] {
     let result: string[] = [];
-    for (const row of rows) {
-        result.push(row.name);
+    let known = new Set<string>();
+    if (row.form === headField || row.form === headInput) {
+        return move(result);
     }
-    for (const row of rows) {
-        if (!row.policy.isEmpty()) {
-            result.push(row.policy);
+    const generics: borrow<Generics> = shapes.table.generics;
+    if (row.form === headNumber) {
+        result.push(`${runtime}Number<${numberType(shapes, row)}>`);
+        return move(result);
+    }
+    if (row.form === headStorage) {
+        result.push(`${runtime}Items<${subjectName(shapes, scopes, row.subject)}>`);
+        return move(result);
+    }
+    for (const id of row.requirements) {
+        const requirement: borrow<Requirement> = generics.asked.requirements.at(id);
+        const bound =
+            row.form === headMember
+                ? memberBound(shapes, scopes, id)
+                : nativeBound(shapes, scopes, row.name, requirement);
+        if (!bound.isEmpty() && known.insert(bound)) {
+            result.push(bound);
         }
     }
     return move(result);
 }
 
-function named(names: NativeParameter[], row: BoundArgument): NativeParameter | null {
-    for (const name of names) {
-        if (name.declaration === row.declaration && name.position === row.position) {
-            return name;
-        }
+// HashItems<K>, TakeItems<R, K, V>
+export function memberBound(shapes: Shapes, scopes: mut<Scopes>, id: RequirementId): string {
+    const generics: borrow<Generics> = shapes.table.generics;
+    const requirement: borrow<Requirement> = generics.asked.requirements.at(id);
+    const number = generics.asked.members.number(requirement.need);
+    if (number === null) {
+        throw new Error("A requirement without a member");
     }
-    return null;
+    const names: string[] = [subjectName(shapes, scopes, requirement.subject)];
+    return memberInterface(shapes, scopes, number, move(names), requirement.contract);
+}
+
+// The interface of a member with the type that answers and the parameters of the contract.
+export function memberInterface(
+    shapes: Shapes,
+    scopes: mut<Scopes>,
+    member: uint32,
+    own: owned<string[]>,
+    contract: Subject | null,
+): string {
+    let names = move(own);
+    for (const argument of contractTypes(shapes, scopes, contract, 0)) {
+        names.push(slotName(argument));
+    }
+    return `${services(shapes.table.generics.asked.members.at(member).name)}Items<${names.join(", ")}>`;
+}
+
+// The interface that the type itself implements.
+function nativeBound(shapes: Shapes, scopes: mut<Scopes>, own: string, requirement: Requirement): string {
+    const program: borrow<Program> = shapes.program;
+    const requirements: borrow<Requirements> = shapes.table.generics.asked.requirements;
+    const fact: borrow<Fact> = requirements.need(requirement.need).fact;
+    const range = requirements.range(requirement.need);
+    if (is<Call>(fact)) {
+        const open = fact.open;
+        // A static object for each type needs no bound.
+        if (!is<RequirementKey>(open) || staticTypes(program, range) || !ownStructs(program, range)) {
+            return "";
+        }
+        let names: string[] = [own];
+        for (const argument of contractTypes(shapes, scopes, requirement.contract, 0)) {
+            names.push(slotName(argument));
+        }
+        return `${services(program.name(program.types.nominalOwner(open.contract)))}<${names.join(", ")}>`;
+    }
+    if (is<Operate>(fact)) {
+        return operatorBound(program, own, fact);
+    }
+    return ownStructs(program, range) ? `${runtime}StoredValue<${own}>` : "";
+}
+
+// .NET has an interface for each operator of numbers.
+function operatorBound(program: Program, own: string, fact: Operate): string {
+    const form = fact.operation;
+    const numerics = "global::System.Numerics.";
+    if (is<Relation>(form)) {
+        const equal = form.label === "equal" || form.label === "not equal";
+        return `${numerics}${equal ? "IEqualityOperators" : "IComparisonOperators"}<${own}, ${own}, bool>`;
+    }
+    if (is<NumericOperator>(form)) {
+        return `${numerics}${operatorInterface(form.label)}<${own}, ${own}, ${own}>`;
+    }
+    if (is<WrappingOperator>(form)) {
+        return `${numerics}${operatorInterface(form.operator.label)}<${own}, ${own}, ${own}>`;
+    }
+    return `${numerics}INumberBase<${own}>`;
+}
+
+function operatorInterface(label: string): string {
+    switch (label) {
+        case "Add":
+            return "IAdditionOperators";
+        case "Subtract":
+            return "ISubtractionOperators";
+        case "Multiply":
+            return "IMultiplyOperators";
+        case "Divide":
+            return "IDivisionOperators";
+        case "Remainder":
+            return "IModulusOperators";
+        default:
+            throw new Error("An operator without an interface of .NET");
+    }
+}
+
+// The type of a static number: uint for `N extends uint32`, and for the number of a type.
+export function numberType(shapes: Shapes, row: HeadParameter): string {
+    const program: borrow<Program> = shapes.program;
+    return numberOf(program, shapes.table.generics.asked.requirements.terms().term(row.subject));
+}
+
+export function numberOf(program: Program, term: TypeId): string {
+    const domain = program.types.staticDomain(term);
+    return domain === null ? "uint" : (scalarName(program.types.kind(domain)) ?? "uint");
+}
+
+function subjectName(shapes: Shapes, scopes: mut<Scopes>, subject: Subject): string {
+    const written = subjectAt(shapes, scopes, subject, 0);
+    return slotName(itemType(shapes, scopes, written));
 }

@@ -1,7 +1,6 @@
 // The `V | null` of a generic class whose V is a union or has a null of its own, such as the result of
 // Map<string, int32 | string>.get. Source null is one state, so closed code has one level.
-import { Id } from "@base/identity/id";
-import type { TypeId, TypeRow } from "@types/rows/type-rows";
+import type { TypeId } from "@types/rows/type-rows";
 import { Written } from "../../layout/scopes.js";
 import { itemType } from "../../layout/typing.js";
 import { Reference, Syntax } from "../../tree/expression.js";
@@ -15,8 +14,7 @@ export function flatten(frame: mut<Frame>, source: Source, type: TypeId, value: 
         return value;
     }
     const outer = frame.type;
-    const closed = actual.closed === null ? type : new Id<TypeRow>(actual.closed);
-    const inside = itemType(source.layout.shapes, null, new Written(null, closed, 0));
+    const inside = itemType(source.layout.shapes, frame.scopes, new Written(type, 0));
     let result: uint32;
     if (actual.optional) {
         frame.type = inside;

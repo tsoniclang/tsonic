@@ -1,47 +1,51 @@
-import { copied } from "./values/transfer.js";
-import { optionalForm } from "./values/optional.js";
-import { comments } from "./comments.js";
-import { Declare, Label, Raise, Yield } from "../tree/statement.js";
-import { Syntax, Reference, runtimeCall } from "../tree/expression.js";
-import { rowAt, rowCount } from "@platform/list";
-import { replace } from "lang:storage";
-import { Requirements } from "../layout/requirements.js";
-import type { SelectedBody, Signature } from "@program/targets/control/bodies";
-import type { Suspension } from "@program/targets/control/events";
-import type { InstanceKey } from "@core/storage/key";
 import { Id } from "@base/identity/id";
-import type { ModuleKey } from "@source/project";
-import type { TypeRow } from "@types/rows/type-rows";
-import { kindVoid, kindNever } from "@types/domains/domains";
-import { ConstructorBody, Task, SequenceBody, AsyncSequence } from "@program/targets/control/bodies";
-import { internal } from "../selection/diagnostic.js";
-import { valueName, title } from "../layout/platform.js";
-import { selectedResult, wholeUnion } from "../layout/loan.js";
-import { Type } from "../tree/type.js";
-import { Homes, reserveMember } from "./frame/bindings.js";
-import { Frame, loaded } from "./frame/frame.js";
-import { Conversion } from "./values/optional.js";
-import { deliverValue } from "./values/union.js";
-import { Source } from "./frame/source.js";
-import { projectCleanup, reserveGuards, freshGuards } from "./cleanup/entries.js";
-import { writeStatement } from "./statements/statement.js";
-import { execution } from "./suspension/resume.js";
-import { closeUnopened } from "./suspension/close.js";
+import type { InstanceKey } from "@core/storage/key";
+import { rowAt, rowCount } from "@platform/list";
 import type { Program } from "@program/rows/program";
-import type { Alternatives } from "../layout/view.js";
-import { Scopes, Written } from "../layout/scopes.js";
-import { itemType } from "../layout/typing.js";
-import { lendsParameter, resultOf } from "./types/declared.js";
-import { openParameters } from "./types/signature.js";
-import { environmentEnd } from "./cleanup/stepped.js";
-import { arrowForm, calledResult } from "./types/callable.js";
-import type { CSharpOptions } from "../selection/options.js";
-import { methodAttributes } from "../selection/attributes.js";
-import type { Layout } from "../layout/layout.js";
-import { distinct } from "../tree/item.js";
-import { AsyncTask, Routine } from "../tree/routine.js";
+import {
+    AsyncSequence,
+    ConstructorBody,
+    type SelectedBody,
+    SequenceBody,
+    type Signature,
+    Task,
+} from "@program/targets/control/bodies";
+import type { Suspension } from "@program/targets/control/events";
 import type { Selection } from "@program/targets/publication/select";
 import type { Refusal, SourceSite } from "@program/targets/refusal";
+import type { ModuleKey } from "@source/project";
+import { kindNever, kindVoid } from "@types/domains/domains";
+import type { Layout } from "../layout/layout.js";
+import { selectedResult, wholeUnion } from "../layout/loan.js";
+import { title, valueName } from "../layout/platform.js";
+import { Requirements } from "../layout/requirements.js";
+import { Written } from "../layout/scopes.js";
+import { itemType } from "../layout/typing.js";
+import type { Alternatives } from "../layout/view.js";
+import { methodAttributes } from "../selection/attributes.js";
+import { internal } from "../selection/diagnostic.js";
+import type { CSharpOptions } from "../selection/options.js";
+import { Reference, runtimeCall, Syntax } from "../tree/expression.js";
+import { distinct } from "../tree/item.js";
+import { AsyncTask, Routine } from "../tree/routine.js";
+import { Declare, Label, Raise, Yield } from "../tree/statement.js";
+import { Type } from "../tree/type.js";
+import { freshGuards, projectCleanup, reserveGuards } from "./cleanup/entries.js";
+import { environmentEnd } from "./cleanup/stepped.js";
+import { comments } from "./comments.js";
+import { Homes, reserveMember } from "./frame/bindings.js";
+import { Frame, loaded } from "./frame/frame.js";
+import { Source } from "./frame/source.js";
+import { writeStatement } from "./statements/statement.js";
+import { closeUnopened } from "./suspension/close.js";
+import { execution } from "./suspension/resume.js";
+import { arrowForm, calledResult } from "./types/callable.js";
+import { lendsParameter, resultOf } from "./types/declared.js";
+import { bodyScopes, openParameters } from "./types/signature.js";
+import { Conversion, optionalForm } from "./values/optional.js";
+import { copied } from "./values/transfer.js";
+import { deliverValue } from "./values/union.js";
+import { replace } from "lang:storage";
 
 export function writeBody(
     program: Program,
@@ -53,17 +57,22 @@ export function writeBody(
     const selected: borrow<Selection> = choices.selected;
     const body = layout.shapes.body(number);
     const signature: borrow<Signature> = body.signature;
-    let scopes = new Scopes();
+    let scopes = bodyScopes(layout.shapes, body);
     let routine = new Routine(number, new Type("void"));
     openParameters(layout.shapes, body, scopes, routine);
     const result = resultOf(layout.shapes, scopes, body);
-    if (layout.select(program, signature.result.type) === null) {
+    if (!program.types.open(signature.result.type) && layout.select(program, signature.result.type) === null) {
         return internal("selected return type", body.definition.site);
     }
     const whole = lendsParameter(layout.shapes, body) || wholeUnion(selected.unions.result(number));
     const arrow = arrowForm(layout, body);
     if (arrow === null) {
-        routine.result = selectedResult(layout.shapes.table.routines.groups, result, signature.result, whole);
+        routine.result = selectedResult(
+            layout.shapes.table.routines.definition(number),
+            result,
+            signature.result,
+            whole,
+        );
     } else {
         routine.result = calledResult(arrow, layout.callables.families[arrow.family]);
         routine.base = arrow.keyword();
@@ -81,12 +90,10 @@ export function writeBody(
         if (kind.same(kindVoid) || kind.same(kindNever)) {
             routine.outcome = new Type("global::Tsonic.Runtime.Unit");
         } else {
-            if (layout.select(program, payload) === null) {
+            if (!program.types.open(payload) && layout.select(program, payload) === null) {
                 return internal("selected task outcome", site);
             }
-            const declared = result.declared === null ? null : new Id<TypeRow>(result.declared);
-            const open = declared === null ? null : program.types.argument(declared, 0);
-            routine.outcome = itemType(layout.shapes, scopes, new Written(open, payload, 0));
+            routine.outcome = itemType(layout.shapes, scopes, new Written(payload, 0));
         }
     } else if (is<SequenceBody | AsyncSequence>(body.form)) {
         routine.outcome = new Type("global::Tsonic.Runtime.Unit");
@@ -96,7 +103,7 @@ export function writeBody(
     if (issue !== null) {
         return issue;
     }
-    reserveMember(layout, routine, body);
+    reserveMember(layout, routine);
     const attributeIssue = methodAttributes(program, options, layout, routine);
     if (attributeIssue !== null) {
         return attributeIssue;
@@ -153,13 +160,7 @@ function nameRoutine(layout: Layout, body: SelectedBody, number: uint32, routine
     const name = body.definition.name;
     const identity = body.id;
     if (name !== null && !name.isEmpty()) {
-        const form = layout.shapes.table.routines.suffix(number);
-        routine.authored = valueName(title(name, routine.styleNames) + form);
-        if (is<Id<InstanceKey>>(identity) && layout.shapes.table.routines.applied(body)) {
-            routine.application = valueName(
-                title(layout.shapes.selected.facts.names.instance(identity), routine.styleNames),
-            );
-        }
+        routine.authored = valueName(title(name, routine.styleNames));
     } else if (is<Id<InstanceKey>>(identity)) {
         const suggested = layout.shapes.selected.facts.names.instance(identity);
         if (!suggested.isEmpty()) {

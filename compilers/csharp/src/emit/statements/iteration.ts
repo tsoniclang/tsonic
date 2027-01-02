@@ -1,60 +1,59 @@
-import { hasEnd } from "../types/declared.js";
-import { presence } from "../values/union.js";
-import { copied, ended, taken } from "../values/transfer.js";
-import { indexRole } from "@program/targets/selection/suggestions";
-import { type Frame, retainLocal } from "../frame/frame.js";
-import type { Source } from "../frame/source.js";
 import {
-    type Traversal,
-    type Protocol,
-    type Loop,
-    type StatementKind,
     Cursor,
     Declare as SelectedDeclare,
-    Producer,
     Elements,
+    type Loop,
+    Producer,
+    type Protocol,
+    type StatementKind,
     Store,
+    type Traversal,
     Update,
 } from "@core/bodies/statements";
-import {
-    type Use,
-    type Suspension,
-    type ItemDelivery,
-    type Location,
-    type Outcome,
-    Path,
-    MoveValue,
-    type Event,
-    CopyValue,
-} from "@program/targets/control/events";
-import { eventAt, handled, emitGroup } from "../frame/events.js";
-import { writeUse } from "../expressions/expression.js";
-import { protectedValue, finishValue } from "../expressions/calls.js";
-import { suspend } from "../suspension/resume.js";
-import { Type } from "../../tree/type.js";
-import { Declare, Evaluate, For, Break, If } from "../../tree/statement.js";
-import { Child, Negated, Syntax, loanPlace, runtimeCall, Reference } from "../../tree/expression.js";
-import { completeAt } from "../cleanup/entries.js";
-import { type List, rowCount, rowAt } from "@platform/list";
-import { signalExhausted, type Storage, signalLeft } from "@program/targets/control/bodies";
-import { depart } from "./exits.js";
-import { armType } from "../../layout/typing.js";
-import { retainedLoan } from "../../layout/loan.js";
-import { adapt } from "../values/optional.js";
-import { indexCast, elementOf, ElementUse, extentOf, enumerate } from "../values/array.js";
-import { Variable } from "../../tree/routine.js";
+import { BindingRef } from "@core/bodies/structure";
+import { type List, rowAt, rowCount } from "@platform/list";
+import { signalExhausted, signalLeft, type Storage } from "@program/targets/control/bodies";
 import {
     Action,
     Arrive,
     EndValue,
     Ordered,
-    ReleaseStorage,
-    type Work,
     type OrderedEnd,
+    ReleaseStorage,
     type Step,
+    type Work,
 } from "@program/targets/control/cleanup";
-import { BindingRef } from "@core/bodies/structure";
+import {
+    CopyValue,
+    type Event,
+    type ItemDelivery,
+    type Location,
+    MoveValue,
+    type Outcome,
+    Path,
+    type Suspension,
+    type Use,
+} from "@program/targets/control/events";
+import { indexRole } from "@program/targets/selection/suggestions";
+import { retainedLoan } from "../../layout/loan.js";
+import { Child, loanPlace, Negated, Reference, runtimeCall, Syntax } from "../../tree/expression.js";
+import { Variable } from "../../tree/routine.js";
+import { Break, Declare, Evaluate, For, If } from "../../tree/statement.js";
+import { Type } from "../../tree/type.js";
+import { completeAt } from "../cleanup/entries.js";
+import { finishValue, protectedValue } from "../expressions/calls.js";
+import { writeUse } from "../expressions/expression.js";
+import { emitGroup, eventAt, handled } from "../frame/events.js";
+import { type Frame, retainLocal } from "../frame/frame.js";
+import type { Source } from "../frame/source.js";
+import { suspend } from "../suspension/resume.js";
+import { hasEnd, localType } from "../types/declared.js";
+import { elementOf, ElementUse, enumerate, extentOf, indexCast } from "../values/array.js";
+import { adapt } from "../values/optional.js";
 import { armOf } from "../values/place.js";
+import { copied, ended, taken } from "../values/transfer.js";
+import { presence } from "../values/union.js";
+import { depart } from "./exits.js";
 
 export function request(
     frame: mut<Frame>,
@@ -158,15 +157,18 @@ export function traversalElement(
     const item = frame.routine.variables[home];
     // An iteration reads the same element as a subscript. A local union
     // view can use that place directly, without constructing a descriptor.
-    if (item.type.unionLoan && !retainedLoan(source.layout.shapes.table.routines.groups, binding.storage)) {
-        let local = new Variable(armType(source.layout.shapes, binding.type), "in ", item.scope);
+    if (
+        item.type.unionLoan &&
+        !retainedLoan(source.layout.shapes.table.routines.definition(source.body.number), binding.storage)
+    ) {
+        let local = new Variable(localType(source.layout.shapes, frame.scopes, binding.type), "in ", item.scope);
         local.name = item.name;
         frame.routine.variables[home] = local;
     }
     const type = frame.routine.expressionTypes[collection];
     const union = frame.routine.variables[home].type.unionLoan;
     if (
-        !retainedLoan(source.layout.shapes.table.routines.groups, binding.storage) ||
+        !retainedLoan(source.layout.shapes.table.routines.definition(source.body.number), binding.storage) ||
         (!union && frame.routine.variables[home].mode.isEmpty()) ||
         !type.inlineStorage.isEmpty() ||
         type.stackOnly ||
@@ -325,7 +327,7 @@ export function cursorItem(
     const previous = frame.type;
     const type = frame.routine.variables[frame.homes.local(loop.item)].type;
     if (
-        retainedLoan(source.layout.shapes.table.routines.groups, item.storage) &&
+        retainedLoan(source.layout.shapes.table.routines.definition(source.body.number), item.storage) &&
         !frame.routine.variables[frame.homes.local(loop.item)].mode.isEmpty() &&
         frame.routine.expressionTypes[result].unionLoan
     ) {
@@ -341,9 +343,7 @@ export function cursorItem(
     let value = payload;
     if (type.storage()) {
         if (is<MoveValue>(access)) {
-            value = hasEnd(source.layout.shapes, source.body, item.type, item.declared)
-                ? taken(frame, type, payload)
-                : payload;
+            value = hasEnd(source.layout.shapes, item.type) ? taken(frame, type, payload) : payload;
         } else if (is<CopyValue>(access) && type.copyMethod()) {
             value = copied(frame, type, payload);
         }
@@ -496,7 +496,7 @@ export function forEachSource(
         !element.storage.addressRequired &&
         !element.storage.escapes &&
         (frame.routine.variables[item].mode.isEmpty() ||
-            !retainedLoan(source.layout.shapes.table.routines.groups, element.storage)) &&
+            !retainedLoan(source.layout.shapes.table.routines.definition(source.body.number), element.storage)) &&
         !element.mode.mutable() &&
         ((is<Elements>(protocol) && protocol.index === null) || is<Producer>(protocol));
     return each;

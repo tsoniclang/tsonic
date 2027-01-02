@@ -99,6 +99,11 @@ export function inlineCount(program: Program, type: TypeId): uint32 | null {
     if (category === null || !category.called("value") || program.types.argumentCount(type) !== 2) {
         return null;
     }
+    return inlineWidth(program, type);
+}
+
+// The width as this type writes it. Null where a parameter stands for it.
+export function inlineWidth(program: Program, type: TypeId): uint32 | null {
     const width = program.types.argument(type, 1);
     if (!program.types.kind(width).same(kindStaticValue)) {
         return null;

@@ -67,7 +67,7 @@ export function growsList(frame: Frame, source: Source, id: ExpressionRef, node:
         frame.type.listForm !== "slice" &&
         source.body.expression(row.place.expression).type.same(list) &&
         source.body.expression(first.source.expression).type.same(list) &&
-        !source.layout.shapes.selected.facts.hasDuty(list)
+        !source.layout.shapes.table.routines.definition(source.body.number).end(node.receiver).needed
     );
 }
 

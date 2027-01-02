@@ -2,16 +2,8 @@ import { functionKey } from "../../tree/callable.js";
 import { calledForm } from "../types/callable.js";
 import { writeLiteral } from "../values/literal.js";
 import { comparedValue } from "../values/transfer.js";
-import {
-    formalSlot,
-    formalType,
-    operationSlot,
-    storedSlot,
-    Passed,
-    calledOn,
-    elementSlot,
-    keptReceiver,
-} from "../types/signature.js";
+import { formalType, operationSlot, storedSlot, Passed, calledOn, elementSlot } from "../types/signature.js";
+import { argumentType, dispatchLocation, type Formal, formalOf, localCall, madeForPlace, targetOf } from "./targets.js";
 import { adapt, lentChoice, optionalForm, presentLoan, Conversion } from "../values/optional.js";
 import {
     type Frame,
@@ -39,10 +31,17 @@ import {
 } from "../../tree/expression.js";
 import { kindNever } from "@types/domains/domains";
 import { Type } from "../../tree/type.js";
-import { armType } from "../../layout/typing.js";
-import { expressionItem, expressionType, fieldSlot, writtenOf, itemSlot } from "../types/declared.js";
 import {
-    type ExpressionKind,
+    declaredContent,
+    expressionItem,
+    expressionType,
+    fieldSlot,
+    fieldType,
+    itemSlot,
+    localType,
+    writtenOf,
+} from "../types/declared.js";
+import {
     Literal,
     Read,
     Projection,
@@ -77,7 +76,9 @@ import {
     Forward,
     type Submissions,
     type Target,
+    Calculation,
     Callable,
+    type PublishedExpression,
     DispatchSlot,
 } from "@program/targets/control/bodies";
 import { completeAt } from "../cleanup/entries.js";
@@ -88,24 +89,19 @@ import {
     protectedValue,
     handoff,
     invoke,
-    argumentBody,
-    inputOf,
-    madeForPlace,
     changingPlace,
     settleEarlier,
-    dispatchLocation,
     presentLeft,
     startBackground,
-    localCall,
 } from "./calls.js";
-import { retainedLoan, storedInput, unionInput, unionLoan, optionalLoan, lendsOptional } from "../../layout/loan.js";
-import { fieldAt } from "../../layout/class.js";
+import { retainedLoan, unionInput, unionLoan, optionalLoan, lendsOptional } from "../../layout/loan.js";
+import { ownStruct } from "../../layout/class.js";
 import { fieldOf, sharedField, armOf } from "../values/place.js";
 import { tagged, absence, sameStruct, nullablePayload } from "../../layout/union.js";
 import { deliverValue, presence, test, widenValue, unionRead } from "../values/union.js";
 import { eventAt } from "../frame/events.js";
 import { elementOf, ElementUse, beginAggregate, array, sliceOf } from "../values/array.js";
-import { conversion, binaryNumber, unaryNumber, comparison } from "../values/number.js";
+import { calculation, choice, conversion, binaryNumber, unaryNumber, comparison } from "../values/number.js";
 import { view } from "../values/view.js";
 import { rowCount, rowAt } from "@platform/list";
 import { If, Declare, Assign } from "../../tree/statement.js";
@@ -138,9 +134,7 @@ import { growsList } from "../values/growth.js";
 import { suspend } from "../suspension/resume.js";
 import type { TypeId } from "@types/rows/type-rows";
 import { MachineTarget } from "@core/operations/machine";
-import { CallSignature } from "@core/storage/signature";
-import type { Representatives } from "@program/targets/definitions";
-import { listHome, bindingSlot } from "../frame/bindings.js";
+import { bindingSlot } from "../frame/bindings.js";
 import { Id } from "@base/identity/id";
 import { type InstanceKey, type ExternalKey, type ClosureKey } from "@core/storage/key";
 import { environmentMethod, captureHome } from "../types/environment.js";
@@ -160,7 +154,7 @@ export function writeExpression(frame: mut<Frame>, source: Source, id: Expressio
     frame.type = source.program.types.kind(entry.type).same(kindNever)
         ? new Type("void")
         : expressionType(source.layout.shapes, frame.scopes, source.body, id);
-    const node: borrow<ExpressionKind<Use, Invocation, Suspension>> = entry.kind;
+    const node: borrow<PublishedExpression> = entry.kind;
     const kernel: borrow<Forward | Submissions | null> = entry.kernel;
     let value: uint32;
     if (is<Literal>(node)) {
@@ -173,6 +167,8 @@ export function writeExpression(frame: mut<Frame>, source: Source, id: Expressio
         value = writeTypeTest(frame, source, id, node);
     } else if (is<Cast<Use>>(node)) {
         value = writeCast(frame, source, id, node);
+    } else if (is<Calculation>(node)) {
+        value = writeCalculation(frame, source, id, node);
     } else if (is<Scalar<Use>>(node)) {
         value = writeScalar(frame, source, id, node);
     } else if (is<Negate<Use>>(node)) {
@@ -258,8 +254,8 @@ export function writeTarget(
     const previous = frame.resultHome;
     const saved = use.save ?? droppedHome(frame, use);
     frame.storedResult = stored;
-    const groups: borrow<Representatives> = source.layout.shapes.table.routines.groups;
-    if (saved !== null && retainedLoan(groups, source.body.binding(saved).storage)) {
+    const definition = source.layout.shapes.table.routines.definition(source.body.number);
+    if (saved !== null && retainedLoan(definition, source.body.binding(saved).storage)) {
         const home = frame.routine.variables[frame.homes.local(saved)];
         frame.storedResult = new StoredResult(home.type.unionLoan);
     }
@@ -302,14 +298,14 @@ export function writeProjection(
     const receiver = is<Field | SharedField | ArmValue | Element<Use>>(part) ? loaded(frame, base) : base;
     if (is<Field>(part)) {
         const owner = source.body.expression(node.base.expression).type;
-        const field = fieldAt(source.program, owner, part.position);
         const wanted = frame.type;
         const native = frame.routine.expressionTypes[receiver];
         frame.type = fieldSlot(source.layout.shapes, frame.scopes, writtenOf(native, owner), part.position);
         const value = fieldOf(frame, receiver, part.position);
         const result = source.body.expression(id).type;
-        if (!writable && field.type.position !== result.position && tagged(source.program, result)) {
-            return deliverValue(frame, source, new Conversion(field.type, result), value, wanted);
+        const declared = fieldType(source.layout.shapes, owner, part.position, result);
+        if (!writable && !declared.same(result) && tagged(source.program, result)) {
+            return deliverValue(frame, source, new Conversion(declared, result), value, wanted);
         }
         return value;
     }
@@ -333,7 +329,7 @@ export function writeProjection(
 export function writeTypeTest(frame: mut<Frame>, source: Source, id: ExpressionRef, node: TypeTest<Use>): uint32 {
     const value = writeUse(frame, source, node.value);
     const ready = finishValue(frame, source, node.value.handoff, value, "");
-    return test(frame, source, node, ready);
+    return choice(frame, source, id, ready) ?? test(frame, source, node, ready);
 }
 
 export function writeCast(frame: mut<Frame>, source: Source, id: ExpressionRef, node: Cast<Use>): uint32 {
@@ -367,6 +363,16 @@ export function writeScalar(frame: mut<Frame>, source: Source, id: ExpressionRef
     return finishValue(frame, source, node.compute, checked, "");
 }
 
+// An operation on a type parameter.
+function writeCalculation(frame: mut<Frame>, source: Source, id: ExpressionRef, node: Calculation): uint32 {
+    const left = writeUse(frame, source, node.left);
+    const right: borrow<Use | null> = node.right;
+    const value = right === null ? null : writeUse(frame, source, right);
+    const computed = calculation(frame, source, node, left, value);
+    const checked = protectedValue(frame, source, eventAt(source.body, node.compute), computed, "");
+    return finishValue(frame, source, node.compute, checked, "");
+}
+
 export function writeNegate(frame: mut<Frame>, source: Source, id: ExpressionRef, node: Negate<Use>): uint32 {
     const value = writeUse(frame, source, node.value);
     return unaryNumber(frame, source, node, value);
@@ -375,7 +381,7 @@ export function writeNegate(frame: mut<Frame>, source: Source, id: ExpressionRef
 export function writeCompare(frame: mut<Frame>, source: Source, id: ExpressionRef, node: Compare<Use>): uint32 {
     const left = writeUse(frame, source, node.left);
     const right = writeUse(frame, source, node.right);
-    return comparison(frame, source, node, comparedValue(frame, left), comparedValue(frame, right));
+    return comparison(frame, source, id, comparedValue(frame, left), comparedValue(frame, right));
 }
 
 export function writePrefix(frame: mut<Frame>, source: Source, id: ExpressionRef, node: Prefix<Use>): uint32 {
@@ -622,7 +628,9 @@ export function writeFunctionValue(
     for (let i: uint32 = 0; i < rowCount(node.captures); i += 1) {
         const id = rowAt(nested.signature.captures, i);
         const binding = nested.binding(id);
-        const formal = bindingSlot(source.layout, nested, id, armType(source.layout.shapes, binding.type));
+        // An arrow stands in the function around it, so its captures have the types of this body.
+        const slot = localType(source.layout.shapes, frame.scopes, binding.type);
+        const formal = bindingSlot(source.layout, nested, id, slot);
         const use = rowAt(node.captures, i);
         let value: uint32;
         if (!formal.mode.isEmpty()) {
@@ -656,7 +664,8 @@ export function writeCall(frame: mut<Frame>, source: Source, id: ExpressionRef, 
         }
     }
     if (receiver !== null) {
-        const value = keptReceiver(source, id, node.target.target)
+        const target = targetOf(source, frame.scopes, id, node);
+        const value = target.kept(source, frame.scopes)
             ? writeStoredLoan(frame, source, receiver)
             : writeUse(frame, source, receiver);
         if (!eventAt(source.body, receiver.observe).reachable) {
@@ -745,7 +754,6 @@ export function writeArgument(
     index: uint32,
 ): uint32 {
     const use = rowAt(node.inputs, index);
-    const signature = node.target.signature;
     const target: borrow<Target> = node.target.target;
     if (is<MachineTarget>(target)) {
         const destination = target.storedInput(source.program.types, index);
@@ -756,67 +764,65 @@ export function writeArgument(
         const wanted = element ?? storedSlot(source, frame.scopes, id, use, destination);
         return writeInto(frame, source, use, destination, wanted);
     }
-    // A function with a receiver can take it as its first ordinary input. The body names it apart from its parameters.
-    const receives = is<CallSignature>(signature) && signature.receiver;
-    const listed = receives && node.receiver === null;
-    const type = is<CallSignature>(signature)
-        ? source.program.input(source.program.at(signature.inputs, receives && !listed ? index + 1 : index)).type
-        : source.program.types.parameterType(signature, index);
+    const type = argumentType(source, node, targetOf(source, frame.scopes, id, node), index);
     const callee: borrow<Use | null> = node.callee;
     if (is<Callable>(target) && callee !== null && localCall(frame, source, callee) === null) {
-        return writeInput(frame, source, callee, use, new Passed(type, null, index));
+        return writeInput(frame, source, callee, use, new Passed(type, index));
     }
-    const number = argumentBody(source, node);
-    let interior = false;
-    if (number !== null) {
-        const body = source.layout.shapes.body(number);
-        const formalInput = inputOf(body, listed, index);
-        const input = body.binding(formalInput);
-        const slot = is<Id<InstanceKey>>(target)
-            ? formalSlot(source, frame.scopes, id, target, new Passed(type, formalInput, null))
-            : armType(source.layout.shapes, type);
-        const formal = listHome(source.layout, input, slot);
-        const to = is<Id<InstanceKey>>(target) ? formalType(source.layout.shapes, target, formalInput, type) : type;
-        interior = formal.interior;
-        if (storedInput(source.layout.shapes, body, formalInput, formal)) {
-            return storedLoan(frame, source, use, formal.argument);
-        }
-        if (to.position !== type.position && input.mode.read()) {
-            return writeInto(frame, source, use, to, formal);
-        }
-        if (formal.optional && input.mode.read()) {
-            return writeInto(frame, source, use, to, lendsOptional(formal) ? optionalLoan(formal) : formal);
-        }
-        if (use.mode.owned()) {
-            return writeInto(frame, source, use, to, formal);
-        }
-        if (formal.union && input.mode.read() && unionInput(source.layout.shapes, body, formalInput)) {
-            return writeInto(frame, source, use, to, formal);
-        }
-        if (!use.mode.owned() && formal.view) {
-            const original = writeUse(frame, source, use);
-            if (formal.stackOnly) {
-                callOnly(frame, original);
-            }
-            return frame.routine.expressionTypes[original].block ? sliceOf(frame, original) : original;
+    const formal = formalOf(source, frame.scopes, id, node, index);
+    if (formal !== null) {
+        const ready = writeFormal(frame, source, use, type, formal);
+        if (ready !== null) {
+            return ready;
         }
     } else if (!use.mode.owned() && dispatchLocation(source, node, index)) {
         return writeStoredLoan(frame, source, use);
     } else if (use.mode.read() && is<DispatchSlot>(target)) {
-        const formal = armType(source.layout.shapes, type);
-        if (lendsOptional(formal)) {
-            return writeInto(frame, source, use, type, optionalLoan(formal));
+        const slot = localType(source.layout.shapes, frame.scopes, type);
+        if (lendsOptional(slot)) {
+            return writeInto(frame, source, use, type, optionalLoan(slot));
         }
     }
     if (use.mode.owned() || (use.mode.read() && nullablePayload(source.program, type) !== null)) {
         const wanted = is<Id<ExternalKey>>(target)
-            ? operationSlot(source, frame.scopes, calledOn(node, id), target, new Passed(type, null, index))
-            : armType(source.layout.shapes, type);
+            ? operationSlot(source, frame.scopes, calledOn(node, id), target, new Passed(type, index))
+            : localType(source.layout.shapes, frame.scopes, type);
         return writeInto(frame, source, use, type, wanted);
     }
     const value = writeUse(frame, source, use);
     const placed = inputPlace(frame, source, use, type, value);
-    return interior ? changingPlace(frame, source, use, placed) : placed;
+    return formal !== null && formal.slot.interior ? changingPlace(frame, source, use, placed) : placed;
+}
+
+// An argument in a form that the written function declares for it. Null for a plain loan of the value.
+function writeFormal(frame: mut<Frame>, source: Source, use: Use, type: TypeId, formal: Formal): uint32 | null {
+    const slot = formal.slot;
+    const read = formal.mode.read();
+    const to = formalType(source.layout.shapes, formal.body, formal.input, type);
+    if (formal.kept) {
+        return storedLoan(frame, source, use, slot.argument);
+    }
+    if (to.position !== type.position && read) {
+        return writeInto(frame, source, use, to, slot);
+    }
+    if (slot.optional && read) {
+        return writeInto(frame, source, use, to, lendsOptional(slot) ? optionalLoan(slot) : slot);
+    }
+    if (use.mode.owned()) {
+        return writeInto(frame, source, use, to, slot);
+    }
+    const body = source.layout.shapes.body(formal.body);
+    if (slot.union && read && unionInput(source.layout.shapes, body, formal.input)) {
+        return writeInto(frame, source, use, to, slot);
+    }
+    if (!slot.view) {
+        return null;
+    }
+    const original = writeUse(frame, source, use);
+    if (slot.stackOnly) {
+        callOnly(frame, original);
+    }
+    return frame.routine.expressionTypes[original].block ? sliceOf(frame, original) : original;
 }
 
 // The argument in the form that the class of the function type declares for this input.
@@ -864,17 +870,18 @@ export function installGroup(
 
 export function initialValue(frame: mut<Frame>, source: Source, item: Initializer<Use>, receiver: BindingRef): uint32 {
     const owner = source.body.binding(receiver).type;
-    if (source.program.fieldsOf(owner) === null) {
+    const own = source.body.expression(item.value.expression).type;
+    if (!ownStruct(source.program, owner)) {
         const container = frame.routine.variables[frame.homes.local(receiver)].type;
         const element = source.program.types.argument(owner, 0);
         const slot = itemSlot(source.layout.shapes, frame.scopes, container, element);
         return writeInto(frame, source, item.value, element, slot);
     }
-    const field = fieldAt(source.program, owner, item.position);
+    const type = fieldType(source.layout.shapes, owner, item.position, own);
     const home = frame.routine.variables[frame.homes.local(receiver)].type;
     const storage = fieldSlot(source.layout.shapes, frame.scopes, writtenOf(home, owner), item.position);
-    if (field.content.owned()) {
-        return writeInto(frame, source, item.value, field.type, storage);
+    if (declaredContent(source.layout.shapes, owner, item.position).owned()) {
+        return writeInto(frame, source, item.value, type, storage);
     }
     if (storage.address) {
         return writeStoredLoan(frame, source, item.value);
@@ -883,7 +890,7 @@ export function initialValue(frame: mut<Frame>, source: Source, item: Initialize
         const value = writeUse(frame, source, item.value);
         return unionRead(frame, source, item.value, value, storage);
     }
-    return writeInto(frame, source, item.value, field.type, storage);
+    return writeInto(frame, source, item.value, type, storage);
 }
 
 export function writeCoalesce(frame: mut<Frame>, source: Source, id: ExpressionRef, node: Coalesce<Use>): uint32 {

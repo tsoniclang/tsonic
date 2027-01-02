@@ -4,15 +4,14 @@ import type { Facts } from "@program/targets/selection/facts";
 import { rowAt, rowCount } from "@platform/list";
 import { Id } from "@base/identity/id";
 import type { DeliveryKey, InstanceKey } from "@core/storage/key";
-import type { TypeRow } from "@types/rows/type-rows";
 import type { CSharpOptions } from "../selection/options.js";
 import { Alternatives, dispatchKey } from "../layout/view.js";
-import { armType } from "../layout/typing.js";
-import { Scopes } from "../layout/scopes.js";
-import type { Policies } from "../layout/generic/policies.js";
-import type { Routines } from "../layout/generic/routines.js";
 import { callableFamilies } from "./types/callable.js";
-import { application } from "./types/signature.js";
+import { memberForms } from "./types/member.js";
+import { bodyScopes, closedApplication } from "./types/signature.js";
+import { localType } from "./types/declared.js";
+import type { Applied } from "../tree/applied.js";
+import { Invoke } from "../tree/expression.js";
 import { storedInput } from "../layout/loan.js";
 import { Host } from "@program/targets/control/bodies";
 import { writeBody } from "./body.js";
@@ -45,20 +44,23 @@ export function reserveModule(
         if (i < facts.bodies.count && !facts.index.body(i)) {
             continue;
         }
-        if (layout.shapes.table.routines.first(i) !== i) {
+        if (i < facts.bodies.count && layout.shapes.table.routines.owner(i) !== null) {
             represented(program, layout, i);
+        }
+        if (layout.shapes.table.routines.first(i) !== i) {
             continue;
         }
         const row = writeBody(program, choices, layout, i, options);
         if (is<Refusal>(row)) {
             return row;
         }
+        requested(layout, row);
         bodies.push(move(row));
     }
     enterTree(layout, tree, move(bodies));
     for (let i: uint32 = 0; i < program.instances(); i += 1) {
         if (facts.index.body(i)) {
-            const applied = application(layout.shapes, new Scopes(), new Id<InstanceKey>(i), null);
+            const applied = closedApplication(layout.shapes, new Id<InstanceKey>(i));
             for (const policy of applied.policies) {
                 layout.policies.insert(policy);
             }
@@ -72,7 +74,19 @@ export function reserveModule(
     return move(tree);
 }
 
-// The shared body stands for this one. Its closed types still need their structs and policies.
+// The structs that the calls of a body name between `<` and `>`.
+function requested(layout: mut<Layout>, row: Routine): void {
+    for (const value of row.expressions) {
+        const applied: borrow<Applied | null> = is<Invoke>(value) ? value.applied : null;
+        if (applied !== null) {
+            for (const policy of applied.policies) {
+                layout.policies.insert(policy);
+            }
+        }
+    }
+}
+
+// The written body stands for this one. Its closed types still need their structs and policies.
 function represented(program: Program, layout: mut<Layout>, number: uint32): void {
     const body = layout.shapes.selected.body(number, new Host());
     for (let i: uint32 = 0; i < rowCount(body.bindings); i += 1) {
@@ -115,9 +129,11 @@ function entries(program: Program, choices: Alternatives, layout: mut<Layout>, m
         layout.detached.insert(main);
     }
     for (let i: uint32 = 0; i < rowCount(facts.entries); i += 1) {
-        layout.detached.insert(facts.bodies.instance(rowAt(facts.entries, i).instance));
+        layout.detached.insert(
+            layout.shapes.table.routines.first(facts.bodies.instance(rowAt(facts.entries, i).instance)),
+        );
     }
-    keptReceivers(program, layout);
+    memberForms(layout);
     callableFamilies(program, choices, layout);
     for (const family of choices.deliveries) {
         for (const index of family.value) {
@@ -129,50 +145,16 @@ function entries(program: Program, choices: Alternatives, layout: mut<Layout>, m
     }
 }
 
-// The same for the functions behind a policy: RItems.Leave(rule, …) gives the loan that one of the answers keeps.
-function keptReceivers(program: Program, layout: mut<Layout>): void {
-    const policies: borrow<Policies> = layout.shapes.table.generics.policies;
-    const routines: borrow<Routines> = layout.shapes.table.routines;
-    let found: uint32[] = [];
-    for (let i: uint32 = 0; i < program.types.count(); i += 1) {
-        for (const member of policies.extra(i)) {
-            const sample = member === 0 ? null : routines.sample(member);
-            const method = sample === null ? null : routines.answer(new Id<TypeRow>(i), member);
-            if (method !== null && keepsReceiver(layout, method)) {
-                found.push(member);
-            }
-        }
-    }
-    for (const member of policies.members) {
-        if (member === 0 || routines.sample(member) === null) {
-            continue;
-        }
-        const place = routines.answering(member);
-        for (const row of routines.policies().answers) {
-            if (row.member === place && keepsReceiver(layout, row.method.position)) {
-                found.push(member);
-            }
-        }
-    }
-    for (const member of found) {
-        layout.keptReceivers.insert(member);
-    }
-}
-
-function keepsReceiver(layout: Layout, method: uint32): boolean {
-    const body = layout.shapes.body(layout.shapes.table.routines.first(method));
-    const id = body.signature.receiver;
-    return id !== null && storedInput(layout.shapes, body, id, armType(layout.shapes, body.binding(id).type));
-}
-
 // A caller supplies one location when at least one selected arm retains it.
 function arm(layout: mut<Layout>, key: string, method: uint32): void {
-    layout.detached.insert(method);
-    const body = layout.shapes.body(method);
+    const number = layout.shapes.table.routines.first(method);
+    layout.detached.insert(number);
+    const body = layout.shapes.body(number);
+    let scopes = bodyScopes(layout.shapes, body);
     for (let i: uint32 = 0; i < rowCount(body.signature.parameters); i += 1) {
         const id = rowAt(body.signature.parameters, i);
         const input = body.binding(id);
-        if (input.mode.owned() || !storedInput(layout.shapes, body, id, armType(layout.shapes, input.type))) {
+        if (input.mode.owned() || !storedInput(layout.shapes, body, id, localType(layout.shapes, scopes, input.type))) {
             continue;
         }
         if (!layout.locations.containsKey(key)) {

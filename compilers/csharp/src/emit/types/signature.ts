@@ -1,118 +1,390 @@
-import { typed } from "../../layout/generic/spelling.js";
-import { optionalPayload } from "@program/types/type-contents";
-import { type Use } from "@program/targets/control/events";
-import { type Call } from "@core/bodies/expressions";
-import { type ImplicitlyCopyable } from "@platform/core";
-import { Applied } from "../../tree/applied.js";
 // The parameters of a function and what a call gives for them: first those of the class, then those of the function.
 import { Id } from "@base/identity/id";
+import { IdList } from "@base/identity/list";
+import type { Call as Calling } from "@core/bodies/expressions";
 import type { BindingRef, ExpressionRef } from "@core/bodies/structure";
-import { type InstanceKey, type ExternalKey } from "@core/storage/key";
-import type { Program } from "@program/rows/program";
+import { type ExternalKey, InstanceKey, RequirementKey } from "@core/storage/key";
+import type { DeclarationId } from "@names/declarations/declaration";
+import type { ImplicitlyCopyable } from "@platform/core";
 import { rowAt, rowCount } from "@platform/list";
-import { Host, type SelectedBody, type Invocation, type Target } from "@program/targets/control/bodies";
-import { type Subject, routineSubject } from "@program/targets/parameters/subject";
-import { constraints, formConstraints } from "../../layout/generic/bounds.js";
-import type { GenericForm } from "../../layout/generic/classes.js";
-import { type NativeParameter, type Scopes, Written } from "../../layout/scopes.js";
+import type { Program, StaticMember } from "@program/rows/program";
+import { Declared, type Invocation, type SelectedBody, Target } from "@program/targets/control/bodies";
+import type { Use as Operand } from "@program/targets/control/events";
+import type { Definitions, Formal } from "@program/targets/definitions";
+import type { Requirements } from "@program/targets/needs/carry";
+import { Call, type Requirement } from "@program/targets/needs/need";
+import { optionalPayload } from "@program/types/type-contents";
+import { Types } from "@types/formation/formation";
+import { type TypeId, TypeRange } from "@types/rows/type-rows";
+import { typeOwner } from "../../layout/application.js";
+import { entered, typeArguments } from "../../layout/generic/arguments.js";
+import { constraints } from "../../layout/generic/bounds.js";
+import type { GenericForm, Generics } from "../../layout/generic/classes.js";
+import { storedInput } from "../../layout/loan.js";
+import { Arguments, CallOrigin, Root, Scopes, TypeOrigin, Use, Written } from "../../layout/scopes.js";
 import type { Shapes, ShapeTable } from "../../layout/size.js";
-import { argumentTypes, itemPolicy, itemType, slotName, slotType, armType } from "../../layout/typing.js";
-import type { Invoke } from "../../tree/expression.js";
+import { argumentNames, slotType } from "../../layout/typing.js";
+import { tagged } from "../../layout/union.js";
+import { Applied } from "../../tree/applied.js";
 import type { Routine } from "../../tree/routine.js";
 import type { Type } from "../../tree/type.js";
-import type { TypeId } from "@types/rows/type-rows";
-import { storedInput } from "../../layout/loan.js";
-import { tagged } from "../../layout/union.js";
 import type { Source } from "../frame/source.js";
-import { openBody, expressionType, itemSlot } from "./declared.js";
+import { expressionType, itemSlot } from "./declared.js";
+import { memberText, type Question, questionAt } from "./question.js";
 
-// Opens the scope of a body and gives its function the parameters.
-export function openParameters(shapes: Shapes, body: SelectedBody, scopes: mut<Scopes>, row: mut<Routine>): void {
-    const program: borrow<Program> = shapes.program;
-    const id = openBody(shapes, body);
-    if (id === null) {
-        return;
-    }
+// The form of the class around a function. Null for a function outside of a generic class.
+function around(shapes: Shapes, number: uint32): borrow<GenericForm | null, shapes> {
     const table: borrow<ShapeTable> = shapes.table;
-    const subject = routineSubject(program, shapes.selected, id);
-    let taken = new Set<string>();
-    const names = table.generics.routine(program, shapes.selected, table.definitions, id, taken);
-    for (const name of taken) {
+    const owner = shapes.program.instance(table.routines.root(number)).application.owner;
+    return owner === null ? null : table.generics.form(owner);
+}
+
+// The terms of a body stand for the parameters of its function and of the class around it.
+export function bodyScopes(shapes: Shapes, body: SelectedBody): Scopes {
+    const program: borrow<Program> = shapes.program;
+    const generics: borrow<Generics> = shapes.table.generics;
+    const definitions: borrow<Definitions> = shapes.table.definitions;
+    const own = shapes.table.routines.owner(body.number);
+    if (own === null) {
+        return new Scopes(new Root(null, null, null, ""));
+    }
+    const form = around(shapes, body.number);
+    const outer = form === null ? null : generics.headNumber(form);
+    const inner = generics.routineNumber(shapes.table.routines.root(body.number));
+    let root = new Root(own, outer, inner, "");
+    for (let i: uint32 = 0; ; i += 1) {
+        const parameter = program.types.parameterAt(own, i);
+        if (parameter === null) {
+            break;
+        }
+        const named = definitions.receiverParameter(own, parameter);
+        if (named !== null) {
+            root.aliases.add(parameter, new Written(named, 0));
+        }
+    }
+    return new Scopes(move(root));
+}
+
+// Gives the function of a body its parameters and their bounds.
+export function openParameters(shapes: Shapes, body: SelectedBody, scopes: mut<Scopes>, row: mut<Routine>): void {
+    const generics: borrow<Generics> = shapes.table.generics;
+    const form = around(shapes, body.number);
+    if (form !== null) {
+        const head = generics.head(form);
+        row.ownerParameters = head.names();
+        row.ownerConstraints = constraints(shapes, scopes, head);
+    }
+    const inner = generics.routine(shapes.table.routines.root(body.number));
+    if (inner !== null) {
+        row.ownParameters = inner.names();
+        row.ownConstraints = constraints(shapes, scopes, inner);
+    }
+    for (const name of row.ownerParameters) {
         row.taken.insert(name);
     }
-    const owner = subject.owner;
-    const form: borrow<GenericForm | null> = owner === null ? null : table.generics.form(owner);
-    if (form !== null) {
-        for (const name of form.list()) {
-            row.ownerParameters.push(name);
-        }
-        row.ownerConstraints = formConstraints(shapes, form);
+    for (const name of row.ownParameters) {
+        row.taken.insert(name);
     }
-    let own: NativeParameter[] = [];
-    for (let i = subject.offset; i < subject.count; i += 1) {
-        if (subject.alias(program, i) === null && !names[i].name.isEmpty()) {
-            own.push(names[i]);
-        }
-    }
-    for (const name of own) {
-        row.ownParameters.push(name.name);
-    }
-    for (const name of own) {
-        if (!name.policy.isEmpty()) {
-            row.ownParameters.push(name.policy);
-        }
-    }
-    row.ownConstraints = constraints(shapes, names, own);
-    scopes.open(subject, move(names));
 }
 
-export function callArguments(
+// A written function and the scope in which its parameters stand for what one call gives.
+export class Called {
+    readonly body: uint32;
+    readonly scope: uint32;
+
+    constructor(body: uint32, scope: uint32) {
+        this.body = body;
+        this.scope = scope;
+    }
+}
+
+class Answer implements ImplicitlyCopyable {
+    readonly member: uint32;
+    readonly body: uint32;
+
+    constructor(member: uint32, body: uint32) {
+        this.member = member;
+        this.body = body;
+    }
+}
+
+// A call through a bound: default(KHash).Hash, and the scope of its interface.
+export class PolicyCall {
+    readonly text: string;
+    readonly member: uint32;
+    // A written function that answers it.
+    readonly body: uint32;
+    // The function type in the parameters of the interface. It has no receiver.
+    readonly signature: TypeId;
+    readonly owner: TypeId;
+    readonly scope: uint32;
+
+    constructor(text: string, answer: Answer, declared: StaticMember, owner: TypeId, scope: uint32) {
+        this.text = text;
+        this.member = answer.member;
+        this.body = answer.body;
+        this.signature = declared.signature;
+        this.owner = owner;
+        this.scope = scope;
+    }
+}
+
+// Adds the parameters of a function and the types that a call gives for them.
+function addActuals(shapes: Shapes, types: mut<Arguments>, own: DeclarationId, actuals: TypeId[]): void {
+    const formals = shapes.table.definitions.formals(own);
+    for (let i: uint32 = 0; i < rowCount(formals); i += 1) {
+        const formal: borrow<Formal> = rowAt(formals, i);
+        if (i < actuals.len()) {
+            types.add(formal.type, new Written(actuals[i], 0));
+        }
+    }
+}
+
+function actualsOf(program: Program, actuals: TypeRange): TypeId[] {
+    let result: TypeId[] = [];
+    for (let i: uint32 = 0; i < actuals.count; i += 1) {
+        result.push(program.types.argument(actuals, i));
+    }
+    return move(result);
+}
+
+function classArguments(shapes: Shapes, owner: TypeId | null): Arguments {
+    return owner === null || shapes.table.generics.form(owner) === null
+        ? new Arguments()
+        : typeArguments(shapes, new Written(owner, 0));
+}
+
+// The requirements of the class and then those of the function, as shared lists them for a call.
+function ordered(shapes: Shapes, owner: TypeId | null, own: DeclarationId): IdList<Requirement> {
+    const requirements: borrow<Requirements> = shapes.table.generics.asked.requirements;
+    const base = owner === null ? null : typeOwner(shapes.program, shapes.table.definitions, owner);
+    let result = new IdList<Requirement>();
+    if (base !== null && !base.same(own)) {
+        const first = requirements.of(base);
+        for (let i: uint32 = 0; i < first.count(); i += 1) {
+            result.append(first.at(i));
+        }
+    }
+    const rest = requirements.of(own);
+    for (let i: uint32 = 0; i < rest.count(); i += 1) {
+        result.append(rest.at(i));
+    }
+    return move(result);
+}
+
+// A call with closed types, or a function that is used as a value.
+export function closedUse(shapes: Shapes, target: Id<InstanceKey>): Use {
+    const program: borrow<Program> = shapes.program;
+    const generics: borrow<Generics> = shapes.table.generics;
+    const requirements: borrow<Requirements> = generics.asked.requirements;
+    const key = program.instance(target).application;
+    const own = program.rows.sourceOwner(target);
+    let types = classArguments(shapes, key.owner);
+    if (own === null) {
+        return new Use(move(types), 0);
+    }
+    let actuals: TypeId[] = [];
+    for (let i: uint32 = 0; i < key.actuals.count; i += 1) {
+        actuals.push(program.at(key.actuals, i));
+    }
+    addActuals(shapes, types, own, actuals);
+    let use = new Use(move(types), 0);
+    use.give(requirements.of(own), target);
+    const owner = key.owner;
+    const base = owner === null ? null : typeOwner(program, shapes.table.definitions, owner);
+    if (owner !== null && base !== null && !base.same(own)) {
+        use.give(requirements.of(base), new TypeOrigin(null, owner));
+    }
+    return move(use);
+}
+
+function callQuestion(shapes: Shapes, body: SelectedBody, call: Calling<Operand, Invocation>): Question {
+    const question = questionAt(shapes, body, call.invoke, fact => is<Call>(fact));
+    if (question === null) {
+        throw new Error("An open call without its requirements");
+    }
+    return move(question);
+}
+
+// The written function behind a call. Null for a native operation, a function value or a call through a bound.
+export function calledOf(
     source: Source,
-    scopes: Scopes,
+    scopes: mut<Scopes>,
     id: ExpressionRef,
-    target: Id<InstanceKey>,
-    code: mut<Invoke>,
-): void {
+    call: Calling<Operand, Invocation>,
+): Called | null {
     const shapes: borrow<Shapes> = source.layout.shapes;
-    const caller = openBody(shapes, source.body);
-    const key = caller === null ? null : shapes.table.definitions.call(caller, id);
-    let applied = application(shapes, scopes, target, key);
-    code.applied = move(applied);
-}
-
-// The class of a native operation that serves every application, as the calling body writes it.
-function operationOwner(
-    shapes: Shapes,
-    body: SelectedBody,
-    place: ExpressionRef,
-    target: Id<ExternalKey>,
-): Written | null {
-    const owner = shapes.program.external(target).application.owner;
-    if (owner === null || shapes.table.routines.operation(target) === null) {
+    const program: borrow<Program> = shapes.program;
+    const target: borrow<Target> = call.target.target;
+    const old = scopes.called(id.position);
+    if (is<Id<InstanceKey>>(target)) {
+        const body = shapes.table.routines.first(target.position);
+        const own = program.rows.sourceOwner(target);
+        if (old !== null) {
+            return new Called(body, old);
+        }
+        const scope = scopes.enter(own, null, closedUse(shapes, target));
+        return new Called(body, scopes.call(id.position, scope));
+    }
+    const key = is<Declared>(target) ? target.key : null;
+    if (!is<InstanceKey>(key)) {
         return null;
     }
-    const caller = openBody(shapes, body);
-    return new Written(caller === null ? null : shapes.table.definitions.expression(caller, place), owner, 0);
+    const own = key.declaration();
+    const body = shapes.table.routines.written(own);
+    if (old !== null) {
+        return new Called(body, old);
+    }
+    let types = classArguments(shapes, key.owner);
+    addActuals(shapes, types, own, actualsOf(program, key.actuals));
+    const question = callQuestion(shapes, source.body, call);
+    let use = new Use(move(types), 0);
+    use.give(ordered(shapes, key.owner, own), new CallOrigin(source.body.id, question.need, question.site));
+    const scope = scopes.enter(own, null, move(use));
+    return new Called(body, scopes.call(id.position, scope));
 }
 
-// An input of a call, or its result: the closed type, and where the called function declares it.
+// The member of a policy behind a call. Null for every other call.
+export function policyOf(
+    source: Source,
+    scopes: mut<Scopes>,
+    id: ExpressionRef,
+    call: Calling<Operand, Invocation>,
+): PolicyCall | null {
+    const shapes: borrow<Shapes> = source.layout.shapes;
+    const program: borrow<Program> = shapes.program;
+    const generics: borrow<Generics> = shapes.table.generics;
+    const target: borrow<Target> = call.target.target;
+    const key = is<Declared>(target) ? target.key : null;
+    if (!is<RequirementKey>(key)) {
+        return null;
+    }
+    const question = callQuestion(shapes, source.body, call);
+    const text = memberText(shapes, scopes, source.body, question);
+    const member = generics.asked.members.number(question.need);
+    if (text === null || member === null) {
+        throw new Error("A call through a bound without its answer");
+    }
+    const declared = contractMember(shapes, key);
+    const old = scopes.called(id.position);
+    let scope = old ?? 0;
+    if (old === null) {
+        let types = typeArguments(shapes, new Written(key.contract, 0));
+        addActuals(shapes, types, key.member, actualsOf(program, key.actuals));
+        let use = new Use(move(types), 0);
+        use.give(ordered(shapes, key.owner, key.member), new CallOrigin(source.body.id, question.need, question.site));
+        const contract = program.types.nominalOwner(key.contract);
+        scope = scopes.answer(contract, move(use), new Written(key.owner, 0));
+        scopes.call(id.position, scope);
+    }
+    const head = generics.heads.of(key.member);
+    let types: Type[] = [];
+    let own = "";
+    if (head !== null) {
+        const names = argumentNames(shapes, scopes, head, scope, types);
+        own = names.len() === 0 ? "" : `<${names.join(", ")}>`;
+    }
+    const body = source.layout.memberBodies.get(member);
+    if (body === null) {
+        throw new Error("A member of a bound that no selected class answers");
+    }
+    return new PolicyCall(text + own, new Answer(member, body), declared, key.owner, scope);
+}
+
+function contractMember(shapes: Shapes, key: RequirementKey): StaticMember {
+    const contract = shapes.table.definitions.contract(key.contract);
+    if (contract !== null) {
+        for (let i: uint32 = 0; i < rowCount(contract.members); i += 1) {
+            const member = rowAt(contract.members, i);
+            if (member.declaration.same(key.member)) {
+                return member;
+            }
+        }
+    }
+    throw new Error("A bound without the member that is called");
+}
+
+// What a call writes between `<` and `>`.
+export function callArguments(shapes: Shapes, scopes: mut<Scopes>, called: Called): Applied {
+    return application(shapes, scopes, called.body, called.scope);
+}
+
+function application(shapes: Shapes, scopes: mut<Scopes>, body: uint32, scope: uint32): Applied {
+    const generics: borrow<Generics> = shapes.table.generics;
+    let result = new Applied(body);
+    let types: Type[] = [];
+    const form = around(shapes, body);
+    if (form !== null) {
+        result.owner = argumentNames(shapes, scopes, generics.head(form), scope, types);
+    }
+    const head = generics.routine(shapes.table.routines.root(body));
+    if (head !== null) {
+        result.own = argumentNames(shapes, scopes, head, scope, types);
+    }
+    for (const type of types) {
+        const policy = type.policy;
+        if (policy !== null) {
+            result.policies.push(policy);
+        }
+    }
+    return move(result);
+}
+
+// One application of a function outside of any body, such as an export.
+export function closedApplication(shapes: Shapes, target: Id<InstanceKey>): Applied {
+    let scopes = new Scopes(new Root(null, null, null, ""));
+    const scope = scopes.enter(shapes.program.rows.sourceOwner(target), null, closedUse(shapes, target));
+    return application(shapes, scopes, shapes.table.routines.first(target.position), scope);
+}
+
+// The type of an input or of the result, as the called function declares it: Maybe<uint> for the `V | null` of a Map.
+export function formalSlot(shapes: Shapes, scopes: mut<Scopes>, called: Called, input: BindingRef | null): Type {
+    const body = shapes.table.routines.body(called.body);
+    const declared = input === null ? body.signature.result.type : body.binding(input).type;
+    const term = new Written(declared, called.scope);
+    let type = slotType(shapes, scopes, term);
+    const value = optionalPayload(shapes.program, declared) ?? declared;
+    // Another application of the function can need the value through `ref`.
+    type.interior = type.interior || shapes.table.interiors.contains(value.position);
+    return type;
+}
+
+// The same for a member of an interface. Null is its result, and the receiver has the type that answers.
+export function memberSlot(shapes: Shapes, scopes: mut<Scopes>, call: PolicyCall, input: uint32 | null): Type {
+    const types: borrow<Types> = shapes.program.types;
+    const declared = input === null ? types.resultType(call.signature) : types.parameterType(call.signature, input);
+    return slotType(shapes, scopes, new Written(declared, call.scope));
+}
+
+// Shared can select a narrower union for the input of one call. The one declaration has the written union.
+export function formalType(shapes: Shapes, body: uint32, input: BindingRef, type: TypeId): TypeId {
+    const declared = shapes.table.routines.body(body).binding(input).type;
+    return !tagged(shapes.program, type) || shapes.program.types.open(declared) ? type : declared;
+}
+
+// Whether the called function keeps a loan of its receiver. All answers of a policy take the receiver in one form.
+export function keptReceiver(source: Source, scopes: mut<Scopes>, called: Called): boolean {
+    const shapes: borrow<Shapes> = source.layout.shapes;
+    const body = shapes.table.routines.body(called.body);
+    const receiver = body.signature.receiver;
+    return receiver !== null && storedInput(shapes, body, receiver, formalSlot(shapes, scopes, called, receiver));
+}
+
+// An input of a native operation, or its result.
 export class Passed implements ImplicitlyCopyable {
     readonly type: TypeId;
-    // The input of a written function. Null for its result.
-    readonly formal: BindingRef | null;
-    // The position of the input of a native function, without the receiver. Null for its result.
+    // The position without the receiver. Null for the result.
     readonly index: uint32 | null;
 
-    constructor(type: TypeId, formal: BindingRef | null, index: uint32 | null) {
+    constructor(type: TypeId, index: uint32 | null) {
         this.type = type;
-        this.formal = formal;
         this.index = index;
     }
 }
 
 // The expression whose type names the class of a native operation: its receiver, or the new object.
-export function calledOn(call: Call<Use, Invocation>, id: ExpressionRef): ExpressionRef {
-    const receiver: borrow<Use | null> = call.receiver;
+export function calledOn(call: Calling<Operand, Invocation>, id: ExpressionRef): ExpressionRef {
+    const receiver: borrow<Operand | null> = call.receiver;
     return receiver === null ? id : receiver.expression;
 }
 
@@ -125,244 +397,37 @@ export function operationSlot(
     passed: Passed,
 ): Type {
     const shapes: borrow<Shapes> = source.layout.shapes;
-    const program: borrow<Program> = shapes.program;
     const input = passed.index;
-    const closed = passed.type;
-    const owner = operationOwner(shapes, source.body, place, target);
+    const program: borrow<Program> = shapes.program;
     const row = program.external(target);
     const pattern = row.pattern;
-    if (owner === null || pattern === null) {
-        return slotType(shapes, scopes, new Written(null, closed, 0));
+    if (row.application.owner === null || pattern === null || shapes.table.routines.operation(target) === null) {
+        return slotType(shapes, scopes, new Written(passed.type, 0));
     }
+    const owner = scopes.resolved(program, new Written(source.body.expression(place).type, 0));
     if (input === null && row.constructs()) {
         return slotType(shapes, scopes, owner);
     }
     const declared = input === null ? program.types.resultType(pattern) : program.types.parameterType(pattern, input);
-    const scope = scopes.enter(owner);
-    return slotType(shapes, scopes, new Written(declared, closed, scope));
+    const scope = nativeScope(shapes, scopes, owner);
+    return slotType(shapes, scopes, new Written(declared, scope));
 }
 
-// A function with one body for each type, called for a parameter: KItems.Hash, and the K.
-export class ChosenCall implements ImplicitlyCopyable {
-    readonly method: string;
-    readonly type: Type;
-
-    constructor(method: string, type: Type) {
-        this.method = method;
-        this.type = type;
+// A class of .NET has no policies, so its declaration only names its types.
+function nativeScope(shapes: Shapes, scopes: mut<Scopes>, owner: Written): uint32 {
+    if (shapes.table.generics.form(owner.type) !== null) {
+        return entered(shapes, scopes, owner);
     }
-}
-
-export function chosenCall(
-    shapes: Shapes,
-    scopes: Scopes,
-    body: SelectedBody,
-    id: ExpressionRef,
-    target: Id<InstanceKey>,
-): ChosenCall | null {
-    const table: borrow<ShapeTable> = shapes.table;
-    const first = table.routines.chosen(target);
-    const caller = first === null ? null : openBody(shapes, body);
-    const key = caller === null ? null : table.definitions.call(caller, id);
-    if (first === null || key === null) {
-        return null;
+    const old = scopes.known(owner);
+    if (old !== null) {
+        return old;
     }
-    const program: borrow<Program> = shapes.program;
-    const actual = program.at(program.instance(target).application.actuals, 0);
-    const type = slotType(shapes, scopes, new Written(program.types.argument(key.actuals, 0), actual, 0));
-    return type.variable
-        ? new ChosenCall(`default(${type.itemRelease}).${table.generics.member(first.position + 1)}`, type)
-        : null;
-}
-
-// RItems.Next for value.next(n), where value has the type R of a parameter.
-export function requiredCall(
-    shapes: Shapes,
-    scopes: Scopes,
-    body: SelectedBody,
-    id: ExpressionRef,
-    target: Id<InstanceKey>,
-): ChosenCall | null {
-    const table: borrow<ShapeTable> = shapes.table;
-    const caller = openBody(shapes, body);
-    const key = caller === null ? null : table.routines.requirement(shapes.program, table.definitions, caller, id);
-    const answer = shapes.selected.body(target.position, new Host());
-    const receiver = answer.signature.receiver;
-    if (key === null || receiver === null) {
-        return null;
-    }
-    const type = slotType(shapes, scopes, new Written(key.owner, answer.binding(receiver).type, 0));
-    return new ChosenCall(
-        `default(${type.itemRelease}).${table.generics.member(table.routines.member(shapes.program, key))}`,
-        type,
-    );
-}
-
-// Whether the called function keeps a loan of its receiver. All answers of a policy take the receiver in one form.
-export function keptReceiver(source: Source, id: ExpressionRef, target: Target): boolean {
-    if (!is<Id<InstanceKey>>(target)) {
-        return false;
-    }
-    const shapes: borrow<Shapes> = source.layout.shapes;
-    const caller = openBody(shapes, source.body);
-    const key =
-        caller === null
-            ? null
-            : shapes.table.routines.requirement(shapes.program, shapes.table.definitions, caller, id);
-    if (key !== null) {
-        return source.layout.keptReceivers.contains(shapes.table.routines.member(shapes.program, key));
-    }
-    const body = shapes.body(shapes.selected.facts.bodies.instance(target));
-    const receiver = body.signature.receiver;
-    return receiver !== null && storedInput(shapes, body, receiver, armType(shapes, body.binding(receiver).type));
-}
-
-// The type of an input or of the result as the bound of the caller names it: Facts<K, V> for R extends Rule<K, V>.
-function namedSlot(source: Source, id: ExpressionRef, passed: Passed, answer: SelectedBody): TypeId | null {
-    const shapes: borrow<Shapes> = source.layout.shapes;
-    const table: borrow<ShapeTable> = shapes.table;
-    const caller = openBody(shapes, source.body);
-    const key = caller === null ? null : table.routines.requirement(shapes.program, table.definitions, caller, id);
-    if (key === null || table.routines.openCall(table.routines.member(shapes.program, key)) === null) {
-        return null;
-    }
-    const input = passed.formal;
-    if (input === null) {
-        return shapes.program.types.resultType(key.signature);
-    }
-    for (let i: uint32 = 0; i < rowCount(answer.signature.parameters); i += 1) {
-        if (rowAt(answer.signature.parameters, i).position === input.position) {
-            return shapes.program.types.parameterType(key.signature, i);
-        }
-    }
-    return null;
-}
-
-// The type of an input or of the result, as the called function declares it: Maybe<uint> for the `V | null` of a Map.
-export function formalSlot(
-    source: Source,
-    scopes: mut<Scopes>,
-    id: ExpressionRef,
-    target: Id<InstanceKey>,
-    passed: Passed,
-): Type {
-    const shapes: borrow<Shapes> = source.layout.shapes;
-    const body: borrow<SelectedBody> = source.body;
-    const input = passed.formal;
-    const closed = passed.type;
-    const program: borrow<Program> = shapes.program;
-    const table: borrow<ShapeTable> = shapes.table;
-    const required = requiredCall(shapes, scopes, body, id, target);
-    if (required !== null) {
-        const answer = shapes.selected.body(target.position, new Host());
-        const receiver = answer.signature.receiver;
-        const own = receiver !== null && answer.binding(receiver).type.same(closed);
-        return own
-            ? required.type
-            : slotType(shapes, scopes, new Written(namedSlot(source, id, passed, answer), closed, 0));
-    }
-    if (!table.routines.open(target.position)) {
-        const choice = chosenCall(shapes, scopes, body, id, target);
-        return choice === null || input === null ? slotType(shapes, scopes, new Written(null, closed, 0)) : choice.type;
-    }
-    const caller = openBody(shapes, body);
-    const key = caller === null ? null : table.definitions.call(caller, id);
-    const owner = key === null ? null : key.owner;
-    const subject: Subject = routineSubject(program, shapes.selected, target);
-    let actuals: Written[] = [];
-    for (let i: uint32 = 0; i < subject.count; i += 1) {
-        const open =
-            i < subject.offset
-                ? owner === null
-                    ? null
-                    : program.types.argument(owner, i)
-                : key === null
-                  ? null
-                  : program.types.argument(key.actuals, i - subject.offset);
-        actuals.push(new Written(open, subject.actual(program, i), 0));
-    }
-    const written = new Id<InstanceKey>(table.routines.first(target.position));
-    const declared = input === null ? table.definitions.result(written) : table.definitions.binding(written, input);
-    const scope = scopes.enterCall(subject, move(actuals));
-    let type = slotType(shapes, scopes, new Written(declared, closed, scope));
-    type.interior = type.interior || interiorFormal(shapes, subject, target, declared);
-    return type;
-}
-
-// Shared can select a narrower union for the input of one application. The one declaration has the written union.
-export function formalType(shapes: Shapes, target: Id<InstanceKey>, input: BindingRef, closed: TypeId): TypeId {
-    const table: borrow<ShapeTable> = shapes.table;
-    if (!table.routines.open(target.position) || !tagged(shapes.program, closed)) {
-        return closed;
-    }
-    const declared = table.definitions.binding(new Id<InstanceKey>(table.routines.first(target.position)), input);
-    return declared === null || shapes.program.types.open(declared) ? closed : declared;
-}
-
-// Whether the function reads the value of this parameter through `ref`, since another application needs it.
-function interiorFormal(shapes: Shapes, subject: Subject, target: Id<InstanceKey>, declared: TypeId | null): boolean {
-    const program: borrow<Program> = shapes.program;
-    const value = declared === null ? null : (optionalPayload(program, declared) ?? declared);
-    const position = value === null ? null : subject.position(program, value);
-    if (position === null) {
-        return false;
-    }
-    const owner = subject.owner;
-    if (position < subject.offset && owner !== null) {
-        return shapes.table.interiors.lookup(program.types.nominalOwner(owner).position, position) !== null;
-    }
-    const declaration = program.generic(target);
-    return (
-        declaration !== null && shapes.table.interiors.lookup(declaration.position, position - subject.offset) !== null
-    );
-}
-
-// One application of a function. A call from outside a body, such as a function value, gives the closed types.
-export function application(shapes: Shapes, scopes: Scopes, target: Id<InstanceKey>, key: InstanceKey | null): Applied {
-    const program: borrow<Program> = shapes.program;
-    const table: borrow<ShapeTable> = shapes.table;
-    let result = new Applied(table.routines.first(target.position));
-    if (!table.routines.open(target.position)) {
-        return move(result);
-    }
-    const subject: Subject = routineSubject(program, shapes.selected, target);
-    const owner = subject.owner;
-    if (owner !== null && table.generics.form(owner) !== null) {
-        const declared = key === null ? null : key.owner;
-        let types: Type[] = [];
-        result.owner = argumentTypes(shapes, scopes, new Written(declared, owner, 0), types);
-    }
-    const declaration = program.generic(target);
-    if (declaration === null) {
-        return move(result);
-    }
-    let names: string[] = [];
-    let policies: string[] = [];
-    for (let i = subject.offset; i < subject.count; i += 1) {
-        const actual = subject.actual(program, i);
-        if (subject.alias(program, i) !== null || !typed(program, actual)) {
-            continue;
-        }
-        const at = i - subject.offset;
-        const open = key === null ? null : program.types.argument(key.actuals, at);
-        const item = itemType(shapes, scopes, new Written(open, actual, 0));
-        if (item.policy !== null) {
-            result.policies.push(item.policy);
-        }
-        names.push(slotName(item));
-        if (table.generics.policies.has(declaration.position, at)) {
-            policies.push(itemPolicy(shapes, item));
-        }
-    }
-    for (const name of policies) {
-        names.push(name);
-    }
-    result.own = move(names);
-    return move(result);
+    const use = new Use(typeArguments(shapes, owner), owner.scope);
+    return scopes.enter(typeOwner(shapes.program, shapes.table.definitions, owner.type), owner, move(use));
 }
 
 // What an operation stores into a container has the form of its elements. Null if the receiver is no container.
-export function elementSlot(source: Source, scopes: Scopes, receiver: Use, type: TypeId): Type | null {
+export function elementSlot(source: Source, scopes: mut<Scopes>, receiver: Operand, type: TypeId): Type | null {
     const shapes: borrow<Shapes> = source.layout.shapes;
     const owner = expressionType(shapes, scopes, source.body, receiver.expression);
     if (owner.viewItem.isEmpty() || owner.optional) {
@@ -373,13 +438,12 @@ export function elementSlot(source: Source, scopes: Scopes, receiver: Use, type:
 }
 
 // The form of a value that a machine operation stores outside of a container.
-export function storedSlot(source: Source, scopes: Scopes, id: ExpressionRef, use: Use, type: TypeId): Type {
+export function storedSlot(source: Source, scopes: mut<Scopes>, id: ExpressionRef, use: Operand, type: TypeId): Type {
     const shapes: borrow<Shapes> = source.layout.shapes;
     const body: borrow<SelectedBody> = source.body;
-    const own = expressionType(shapes, scopes, body, use.expression);
     if (body.expression(use.expression).type.same(type)) {
-        return own;
+        return expressionType(shapes, scopes, body, use.expression);
     }
     // An exchange hands out the value that was there, so its result has the type of the place.
-    return body.expression(id).type.same(type) ? expressionType(shapes, scopes, body, id) : armType(shapes, type);
+    return slotType(shapes, scopes, new Written(type, 0));
 }

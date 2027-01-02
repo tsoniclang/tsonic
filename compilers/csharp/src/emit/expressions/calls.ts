@@ -1,83 +1,79 @@
-import { externalExecutor } from "../../selection/runtime/executor.js";
-import type { PassingMode } from "@types/rows/type-rows";
-import { itemSlot, lendsParameter } from "../types/declared.js";
-import { chosenCall, operationSlot, requiredCall, Passed, calledOn } from "../types/signature.js";
-import type { Representatives } from "@program/targets/definitions";
-import { dispatchKey } from "../../layout/view.js";
-import { errorRole, resultRole } from "@program/targets/selection/suggestions";
-import { Type } from "../../tree/type.js";
-import { kindNever } from "@types/domains/domains";
-import { sameStruct, tagged } from "../../layout/union.js";
-import { armType } from "../../layout/typing.js";
-import { callArguments, formalSlot } from "../types/signature.js";
-import { optionalForm, Conversion } from "../values/optional.js";
-import { deliverValue } from "../values/union.js";
-import { type Frame, ArmBinding, directHome, loaded, mark, receive } from "../frame/frame.js";
-import type { Source } from "../frame/source.js";
-import { Call, type ExpressionKind, Read, Construct, type Coalesce, type Start } from "@core/bodies/expressions";
+import { Id } from "@base/identity/id";
+import { Call, type Coalesce, Construct, type Start } from "@core/bodies/expressions";
+import { type ExpressionRef, Observe, type Point, samePoint } from "@core/bodies/structure";
+import { MachineTarget } from "@core/operations/machine";
+import type { ClosureKey, ExternalKey, InstanceKey } from "@core/storage/key";
+import { rowAt, rowCount } from "@platform/list";
+import { BodyList } from "@program/rows/body-list";
 import {
-    type Use,
-    BoundCheck,
-    Proven,
-    TestOnly,
-    MeasuredLength,
-    type Event,
-    type Outcome,
-    Suspension,
-    Path,
-    type Location,
-    Deref,
-    SelectOnly,
-} from "@program/targets/control/events";
-import {
-    type Invocation,
-    type SelectedBody,
-    signalFailed,
+    Declared,
+    DispatchSlot,
     Forward,
+    type Invocation,
+    nativeSignal,
+    type PublishedExpression,
+    signalFailed,
+    signalReplacement,
     Submissions,
     type Target,
-    DispatchSlot,
-    signalReplacement,
-    nativeSignal,
     writtenSignal,
-    Callable,
 } from "@program/targets/control/bodies";
-import { eventAt, nativeAt, emitGroup, decisionAt } from "../frame/events.js";
-import type { Fault } from "@types/domains/operators";
-import { indexCast, extentOf, type ElementUse } from "../values/array.js";
-import { completeAt, enterCleanup, failAt, completedAt } from "../cleanup/entries.js";
-import { MachineTarget } from "@core/operations/machine";
-import { emitMachine } from "./machine.js";
+import { Arrive, sameResidual } from "@program/targets/control/cleanup";
 import {
-    Invoke,
-    Child,
-    DefaultValue,
-    Syntax,
-    Reference,
-    Literal,
-    FieldAccess,
-    type Expression,
+    BoundCheck,
+    Deref,
+    type Event,
+    type Location,
+    MeasuredLength,
+    type Outcome,
+    Path,
+    Proven,
+    SelectOnly,
+    Suspension,
+    TestOnly,
+    type Use,
+} from "@program/targets/control/events";
+import { errorRole, resultRole } from "@program/targets/selection/suggestions";
+import { kindNever } from "@types/domains/domains";
+import type { Fault } from "@types/domains/operators";
+import type { PassingMode } from "@types/rows/type-rows";
+import { bindingLoan, resultType, retainedLoan, selectedResult } from "../../layout/loan.js";
+import { sameStruct, tagged } from "../../layout/union.js";
+import { storedArgument } from "../../selection/generic.js";
+import { externalExecutor } from "../../selection/runtime/executor.js";
+import type { CallableFamily, CallableForm } from "../../tree/callable.js";
+import {
     BoundFailure,
     CheckedElement,
-    TaskStart,
+    Child,
+    DefaultValue,
+    type Expression,
+    FieldAccess,
+    Invoke,
+    Literal,
     placeStep,
+    Reference,
+    Syntax,
+    TaskStart,
 } from "../../tree/expression.js";
-import { Id } from "@base/identity/id";
-import type { ExternalKey, InstanceKey, ClosureKey } from "@core/storage/key";
-import { mode } from "../frame/bindings.js";
-import { calledForm, calledResult } from "../types/callable.js";
-import type { CallableFamily, CallableForm } from "../../tree/callable.js";
-import { rowCount, rowAt } from "@platform/list";
-import { CallSignature } from "@core/storage/signature";
-import { storedArgument } from "../../selection/generic.js";
-import { retainedLoan, selectedResult, resultType, bindingLoan, wholeUnion } from "../../layout/loan.js";
-import { Arrive, sameResidual } from "@program/targets/control/cleanup";
+import { Assign, Declare, Evaluate, If, Raise, Try } from "../../tree/statement.js";
+import { Type } from "../../tree/type.js";
+import { completeAt, completedAt, enterCleanup, failAt } from "../cleanup/entries.js";
 import { ContentCall } from "../cleanup/general.js";
-import { Evaluate, Raise, Declare, Assign, Try, If } from "../../tree/statement.js";
+import { mode } from "../frame/bindings.js";
+import { decisionAt, emitGroup, eventAt, nativeAt } from "../frame/events.js";
+import { ArmBinding, directHome, type Frame, loaded, mark, receive } from "../frame/frame.js";
+import type { Source } from "../frame/source.js";
 import { closePaused } from "../suspension/close.js";
-import { BindingRef, Observe, samePoint, type ExpressionRef, type Point } from "@core/bodies/structure";
-import type { Selection } from "@program/targets/publication/select";
+import { calledForm, calledResult } from "../types/callable.js";
+import { itemSlot } from "../types/declared.js";
+import { callArguments, type Called, type PolicyCall } from "../types/signature.js";
+import { type ElementUse, extentOf, indexCast } from "../values/array.js";
+import { Conversion, optionalForm } from "../values/optional.js";
+import { deliverValue } from "../values/union.js";
+import { emitMachine } from "./machine.js";
 import { droppedHome, observe, ownedCall, save } from "./places.js";
+import { invocationResult, localCall, made, outputOf, outputSlot, targetOf } from "./targets.js";
 
 export function handoff(frame: mut<Frame>, source: Source, call: Call<Use, Invocation>, values: mut<uint32[]>): void {
     const bounds = call.bounds;
@@ -95,44 +91,32 @@ export function invoke(
     values: uint32[],
     id: ExpressionRef,
 ): uint32 {
-    const entry = source.body.expression(id);
-    const destination = entry.type;
-    const signature = call.target.signature;
+    const destination = source.body.expression(id).type;
+    const output = outputOf(source, call.target, destination);
     // The closed instance can return just the members selected by a proof.
     // Its result must survive the invocation cleanup in its own representation.
     const target: borrow<Target> = call.target.target;
     const wanted = frame.type;
-    const formal =
-        is<CallSignature>(signature) && !source.program.types.kind(signature.result).same(kindNever)
-            ? is<Id<InstanceKey>>(target)
-                ? formalSlot(source, frame.scopes, id, target, new Passed(signature.result, null, null))
-                : is<Id<ExternalKey>>(target)
-                  ? operationSlot(
-                        source,
-                        frame.scopes,
-                        calledOn(call, id),
-                        target,
-                        new Passed(signature.result, null, null),
-                    )
-                  : armType(source.layout.shapes, signature.result)
-            : null;
+    const formal = source.program.types.kind(output.type).same(kindNever)
+        ? null
+        : outputSlot(source, frame.scopes, id, call, output);
     const narrow =
-        is<CallSignature>(signature) &&
         formal !== null &&
-        signature.content.owned() &&
+        output.content.owned() &&
         tagged(source.program, destination) &&
-        (formal.optional !== wanted.optional || !sameStruct(source.program, signature.result, destination))
-            ? signature.result
+        (formal.optional !== wanted.optional || !sameStruct(source.program, output.type, destination))
+            ? output.type
             : null;
     const home = frame.resultHome;
     if (narrow !== null) {
         frame.resultHome = null;
     }
+    const written = is<Id<InstanceKey> | Declared>(target);
     if (
         formal !== null &&
         (narrow !== null ||
-            (formal.argument && formal.scalar && is<Id<InstanceKey>>(target)) ||
-            (optionalForm(formal) && is<Id<InstanceKey> | Id<ExternalKey>>(target)))
+            (formal.argument && formal.scalar && written) ||
+            (optionalForm(formal) && (written || is<Id<ExternalKey>>(target))))
     ) {
         frame.type = formal;
     }
@@ -142,17 +126,6 @@ export function invoke(
         return deliverValue(frame, source, new Conversion(narrow, destination), ready, wanted);
     }
     return ready;
-}
-
-function invocationResult(source: Source, target: Target, type: Type, method: uint32): Type {
-    const groups: borrow<Representatives> = source.layout.shapes.table.routines.groups;
-    if (is<DispatchSlot>(target)) {
-        return selectedResult(groups, type, target.result, false);
-    }
-    const selected: borrow<Selection> = source.layout.shapes.selected;
-    const body = source.layout.shapes.body(method);
-    const whole = lendsParameter(source.layout.shapes, body) || wholeUnion(selected.unions.result(method));
-    return selectedResult(groups, type, body.signature.result, whole);
 }
 
 function writeInvocation(
@@ -178,10 +151,13 @@ function writeInvocation(
         is<Id<ExternalKey>>(target) && source.program.external(target).rules.effects.runtime === null
             ? externalExecutor(source.program, source.layout.shapes.selected, target)
             : invocation.requiresExecutor;
-    let code = new Invoke(0, executor);
+    const written = targetOf(source, frame.scopes, id, call);
+    const policy: borrow<PolicyCall | null> = written.policy;
+    const called: borrow<Called | null> = written.called;
+    let code = new Invoke(0, policy === null ? executor : source.layout.memberExecutors.contains(policy.member));
     let form: CallableForm | null = null;
     let first: uint32 = 0;
-    if (is<Forward>(kernel)) {
+    if (is<Forward>(kernel) && source.layout.shapes.table.routines.owner(kernel.number) === null) {
         code.method = kernel.number;
     } else if (is<Id<ExternalKey>>(target)) {
         code.native = true;
@@ -190,14 +166,12 @@ function writeInvocation(
         if (worker !== null) {
             code.scopedWorker = source.layout.shapes.selected.facts.bodies.instance(worker);
         }
-    } else if (is<Id<InstanceKey>>(target)) {
-        code.method = source.layout.shapes.table.routines.first(target.position);
-        const required = requiredCall(source.layout.shapes, frame.scopes, source.body, id, target);
-        if (required === null) {
-            callArguments(source, frame.scopes, id, target, code);
-        } else {
-            code.policy = required.method;
-        }
+    } else if (called !== null) {
+        code.method = called.body;
+        code.applied = callArguments(source.layout.shapes, frame.scopes, called);
+    } else if (policy !== null) {
+        code.method = policy.body;
+        code.policy = policy.text;
     } else if (is<Id<ClosureKey>>(target)) {
         const arrow = source.layout.shapes.selected.facts.bodies.closure(target);
         code.method = source.layout.shapes.table.routines.first(arrow);
@@ -251,15 +225,15 @@ function writeInvocation(
                 : mode(use.mode, type.interior),
         );
     }
-    const signature = invocation.signature;
-    let direct = is<Id<InstanceKey> | Id<ClosureKey>>(target);
+    const given = outputOf(source, invocation, source.body.expression(id).type);
+    let direct = is<Id<InstanceKey> | Id<ClosureKey> | Declared>(target);
     let reference = "";
-    if (is<CallSignature>(signature) && is<Id<ExternalKey>>(target)) {
-        const output = resultType(frame.type, signature.content.read(), signature.content.owned(), true);
+    if (is<Id<ExternalKey>>(target)) {
+        const output = resultType(frame.type, given.content.read(), given.content.owned(), true);
         const field =
             output.address &&
             receiver !== null &&
-            storedArgument(source.program, source.program.external(target).application.owner, signature.result);
+            storedArgument(source.program, source.program.external(target).application.owner, given.declared);
         if (field) {
             code.modes[0] = frame.storedResult !== null ? "project" : "";
         }
@@ -269,29 +243,43 @@ function writeInvocation(
         }
     } else if (form !== null) {
         reference = functionResult(frame, form, source.layout.callables.families[form.family]);
-    } else if (!is<Id<ExternalKey>>(target)) {
-        const output = invocationResult(source, target, frame.type, code.method);
-        // The answers to one member of a policy keep the loan that they return, or none of them does.
-        if (output.refReturn.isEmpty() && (output.address || code.policy.isEmpty())) {
+    } else if (is<DispatchSlot>(target)) {
+        const output = dispatchResult(source, target, frame.type);
+        if (output.refReturn.isEmpty()) {
             frame.type = output;
-        } else if (output.lentOptional && code.policy.isEmpty()) {
+        }
+    } else {
+        const output = invocationResult(source, frame.type, code.method);
+        if (output.refReturn.isEmpty()) {
+            frame.type = output;
+        } else if (output.lentOptional) {
             frame.type = output;
             frame.type.address = false;
             frame.type.refReturn = "";
         }
     }
-    const choice =
-        is<Id<InstanceKey>>(target) && code.policy.isEmpty()
-            ? chosenCall(source.layout.shapes, frame.scopes, source.body, id, target)
-            : null;
-    const value = choice === null ? frame.add(move(code)) : frame.add(memberCall(choice.method, values));
+    const value = frame.add(move(code));
     const type = frame.routine.expressionTypes[value];
-    if (is<CallSignature>(signature) && direct) {
-        reference = lentResult(signature.content, type);
+    if (direct) {
+        reference = lentResult(given.content, type);
     }
     const result = protectedValue(frame, source, event, value, reference);
     const ready = finishValue(frame, source, call.invoke, result, reference);
     return frame.storedResult !== null ? ready : loaded(frame, ready);
+}
+
+// The members that answer one slot of an interface value return the same form, so the first one says it.
+function dispatchResult(source: Source, target: DispatchSlot, type: Type): Type {
+    const supplier = rowCount(target.suppliers) === 0 ? null : rowAt(target.suppliers, 0);
+    const bodies: borrow<BodyList> = source.layout.shapes.selected.facts.bodies;
+    const number = is<Id<InstanceKey>>(supplier)
+        ? bodies.instance(supplier)
+        : is<Id<ClosureKey>>(supplier)
+          ? bodies.closure(supplier)
+          : null;
+    return number === null
+        ? type
+        : selectedResult(source.layout.shapes.table.routines.definition(number), type, target.result, false);
 }
 
 // The result of Invoke has the form of the function type. Gives how a local names it.
@@ -315,17 +303,6 @@ function lentResult(content: PassingMode, type: Type): string {
         return "ref ";
     }
     return type.scalar || type.union || type.nullable() || bindingLoan(type) ? "" : "in ";
-}
-
-// KItems.Hash(key)
-export function memberCall(method: string, values: uint32[]): Syntax {
-    let parts: string[] = [method + "("];
-    let inputs: uint32[] = [];
-    for (let i: uint32 = 0; i < values.len(); i += 1) {
-        inputs.push(values[i]);
-        parts.push(i + 1 === values.len() ? ")" : ", ");
-    }
-    return new Syntax(move(parts), move(inputs));
 }
 
 // The old contents end before the call fills their place.
@@ -490,16 +467,6 @@ export function protectedValue(
     return result;
 }
 
-// The local function of C# behind a name. Every other function value is an object.
-export function localCall(frame: Frame, source: Source, callee: Use): uint32 | null {
-    const node: borrow<ExpressionKind<Use, Invocation, Suspension>> = source.body.expression(callee.expression).kind;
-    const root = is<Read>(node) ? node.root : null;
-    if (!is<BindingRef>(root) || !source.body.binding(root).storage.directCallOnly) {
-        return null;
-    }
-    return frame.homes.functions.get(root.position);
-}
-
 function branchDecision(frame: Frame, point: Point): boolean {
     for (let i = frame.branchDecisions.len(); i !== 0; i -= 1) {
         if (samePoint(frame.branchDecisions[i - 1], point)) {
@@ -575,7 +542,11 @@ export function finishObservation(frame: mut<Frame>, source: Source, use: Use, v
     const through =
         place !== null && rowCount(place.path) !== 0 && is<Deref>(rowAt(place.path, rowCount(place.path) - 1));
     const held =
-        saved !== null && retainedLoan(source.layout.shapes.table.routines.groups, source.body.binding(saved).storage);
+        saved !== null &&
+        retainedLoan(
+            source.layout.shapes.table.routines.definition(source.body.number),
+            source.body.binding(saved).storage,
+        );
     // A selected place can be the loan itself, so that a store gives it another location.
     const loads = !stored && (through || (!held && !is<SelectOnly>(use.access)));
     let operand = loads ? loaded(frame, value) : value;
@@ -583,14 +554,14 @@ export function finishObservation(frame: mut<Frame>, source: Source, use: Use, v
         operand = narrowedRead(frame, source, use, value);
     }
     if (is<SelectOnly>(use.access) && use.save === null) {
-        const child: borrow<ExpressionKind<Use, Invocation, Suspension>> = source.body.expression(use.expression).kind;
+        const child: borrow<PublishedExpression> = source.body.expression(use.expression).kind;
         if (is<Construct<Use>>(child)) {
             const slot = frame.homes.local(child.receiver);
             const current: borrow<Expression> = frame.routine.expressions[operand];
             const binding = source.body.binding(child.receiver);
             if (
                 (!is<Reference>(current) || current.constant || current.slot !== slot) &&
-                source.layout.shapes.selected.facts.hasDuty(binding.type)
+                source.layout.shapes.table.routines.definition(source.body.number).end(child.receiver).needed
             ) {
                 frame.emit(new Declare(slot, operand, false));
                 frame.type = frame.routine.variables[slot].type;
@@ -603,7 +574,7 @@ export function finishObservation(frame: mut<Frame>, source: Source, use: Use, v
     const observed = observe(frame, source, use, evaluated);
     const result =
         frame.routine.expressionTypes[observed].keyword === "void" ? observed : save(frame, source, use, observed);
-    const producer: borrow<ExpressionKind<Use, Invocation, Suspension>> = source.body.expression(use.expression).kind;
+    const producer: borrow<PublishedExpression> = source.body.expression(use.expression).kind;
     const atCall = is<Call<Use, Invocation>>(producer) && samePoint(use.observe, producer.invoke);
     const dropped = droppedHome(frame, use) !== null;
     if (use.discarded && (saved !== null || dropped)) {
@@ -639,48 +610,6 @@ export function finishObservation(frame: mut<Frame>, source: Source, use: Use, v
     return observedValue;
 }
 
-// The input of the body that an argument fills. A listed receiver is the first argument.
-export function inputOf(body: SelectedBody, listed: boolean, index: uint32): BindingRef {
-    const receiver = body.signature.receiver;
-    return listed && index === 0 && receiver !== null
-        ? receiver
-        : rowAt(body.signature.parameters, listed ? index - 1 : index);
-}
-
-// A value made for the call and lent to a parameter that another application changes inside: see(new Plain(3)). C# passes
-// it with ref, which takes a variable only. Shared asks for no home, since this application only reads the value.
-export function madeForPlace(
-    frame: mut<Frame>,
-    source: Source,
-    id: ExpressionRef,
-    node: Call<Use, Invocation>,
-    index: uint32,
-): boolean {
-    const use = rowAt(node.inputs, index);
-    const target: borrow<Target> = node.target.target;
-    if (!is<Id<InstanceKey>>(target) || !made(source, use)) {
-        return false;
-    }
-    const signature = node.target.signature;
-    const listed = is<CallSignature>(signature) && signature.receiver && node.receiver === null;
-    const body = source.layout.shapes.body(source.layout.shapes.selected.facts.bodies.instance(target));
-    const input = inputOf(body, listed, index);
-    const passed = new Passed(body.binding(input).type, input, null);
-    return body.binding(input).mode.read() && formalSlot(source, frame.scopes, id, target, passed).interior;
-}
-
-function made(source: Source, use: Use): boolean {
-    const kind: borrow<ExpressionKind<Use, Invocation, Suspension>> = source.body.expression(use.expression).kind;
-    if (!use.mode.read() || use.save !== null) {
-        return false;
-    }
-    if (is<Call<Use, Invocation>>(kind)) {
-        const signature = kind.target.signature;
-        return is<CallSignature>(signature) && signature.content.owned();
-    }
-    return is<Construct<Use>>(kind);
-}
-
 // The variable for such a value.
 export function changingPlace(frame: mut<Frame>, source: Source, use: Use, value: uint32): uint32 {
     const place = made(source, use) ? frame.hold(value, "", source.body.expression(use.expression).names) : value;
@@ -697,48 +626,6 @@ export function settleEarlier(frame: mut<Frame>, values: mut<uint32[]>): void {
             values[i] = frame.keep(values[i]);
         }
     }
-}
-
-export function argumentBody(source: Source, node: Call<Use, Invocation>): uint32 | null {
-    const target: borrow<Target> = node.target.target;
-    const callee: borrow<Use | null> = node.callee;
-    let direct = false;
-    if (callee !== null) {
-        const kind: borrow<ExpressionKind<Use, Invocation, Suspension>> = source.body.expression(
-            callee.expression,
-        ).kind;
-        if (is<Read>(kind) && is<BindingRef>(kind.root)) {
-            direct = source.body.binding(kind.root).storage.directCallOnly;
-        }
-    }
-    const formalTarget = is<Callable>(target)
-        ? direct
-            ? target.known
-            : null
-        : is<Id<InstanceKey> | Id<ClosureKey>>(target)
-          ? target
-          : null;
-    if (is<Id<InstanceKey> | Id<ClosureKey>>(formalTarget)) {
-        const selection: borrow<Selection> = source.layout.shapes.selected;
-        return is<Id<InstanceKey>>(formalTarget)
-            ? selection.facts.bodies.instance(formalTarget)
-            : selection.facts.bodies.closure(formalTarget);
-    }
-    return null;
-}
-
-export function dispatchLocation(source: Source, node: Call<Use, Invocation>, index: uint32): boolean {
-    const target: borrow<Target> = node.target.target;
-    if (!is<DispatchSlot>(target)) {
-        return false;
-    }
-    const binding: borrow<Use | null> = node.receiver;
-    if (binding === null) {
-        return false;
-    }
-    const identity = source.body.expression(binding.expression).type.position;
-    const key = dispatchKey(identity, target.position);
-    return source.layout.locations.containsKey(key) && source.layout.locations[key].contains(index);
 }
 
 function separateBound(frame: mut<Frame>, source: Source, event: Event, receiver: uint32, index: uint32): void {

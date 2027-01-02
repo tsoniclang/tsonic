@@ -1,74 +1,71 @@
-import { armType } from "../../layout/typing.js";
 import {
-    type Frame,
+    ArmValue,
+    Call,
+    Coalesce,
+    Conditional,
+    Construct,
+    type Element,
+    Field,
+    Fill,
+    FunctionValue,
+    Literal,
+    Projection,
+    Read,
+    type SharedField,
+    type ThroughLoan,
+} from "@core/bodies/expressions";
+import { BindingRef, type ExpressionRef } from "@core/bodies/structure";
+import { MachineTarget, projection as lentPart } from "@core/operations/machine";
+import { CallSignature } from "@core/storage/signature";
+import { rowAt, rowCount } from "@platform/list";
+import type { Binding, Invocation, PublishedExpression, Target } from "@program/targets/control/bodies";
+import {
+    CopyValue,
+    FieldPath,
+    Lend,
+    type Location,
+    MoveValue,
+    SelectOnly,
+    type Use,
+} from "@program/targets/control/events";
+import type { TypeId } from "@types/rows/type-rows";
+import { carried, retainedLoan, unionLoan } from "../../layout/loan.js";
+import { absence, tagged } from "../../layout/union.js";
+import {
+    Conditional as NativeConditional,
+    DefaultValue,
+    type Expression,
+    FieldAccess,
+    Invoke,
+    Literal as LiteralValue,
+    readUnion,
+    Reference,
+    runtimeCall,
+    Syntax,
+} from "../../tree/expression.js";
+import { Variable } from "../../tree/routine.js";
+import { Declare, If, Return } from "../../tree/statement.js";
+import { retained } from "../frame/bindings.js";
+import {
     callOnly,
     chosen,
     discard,
     factoryHome,
     formalInput,
+    type Frame,
     joinReads,
     loaded,
     ordinaryLoan,
-    stableHome,
     retainLocal,
     settle,
+    stableHome,
 } from "../frame/frame.js";
 import type { Source } from "../frame/source.js";
-import { retained } from "../frame/bindings.js";
-import {
-    type Location,
-    type Use,
-    SelectOnly,
-    Lend,
-    CopyValue,
-    MoveValue,
-    FieldPath,
-    type Suspension,
-} from "@program/targets/control/events";
-import { BindingRef, type ExpressionRef } from "@core/bodies/structure";
+import { expressionType, hasEnd, localType } from "../types/declared.js";
+import { adapt, Conversion, optionalForm } from "../values/optional.js";
+import { armOf, partLoan, projection } from "../values/place.js";
 import { copied, taken } from "../values/transfer.js";
-import { adapt, optionalForm, Conversion } from "../values/optional.js";
-import { expressionEnds, expressionType } from "../types/declared.js";
-import { rowCount, rowAt } from "@platform/list";
-import { projection, armOf, partLoan } from "../values/place.js";
-import type { TypeId } from "@types/rows/type-rows";
-import { absence, tagged } from "../../layout/union.js";
-import {
-    Conditional as NativeConditional,
-    DefaultValue,
-    Literal as LiteralValue,
-    Syntax,
-    runtimeCall,
-    readUnion,
-    type Expression,
-    Invoke,
-    Reference,
-    FieldAccess,
-} from "../../tree/expression.js";
-import {
-    type ExpressionKind,
-    Call,
-    Coalesce,
-    Read,
-    Projection,
-    Field,
-    type SharedField,
-    ArmValue,
-    type Element,
-    type ThroughLoan,
-    Conditional,
-    Construct,
-    Fill,
-    Literal,
-    FunctionValue,
-} from "@core/bodies/expressions";
-import type { Binding, Invocation, Target } from "@program/targets/control/bodies";
-import { CallSignature } from "@core/storage/signature";
-import { MachineTarget, projection as lentPart } from "@core/operations/machine";
-import { Variable } from "../../tree/routine.js";
-import { unionRead, deliverValue, tagSource } from "../values/union.js";
-import { Declare, If, Return } from "../../tree/statement.js";
-import { carried, retainedLoan, unionLoan } from "../../layout/loan.js";
+import { deliverValue, tagSource, unionRead } from "../values/union.js";
 
 export function selectPlace(frame: mut<Frame>, source: Source, place: Location, root: uint32): uint32 {
     let value = root;
@@ -87,7 +84,7 @@ export function selectPlace(frame: mut<Frame>, source: Source, place: Location, 
 
 // A CLR property has no location. A field that is lent, or whose own parts change, stays a CLR field.
 export function requireLocation(frame: mut<Frame>, source: Source, use: Use): void {
-    const node: borrow<ExpressionKind<Use, Invocation, Suspension>> = source.body.expression(use.expression).kind;
+    const node: borrow<PublishedExpression> = source.body.expression(use.expression).kind;
     if (!is<Projection<Use>>(node)) {
         return;
     }
@@ -104,7 +101,8 @@ export function inputPlace(frame: mut<Frame>, source: Source, use: Use, type: Ty
             use.save === null && tagged(source.program, source.body.expression(use.expression).type)
                 ? tagSource(frame, value)
                 : value;
-        return unionRead(frame, source, use, original, unionLoan(armType(source.layout.shapes, type)));
+        const wanted = unionLoan(localType(source.layout.shapes, frame.scopes, type));
+        return unionRead(frame, source, use, original, wanted);
     }
     const native = frame.routine.expressionTypes[value];
     if (use.mode.read() && (native.union || optionalForm(native) || native.unionLoan)) {
@@ -147,13 +145,16 @@ export function observe(frame: mut<Frame>, source: Source, use: Use, value: uint
         return item;
     }
     if (type.lentOptional && is<CopyValue>(use.access)) {
-        return adapt(frame, item, expressionType(source.layout.shapes, frame.scopes, source.body, use.expression));
+        const wanted = expressionType(source.layout.shapes, frame.scopes, source.body, use.expression);
+        return adapt(frame, item, wanted);
     }
     if (type.storage() && is<CopyValue>(use.access) && type.copyMethod()) {
         return copied(frame, type, item);
     }
     if (type.storage() && is<MoveValue>(use.access) && source.body.place(use) !== null) {
-        return expressionEnds(source.layout.shapes, source.body, use.expression) ? taken(frame, type, item) : item;
+        return hasEnd(source.layout.shapes, source.body.expression(use.expression).type)
+            ? taken(frame, type, item)
+            : item;
     }
     return item;
 }
@@ -179,7 +180,7 @@ function selectedSave(source: Source, frame: Frame, use: Use, value: uint32): Bi
     if (saved === null && is<Lend>(use.access)) {
         const place: borrow<Location | null> = source.body.place(use);
         const expression = source.body.expression(use.expression);
-        const node: borrow<ExpressionKind<Use, Invocation, Suspension>> = expression.kind;
+        const node: borrow<PublishedExpression> = expression.kind;
         if (
             place !== null &&
             is<BindingRef>(place.root) &&
@@ -194,7 +195,8 @@ function selectedSave(source: Source, frame: Frame, use: Use, value: uint32): Bi
                 signature.content.owned() &&
                 owner.mode.owned() &&
                 owner.type.position === expression.type.position &&
-                ((type.storage() && !type.plainCollection()) || source.layout.shapes.selected.facts.hasDuty(owner.type))
+                ((type.storage() && !type.plainCollection()) ||
+                    source.layout.shapes.table.routines.definition(source.body.number).end(place.root).needed)
             ) {
                 saved = place.root;
             }
@@ -214,7 +216,7 @@ export function save(frame: mut<Frame>, source: Source, use: Use, value: uint32)
         return value;
     }
     if (is<Reference>(actual) && !actual.constant) {
-        const origin: borrow<ExpressionKind<Use, Invocation, Suspension>> = source.body.expression(use.expression).kind;
+        const origin: borrow<PublishedExpression> = source.body.expression(use.expression).kind;
         if (
             is<Read>(origin) &&
             is<BindingRef>(origin.root) &&
@@ -235,7 +237,8 @@ export function save(frame: mut<Frame>, source: Source, use: Use, value: uint32)
         !transientRange &&
         input.view &&
         frame.routine.variables[index].type.view &&
-        (!input.stackOnly || !retainedLoan(source.layout.shapes.table.routines.groups, destination.storage));
+        (!input.stackOnly ||
+            !retainedLoan(source.layout.shapes.table.routines.definition(source.body.number), destination.storage));
     const keepUnion = input.unionLoan && frame.routine.variables[index].type.union;
     if (
         (input.address || keepSlice || keepUnion) &&
@@ -265,7 +268,7 @@ export function save(frame: mut<Frame>, source: Source, use: Use, value: uint32)
     declaration.materialized = !address && frame.routine.variables[index].mode === "in ";
     if (
         address &&
-        retainedLoan(source.layout.shapes.table.routines.groups, destination.storage) &&
+        retainedLoan(source.layout.shapes.table.routines.definition(source.body.number), destination.storage) &&
         !frame.routine.variables[index].mode.isEmpty()
     ) {
         frame.type = target;
@@ -423,7 +426,7 @@ export function addressable(frame: Frame, source: Source, use: Use, value: uint3
     if (!is<Lend | SelectOnly>(use.access)) {
         return false;
     }
-    const node: borrow<ExpressionKind<Use, Invocation, Suspension>> = source.body.expression(use.expression).kind;
+    const node: borrow<PublishedExpression> = source.body.expression(use.expression).kind;
     if (is<Call<Use, Invocation>>(node)) {
         const signature = node.target.signature;
         const native = frame.routine.expressionTypes[value];
@@ -445,12 +448,7 @@ export function addressable(frame: Frame, source: Source, use: Use, value: uint3
 
 // Selecting a payload of a temporary union by ref does not give the
 // getter a place that survives the selection.
-function snapshotChoice(
-    source: Source,
-    kind: ExpressionKind<Use, Invocation, Suspension>,
-    row: Expression,
-    use: Use,
-): boolean {
+function snapshotChoice(source: Source, kind: PublishedExpression, row: Expression, use: Use): boolean {
     return (
         is<Coalesce<Use>>(kind) &&
         (!(is<NativeConditional>(row) && row.byRef) ||
@@ -578,7 +576,7 @@ export function storedLocation(frame: mut<Frame>, source: Source, use: Use, valu
     frame.requests.runtime.addresses = true;
     const row: borrow<Expression> = frame.routine.expressions[value];
     const named = is<Reference>(row);
-    const kind: borrow<ExpressionKind<Use, Invocation, Suspension>> = source.body.expression(use.expression).kind;
+    const kind: borrow<PublishedExpression> = source.body.expression(use.expression).kind;
     // A call makes this value, and no local holds it, because nothing happens at its end. The loan holds it.
     const made = !named && ownedCall(source, use);
     const whole: borrow<Location | null> = made ? null : use.wholeBacking;
@@ -698,7 +696,7 @@ export function projected(frame: Frame, value: uint32): boolean {
 
 // A call whose result belongs to the caller.
 export function ownedCall(source: Source, use: Use): boolean {
-    const node: borrow<ExpressionKind<Use, Invocation, Suspension>> = source.body.expression(use.expression).kind;
+    const node: borrow<PublishedExpression> = source.body.expression(use.expression).kind;
     const signature = is<Call<Use, Invocation>>(node) ? node.target.signature : null;
     return signature !== null && is<CallSignature>(signature) && signature.content.owned();
 }

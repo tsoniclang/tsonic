@@ -104,6 +104,14 @@ export class ExecutorInputs {
         return args.isEmpty() ? this.caller : args + ", " + this.caller;
     }
 
+    // The same where the executor has another name.
+    given(method: uint32, caller: string, args: string): string {
+        if (this.optional.contains(method)) {
+            return args.isEmpty() ? caller : args + ", " + caller;
+        }
+        return withCaller(caller, this.methods.contains(method), args);
+    }
+
     callback(id: uint32): boolean {
         return this.values.contains(id) || this.requirements.contains(`${id}_0`);
     }

@@ -24,21 +24,14 @@ import {
 import { ClassType, Variable, type TypeId, type TypeRow } from "@types/rows/type-rows";
 import { argumentsOf, formKey, generic, openArm, openField } from "../application.js";
 import { applied, clrHandle, fieldAt, fieldRun, identity, ownStruct } from "../class.js";
-import { Written } from "../scopes.js";
-import type { Asking } from "./asking.js";
 
 export class Limits {
-    // The declarations whose cleanup has a body for each application.
-    hooks: Set<uint32>;
     // The parameters without a place in C#.
     private readonly omitted: PairIndex;
     // One for each type whose fields stand in a box.
     private readonly boxes: Uint32Vector;
-    // The parameters that take no type with a parameter in it.
-    asking: Asking;
 
-    constructor(program: Program, definitions: Definitions, asking: owned<Asking>) {
-        this.hooks = new Set<uint32>();
+    constructor(program: Program, definitions: Definitions) {
         const storage = new Storage(program, definitions);
         let omitted = new PairIndex();
         let boxes = zeros(program.types.count());
@@ -53,7 +46,6 @@ export class Limits {
         } while (changed);
         this.omitted = move(omitted);
         this.boxes = move(boxes);
-        this.asking = move(asking);
     }
 
     omits(declaration: uint32, position: uint32): boolean {
@@ -199,8 +191,8 @@ function actuals(program: Program, definitions: Definitions, type: TypeId, resul
 function named(program: Program, definitions: Definitions, type: TypeId): TypeId[] {
     let result: TypeId[] = [];
     if (generic(program, definitions, type)) {
-        for (const use of argumentsOf(program, definitions, new Written(null, type, 0))) {
-            result.push(use.actual.type);
+        for (const use of argumentsOf(program, definitions, type)) {
+            result.push(use.actual);
         }
         return move(result);
     }
@@ -241,12 +233,12 @@ function name(
         }
         return;
     }
-    for (const use of argumentsOf(program, definitions, new Written(null, part.type, 0))) {
+    for (const use of argumentsOf(program, definitions, part.type)) {
         if (omitted.lookup(use.declaration, use.position) !== null) {
             continue;
         }
         let found: Link[] = [];
-        mention(program, definitions, storage, omitted, use.actual.type, found);
+        mention(program, definitions, storage, omitted, use.actual, found);
         const stored = storage.stores(use.declaration, use.position);
         for (const link of found) {
             result.push(
@@ -396,7 +388,7 @@ function box(
             if (!link.argument || !groups.refuses(program, from, link)) {
                 continue;
             }
-            const parameters = argumentsOf(program, definitions, new Written(null, type, 0)).len();
+            const parameters = argumentsOf(program, definitions, type).len();
             if (chosen.at(group) === 0 || parameters < fewest.at(group)) {
                 chosen.replace(group, from + 1);
                 fewest.replace(group, parameters);
@@ -442,7 +434,11 @@ class Storage {
         let seen = new Set<uint32>();
         for (let i: uint32 = 0; i < program.types.count(); i += 1) {
             const type = new Id<TypeRow>(i);
-            if (!generic(program, definitions, type) || !seen.insert(formKey(program, definitions, type))) {
+            if (
+                program.types.open(type) ||
+                !generic(program, definitions, type) ||
+                !seen.insert(formKey(program, definitions, type))
+            ) {
                 continue;
             }
             sources.push(type);
@@ -534,18 +530,12 @@ function openParts(program: Program, definitions: Definitions, type: TypeId): Ty
     let result: TypeId[] = [];
     if (program.types.kind(type).same(kindUnion)) {
         for (let i: uint32 = 0; i < program.types.memberCount(type); i += 1) {
-            const arm = openArm(program, definitions, type, program.types.member(type, i));
-            if (arm !== null) {
-                result.push(arm);
-            }
+            result.push(openArm(program, definitions, type, program.types.member(type, i)));
         }
         return move(result);
     }
     for (let i: uint32 = 0; i < fieldRun(program, type).count; i += 1) {
-        const field = openField(program, definitions, type, i);
-        if (field !== null) {
-            result.push(field);
-        }
+        result.push(openField(program, definitions, type, i));
     }
     return move(result);
 }

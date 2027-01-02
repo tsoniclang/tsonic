@@ -1,15 +1,14 @@
-import { openForm, moveOnly } from "./form.js";
+import { Head } from "../../layout/generic/heads.js";
 import { kindNominal } from "@types/domains/domains";
 import { type Routine } from "../../tree/routine.js";
 import { formEnd } from "../cleanup/form.js";
-import { openField } from "../../layout/application.js";
 import { siteOf } from "@program/targets/refusal";
 import { comments } from "../comments.js";
 import { type TypeId } from "@types/rows/type-rows";
-import { formConstraints } from "../../layout/generic/bounds.js";
+import { constraints } from "../../layout/generic/bounds.js";
 import { type GenericForm } from "../../layout/generic/classes.js";
-import { Scopes, Written } from "../../layout/scopes.js";
-import { storedField } from "./declared.js";
+import { Root, Scopes, Written } from "../../layout/scopes.js";
+import { declaredField } from "./declared.js";
 import type { Runtime } from "../../tree/catalog.js";
 import { fieldSpelling } from "../../layout/platform.js";
 import type { Field } from "@core/storage/layout";
@@ -19,7 +18,7 @@ import { tagged } from "../../layout/union.js";
 import type { Program } from "@program/rows/program";
 import { identity, fieldAt, fieldRun } from "../../layout/class.js";
 import type { Layout } from "../../layout/layout.js";
-import { aggregateType, slotType } from "../../layout/typing.js";
+import { aggregateType } from "../../layout/typing.js";
 import { Struct, distinct, reserveStorage } from "../../tree/item.js";
 import { Type } from "../../tree/type.js";
 
@@ -42,10 +41,10 @@ export function emitTypes(program: Program, layout: Layout, used: mut<Runtime>):
         }
         const form: borrow<GenericForm | null> = layout.shapes.table.generics.form(id);
         const native = aggregateType(layout.shapes, id);
-        const definition = form === null ? native.keyword : form.definition();
+        const definition = form === null ? native.keyword : layout.shapes.table.generics.definition(form);
         let payload = identity(program, id) ? new Type(definition) : native.named(definition);
         payload.product = native.product;
-        payload.moveOnly = number === null ? native.moveOnly : moveOnly(layout.shapes, members[number]);
+        payload.moveOnly = form === null ? native.moveOnly : form.flags.moveOnly;
         if (identity(program, id) && largePayload(layout.shapes, id)) {
             payload.indirect = true;
             payload.separate = true;
@@ -59,14 +58,15 @@ export function emitTypes(program: Program, layout: Layout, used: mut<Runtime>):
         }
         let names = new Set<string>();
         names.insert(payload.keyword);
-        let scopes = new Scopes();
-        if (form !== null) {
+        const head: borrow<Head | null> = form === null ? null : layout.shapes.table.generics.head(form);
+        const around = form === null ? null : layout.shapes.table.generics.headNumber(form);
+        let scopes = new Scopes(new Root(form === null ? null : form.own, around, null, ""));
+        if (form !== null && head !== null) {
             names.insert(form.stem);
-            openForm(layout.shapes, form, scopes);
             declaration.home = formHome(program, layout.shapes, id);
             declaration.stem = form.stem;
-            declaration.parameters = form.list();
-            declaration.constraints = formConstraints(layout.shapes, form);
+            declaration.parameters = head.names();
+            declaration.constraints = constraints(layout.shapes, scopes, head);
         }
         if (payload.separate) {
             names.insert("Fields");
@@ -85,7 +85,7 @@ export function emitTypes(program: Program, layout: Layout, used: mut<Runtime>):
                     declaration.fieldNotes.set(i, move(notes));
                 }
             }
-            const value = declaredField(layout.shapes, scopes, form, id, i);
+            const value = declaredField(layout.shapes, scopes, new Written(form === null ? id : form.type, 0), i);
             declaration.names.push(
                 distinct(
                     field.name.isEmpty() ? `f${i}` : fieldSpelling(field.name, layout.shapes.table.styleNames),
@@ -135,25 +135,4 @@ export function formHome(program: Program, shapes: Shapes, type: TypeId): uint32
     }
     const home = shapes.selected.facts.names.home(type);
     return home === null ? null : home.position;
-}
-
-function declaredField(
-    shapes: Shapes,
-    scopes: Scopes,
-    form: GenericForm | null,
-    owner: TypeId,
-    position: uint32,
-): Type {
-    const program: borrow<Program> = shapes.program;
-    const field = program.field(program.at(fieldRun(program, owner), position));
-    const open = form === null ? null : openField(program, shapes.table.definitions, owner, position);
-    const type = slotType(shapes, scopes, new Written(open, field.type, 0));
-    const extra = form === null ? null : form.extra(position);
-    if (extra === null) {
-        return storedField(shapes, type, owner, position);
-    }
-    let own = type.named(extra.name);
-    own.variable = !extra.policy.isEmpty();
-    own.itemRelease = extra.policy;
-    return storedField(shapes, own, owner, position);
 }

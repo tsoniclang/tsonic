@@ -1,124 +1,113 @@
-import { payloadOf } from "../../layout/generic/spelling.js";
-// The type of every value in a body, spelled with the parameters of the function that is written.
+// The type of every value in a body. Shared gives the body with the parameters of its function in it, so each type is a
+// term of the definition that is written.
 import { Id } from "@base/identity/id";
 import type { ExpressionRef } from "@core/bodies/structure";
-import type { InstanceKey } from "@core/storage/key";
+import type { ImplicitlyCopyable } from "@platform/core";
 import type { Program } from "@program/rows/program";
 import type { Binding, SelectedBody } from "@program/targets/control/bodies";
 import type { Definitions } from "@program/targets/definitions";
-import { type TypeId, type TypeRow, Variable } from "@types/rows/type-rows";
+import { type PassingMode, type TypeId, type TypeRow, Variable } from "@types/rows/type-rows";
 import { openArm, openField } from "../../layout/application.js";
-import { fieldRun } from "../../layout/class.js";
+import { fieldAt, fieldRun } from "../../layout/class.js";
+import { entered } from "../../layout/generic/arguments.js";
+import { type GenericForm } from "../../layout/generic/classes.js";
 import { optionalLoan, unionLoan, wholeUnion, lendsOptional, bindingLoan } from "../../layout/loan.js";
-import { Scopes, Written } from "../../layout/scopes.js";
+import { payloadOf, type Scopes, Written } from "../../layout/scopes.js";
 import type { Shapes } from "../../layout/size.js";
 import { itemType, slotType } from "../../layout/typing.js";
-import { tagged } from "../../layout/union.js";
+import { absence, tagged } from "../../layout/union.js";
 import type { Type } from "../../tree/type.js";
 
-// A nested function and a body for one application have closed types only.
-export function openBody(shapes: Shapes, body: SelectedBody): Id<InstanceKey> | null {
-    const id = body.id;
-    return is<Id<InstanceKey>>(id) && shapes.table.routines.open(body.number) ? id : null;
+export function expressionType(shapes: Shapes, scopes: mut<Scopes>, body: SelectedBody, ref: ExpressionRef): Type {
+    return slotType(shapes, scopes, new Written(body.expression(ref).type, 0));
 }
 
-export function expressionType(shapes: Shapes, scopes: Scopes, body: SelectedBody, ref: ExpressionRef): Type {
-    const id = openBody(shapes, body);
-    const declared = id === null ? null : shapes.table.definitions.expression(id, ref);
-    return slotType(shapes, scopes, new Written(declared, body.expression(ref).type, 0));
+export function bindingType(shapes: Shapes, scopes: mut<Scopes>, row: Binding): Type {
+    return slotType(shapes, scopes, new Written(row.type, 0));
 }
 
-export function bindingType(shapes: Shapes, scopes: Scopes, body: SelectedBody, row: Binding): Type {
-    const declared = openBody(shapes, body) === null ? null : row.declared;
-    return slotType(shapes, scopes, new Written(declared, row.type, 0));
-}
-
-// .NET alone reclaims a value without an end: a class that holds only numbers, texts and such classes. Where the
-// declaration names a parameter, another application of the same body can have an end to run.
-export function hasEnd(shapes: Shapes, body: SelectedBody, type: TypeId, declared: TypeId | null): boolean {
-    if (shapes.table.released.at(type.position) !== 0) {
-        return true;
-    }
-    return declared !== null && shapes.program.types.open(declared) && openBody(shapes, body) !== null;
-}
-
-export function expressionEnds(shapes: Shapes, body: SelectedBody, ref: ExpressionRef): boolean {
-    const id = openBody(shapes, body);
-    const declared = id === null ? null : shapes.table.definitions.expression(id, ref);
-    return hasEnd(shapes, body, body.expression(ref).type, declared);
+// .NET alone reclaims a value without an end: a class that holds only numbers, texts and such classes. A value behind a
+// parameter of the function can have an end in one of the applications.
+export function hasEnd(shapes: Shapes, type: TypeId): boolean {
+    return shapes.program.types.open(type) || shapes.table.released.at(type.position) !== 0;
 }
 
 // The same value where a container or a task holds it. It has no T? of C# there: Maybe<string>.
-export function expressionItem(shapes: Shapes, scopes: Scopes, body: SelectedBody, ref: ExpressionRef): Type {
-    const id = openBody(shapes, body);
-    const declared = id === null ? null : shapes.table.definitions.expression(id, ref);
-    return itemType(shapes, scopes, new Written(declared, body.expression(ref).type, 0));
+export function expressionItem(shapes: Shapes, scopes: mut<Scopes>, body: SelectedBody, ref: ExpressionRef): Type {
+    return itemType(shapes, scopes, new Written(body.expression(ref).type, 0));
 }
 
-export function resultOf(shapes: Shapes, scopes: Scopes, body: SelectedBody): Type {
-    const id = openBody(shapes, body);
-    const declared = id === null ? null : shapes.table.definitions.result(id);
-    return slotType(shapes, scopes, new Written(declared, body.signature.result.type, 0));
+export function resultOf(shapes: Shapes, scopes: mut<Scopes>, body: SelectedBody): Type {
+    return slotType(shapes, scopes, new Written(body.signature.result.type, 0));
 }
 
-// One body returns the parameter of its declaration for every argument, so it lends a union as it lends any other value.
+// The one body returns the parameter of its declaration for every argument, so it lends a union as any other value.
 export function lendsParameter(shapes: Shapes, body: SelectedBody): boolean {
-    const id = openBody(shapes, body);
-    const program: borrow<Program> = shapes.program;
-    const declared = id === null ? null : shapes.table.definitions.result(id);
-    return declared !== null && is<Variable>(program.types.at(declared).shape);
+    return is<Variable>(shapes.program.types.at(body.signature.result.type).shape);
 }
 
-// The declaration behind a type that is already spelled.
-export function writtenOf(type: Type, closed: TypeId): Written {
-    const declared = type.declared;
-    return new Written(declared === null ? null : new Id<TypeRow>(declared), closed, type.scope);
+// The term behind a type that is already spelled. A type that the writer made itself has the term of the body.
+export function writtenOf(type: Type, own: TypeId): Written {
+    const term = type.term;
+    return term === null ? new Written(own, 0) : new Written(new Id<TypeRow>(term), type.scope);
 }
 
-// An alternative of a union, as the alias of the union writes it.
+// An alternative of a union, as the alias of the union writes it. The alternative is a term of the body.
 export function armSlot(shapes: Shapes, scopes: mut<Scopes>, receiver: Written, arm: TypeId): Type {
     const program: borrow<Program> = shapes.program;
-    const union = scopes.resolved(program, shapes.table.definitions, receiver);
+    const definitions: borrow<Definitions> = shapes.table.definitions;
+    const union = scopes.resolved(program, receiver);
     const payload = payloadOf(program, union);
-    if (payload !== null && payload.type.same(arm)) {
+    if (payload !== null && !absence(program, arm)) {
         return slotType(shapes, scopes, payload);
     }
-    if (shapes.table.generics.form(union.type) === null) {
-        return slotType(shapes, scopes, union.closed(arm));
+    if (shapes.table.generics.form(union.type) !== null) {
+        const open = openArm(program, definitions, union.type, arm);
+        const scope = entered(shapes, scopes, union);
+        return slotType(shapes, scopes, new Written(open, scope));
     }
-    const definitions: borrow<Definitions> = shapes.table.definitions;
-    const declared = union.declared === null ? null : definitions.arm(union.declared, arm);
-    if (declared !== null) {
-        return slotType(shapes, scopes, new Written(declared, arm, union.scope));
-    }
-    const open = openArm(program, definitions, union.type, arm);
-    const scope = scopes.enter(union);
-    return slotType(shapes, scopes, new Written(open, arm, scope));
+    const own = union.scope === 0 ? arm : (definitions.arm(union.type, arm) ?? arm);
+    return slotType(shapes, scopes, union.part(own));
 }
 
 // A field of an application has the type that its declaration gives it, in the scope of that application.
 export function fieldSlot(shapes: Shapes, scopes: mut<Scopes>, receiver: Written, position: uint32): Type {
     const program: borrow<Program> = shapes.program;
-    const owner = scopes.resolved(program, shapes.table.definitions, receiver);
-    const field = program.field(program.at(fieldRun(program, owner.type), position));
-    if (shapes.table.generics.form(owner.type) === null) {
-        return storedField(shapes, slotType(shapes, scopes, owner.closed(field.type)), owner.type, position);
-    }
-    const open = openField(program, shapes.table.definitions, owner.type, position);
-    const written = new Written(open, field.type, scopes.enter(owner));
-    return storedField(shapes, slotType(shapes, scopes, written), owner.type, position);
+    const whole = scopes.resolved(program, receiver);
+    const owner = payloadOf(program, whole) ?? whole;
+    const scope = shapes.table.generics.form(owner.type) === null ? owner.scope : entered(shapes, scopes, owner);
+    return declaredField(shapes, scopes, new Written(owner.type, scope), position);
 }
 
-// How a field holds its value: the value itself, a loan or the cell of a loan.
-export function storedField(shapes: Shapes, type: Type, owner: TypeId, position: uint32): Type {
+// The field in the scope of its own declaration.
+export function declaredField(shapes: Shapes, scopes: mut<Scopes>, owner: Written, position: uint32): Type {
+    const open = openField(shapes.program, shapes.table.definitions, owner.type, position);
+    const type = slotType(shapes, scopes, new Written(open, owner.scope));
+    return storedField(shapes, type, tagged(shapes.program, open), new Place(owner.type, position));
+}
+
+class Place implements ImplicitlyCopyable {
+    readonly owner: TypeId;
+    readonly position: uint32;
+
+    constructor(owner: TypeId, position: uint32) {
+        this.owner = owner;
+        this.position = position;
+    }
+}
+
+// How a field holds its value: the value itself, a loan or the cell of a loan. The declaration says it once for all its
+// applications, so a closed one answers for an open one.
+function storedField(shapes: Shapes, type: Type, union: boolean, place: Place): Type {
     const program: borrow<Program> = shapes.program;
-    const id = program.at(fieldRun(program, owner), position);
+    const form: borrow<GenericForm | null> = shapes.table.generics.form(place.owner);
+    const id = program.at(fieldRun(program, form === null ? place.owner : form.type), place.position);
     const field = program.field(id);
     const descriptor =
         !type.optional &&
         !type.nullable() &&
         field.content.read() &&
-        tagged(program, field.type) &&
+        union &&
         !wholeUnion(shapes.selected.unions.field(id));
     const absent = lendsOptional(type) && field.content.read();
     let value = absent ? optionalLoan(type) : descriptor ? unionLoan(type) : type;
@@ -128,23 +117,39 @@ export function storedField(shapes: Shapes, type: Type, owner: TypeId, position:
     return value;
 }
 
-// The elements of a list, a slice or an array, and the value in a cell.
-export function itemSlot(shapes: Shapes, scopes: Scopes, container: Type, element: TypeId): Type {
+// The elements of a list, a slice or an array, and the value in a cell. The element is a term of the body.
+export function itemSlot(shapes: Shapes, scopes: mut<Scopes>, container: Type, element: TypeId): Type {
     const program: borrow<Program> = shapes.program;
-    const owner = container.closed;
-    const declared = container.declared;
-    const open = declared === null ? null : new Id<TypeRow>(declared);
-    if (owner === null || open === null || !program.types.open(open)) {
-        return itemType(shapes, scopes, new Written(null, element, container.scope));
+    const whole = scopes.resolved(program, writtenOf(container, element));
+    const list = payloadOf(program, whole) ?? whole;
+    const carrier = program.types.carrier(list.type);
+    if (container.term === null || (carrier === null && program.types.argumentCount(list.type) === 0)) {
+        return itemType(shapes, scopes, new Written(element, 0));
     }
-    // The list of a slot `T[] | null`, or the list that an application gives to a parameter.
-    const written = new Written(open, new Id<TypeRow>(owner), container.scope);
-    const list = scopes.resolved(program, shapes.table.definitions, payloadOf(program, written) ?? written);
-    const source = list.declared;
-    if (source === null || !program.types.open(source)) {
-        return itemType(shapes, scopes, new Written(null, element, list.scope));
+    return itemType(
+        shapes,
+        scopes,
+        list.part(carrier === null ? program.types.argument(list.type, 0) : carrier.element),
+    );
+}
+
+// The type of a local value, as the body names it.
+export function localType(shapes: Shapes, scopes: mut<Scopes>, type: TypeId): Type {
+    return slotType(shapes, scopes, new Written(type, 0));
+}
+
+// A field as its declaration says it for all applications of the class.
+export function declaredContent(shapes: Shapes, owner: TypeId, position: uint32): PassingMode {
+    const form: borrow<GenericForm | null> = shapes.table.generics.form(owner);
+    return fieldAt(shapes.program, form === null ? owner : form.type, position).content;
+}
+
+// The type of a field as the body names it. `own` is the type that the body gives the value, for a field with a parameter.
+export function fieldType(shapes: Shapes, owner: TypeId, position: uint32, own: TypeId): TypeId {
+    const program: borrow<Program> = shapes.program;
+    if (!program.types.open(owner)) {
+        return fieldAt(program, owner, position).type;
     }
-    const carrier = program.types.carrier(source);
-    const part = carrier === null ? program.types.argument(source, 0) : carrier.element;
-    return itemType(shapes, scopes, new Written(part, element, list.scope));
+    const declared = openField(program, shapes.table.definitions, owner, position);
+    return program.types.open(declared) ? own : declared;
 }

@@ -1,46 +1,44 @@
-import { functionInputs } from "./runtime/callable.js";
-import { quoted } from "./machine/words.js";
-import type { Routine } from "../tree/routine.js";
 import {
-    Child,
-    Syntax,
-    FieldAccess,
-    Conditional,
-    Await,
-    BoundFailure,
-    CheckedElement,
-    TaskStart,
-    AsyncReader,
-} from "../tree/expression.js";
-import { Indexed, listAction, sliceAction } from "./indexed.js";
-import { machineCall } from "./machine/machine.js";
-import { MachineUnit } from "../tree/expression.js";
-import { retainedPlace, referenceCode } from "./loan.js";
-import { type Symbols, typeName, siteArgument } from "./types.js";
-import type { Type } from "../tree/type.js";
-import {
-    View,
-    Environment,
-    TextLiteral,
-    TextCall,
-    OptionalElement,
-    CollectionCall,
-    ArmTest,
-    Widening,
     Aggregate,
     Allocate,
-    NumericCall,
-    Cast,
-    DefaultValue,
+    ArmTest,
+    AsyncReader,
+    Await,
     Binary,
+    BoundFailure,
+    Cast,
+    CheckedElement,
+    Child,
+    CollectionCall,
+    Conditional,
+    DefaultValue,
+    Environment,
     type Expression,
+    FieldAccess,
     Invoke,
     Literal,
+    MachineUnit,
     Negated,
+    NumericCall,
     type Operand,
+    OptionalElement,
     Reference,
+    Syntax,
+    TaskStart,
+    TextCall,
+    TextLiteral,
+    View,
+    Widening,
 } from "../tree/expression.js";
+import type { Routine } from "../tree/routine.js";
+import type { Type } from "../tree/type.js";
+import { Indexed, listAction, sliceAction } from "./indexed.js";
+import { referenceCode, retainedPlace } from "./loan.js";
+import { machineCall } from "./machine/machine.js";
+import { quoted } from "./machine/words.js";
 import { numberText } from "./numbers.js";
+import { functionInputs } from "./runtime/callable.js";
+import { siteArgument, type Symbols, typeName } from "./types.js";
 
 function denseArray(value: Aggregate, extent: uint32): boolean {
     if (
@@ -257,7 +255,9 @@ export function invocation(symbols: Symbols, row: Routine, value: Invoke, lead: 
         value.policy.isEmpty() &&
         symbols.executor.optional.contains(symbols.body(value.method));
     if (!value.lexical && value.requiresExecutor && !optional) {
-        args.push(row.caller);
+        // Every answer of a member takes the executor if one of them needs it. This caller has none, so no answer that
+        // it can reach uses it.
+        args.push(value.policy.isEmpty() || !row.executor.isEmpty() ? row.caller : "null!");
     }
     const direct = value.direct && !value.native && value.slot === null && value.policy.isEmpty();
     const member = direct && symbols.members.contains(value.method);

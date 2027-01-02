@@ -1,35 +1,31 @@
-import { reachable } from "./optional.js";
-import { armSlot, fieldSlot, itemSlot, writtenOf } from "../types/declared.js";
-import type { ImplicitlyCopyable } from "@platform/core";
-import { Id } from "@base/identity/id";
-import type { TypeId, TypeRow } from "@types/rows/type-rows";
-import { elementOf, ElementUse } from "./array.js";
-import { FieldPath, SavedIndex, ArmPath } from "@program/targets/control/events";
 import { SharedField } from "@core/bodies/expressions";
 import { BindingRef } from "@core/bodies/structure";
+import type { ImplicitlyCopyable } from "@platform/core";
 import { rowAt, rowCount } from "@platform/list";
-import { armType } from "../../layout/typing.js";
-import { discard, loaded, loanContent, ordinaryLoan, stableHome } from "../frame/frame.js";
+import { ArmPath, type Component, FieldPath, SavedIndex } from "@program/targets/control/events";
+import type { TypeId } from "@types/rows/type-rows";
 import { absence, storedTag } from "../../layout/union.js";
 import {
-    type Expression,
-    Literal,
-    MachineUnit,
-    Reference,
     ArmTest,
     Child,
-    placeStep,
-    typedSyntax,
-    loanPlace,
-    Syntax,
-    runtimeCall,
-    FieldAccess,
     Conditional,
+    type Expression,
+    FieldAccess,
+    Literal,
+    loanPlace,
+    MachineUnit,
+    placeStep,
+    Reference,
+    runtimeCall,
+    Syntax,
+    typedSyntax,
 } from "../../tree/expression.js";
-import { constantOperand } from "./constant.js";
-import type { Frame } from "../frame/frame.js";
+import { discard, type Frame, loaded, loanContent, ordinaryLoan, stableHome } from "../frame/frame.js";
 import type { Source } from "../frame/source.js";
-import type { Component } from "@program/targets/control/events";
+import { armSlot, fieldSlot, itemSlot, localType, writtenOf } from "../types/declared.js";
+import { elementOf, ElementUse } from "./array.js";
+import { constantOperand } from "./constant.js";
+import { reachable } from "./optional.js";
 
 export function projection(
     frame: mut<Frame>,
@@ -75,8 +71,8 @@ export function projection(
         value.address = false;
         value.cell = false;
         // A loan of a value has the type of that value, and a cell has the type of what is in it.
-        const closed = value.closed;
-        const own = closed !== null && closed === part.type.position;
+        const term = value.term;
+        const own = term !== null && value.scope === 0 && term === part.type.position;
         frame.type = own ? value : itemSlot(source.layout.shapes, frame.scopes, value, part.type);
         return frame.add(placeStep(["", loanContent(frame.routine.expressionTypes[base])], [base]));
     }
@@ -114,11 +110,10 @@ function readOnly(frame: Frame, value: uint32): boolean {
 
 export function armOf(frame: mut<Frame>, source: Source, receiver: uint32, arm: TypeId): uint32 {
     const owner = frame.routine.expressionTypes[receiver];
-    const closed = owner.closed;
     const type =
-        closed === null
-            ? armType(source.layout.shapes, arm)
-            : armSlot(source.layout.shapes, frame.scopes, writtenOf(owner, new Id<TypeRow>(closed)), arm);
+        owner.term === null
+            ? localType(source.layout.shapes, frame.scopes, arm)
+            : armSlot(source.layout.shapes, frame.scopes, writtenOf(owner, arm), arm);
     frame.type = type;
     if (absence(source.program, arm)) {
         if (!is<Reference>(frame.routine.expressions[receiver])) {
@@ -156,7 +151,7 @@ export function sharedField(
 ): uint32 {
     const native = frame.routine.expressionTypes[receiver];
     const tagged = native.union || native.unionLoan;
-    const target = armType(source.layout.shapes, part.type);
+    const target = localType(source.layout.shapes, frame.scopes, part.type);
     let value: uint32 | null = null;
     let base = receiver;
     if (tagged && !is<Reference>(frame.routine.expressions[receiver])) {
@@ -174,7 +169,7 @@ export function sharedField(
             continue;
         }
         const arm = member.type;
-        const closed = armType(source.layout.shapes, arm);
+        const closed = localType(source.layout.shapes, frame.scopes, arm);
         if (!tagged && closed.keyword !== native.keyword) {
             continue;
         }

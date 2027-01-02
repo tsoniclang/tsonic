@@ -1,33 +1,23 @@
-import { Conversion } from "../values/optional.js";
-import type { ExpressionRef } from "@core/bodies/structure";
-import type { Fill } from "@core/bodies/expressions";
-import { zeroArray } from "../values/constant.js";
+import { AppendRange, type Construct, FieldGroup, type Fill, Initializer, Projection } from "@core/bodies/expressions";
+import type { BindingRef, ExpressionRef } from "@core/bodies/structure";
+import { rowAt, rowCount } from "@platform/list";
+import { type PublishedExpression, signalCompleted } from "@program/targets/control/bodies";
 import { Arrive } from "@program/targets/control/cleanup";
+import { MoveValue, type Outcome, Path, type Use } from "@program/targets/control/events";
+import { kindList } from "@types/domains/domains";
+import { type Expression, Reference, Syntax } from "../../tree/expression.js";
+import { Assign, Declare, Evaluate } from "../../tree/statement.js";
+import { completeAt, completedAt } from "../cleanup/entries.js";
 import { eventAt, nativeAt } from "../frame/events.js";
 import type { Frame } from "../frame/frame.js";
 import type { Source } from "../frame/source.js";
-import {
-    type Construct,
-    Initializer,
-    AppendRange,
-    FieldGroup,
-    type ExpressionKind,
-    Projection,
-} from "@core/bodies/expressions";
-import { type Use, MoveValue, Path, type Outcome, type Suspension } from "@program/targets/control/events";
-import type { BindingRef } from "@core/bodies/structure";
-import { Reference, Syntax, type Expression } from "../../tree/expression.js";
-import { kindList } from "@types/domains/domains";
-import { Evaluate, Assign, Declare } from "../../tree/statement.js";
-import { fieldSlot, writtenOf } from "../types/declared.js";
-import { fieldOf } from "../values/place.js";
-import { completeAt, completedAt } from "../cleanup/entries.js";
+import { declaredContent, fieldSlot, fieldType, writtenOf } from "../types/declared.js";
 import { beginAggregate, enumerate } from "../values/array.js";
-import { rowCount, rowAt } from "@platform/list";
-import { type Invocation, signalCompleted } from "@program/targets/control/bodies";
-import { observe } from "./places.js";
-import { fieldAt } from "../../layout/class.js";
+import { zeroArray } from "../values/constant.js";
+import { Conversion } from "../values/optional.js";
+import { fieldOf } from "../values/place.js";
 import { deliverValue } from "../values/union.js";
+import { observe } from "./places.js";
 
 export function installField(
     frame: mut<Frame>,
@@ -126,21 +116,21 @@ export function groupValue(
         frame.type = frame.routine.variables[slot].type;
         const part = frame.add(new Reference(slot));
         const entry = source.body.expression(use.expression);
-        const node: borrow<ExpressionKind<Use, Invocation, Suspension>> = entry.kind;
+        const node: borrow<PublishedExpression> = entry.kind;
         if (is<Projection<Use>>(node)) {
             completeAt(frame, source, node.base.handoff);
         }
         expression = observe(frame, source, use, part);
         completeAt(frame, source, use.observe);
         const owner = source.body.binding(receiver).type;
-        const field = fieldAt(source.program, owner, item.position);
-        if (field.content.owned()) {
+        const own = source.body.binding(saved).type;
+        if (declaredContent(source.layout.shapes, owner, item.position).owned()) {
             const home = frame.routine.variables[frame.homes.local(receiver)].type;
             const wanted = fieldSlot(source.layout.shapes, frame.scopes, writtenOf(home, owner), item.position);
             expression = deliverValue(
                 frame,
                 source,
-                new Conversion(source.body.binding(saved).type, field.type),
+                new Conversion(own, fieldType(source.layout.shapes, owner, item.position, own)),
                 expression,
                 wanted,
             );
@@ -157,7 +147,11 @@ export function jointLiteral(frame: Frame, source: Source, node: Construct<Use>)
     }
     const type = source.body.binding(node.receiver).type;
     const extent = source.program.types.size(source.program.types.extent(type));
-    if (extent === null || extent !== rowCount(node.parts) || source.layout.shapes.selected.facts.hasDuty(type)) {
+    if (
+        extent === null ||
+        extent !== rowCount(node.parts) ||
+        source.layout.shapes.table.routines.definition(source.body.number).end(node.receiver).needed
+    ) {
         return false;
     }
     for (let i: uint32 = 0; i < rowCount(node.parts); i += 1) {
@@ -198,7 +192,11 @@ export function startLiteral(frame: mut<Frame>, source: Source, node: Construct<
 
 export function needsReceiver(frame: Frame, source: Source, node: Construct<Use>): boolean {
     const binding = source.body.binding(node.receiver);
-    if (frame.type.indirect || (binding.storage.partial && source.layout.shapes.selected.facts.hasDuty(binding.type))) {
+    if (
+        frame.type.indirect ||
+        (binding.storage.partial &&
+            source.layout.shapes.table.routines.definition(source.body.number).end(node.receiver).needed)
+    ) {
         return true;
     }
     for (let i: uint32 = 0; i < rowCount(node.parts); i += 1) {

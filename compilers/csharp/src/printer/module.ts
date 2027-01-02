@@ -1,24 +1,31 @@
-import { quoted } from "./machine/words.js";
-import { choiceInterface, itemPolicy, hookPolicy } from "./runtime/items.js";
-import { leading, trailing } from "./comments.js";
-import type { Notes } from "../tree/notes.js";
-import type { Struct } from "../tree/item.js";
-import { printType } from "./struct.js";
-import type { Execution } from "../tree/routine.js";
-import { frameMethod } from "./runtime/frame.js";
-import { withCaller } from "./runtime/executor.js";
-import { callbacks } from "./callback.js";
-import { arrowClass, formOf, functionClass } from "./runtime/callable.js";
 import type { CallableFamily, FunctionClass } from "../tree/callable.js";
-import { Generics, activation } from "./runtime/async.js";
-import { attributes, methodAttributes } from "./attribute.js";
-import { ending, work, policy } from "./runtime/work.js";
-import { operand, parameterList } from "./code.js";
-import { type Routine, givesUnit, Direct, ReadyTask, IteratorBody, GatedBody } from "../tree/routine.js";
-import { Symbols, typeName } from "./types.js";
-import { adapter } from "./native.js";
+import type { Struct } from "../tree/item.js";
+import type { Notes } from "../tree/notes.js";
+import {
+    Direct,
+    type Execution,
+    GatedBody,
+    givesUnit,
+    IteratorBody,
+    ReadyTask,
+    type Routine,
+} from "../tree/routine.js";
 import type { Dispatch, Receiver, Tree } from "../tree/tree.js";
+import { attributes, methodAttributes } from "./attribute.js";
+import { callbacks } from "./callback.js";
+import { operand, parameterList } from "./code.js";
+import { leading, trailing } from "./comments.js";
 import { control, unopened } from "./control.js";
+import { quoted } from "./machine/words.js";
+import { adapter } from "./native.js";
+import { activation, Generics } from "./runtime/async.js";
+import { arrowClass, formOf, functionClass } from "./runtime/callable.js";
+import { withCaller } from "./runtime/executor.js";
+import { frameMethod } from "./runtime/frame.js";
+import { memberAnswer, memberInterface } from "./runtime/items.js";
+import { ending, policy, work } from "./runtime/work.js";
+import { printType } from "./struct.js";
+import { Symbols, typeName } from "./types.js";
 
 function constructorStorage(
     symbols: Symbols,
@@ -369,14 +376,11 @@ function helpers(symbols: mut<Symbols>, parts: mut<Part[]>, initial: uint32, tre
         lines.push("    }");
         append(parts, shared, lines);
     }
-    for (const row of tree.choices) {
-        append(parts, shared, choiceInterface(symbols, row, tree));
+    for (const row of tree.interfaces) {
+        append(parts, shared, memberInterface(symbols, row));
     }
-    for (const row of tree.items) {
-        append(parts, shared, itemPolicy(symbols, row, tree));
-    }
-    for (const row of tree.hooks) {
-        append(parts, shared, hookPolicy(symbols, row));
+    for (const row of tree.answers) {
+        append(parts, shared, memberAnswer(symbols, row));
     }
     for (const row of tree.policies) {
         lines = [];

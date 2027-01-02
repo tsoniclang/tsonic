@@ -1,18 +1,17 @@
-import { zeros } from "@base/identity/uint32-vector";
-import type { Definitions } from "@program/targets/definitions";
-import type { Type } from "../tree/type.js";
-import type { Generics } from "./generic/classes.js";
-import type { Shapes } from "./size.js";
-import type { TypeNames } from "@program/types/public-names";
 import { Id } from "@base/identity/id";
-import type { TypeRow } from "@types/rows/type-rows";
-import { distinct, identifierKey, initial } from "../tree/item.js";
-import { clrHandle, opaqueValue, scalarName, storedHandle } from "./class.js";
-import { valueName } from "./platform.js";
-import { optionalPayload } from "@program/types/type-contents";
+import { zeros } from "@base/identity/uint32-vector";
 import type { Program } from "@program/rows/program";
-import { kindAbsence, kindUnion, kindString } from "@types/domains/domains";
-import type { TypeId } from "@types/rows/type-rows";
+import type { Definitions } from "@program/targets/definitions";
+import type { TypeNames } from "@program/types/public-names";
+import { optionalPayload } from "@program/types/type-contents";
+import { kindAbsence, kindString, kindUnion } from "@types/domains/domains";
+import { type TypeId, type TypeRow, Variable } from "@types/rows/type-rows";
+import { distinct, identifierKey, initial } from "../tree/item.js";
+import type { Type } from "../tree/type.js";
+import { clrHandle, opaqueValue, scalarName, storedHandle } from "./class.js";
+import type { Generics } from "./generic/classes.js";
+import { valueName } from "./platform.js";
+import type { Shapes } from "./size.js";
 
 export function absence(program: Program, type: TypeId): boolean {
     return program.types.kind(type).same(kindAbsence);
@@ -37,23 +36,25 @@ export function withAbsence(program: Program, type: TypeId): boolean {
     return false;
 }
 
-// The number of an alternative. All applications of a generic class have one, since one struct stands for all
-// applications of Kind<T> = One<T> | Two<T>. In One<int32> | One<string> each of the two has its own.
+// The number of an alternative. The struct of Kind<T> = One<T> | T has the numbers of its declaration, so that one body can
+// test them. All applications of a generic class have one number, and in One<int32> | One<string> each has its own.
 export function armTag(program: Program, generics: Generics, union: TypeId, arm: TypeId): uint32 {
     if (absence(program, arm)) {
         return 0;
     }
-    const form = generics.number(arm);
+    const owner = generics.pattern(union);
+    const member = generics.arm(union, arm);
+    const form = generics.number(member);
     if (form === null) {
-        return arm.position + 1;
+        return member.position + 1;
     }
     let count: uint32 = 0;
-    for (let i: uint32 = 0; tagged(program, union) && i < program.types.memberCount(union); i += 1) {
-        if ((generics.number(program.types.member(union, i)) ?? generics.count()) === form) {
+    for (let i: uint32 = 0; tagged(program, owner) && i < program.types.memberCount(owner); i += 1) {
+        if ((generics.number(program.types.member(owner, i)) ?? generics.count()) === form) {
             count += 1;
         }
     }
-    return (count > 1 ? arm : generics.at(form).type).position + 1;
+    return (count > 1 ? member : generics.at(form).type).position + 1;
 }
 
 // The same for a value: its struct, or the union that it was lent from, can have more alternatives than its type here.
@@ -100,6 +101,18 @@ export function carrierName(definitions: Definitions, type: TypeId): string {
     return bounded(definitions.unionName(type));
 }
 
+// The alternative of a declaration can have parameters: T, Ok<T>, T[].
+function armName(program: Program, generics: Generics, names: TypeNames, arm: TypeId): string {
+    if (!program.types.open(arm)) {
+        return names.type(arm);
+    }
+    const form = generics.form(arm);
+    if (form !== null) {
+        return form.stem;
+    }
+    return is<Variable>(program.types.at(arm).shape) ? (program.parameterName(arm) ?? "Item") : "Items";
+}
+
 export function payloadNames(
     program: Program,
     generics: Generics,
@@ -126,7 +139,7 @@ export function payloadNames(
     for (let i: uint32 = 0; i < program.types.count(); i += 1) {
         if (members.at(i) !== 0) {
             const arm = new Id<TypeRow>(i);
-            const stem = valueName(bounded(initial(forms.get(i) ?? names.type(arm), false)));
+            const stem = valueName(bounded(initial(forms.get(i) ?? armName(program, generics, names, arm), false)));
             const name = distinct(identifierKey(stem), taken);
             fields.set(members.at(i), valueName(name));
         }

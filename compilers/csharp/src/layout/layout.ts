@@ -1,39 +1,38 @@
-import { blockKind, nativeBlock, wide } from "./backing.js";
-import { typed, payloadOf } from "./generic/spelling.js";
-import { Requirements } from "./requirements.js";
-import { rolePointer } from "@source/facts";
-import { type Shapes, separate, fits } from "./size.js";
-import { kindNever, kindCallable, kindInterface } from "@types/domains/domains";
-import type { TypeRow } from "@types/rows/type-rows";
 import { Id } from "@base/identity/id";
-import type { Field, ClassLayout } from "@core/storage/layout";
 import { zeros } from "@base/identity/uint32-vector";
+import type { ClassLayout, Field } from "@core/storage/layout";
 import type { Program } from "@program/rows/program";
 import { Releasing } from "@program/targets/releasing";
-import type { TypeId } from "@types/rows/type-rows";
-import { Type } from "../tree/type.js";
-import { storedHandle, opaqueValue, fieldAt, fieldRun, inlineCount, ownStruct, platformOwner } from "./class.js";
-import { tagged } from "./union.js";
-import { argumentsOf } from "./application.js";
-import { Written } from "./scopes.js";
-import { replace } from "lang:storage";
+import { rolePointer } from "@source/facts";
+import { kindCallable, kindInterface, kindNever } from "@types/domains/domains";
+import type { TypeId, TypeRow } from "@types/rows/type-rows";
 import { CallableFamily, type CallableForm, Callables } from "../tree/callable.js";
 import type { Routine } from "../tree/routine.js";
+import { Type } from "../tree/type.js";
+import { argumentsOf, typed } from "./application.js";
+import { blockKind, nativeBlock, wide } from "./backing.js";
+import { fieldAt, fieldRun, inlineCount, opaqueValue, ownStruct, platformOwner, storedHandle } from "./class.js";
+import { headStorage } from "./generic/heads.js";
+import { Requirements } from "./requirements.js";
+import { payloadOf, Scopes, Written } from "./scopes.js";
+import { fits, separate, type Shapes } from "./size.js";
 import {
     aggregateType,
     armType,
-    callableForm,
     carrierValue,
+    closedCallable,
+    closedItem,
     foreignType,
     handleValue,
+    plainBinding,
     plainType,
     sequenceType,
     taskType,
-    workType,
     WorkForm,
-    plainBinding,
-    itemType,
+    workType,
 } from "./typing.js";
+import { tagged } from "./union.js";
+import { replace } from "lang:storage";
 
 // An inline type is installed only after the layouts of all its fields.
 export class Layout {
@@ -56,6 +55,10 @@ export class Layout {
     locations: Map<string, Set<uint32>>;
     // The members of policies with an answer that keeps a loan of its receiver. Every caller supplies that loan.
     keptReceivers: Set<uint32>;
+    // By member: an answer needs the executor of the caller.
+    memberExecutors: Set<uint32>;
+    // By the number of a member: a written function that answers it. All of them take their inputs in the same form.
+    memberBodies: Map<uint32, uint32>;
     detached: Set<uint32>;
     members: Map<string, uint32>;
     symbols: Set<string>;
@@ -96,6 +99,8 @@ export class Layout {
         this.calls = [];
         this.locations = new Map<string, Set<uint32>>();
         this.keptReceivers = new Set<uint32>();
+        this.memberExecutors = new Set<uint32>();
+        this.memberBodies = new Map<uint32, uint32>();
         this.detached = new Set<uint32>();
         this.members = new Map<string, uint32>();
         this.symbols = new Set<string>();
@@ -161,7 +166,7 @@ export class Layout {
         if (!program.types.kind(result).same(kindNever) && this.physical(program, result) === null) {
             return false;
         }
-        const form = callableForm(this.shapes, null, new Written(null, type, 0));
+        const form = closedCallable(this.shapes, type);
         for (const input of form.inputs) {
             this.policy(input.type);
         }
@@ -190,15 +195,15 @@ export class Layout {
     private arguments(this: mut<Layout>, program: Program, start: uint32): boolean {
         for (let next = start; next < this.structs.len(); next += 1) {
             const owner = this.structs[next];
-            const use = argumentsOf(program, this.shapes.table.definitions, new Written(null, owner, 0));
-            for (const argument of use) {
-                const arg = argument.actual.type;
+            const form = this.shapes.table.generics.form(owner);
+            for (const use of argumentsOf(program, this.shapes.table.definitions, owner)) {
+                const arg = use.actual;
                 const named = typed(program, arg) && this.shapes.table.indices.at(arg.position) !== 0;
                 if (named && this.physical(program, arg) === null) {
                     return false;
                 }
-                if (this.shapes.table.generics.policies.has(argument.declaration, argument.position)) {
-                    this.policy(itemType(this.shapes, null, argument.actual));
+                if (form !== null && this.shapes.table.generics.head(form).serving(use.formal, headStorage) !== null) {
+                    this.policy(closedItem(this.shapes, arg));
                 }
             }
         }
@@ -213,9 +218,9 @@ export class Layout {
             return null;
         }
         const recursive = this.releasing.group(type) !== null;
-        const inside = payloadOf(program, new Written(null, type, 0));
+        const inside = payloadOf(program, new Written(type, 0));
         if (inside !== null) {
-            this.policy(itemType(this.shapes, null, inside));
+            this.policy(closedItem(this.shapes, inside.type));
             return this.physical(program, inside.type) === null ? null : armType(this.shapes, type);
         }
         if (program.types.kind(type).same(kindCallable)) {
@@ -224,7 +229,7 @@ export class Layout {
             }
             return armType(this.shapes, type);
         }
-        const scalar = plainBinding(this.shapes, type);
+        const scalar = plainBinding(this.shapes, new Written(type, 0));
         if (scalar !== null) {
             return scalar;
         }
@@ -329,7 +334,8 @@ export class Layout {
     worker(this: mut<Layout>, program: Program, payload: TypeId, pooled: boolean): Type | null {
         const start = this.structs.len();
         const form = new WorkForm(pooled ? "Entry" : "Dedicated", "");
-        const entry = workType(this.shapes, null, new Written(null, payload, 0), form);
+        let scopes = new Scopes(null);
+        const entry = workType(this.shapes, scopes, new Written(payload, 0), form);
         if (!program.types.kind(payload).same(kindNever) && !this.element(program, entry, payload)) {
             return null;
         }

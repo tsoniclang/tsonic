@@ -1,12 +1,12 @@
 // The call of a native operation with the parameters of its class: static ref T N5<H, T>(Allocation<H, T> a0).
-import type { Program } from "@program/rows/program";
 import type { External } from "@program/rows/boundary";
-import { classSubject } from "@program/targets/parameters/subject";
+import type { Program } from "@program/rows/program";
 import { kindVoid } from "@types/domains/domains";
 import { ClassType, type TypeId } from "@types/rows/type-rows";
-import { NativeParameter, Scopes, Written } from "../layout/scopes.js";
+import { NativeParameter } from "../layout/generic/heads.js";
+import { Root, Scopes, Written } from "../layout/scopes.js";
 import type { Shapes } from "../layout/size.js";
-import { slotType } from "../layout/typing.js";
+import { armType, slotType } from "../layout/typing.js";
 import { Adapter, Transport } from "../tree/binding.js";
 import { Type } from "../tree/type.js";
 
@@ -18,18 +18,21 @@ export function uniformAdapter(shapes: Shapes, row: External, id: uint32, closed
         throw new Error("A shared native operation needs its class");
     }
     const names = parameters(program, owner);
-    let scopes = new Scopes();
-    let given: NativeParameter[] = [];
+    const own = program.types.nominalOwner(owner);
+    let root = new Root(own, null, null, "");
     for (let i: uint32 = 0; i < names.len(); i += 1) {
-        given.push(new NativeParameter(names[i], "", program.types.nominalOwner(owner).position, i));
+        const parameter = program.types.parameterAt(own, i);
+        if (parameter !== null) {
+            root.native.push(new NativeParameter(names[i], "", parameter));
+        }
     }
-    scopes.open(classSubject(program, owner), move(given));
-    const home = closedName(slotType(shapes, null, new Written(null, owner, 0)).keyword) + "<" + names.join(", ") + ">";
+    let scopes = new Scopes(move(root));
+    const home = closedName(armType(shapes, owner).keyword) + "<" + names.join(", ") + ">";
     const signature = row.signature;
     const content = signature.content;
     let output = row.constructs()
         ? new Type(home)
-        : slotType(shapes, scopes, new Written(program.types.resultType(pattern), signature.result, 0));
+        : slotType(shapes, scopes, new Written(program.types.resultType(pattern), 0));
     if (!content.owned() && !program.types.kind(signature.result).same(kindVoid)) {
         output.address = true;
         output.refReturn = "ref ";
@@ -46,15 +49,10 @@ export function uniformAdapter(shapes: Shapes, row: External, id: uint32, closed
     adapter.nativeCaller = closed.nativeCaller;
     const offset: uint32 = signature.receiver ? 1 : 0;
     for (let i: uint32 = 0; i < signature.inputs.count; i += 1) {
-        const input = program.input(program.at(signature.inputs, i));
         const type =
             i < offset
                 ? new Type(home)
-                : slotType(
-                      shapes,
-                      scopes,
-                      new Written(program.types.parameterType(pattern, i - offset), input.type, 0),
-                  );
+                : slotType(shapes, scopes, new Written(program.types.parameterType(pattern, i - offset), 0));
         adapter.inputs.push(straight(type, closed.inputs[i].mode));
     }
     adapter.parameters = move(names);

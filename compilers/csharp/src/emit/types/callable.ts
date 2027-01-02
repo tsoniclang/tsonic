@@ -1,25 +1,25 @@
 // The classes of function values: what the functions behind each name ask for, and how a call and an arrow use the form of
 // its type.
 import { Id } from "@base/identity/id";
-import { rowAt, rowCount } from "@platform/list";
 import type { ExpressionRef } from "@core/bodies/structure";
 import type { ClosureKey, ExternalKey } from "@core/storage/key";
+import { rowAt, rowCount } from "@platform/list";
 import type { Program } from "@program/rows/program";
 import type { SelectedBody } from "@program/targets/control/bodies";
-import type { Representatives } from "@program/targets/definitions";
 import type { Selection } from "@program/targets/publication/select";
 import type { TypeRow } from "@types/rows/type-rows";
 import type { Routines } from "../../layout/generic/routines.js";
 import type { Layout } from "../../layout/layout.js";
 import { optionalLoan, storedInput } from "../../layout/loan.js";
-import { type Scopes, Written } from "../../layout/scopes.js";
+import type { Scopes } from "../../layout/scopes.js";
 import type { Shapes } from "../../layout/size.js";
-import { armType, callableForm } from "../../layout/typing.js";
+import { callableForm, closedCallable } from "../../layout/typing.js";
 import type { Alternatives } from "../../layout/view.js";
 import { externalExecutor } from "../../selection/runtime/executor.js";
 import type { CallableFamily, CallableForm } from "../../tree/callable.js";
 import type { Type } from "../../tree/type.js";
-import { expressionType, writtenOf } from "./declared.js";
+import { expressionType, localType, writtenOf } from "./declared.js";
+import { bodyScopes } from "./signature.js";
 
 // One function that keeps a place or needs the executor decides it for every class with this name. All of them are known
 // before the first body is written.
@@ -30,10 +30,10 @@ export function callableFamilies(program: Program, choices: Alternatives, layout
         if (layout.select(program, type) === null) {
             continue;
         }
-        const form = callableForm(layout.shapes, null, new Written(null, type, 0));
+        const form = closedCallable(layout.shapes, type);
         for (const supplier of row.value) {
             const method = layout.shapes.table.routines.first(supplier);
-            const asked = new Asked(layout, selected, form, method);
+            const asked = new Asked(layout, form, method);
             let family: mut<CallableFamily> = layout.callables.families[form.family];
             family.ask(asked.executor);
             family.stored = family.stored || asked.stored;
@@ -52,7 +52,7 @@ export function callableFamilies(program: Program, choices: Alternatives, layout
         if (layout.select(program, type) === null) {
             continue;
         }
-        const form = callableForm(layout.shapes, null, new Written(null, type, 0));
+        const form = closedCallable(layout.shapes, type);
         for (const supplier of row.value) {
             const needed = externalExecutor(program, selected, new Id<ExternalKey>(supplier));
             layout.callables.families[form.family].ask(needed);
@@ -69,21 +69,22 @@ class Asked {
     // The changed inputs whose place it keeps.
     readonly kept: uint32[];
 
-    constructor(layout: Layout, selected: Selection, form: CallableForm, method: uint32) {
+    constructor(layout: Layout, form: CallableForm, method: uint32) {
         const routines: borrow<Routines> = layout.shapes.table.routines;
-        const groups: borrow<Representatives> = routines.groups;
-        const body = layout.shapes.body(method);
+        const definition = routines.definition(method);
+        const body: borrow<SelectedBody> = definition.body;
+        let scopes = bodyScopes(layout.shapes, body);
         const result = body.signature.result;
         let kept: uint32[] = [];
         for (let i: uint32 = 0; i < rowCount(body.signature.parameters); i += 1) {
             const id = rowAt(body.signature.parameters, i);
-            const own = armType(layout.shapes, body.binding(id).type);
+            const own = localType(layout.shapes, scopes, body.binding(id).type);
             if (form.inputs[i].form === "ref" && storedInput(layout.shapes, body, id, own)) {
                 kept.push(i);
             }
         }
-        this.executor = routines.needsExecutor(selected, method);
-        this.stored = form.lends() && (groups.storedLoan(result) || groups.interfaceLoan(result));
+        this.executor = routines.needsExecutor(method);
+        this.stored = form.lends() && (definition.storedLoan(result) || definition.interfaceLoan(result));
         this.kept = move(kept);
     }
 }
@@ -116,14 +117,19 @@ export function arrowForm(layout: Layout, body: SelectedBody): CallableForm | nu
         return null;
     }
     const type = layout.arrows.get(body.number);
-    return type === null ? null : callableForm(layout.shapes, null, new Written(null, new Id<TypeRow>(type), 0));
+    return type === null ? null : closedCallable(layout.shapes, new Id<TypeRow>(type));
 }
 
 // The form of the function that a call names, with the parameters of the body around it.
-export function calledForm(shapes: Shapes, scopes: Scopes, body: SelectedBody, callee: ExpressionRef): CallableForm {
+export function calledForm(
+    shapes: Shapes,
+    scopes: mut<Scopes>,
+    body: SelectedBody,
+    callee: ExpressionRef,
+): CallableForm {
     const slot = expressionType(shapes, scopes, body, callee);
     const written = writtenOf(slot, body.expression(callee).type);
-    return callableForm(shapes, scopes, scopes.resolved(shapes.program, shapes.table.definitions, written));
+    return callableForm(shapes, scopes, scopes.resolved(shapes.program, written));
 }
 
 // What Invoke returns: a value, a place, or the loan that one of the functions stored.

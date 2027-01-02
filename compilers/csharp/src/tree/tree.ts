@@ -1,5 +1,5 @@
 import { Callables } from "./callable.js";
-import { type Choice, type ItemPolicy, type HookPolicy } from "./choice.js";
+import type { PolicyInterface, PolicyRow } from "./policy.js";
 import { Applied } from "./applied.js";
 import type { ImplicitlyCopyable } from "@platform/core";
 import type { Adapter, Transport } from "./binding.js";
@@ -124,10 +124,9 @@ export class Tree {
     adapters: Adapter[];
     notes: Deprecation[];
     policies: Routine[];
-    // The functions chosen by a type, and the policies with a member for each.
-    choices: Choice[];
-    items: ItemPolicy[];
-    hooks: HookPolicy[];
+    // The interface of each member that a type answers, and the structs with the answers.
+    interfaces: PolicyInterface[];
+    answers: PolicyRow[];
     // The ends of the captures of an arrow, by the arrow.
     environments: Map<uint32, Routine>;
     callables: Callables;
@@ -145,9 +144,8 @@ export class Tree {
         this.adapters = [];
         this.notes = [];
         this.policies = [];
-        this.choices = [];
-        this.items = [];
-        this.hooks = [];
+        this.interfaces = [];
+        this.answers = [];
         this.environments = new Map<uint32, Routine>();
         this.callables = new Callables();
         this.unwind = [];

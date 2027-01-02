@@ -1,34 +1,42 @@
-import { initializer } from "./numbers.js";
-import type { Type } from "../tree/type.js";
-import type { Expression } from "../tree/expression.js";
-import { withCaller } from "./runtime/executor.js";
-import { releaseHome } from "./runtime/items.js";
-import { ReadyTask, givesUnit, AsyncTask } from "../tree/routine.js";
-import { Aggregate, DefaultValue, Syntax, Reference, Literal, FieldAccess, Invoke, Cast } from "../tree/expression.js";
-import { typeName } from "./types.js";
-import { referenceCode } from "./loan.js";
-import { construction, childCode, directCode, declarationCode, initialAddress, invocation, lineValue } from "./code.js";
 import {
-    Declare,
-    Evaluate,
+    Aggregate,
+    Cast,
+    DefaultValue,
+    type Expression,
+    FieldAccess,
+    Invoke,
+    Literal,
+    Reference,
+    Syntax,
+} from "../tree/expression.js";
+import { AsyncTask, givesUnit, ReadyTask, type Routine } from "../tree/routine.js";
+import {
     Assign,
-    If,
-    While,
-    For,
-    ForEach,
-    Switch,
-    Try,
     Break,
     Continue,
-    Return,
-    Raise,
-    Yield,
+    Declare,
+    Evaluate,
+    For,
+    ForEach,
     Goto,
+    If,
+    Label,
+    Raise,
     ReleaseValue,
+    Return,
+    type Statement,
+    Switch,
+    Try,
+    While,
+    Yield,
 } from "../tree/statement.js";
-import type { Routine } from "../tree/routine.js";
-import { type Symbols } from "./types.js";
-import { Label, type Statement } from "../tree/statement.js";
+import type { Type } from "../tree/type.js";
+import { childCode, construction, declarationCode, directCode, initialAddress, invocation, lineValue } from "./code.js";
+import { referenceCode } from "./loan.js";
+import { initializer } from "./numbers.js";
+import { withCaller } from "./runtime/executor.js";
+import { releaseHome } from "./runtime/items.js";
+import { type Symbols, typeName } from "./types.js";
 
 function label(row: Routine, number: uint32): string {
     let name = row.lexical ? `L${row.method}_${number}` : `L${number}`;
@@ -152,10 +160,6 @@ function release(symbols: Symbols, value: ReleaseValue): string {
     if (!value.action.isEmpty()) {
         return `${symbols.support("Work")}<${symbols.spelling(value.action)}>.Push(ref pending, ref ${place});`;
     }
-    if (!value.forwarded.isEmpty()) {
-        const caller = symbols.executor.demanded ? ", " + symbols.executor.caller : "";
-        return collect(symbols, `default(${value.forwarded}).End(ref ${place}${caller});`, value.collect);
-    }
     const slot = value.slot;
     if (slot !== null) {
         return collect(
@@ -188,7 +192,7 @@ function release(symbols: Symbols, value: ReleaseValue): string {
         // The type of the receiver names every type parameter of the class.
         const target = member
             ? place + "." + symbols.method(symbols.body(hook))
-            : stored !== null
+            : stored !== null || value.generic
               ? symbols.qualified(symbols.body(hook))
               : symbols.applied(hook);
         call = `${target}(${args});`;

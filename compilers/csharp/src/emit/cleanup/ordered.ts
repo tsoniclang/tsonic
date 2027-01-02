@@ -1,30 +1,36 @@
-import { type Frame, mark } from "../frame/frame.js";
-import type { Source } from "../frame/source.js";
+import { Declare, type Sequence, type StatementKind } from "@core/bodies/statements";
+import { Enter, samePoint, type ScopeRef, StatementRef } from "@core/bodies/structure";
+import { rowAt, rowCount } from "@platform/list";
 import {
+    Action,
     type Arrive,
+    GeneralRef,
     Ordered,
     OrderedStart,
-    StepRef,
     type Region,
     ReleaseStorage,
-    GeneralRef,
-    Action,
+    StepRef,
 } from "@program/targets/control/cleanup";
-import { type Departure, EntryKey, FinalizeAt } from "@program/targets/control/events";
-import { rowAt, rowCount } from "@platform/list";
-import { Reference, Syntax } from "../../tree/expression.js";
-import { Try, If, Assign, Declare as NativeDeclare } from "../../tree/statement.js";
-import { flag, applyChanges, writeEnd } from "./ends.js";
-import { Direct } from "../../tree/routine.js";
-import type { TypeId } from "@types/rows/type-rows";
+import {
+    type Departure,
+    EntryKey,
+    FinalizeAt,
+    type ItemDelivery,
+    type Suspension,
+    type Use,
+} from "@program/targets/control/events";
 import { kindList } from "@types/domains/domains";
+import type { TypeId } from "@types/rows/type-rows";
 import { fieldAt, fieldRun, ownStruct } from "../../layout/class.js";
-import { armType } from "../../layout/typing.js";
-import { fieldSlot } from "../types/declared.js";
 import { Scopes, Written } from "../../layout/scopes.js";
-import { Declare, type Sequence, type StatementKind } from "@core/bodies/statements";
-import type { Use, Suspension, ItemDelivery } from "@program/targets/control/events";
-import { Enter, type ScopeRef, StatementRef, samePoint } from "@core/bodies/structure";
+import { armType } from "../../layout/typing.js";
+import { Reference, Syntax } from "../../tree/expression.js";
+import { Direct } from "../../tree/routine.js";
+import { Assign, Declare as NativeDeclare, If, Try } from "../../tree/statement.js";
+import { type Frame, mark } from "../frame/frame.js";
+import type { Source } from "../frame/source.js";
+import { fieldSlot } from "../types/declared.js";
+import { applyChanges, flag, writeEnd } from "./ends.js";
 
 export function suffix(frame: mut<Frame>, source: Source, region: Ordered, first: uint32, limit: uint32): void {
     const origin = frame.line;
@@ -192,17 +198,21 @@ export class Intervals {
 function inert(source: Source, root: TypeId): boolean {
     let todo: TypeId[] = [root];
     let seen = new Set<uint32>();
-    let scopes = new Scopes();
+    let scopes = new Scopes(null);
     for (let i: uint32 = 0; i < todo.len(); i += 1) {
         const id = todo[i];
         if (!seen.insert(id.position)) {
             continue;
         }
-        if (source.layout.shapes.selected.facts.hasDuty(id) || source.program.types.carrier(id) !== null) {
+        if (
+            source.program.types.open(id) ||
+            source.layout.shapes.selected.facts.hasDuty(id) ||
+            source.program.types.carrier(id) !== null
+        ) {
             return false;
         }
         const type = armType(source.layout.shapes, id);
-        const written = new Written(null, id, 0);
+        const written = new Written(id, 0);
         if (!type.storage() || type.indirect || type.foreign()) {
             return false;
         }

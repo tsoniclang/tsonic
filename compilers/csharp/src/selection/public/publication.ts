@@ -1,44 +1,43 @@
-import { localSpelling } from "../../layout/platform.js";
-import type { Facts } from "@program/targets/selection/facts";
-import { Host, Task } from "@program/targets/control/bodies";
-import { replace } from "lang:storage";
-import { optionalPayload } from "@program/types/type-contents";
-import { scalarInput, storedInput, copiedInput, selectedResult, wholeUnion } from "../../layout/loan.js";
-import type { TypeContents } from "@program/types/type-contents";
-import { needsHandle } from "./ownership.js";
-import { textOfType } from "@program/types/type-text";
-import { hostInput } from "../delegate.js";
-import type { Shapes } from "../../layout/size.js";
-import type { Field } from "@core/storage/layout";
-import { Cleanup } from "@core/storage/layout";
-import type { Program } from "@program/rows/program";
+import { Cleanup, type Field } from "@core/storage/layout";
 import { type List, rowAt, rowCount } from "@platform/list";
 import type { Entry } from "@program/rows/boundary";
+import type { Program } from "@program/rows/program";
+import { Host, Task } from "@program/targets/control/bodies";
 import { Refusal, siteOf, type SourceSite } from "@program/targets/refusal";
-import { kindAbsence, kindInterface, kindSequence, kindAsyncSequence } from "@types/domains/domains";
+import type { Facts } from "@program/targets/selection/facts";
+import { optionalPayload, type TypeContents } from "@program/types/type-contents";
+import { textOfType } from "@program/types/type-text";
 import {
-    kindError,
-    steps,
-    kindSlice,
-    kindCallable,
-    kindString,
-    kindTask,
+    kindAbsence,
     kindArray,
+    kindAsyncSequence,
+    kindBFloat16,
+    kindCallable,
+    kindError,
+    kindInterface,
     kindList,
     kindNever,
-    kindBFloat16,
+    kindSequence,
+    kindSlice,
+    kindString,
+    kindTask,
+    steps,
 } from "@types/domains/domains";
-import { Transport } from "../../tree/binding.js";
-import { Type } from "../../tree/type.js";
-import { armType, errorType, aggregateType, sequenceType, taskType, sequenceBlock } from "../../layout/typing.js";
-import { armTag, tagged, absence } from "../../layout/union.js";
 import type { TypeId } from "@types/rows/type-rows";
-import { Publication, Projection, PublicRoot } from "../../tree/publication.js";
-import { identity, ownStruct, fieldAt, fieldRun } from "../../layout/class.js";
+import { fieldAt, fieldRun, identity, ownStruct } from "../../layout/class.js";
+import { copiedInput, scalarInput, selectedResult, storedInput, wholeUnion } from "../../layout/loan.js";
+import { localSpelling } from "../../layout/platform.js";
+import type { Shapes } from "../../layout/size.js";
+import { aggregateType, armType, errorType, sequenceBlock, sequenceType, taskType } from "../../layout/typing.js";
+import { absence, armTag, tagged } from "../../layout/union.js";
+import { Transport } from "../../tree/binding.js";
+import { Projection, Publication, PublicRoot, type PublicType } from "../../tree/publication.js";
+import { Type } from "../../tree/type.js";
 import { transport } from "../arguments.js";
-
-import { Names, memberName } from "./names.js";
-import type { PublicType } from "../../tree/publication.js";
+import { hostInput } from "../delegate.js";
+import { memberName, Names } from "./names.js";
+import { needsHandle } from "./ownership.js";
+import { replace } from "lang:storage";
 
 function errorValue(shapes: Shapes, id: TypeId, arm: TypeId): Transport {
     const payload = errorType();
@@ -149,7 +148,7 @@ function publication(shapes: Shapes, entry: Entry, names: Names, ownership: Type
     const body = shapes.selected.body(shapes.selected.facts.bodies.instance(entry.instance), new Host());
     if (read) {
         const carrier = selectedResult(
-            shapes.table.routines.groups,
+            shapes.table.routines.definition(body.number),
             result.type,
             body.signature.result,
             wholeUnion(shapes.selected.unions.result(body.number)),

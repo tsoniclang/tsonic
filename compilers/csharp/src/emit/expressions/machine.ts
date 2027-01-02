@@ -166,7 +166,9 @@ export function emitMachine(
         }
         if (
             method.name === "End" &&
-            (source.layout.shapes.selected.facts.hasDuty(element) || storage(source.layout.shapes, element))
+            (source.program.types.open(element) ||
+                source.layout.shapes.selected.facts.hasDuty(element) ||
+                storage(source.layout.shapes, element))
         ) {
             const item = owner === null ? null : itemSlot(shapes, frame.scopes, owner, element);
             if (item !== null && !item.itemRelease.isEmpty()) {

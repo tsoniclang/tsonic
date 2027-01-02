@@ -107,7 +107,10 @@ export function leaving(
             ) {
                 const target = frame.homes.local(saved);
                 const type = frame.routine.variables[target].type;
-                if (type.storage() || source.layout.shapes.selected.facts.hasDuty(source.body.binding(saved).type)) {
+                if (
+                    type.storage() ||
+                    source.layout.shapes.table.routines.definition(source.body.number).end(saved).needed
+                ) {
                     frame.routine.variables[target].conditional = true;
                     frame.emit(new Declare(target, held, false));
                     const previous = frame.type;

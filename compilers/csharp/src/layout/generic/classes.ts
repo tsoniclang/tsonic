@@ -1,154 +1,96 @@
-import { typed } from "./spelling.js";
-import { Cleanup } from "@core/storage/layout";
-import { identifierKey } from "../../tree/item.js";
-import { Host } from "@program/targets/control/bodies";
-import { type Routines } from "./routines.js";
+// The one native declaration of each generic class, record and union, and everything that the spelling of a generic type
+// reads: the heads, the requirements of shared and the structs that answer them.
 import { Id } from "@base/identity/id";
 import { type Uint32Vector, zeros } from "@base/identity/uint32-vector";
-import type { ImplicitlyCopyable } from "@platform/core";
-import { rowAt, rowCount } from "@platform/list";
 import type { InstanceKey } from "@core/storage/key";
+import type { DeclarationId } from "@names/declarations/declaration";
+import { appendRow, createList, type List, rowAt } from "@platform/list";
 import type { Program } from "@program/rows/program";
 import type { Definitions } from "@program/targets/definitions";
-import { routineSubject } from "@program/targets/parameters/subject";
-import type { Selection } from "@program/targets/publication/select";
-import { ClassType, type TypeId, type TypeRow } from "@types/rows/type-rows";
-import { distinct } from "../../tree/item.js";
-import { argumentsOf, formKey, generic, openField } from "../application.js";
-import { fieldRun, ownStruct } from "../class.js";
-import { title } from "../platform.js";
+import { FromCaller, type Supplier } from "@program/targets/needs/answers";
+import type { Requirements } from "@program/targets/needs/carry";
+import { type Requirement, RequirementId } from "@program/targets/needs/need";
+import type { TypeId, TypeRow } from "@types/rows/type-rows";
+import { Type } from "../../tree/type.js";
+import { formKey, generic, openArm, shapeOf, typeOwner } from "../application.js";
+import { Asked, type Head, headNumber, Heads, HeadSources } from "./heads.js";
+import type { Limits } from "./loading.js";
+import { Members } from "./members.js";
 import { Policies } from "./policies.js";
-import { NativeParameter, shapeOf, Written } from "../scopes.js";
+import type { GenericSources } from "./sources.js";
 
-// A field whose native form the parameters of its class cannot write: an atomic word, a fixed array or F<T>. Its type
-// parameter stands after the policies under the name of the field. F<T> can have something to end, so it has a policy too.
-export class ExtraParameter implements ImplicitlyCopyable {
-    readonly field: uint32;
-    readonly name: string;
-    readonly policy: string;
-
-    constructor(field: uint32, name: string, policy: string) {
-        this.field = field;
-        this.name = name;
-        this.policy = policy;
-    }
-}
-
-// The one native declaration of a generic class, record or union.
 export class GenericForm {
-    // The first application. It supplies what is the same for all of them.
-    readonly type: TypeId;
+    // Null for a record or union that only a function writes, such as { key: K, value: V }.
+    readonly own: DeclarationId | null;
+    // One of its types, a closed one if there is any. It supplies what the declaration says for all of them.
+    type: TypeId;
     stem: string;
-    readonly names: NativeParameter[];
-    readonly extras: ExtraParameter[];
-    // The type parameter for the cleanup of the author if that has a body for each application.
-    readonly hook: string;
-    // The end of one application needs the executor, so the one End has it as an input.
-    called: boolean;
+    // What one application needs, the struct has for all of them: an end, an executor for it, an interior word.
+    flags: Type;
 
-    constructor(type: TypeId, names: owned<NativeParameter[]>, extras: owned<ExtraParameter[]>, hook: string) {
+    constructor(own: DeclarationId | null, type: TypeId) {
+        this.own = own;
         this.type = type;
         this.stem = "";
-        this.names = move(names);
-        this.extras = move(extras);
-        this.hook = hook;
-        this.called = false;
-    }
-
-    // Map<K, V, KItems, VItems>
-    definition(): string {
-        const names = this.list();
-        return names.len() === 0 ? this.stem : this.stem + "<" + names.join(", ") + ">";
-    }
-
-    // K, V, KItems, VItems, TWord
-    list(): string[] {
-        let result = parameterNames(this.names, this.extras);
-        if (!this.hook.isEmpty()) {
-            result.push(this.hook);
-        }
-        return move(result);
-    }
-
-    extra(field: uint32): ExtraParameter | null {
-        for (const row of this.extras) {
-            if (row.field === field) {
-                return row;
-            }
-        }
-        return null;
+        this.flags = new Type("");
     }
 }
 
-function parameterNames(names: NativeParameter[], extras: ExtraParameter[]): string[] {
-    let result: string[] = [];
-    for (const row of names) {
-        if (!row.name.isEmpty()) {
-            result.push(row.name);
-        }
-    }
-    for (const row of names) {
-        if (!row.policy.isEmpty()) {
-            result.push(row.policy);
-        }
-    }
-    for (const row of extras) {
-        result.push(row.name);
-    }
-    for (const row of extras) {
-        if (!row.policy.isEmpty()) {
-            result.push(row.policy);
-        }
-    }
-    return move(result);
-}
-
-// Every generic declaration of the program, selected before the closed layouts.
 export class Generics {
-    readonly policies: Policies;
-    // By member of a policy, in the order of `policies.members`.
-    private names: string[];
+    readonly asked: origins<Asked, sources>;
+    readonly heads: Heads;
+    policies: Policies;
+    // By requirement: a definition that hands on what its own caller gave for it.
+    private readonly handed: List<Supplier>;
+    private readonly program: borrow<Program, sources>;
+    private readonly source: borrow<Definitions, sources>;
     private forms: GenericForm[];
-    // By closed type: its form plus one.
+    // By type, open or closed: its form plus one.
     private index: Uint32Vector;
-    private readonly style: boolean;
 
-    constructor(program: Program, selected: Selection, definitions: Definitions, routines: Routines, style: boolean) {
-        this.policies = new Policies(program, selected, definitions, routines);
-        this.names = memberNames(selected, routines, this.policies.members, style);
+    constructor(sources: GenericSources, limits: Limits, style: boolean) {
+        const program: borrow<Program> = sources.program;
+        const source: borrow<Definitions> = sources.definitions;
+        const requirements: borrow<Requirements> = sources.requirements;
+        this.program = program;
+        this.source = source;
+        this.asked = new Asked(requirements, new Members(program, requirements.declared(), style));
+        this.heads = new Heads(new HeadSources(program, source, this.asked, limits, style));
+        this.policies = new Policies(program, source, this.asked);
+        let handed = createList<Supplier>();
+        for (let i: uint32 = 0; i < requirements.count(); i += 1) {
+            appendRow<Supplier>(handed, new FromCaller(new Id<Requirement>(i)));
+        }
+        this.handed = move(handed);
         this.forms = [];
-        this.style = style;
         this.index = zeros(program.types.count());
-        let keys = new Map<uint32, uint32>();
+        let known = new Map<uint32, uint32>();
         for (let i: uint32 = 0; i < program.types.count(); i += 1) {
             const type = new Id<TypeRow>(i);
-            if (!generic(program, definitions, type)) {
+            if (!generic(program, source, type)) {
                 continue;
             }
-            const key = formKey(program, definitions, type);
-            const known = keys.get(key);
-            if (known === null) {
-                this.declare(program, definitions, routines, type);
-                keys.set(key, this.forms.len());
-                this.index.replace(i, this.forms.len());
-            } else {
-                this.index.replace(i, known);
+            const key = formKey(program, source, type);
+            const old = known.get(key);
+            const form = old ?? this.forms.len() + 1;
+            if (old === null) {
+                this.forms.push(new GenericForm(typeOwner(program, source, type), type));
+                known.set(key, form);
+            } else if (program.types.open(this.forms[form - 1].type) && !program.types.open(type)) {
+                this.forms[form - 1].type = type;
             }
-            if (selected.facts.needsExecutorRelease(type)) {
-                this.forms[this.index.at(i) - 1].called = true;
-            }
+            this.index.replace(i, form);
         }
     }
 
-    // The name of a policy member: Same, or that of the chosen function.
-    member(member: uint32): string {
-        const members: borrow<uint32[]> = this.policies.members;
-        for (let i: uint32 = 0; i < members.len(); i += 1) {
-            if (members[i] === member) {
-                return this.names[i];
-            }
-        }
-        throw new Error("Missing a policy member");
+    // The declared union or record behind a type, and the alternative in it.
+    pattern(type: TypeId): TypeId {
+        const shape = shapeOf(this.program, this.source, type);
+        return shape === null ? type : shape.pattern;
+    }
+
+    arm(union: TypeId, arm: TypeId): TypeId {
+        return openArm(this.program, this.source, union, arm);
     }
 
     form(type: TypeId): borrow<GenericForm | null, this> {
@@ -163,9 +105,9 @@ export class Generics {
     }
 
     // The struct that declares a type: its form, or the type itself.
-    product(program: Program, type: TypeId): uint32 {
+    product(type: TypeId): uint32 {
         const form = this.number(type);
-        return form === null ? type.position : program.types.count() + form;
+        return form === null ? type.position : this.program.types.count() + form;
     }
 
     count(): uint32 {
@@ -180,125 +122,41 @@ export class Generics {
         this.forms[number].stem = stem;
     }
 
-    // The parameters in the scope of a body: those of its class, then its own. An own parameter that stands for one of the
-    // class has the name of that one.
-    routine(
-        program: Program,
-        selected: Selection,
-        definitions: Definitions,
-        id: Id<InstanceKey>,
-        taken: mut<Set<string>>,
-    ): NativeParameter[] {
-        let names: NativeParameter[] = [];
-        const subject = routineSubject(program, selected, id);
-        const owner = subject.owner;
-        const form: borrow<GenericForm | null> = owner === null ? null : this.form(owner);
-        if (form !== null) {
-            for (const row of form.names) {
-                names.push(row);
-                taken.insert(row.name);
-            }
-        }
-        const declaration = program.generic(id);
-        const formals = definitions.formals(id);
-        for (let i = subject.offset; i < subject.count; i += 1) {
-            const at = i - subject.offset;
-            const alias = subject.alias(program, i);
-            if (alias !== null && alias < names.len()) {
-                names.push(names[alias]);
-                continue;
-            }
-            if (declaration === null || at >= rowCount(formals)) {
-                throw new Error("Missing the own parameter of a function");
-            }
-            const source = rowAt(formals, at).name;
-            if (!typed(program, subject.actual(program, i))) {
-                names.push(new NativeParameter("", "", declaration.position, at));
-                continue;
-            }
-            const name = distinct(title(source ?? `T${at + 1}`, this.style), taken);
-            const policy = this.policies.has(declaration.position, at) ? distinct(name + "Items", taken) : "";
-            names.push(new NativeParameter(name, policy, declaration.position, at));
-        }
-        return move(names);
+    flag(this: mut<Generics>, number: uint32, flags: owned<Type>): void {
+        this.forms[number].flags = move(flags);
     }
 
-    private declare(
-        this: mut<Generics>,
-        program: Program,
-        source: Definitions,
-        routines: Routines,
-        type: TypeId,
-    ): void {
-        let taken = new Set<string>();
-        let names: NativeParameter[] = [];
-        const shape = program.types.at(type).shape;
-        const use = argumentsOf(program, source, new Written(null, type, 0));
-        let sources: string[] = [];
-        if (is<ClassType>(shape)) {
-            const formals = source.formals(type);
-            for (let i: uint32 = 0; i < use.len(); i += 1) {
-                const name = i < rowCount(formals) ? rowAt(formals, i).name : null;
-                sources.push(name ?? `T${i + 1}`);
-            }
-        } else {
-            const pattern = shapeOf(program, source, type);
-            for (let i: uint32 = 0; i < use.len(); i += 1) {
-                const name = pattern === null ? null : rowAt(pattern.parameters, i).name;
-                sources.push(name ?? `T${i + 1}`);
-            }
-        }
-        for (let i: uint32 = 0; i < sources.len(); i += 1) {
-            const omitted = routines.omits(use[i].declaration, use[i].position);
-            const native =
-                !omitted && typed(program, use[i].actual.type) ? distinct(title(sources[i], this.style), taken) : "";
-            names.push(new NativeParameter(native, "", use[i].declaration, use[i].position));
-        }
-        for (let i: uint32 = 0; i < names.len(); i += 1) {
-            const name = names[i].name;
-            if (!name.isEmpty() && this.policies.has(use[i].declaration, use[i].position)) {
-                const policy = distinct(name + "Items", taken);
-                names[i] = new NativeParameter(name, policy, use[i].declaration, use[i].position);
-            }
-        }
-        let extras: ExtraParameter[] = [];
-        if (ownStruct(program, type)) {
-            const fields = fieldRun(program, type);
-            for (let i: uint32 = 0; i < fields.count; i += 1) {
-                const field = program.field(program.at(fields, i));
-                const written = new Written(openField(program, source, type, i), field.type, 0);
-                if (!routines.spells(program, source, written)) {
-                    const name = distinct("T" + title(field.name, true), taken);
-                    const ends = program.types.carrier(field.type) === null;
-                    extras.push(new ExtraParameter(i, name, ends ? distinct(name + "Items", taken) : ""));
-                }
-            }
-        }
-        const cleanup = program.cleanup(type);
-        let hook = "";
-        if (is<Cleanup>(cleanup) && cleanup.hook !== null && routines.hooked(program, source, type)) {
-            hook = distinct("TEnd", taken);
-        }
-        this.forms.push(new GenericForm(type, move(names), move(extras), hook));
+    head(form: GenericForm): borrow<Head, this> {
+        return this.heads.at(this.headNumber(form));
     }
-}
 
-// Two chosen functions with the same name stay two members.
-function memberNames(selected: Selection, routines: Routines, members: uint32[], style: boolean): string[] {
-    let taken = new Set<string>();
-    for (const name of ["Releases", "Copy", "Release", "Same"]) {
-        taken.insert(name);
-    }
-    let names: string[] = [];
-    for (const member of members) {
-        if (member === 0) {
-            names.push("Same");
-            continue;
+    headNumber(form: GenericForm): uint32 {
+        const own = form.own;
+        const head = own === null ? this.heads.ofShape(this.pattern(form.type)) : this.heads.number(own);
+        if (head === null) {
+            throw new Error("A declaration without its head");
         }
-        const sample = routines.sample(member);
-        const number = sample === null ? member - 1 : sample.position;
-        const name = selected.body(number, new Host()).definition.name;
-        names.push(distinct(identifierKey(title(name ?? "choose", style)), taken));
+        return head;
     }
-    return move(names);
+
+    handedOn(requirement: RequirementId): borrow<Supplier, this> {
+        return rowAt(this.handed, requirement.position);
+    }
+
+    // Map<K, V, KItems, VItems>, as the declaration itself writes it.
+    definition(form: GenericForm): string {
+        const names = this.head(form).names();
+        return names.len() === 0 ? form.stem : `${form.stem}<${names.join(", ")}>`;
+    }
+
+    // The head of a function, without the parameters of its class. Null for one without parameters of its own.
+    routine(id: Id<InstanceKey>): borrow<Head | null, this> {
+        const number = this.routineNumber(id);
+        return number === null ? null : this.heads.at(number);
+    }
+
+    routineNumber(id: Id<InstanceKey>): uint32 | null {
+        const own = this.program.generic(id);
+        return own === null ? null : this.heads.number(own);
+    }
 }

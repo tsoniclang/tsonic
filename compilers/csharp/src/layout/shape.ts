@@ -1,16 +1,16 @@
-import { blockKind, nativeBlock, wide } from "./backing.js";
-import { typed } from "./generic/spelling.js";
-import { type InstanceKey } from "@core/storage/key";
-import { type Facts } from "@program/targets/selection/facts";
-import { formKey, argumentsOf } from "./application.js";
-import { routineSubject } from "@program/targets/parameters/subject";
-import { PairIndex } from "@base/identity/pair-index";
 import { Id } from "@base/identity/id";
+import { IdList } from "@base/identity/list";
+import { PairIndex } from "@base/identity/pair-index";
 import { type Uint32Vector, zeros } from "@base/identity/uint32-vector";
-import type { Field, ClassLayout } from "@core/storage/layout";
+import type { InstanceKey } from "@core/storage/key";
+import type { ClassLayout, Field } from "@core/storage/layout";
+import { rowAt, rowCount } from "@platform/list";
 import type { Program } from "@program/rows/program";
 import type { Definitions } from "@program/targets/definitions";
+import { Requirements } from "@program/targets/needs/carry";
+import { type Need, type NeedId, Shape } from "@program/targets/needs/need";
 import type { Selection } from "@program/targets/publication/select";
+import type { Facts } from "@program/targets/selection/facts";
 import { optionalPayload } from "@program/types/type-contents";
 import { roleSimdPacked } from "@source/facts";
 import {
@@ -26,19 +26,22 @@ import {
 import { whole } from "@types/domains/integers";
 import type { Scalar } from "@types/domains/value";
 import { carrierBlock } from "@types/rows/carrier";
-import { ClassType, type TypeId, type TypeRow } from "@types/rows/type-rows";
+import { ClassType, RecordType, type TypeId, type TypeRow } from "@types/rows/type-rows";
 import { Literal } from "../tree/expression.js";
 import { distinct, identifierKey } from "../tree/item.js";
 import { Type } from "../tree/type.js";
+import { argumentsOf, shapeOf, typed } from "./application.js";
+import { blockKind, nativeBlock, wide } from "./backing.js";
 import { fieldAt, fieldRun, identity, inlineCount, ownStruct, platformOwner } from "./class.js";
-import { loanCells } from "./loan.js";
-import { productName, qualifiedProduct, reservedProduct } from "./generic/naming.js";
-import { className, type Declarations, title } from "./platform.js";
-import { shapeOf, Written } from "./scopes.js";
-import { nameStorage, separate, Shapes, ShapeTable } from "./size.js";
-import { aggregateType, armType, plainType, itemType } from "./typing.js";
-import { carrierName, nullablePayload, payloadNames, tagged } from "./union.js";
 import { type GenericForm, Generics } from "./generic/classes.js";
+import { productName, qualifiedProduct, reservedProduct } from "./generic/naming.js";
+import { policyClass, policyClosed, policyExcluded, policyOptional, type PolicyStruct } from "./generic/policies.js";
+import type { GenericSources } from "./generic/sources.js";
+import { loanCells } from "./loan.js";
+import { className, type Declarations, title } from "./platform.js";
+import { nameStorage, separate, Shapes, ShapeTable } from "./size.js";
+import { aggregateType, armType, closedItem, plainType } from "./typing.js";
+import { armTag, carrierName, nullablePayload, payloadNames, tagged } from "./union.js";
 
 export function scalarLiteral(value: Scalar): Literal | null {
     const type = plainType(value.kind);
@@ -80,8 +83,7 @@ function formNames(program: Program, generics: Generics, products: TypeId[]): Ma
     let first = new Map<uint32, uint32>();
     let several = new Set<uint32>();
     for (const product of products) {
-        const written = generics.form(product);
-        if (!tagged(program, product) || (written !== null && !written.type.same(product))) {
+        if (!tagged(program, product)) {
             continue;
         }
         for (let i: uint32 = 0; i < program.types.memberCount(product); i += 1) {
@@ -90,10 +92,11 @@ function formNames(program: Program, generics: Generics, products: TypeId[]): Ma
             if (form === null) {
                 continue;
             }
+            const tag = armTag(program, generics, product, arm);
             const known = first.get(form);
             if (known === null) {
-                first.set(form, arm.position);
-            } else if (known !== arm.position) {
+                first.set(form, tag);
+            } else if (known !== tag) {
                 several.insert(form);
             }
         }
@@ -101,20 +104,21 @@ function formNames(program: Program, generics: Generics, products: TypeId[]): Ma
     let names = new Map<uint32, string>();
     for (const entry of first) {
         if (!several.contains(entry.key)) {
-            names.set(entry.value, generics.at(entry.key).stem);
+            names.set(entry.value - 1, generics.at(entry.key).stem);
         }
     }
     return move(names);
 }
 
 export function prepareShapes(
-    program: Program,
+    sources: GenericSources,
     selected: Selection,
     owners: Map<uint32, string>,
     declarations: Declarations,
     styleNames: boolean,
-): origins<ShapeTable, program | selected> {
-    let table = new ShapeTable(program, selected, styleNames);
+): origins<ShapeTable, sources | selected> {
+    const program: borrow<Program> = sources.program;
+    let table = new ShapeTable(sources, selected, styleNames);
     let indices = zeros(program.types.count());
     let aggregates: Type[] = [];
     const cells = loanCells(new Shapes(program, table, selected, owners, declarations));
@@ -192,6 +196,7 @@ export function prepareShapes(
     }
     joinFlags(program, selected, table, indices, aggregates);
     namePolicies(program, selected, table, used);
+    nameMembers(program, selected, table);
     table.payloads = payloadNames(
         program,
         table.generics,
@@ -228,9 +233,10 @@ function formStem(program: Program, selected: Selection, definitions: Definition
         return definitions.unionName(type);
     }
     let words: string[] = [];
-    const fields = fieldRun(program, type);
-    for (let i: uint32 = 0; i < fields.count; i += 1) {
-        words.push(title(program.field(program.at(fields, i)).name, true));
+    if (is<RecordType>(shape)) {
+        for (let i: uint32 = 0; i < shape.names.count; i += 1) {
+            words.push(title(program.types.fieldName(type, i), true));
+        }
     }
     return words.len() === 0 ? selected.facts.names.type(type) : words.join("");
 }
@@ -272,32 +278,49 @@ function joinCells(program: Program, table: ShapeTable, cells: Set<uint32>): Set
 }
 
 // An argument with an atomic word or an interior cell. Its parameter is read through `ref` in every application.
-function interiorParameters(shapes: Shapes): PairIndex {
+function interiorParameters(shapes: Shapes): Set<uint32> {
     const program: borrow<Program> = shapes.program;
     const table: borrow<ShapeTable> = shapes.table;
-    let result = new PairIndex();
+    let result = new Set<uint32>();
     for (let i: uint32 = 0; i < program.types.count(); i += 1) {
         const type = new Id<TypeRow>(i);
         if (program.types.open(type)) {
             continue;
         }
-        for (const use of argumentsOf(program, table.definitions, new Written(null, type, 0))) {
-            if (interiorValue(shapes, use.actual.type)) {
-                result.insert(use.declaration, use.position, 1);
+        for (const use of argumentsOf(program, table.definitions, type)) {
+            if (interiorValue(shapes, use.actual)) {
+                result.insert(use.formal.position);
             }
         }
     }
     const facts: borrow<Facts> = shapes.selected.facts;
     for (let i: uint32 = 0; i < program.instances(); i += 1) {
         const id = new Id<InstanceKey>(i);
-        const declaration = facts.index.body(i) ? program.generic(id) : null;
-        if (declaration === null) {
+        const own = facts.index.body(i) ? program.generic(id) : null;
+        if (own === null) {
             continue;
         }
-        const subject = routineSubject(program, shapes.selected, id);
-        for (let j = subject.offset; j < subject.count; j += 1) {
-            if (interiorValue(shapes, subject.actual(program, j))) {
-                result.insert(declaration.position, j - subject.offset, 1);
+        const formals = table.definitions.formals(own);
+        for (let j: uint32 = 0; j < rowCount(formals); j += 1) {
+            const formal = rowAt(formals, j).type;
+            const actual = table.definitions.argument(id, formal);
+            if (actual !== null && interiorValue(shapes, actual)) {
+                result.insert(formal.position);
+            }
+        }
+    }
+    // The type of a field that C# cannot write, such as T[N] with an atomic T.
+    const requirements: borrow<Requirements> = table.generics.asked.requirements;
+    for (let i: uint32 = 0; i < requirements.declared().count(); i += 1) {
+        const id: NeedId = new Id<Need>(i);
+        const need: borrow<Need> = requirements.need(id);
+        if (!is<Shape>(need.fact)) {
+            continue;
+        }
+        const types: borrow<IdList<TypeRow>> = requirements.range(id).types;
+        for (let j: uint32 = 0; j < types.count(); j += 1) {
+            if (interiorValue(shapes, types.at(j))) {
+                result.insert(need.subject.position);
             }
         }
     }
@@ -305,23 +328,23 @@ function interiorParameters(shapes: Shapes): PairIndex {
 }
 
 function interiorValue(shapes: Shapes, type: TypeId): boolean {
-    return (
-        typed(shapes.program, type) &&
-        !shapes.program.types.open(type) &&
-        itemType(shapes, null, new Written(null, type, 0)).interior
-    );
+    return typed(shapes.program, type) && !shapes.program.types.open(type) && closedItem(shapes, type).interior;
 }
 
-// What one application needs, the struct has for all of them.
+// What one application needs, the struct has for all of them. It can be copied if one application can.
 function joinFlags(
     program: Program,
     selected: Selection,
-    table: ShapeTable,
+    table: mut<ShapeTable>,
     indices: Uint32Vector,
     aggregates: mut<Type[]>,
 ): void {
-    let interior = zeros(table.generics.count());
-    let retained = zeros(table.generics.count());
+    for (let form: uint32 = 0; form < table.generics.count(); form += 1) {
+        let flags = new Type("");
+        flags.product = program.types.count() + form;
+        flags.moveOnly = true;
+        table.generics.flag(form, move(flags));
+    }
     for (let i: uint32 = 0; i < program.types.count(); i += 1) {
         const type = new Id<TypeRow>(i);
         const form = table.generics.number(type);
@@ -329,20 +352,25 @@ function joinFlags(
         if (form === null || index === 0) {
             continue;
         }
-        if (aggregates[index - 1].interior) {
-            interior.replace(form, 1);
-        }
-        if (aggregates[index - 1].retained || selected.facts.hasDuty(type)) {
-            retained.replace(form, 1);
-        }
+        const one: borrow<Type> = aggregates[index - 1];
+        let flags = table.generics.at(form).flags;
+        flags.union = one.union;
+        flags.indirect = one.indirect;
+        flags.separate = one.separate;
+        flags.interior = flags.interior || one.interior;
+        flags.retained = flags.retained || one.retained || selected.facts.hasDuty(type);
+        flags.called = flags.called || selected.facts.needsExecutorRelease(type);
+        flags.moveOnly = flags.moveOnly && one.moveOnly;
+        table.generics.flag(form, move(flags));
     }
     for (let i: uint32 = 0; i < program.types.count(); i += 1) {
         const form = table.generics.number(new Id<TypeRow>(i));
         const index = indices.at(i);
         if (form !== null && index !== 0) {
-            aggregates[index - 1].interior = interior.at(form) !== 0;
-            aggregates[index - 1].retained = retained.at(form) !== 0;
-            aggregates[index - 1].product = program.types.count() + form;
+            const flags: borrow<Type> = table.generics.at(form).flags;
+            aggregates[index - 1].interior = flags.interior;
+            aggregates[index - 1].retained = flags.retained;
+            aggregates[index - 1].product = flags.product;
         }
     }
 }
@@ -368,20 +396,49 @@ function namePolicies(program: Program, selected: Selection, table: mut<ShapeTab
             table.endNames.set(i, policy);
         }
     }
-    for (let i: uint32 = 0; i < table.generics.count(); i += 1) {
-        const form: borrow<GenericForm> = table.generics.at(i);
-        const key = formKey(program, table.definitions, form.type);
-        if (table.generics.policies.shared(key).len() !== 0) {
-            const stem = identifierKey(
-                className(title(formStem(program, selected, table.definitions, form.type), true)),
-            );
-            let policy = distinct(stem, stemsForEnds);
-            while (used.contains("Items" + policy)) {
-                policy = distinct(stem, stemsForEnds);
-            }
-            table.formNames.set(i, policy);
-        }
+}
+
+// HashRow, HashWrap, SameMaybe, NoClone, Number3. The member gives the first word and the type the second.
+function nameMembers(program: Program, selected: Selection, table: mut<ShapeTable>): void {
+    let used = new Set<string>();
+    for (let i: uint32 = 0; i < table.generics.asked.members.count(); i += 1) {
+        used.insert(table.generics.asked.members.at(i).name + "Items");
     }
+    for (let i: uint32 = 0; i < table.generics.policies.count(); i += 1) {
+        const row: borrow<PolicyStruct> = table.generics.policies.at(i);
+        const name = identifierKey(policyName(program, table, row));
+        table.generics.policies.name(i, distinct(name, used));
+    }
+}
+
+function policyName(program: Program, table: ShapeTable, row: PolicyStruct): string {
+    const number = row.member;
+    const member = number === null ? "Number" : table.generics.asked.members.at(number).name;
+    switch (row.kind) {
+        case policyClosed:
+            return (
+                member + (number === null ? digits(program, row.term) : (table.endNames.get(row.term.position) ?? ""))
+            );
+        case policyClass:
+            return member + formStemOf(table, row.term);
+        case policyOptional:
+            return member + "Maybe";
+        case policyExcluded:
+            return "No" + member;
+        default:
+            return member;
+    }
+}
+
+function formStemOf(table: ShapeTable, type: TypeId): string {
+    const form: borrow<GenericForm | null> = table.generics.form(type);
+    return form === null ? "" : form.stem;
+}
+
+function digits(program: Program, term: TypeId): string {
+    const value = program.types.staticValue(term);
+    const literal = is<string>(value) ? null : scalarLiteral(value);
+    return literal === null ? "" : literal.digits;
 }
 
 // Follow only in-place ownership. An indirect edge ends the search even

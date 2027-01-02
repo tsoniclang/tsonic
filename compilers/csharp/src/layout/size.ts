@@ -1,26 +1,25 @@
-import { PairIndex } from "@base/identity/pair-index";
-import type { SelectedBody } from "@program/targets/control/bodies";
-import { Generics } from "./generic/classes.js";
-import { Operations } from "./generic/operation.js";
-import { Routines } from "./generic/routines.js";
-import { Definitions } from "@program/targets/definitions";
-import type { Facts } from "@program/targets/selection/facts";
-import { Addressed } from "./address.js";
-import { rowAt, rowCount } from "@platform/list";
-import { BindingRef } from "@core/bodies/structure";
-import { Host } from "@program/targets/control/bodies";
-import type { Selection } from "@program/targets/publication/select";
-import type { ImplicitlyCopyable } from "@platform/core";
 import { Id } from "@base/identity/id";
-import { zeros, type Uint32Vector } from "@base/identity/uint32-vector";
-import type { TypeRow } from "@types/rows/type-rows";
-import type { Type } from "../tree/type.js";
-import { type Declarations, title, valueName } from "./platform.js";
+import { type Uint32Vector, zeros } from "@base/identity/uint32-vector";
+import { BindingRef } from "@core/bodies/structure";
 import type { Field } from "@core/storage/layout";
+import type { ImplicitlyCopyable } from "@platform/core";
+import { rowAt, rowCount } from "@platform/list";
 import type { Program } from "@program/rows/program";
-import type { TypeId } from "@types/rows/type-rows";
-import { kindUnion, kindArray } from "@types/domains/domains";
-import { identity, fieldAt, ownStruct, platformOwner } from "./class.js";
+import { Host, type SelectedBody } from "@program/targets/control/bodies";
+import type { Definitions } from "@program/targets/definitions";
+import type { Selection } from "@program/targets/publication/select";
+import type { Written } from "@program/targets/publication/written";
+import type { Facts } from "@program/targets/selection/facts";
+import { kindArray, kindUnion } from "@types/domains/domains";
+import { ClassType, type TypeId, type TypeRow } from "@types/rows/type-rows";
+import type { Type } from "../tree/type.js";
+import { Addressed } from "./address.js";
+import { fieldAt, identity, ownStruct, platformOwner } from "./class.js";
+import { Generics } from "./generic/classes.js";
+import { Limits } from "./generic/loading.js";
+import { Routines } from "./generic/routines.js";
+import type { GenericSources } from "./generic/sources.js";
+import { type Declarations, title, valueName } from "./platform.js";
 
 // All product fields and union data arms coexist. A managed link cuts
 // the inline size walk, including the edge back into a recursive type.
@@ -183,19 +182,40 @@ function joinForms(program: Program, generics: Generics, flags: mut<Uint32Vector
     }
 }
 
-function openLists(program: Program, selected: Selection, routines: Routines): Set<uint32> {
+// The groups of every application, since a list is made in one body and kept in another.
+function openLists(sources: GenericSources, selected: Selection, routines: Routines): Set<uint32> {
+    const program: borrow<Program> = sources.program;
+    const written: borrow<Written> = sources.requirements.declared().written;
     let result = new Set<uint32>();
-    for (let i: uint32 = 0; i < program.instances(); i += 1) {
-        if (!selected.facts.index.body(i) || !routines.open(i)) {
+    for (let i: uint32 = 0; i < routines.count(); i += 1) {
+        if (!selected.facts.index.body(i)) {
             continue;
         }
-        const body = selected.body(i, new Host());
+        const body = routines.body(i);
+        const closed = selected.body(i, new Host());
         for (let j: uint32 = 0; j < rowCount(body.bindings); j += 1) {
             const row = rowAt(body.bindings, j);
-            const needs = row.storage.list;
-            if (needs !== null && row.declared !== null && program.types.open(row.declared)) {
-                result.insert(needs.group);
+            if (row.storage.list === null || !program.types.open(row.type)) {
+                continue;
             }
+            const local = written.binding(routines.identity(i), new BindingRef(body.owner, j));
+            const list = local === null ? null : closed.binding(local).storage.list;
+            if (list !== null) {
+                result.insert(list.group);
+            }
+        }
+    }
+    return move(result);
+}
+
+// One closed type of each class. It says what the declaration says for all of them, such as the native type behind it.
+function closedSamples(program: Program): Map<uint32, uint32> {
+    let result = new Map<uint32, uint32>();
+    for (let i: uint32 = 0; i < program.types.count(); i += 1) {
+        const type = new Id<TypeRow>(i);
+        const shape = program.types.at(type).shape;
+        if (is<ClassType>(shape) && !program.types.open(type) && !result.containsKey(shape.declaration.position)) {
+            result.set(shape.declaration.position, i);
         }
     }
     return move(result);
@@ -204,14 +224,14 @@ function openLists(program: Program, selected: Selection, routines: Routines): S
 export class ShapeTable {
     loanCells: Set<uint32>;
     endNames: Map<uint32, string>;
-    // By generic declaration: the name of its one policy, if it has one.
-    formNames: Map<uint32, string>;
-    generics: Generics;
-    // The parameters that stand for a value with an atomic word or an interior cell in one of the applications, by
-    // declaration and position. Such a value is read through `ref`.
-    interiors: PairIndex;
-    readonly routines: origins<Routines, program | selected>;
-    readonly definitions: origins<Definitions, program | selected>;
+    generics: origins<Generics, sources>;
+    // The parameters that stand for a value with an atomic word or an interior cell in one of the applications. Such a
+    // value is read through `ref`.
+    interiors: Set<uint32>;
+    readonly routines: origins<Routines, sources | selected>;
+    readonly definitions: borrow<Definitions, sources>;
+    readonly limits: Limits;
+    readonly samples: Map<uint32, uint32>;
     // The storage groups of lists that a body for several applications keeps: it knows the type of an element only as T.
     readonly openLists: Set<uint32>;
     styleNames: boolean;
@@ -225,19 +245,20 @@ export class ShapeTable {
     aggregates: Type[];
     payloads: Map<uint32, string>;
 
-    constructor(program: Program, selected: Selection, style: boolean) {
+    constructor(sources: GenericSources, selected: Selection, style: boolean) {
+        const program: borrow<Program> = sources.program;
         this.loanCells = new Set<uint32>();
         this.endNames = new Map<uint32, string>();
-        this.formNames = new Map<uint32, string>();
         let platform = zeros(program.types.count());
         let flags = zeros(program.types.count());
-        const operations = new Operations(program);
-        this.definitions = new Definitions(program, selected, operations.forms(program));
+        const limits = new Limits(program, sources.definitions);
+        this.definitions = sources.definitions;
+        this.samples = closedSamples(program);
         this.addressed = new Addressed(program, selected);
         this.styleNames = style;
-        this.routines = new Routines(program, selected, this.definitions, move(operations));
-        this.openLists = openLists(program, selected, this.routines);
-        const generics = new Generics(program, selected, this.definitions, this.routines, style);
+        this.routines = new Routines(sources, selected);
+        this.openLists = openLists(sources, selected, this.routines);
+        const generics = new Generics(sources, limits, style);
         lastingRows(program, selected, flags);
         let pending: Measure[] = [];
         let sizes = zeros(program.types.count());
@@ -249,7 +270,7 @@ export class ShapeTable {
             if (platformOwner(program, type)) {
                 platform.replace(i, 1);
             }
-            if (this.routines.boxed(type)) {
+            if (limits.boxed(type)) {
                 flags.replace(i, 1);
             }
         }
@@ -272,8 +293,9 @@ export class ShapeTable {
         }
         joinNullable(program, this.addressed, flags, sizes);
         joinForms(program, generics, flags, sizes);
+        this.limits = move(limits);
         this.generics = move(generics);
-        this.interiors = new PairIndex();
+        this.interiors = new Set<uint32>();
         selected.facts.contents.owned().spread(platform);
         let released = zeros(program.types.count());
         for (let i: uint32 = 0; i < program.types.count(); i += 1) {
@@ -311,9 +333,19 @@ export class Shapes {
         this.table = table;
     }
 
-    // The body that is written for a function: the shared one, or the one of this application.
+    // The one body that is written for a function, with the parameters of the declaration in it.
     body(number: uint32): borrow<SelectedBody, this> {
-        return this.table.routines.body(this.selected, number);
+        return this.table.routines.body(number);
+    }
+
+    // A closed type of the same declaration, for what does not depend on the arguments.
+    sample(type: TypeId): TypeId {
+        if (!this.program.types.open(type)) {
+            return type;
+        }
+        const shape = this.program.types.at(type).shape;
+        const closed = is<ClassType>(shape) ? this.table.samples.get(shape.declaration.position) : null;
+        return closed === null ? type : new Id<TypeRow>(closed);
     }
 }
 
@@ -329,11 +361,6 @@ export function fits(shapes: Shapes, element: TypeId, count: uint32): boolean {
     const size = shapes.table.sizes.at(element.position);
     const width: uint32 = size <= 3 || identity(shapes.program, element) ? 1 : size - 2;
     return count <= inlinePlaces / width;
-}
-
-function storageOwner(program: Program, table: ShapeTable, type: TypeId): uint32 {
-    const form = table.generics.number(type);
-    return form === null ? type.position : program.types.count() + form;
 }
 
 function storageSuffix(owner: string, names: Set<string> | null, copy: boolean): string {
@@ -382,7 +409,7 @@ export function nameStorage(program: Program, selected: Selection, table: mut<Sh
         if (!name.startsWith("Take") && !name.startsWith("End") && !name.startsWith("Copy")) {
             continue;
         }
-        const id = storageOwner(program, table, owner);
+        const id = table.generics.product(owner);
         if (!names.containsKey(id)) {
             names.set(id, new Set<string>());
         }
@@ -398,7 +425,7 @@ export function nameStorage(program: Program, selected: Selection, table: mut<Sh
             continue;
         }
         const type = new Id<TypeRow>(p);
-        const methods = names.get(storageOwner(program, table, type));
+        const methods = names.get(table.generics.product(type));
         const stem = value.keyword;
         const name =
             selected.facts.names.home(type) === null

@@ -331,7 +331,7 @@ export class Frame {
         }
         layout.requests = move(requests);
         for (const type of variants) {
-            if (layout.select(program, type) === null) {
+            if (!program.types.open(type) && layout.select(program, type) === null) {
                 return internal("union conversion type", site);
             }
         }

@@ -232,8 +232,6 @@ export class ReleaseValue {
     // The type and the policy of the value in a cell, or the type of the place, where the parameters of a declaration write them.
     retireWith: string;
     slot: Type | null;
-    // The type parameter that forwards to the cleanup of each application.
-    forwarded: string;
     // The pending action of a part that contains itself, as the parameters write it.
     action: string;
     policy: uint32 | null;
@@ -244,6 +242,8 @@ export class ReleaseValue {
     collect: boolean;
     readonly place: Reference;
     readonly hook: uint32 | null;
+    // The hook of a generic struct. The type of the place names every parameter of it.
+    generic: boolean;
     readonly endMethod: string;
     constructor(place: owned<Reference>, hook: uint32 | null, endMethod: string) {
         this.place = move(place);
@@ -251,7 +251,7 @@ export class ReleaseValue {
         this.retire = null;
         this.retireWith = "";
         this.action = "";
-        this.forwarded = "";
+        this.generic = false;
         this.slot = null;
         this.caller = false;
         this.list = null;

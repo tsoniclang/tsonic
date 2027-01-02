@@ -13,12 +13,11 @@ Shared says what a generic definition requires ([Generic definitions](../../../s
 | `Call` of a native operation | one C# declaration for all arguments | native |
 | `Call` of a native operation | several C# declarations | parameter: [a type that cannot answer an interface](#a-type-that-cannot-answer-an-interface) |
 | `Call` of a function value | | native: [an abstract class for each form of function](#a-function-value) |
-| `Operate`: `===`, order | only numbers, `char` and own structs | native: `IEqualityOperators`, `IComparisonOperators` |
-| `Operate`: `===` | only `boolean` | native: the operator of C#, since the one type is known |
+| `Operate`: `===`, order | only numbers and `char` | native: `IEqualityOperators`, `IComparisonOperators` |
 | `Operate`: arithmetic | only numbers | native: `IAdditionOperators` and the others of .NET, in `checked` or `unchecked` as selected |
 | `Operate`: conversion | from whole numbers, or between floating-point numbers | native: `CreateTruncating`, `CreateChecked` |
 | `Operate`: conversion | from a range with a floating-point number to one with a whole number | parameter: [a type that cannot answer an interface](#a-type-that-cannot-answer-an-interface) |
-| `Operate`: `===`, order | a range that admits `string`, `boolean` beside another type, a `Rune`, a union or a shared object | parameter: [a type that cannot answer an interface](#a-type-that-cannot-answer-an-interface) |
+| `Operate`: `===`, order | a range that admits another type, such as `string`, `boolean`, a struct of the program, a union or a shared object | parameter: [a type that cannot answer an interface](#a-type-that-cannot-answer-an-interface) |
 | `Copy`, `End` | no type of the range has an end, and a copy is the plain copy of C# | native: nothing is called |
 | `Copy`, `End` | only own structs | native: a member of the struct |
 | `Copy`, `End` | anything else | parameter: [a type that cannot answer an interface](#a-type-that-cannot-answer-an-interface) |
@@ -41,43 +40,44 @@ The range decides and not the program. `R extends Rule<int32>` gets a policy if 
 
 ## Native members
 
-An interface that only own structs answer is a C# interface. Its first parameter is the type that answers, and the receiver is an ordinary input:
+An interface that only own structs answer is a C# interface for each of its members. Its first parameter is the type that answers, and the receiver is an ordinary input. These are the interfaces that a policy has as well, so a member has one C# declaration in the whole program:
 
     interface Rule { keeps(n: int32): boolean; raise(this: mut<this>): void; }
     class Above implements Rule { … }
     function ask<R extends Rule>(rule: mut<R>, n: int32): boolean { rule.raise(); return rule.keeps(n); }
 
-    internal interface Rule<TSelf> where TSelf : struct, Rule<TSelf>
-    {
-        bool Keeps(in TSelf self, int n);
-        void Raise(ref TSelf self);
-    }
-    internal struct Above : Rule<Above>
+    internal interface KeepsItems<TSelf> { bool Keeps(in TSelf self, int n); }
+    internal interface RaiseItems<TSelf> { void Raise(ref TSelf self); }
+    internal struct Above : KeepsItems<Above>, RaiseItems<Above>
     {
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        bool Rule<Above>.Keeps(in Above self, int n) => self.Keeps(n);
+        bool KeepsItems<Above>.Keeps(in Above self, int n) => self.Keeps(n);
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        void Rule<Above>.Raise(ref Above self) => self.Raise();
+        void RaiseItems<Above>.Raise(ref Above self) => self.Raise();
     }
-    internal static bool Ask<R>(ref R rule, int n) where R : struct, Rule<R>
+    internal static bool Ask<R>(ref R rule, int n) where R : struct, KeepsItems<R>, RaiseItems<R>
     {
         default(R).Raise(ref rule);
         return default(R).Keeps(in rule, n);
     }
 
+The bound names the members that the function requires, and nothing else of the interface.
+
 **Why the receiver is an input.** C# copies a value that it may only read before it calls an instance member on it through a bound. The program would then lose a change inside it, for example to a counter in a `Cell`. An input copies nothing. The member never reads its own `this`.
 
 **Why the call goes through `default(R)`.** .NET compiles one machine body for all reference types. In that body the call of a static member, `R.Keeps(…)`, looks the function up while the program runs as soon as the interface names a reference type, as in `Rule<Above, string>`. With `default(R)` the exact struct is known and the call is direct. 100 million calls with a text take 163 ms with a static member, 62 ms with `default(R)` and 61 ms without a generic body. The same holds for every policy: `default(KItems).Same(in a, in b)`. The interfaces of the runtime and of the program have instance members for this reason. A policy answers every member itself, because a default member of an interface would box it. This includes the members that do nothing: `Enter` of a policy without the executor, and `Copy` and `Duplicate` of a type that only moves, which throw. The checker refuses a copy of such a type, so no program reaches them. Three interfaces keep static members. `Extent` of a fixed list returns a span over its storage, and .NET does not remove `default(S)` there: 217 instead of 32 ms for four numbers. `OwnedValue.Release` and `PendingAction.Step`: their input is not a value of the struct that answers, their body is long, and they run once for each end of a shared object. The interfaces of .NET for operators keep their static form. They name only the operand type, which is a number or a struct there.
 
-**The member is inlined.** `default(R)` exists only on paper if the member is inlined. Otherwise .NET clears a whole `R` at each call, 846 instead of 161 ms for a struct of 136 bytes. So each member is one call of the selected function and has `AggressiveInlining`. A policy struct has no fields, so the question does not arise there. A struct with three texts, with 64 texts and with 64 numbers all take the time of a body of their own. Evidence: `texts`, `receivers`, `large`, `extent`.
+**The member is inlined.** `default(R)` exists only on paper if the member is inlined. `AggressiveInlining` is a request to .NET and no promise. The times of large receivers below are measurements and not a rule of .NET. Otherwise .NET clears a whole `R` at each call, 846 instead of 161 ms for a struct of 136 bytes. So each member is one call of the selected function and has `AggressiveInlining`. A policy struct has no fields, so the question does not arise there. A function that only forwards to another one keeps an explicit receiver, so that it stays a member of its class. A struct with three texts, with 64 texts and with 64 numbers all take the time of a body of their own. Evidence: `texts`, `receivers`, `large`, `extent`.
 
-**An interface with parameters.** They follow the type that answers: `interface Rule<TSelf, K, V>`. They are the parameters of its declaration and no policies. What one answer needs beside them is a parameter of the struct that answers. A bound can name any term of the function, also a composed one: `where R : struct, Rule<R, K[], …>` is written with the C# form of `K[]`.
+**An interface with parameters.** They follow the type that answers: `interface KeepsItems<TSelf, K, V>`. They are the parameters of its declaration and no policies. What one answer needs beside them is a parameter of the struct that answers. A bound can name any term of the function, also a composed one: `where R : struct, KeepsItems<R, K[], …>` is written with the C# form of `K[]`.
 
-**A member that lends its receiver** has `[UnscopedRef]` on that input, in the interface and in every struct. A member with an answer that keeps the receiver takes `Loan<TSelf>`, and every answer and caller follows that form. The declared origins say so. No use of the program enters.
+**A member that lends its receiver** has `[UnscopedRef]` on that input, in the interface and in every struct. A member with an answer that keeps the receiver takes `Loan<TSelf>`, and every answer and caller follows that form. The declared contract of the range says so (`keepsReceiver`), from every class that answers the interface, used or not. No use of the program enters.
 
-**Two members of one name.** C# cannot choose between two bounds with a member of the same name. If a declaration has such bounds, the members are named after their interfaces as well, such as `RuleKeeps`. The name plan decides this from the declarations.
+**A member with an answer that needs the executor** has it as its first input, `caller`. The declared contract decides this too. An answer without need of it ignores the input, and a caller that has no executor passes `null!`: such a caller reaches only answers without need of it.
 
-**A generic class that answers.** `struct Wrap<K, R> : Rule<Wrap<K, R>, K, uint> where R : struct, Rule<R, K, uint>`. The bounds of the class are those that its members require.
+**Two members of one name.** Members of different declarations with one name have interfaces with different names, such as `KeepsItems` and `KeepsItems_2`. C# then chooses by the bound.
+
+**A generic class that answers.** `struct Wrap<K, R> : KeepsItems<Wrap<K, R>, K, uint> where R : struct, KeepsItems<R, K, uint>`. The bounds of the class are those that its members require.
 
 ## A static object for each type
 
@@ -106,7 +106,7 @@ A test of `typeof(R)` in the body itself needs no object, but it copies the valu
 
 `int`, `string`, a function value, a shared object and a type of another assembly cannot implement an interface of ours. A runtime struct cannot answer under a condition on its argument, and one struct cannot answer `Keep<T>` and `Keep<U>`. `string` and `bool` have no `IEqualityOperators`. `IEquatable` and the default comparer exist for them, but they call NaN equal to NaN. `CreateTruncating` turns `300.7` into the byte 255, where the closed conversion of C# gives 0.
 
-    static bool Ask<R>(R rule) where R : struct, Rule<R> …      Ask(5)        CS0315
+    static bool Ask<R>(R rule) where R : struct, KeepsItems<R> …      Ask(5)        CS0315
     static bool Same<K>(K a, K b) where K : IEqualityOperators<K, K, bool> …   Same("a", "a")   CS0311
 
 The caller passes a struct with the operation:
@@ -227,8 +227,8 @@ C# has a native test, `typeof(T).IsAssignableTo(…)`, but inside it `x` is stil
     }
 
 - The answer for a type is a constant. Only a union whose alternatives answer differently tests its tag: `x.tag == 1`. Shared says which alternatives answer yes.
-- A member that only one side uses is a requirement like any other. Shared proves for each type that reaches the other side only that no call is left. The struct for such a type throws.
-- A test of the type of a value, `is<string>(key)`, has a second member with the value as that type: `ref readonly string AsString(in K x)`. It returns the place itself and copies nothing.
+- A member that only one side uses is a requirement like any other. Shared proves for each type that reaches the other side only that no call is left. The struct for such a type is `NoClone<T>`, and its member throws.
+- A test of the type of a value, `is<string>(key)`, reads the value as that type on its side: `(string)(object)key`. .NET removes the box if the type is the exact one, which the test has established.
 - A test on two parameters, such as `has<Same>(pair)` for a `Pair<A, B>`, is one member for the pair.
 - The same test at several places is one member.
 
@@ -239,8 +239,9 @@ The native compiler knows the constant and drops the other side. 100 million cal
 | The open term in the caller | Supply |
 |---|---|
 | a parameter with the same need | its requirement: `RItems`, or the bound |
-| `T \| null` | `MaybeItems<T, TItems>` from the policy of `T` |
+| `T \| null` | copy and end: `MaybeItems<T, TItems>` from the policy of `T`. Comparison: `SameMaybe<T, TSame>`. Another member, and a term that is supplied whole: the requirement goes on for the whole term |
 | a list, a class or a record with parameters | copy and end: `StoredItems<ListBlock<T, TItems>>`, `StoredItems<Box<T, TItems>>`. Another member: the struct of this member for the class, `KeepsWrap<K, R, RKeeps>` |
+| a list, a task or a sequence, also in the head of a definition | the policy of its elements goes on as an argument of the class |
 | a number term | the generic struct that computes it |
 
 No caller gets a closed body because its argument is composed.

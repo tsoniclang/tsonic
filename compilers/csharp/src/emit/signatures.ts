@@ -70,7 +70,7 @@ function homes(layout: Layout, tree: mut<Tree>, rows: mut<Routine[]>): void {
         const receiver = rows[i].receiver;
         if (receiver !== null && !rows[i].explicitReceiver) {
             const type = rows[i].variables[receiver].type;
-            const home = formHome(layout.shapes.program, layout.shapes, new Id<TypeRow>(type.closed ?? type.struct()));
+            const home = formHome(layout.shapes.program, layout.shapes, new Id<TypeRow>(type.term ?? type.struct()));
             if (home !== null) {
                 rows[i].sourceModule = home;
             }

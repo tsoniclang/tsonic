@@ -1,121 +1,125 @@
-import { Conversion } from "../values/optional.js";
-import { Id } from "@base/identity/id";
-import { Written } from "../../layout/scopes.js";
-import { type TypeRow } from "@types/rows/type-rows";
-import { taken } from "../values/transfer.js";
-import { indexRole } from "@program/targets/selection/suggestions";
-import { replace } from "lang:storage";
-import { Notes } from "../../tree/notes.js";
-import { comments } from "../comments.js";
-import { type Frame, Initializing, mark, discard, finishNever, retainLocal, settle } from "../frame/frame.js";
-import type { Source } from "../frame/source.js";
-import { StatementRef, Enter } from "@core/bodies/structure";
+import { FunctionValue } from "@core/bodies/expressions";
 import {
-    type StatementKind,
-    Sequence,
-    Evaluate,
+    Branch,
+    BreakLoop,
+    Choose,
+    CloseBody,
+    ContinueLoop,
+    Cursor,
     Declare,
     Destructure,
-    PatternCheck,
-    Store,
-    Update,
-    Split,
-    Branch,
-    Choose,
-    Loop,
-    Traversal,
-    Protected,
-    ReturnValue,
-    ThrowValue,
-    BreakLoop,
-    ContinueLoop,
-    CloseBody,
-    Offer,
-    type Protocol,
     Elements,
+    Evaluate,
+    Loop,
+    Offer,
+    PatternCheck,
     Producer,
+    Protected,
+    type Protocol,
+    ReturnValue,
     Scalars,
-    Cursor,
+    Sequence,
+    Split,
+    type StatementKind,
+    Store,
+    ThrowValue,
+    Traversal,
+    Update,
 } from "@core/bodies/statements";
+import { Enter, StatementRef } from "@core/bodies/structure";
+import type { ConstantId } from "@core/storage/constant";
+import { type List, rowAt, rowCount } from "@platform/list";
 import {
-    type Use,
-    type Suspension,
-    type ItemDelivery,
+    AsyncSequence,
+    type PublishedExpression,
+    SequenceBody,
+    signalFailed,
+    Task,
+} from "@program/targets/control/bodies";
+import { Ordered } from "@program/targets/control/cleanup";
+import {
     BoundCheck,
+    type ItemDelivery,
     type Outcome,
     Path,
     ReturnResult,
+    type Suspension,
+    type Use,
 } from "@program/targets/control/events";
-import { rowAt, rowCount, type List } from "@platform/list";
-import { declareGuards, completeAt, completedAt } from "../cleanup/entries.js";
-import { SequenceBody, type Invocation, signalFailed, Task, AsyncSequence } from "@program/targets/control/bodies";
-import { Child, Negated, Syntax, Reference, type Expression, AsyncReader, Literal } from "../../tree/expression.js";
+import { indexRole } from "@program/targets/selection/suggestions";
+import { kindNever, kindVoid } from "@types/domains/domains";
+import type { Fault } from "@types/domains/operators";
+import { retainedLoan } from "../../layout/loan.js";
+import { Written } from "../../layout/scopes.js";
+import { itemType } from "../../layout/typing.js";
+import { absence } from "../../layout/union.js";
+import { AsyncReader, Child, type Expression, Literal, Negated, Reference, Syntax } from "../../tree/expression.js";
+import { distinct } from "../../tree/item.js";
+import { Notes } from "../../tree/notes.js";
 import {
-    If,
-    Try,
-    LocalFunction,
+    Case,
     Declare as NativeDeclare,
     Evaluate as NativeEvaluate,
-    Case,
-    Switch,
-    While,
-    ForEach,
     For,
-    Yield,
-    Return,
-    Raise,
+    ForEach,
     Goto,
+    If,
     Label,
+    LocalFunction,
+    Raise,
     Reader,
+    Return,
+    Switch,
+    Try,
+    While,
+    Yield,
 } from "../../tree/statement.js";
-import { Ordered } from "@program/targets/control/cleanup";
-import { intervals, openInterval, suffix, closePhysical } from "../cleanup/ordered.js";
-import { eventAt, decisionAt, nativeAt } from "../frame/events.js";
-import { writeFallthrough, leaving, loopExit, openReader, closeReader } from "./exits.js";
-import { writeUse, writeStoredLoan, writeUnionLoan, writeInto, writeExpression } from "../expressions/expression.js";
-import { type ExpressionKind, FunctionValue } from "@core/bodies/expressions";
-import { retainedLoan } from "../../layout/loan.js";
+import { Type } from "../../tree/type.js";
+import { completeAt, completedAt, declareGuards } from "../cleanup/entries.js";
+import { closePhysical, intervals, openInterval, suffix } from "../cleanup/ordered.js";
+import { comments } from "../comments.js";
+import { checkBound } from "../expressions/calls.js";
+import { writeExpression, writeInto, writeStoredLoan, writeUnionLoan, writeUse } from "../expressions/expression.js";
+import { addressable, observe } from "../expressions/places.js";
+import { decisionAt, eventAt, nativeAt } from "../frame/events.js";
+import { discard, finishNever, type Frame, Initializing, mark, retainLocal, settle } from "../frame/frame.js";
+import type { Source } from "../frame/source.js";
+import { emitOffer } from "../suspension/close.js";
+import { hasEnd, localType, writtenOf } from "../types/declared.js";
+import { enumerate, extentOf, sliceOf } from "../values/array.js";
+import { constantOperand } from "../values/constant.js";
 import { growing } from "../values/growth.js";
+import { Conversion } from "../values/optional.js";
+import { taken } from "../values/transfer.js";
+import { deliverValue, presence, unionRead } from "../values/union.js";
+import { appendArm, labels, testArm, writeTest } from "./choices.js";
+import { closeReader, leaving, loopExit, openReader, writeFallthrough } from "./exits.js";
+import {
+    closeAfter,
+    deliver,
+    exhaust,
+    forEachSource,
+    headerLocal,
+    headerPart,
+    implicitLeave,
+    nextOfCursor,
+    nextOfProducer,
+    scalarStep,
+    testInBody,
+    traversalElement,
+    traversalSource,
+} from "./iteration.js";
 import {
     bindParts,
     keptPlace,
     oldValue,
     readsElement,
+    replace as replaceValue,
     storePlace,
     uneventful,
     writeUpdate,
-    replace as replaceValue,
 } from "./stores.js";
-import type { Fault } from "@types/domains/operators";
-import { checkBound } from "../expressions/calls.js";
-import { deliverValue, presence, unionRead } from "../values/union.js";
-import { hasEnd, writtenOf } from "../types/declared.js";
-import { sliceOf, extentOf, enumerate } from "../values/array.js";
-import { writeTest, labels, testArm, appendArm } from "./choices.js";
-import { armType, itemType } from "../../layout/typing.js";
-import { absence } from "../../layout/union.js";
-import { addressable, observe } from "../expressions/places.js";
-import type { ConstantId } from "@core/storage/constant";
-import { constantOperand } from "../values/constant.js";
-import {
-    implicitLeave,
-    testInBody,
-    traversalSource,
-    forEachSource,
-    traversalElement,
-    deliver,
-    exhaust,
-    closeAfter,
-    headerLocal,
-    headerPart,
-    nextOfCursor,
-    nextOfProducer,
-    scalarStep,
-} from "./iteration.js";
-import { Type } from "../../tree/type.js";
-import { kindNever, kindVoid } from "@types/domains/domains";
-import { emitOffer } from "../suspension/close.js";
-import { distinct } from "../../tree/item.js";
+import { replace } from "lang:storage";
 
 export function writeStatement(frame: mut<Frame>, source: Source, id: StatementRef): void {
     const entry = source.body.statement(id);
@@ -282,7 +286,7 @@ export function writeDeclare(frame: mut<Frame>, source: Source, id: StatementRef
     if (method !== null && initial !== null) {
         const declaration = new LocalFunction(method);
         const expression = source.body.expression(initial.expression);
-        const closure: borrow<ExpressionKind<Use, Invocation, Suspension>> = expression.kind;
+        const closure: borrow<PublishedExpression> = expression.kind;
         if (!is<FunctionValue<Use>>(closure)) {
             throw new Error("Expected a local closure initializer");
         }
@@ -298,7 +302,7 @@ export function writeDeclare(frame: mut<Frame>, source: Source, id: StatementRef
         frame.received = null;
         if (
             initial !== null &&
-            retainedLoan(source.layout.shapes.table.routines.groups, binding.storage) &&
+            retainedLoan(source.layout.shapes.table.routines.definition(source.body.number), binding.storage) &&
             !frame.routine.variables[home].mode.isEmpty() &&
             (initial.save === null || initial.save.position !== node.binding.position)
         ) {
@@ -323,7 +327,8 @@ export function writeDeclare(frame: mut<Frame>, source: Source, id: StatementRef
             }
         } else if (
             binding.mode.owned() &&
-            (frame.routine.variables[home].conditional || source.layout.shapes.selected.facts.hasDuty(binding.type))
+            (frame.routine.variables[home].conditional ||
+                source.layout.shapes.table.routines.definition(source.body.number).end(node.binding).needed)
         ) {
             value = frame.add(new Syntax(["default"], []));
         }
@@ -379,10 +384,7 @@ export function writePatternCheck(frame: mut<Frame>, source: Source, id: Stateme
         const origin = frame.add(new Reference(staged));
         const held = source.body.binding(delivery.staged);
         const moved = type.storage() && held.mode.owned();
-        const value =
-            moved && hasEnd(source.layout.shapes, source.body, held.type, held.declared)
-                ? taken(frame, type, origin)
-                : origin;
+        const value = moved && hasEnd(source.layout.shapes, held.type) ? taken(frame, type, origin) : origin;
         const stored = source.body.binding(delivery.staged).type;
         const target = source.body.binding(delivery.binding).type;
         const result = deliverValue(
@@ -506,7 +508,7 @@ export function writeBranch(frame: mut<Frame>, source: Source, id: StatementRef,
 
 export function writeChoose(frame: mut<Frame>, source: Source, id: StatementRef, node: Choose<Use>): void {
     const subjectType = source.body.expression(node.subject.expression).type;
-    const native = armType(source.layout.shapes, subjectType);
+    const native = localType(source.layout.shapes, frame.scopes, subjectType);
     if (!labels(native, node)) {
         const subject = writeUse(frame, source, node.subject);
         if (node.subject.save === null) {
@@ -668,7 +670,7 @@ export function writeTraversal(
         frame.emit(new While(next, body, false));
     } else if (each) {
         if (frame.routine.variables[item].type.unionLoan) {
-            frame.routine.variables[item].type = armType(source.layout.shapes, element.type);
+            frame.routine.variables[item].type = localType(source.layout.shapes, frame.scopes, element.type);
         } else if (frame.routine.variables[item].type.lentOptional || frame.routine.variables[item].type.nullable()) {
             // The loop lends the element as the list stores it.
             const stored = writtenOf(frame.routine.variables[item].type, element.type);
@@ -876,9 +878,7 @@ export function writeCloseBody(frame: mut<Frame>, source: Source, id: StatementR
 
 export function writeOffer(frame: mut<Frame>, source: Source, id: StatementRef, node: Offer<Use, Suspension>): void {
     const target = source.program.types.argument(source.body.signature.result.type, 0);
-    const declared = frame.routine.result.declared;
-    const open = declared === null ? null : source.program.types.argument(new Id<TypeRow>(declared), 0);
-    const wanted = itemType(source.layout.shapes, frame.scopes, new Written(open, target, 0));
+    const wanted = itemType(source.layout.shapes, frame.scopes, new Written(target, 0));
     const value = writeInto(frame, source, node.value, target, wanted);
     completeAt(frame, source, node.transfer);
     emitOffer(frame, source, node.waiting, value);

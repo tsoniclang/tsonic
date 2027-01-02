@@ -1,6 +1,6 @@
 import { functionClasses } from "../printer/runtime/callable.js";
 import { Callables } from "../tree/callable.js";
-import { itemPolicies } from "../emit/types/policy.js";
+import { policies } from "../emit/types/policy.js";
 import { type Applied } from "../tree/applied.js";
 import { Id } from "@base/identity/id";
 import { type TypeRow, type TypeId } from "@types/rows/type-rows";
@@ -30,6 +30,13 @@ import type { PublicType, Publication } from "../tree/publication.js";
 import { library } from "../printer/publication.js";
 import { packageSpace } from "../selection/public/names.js";
 import type { Selection } from "@program/targets/publication/select";
+import { Definitions } from "@program/targets/definitions";
+import { Requirements } from "@program/targets/needs/carry";
+import { Needs } from "@program/targets/needs/sites";
+import { WrittenDefinitions } from "@program/targets/needs/supply";
+import { CSharpLanguage } from "../layout/generic/answers.js";
+import { Operations } from "../layout/generic/operation.js";
+import { GenericSources } from "../layout/generic/sources.js";
 import { applyAttributes } from "../selection/attributes.js";
 import { runtimeFiles } from "../runtime/files.js";
 import { Runtime } from "../tree/catalog.js";
@@ -131,8 +138,15 @@ function endPolicies(layout: mut<Layout>, types: Struct[]): void {
 
 export function emitProject(program: Program, options: CSharpOptions, selection: CSharpSelection): CSharpEmission {
     const selected: borrow<Selection> = selection.selected;
+    const natives = new Operations(program);
+    const needs = new Needs(program, selected);
+    const language = new CSharpLanguage(program, natives);
+    const requirements = new Requirements(program, selected, needs, natives.forms(program), language);
+    const written = new WrittenDefinitions(program, selected, requirements);
+    const definitions = new Definitions(program, selected);
+    const sources = new GenericSources(program, definitions, natives, requirements, written);
     const table = prepareShapes(
-        program,
+        sources,
         selected,
         options.names.owners,
         options.names.declarations,
@@ -174,10 +188,10 @@ export function emitProject(program: Program, options: CSharpOptions, selection:
     if (frameIssue !== null) {
         return refused(frameIssue);
     }
-    itemPolicies(program, layout, tree);
+    policies(layout, tree);
     const handles = preparePublications(exports, layout, tree);
     let support = replace(layout.requests.runtime, new Runtime());
-    const written = layout.structs.len();
+    const structs = layout.structs.len();
     let types = emitTypes(program, layout, support);
     layout.requests.runtime = move(support);
     endPolicies(layout, types);
@@ -188,7 +202,7 @@ export function emitProject(program: Program, options: CSharpOptions, selection:
     const root = tree.root;
     executorInputs(selected, executor, root !== null && !root.executor.isEmpty(), exports);
     passedInputs(tree, exports);
-    if (written !== layout.structs.len()) {
+    if (structs !== layout.structs.len()) {
         return refused(internal("late aggregate layout", null));
     }
     for (const id of layout.structs) {

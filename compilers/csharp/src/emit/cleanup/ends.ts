@@ -54,8 +54,13 @@ export function writeEnd(frame: mut<Frame>, source: Source, end: End): void {
             frame.emit(new Evaluate(free));
             return;
         }
-        if (source.layout.shapes.table.generics.number(end.type) !== null) {
-            if (native.storage()) {
+        if (source.program.types.open(end.type) || source.layout.shapes.table.generics.number(end.type) !== null) {
+            if (native.called || source.program.types.kind(end.type).same(kindCallable)) {
+                const held = end.value.root;
+                const owner = new EndedOwner(source, end.type, is<BindingRef>(held) ? held : null);
+                const call = endOwner(frame, owner, value, native.operation("End"));
+                frame.emit(new Evaluate(call));
+            } else if (native.storage()) {
                 const call = ended(frame, native, value);
                 frame.emit(new Evaluate(call));
             }
@@ -94,7 +99,7 @@ export function writeEnd(frame: mut<Frame>, source: Source, end: End): void {
         if (!owner.storage()) {
             return;
         }
-        const call = endOwner(frame, source, end.type, value, owner.operation("End"));
+        const call = endOwner(frame, new EndedOwner(source, end.type, null), value, owner.operation("End"));
         frame.emit(new Evaluate(call));
         return;
     }
@@ -121,7 +126,7 @@ export function writeEnd(frame: mut<Frame>, source: Source, end: End): void {
             ? ".Free()"
             : frame.routine.variables[index].type.operation("End");
     const reference = frame.add(new Reference(index));
-    const call = endOwner(frame, source, type, reference, release);
+    const call = endOwner(frame, new EndedOwner(source, type, owner), reference, release);
     frame.emit(new Evaluate(call));
 }
 
@@ -136,10 +141,10 @@ function endHook(
     const root = end.value.root;
     const method = is<Id<ExternalKey>>(hook)
         ? hook.position
-        : source.layout.shapes.selected.facts.bodies.instance(hook);
+        : source.layout.shapes.table.routines.first(source.layout.shapes.selected.facts.bodies.instance(hook));
     const executor = is<Id<ExternalKey>>(hook)
         ? source.program.external(hook).rules.effects.needsExecutor
-        : source.layout.shapes.selected.facts.needsExecutor(method);
+        : source.layout.shapes.table.routines.needsExecutor(method);
     let call = new Invoke(method, executor);
     call.native = is<Id<ExternalKey>>(hook);
     let receiver = value;
@@ -204,14 +209,28 @@ function endRange(frame: mut<Frame>, source: Source, end: EndRange): void {
 }
 
 // What a function or an implementation holds can need the executor of the caller for its own end.
-function endOwner(frame: mut<Frame>, source: Source, type: TypeId, value: uint32, release: string): uint32 {
-    const kind = source.program.types.kind(type);
-    const called = source.layout.shapes.selected.facts.needsExecutorRelease(type);
-    if (kind.same(kindCallable)) {
-        const caller = called ? `, ${frame.routine.caller})` : ")";
+class EndedOwner {
+    readonly callable: boolean;
+    readonly interface: boolean;
+    readonly called: boolean;
+
+    constructor(source: Source, type: TypeId, binding: BindingRef | null) {
+        const kind = source.program.types.kind(type);
+        this.callable = kind.same(kindCallable);
+        this.interface = kind.same(kindInterface);
+        this.called = !source.program.types.open(type)
+            ? source.layout.shapes.selected.facts.needsExecutorRelease(type)
+            : binding !== null &&
+              source.layout.shapes.table.routines.definition(source.body.number).end(binding).executor;
+    }
+}
+
+function endOwner(frame: mut<Frame>, owner: EndedOwner, value: uint32, release: string): uint32 {
+    if (owner.callable) {
+        const caller = owner.called ? `, ${frame.routine.caller})` : ")";
         return frame.add(runtimeCall("Callable", [".End(ref ", caller], [value]));
     }
-    if (kind.same(kindInterface) && called) {
+    if (owner.interface && owner.called) {
         const run = ".Run(" + frame.routine.caller + ", ref ";
         return frame.add(runtimeCall("Work<global::Tsonic.Runtime.Binding>", [run, ")"], [value]));
     }

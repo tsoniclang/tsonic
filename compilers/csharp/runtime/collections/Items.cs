@@ -19,16 +19,10 @@ internal interface Items<T> : ReleaseItem<T>
     T Copy(T value);
 }
 
-// The cleanup of a generic struct that has a body of its own for each application.
-internal interface EndHook<T> where T : struct
+// A number or a flag that is known at compile time: struct Number4 : Number<uint>.
+internal interface Number<T>
 {
-    void End(ref T value, object? caller = null);
-}
-
-// A body with parameters compares two values of T through their policy.
-internal interface EqualItems<T>
-{
-    bool Same(T left, T right);
+    T Value { get; }
 }
 
 internal readonly struct PlainItems<T> : Items<T>

@@ -1,110 +1,138 @@
+// The declarations behind the types: a class with parameters, and the alias of a record or union. C# has one struct for each.
 import type { ImplicitlyCopyable } from "@platform/core";
 import { rowAt, rowCount } from "@platform/list";
+import type { DeclarationId } from "@names/declarations/declaration";
 import type { Program } from "@program/rows/program";
 import type { Definitions } from "@program/targets/definitions";
-import { carrierBlock, carrierUnsafeCell, type Carrier } from "@types/rows/carrier";
-import { ClassType, Variable, type TypeId } from "@types/rows/type-rows";
-import { kindRecord, kindUnion } from "@types/domains/domains";
+import type { SharedShape } from "@program/targets/families";
 import { optionalPayload } from "@program/types/type-contents";
-import { carrierType, Element } from "./carrier.js";
-import { fieldRun, ownStruct } from "./class.js";
-import { argumentAt, shapeArgument, shapeOf, Written } from "./scopes.js";
+import { kindRecord, kindUnion } from "@types/domains/domains";
+import { ClassType, ConstructorType, StaticValue, type TypeId, Variable } from "@types/rows/type-rows";
 
-// One parameter of a declaration with what it stands for here.
+// One parameter of a declaration with what it stands for in a type.
 export class Argument implements ImplicitlyCopyable {
+    readonly formal: TypeId;
     readonly declaration: uint32;
     readonly position: uint32;
-    readonly actual: Written;
+    readonly actual: TypeId;
 
-    constructor(declaration: uint32, position: uint32, actual: Written) {
+    constructor(formal: TypeId, declaration: uint32, position: uint32, actual: TypeId) {
+        this.formal = formal;
         this.declaration = declaration;
         this.position = position;
         this.actual = actual;
     }
 }
 
-// Whether one native struct stands for all applications of the declaration that this type applies.
-export function generic(program: Program, definitions: Definitions, type: TypeId): boolean {
-    if (program.types.open(type)) {
-        return false;
-    }
-    if (is<ClassType>(program.types.at(type).shape)) {
-        return program.types.argumentCount(type) !== 0 && ownStruct(program, type) && program.packed(type) === null;
-    }
+// The record or union of the source that a type comes from.
+export function shapeOf(program: Program, source: Definitions, type: TypeId): origins<SharedShape | null, source> {
     const kind = program.types.kind(type);
-    if (!kind.same(kindRecord) && (!kind.same(kindUnion) || optionalPayload(program, type) !== null)) {
-        return false;
+    return kind.same(kindRecord) || (kind.same(kindUnion) && optionalPayload(program, type) === null)
+        ? kind.same(kindRecord)
+            ? source.record(type)
+            : source.union(type)
+        : null;
+}
+
+// A class of the program with parameters that C# stores as a struct.
+function declaredClass(program: Program, type: TypeId): boolean {
+    const form = program.classForm(type);
+    return (
+        form !== null &&
+        form.external === null &&
+        form.category === null &&
+        !form.device &&
+        program.types.argumentCount(type) !== 0 &&
+        program.packed(type) === null
+    );
+}
+
+// Whether one native struct stands for all applications of the declaration that this type applies.
+export function generic(program: Program, source: Definitions, type: TypeId): boolean {
+    if (is<ClassType>(program.types.at(type).shape)) {
+        return declaredClass(program, type);
     }
-    const shape = shapeOf(program, definitions, type);
-    return shape !== null && rowCount(shape.parameters) !== 0 && shape.argument(type, 0) !== null;
+    const shape = shapeOf(program, source, type);
+    return shape !== null && rowCount(shape.parameters) !== 0;
+}
+
+// The declaration whose parameters a type applies: its class, or the alias of a record or union. Null for a type without
+// one, such as { key: K, value: V } in a function.
+export function typeOwner(program: Program, source: Definitions, type: TypeId): DeclarationId | null {
+    if (is<ClassType>(program.types.at(type).shape)) {
+        return declaredClass(program, type) ? program.types.nominalOwner(type) : null;
+    }
+    const shape = shapeOf(program, source, type);
+    if (shape === null || shape.name === null || rowCount(shape.parameters) === 0) {
+        return null;
+    }
+    const binder = program.types.at(rowAt(shape.parameters, 0).type).shape;
+    return is<Variable>(binder) ? binder.declaration : null;
+}
+
+// The one number of the declaration: the class itself, or the open form of a record or union.
+export function formKey(program: Program, source: Definitions, type: TypeId): uint32 {
+    if (is<ClassType>(program.types.at(type).shape)) {
+        return program.types.nominalOwner(type).position;
+    }
+    const shape = shapeOf(program, source, type);
+    if (shape === null) {
+        throw new Error("Missing the declaration of an application");
+    }
+    return program.types.count() + shape.pattern.position;
 }
 
 // The arguments of an application: a class, a record of a generic alias or a union with parameters.
-export function argumentsOf(program: Program, definitions: Definitions, owner: Written): Argument[] {
+export function argumentsOf(program: Program, source: Definitions, type: TypeId): Argument[] {
     let result: Argument[] = [];
-    if (!generic(program, definitions, owner.type)) {
+    if (!generic(program, source, type)) {
         return move(result);
     }
-    const shape = program.types.at(owner.type).shape;
-    if (is<ClassType>(shape)) {
-        const declaration = shape.declaration.position;
-        for (let i: uint32 = 0; i < program.types.argumentCount(owner.type); i += 1) {
-            result.push(new Argument(declaration, i, argumentAt(program, owner, i)));
+    if (is<ClassType>(program.types.at(type).shape)) {
+        const formals = source.formals(type);
+        for (let i: uint32 = 0; i < rowCount(formals); i += 1) {
+            result.push(argument(program, rowAt(formals, i).type, program.types.argument(type, i)));
         }
         return move(result);
     }
-    const pattern = shapeOf(program, definitions, owner.type);
-    if (pattern === null) {
+    const shape = shapeOf(program, source, type);
+    if (shape === null) {
         throw new Error("Missing the declaration of an application");
     }
-    for (let i: uint32 = 0; i < rowCount(pattern.parameters); i += 1) {
-        const binder = program.types.at(rowAt(pattern.parameters, i).type).shape;
-        if (!is<Variable>(binder)) {
-            throw new Error("Expected a parameter of a shape");
+    for (let i: uint32 = 0; i < rowCount(shape.parameters); i += 1) {
+        const actual = shape.argument(type, i);
+        if (actual === null) {
+            throw new Error("Missing an argument of a shape");
         }
-        const actual = shapeArgument(pattern, owner, i);
-        result.push(new Argument(binder.declaration.position, binder.position, actual));
+        result.push(argument(program, rowAt(shape.parameters, i).type, actual));
     }
     return move(result);
 }
 
-// The one number of the declaration: the class itself, or the open form of a record or union.
-export function formKey(program: Program, definitions: Definitions, type: TypeId): uint32 {
+function argument(program: Program, formal: TypeId, actual: TypeId): Argument {
+    const binder = program.types.at(formal).shape;
+    if (!is<Variable>(binder)) {
+        throw new Error("Expected a parameter");
+    }
+    return new Argument(formal, binder.declaration.position, binder.position, actual);
+}
+
+// The type of a field as its class or the alias of its record writes it. The same type for a declaration without parameters.
+export function openField(program: Program, source: Definitions, type: TypeId, position: uint32): TypeId {
     if (is<ClassType>(program.types.at(type).shape)) {
-        return program.types.nominalOwner(type).position;
+        return rowAt(source.fields(program.types.nominalOwner(type)), position).type;
     }
-    const pattern = shapeOf(program, definitions, type);
-    if (pattern === null) {
-        throw new Error("Missing the declaration of an application");
-    }
-    return program.types.count() + pattern.pattern.position;
-}
-
-// The native container around an element: Block<Row<K, V>>. An atomic word depends on the closed element.
-export function container(program: Program, type: TypeId | null): Carrier | null {
-    const carrier = type === null ? null : program.types.carrier(type);
-    return carrier !== null && (carrier.kind.same(carrierBlock) || carrier.kind.same(carrierUnsafeCell))
-        ? carrier
-        : null;
-}
-
-export function containerName(program: Program, carrier: Carrier, element: string): string {
-    const kind = program.types.kind(carrier.element);
-    return carrierType(carrier, new Element(carrier.element, kind, element, false, false));
-}
-
-// The type of a field as its class or the alias of its record writes it.
-export function openField(program: Program, definitions: Definitions, type: TypeId, position: uint32): TypeId | null {
-    const field = program.field(program.at(fieldRun(program, type), position));
-    if (field.declared !== null) {
-        return field.declared;
-    }
-    const source = definitions.record(type);
-    return source === null ? null : program.types.argument(source.pattern, position);
+    const shape = shapeOf(program, source, type);
+    return program.types.argument(shape === null ? type : shape.pattern, position);
 }
 
 // The type of an alternative as the alias of its union writes it.
-export function openArm(program: Program, definitions: Definitions, union: TypeId, arm: TypeId): TypeId | null {
-    const source = definitions.union(union);
-    return source === null ? null : definitions.arm(source.pattern, arm);
+export function openArm(program: Program, source: Definitions, union: TypeId, arm: TypeId): TypeId {
+    const shape = shapeOf(program, source, union);
+    return shape === null ? arm : (source.arm(shape.pattern, arm) ?? arm);
+}
+
+// C# has parameters for types only. A number has a struct that holds it, and a type function has no C# form.
+export function typed(program: Program, actual: TypeId): boolean {
+    return !is<StaticValue | ConstructorType>(program.types.at(actual).shape);
 }

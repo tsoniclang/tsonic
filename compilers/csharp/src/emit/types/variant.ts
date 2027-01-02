@@ -1,4 +1,4 @@
-import { openForm, moveOnly } from "./form.js";
+import { Head } from "../../layout/generic/heads.js";
 import { formEnd } from "../cleanup/form.js";
 import { kindInterface } from "@types/domains/domains";
 import type { Facts } from "@program/targets/selection/facts";
@@ -9,26 +9,27 @@ import { aggregateType, slotType } from "../../layout/typing.js";
 import { armTag } from "../../layout/union.js";
 import type { Definitions } from "@program/targets/definitions";
 import { openArm } from "../../layout/application.js";
-import { formConstraints } from "../../layout/generic/bounds.js";
+import { constraints } from "../../layout/generic/bounds.js";
 import { type GenericForm } from "../../layout/generic/classes.js";
-import { Scopes, Written } from "../../layout/scopes.js";
+import { Root, Scopes, Written } from "../../layout/scopes.js";
 import { Struct } from "../../tree/item.js";
 
 export function variant(program: Program, layout: Layout, type: TypeId, members: TypeId[]): Struct {
     const form: borrow<GenericForm | null> = layout.shapes.table.generics.form(type);
     const native = aggregateType(layout.shapes, type);
-    let own = form === null ? native : native.named(form.definition());
+    let own = form === null ? native : native.named(layout.shapes.table.generics.definition(form));
     if (form !== null) {
-        own.moveOnly = moveOnly(layout.shapes, members);
+        own.moveOnly = form.flags.moveOnly;
     }
     let result = new Struct(own);
     result.id = type.position;
-    let scopes = new Scopes();
-    if (form !== null) {
-        openForm(layout.shapes, form, scopes);
+    const head: borrow<Head | null> = form === null ? null : layout.shapes.table.generics.head(form);
+    const number = form === null ? null : layout.shapes.table.generics.headNumber(form);
+    let scopes = new Scopes(new Root(form === null ? null : form.own, number, null, ""));
+    if (form !== null && head !== null) {
         result.stem = form.stem;
-        result.parameters = form.list();
-        result.constraints = formConstraints(layout.shapes, form);
+        result.parameters = head.names();
+        result.constraints = constraints(layout.shapes, scopes, head);
     }
     const definitions: borrow<Definitions> = layout.shapes.table.definitions;
     const facts: borrow<Facts> = layout.shapes.selected.facts;
@@ -46,8 +47,8 @@ export function variant(program: Program, layout: Layout, type: TypeId, members:
         }
         result.tags.push(armIndex);
         result.names.push(layout.shapes.table.payloads[armIndex]);
-        const open = form === null ? null : openArm(program, definitions, type, arm);
-        const field = slotType(layout.shapes, scopes, new Written(open, arm, 0));
+        const open = form === null ? arm : openArm(program, definitions, type, arm);
+        const field = slotType(layout.shapes, scopes, new Written(open, 0));
         const key = field.indirect ? "global::Tsonic.Runtime.Owner" : field.keyword;
         const prior = first.get(key);
         if (prior !== null) {

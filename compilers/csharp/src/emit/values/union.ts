@@ -246,7 +246,7 @@ export function unionRead(frame: mut<Frame>, source: Source, use: Use, input: ui
         }
         const held = frame.keep(value);
         const tag = storedTag(shapes, wanted, id, part);
-        const scalar = slotType(source.layout.shapes, frame.scopes, new Written(null, part, 0)).scalar;
+        const scalar = slotType(source.layout.shapes, frame.scopes, new Written(part, 0)).scalar;
         const method = scalar ? "Scalar" : "Of";
         const begin = scalar ? "" : "global::Tsonic.Runtime.Loan.Snapshot(";
         const extract = native.nullableReference ? "!" : ".GetValueOrDefault()";
@@ -353,7 +353,7 @@ function liftOptional(frame: mut<Frame>, source: Source, types: Conversion, valu
     const native = frame.routine.expressionTypes[held];
     const outer = frame.type;
     frame.type = native.lentOptional
-        ? slotType(source.layout.shapes, frame.scopes, new Written(null, part, 0))
+        ? slotType(source.layout.shapes, frame.scopes, new Written(part, 0))
         : optionalLoan(native);
     frame.type.lentOptional = false;
     const inside = native.lentOptional ? held : frame.add(new Syntax(["", ".Item"], [held]));
@@ -423,7 +423,7 @@ function nest(frame: mut<Frame>, source: Source, types: Conversion, value: uint3
         frame.type = wanted;
         result = absent(frame, wanted);
     } else {
-        const inside = itemType(source.layout.shapes, null, new Written(null, types.to, 0));
+        const inside = itemType(source.layout.shapes, frame.scopes, new Written(types.to, 0));
         frame.type = inside;
         const inner = deliverValue(frame, source, types, value, inside);
         const held = frame.keep(inner);

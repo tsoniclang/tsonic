@@ -1,29 +1,29 @@
-import type { Representatives } from "@program/targets/definitions";
-import { attrAlign } from "@program/rows/attributes";
-import type { ImplicitlyCopyable } from "@platform/core";
-import type { UnionSupply } from "@program/targets/publication/select";
 import { Id } from "@base/identity/id";
-import type { Field } from "@core/storage/layout";
-import { LentField } from "@program/loans/place";
-import { fieldSuppliers, type FieldSuppliers } from "@program/targets/selection/loan-suppliers";
-import type { TypeRow } from "@types/rows/type-rows";
-import { type Shapes, separate } from "./size.js";
-import { fieldRun, identity, ownStruct, scalarName, scalarWidth } from "./class.js";
-import { appendRow, createList, rowAt, rowCount } from "@platform/list";
+import type { IdList } from "@base/identity/list";
 import type { BindingRef } from "@core/bodies/structure";
+import type { Field } from "@core/storage/layout";
+import type { ImplicitlyCopyable } from "@platform/core";
+import { appendRow, createList, rowAt, rowCount } from "@platform/list";
+import { LentField } from "@program/loans/place";
+import { attrAlign } from "@program/rows/attributes";
+import type { Program } from "@program/rows/program";
 import {
+    AsyncSequence,
     type Result,
     type SelectedBody,
+    SequenceBody,
     type Storage,
     Task,
-    SequenceBody,
-    AsyncSequence,
 } from "@program/targets/control/bodies";
+import type { WrittenDefinition } from "@program/targets/needs/supply";
+import type { UnionSupply } from "@program/targets/publication/select";
+import { fieldSuppliers, type FieldSuppliers } from "@program/targets/selection/loan-suppliers";
+import { kindCallable, kindInterface, kindSlice, kindString } from "@types/domains/domains";
 import type { ResultBinding } from "@types/rows/origins";
-import type { Program } from "@program/rows/program";
-import type { TypeId } from "@types/rows/type-rows";
+import type { TypeId, TypeRow } from "@types/rows/type-rows";
 import { Type, unionLoanType } from "../tree/type.js";
-import { kindString, kindSlice, kindCallable, kindInterface } from "@types/domains/domains";
+import { fieldRun, identity, ownStruct, scalarName, scalarWidth } from "./class.js";
+import { separate, type Shapes } from "./size.js";
 import { absence, nullablePayload, tagged } from "./union.js";
 
 // Shared prepares a scalar read independently unless its result can
@@ -75,7 +75,8 @@ export function wholeUnion(supply: UnionSupply | null): boolean {
 // Binding facts include locals and results. Only a read input can use a
 // temporary whose lifetime ends with the invocation.
 export function unionInput(shapes: Shapes, body: SelectedBody, id: BindingRef): boolean {
-    const supply = shapes.selected.unions.binding(body.number, id.position);
+    const definition = shapes.table.routines.definition(body.number);
+    const supply = definition.union(id);
     if (wholeUnion(supply)) {
         return true;
     }
@@ -90,7 +91,7 @@ export function unionInput(shapes: Shapes, body: SelectedBody, id: BindingRef): 
     }
     const input = body.binding(id);
     if (
-        retainedLoan(shapes.table.routines.groups, input.storage) ||
+        retainedLoan(definition, input.storage) ||
         input.storage.escapes ||
         is<SequenceBody | AsyncSequence>(body.form) ||
         (is<Task>(body.form) && body.canSuspend)
@@ -100,20 +101,19 @@ export function unionInput(shapes: Shapes, body: SelectedBody, id: BindingRef): 
     for (let i: uint32 = 0; i < rowCount(body.signature.parameters); i += 1) {
         if (rowAt(body.signature.parameters, i).position === id.position) {
             const position: uint32 = body.signature.receiver === null ? i : i + 1;
-            return !supply.narrower || smallSources(shapes, shapes.table.loanCells, body.number, position);
+            return !supply.narrower || smallSources(shapes, definition.narrowerSources(position));
         }
     }
     return false;
 }
 
-function smallSources(shapes: Shapes, cells: Set<uint32>, body: uint32, position: uint32): boolean {
+function smallSources(shapes: Shapes, sources: IdList<TypeRow>): boolean {
     const program: borrow<Program> = shapes.program;
-    const sources = shapes.selected.unions.narrowerSources(body, position);
     for (let i: uint32 = 0; i < sources.count(); i += 1) {
         const source = sources.at(i);
         for (let k: uint32 = 0; k < program.types.memberCount(source); k += 1) {
             const arm = program.types.member(source, k);
-            if (!absence(program, arm) && !smallArm(shapes, cells, arm)) {
+            if (!absence(program, arm) && !smallArm(shapes, shapes.table.loanCells, arm)) {
                 return false;
             }
         }
@@ -220,8 +220,8 @@ function customAlignment(shapes: Shapes, id: TypeId): boolean {
 }
 
 // `whole` tells that the body lends the union itself, not a loan of one alternative.
-export function selectedResult(groups: Representatives, type: Type, result: Result, whole: boolean): Type {
-    const stored = groups.storedLoan(result) || groups.interfaceLoan(result);
+export function selectedResult(definition: WrittenDefinition, type: Type, result: Result, whole: boolean): Type {
+    const stored = definition.storedLoan(result) || definition.interfaceLoan(result);
     if (type.union && result.mode.read() && whole) {
         let value = type;
         value.address = true;
@@ -237,8 +237,7 @@ export function selectedResult(groups: Representatives, type: Type, result: Resu
 export function unionLoan(type: Type): Type {
     let result = unionLoanType();
     result.product = type.union ? type.product : null;
-    result.declared = type.declared;
-    result.closed = type.closed;
+    result.term = type.term;
     result.scope = type.scope;
     return result;
 }
@@ -255,8 +254,7 @@ export function lendsOptional(type: Type): boolean {
 // A read loan of `T | null` is a reference to the T, or no reference.
 export function optionalLoan(type: Type): Type {
     let result = new Type(type.viewItem);
-    result.declared = type.declared;
-    result.closed = type.closed;
+    result.term = type.term;
     result.scope = type.scope;
     result.interior = type.interior;
     result.itemRelease = type.itemRelease;
@@ -296,24 +294,25 @@ export function copiedInput(body: SelectedBody, input: uint32): boolean {
     return false;
 }
 
-export function retainedLoan(groups: Representatives, storage: Storage): boolean {
-    return groups.storedLoan(storage) || groups.interfaceLoan(storage) || storage.captured || storage.suspended;
+export function retainedLoan(definition: WrittenDefinition, storage: Storage): boolean {
+    return definition.storedLoan(storage) || definition.interfaceLoan(storage) || storage.captured || storage.suspended;
 }
 
 export function storedInput(shapes: Shapes, body: SelectedBody, id: BindingRef, type: Type): boolean {
     if (copiedInput(body, id.position)) {
         return false;
     }
+    const definition = shapes.table.routines.definition(body.number);
     const input = body.binding(id);
     const activation = is<SequenceBody | AsyncSequence>(body.form) || (is<Task>(body.form) && body.canSuspend);
     const storage: borrow<Storage> = input.storage;
     if (input.mode.read() && type.union) {
-        const supply = shapes.selected.unions.binding(body.number, id.position);
-        return wholeUnion(supply) && (retainedLoan(shapes.table.routines.groups, storage) || activation);
+        const supply = definition.union(id);
+        return wholeUnion(supply) && (retainedLoan(definition, storage) || activation);
     }
     return (
         !input.mode.owned() &&
-        (retainedLoan(shapes.table.routines.groups, storage) || activation) &&
+        (retainedLoan(definition, storage) || activation) &&
         !type.view &&
         !(
             input.mode.read() &&
