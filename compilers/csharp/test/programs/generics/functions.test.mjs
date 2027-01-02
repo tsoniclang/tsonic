@@ -151,7 +151,7 @@ export function main(): void {
     if (outer.inner.hits.get() !== 4) throw new Error("field");
     twice<int32>(1, item => { if (item !== 1) { throw new Error("number"); } });
 }`);
-    assert.match(code, /internal abstract void Invoke\(ref T a0\);/);
+    assert.match(code, /internal abstract Unit Invoke\(ref T a0\);/);
 });
 
 test("a value that can be absent passes through a function", () => {

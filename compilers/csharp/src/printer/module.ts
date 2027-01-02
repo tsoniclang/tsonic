@@ -206,6 +206,9 @@ function method(symbols: mut<Symbols>, lines: mut<string[]>, row: Routine, tree:
     if (row.constructs && row.explicitReceiver && receiver !== null && !row.blocks[0].departs) {
         lines.push(`        return ${symbols.slots[receiver]};`);
     }
+    if (givesUnit(row) && !row.blocks[0].departs) {
+        lines.push("        return default;");
+    }
     lines.push("    }");
 }
 
