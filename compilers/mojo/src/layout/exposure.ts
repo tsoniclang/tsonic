@@ -1,4 +1,4 @@
-import type { PairIndex } from "@base/identity/pair-index";
+import { PairIndex } from "@base/identity/pair-index";
 import { EndValue, EndOffer, EndRange } from "@program/targets/control/cleanup";
 import { Id } from "@base/identity/id";
 import { type Uint32Vector, zeros } from "@base/identity/uint32-vector";
@@ -31,14 +31,14 @@ import { loanForm, loanPointer } from "./loan.js";
 import { plainType } from "./shape.js";
 import { onlyArm, scalar } from "./union.js";
 
-// A step takes a concrete type. Other operations can share their native form.
+// A concrete step or a call without a sibling's failure edge can require an exact argument.
 class Positions {
     forms: Uint32Vector;
-    steps: Uint32Vector;
+    precise: Uint32Vector;
 
     constructor(count: uint32) {
         this.forms = zeros(count);
-        this.steps = zeros(count);
+        this.precise = zeros(count);
     }
 }
 
@@ -51,9 +51,10 @@ export function dependence(
     exact: mut<PairIndex>,
 ): Dependence {
     const scope = new Scope(program, layout, generics, source);
+    const raised = callExits(scope);
     let needs = new Needs(program.instances());
-    let steps = new Needs(program.instances());
-    let typed = false;
+    let precise = new Needs(program.instances());
+    let pinned = false;
     for (let i: uint32 = 0; i < program.instances(); i += 1) {
         const id = new Id<InstanceKey>(i);
         const subject = routineSubject(program, layout.selected, id);
@@ -81,27 +82,28 @@ export function dependence(
         }
         closed = closed || slots(scope, body, subject, positions.forms) || values(scope, body, id, subject, positions);
         if (!closed) {
-            endings(scope, subject, body, positions.steps);
+            endings(scope, subject, body, positions.precise);
+            exactExits(scope, subject, body, raised, positions.precise);
         }
         if (closed) {
             needs.close(id.position);
         }
         if (!lends(program, body)) {
             needs.hide(id.position);
-            steps.hide(id.position);
+            precise.hide(id.position);
         }
         for (let j: uint32 = 0; j < subject.count; j += 1) {
-            if (positions.steps.at(j) !== 0) {
-                steps.mark(i, j);
-                typed = true;
+            if (positions.precise.at(j) !== 0) {
+                precise.mark(i, j);
+                pinned = true;
                 needs.mark(i, j);
             } else if (positions.forms.at(j) !== 0) {
                 needs.mark(id.position, j);
             }
         }
     }
-    if (typed) {
-        const required = new Dependence(program, layout.selected, source, move(steps));
+    if (pinned) {
+        const required = new Dependence(program, layout.selected, source, move(precise));
         for (let i: uint32 = 0; i < program.instances(); i += 1) {
             if (!layout.demand.body(i)) {
                 continue;
@@ -130,6 +132,69 @@ class Scope {
         this.layout = layout;
         this.generics = generics;
         this.source = source;
+    }
+}
+
+// A failure elsewhere in the body says nothing about the exits of this call.
+function callExits(scope: Scope): PairIndex {
+    let raised = new PairIndex();
+    for (let i: uint32 = 0; i < scope.program.instances(); i += 1) {
+        const id = new Id<InstanceKey>(i);
+        if (!scope.layout.demand.body(i) || routineSubject(scope.program, scope.layout.selected, id).count === 0) {
+            continue;
+        }
+        const first = scope.source.groups.routine(id).position;
+        const body = scope.layout.selected.body(i, new Host());
+        for (let j: uint32 = 0; j < body.expressionCount(); j += 1) {
+            const row = body.expression(body.expressionRef(j));
+            const kind: borrow<ExpressionKind<Use, Invocation, Suspension>> = row.kind;
+            if (
+                row.reachable &&
+                is<Call<Use, Invocation>>(kind) &&
+                kind.target.fails &&
+                instanceTarget(kind) !== null
+            ) {
+                raised.insert(first, j, 1);
+            }
+        }
+    }
+    return move(raised);
+}
+
+// Do not substitute a raising application at a call where the selected cleanup has no failure path.
+function exactExits(
+    scope: Scope,
+    subject: Subject,
+    body: SelectedBody,
+    raised: PairIndex,
+    marks: mut<Uint32Vector>,
+): void {
+    const id = subject.routine;
+    if (id === null) {
+        return;
+    }
+    const first = scope.source.groups.routine(id).position;
+    for (let i: uint32 = 0; i < body.expressionCount(); i += 1) {
+        if (raised.lookup(first, i) === null) {
+            continue;
+        }
+        const ref = body.expressionRef(i);
+        const row = body.expression(ref);
+        const kind: borrow<ExpressionKind<Use, Invocation, Suspension>> = row.kind;
+        if (!row.reachable || !is<Call<Use, Invocation>>(kind) || kind.target.fails || instanceTarget(kind) === null) {
+            continue;
+        }
+        const key = scope.source.call(id, ref);
+        if (key === null) {
+            continue;
+        }
+        const owner = key.owner;
+        if (owner !== null) {
+            subject.mark(scope.program, owner, marks);
+        }
+        for (let j: uint32 = 0; j < key.actuals.count; j += 1) {
+            subject.mark(scope.program, scope.program.types.argument(key.actuals, j), marks);
+        }
     }
 }
 
@@ -238,7 +303,7 @@ function values(
             required(scope, subject, body, ref, positions.forms);
             const kind: borrow<ExpressionKind<Use, Invocation, Suspension>> = row.kind;
             if (is<Call<Use, Invocation>>(kind)) {
-                storageEndPositions(scope, subject, kind, positions.steps);
+                storageEndPositions(scope, subject, kind, positions.precise);
             }
         }
         const declared = row.reachable ? source.expression(id, ref) : null;

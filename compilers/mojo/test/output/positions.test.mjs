@@ -63,6 +63,22 @@ async function runInstalled(output) {
     assert.equal(result.code, 0, result.errors);
 }
 
+test("a suspended executor and a string map keep the exit at the call that hashes the key", async () => {
+    const source = `
+        import { Map } from "common:collections";
+        async function pause(): Task<void> {}
+        export async function main(): Task<void> {
+            await pause();
+            let values = new Map<string, int32 | null>();
+            values.set("a", null);
+            values.set("b", 0);
+            if (!values.containsKey("a") || values.len() !== 2) throw new Error("map");
+        }
+    `;
+    const output = await emitInstalled("hash-exit", { "main.ts": source }, undefined, ["lang:all"]);
+    await runInstalled(output);
+});
+
 test("generic optional moves and planned pop homes survive a suspended main", async () => {
     const source = `
         import { drop } from "lang:classes";
