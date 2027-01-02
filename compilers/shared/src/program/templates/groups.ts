@@ -1,3 +1,4 @@
+import type { Uint32Vector } from "../../base/identity/uint32-vector.js";
 import type { Arena } from "../../base/identity/arena.js";
 import { Id } from "../../base/identity/id.js";
 import { PairIndex } from "../../base/identity/pair-index.js";
@@ -134,7 +135,7 @@ export class Groups {
         let codes = createList<Verified>();
         let ways = createList<Ways>();
         for (let i = count; i > 0; i -= 1) {
-            const arrows = group.projected.arrows;
+            const arrows: borrow<Uint32Vector | null> = group.projected.arrows;
             const id: BodyId =
                 i === 1 ? group.instance : new Id<ClosureKey>(arrows === null ? group.first + i - 2 : arrows.at(i - 2));
             const evidence = new BodyEvidence(constants, this.facts.demand, this.facts.headers, id);

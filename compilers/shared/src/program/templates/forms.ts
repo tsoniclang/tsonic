@@ -1,3 +1,4 @@
+import type { Part } from "../../instances/part.js";
 import type { Reports } from "../../diagnostics/reports.js";
 import type { ProgramRows } from "../rows/program.js";
 import type { Proof } from "./templates.js";
@@ -9,7 +10,7 @@ import { outcomeOf } from "../../verify/effects/outcome.js";
 import type { Demand } from "../applications/demand.js";
 import { origins } from "../applications/instantiate.js";
 import { kindVoid } from "../../types/domains/domains.js";
-import { ExpressionRef } from "../../core/bodies/structure.js";
+import { ExpressionRef, samePoint } from "../../core/bodies/structure.js";
 import { Call } from "../../core/operations/call.js";
 import type { OperationRow } from "../../core/operations/operation.js";
 import type { Arena } from "../../base/identity/arena.js";
@@ -144,12 +145,7 @@ function intact(body: Body, open: TemplateTypes, whole: Body): boolean {
         const id = new Id<OperationRow>(i);
         const actual = body.sourcePhase(body.structure().link(id).point);
         const expected = whole.structure().link(id).point;
-        if (
-            actual.conversion ||
-            actual.point.phase !== expected.phase ||
-            actual.point.node.position !== expected.node.position ||
-            is<ExpressionRef>(actual.point.node) !== is<ExpressionRef>(expected.node)
-        ) {
+        if (actual.conversion || !samePoint(actual.point, expected)) {
             return false;
         }
     }
@@ -327,7 +323,7 @@ export class Forms {
         const declaration = this.facts.demand.at(first);
         const template = this.proof.template(declaration);
         const root = this.proof.root(declaration);
-        const part = template.whole;
+        const part: borrow<Part> = template.whole;
         let bodies = createList<Body>();
         for (let path: uint32 = 0; path < part.count(); path += 1) {
             const code = part.code(path);

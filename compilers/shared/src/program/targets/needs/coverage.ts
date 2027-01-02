@@ -1,3 +1,4 @@
+import type { BodyList } from "../../rows/body-list.js";
 import { Id } from "../../../base/identity/id.js";
 import { type BodyId, type InstanceKey, type ExternalKey, type ClosureKey } from "../../../core/storage/key.js";
 import type { DeclarationId } from "../../../names/declarations/declaration.js";
@@ -8,6 +9,8 @@ import { is, Error, type ImplicitlyCopyable, type uint32, type borrow } from "..
 import { type List, rowAt, rowCount } from "../../../platform/list.js";
 import type { Program } from "../../rows/program.js";
 import {
+    type PublishedExpression,
+    type Signature,
     Callable,
     Declared,
     DispatchSlot,
@@ -27,6 +30,8 @@ import {
     type End,
 } from "../control/cleanup.js";
 import {
+    type Component,
+    type Outcome,
     type Event,
     type Use,
     Outcomes,
@@ -46,11 +51,12 @@ import {
 } from "../control/events.js";
 import type { Selection } from "../publication/select.js";
 import type { Written } from "../publication/written.js";
-import { type Requirements, Built, FromCaller, FromTerm, Unreachable, type Supplier } from "./carry.js";
+import type { Requirements } from "./carry.js";
+import { Built, FromCaller, FromTerm, Unreachable, type Supplier } from "./answers.js";
 import { Site, Call, Choice, ExitSite, HeadSite, FieldSite, Parameter, type NeedId } from "./need.js";
 import type { Needs } from "./sites.js";
 
-function endBinding(work: End): BindingRef | null {
+export function endBinding(work: End): BindingRef | null {
     if (is<EndValue>(work)) {
         const root = work.value.root;
         return is<BindingRef>(root) ? root : null;
@@ -199,19 +205,19 @@ function continues(written: Written, application: BodyId, a: Departure, b: Depar
 }
 
 function cases(event: Event): uint32 {
-    const outcomes = event.outcomes;
+    const outcomes: borrow<Outcomes | List<Outcomes>> = event.outcomes;
     return is<Outcomes>(outcomes) ? 1 : rowCount(outcomes);
 }
 
 function coversFailure(written: Written, application: BodyId, open: Event, closed: Event): boolean {
     for (let i: uint32 = 0; i < cases(closed); i += 1) {
-        const failure = closed.at(i).failed;
+        const failure: borrow<Outcome | null> = closed.at(i).failed;
         if (!is<Path>(failure)) {
             continue;
         }
         let found = false;
         for (let j: uint32 = 0; j < cases(open); j += 1) {
-            const path = open.at(j).failed;
+            const path: borrow<Outcome | null> = open.at(j).failed;
             if (is<Path>(path) && continues(written, application, path.transfer, failure.transfer)) {
                 found = true;
                 break;
@@ -238,8 +244,8 @@ function checks(a: SiteCheck, b: SiteCheck): boolean {
 }
 
 function sameModes(a: Invoke<Use, Invocation>, b: Invoke<Use, Invocation>): boolean {
-    const x = a.receiver;
-    const y = b.receiver;
+    const x: borrow<Use | null> = a.receiver;
+    const y: borrow<Use | null> = b.receiver;
     if (x === null ? y !== null : y === null || !x.mode.same(y.mode)) {
         return false;
     }
@@ -264,8 +270,8 @@ function invocation(
     if (!sameModes(open, closed)) {
         return 2;
     }
-    const a = open.target;
-    const b = closed.target;
+    const a: borrow<Target> = open.target;
+    const b: borrow<Target> = closed.target;
     if (is<Host>(a.domain) !== is<Host>(b.domain)) {
         return 8;
     }
@@ -331,8 +337,8 @@ function operation(
                 return new Gap(application, site, 6);
             }
             if (is<ExpressionRef>(node) && is<ExpressionRef>(local)) {
-                const a = open.expression(node).kind;
-                const b = closed.expression(local).kind;
+                const a: borrow<PublishedExpression> = open.expression(node).kind;
+                const b: borrow<PublishedExpression> = closed.expression(local).kind;
                 if (is<Invoke<Use, Invocation>>(a) && a.invoke.phase === before.point.phase) {
                     if (!is<Invoke<Use, Invocation>>(b)) {
                         return new Gap(application, site, 4);
@@ -353,8 +359,8 @@ function operation(
 }
 
 function componentPath(a: EndValue, b: EndValue): boolean {
-    const x = a.value.path;
-    const y = b.value.path;
+    const x: borrow<List<Component>> = a.value.path;
+    const y: borrow<List<Component>> = b.value.path;
     if (rowCount(x) !== rowCount(y)) {
         return false;
     }
@@ -418,8 +424,8 @@ function region(written: Written, application: BodyId, joined: General, closed: 
             ) {
                 continue;
             }
-            const failure = step.failure;
-            const open = before.failure;
+            const failure: borrow<Departure | null> = step.failure;
+            const open: borrow<Departure | null> = before.failure;
             if (failure === null || (open !== null && continues(written, application, open, failure))) {
                 found = true;
                 break;
@@ -494,7 +500,7 @@ export function uncovered(
     joined: SelectedBody,
     application: BodyId,
 ): Gap | null {
-    const list = selected.facts.bodies;
+    const list: borrow<BodyList> = selected.facts.bodies;
     const index = is<Id<InstanceKey>>(application) ? list.instance(application) : list.closure(application);
     const first = needs.written.form(application);
     const source = list.written(program, first).body.rows.template;
@@ -513,7 +519,7 @@ export function uncovered(
     const path = source.path;
     const closed = selected.body(index, new Host());
     const result = new Site(path, new HeadSite(null));
-    const a = joined.signature;
+    const a: borrow<Signature> = joined.signature;
     const b = closed.signature;
     if (
         !a.result.mode.same(b.result.mode) ||

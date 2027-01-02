@@ -164,6 +164,8 @@ First replace the terms and bring equal ones together. Only then a subject can g
 
 **Generic members.** A requirement on the method's own parameters belongs on the method. Express each implementation's requirements on these parameters in terms of the declared member's parameters. Carry their union in declaration order. Requirements on the receiver alone belong to its supplier.
 
+A closed function may have no written caller. Exports, function values, driver callbacks and interface dispatch still require its suppliers. Associate one ordered list with the selected application. Use the same substitution and construction rules as for a closed type. Keep requirements of the enclosing class on that type. A generated call must never have to infer the substitution from the closed signature.
+
 ## Groups
 
 One group contains every application of a definition. Its first member names the group. Identify an arrow by the path within its enclosing definition. The group never chooses the body of a convenient application.

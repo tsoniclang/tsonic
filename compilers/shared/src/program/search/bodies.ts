@@ -536,25 +536,20 @@ export class Bodies {
         if (demand.symbolic || demand.early !== (symbolic === null)) {
             throw new Error("Wrong application table for verification");
         }
-        if (symbolic !== null) {
-            const proof = this.templates.finalProof(headers, symbolic);
+        if (symbolic !== null && this.templates.hasFinalProof(headers, symbolic)) {
+            const proof = this.templates.proof(0);
             for (let i: uint32 = 0; i < bindings.count(); i += 1) {
                 const method = bindings.declarationAt(i);
                 if (!headers.hasBody(bindings, method) || !generic(bindings, headers, method)) {
                     continue;
                 }
-                if (proof === null) {
-                    throw new Error("Missing declaration proof");
-                }
                 const body = proof.root(method);
                 const declared = proof.effects();
                 rows.recordFailure(method, declared.doubtful(body) ? null : declared.fails(body));
             }
-            if (proof !== null) {
-                const forms = new Forms(this.pending, facts, effects, rows.constants, proof, symbolic);
-                if (!forms.verify(this.stamps, rows, reports)) {
-                    return false;
-                }
+            const forms = new Forms(this.pending, facts, effects, rows.constants, proof, symbolic);
+            if (!forms.verify(this.stamps, rows, reports)) {
+                return false;
             }
         }
         const groups = new Groups(facts, effects);

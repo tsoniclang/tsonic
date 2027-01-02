@@ -130,6 +130,8 @@ export function genericCases() {
         literalDefinitions,
         checkedOperations,
         branchEnds,
+        closedFunctionHead,
+        voidCallbackField,
         loanLayout,
         failureFinally,
     ];
@@ -273,6 +275,51 @@ function subjectRows(api, source, name) {
         .map(({ number, device }) => api.readingBody(selected, number, device))
         .filter(row => row.definition.name === name);
     return { assembly, selected, rows };
+}
+
+function closedFunctionHead(api) {
+    const { assembly, selected, rows } = subjectRows(
+        api,
+        `
+        class Lock { @drop release(this: mut<Lock>): void {} }
+        function finish<A,B>(a: owned<A>, b: owned<B>): void {}
+        export function run(): void {
+            finish<Lock,int32>(new Lock(), 1);
+            finish<int32,Lock>(2, new Lock());
+        }
+    `,
+        "finish",
+    );
+    assert.equal(rows.length, 2);
+    const terms = rows.map(row => api.instanceHead(assembly, selected, row.number));
+    for (const [index, row] of rows.entries()) {
+        assert.deepEqual(new Set(terms[index]), new Set(row.definition.actuals.map(type => type.position)));
+    }
+    assert.notDeepEqual(terms[0], terms[1]);
+}
+
+function voidCallbackField(api) {
+    const { assembly, selected, rows } = subjectRows(
+        api,
+        `
+        class Work<T> {
+            run: () => T;
+            constructor(run: owned<() => T>) { this.run = move(run); }
+        }
+        function work<T>(run: owned<() => T>): Work<T> { return new Work<T>(move(run)); }
+        export function run(): int32 {
+            const action = work<void>((): void => {});
+            action.run();
+            const value = work<int32>(() => 4);
+            return value.run();
+        }
+    `,
+        "constructor",
+    );
+    assert.equal(rows.length, 2);
+    const [[a, x], [b, y]] = rows.map(row => api.callbackField(assembly, selected, row.number));
+    assert.equal(a, b);
+    assert.notEqual(x, y);
 }
 
 function branchEnds(api) {

@@ -25,7 +25,7 @@ import {
     type TypeRow,
 } from "../../types/rows/type-rows.js";
 import type { TemplateTypes } from "../../core/bodies/body.js";
-import type { DeclaredField, Program, StaticContract } from "../rows/program.js";
+import type { ProgramRows, DeclaredField, Program, StaticContract } from "../rows/program.js";
 import { Call, Compare } from "../../core/bodies/expressions.js";
 import type { End } from "./control/cleanup.js";
 import type { Use } from "./control/events.js";
@@ -191,7 +191,7 @@ export class Definitions {
     }
 
     fields(declaration: DeclarationId): borrow<List<DeclaredField>, this> {
-        const rows = this.scope.program.rows;
+        const rows: borrow<ProgramRows> = this.scope.program.rows;
         const at = rows.fieldOwners.lookup(declaration.position, 0);
         if (at === null) {
             throw new Error("No field declarations for this owner");

@@ -1,7 +1,10 @@
+import type { Facts } from "../selection/facts.js";
+import type { Verified } from "../../../core/bodies/verified.js";
+import type { BodyList } from "../../rows/body-list.js";
 import { Id } from "../../../base/identity/id.js";
 import { PairIndex } from "../../../base/identity/pair-index.js";
 import type { Uint32Vector } from "../../../base/identity/uint32-vector.js";
-import type { TemplateTypes } from "../../../core/bodies/body.js";
+import type { Body, TemplateTypes } from "../../../core/bodies/body.js";
 import { Call } from "../../../core/bodies/expressions.js";
 import { type BodyStamp, ExpressionRef, type Point } from "../../../core/bodies/structure.js";
 import type { OperationId, OperationRow } from "../../../core/operations/operation.js";
@@ -11,7 +14,15 @@ import type { TypeId, TypeRow } from "../../../types/rows/type-rows.js";
 import { Error, type borrow, is, move, type mut, type uint32 } from "../../../platform/core.js";
 import { appendRow, createList, type List, rowAt, rowCount } from "../../../platform/list.js";
 import type { Program } from "../../rows/program.js";
-import { copyTarget, CallbackSupplier, CallEffects, Declared, Host, Invocation } from "../control/bodies.js";
+import {
+    type PublishedExpression,
+    copyTarget,
+    CallbackSupplier,
+    CallEffects,
+    Declared,
+    Host,
+    Invocation,
+} from "../control/bodies.js";
 import type { Use } from "../control/events.js";
 import type { LoanNeeds, StorageNeeds } from "../selection/storage.js";
 import type { Selection } from "./select.js";
@@ -71,7 +82,7 @@ function source(program: Program, selected: Selection, number: uint32): borrow<T
 // Keep stable coordinates while combining effects. The call itself belongs to Selection.
 function reached(selected: Selection, calls: PairIndex, index: uint32): borrow<Invocation, selected> {
     const body = selected.body(calls.leftAt(index), new Host());
-    const kind = body.expression(body.expressionRef(calls.rightAt(index))).kind;
+    const kind: borrow<PublishedExpression> = body.expression(body.expressionRef(calls.rightAt(index))).kind;
     if (!is<Call<Use, Invocation>>(kind)) {
         throw new Error("Expected a reached invocation");
     }
@@ -129,8 +140,8 @@ export class Members {
     readonly executor: boolean;
 
     constructor(program: Program, selected: Selection, first: uint32, next: Uint32Vector) {
-        const list = selected.facts.bodies;
-        const proof = list.written(program, first).body;
+        const list: borrow<BodyList> = selected.facts.bodies;
+        const proof: borrow<Body> = list.written(program, first).body;
         const open: borrow<TemplateTypes | null> = proof.rows.template;
         if (open === null) {
             throw new Error("Missing source proof");
@@ -150,8 +161,8 @@ export class Members {
             }
             executor = executor || selected.facts.needsExecutor(number);
             fails = fails || selected.facts.failures.body(number);
-            const code = list.code(program, number);
-            const body = code.body;
+            const code: borrow<Verified> = list.code(program, number);
+            const body: borrow<Body> = code.body;
             for (let i: uint32 = 0; i < body.operationCount(); i += 1) {
                 const id = new Id<OperationRow>(i);
                 const point = body.structure().link(id).point;
@@ -202,7 +213,7 @@ export class Members {
     }
 
     place(slot: SlotId): PlaceNeeds {
-        const facts = this.selected.facts;
+        const facts: borrow<Facts> = this.selected.facts;
         let result = new PlaceNeeds();
         let seen = false;
         if (slot.position < this.open.slots.count()) {
@@ -255,7 +266,7 @@ export class Members {
             }
             const member = this.selected.body(n, new Host());
             const site = member.expression(member.expressionRef(position));
-            const kind = site.kind;
+            const kind: borrow<PublishedExpression> = site.kind;
             if (!site.reachable || !is<Call<Use, Invocation>>(kind)) {
                 continue;
             }

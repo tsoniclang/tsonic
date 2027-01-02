@@ -1,9 +1,10 @@
+import type { Demand } from "../../rows/demand.js";
+import type { TemplateTypes } from "../../../core/bodies/body.js";
 import { familyLoans } from "../family-loans.js";
 import { Point } from "../../../core/bodies/structure.js";
-import { Uint32Vector, zeros } from "../../../base/identity/uint32-vector.js";
 import { declared } from "../families.js";
 import { Uses } from "./uses.js";
-import { Arguments, variables, argument, sameSubject, owner } from "./substitution.js";
+import { Arguments, argument, sameSubject, owner } from "./substitution.js";
 import { IdList } from "../../../base/identity/list.js";
 import type { DeclarationId, Declaration } from "../../../names/declarations/declaration.js";
 import {
@@ -19,13 +20,11 @@ import type { ExternalForms } from "../external-forms.js";
 import { SiteCheck, AlwaysCheck, TestOnly } from "../control/events.js";
 import type { Selection } from "../publication/select.js";
 import { Groups } from "./groups.js";
-import { type Needs, sameFact } from "./sites.js";
-import { Arena } from "../../../base/identity/arena.js";
+import { type Needs } from "./sites.js";
 import { Id } from "../../../base/identity/id.js";
 import { PairIndex } from "../../../base/identity/pair-index.js";
 import {
     Error,
-    type ImplicitlyCopyable,
     type borrow,
     type origins,
     is,
@@ -35,891 +34,54 @@ import {
     type uint32,
 } from "../../../platform/core.js";
 import { type List, appendRow, createList, rowAt, rowCount, popRow, replaceRow } from "../../../platform/list.js";
+import { type TypeId, type TypeRow, children, singleChild, Variable } from "../../../types/rows/type-rows.js";
 import {
-    type TypeId,
-    type TypeRow,
-    children,
-    singleChild,
-    ClassType,
-    InterfaceType,
-    Variable,
-    Claim,
-} from "../../../types/rows/type-rows.js";
-import {
+    type Fact,
     type Answer,
     Requirement,
     type Site,
     Choice,
     FieldSite,
-    Copy,
-    End,
     Need,
     Parameter,
     Shape,
     Call,
     type NeedId,
-    Remapped,
     type RequirementId,
-    type Rules,
     type Subject,
 } from "./need.js";
-import { type Range, Ranges, CallRange } from "./range.js";
-
-export class Part implements ImplicitlyCopyable {
-    readonly fact: NeedId | End | Copy;
-    readonly at: uint32 | null;
-    readonly onClass: boolean;
-    constructor(fact: NeedId | End | Copy, at: uint32 | null, onClass: boolean) {
-        this.fact = fact;
-        this.at = at;
-        this.onClass = onClass;
-    }
-}
-
-export class Supply {
-    readonly form: uint32;
-    readonly parts: List<Part>;
-    constructor(form: uint32, parts: owned<List<Part>>) {
-        this.form = form;
-        this.parts = move(parts);
-    }
-}
-
-export interface Language {
-    rules(): borrow<Rules, this>;
-    answer(need: Need, range: Range): Answer;
-    onClass(need: Need): boolean;
-    supply(id: NeedId, need: Need, subject: TypeId, grows: boolean): Supply;
-}
-
-// Each edge records an argument in order. Distinguish the two id spaces
-// before indexing a position. A prefix may itself be a complete substitution.
-export class Terms {
-    private rows: Arena<Remapped>;
-    private paths: PairIndex;
-    private ends: PairIndex;
-
-    constructor() {
-        this.rows = new Arena<Remapped>();
-        this.paths = new PairIndex();
-        this.ends = new PairIndex();
-    }
-
-    private step(this: mut<Terms>, path: uint32, value: uint32): uint32 {
-        const next = this.paths.count() + 1;
-        return this.paths.insert(path, value, next) ?? next;
-    }
-
-    intern(this: mut<Terms>, term: TypeId, arguments_: owned<List<Subject>>): Id<Remapped> {
-        let path: uint32 = 0;
-        for (let i: uint32 = 0; i < rowCount(arguments_); i += 1) {
-            const argument = rowAt(arguments_, i);
-            if (is<Id<TypeRow>>(argument)) {
-                path = this.step(path, 0);
-                path = this.step(path, argument.position);
-            } else {
-                this.rows.at(argument);
-                path = this.step(path, 1);
-                path = this.step(path, argument.position);
-            }
-        }
-        const prior = this.ends.insert(term.position, path, this.rows.count());
-        if (prior !== null) {
-            return new Id<Remapped>(prior);
-        }
-        return this.rows.add(new Remapped(term, move(arguments_)));
-    }
-
-    prepare(this: mut<Terms>, program: Program): void {
-        // New rows are proper subterms. Their arguments have already been
-        // composed, so every new row is smaller than the one that added it.
-        for (let i: uint32 = 0; i < this.rows.count(); i += 1) {
-            const id = new Id<Remapped>(i);
-            const map = this.mapping(program, id);
-            const term = this.at(id).term;
-            const shape = program.types.at(term).shape;
-            const child = singleChild(shape);
-            if (child !== null) {
-                this.substitute(program, child, map);
-            }
-            const parts = children(shape);
-            if (parts !== null) {
-                for (let j: uint32 = 0; j < parts.count; j += 1) {
-                    this.substitute(program, program.types.argument(parts, j), map);
-                }
-            }
-        }
-    }
-
-    find(program: Program, term: TypeId, map: Id<Remapped>): Subject {
-        const bindings = this.mapping(program, map);
-        if (!program.types.open(term)) {
-            return term;
-        }
-        if (is<Variable>(program.types.at(term).shape)) {
-            return bindings.at(term);
-        }
-        const parameters = variables(program, term);
-        let identity = true;
-        let path: uint32 | null = 0;
-        for (let i: uint32 = 0; i < parameters.count(); i += 1) {
-            const formal = parameters.at(i);
-            const part = bindings.at(formal);
-            identity = identity && sameSubject(part, formal);
-            if (path !== null) {
-                const direct = is<Id<TypeRow>>(part);
-                const prefix = this.paths.lookup(path, direct ? 0 : 1);
-                const at = is<Id<TypeRow>>(part) ? part.position : part.position;
-                path = prefix === null ? null : this.paths.lookup(prefix, at);
-            }
-        }
-        if (identity) {
-            return term;
-        }
-        const found = path === null ? null : this.ends.lookup(term.position, path);
-        if (found === null) {
-            throw new Error("Part missing from the sealed remapping table");
-        }
-        return new Id<Remapped>(found);
-    }
-
-    term(subject: Subject): TypeId {
-        return is<Id<TypeRow>>(subject) ? subject : this.at(subject).term;
-    }
-
-    mapping(program: Program, subject: Subject): Arguments {
-        let result = new Arguments();
-        if (!is<Id<TypeRow>>(subject)) {
-            const mapped = this.at(subject);
-            const formals = variables(program, mapped.term);
-            if (formals.count() !== rowCount(mapped.arguments)) {
-                throw new Error("Substitution arity disagrees with its term");
-            }
-            for (let i: uint32 = 0; i < formals.count(); i += 1) {
-                result.bind(formals.at(i), rowAt(mapped.arguments, i));
-            }
-        }
-        return move(result);
-    }
-
-    part(this: mut<Terms>, program: Program, subject: Subject, at: uint32): Subject {
-        const child = argument(program, this.term(subject), at);
-        if (is<Id<TypeRow>>(subject)) {
-            return child;
-        }
-        const map = this.mapping(program, subject);
-        return this.substitute(program, child, map);
-    }
-
-    substitute(this: mut<Terms>, program: Program, subject: Subject, bindings: Arguments): Subject {
-        const type = this.term(subject);
-        if (!program.types.open(type)) {
-            return type;
-        }
-        if (is<Variable>(program.types.at(type).shape)) {
-            return bindings.at(type);
-        }
-        const formals = variables(program, type);
-        let values = createList<Subject>();
-        let identity = true;
-        for (let i: uint32 = 0; i < formals.count(); i += 1) {
-            const formal = formals.at(i);
-            let value: Subject = bindings.at(formal);
-            if (!is<Id<TypeRow>>(subject)) {
-                const old = rowAt(this.at(subject).arguments, i);
-                value = this.substitute(program, old, bindings);
-            }
-            identity = identity && sameSubject(formal, value);
-            appendRow<Subject>(values, value);
-        }
-        return identity ? type : this.intern(type, move(values));
-    }
-
-    at(id: Id<Remapped>): borrow<Remapped, this> {
-        return this.rows.at(id);
-    }
-}
-
-export class FromCaller implements ImplicitlyCopyable {
-    readonly requirement: RequirementId;
-    constructor(requirement: RequirementId) {
-        this.requirement = requirement;
-    }
-}
-export class FromTerm implements ImplicitlyCopyable {
-    readonly contract: Subject | null;
-    readonly term: TypeId;
-    constructor(term: TypeId, contract: Subject | null) {
-        this.contract = contract;
-        this.term = term;
-    }
-}
-export class Built {
-    readonly contract: Subject | null;
-    readonly subject: Subject;
-    readonly form: uint32;
-    readonly parts: List<Supplier>;
-    constructor(subject: Subject, contract: Subject | null, form: uint32, parts: owned<List<Supplier>>) {
-        this.contract = contract;
-        this.subject = subject;
-        this.form = form;
-        this.parts = move(parts);
-    }
-}
-export class Supplied implements ImplicitlyCopyable {
-    readonly contract: Subject | null;
-    readonly term: TypeId;
-    readonly need: NeedId;
-    readonly form: uint32 | null;
-    readonly excluded: Site | null;
-    readonly answer: InstanceId | ExternalId | null;
-    constructor(
-        term: TypeId,
-        need: NeedId,
-        contract: Subject | null,
-        form: uint32 | null,
-        excluded: Site | null,
-        answer: InstanceId | ExternalId | null,
-    ) {
-        this.contract = contract;
-        this.term = term;
-        this.need = need;
-        this.excluded = excluded;
-        this.answer = answer;
-        this.form = form;
-    }
-}
-
-export class Unreachable implements ImplicitlyCopyable {
-    readonly need: NeedId;
-    readonly site: Site;
-    readonly subject: Subject;
-    readonly contract: Subject | null;
-    constructor(need: NeedId, site: Site, subject: Subject, contract: Subject | null) {
-        this.need = need;
-        this.site = site;
-        this.subject = subject;
-        this.contract = contract;
-    }
-}
-
-export class TestAnswer {
-    readonly constant: boolean | null;
-    readonly yes: IdList<TypeRow>;
-    constructor(constant: boolean | null, yes: owned<IdList<TypeRow>>) {
-        this.constant = constant;
-        this.yes = move(yes);
-    }
-}
-
-export type Supplier = FromCaller | FromTerm | Built | Unreachable;
-
-// A declaration wakes exactly the uses that read its requirements. Record
-// these dependencies during substitution including a member below a wrapper.
-class Work {
-    private waiting: Uint32Vector;
-    private pending: IdList<Need>;
-    private edges: PairIndex;
-    private readers: PairIndex;
-    private counts: Uint32Vector;
-    private next: uint32;
-
-    constructor(count: uint32) {
-        this.waiting = zeros(count);
-        this.pending = new IdList<Need>();
-        this.edges = new PairIndex();
-        this.readers = new PairIndex();
-        this.counts = new Uint32Vector(0xffff_ffff);
-        this.next = 0;
-    }
-
-    ask(this: mut<Work>, use: NeedId): void {
-        if (this.waiting.at(use.position) === 0) {
-            this.pending.append(use);
-            this.waiting.replace(use.position, 1);
-        }
-    }
-
-    take(this: mut<Work>): NeedId | null {
-        if (this.next === this.pending.count()) {
-            return null;
-        }
-        const use = this.pending.at(this.next);
-        this.next += 1;
-        this.waiting.replace(use.position, 0);
-        return use;
-    }
-
-    watch(this: mut<Work>, use: NeedId, source: DeclarationId): void {
-        const slot = source.position;
-        if (this.edges.insert(slot, use.position, 0) !== null) {
-            return;
-        }
-        if (slot >= this.counts.count()) {
-            this.counts.extend(slot + 1);
-        }
-        const n = this.counts.at(slot);
-        this.readers.insert(slot, n, use.position);
-        this.counts.replace(slot, n + 1);
-    }
-
-    changed(this: mut<Work>, source: DeclarationId): void {
-        const slot = source.position;
-        if (slot >= this.counts.count()) {
-            return;
-        }
-        for (let i: uint32 = 0; i < this.counts.at(slot); i += 1) {
-            const reader = this.readers.lookup(slot, i);
-            if (reader === null) {
-                throw new Error("Missing reader of a requirement");
-            }
-            this.ask(new Id<Need>(reader));
-        }
-    }
-}
-
-class Heads {
-    private rows: List<Requirement>;
-    revision: uint32;
-    private counts: Uint32Vector;
-    private index: PairIndex;
-    private byType: PairIndex;
-    private byMap: PairIndex;
-    private first: Uint32Vector;
-    private previous: Uint32Vector;
-
-    constructor() {
-        this.rows = createList<Requirement>();
-        this.revision = 0;
-        this.counts = new Uint32Vector(0xffff_ffff);
-        this.index = new PairIndex();
-        this.byType = new PairIndex();
-        this.byMap = new PairIndex();
-        this.first = new Uint32Vector(0xffff_ffff);
-        this.previous = new Uint32Vector(0xffff_ffff);
-    }
-
-    count(): uint32 {
-        return rowCount(this.rows);
-    }
-
-    at(id: RequirementId): borrow<Requirement, this> {
-        return rowAt(this.rows, id.position);
-    }
-
-    of(place: DeclarationId): IdList<Requirement> {
-        let result = new IdList<Requirement>();
-        const slot = place.position;
-        if (slot < this.counts.count()) {
-            for (let i: uint32 = 0; i < this.counts.at(slot); i += 1) {
-                const row = this.index.lookup(slot, i);
-                if (row === null) {
-                    throw new Error("Missing entry in a definition head");
-                }
-                result.append(new Id<Requirement>(row));
-            }
-        }
-        return move(result);
-    }
-
-    include(this: mut<Heads>, program: Program, facts: Questions, row: owned<Requirement>): RequirementId {
-        const slot = row.place.position;
-        const subject = row.subject;
-        const key = this.first.count();
-        const prior = is<Id<TypeRow>>(subject)
-            ? this.byType.insert(slot, subject.position, key)
-            : this.byMap.insert(slot, subject.position, key);
-        const bucket = prior ?? key;
-        if (prior === null) {
-            this.first.append(0);
-        }
-        let cursor = this.first.at(bucket);
-        while (cursor !== 0) {
-            const id = new Id<Requirement>(cursor - 1);
-            const other = rowAt(this.rows, id.position);
-            if (
-                sameContract(row.contract, other.contract) &&
-                (other.need.same(row.need) || sameFact(program, facts.need(other.need).fact, facts.need(row.need).fact))
-            ) {
-                if (!is<Parameter>(other.answer) && is<Parameter>(row.answer)) {
-                    replaceRow(this.rows, id.position, move(row));
-                    this.revision += 1;
-                }
-                return id;
-            }
-            cursor = this.previous.at(id.position);
-        }
-        const result = new Id<Requirement>(rowCount(this.rows));
-        appendRow(this.rows, move(row));
-        this.revision += 1;
-        this.previous.append(this.first.at(bucket));
-        this.first.replace(bucket, result.position + 1);
-        if (slot >= this.counts.count()) {
-            this.counts.extend(slot + 1);
-        }
-        const entry = this.counts.at(slot);
-        this.index.insert(slot, entry, result.position);
-        this.counts.replace(slot, entry + 1);
-        return result;
-    }
-}
-
-function callee(program: Program, need: Need): DeclarationId | null {
-    const fact = need.fact;
-    if (is<Call>(fact)) {
-        const open = fact.open;
-        if (is<RequirementKey>(open)) {
-            return open.member;
-        }
-        if (is<InstanceKey>(open) && !open.made()) {
-            return open.declaration();
-        }
-    } else if (is<Shape>(fact)) {
-        const key = owner(program, need.subject);
-        if (key !== null) {
-            return key;
-        }
-        const alias = declared(program.types, need.subject);
-        return alias === null ? null : alias.declaration;
-    }
-    return null;
-}
-
-// Growth is a question about the written declarations, including mutual
-// recursion. Never infer it from the depth of a selected call tree.
-function expands(program: Program, needs: Needs, id: NeedId): boolean {
-    const need = needs.at(id);
-    const fact = need.fact;
-    if (!is<Call>(fact)) {
-        return false;
-    }
-    const key = fact.open;
-    if (!is<InstanceKey>(key) || key.made()) {
-        return false;
-    }
-    let nested = false;
-    for (let i: uint32 = 0; i < key.actuals.count; i += 1) {
-        const arg = program.types.argument(key.actuals, i);
-        if (program.types.open(arg) && !is<Variable>(program.types.at(arg).shape)) {
-            nested = true;
-        }
-    }
-    if (!nested) {
-        return false;
-    }
-    let seen = new PairIndex();
-    let stack = new IdList<Declaration>();
-    stack.append(key.declaration());
-    while (stack.count() !== 0) {
-        const target = stack.pop();
-        if (target.same(need.own)) {
-            return true;
-        }
-        if (seen.insert(target.position, 0, 0) !== null) {
-            continue;
-        }
-        const calls = needs.of(target);
-        for (let i: uint32 = 0; i < calls.count(); i += 1) {
-            const called = needs.at(calls.at(i));
-            if (is<Call>(called.fact)) {
-                const current = callee(program, called);
-                if (current !== null) {
-                    stack.append(current);
-                }
-            }
-        }
-    }
-    return false;
-}
-
-class Questions {
-    readonly needs: borrow<Needs, needs>;
-    private extra: List<Need>;
-    private copies: PairIndex;
-    private ends: PairIndex;
-    private answers: List<Answer>;
-    ranges: Ranges;
-
-    constructor(program: Program, needs: Needs, language: Language) {
-        this.needs = needs;
-        this.extra = createList<Need>();
-        this.copies = new PairIndex();
-        this.ends = new PairIndex();
-        let answers = createList<Answer>();
-        let ranges = new Ranges(program);
-        for (let i: uint32 = 0; i < needs.count(); i += 1) {
-            const id = new Id<Need>(i);
-            const need = needs.at(id);
-            const range = ranges.at(program, id, need, new CallRange(expands(program, needs, id)));
-            const answer = language.answer(need, range);
-            if (is<Parameter>(answer)) {
-                language.rules().at(answer.rule);
-            }
-            appendRow<Answer>(answers, answer);
-        }
-        this.ranges = move(ranges);
-        this.answers = move(answers);
-    }
-
-    need(id: NeedId): borrow<Need, this> {
-        const extent = this.needs.count();
-        return id.position < extent ? this.needs.at(id) : rowAt(this.extra, id.position - extent);
-    }
-
-    answer(id: NeedId): Answer {
-        return rowAt(this.answers, id.position);
-    }
-
-    part(
-        this: mut<Questions>,
-        program: Program,
-        language: Language,
-        use: NeedId,
-        fact: NeedId | End | Copy,
-        term: TypeId,
-    ): NeedId {
-        if (is<Id<Need>>(fact)) {
-            this.need(fact);
-            return fact;
-        }
-        const origin = this.needs.at(use);
-        const own = origin.own;
-        const next = rowCount(this.answers);
-        const prior = is<End>(fact)
-            ? this.ends.insert(own.position, term.position, next)
-            : this.copies.insert(own.position, term.position, next);
-        if (prior !== null) {
-            return new Id<Need>(prior);
-        }
-        const found = this.needs.of(own);
-        for (let i: uint32 = 0; i < found.count(); i += 1) {
-            const other = this.needs.at(found.at(i));
-            if (other.subject.same(term) && sameFact(program, other.fact, fact)) {
-                if (is<End>(fact)) {
-                    this.ends.replaceAt(this.ends.count() - 1, found.at(i).position);
-                } else {
-                    this.copies.replaceAt(this.copies.count() - 1, found.at(i).position);
-                }
-                return found.at(i);
-            }
-        }
-        const id = new Id<Need>(next);
-        let sites = createList<Site>();
-        for (let i: uint32 = 0; i < rowCount(origin.sites); i += 1) {
-            appendRow(sites, rowAt(origin.sites, i));
-        }
-        const operation = is<End>(fact) ? new End() : new Copy();
-        const need = new Need(own, move(operation), term, move(sites));
-        const range = this.ranges.at(program, id, need, new CallRange(false));
-        const answer = language.answer(need, range);
-        if (is<Parameter>(answer)) {
-            language.rules().at(answer.rule);
-        }
-        appendRow<Answer>(this.answers, answer);
-        appendRow(this.extra, move(need));
-        return id;
-    }
-}
-
-function fits(program: Program, terms: Terms, subject: Subject, place: DeclarationId): boolean {
-    if (!is<Id<TypeRow>>(subject)) {
-        const args = terms.at(subject).arguments;
-        for (let i: uint32 = 0; i < rowCount(args); i += 1) {
-            if (!fits(program, terms, rowAt(args, i), place)) {
-                return false;
-            }
-        }
-        return true;
-    }
-    const parameters = variables(program, subject);
-    for (let i: uint32 = 0; i < parameters.count(); i += 1) {
-        const variable = program.types.at(parameters.at(i)).shape;
-        if (!is<Variable>(variable) || !variable.declaration.same(place)) {
-            return false;
-        }
-    }
-    return true;
-}
-
-function application(program: Program, type: TypeId, values: mut<Arguments>): DeclarationId | null {
-    const shape = program.types.at(type).shape;
-    if (is<ClassType | InterfaceType>(shape)) {
-        values.apply(program, shape.declaration, shape.actuals);
-        return shape.declaration;
-    }
-    const alias = declared(program.types, type);
-    if (alias === null) {
-        return null;
-    }
-    values.apply(program, alias.declaration, alias.actuals);
-    return alias.declaration;
-}
-
-function mapped(program: Program, terms: mut<Terms>, subject: Subject, declaration: DeclarationId): Arguments {
-    let map = new Arguments();
-    const outer = terms.term(subject);
-    const shape = program.types.at(outer).shape;
-    const use = is<ClassType | InterfaceType>(shape) ? null : declared(program.types, outer);
-    const count = is<ClassType | InterfaceType>(shape) ? shape.actuals.count : use === null ? 0 : use.actuals.count;
-    for (let i: uint32 = 0; i < count; i += 1) {
-        const variable = program.types.parameterAt(declaration, i);
-        if (variable !== null) {
-            const value = use === null ? terms.part(program, subject, i) : program.types.argument(use.actuals, i);
-            map.bind(variable, value);
-        }
-    }
-    return move(map);
-}
-
-function implementation(program: Program, term: TypeId, need: Need): DeclarationId | null {
-    const name = owner(program, term);
-    if (name === null) {
-        return null;
-    }
-    const fact = need.fact;
-    if (is<End>(fact)) {
-        const method = program.rows.hooks.lookup(name.position, 0);
-        return method === null ? null : new Id<Declaration>(method);
-    }
-    if (!is<Call>(fact)) {
-        return null;
-    }
-    const asked = fact.open;
-    if (!is<RequirementKey>(asked)) {
-        return null;
-    }
-    const condition = program.types.at(asked.contract).shape;
-    const role = is<Claim>(condition) ? condition.contract : asked.contract;
-    const contract = owner(program, role);
-    const body = program.rows.contract(contract);
-    if (contract === null || body === null) {
-        throw new Error("Missing interface in supplier");
-    }
-    let found: DeclarationId | null = null;
-    for (let i: uint32 = 0; i < rowCount(program.rows.implementations); i += 1) {
-        const candidate = rowAt(program.rows.implementations, i);
-        if (!candidate.contract.same(contract)) {
-            continue;
-        }
-        const actual = owner(program, candidate.receiver);
-        if (actual === null || !actual.same(name)) {
-            continue;
-        }
-        for (let j: uint32 = 0; j < rowCount(body.members); j += 1) {
-            if (!rowAt(body.members, j).declaration.same(asked.member)) {
-                continue;
-            }
-            const evidence = rowAt(candidate.methods, j);
-            if (evidence !== null) {
-                if (found !== null && !found.same(evidence.method)) {
-                    throw new Error("Unresolved implementation of a composed requirement");
-                }
-                found = evidence.method;
-            }
-        }
-    }
-    return found;
-}
-
-function bound(need: Need): Subject | null {
-    const fact = need.fact;
-    if (!is<Call>(fact)) {
-        return null;
-    }
-    const key = fact.open;
-    if (!is<RequirementKey>(key)) {
-        return null;
-    }
-    return key.contract;
-}
-
-function sameContract(a: Subject | null, b: Subject | null): boolean {
-    return a === null ? b === null : b !== null && sameSubject(a, b);
-}
-
-function carries(program: Program, terms: mut<Terms>, contract: Subject | null, map: Arguments): Subject | null {
-    return contract === null ? null : terms.substitute(program, contract, map);
-}
-
-function receiverNames(program: Program, method: DeclarationId): Arguments {
-    let result = new Arguments();
-    for (let i: uint32 = 0; i < 0xffff_ffff; i += 1) {
-        const parameter = program.types.parameterAt(method, i);
-        if (parameter === null) {
-            break;
-        }
-        const outer = program.rows.receiverParameter(method, parameter);
-        if (outer !== null) {
-            result.bind(parameter, outer);
-        }
-    }
-    return move(result);
-}
-
-class Request implements ImplicitlyCopyable {
-    readonly id: NeedId;
-    readonly subject: Subject;
-    readonly onClass: boolean;
-    readonly contract: Subject | null;
-
-    constructor(id: NeedId, subject: Subject, contract: Subject | null, onClass: boolean) {
-        this.contract = contract;
-        this.id = id;
-        this.subject = subject;
-        this.onClass = onClass;
-    }
-}
-
-function include(requests: mut<List<Request>>, program: Program, questions: Questions, request: Request): void {
-    for (let i: uint32 = 0; i < rowCount(requests); i += 1) {
-        const item = rowAt(requests, i);
-        if (
-            sameSubject(item.subject, request.subject) &&
-            sameContract(item.contract, request.contract) &&
-            sameFact(program, questions.need(item.id).fact, questions.need(request.id).fact)
-        ) {
-            if (!is<Parameter>(questions.answer(item.id)) && is<Parameter>(questions.answer(request.id))) {
-                replaceRow(requests, i, request);
-            }
-            return;
-        }
-    }
-    appendRow(requests, request);
-}
-
-class Suppliers {
-    private positions: PairIndex;
-    private previous: Uint32Vector;
-    private heads: Uint32Vector;
-    rows: List<Supplied>;
-
-    constructor() {
-        this.positions = new PairIndex();
-        this.previous = new Uint32Vector(0xffff_ffff);
-        this.heads = new Uint32Vector(0xffff_ffff);
-        this.rows = createList<Supplied>();
-    }
-
-    at(term: TypeId, id: NeedId, contract: Subject | null): Supplied | null {
-        const bucket = this.positions.lookup(term.position, id.position);
-        if (bucket === null) {
-            return null;
-        }
-        let cursor = this.heads.at(bucket);
-        while (cursor !== 0) {
-            const value = rowAt(this.rows, cursor - 1);
-            if (sameContract(value.contract, contract)) {
-                return value;
-            }
-            cursor = this.previous.at(cursor - 1);
-        }
-        return null;
-    }
-
-    record(this: mut<Suppliers>, row: Supplied): void {
-        const next = rowCount(this.rows);
-        const bucket = this.heads.count();
-        const priorBucket = this.positions.insert(row.term.position, row.need.position, bucket);
-        if (priorBucket === null) {
-            this.heads.append(0);
-        }
-        const index = priorBucket ?? bucket;
-        // Buckets have their own numbers. A second contract on the same pair
-        // can occupy a later supplier row than the next bucket.
-        let cursor = this.heads.at(index);
-        while (cursor !== 0 && !sameContract(rowAt(this.rows, cursor - 1).contract, row.contract)) {
-            cursor = this.previous.at(cursor - 1);
-        }
-        if (cursor === 0) {
-            this.previous.append(this.heads.at(index));
-            this.heads.replace(index, next + 1);
-            appendRow(this.rows, row);
-            return;
-        }
-        const prior = cursor - 1;
-        const old = rowAt(this.rows, prior);
-        const a = old.answer;
-        const b = row.answer;
-        if (a !== null && b !== null) {
-            if (
-                is<Id<InstanceKey>>(a) ? !is<Id<InstanceKey>>(b) || !a.same(b) : !is<Id<ExternalKey>>(b) || !a.same(b)
-            ) {
-                throw new Error("Two methods supply the same operation on a term");
-            }
-        }
-        if (old.form !== null && row.form !== null && old.form !== row.form) {
-            throw new Error("Two constructions supply the same operation on a term");
-        }
-        if (old.excluded === null && row.excluded !== null) {
-            return;
-        }
-        const merged = new Supplied(row.term, row.need, row.contract, old.form ?? row.form, row.excluded, a ?? b);
-        replaceRow(this.rows, prior, merged);
-    }
-}
-
-// A member's own type parameters are independent of the type writing
-// the receiver. Project just those requirements onto the contract member.
-class MethodInputs {
-    private contracts: PairIndex;
-    private members: PairIndex;
-    private counts: Uint32Vector;
-
-    constructor(program: Program) {
-        this.contracts = new PairIndex();
-        this.members = new PairIndex();
-        this.counts = new Uint32Vector(0xffff_ffff);
-        for (let i: uint32 = 0; i < rowCount(program.rows.implementations); i += 1) {
-            const item = rowAt(program.rows.implementations, i);
-            const contract = program.rows.contract(item.contract);
-            if (contract === null) {
-                throw new Error("Missing member contract");
-            }
-            for (let j: uint32 = 0; j < rowCount(item.methods); j += 1) {
-                const proof = rowAt(item.methods, j);
-                if (proof === null) {
-                    continue;
-                }
-                const method = proof.method.position;
-                const member = rowAt(contract.members, j).declaration.position;
-                if (this.contracts.insert(method, member, 0) !== null) {
-                    continue;
-                }
-                if (method >= this.counts.count()) {
-                    this.counts.extend(method + 1);
-                }
-                const n = this.counts.at(method);
-                this.members.insert(method, n, member);
-                this.counts.replace(method, n + 1);
-            }
-        }
-    }
-
-    count(method: DeclarationId): uint32 {
-        return method.position < this.counts.count() ? this.counts.at(method.position) : 0;
-    }
-
-    at(method: DeclarationId, position: uint32): DeclarationId {
-        const member = this.members.lookup(method.position, position);
-        if (member === null) {
-            throw new Error("Missing interface for a method input");
-        }
-        return new Id<Declaration>(member);
-    }
-}
-
-function methodArguments(program: Program, method: DeclarationId, contract: DeclarationId): Arguments {
-    let result = new Arguments();
-    for (let i: uint32 = 0; i < 0xffff_ffff; i += 1) {
-        const from = program.types.parameterAt(method, i);
-        const to = program.types.parameterAt(contract, i);
-        if (from === null || to === null) {
-            break;
-        }
-        result.bind(from, to);
-    }
-    return move(result);
-}
+import { type Range } from "./range.js";
+import {
+    type Supply,
+    type Language,
+    Terms,
+    FromCaller,
+    FromTerm,
+    Built,
+    Supplied,
+    Unreachable,
+    TestAnswer,
+    type Supplier,
+} from "./answers.js";
+import {
+    Work,
+    Heads,
+    callee,
+    Questions,
+    fits,
+    application,
+    mapped,
+    implementation,
+    bound,
+    sameContract,
+    carries,
+    receiverNames,
+    Request,
+    include,
+    Suppliers,
+    MethodInputs,
+    methodArguments,
+} from "./heads.js";
 
 class Solver {
     private readonly program: borrow<Program, program>;
@@ -937,6 +99,7 @@ class Solver {
     supplied: Suppliers;
     private named: PairIndex;
     private closed: PairIndex;
+    private instances: PairIndex;
     private mappedShapes: PairIndex;
     private directShapes: PairIndex;
     private typeValues: List<List<Supplier>>;
@@ -959,6 +122,7 @@ class Solver {
         this.supplied = new Suppliers();
         this.named = new PairIndex();
         this.closed = new PairIndex();
+        this.instances = new PairIndex();
         this.mappedShapes = new PairIndex();
         this.directShapes = new PairIndex();
         this.typeValues = createList<List<Supplier>>();
@@ -1079,7 +243,7 @@ class Solver {
 
     private inputs(this: mut<Solver>, language: Language, use: NeedId, destination: mut<List<Request>>): void {
         const current = this.needs.at(use);
-        const fact = current.fact;
+        const fact: borrow<Fact> = current.fact;
         const to = callee(this.program, current);
         if (to === null) {
             return;
@@ -1199,7 +363,8 @@ class Solver {
         for (let i: uint32 = 0; i < rowCount(requests); i += 1) {
             const request = rowAt(requests, i);
             if (sameSubject(subject, request.subject)) {
-                const root = this.insert(this.needs.at(use).own, request);
+                const declaration = this.needs.at(use).own;
+                const root = this.insert(declaration, request);
                 appendRow<Supplier>(values, new FromCaller(root));
             } else {
                 const value = this.provide(language, use, request);
@@ -1301,16 +466,18 @@ class Solver {
         for (let i: uint32 = 0; i < count; i += 1) {
             const id = new Id<Need>(i);
             const row = this.needs.at(id);
-            const fact = row.fact;
+            const fact: borrow<Fact> = row.fact;
             const shape = is<Shape>(fact);
+            const call = is<Call>(fact);
             const direct = is<Call>(fact) && is<InstanceKey>(fact.open);
             const extra = is<Parameter>(this.facts.answer(id));
             if (!shape && (!direct || extra)) {
                 const request = new Request(id, row.subject, bound(row), language.onClass(row));
-                const head = this.insert(row.own, request);
+                const declaration = row.own;
+                const head = this.insert(declaration, request);
                 this.roots.insert(i, 0, head.position);
             }
-            if (shape || is<Call>(fact)) {
+            if (shape || call) {
                 this.work.ask(id);
             }
         }
@@ -1333,42 +500,69 @@ class Solver {
         }
     }
 
-    closeTypes(this: mut<Solver>, selected: Selection, language: Language): void {
-        const demands = selected.facts.demand;
+    private closeHead(this: mut<Solver>, declaration: DeclarationId, map: Arguments, language: Language): uint32 {
+        const rows = this.heads.of(declaration);
+        if (rows.count() === 0) {
+            return 0;
+        }
+        let parts = createList<Supplier>();
+        for (let j: uint32 = 0; j < rows.count(); j += 1) {
+            const row = this.heads.at(rows.at(j));
+            const id = row.need;
+            const term = this.terms.substitute(this.program, row.subject, map);
+            const contract = carries(this.program, this.terms, row.contract, map);
+            if (is<Id<TypeRow>>(term) && !this.program.types.open(term)) {
+                const supplier = this.concrete(term, id, contract);
+                appendRow<Supplier>(parts, move(supplier));
+            } else {
+                const request = new Request(id, term, contract, false);
+                const supplier = this.provide(language, id, request);
+                appendRow<Supplier>(parts, move(supplier));
+            }
+        }
+        appendRow(this.values, move(parts));
+        return rowCount(this.values);
+    }
+
+    closeApplications(this: mut<Solver>, selected: Selection, language: Language): void {
+        const demands: borrow<List<Demand>> = selected.facts.demand;
         for (let i: uint32 = 0; i < rowCount(demands); i += 1) {
             const subject = rowAt(demands, i).subject;
-            if (!is<Id<TypeRow>>(subject) || this.program.types.open(subject)) {
+            if (
+                !is<Id<TypeRow>>(subject) ||
+                this.program.types.open(subject) ||
+                this.closed.lookup(subject.position, 0) !== null
+            ) {
                 continue;
             }
             let map = new Arguments();
             const declaration = application(this.program, subject, map);
-            if (declaration === null || this.closed.lookup(subject.position, 0) !== null) {
-                continue;
+            if (declaration !== null) {
+                const index = this.closeHead(declaration, map, language);
+                this.closed.insert(subject.position, 0, index);
             }
-            const rows = this.heads.of(declaration);
-            if (rows.count() === 0) {
-                continue;
-            }
-            let parts = createList<Supplier>();
-            for (let j: uint32 = 0; j < rows.count(); j += 1) {
-                const row = this.heads.at(rows.at(j));
-                const id = row.need;
-                const term = this.terms.substitute(this.program, row.subject, map);
-                const contract = carries(this.program, this.terms, row.contract, map);
-                if (is<Id<TypeRow>>(term) && !this.program.types.open(term)) {
-                    const supplier = this.concrete(term, id, contract);
-                    appendRow<Supplier>(parts, move(supplier));
-                } else {
-                    // The outer term may not occur as a closed type anywhere.
-                    // Construct it from the closed arguments of this type use.
-                    const request = new Request(id, term, contract, false);
-                    const supplier = this.provide(language, id, request);
-                    appendRow<Supplier>(parts, move(supplier));
-                }
-            }
-            this.closed.insert(subject.position, 0, rowCount(this.values));
-            appendRow(this.values, move(parts));
         }
+        for (let i: uint32 = 0; i < this.program.instances(); i += 1) {
+            if (!selected.facts.index.body(i)) {
+                continue;
+            }
+            const root = new Id<InstanceKey>(i);
+            const declaration = this.program.rows.sourceOwner(root);
+            let index: uint32 = 0;
+            if (declaration !== null && this.heads.of(declaration).count() !== 0) {
+                const map = applicationArguments(this.program, root, declaration);
+                index = this.closeHead(declaration, map, language);
+            }
+            this.instances.insert(i, 0, index);
+        }
+    }
+
+    instance(id: InstanceId): borrow<List<Supplier>, this> {
+        const index = this.instances.lookup(id.position, 0);
+        if (index === null) {
+            throw new Error("No suppliers for an unselected application");
+        }
+        return index === 0 ? this.empty : rowAt(this.values, index - 1);
     }
 
     type(own: DeclarationId | null, term: Subject): borrow<List<Supplier>, this> {
@@ -1381,7 +575,7 @@ class Solver {
         }
         if (!this.program.types.open(term)) {
             const index = this.closed.lookup(term.position, 0);
-            return index === null ? this.empty : rowAt(this.values, index);
+            return index === null || index === 0 ? this.empty : rowAt(this.values, index - 1);
         }
         if (own === null) {
             throw new Error("Open type without its enclosing declaration");
@@ -1445,6 +639,21 @@ function selectedTarget(groups: Groups, target: InstanceId | ExternalId | null):
     return group;
 }
 
+function applicationArguments(program: Program, root: InstanceId, declaration: DeclarationId): Arguments {
+    let bindings = new Arguments();
+    const call = program.instance(root).application;
+    if (call.owner !== null) {
+        application(program, call.owner, bindings);
+    }
+    for (let j: uint32 = 0; j < call.actuals.count; j += 1) {
+        const parameter = program.types.parameterAt(declaration, j);
+        if (parameter !== null) {
+            bindings.bind(parameter, program.at(call.actuals, j));
+        }
+    }
+    return move(bindings);
+}
+
 function actual(program: Program, root: InstanceId, declaration: DeclarationId, type: TypeId): TypeId | null {
     const shape = program.types.at(type).shape;
     if (!is<Variable>(shape) || shape.asked) {
@@ -1476,12 +685,7 @@ function closedUses(program: Program, selected: Selection, solver: mut<Solver>, 
         if (declaration === null) {
             continue;
         }
-        let bindings = new Arguments();
-        const call = program.instance(root).application;
-        if (call.owner !== null) {
-            application(program, call.owner, bindings);
-        }
-        bindings.apply(program, declaration, call.actuals);
+        const bindings = applicationArguments(program, root, declaration);
         const rows = solver.needs.of(declaration);
         for (let j: uint32 = 0; j < rows.count(); j += 1) {
             const id = rows.at(j);
@@ -1490,7 +694,7 @@ function closedUses(program: Program, selected: Selection, solver: mut<Solver>, 
             if (term === null) {
                 continue;
             }
-            const fact = row.fact;
+            const fact: borrow<Fact> = row.fact;
             const contract = carries(program, solver.terms, bound(row), bindings);
             if (is<Call>(fact) && !is<RequirementKey>(fact.open)) {
                 continue;
@@ -1501,7 +705,7 @@ function closedUses(program: Program, selected: Selection, solver: mut<Solver>, 
                 let excluded: Site | null = null;
                 let answer: InstanceId | ExternalId | null = null;
                 if (path === null) {
-                    const proof = program.instance(root).code.body.rows.template;
+                    const proof: borrow<TemplateTypes | null> = program.instance(root).code.body.rows.template;
                     if (proof === null || rowCount(proof.choices) === 0) {
                         throw new Error("Missing arrow without a checked exclusion");
                     }
@@ -1542,7 +746,7 @@ export class Requirements {
         let result = new Solver(program, selected, needs, language);
         closedUses(program, selected, result, groups, uses);
         result.solve(language);
-        result.closeTypes(selected, language);
+        result.closeApplications(selected, language);
         result.terms.prepare(program);
         this.program = program;
         this.solved = move(result);
@@ -1590,7 +794,7 @@ export class Requirements {
                 throw new Error("Arrow use at a function root");
             }
         } else {
-            const arrow = this.program.closure(written).code.body.rows.template;
+            const arrow: borrow<TemplateTypes | null> = this.program.closure(written).code.body.rows.template;
             if (arrow === null || arrow.path !== site.path) {
                 throw new Error("Use belongs to another arrow");
             }
@@ -1644,6 +848,10 @@ export class Requirements {
 
     of(own: DeclarationId): IdList<Requirement> {
         return this.solved.heads.of(own);
+    }
+
+    instance(id: InstanceId): borrow<List<Supplier>, this> {
+        return this.solved.instance(id);
     }
 
     type(own: DeclarationId | null, term: Subject): borrow<List<Supplier>, this> {

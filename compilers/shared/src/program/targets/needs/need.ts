@@ -140,7 +140,7 @@ export class Need {
     readonly own: DeclarationId;
     readonly fact: Fact;
     readonly subject: TypeId;
-    readonly sites: List<Site>;
+    sites: List<Site>;
     constructor(own: DeclarationId, fact: owned<Fact>, subject: TypeId, sites: owned<List<Site>>) {
         this.own = own;
         this.fact = move(fact);

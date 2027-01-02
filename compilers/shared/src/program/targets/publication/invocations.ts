@@ -5,7 +5,7 @@ import type { Body } from "../../../core/bodies/body.js";
 import { Id } from "../../../base/identity/id.js";
 import { Call as InvocationNode, Literal } from "../../../core/bodies/expressions.js";
 import { type Child } from "../../../core/bodies/links.js";
-import { ExpressionRef, Invoke, sameNode } from "../../../core/bodies/structure.js";
+import { type BodyStamp, ExpressionRef, Invoke, sameNode } from "../../../core/bodies/structure.js";
 import {
     Call,
     EvaluationTarget,
@@ -208,7 +208,7 @@ export function invocation(
         throw new Error("Wrong call input correspondence");
     }
 
-    const stamp = view.stamp;
+    const stamp: borrow<BodyStamp | Members> = view.stamp;
     if (is<Members>(stamp)) {
         const joined = stamp.call(expression.position, id, count, proof.origin.role.same(roleAcknowledged));
         if (joined !== null) {

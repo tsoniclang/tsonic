@@ -132,7 +132,7 @@ export class Templates {
 
     /** [lld] Require one settled group containing every generic definition with a body.
      * Match every root to its own symbolic declaration. Null only for an empty symbolic table. */
-    finalProof(headers: Headers, group: Demand): borrow<Proof | null, this> {
+    hasFinalProof(headers: Headers, group: Demand): boolean {
         design();
     }
 

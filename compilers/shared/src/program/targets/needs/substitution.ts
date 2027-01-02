@@ -1,7 +1,8 @@
+import type { Types } from "../../../types/formation/formation.js";
 import { Id } from "../../../base/identity/id.js";
 import { IdList } from "../../../base/identity/list.js";
 import { PairIndex } from "../../../base/identity/pair-index.js";
-import { Error, is, move, type mut, type uint32 } from "../../../platform/core.js";
+import { type borrow, Error, is, move, type mut, type uint32 } from "../../../platform/core.js";
 import { type List, appendRow, createList, rowAt, rowCount } from "../../../platform/list.js";
 import { kindAbsence } from "../../../types/domains/domains.js";
 import {
@@ -57,7 +58,7 @@ export function variables(program: Program, term: TypeId): IdList<TypeRow> {
 }
 
 export function argument(program: Program, term: TypeId, at: uint32): TypeId {
-    const types = program.types;
+    const types: borrow<Types> = program.types;
     const shape = types.at(term).shape;
     if (is<StaticCalculation>(shape)) {
         const parameters = variables(program, term);
@@ -87,7 +88,10 @@ export function argument(program: Program, term: TypeId, at: uint32): TypeId {
 
 export function owner(program: Program, type: TypeId): DeclarationId | null {
     const shape = program.types.at(type).shape;
-    return is<ClassType | InterfaceType>(shape) ? shape.declaration : null;
+    if (is<ClassType>(shape)) {
+        return shape.declaration;
+    }
+    return is<InterfaceType>(shape) ? shape.declaration : null;
 }
 
 export class Arguments {

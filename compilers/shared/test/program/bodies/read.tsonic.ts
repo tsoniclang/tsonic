@@ -2,8 +2,10 @@ import { ValueUses } from "../../../src/program/targets/parameters/uses.js";
 import { Definitions } from "../../../src/program/targets/definitions.js";
 import { Groups } from "../../../src/program/targets/needs/groups.js";
 import { Needs } from "../../../src/program/targets/needs/sites.js";
-import { type Language, type Part, Requirements, Supply } from "../../../src/program/targets/needs/carry.js";
+import { Requirements } from "../../../src/program/targets/needs/carry.js";
+import { FromTerm, type Language, type Part, Supply } from "../../../src/program/targets/needs/answers.js";
 import {
+    type Fact,
     type Answer,
     Call as CallNeed,
     Native,
@@ -11,7 +13,7 @@ import {
     type NeedId,
     Rules,
 } from "../../../src/program/targets/needs/need.js";
-import { effectNever, type Range } from "../../../src/program/targets/needs/range.js";
+import { type Contract, effectNever, type Range } from "../../../src/program/targets/needs/range.js";
 import { WrittenDefinitions } from "../../../src/program/targets/needs/supply.js";
 import { Call } from "../../../src/core/bodies/expressions.js";
 import { RequirementKey } from "../../../src/core/storage/key.js";
@@ -35,9 +37,10 @@ import { type List, appendRow, createList, rowAt, rowCount } from "../../../src/
 import { FieldPart, type TypeContents } from "../../../src/program/types/type-contents.js";
 import { kindList, kindUnion } from "../../../src/types/domains/domains.js";
 import type { Types } from "../../../src/types/formation/formation.js";
-import type { TypeId, TypeRow } from "../../../src/types/rows/type-rows.js";
+import { ClassType, type TypeId, type TypeRow } from "../../../src/types/rows/type-rows.js";
 import type { Assembly, Program, StaticContract } from "../../../src/program/rows/program.js";
 import {
+    type PublishedExpression,
     type Binding,
     type Emission,
     type Signal,
@@ -319,6 +322,65 @@ class TestLanguage implements Language {
     }
 }
 
+// This reads the head directly, without looking for a call to the function.
+export function instanceHead(assembly: Assembly, selected: Selection, number: uint32): List<uint32> {
+    const program: borrow<Program> = assembly.program;
+    const needs = new Needs(program, selected);
+    const language = new TestLanguage();
+    const requirements = new Requirements(program, selected, needs, null, language);
+    const id = new Id<InstanceKey>(number);
+    const supplied = requirements.instance(id);
+    const owner = program.rows.sourceOwner(id);
+    if (owner === null) {
+        throw new Error("No written declaration for this function");
+    }
+    const head = requirements.of(owner);
+    if (head.count() !== rowCount(supplied)) {
+        throw new Error("A closed function has lost a supplier");
+    }
+    const definitions = new Definitions(program, selected);
+    let result = createList<uint32>();
+    for (let i: uint32 = 0; i < head.count(); i += 1) {
+        const subject = requirements.at(head.at(i)).subject;
+        const supplier = rowAt(supplied, i);
+        if (!is<Id<TypeRow>>(subject) || !is<FromTerm>(supplier)) {
+            throw new Error("Expected a closed input of this application");
+        }
+        const actual = definitions.argument(id, subject);
+        if (actual === null || !actual.same(supplier.term)) {
+            throw new Error("A supplier does not match its position in the declaration");
+        }
+        appendRow(result, supplier.term.position);
+    }
+    return move(result);
+}
+
+export function callbackField(assembly: Assembly, selected: Selection, number: uint32): List<uint32> {
+    const program: borrow<Program> = assembly.program;
+    const owner = selected.body(number, new Host()).definition.owner;
+    if (owner === null) {
+        throw new Error("Expected a class constructor");
+    }
+    const shape = program.types.at(owner).shape;
+    if (!is<ClassType>(shape)) {
+        throw new Error("Missing callback owner");
+    }
+    const definitions = new Definitions(program, selected);
+    const fields = definitions.fields(shape.declaration);
+    const parameter = program.types.parameterAt(shape.declaration, 0);
+    if (parameter === null || rowCount(fields) !== 1 || rowAt(fields, 0).name !== "run") {
+        throw new Error("Missing callback field");
+    }
+    const result = program.types.resultType(rowAt(fields, 0).type);
+    if (!result.same(parameter) || !program.types.open(result)) {
+        throw new Error("Callback result was replaced by an application");
+    }
+    let values = createList<uint32>();
+    appendRow(values, result.position);
+    appendRow(values, program.types.argument(shape.actuals, 0).position);
+    return move(values);
+}
+
 export function directApplications(
     assembly: Assembly,
     selected: Selection,
@@ -347,7 +409,7 @@ export function directApplications(
             if (!is<ExpressionRef>(local)) {
                 continue;
             }
-            const kind = selected.body(member.position, new Host()).expression(local).kind;
+            const kind: borrow<PublishedExpression> = selected.body(member.position, new Host()).expression(local).kind;
             if (is<Call<Use, Invocation>>(kind)) {
                 const target = kind.target.target;
                 if (is<Id<InstanceKey>>(target)) {
@@ -421,11 +483,11 @@ export function requirementEffects(assembly: Assembly, selected: Selection, numb
     const declared = needs.of(own);
     for (let i: uint32 = 0; i < declared.count(); i += 1) {
         const key = declared.at(i);
-        const fact = needs.at(key).fact;
+        const fact: borrow<Fact> = needs.at(key).fact;
         if (!is<CallNeed>(fact) || !is<RequirementKey>(fact.open)) {
             continue;
         }
-        const contract = requirements.range(key).contract;
+        const contract: borrow<Contract | null> = requirements.range(key).contract;
         if (contract === null) {
             throw new Error("Missing declared contract");
         }

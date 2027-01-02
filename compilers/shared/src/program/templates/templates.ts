@@ -397,8 +397,9 @@ export class Templates {
         );
     }
 
-    finalProof(headers: Headers, group: Demand): borrow<Proof | null, this> {
-        if (!group.symbolic || !this.sources.settled || this.groups.count() !== (group.count() === 0 ? 0 : 1)) {
+    hasFinalProof(headers: Headers, group: Demand): boolean {
+        const expected: uint32 = group.count() === 0 ? 0 : 1;
+        if (!group.symbolic || !this.sources.settled || this.groups.count() !== expected) {
             throw new Error("Inconsistent final symbolic table");
         }
         const bindings: borrow<Bindings> = group.bindings;
@@ -411,7 +412,7 @@ export class Templates {
                 }
             }
         }
-        return group.count() === 0 ? null : this.proof(0);
+        return expected !== 0;
     }
 
     proof(position: uint32): borrow<Proof, this> {

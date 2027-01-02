@@ -16,7 +16,8 @@ import type { Program } from "../../rows/program.js";
 import type { Result, SelectedBody, Storage } from "../control/bodies.js";
 import type { SiteCheck } from "../control/events.js";
 import type { Selection, UnionSupply } from "../publication/select.js";
-import type { Requirements, Supplier } from "./carry.js";
+import type { Requirements } from "./carry.js";
+import type { Supplier } from "./answers.js";
 import type { NeedId, Requirement, RequirementId, Site } from "./need.js";
 
 /** [lld] The native form of the operation. */

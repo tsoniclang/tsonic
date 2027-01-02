@@ -1,5 +1,6 @@
+import type { BodyList } from "../../rows/body-list.js";
 import { PairIndex } from "../../../base/identity/pair-index.js";
-import { zeros, type Uint32Vector } from "../../../base/identity/uint32-vector.js";
+import { zeros, Uint32Vector } from "../../../base/identity/uint32-vector.js";
 import type { TemplateTypes } from "../../../core/bodies/body.js";
 import type { Id } from "../../../base/identity/id.js";
 import type { BodyId, InstanceKey } from "../../../core/storage/key.js";
@@ -28,7 +29,7 @@ export class Written {
     private readonly rows: List<SelectedBody>;
 
     constructor(program: Program, selected: Selection) {
-        const bodies = selected.facts.bodies;
+        const bodies: borrow<BodyList> = selected.facts.bodies;
         let forms = zeros(bodies.count);
         let next = zeros(bodies.count);
         let tails = zeros(bodies.count);
@@ -77,7 +78,7 @@ export class Written {
     }
 
     private number(id: BodyId): uint32 {
-        const list = this.selected.facts.bodies;
+        const list: borrow<BodyList> = this.selected.facts.bodies;
         return is<Id<InstanceKey>>(id) ? list.instance(id) : list.closure(id);
     }
 
@@ -107,7 +108,7 @@ export class Written {
         joined.binding(at);
         const number = this.number(id);
         const target = this.selected.body(number, new Host());
-        const bodies = this.selected.facts.bodies;
+        const bodies: borrow<BodyList> = this.selected.facts.bodies;
         const source: borrow<TemplateTypes | null> = bodies.written(this.program, form).body.rows.template;
         const member: borrow<TemplateTypes | null> = bodies.code(this.program, number).body.rows.template;
         if (source === null && member === null) {
@@ -139,7 +140,7 @@ export class Written {
         }
         const number = this.number(id);
         const target = this.selected.body(number, new Host());
-        const bodies = this.selected.facts.bodies;
+        const bodies: borrow<BodyList> = this.selected.facts.bodies;
         const source: borrow<TemplateTypes | null> = bodies.written(this.program, form).body.rows.template;
         const member: borrow<TemplateTypes | null> = bodies.code(this.program, number).body.rows.template;
         if (source === null && member === null) {

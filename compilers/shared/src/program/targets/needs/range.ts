@@ -1,12 +1,13 @@
+import type { Types } from "../../../types/formation/formation.js";
 import { Id } from "../../../base/identity/id.js";
 import { Uint32Vector } from "../../../base/identity/uint32-vector.js";
 import { Arena } from "../../../base/identity/arena.js";
 import { PairIndex } from "../../../base/identity/pair-index.js";
 import { RequirementKey } from "../../../core/storage/key.js";
 import type { DeclarationId } from "../../../names/declarations/declaration.js";
-import type { Implementation, StaticMember } from "../../rows/program.js";
+import type { StaticContract, Implementation, StaticMember } from "../../rows/program.js";
 import type { Program } from "../../rows/program.js";
-import { Call, type Need, type NeedId } from "./need.js";
+import { type Fact, Call, type Need, type NeedId } from "./need.js";
 import { IdList } from "../../../base/identity/list.js";
 import {
     Error,
@@ -199,7 +200,7 @@ class Alternatives {
 
     contract(program: Program, member: StaticMember): Contract {
         const signature = member.signature;
-        const types = program.types;
+        const types: borrow<Types> = program.types;
         let inputs = createList<PassingMode>();
         for (let i: uint32 = 0; i < types.parameterCount(signature); i += 1) {
             appendRow(inputs, types.parameterAccess(signature, i));
@@ -263,7 +264,7 @@ class Implementations {
 
 function memberPosition(program: Program, required: RequirementKey): uint32 {
     const role = interfaceOf(program, required.contract);
-    const contract = role === null ? null : program.rows.contract(role.declaration);
+    const contract: borrow<StaticContract | null> = role === null ? null : program.rows.contract(role.declaration);
     if (contract !== null) {
         for (let i: uint32 = 0; i < rowCount(contract.members); i += 1) {
             if (rowAt(contract.members, i).declaration.same(required.member)) {
@@ -396,7 +397,7 @@ export class Ranges {
     }
 
     at(this: mut<Ranges>, program: Program, id: NeedId, need: Need, call: CallRange): borrow<Range, this> {
-        const fact = need.fact;
+        const fact: borrow<Fact> = need.fact;
         const key = is<Call>(fact) ? fact.open : null;
         const required = is<RequirementKey>(key) ? key : null;
         const bounds = conditions(program, need.subject, required);

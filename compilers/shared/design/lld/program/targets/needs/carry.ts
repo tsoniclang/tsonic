@@ -1,7 +1,6 @@
 /** [lld]
- * Ask the target for each need, carry the requirements to the callers and divide the applications. One
- * worklist does all three, because each can begin the others again:
- *   a definition gets a requirement: visit its callers;
+ * Ask the target for each need and carry the requirements to the callers.
+ * When a definition gains a requirement, revisit its callers.
  * A Shape that writes a class, named record or union is a use of its declaration. Carry the requirements
  * placed on that declaration through its arguments, including nested uses, even for a native Shape.
  * Keep method requirements on their own calls. A runtime carrier without a declaration has no such edge.
@@ -18,174 +17,26 @@
  * from the terms of the caller. Such a call gives no application and no demand.
  * Ask each pair of need and range once, and each pair of need and subject once. An answer that depends
  * on anything else is a fault of the target.
- * Requirements only increase, groups only divide, and both are finite, so this ends.
+ * A later requirement can only add to a finite head or strengthen a previous entry.
  */
 import type { Uses } from "./uses.js";
-import type { Arguments } from "./substitution.js";
 import { design } from "../../../design.js";
 import type { PairIndex } from "../../../base/identity/pair-index.js";
-import type { Id } from "../../../base/identity/id.js";
 import type { IdList } from "../../../base/identity/list.js";
 import type { DeclarationId } from "../../../names/declarations/declaration.js";
-import type { ImplicitlyCopyable, borrow, mut, owned, uint32 } from "../../../platform/core.js";
+import type { borrow, owned } from "../../../platform/core.js";
 import type { List } from "../../../platform/list.js";
-import type { TypeId, TypeRow } from "../../../types/rows/type-rows.js";
-import type { BodyId, ExternalId, InstanceId } from "../../../core/storage/key.js";
+import type { BodyId, InstanceId } from "../../../core/storage/key.js";
 import type { Program } from "../../rows/program.js";
 import type { ExternalForms } from "../external-forms.js";
 import type { SiteCheck } from "../control/events.js";
 import type { Selection } from "../publication/select.js";
-import type { Answer, Copy, End, Need, NeedId, Remapped, Requirement, RequirementId } from "./need.js";
-import type { Rules, Site, Subject } from "./need.js";
+import type { Answer, Need, NeedId, Requirement, RequirementId } from "./need.js";
+import type { Site, Subject } from "./need.js";
 import type { Groups } from "./groups.js";
 import type { Range } from "./range.js";
 import type { Needs } from "./sites.js";
-
-/** [lld]
- * One thing that the caller has to have: a fact about a term of the caller, on the definition or on its class.
- * An existing fact is named by id. A null position requests the entire term except during growth.
- * Otherwise index arguments in declaration order. A list, task, sequence or optional has its element
- * first. A number indexes distinct free parameters in first occurrence order. Interpret onClass as a
- * preference conditional on every free parameter belonging to the class. Shared alone substitutes terms.
- */
-export class Part implements ImplicitlyCopyable {
-    readonly fact: NeedId | End | Copy;
-    readonly at: uint32 | null;
-    readonly onClass: boolean;
-    constructor(fact: NeedId | End | Copy, at: uint32 | null, onClass: boolean) {
-        design();
-    }
-}
-
-/** [lld]
- * The form that supplies a requirement, and what it takes. `form` belongs to the target and shared
- * only keeps it: the end of V[] by the walk over a list, with the end of V as its one part.
- * No part: the term supplies the requirement by itself.
- */
-export class Supply {
-    readonly form: uint32;
-    readonly parts: List<Part>;
-    constructor(form: uint32, parts: owned<List<Part>>) {
-        design();
-    }
-}
-
-/** [lld] The questions to a target. Each has to give the same answer to the same question. */
-export interface Language {
-    rules(): borrow<Rules, this>;
-    answer(need: Need, range: Range): Answer;
-    /** [lld] Placement preference for direct requirements and bare forwarded parameters. */
-    onClass(need: Need): boolean;
-    /** [lld] Ask only for a composed open subject. A bare parameter passes the need directly.
-     * Shared prepends the requirements of the implementing method or declared hook, with the
-     * receiver and method arguments substituted. Keep the first occurrence of each equal part.
-     * The language refers to this need by id and adds only the parts of its outer operation. */
-    supply(id: NeedId, need: Need, subject: TypeId, grows: boolean): Supply;
-}
-
-/** [lld] The remapped terms that exist. */
-export class Terms {
-    constructor() {
-        design();
-    }
-    /** [lld] Intern a normalized term that does not occur directly in the caller. Only the solver owns the
-     * mutable table. Preserve argument order, repetitions and the distinction between a source id and a
-     * previously remapped term at the same position. Targets receive only the immutable view.
-     */
-    intern(this: mut<Terms>, term: TypeId, arguments_: owned<List<Subject>>): Id<Remapped> {
-        design();
-    }
-    /** [lld] Compose the existing map with the caller's map. Restore the original
-     * term for identity, including after a permutation and its inverse. */
-    substitute(this: mut<Terms>, program: Program, subject: Subject, bindings: Arguments): Subject {
-        design();
-    }
-    /** [lld] Seal every published term under taking its nested parts. */
-    prepare(this: mut<Terms>, program: Program): void {
-        design();
-    }
-    /** [lld] Substitute a written part in the sealed table. A missing composition is an error. */
-    find(program: Program, term: TypeId, map: Id<Remapped>): Subject {
-        design();
-    }
-    /** [lld] The simultaneous substitution carried by a subject. */
-    mapping(program: Program, subject: Subject): Arguments {
-        design();
-    }
-    term(subject: Subject): TypeId {
-        design();
-    }
-    part(this: mut<Terms>, program: Program, subject: Subject, at: uint32): Subject {
-        design();
-    }
-    at(id: Id<Remapped>): borrow<Remapped, this> {
-        design();
-    }
-}
-
-/** [lld] The requirement of the caller, a closed term, or a form of the target with its parts in the caller. */
-export class FromCaller implements ImplicitlyCopyable {
-    readonly requirement: RequirementId;
-    constructor(requirement: RequirementId) {
-        design();
-    }
-}
-export class FromTerm implements ImplicitlyCopyable {
-    readonly contract: Subject | null;
-    readonly term: TypeId;
-    constructor(term: TypeId, contract: Subject | null) {
-        design();
-    }
-}
-export class Built {
-    readonly contract: Subject | null;
-    readonly subject: Subject;
-    readonly form: uint32;
-    readonly parts: List<Supplier>;
-    constructor(subject: Subject, contract: Subject | null, form: uint32, parts: owned<List<Supplier>>) {
-        design();
-    }
-}
-/** [lld] What the written call passes. It is the same for every application of the body, so it always exists, also where some application does not reach the call. */
-/** [lld] A concrete answer is keyed by term, need and substituted contract. */
-export class Supplied implements ImplicitlyCopyable {
-    readonly contract: Subject | null;
-    readonly term: TypeId;
-    readonly need: NeedId;
-    readonly form: uint32 | null;
-    readonly excluded: Site | null;
-    readonly answer: InstanceId | ExternalId | null;
-    constructor(
-        term: TypeId,
-        need: NeedId,
-        contract: Subject | null,
-        form: uint32 | null,
-        excluded: Site | null,
-        answer: InstanceId | ExternalId | null,
-    ) {
-        design();
-    }
-}
-
-export class Unreachable implements ImplicitlyCopyable {
-    readonly need: NeedId;
-    readonly site: Site;
-    readonly subject: Subject;
-    readonly contract: Subject | null;
-    constructor(need: NeedId, site: Site, subject: Subject, contract: Subject | null) {
-        design();
-    }
-}
-
-export class TestAnswer {
-    readonly constant: boolean | null;
-    readonly yes: IdList<TypeRow>;
-    constructor(constant: boolean | null, yes: owned<IdList<TypeRow>>) {
-        design();
-    }
-}
-
-export type Supplier = FromCaller | FromTerm | Built | Unreachable;
+import type { Language, Terms, Supplied, Supplier, TestAnswer, Unreachable } from "./answers.js";
 
 /** [lld] Declare direct needs first. Each use reads the ordered requirements of
  * the declarations that it mentions and subscribes to later insertions. A composed
@@ -251,16 +102,23 @@ export class Requirements {
     of(own: DeclarationId): IdList<Requirement> {
         design();
     }
-    /** [lld] One supplier per requirement of the used declaration, in order. A body holds a call or
-     * a use of a type. A written type holds a field. A need absent at this site is an internal error.
-     * An empty list means the use exists and the declaration has no requirements.
-     */
     /** [lld] The suppliers written between the type arguments, in declaration
      * order. A closed type has no enclosing binder. Reuse the same row at every
      * occurrence of the term with the same enclosing binders. */
     type(own: DeclarationId | null, term: Subject): borrow<List<Supplier>, this> {
         design();
     }
+    /** [lld] A selected function may be used by dispatch, an exported entry or a function value.
+     * Substitute its actuals and receiver once. Read the settled method head in order, without
+     * class arguments. Construct missing composite terms, preserving checked exclusions.
+     * A function with an empty head has an empty list. Reject an unselected application. */
+    instance(id: InstanceId): borrow<List<Supplier>, this> {
+        design();
+    }
+    /** [lld] One supplier per requirement of the used declaration, in order. A body holds a call or
+     * a use of a type. A written type holds a field. A need absent at this site is an internal error.
+     * An empty list means the use exists and the declaration has no requirements.
+     */
     supply(written: BodyId, need: NeedId, site: Site): borrow<List<Supplier>, this> {
         design();
     }

@@ -293,9 +293,10 @@ allow(
 allow("program/targets/needs/sites", "Question Needs");
 allow("program/targets/needs/range", "effectNever effectAlways effectDiffers Contract CallRange Range");
 allow(
-    "program/targets/needs/carry",
-    "Part Supply Language Terms FromCaller FromTerm Built Supplied Unreachable TestAnswer Supplier Requirements",
+    "program/targets/needs/answers",
+    "Part Supply Language Terms FromCaller FromTerm Built Supplied Unreachable TestAnswer Supplier",
 );
+allow("program/targets/needs/carry", "Requirements");
 allow("program/targets/needs/groups", "Groups");
 allow(
     "program/targets/needs/supply",
@@ -315,7 +316,7 @@ export function targetSources() {
 
 const policyConstructors =
     words(`program/targets/needs/need.Rules program/targets/needs/need.Native program/targets/needs/need.Parameter
-    program/targets/needs/carry.Part program/targets/needs/carry.Language program/targets/needs/carry.Requirements
+    program/targets/needs/answers.Part program/targets/needs/answers.Language program/targets/needs/carry.Requirements
     program/targets/needs/supply.WrittenDefinitions`);
 const constructible = words(
     "PackedProjection ById ByName Host Device BindingRef Refusal SourceSite NativeSlots Releasing Supply Definitions ExternalForms Dependence Needs ValueUses",
@@ -376,10 +377,10 @@ const fields = new Map([
     ["program/targets/needs/sites.Needs", words("at of here count test")],
     [
         "program/targets/needs/carry.Requirements",
-        words("declared need at groups terms test direct supplied range answer of type supply check"),
+        words("declared need at groups terms test direct supplied range answer of instance type supply check"),
     ],
-    ["program/targets/needs/carry.Terms", words("term find at")],
-    ["program/targets/needs/carry.Supply", words("form parts")],
+    ["program/targets/needs/answers.Terms", words("term find at")],
+    ["program/targets/needs/answers.Supply", words("form parts")],
     ["program/targets/needs/groups.Groups", words("body source type external members count")],
     ["ValueUses", words("given formed returned collect")],
     ["FieldExtraction", words("taken ended unknown")],

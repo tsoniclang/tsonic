@@ -1,3 +1,4 @@
+import type { Written } from "../publication/written.js";
 import { Id } from "../../../base/identity/id.js";
 import { BodyList } from "../../rows/body-list.js";
 import { uncovered, endBinding } from "./coverage.js";
@@ -24,7 +25,8 @@ import type { Program } from "../../rows/program.js";
 import { Result, type SelectedBody, type Storage } from "../control/bodies.js";
 import type { SiteCheck } from "../control/events.js";
 import type { Selection, UnionSupply } from "../publication/select.js";
-import type { Requirements, Supplier } from "./carry.js";
+import type { Requirements } from "./carry.js";
+import type { Supplier } from "./answers.js";
 import { Parameter, type NeedId, type Requirement, type RequirementId, type Site } from "./need.js";
 
 export class AsWritten implements ImplicitlyCopyable {}
@@ -75,7 +77,7 @@ export class WrittenDefinition {
     }
 
     private originsOf(binding: BindingRef | null): UnionSupply | null {
-        const list = this.selected.facts.bodies;
+        const list: borrow<BodyList> = this.selected.facts.bodies;
         const members = this.table.groups().members(this.body.id);
         let answer: UnionSupply | null = null;
         for (let i: uint32 = 0; i < rowCount(members); i += 1) {
@@ -108,7 +110,7 @@ export class WrittenDefinition {
     narrowerSources(position: uint32): IdList<TypeRow> {
         let result = new IdList<TypeRow>();
         let seen = new PairIndex();
-        const list = this.selected.facts.bodies;
+        const list: borrow<BodyList> = this.selected.facts.bodies;
         const members = this.table.groups().members(this.body.id);
         for (let i: uint32 = 0; i < rowCount(members); i += 1) {
             const id = rowAt(members, i);
@@ -167,10 +169,10 @@ export class WrittenDefinition {
 }
 
 function endings(selected: Selection, requirements: Requirements, body: SelectedBody): Uint32Vector {
-    const list = selected.facts.bodies;
+    const list: borrow<BodyList> = selected.facts.bodies;
     const members = requirements.groups().members(body.id);
     let ends = zeros(rowCount(body.bindings));
-    const written = requirements.declared().written;
+    const written: borrow<Written> = requirements.declared().written;
     for (let i: uint32 = 0; i < rowCount(members); i += 1) {
         const id = rowAt(members, i);
         const number = is<Id<InstanceKey>>(id) ? list.instance(id) : list.closure(id);
@@ -212,7 +214,7 @@ export class WrittenDefinitions {
     private readonly rows: origins<List<WrittenDefinition>, requirements | selected>;
     private readonly positions: PairIndex;
     private readonly arrows: PairIndex;
-    private readonly absent: WrittenDefinition | null;
+    private readonly absent: origins<WrittenDefinition | null, requirements | selected>;
 
     constructor(program: Program, selected: Selection, requirements: Requirements) {
         const list = new BodyList(program);

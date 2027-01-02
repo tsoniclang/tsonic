@@ -1,3 +1,4 @@
+import type { Demand } from "../../rows/demand.js";
 import { Id } from "../../../base/identity/id.js";
 import { PairIndex } from "../../../base/identity/pair-index.js";
 import { type Uint32Vector, zeros } from "../../../base/identity/uint32-vector.js";
@@ -14,7 +15,7 @@ import type { Needs } from "./sites.js";
 
 function layouts(program: Program, selected: Selection, sources: Uint32Vector): Uint32Vector {
     let wanted = zeros(program.types.count());
-    const demand = selected.facts.demand;
+    const demand: borrow<List<Demand>> = selected.facts.demand;
     for (let i: uint32 = 0; i < rowCount(demand); i += 1) {
         const subject = rowAt(demand, i).subject;
         if (is<Id<TypeRow>>(subject)) {

@@ -1,3 +1,4 @@
+import type { BodyList } from "../../rows/body-list.js";
 import type { OperationRow } from "../../../core/operations/operation.js";
 import { Test } from "../../../core/operations/compute.js";
 import { Id } from "../../../base/identity/id.js";
@@ -24,15 +25,18 @@ import {
     type TypeRange,
     Variable,
 } from "../../../types/rows/type-rows.js";
-import type { TemplateTypes } from "../../../core/bodies/body.js";
+import type { Body, TemplateTypes } from "../../../core/bodies/body.js";
 import { Call as Invoke, FunctionValue, Scalar } from "../../../core/bodies/expressions.js";
 import { BindingRef, Point, samePoint } from "../../../core/bodies/structure.js";
 import { ExternalKey, ClosureKey, InstanceKey, RequirementKey } from "../../../core/storage/key.js";
 import { MachineTarget } from "../../../core/operations/machine.js";
-import type { Program } from "../../rows/program.js";
+import type { DeclaredField, Program } from "../../rows/program.js";
 import type { Selection } from "../publication/select.js";
 import { Written } from "../publication/written.js";
 import {
+    type PublishedExpression,
+    type Signature,
+    type Target,
     Calculation,
     Callable,
     DispatchSlot,
@@ -40,8 +44,8 @@ import {
     type Invocation,
     type SelectedBody,
 } from "../control/bodies.js";
-import { Action, EndOffer, EndRange, EndValue, Install } from "../control/cleanup.js";
-import type { Use } from "../control/events.js";
+import { type Step, Action, EndOffer, EndRange, EndValue, Install } from "../control/cleanup.js";
+import type { Event, Use } from "../control/events.js";
 import {
     Call,
     Choice,
@@ -96,8 +100,8 @@ function sameCall(program: Program, left: Call, right: Call): boolean {
     if (b !== null) {
         return false;
     }
-    const x = left.target;
-    const y = right.target;
+    const x: borrow<Target> = left.target;
+    const y: borrow<Target> = right.target;
     if (is<Id<InstanceKey>>(x)) {
         return is<Id<InstanceKey>>(y) && x.same(y);
     }
@@ -223,8 +227,7 @@ class Collect {
         }
     }
 
-    fields(this: mut<Collect>, index: uint32): void {
-        const fields = rowAt(this.program.rows.fieldDeclarations, index);
+    fields(this: mut<Collect>, fields: List<DeclaredField>): void {
         for (let i: uint32 = 0; i < rowCount(fields); i += 1) {
             const field = rowAt(fields, i);
             const declared = field.type;
@@ -254,17 +257,18 @@ class Collect {
         invocation: Invoke<Use, Invocation>,
     ): void {
         const key = rowAt(open.calls, id);
-        const target = invocation.target.target;
+        const target: borrow<Target> = invocation.target.target;
         const site = new Site(open.path, invocation.invoke);
         let subject: TypeId | null = null;
         if (key !== null) {
-            const owner = key.owner;
+            const owner: TypeId | null = is<RequirementKey>(key) ? key.owner : key.owner;
+            const actuals = is<RequirementKey>(key) ? key.actuals : key.actuals;
             if (owner !== null && this.program.types.open(owner)) {
                 subject = owner;
                 this.shape(owner, site);
             }
-            for (let i: uint32 = 0; i < key.actuals.count; i += 1) {
-                const argument = this.program.types.argument(key.actuals, i);
+            for (let i: uint32 = 0; i < actuals.count; i += 1) {
+                const argument = this.program.types.argument(actuals, i);
                 if (subject === null && this.program.types.open(argument)) {
                     subject = argument;
                 }
@@ -274,7 +278,7 @@ class Collect {
                 this.shape(key.contract, site);
             }
         }
-        const callee = invocation.callee;
+        const callee: borrow<Use | null> = invocation.callee;
         if (callee !== null) {
             const type = body.expression(callee.expression).type;
             this.shape(type, site);
@@ -282,7 +286,7 @@ class Collect {
                 subject = type;
             }
         }
-        const receiver = invocation.receiver;
+        const receiver: borrow<Use | null> = invocation.receiver;
         if (subject === null && receiver !== null) {
             subject = body.expression(receiver.expression).type;
         }
@@ -297,7 +301,7 @@ class Collect {
     private exits(this: mut<Collect>, body: SelectedBody, path: uint32): void {
         const regions = body.regions();
         for (let i: uint32 = 0; i < rowCount(regions); i += 1) {
-            const steps = rowAt(regions, i).steps;
+            const steps: borrow<List<Step>> = rowAt(regions, i).steps;
             for (let j: uint32 = 0; j < rowCount(steps); j += 1) {
                 const step = rowAt(steps, j);
                 if (!is<Action>(step)) {
@@ -322,13 +326,13 @@ class Collect {
     }
 
     body(this: mut<Collect>, selected: Selection, number: uint32, body: SelectedBody): void {
-        const proof = selected.facts.bodies.written(this.program, number).body;
+        const proof: borrow<Body> = selected.facts.bodies.written(this.program, number).body;
         const open: borrow<TemplateTypes | null> = proof.rows.template;
         if (open === null) {
             return;
         }
         const path = open.path;
-        const signature = body.signature;
+        const signature: borrow<Signature> = body.signature;
         const receiver = signature.receiver;
         let input: uint32 = 0;
         if (receiver !== null) {
@@ -363,8 +367,8 @@ class Collect {
         for (let i: uint32 = 0; i < open.expressions.count(); i += 1) {
             const ref = body.expressionRef(i);
             const expression = body.expression(ref);
-            const kind = expression.kind;
-            const events = expression.events;
+            const kind: borrow<PublishedExpression> = expression.kind;
+            const events: borrow<List<Event>> = expression.events;
             const point = rowCount(events) === 0 ? new Point(ref, 0) : rowAt(events, 0).point;
             const site = new Site(path, point);
             const type = open.expressions.at(i);
@@ -450,8 +454,8 @@ export class Needs {
 
     constructor(program: Program, selected: Selection) {
         const written = new Written(program, selected);
-        const bodies = selected.facts.bodies;
-        const layouts = program.rows.fieldOwners;
+        const bodies: borrow<BodyList> = selected.facts.bodies;
+        const layouts: borrow<PairIndex> = program.rows.fieldOwners;
         let sources = new PairIndex();
         let owners = new Uint32Vector(0xffff_ffff);
         for (let i: uint32 = 0; i < layouts.count(); i += 1) {
@@ -486,7 +490,7 @@ export class Needs {
             }
             found.begin(new Id<Declaration>(i));
             if (layout !== null) {
-                found.fields(layout);
+                found.fields(rowAt(program.rows.fieldDeclarations, layout));
             }
             for (let j: uint32 = 0; j < owners.at(i); j += 1) {
                 const number = sources.lookup(i, j);

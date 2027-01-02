@@ -1,6 +1,7 @@
+import type { BodyList } from "../../rows/body-list.js";
 import { Id } from "../../../base/identity/id.js";
 import { IdList } from "../../../base/identity/list.js";
-import type { TemplateTypes } from "../../../core/bodies/body.js";
+import type { Body, TemplateTypes } from "../../../core/bodies/body.js";
 import { Call, TypeTest } from "../../../core/bodies/expressions.js";
 import { ExpressionRef, Point, StatementRef, type Occurrence } from "../../../core/bodies/structure.js";
 import {
@@ -15,7 +16,7 @@ import type { TypeRow } from "../../../types/rows/type-rows.js";
 import { Error, type borrow, is, move, type uint32 } from "../../../platform/core.js";
 import { type List, rowAt, rowCount } from "../../../platform/list.js";
 import type { Program } from "../../rows/program.js";
-import { Host, type Invocation, type SelectedBody } from "../control/bodies.js";
+import { type PublishedExpression, Host, type Invocation, type SelectedBody } from "../control/bodies.js";
 import { SiteCheck, type Event, type Use } from "../control/events.js";
 import type { Selection } from "../publication/select.js";
 import type { Site } from "./need.js";
@@ -70,7 +71,7 @@ export class Uses {
     }
 
     private number(application: BodyId): uint32 {
-        const list = this.selected.facts.bodies;
+        const list: borrow<BodyList> = this.selected.facts.bodies;
         return is<Id<InstanceKey>>(application) ? list.instance(application) : list.closure(application);
     }
 
@@ -86,7 +87,7 @@ export class Uses {
 
     private source(application: BodyId, at: Point): Point {
         const form = this.needs.written.form(application);
-        const written = this.selected.facts.bodies.written(this.program, form).body;
+        const written: borrow<Body> = this.selected.facts.bodies.written(this.program, form).body;
         const source = written.sourcePhase(at);
         if (source.conversion) {
             throw new Error("An inserted conversion has no declared operation");
@@ -136,7 +137,7 @@ export class Uses {
             throw new Error("Type test mapped to a statement");
         }
         const closed = this.selected.body(this.number(application), new Host());
-        const kind = closed.expression(local).kind;
+        const kind: borrow<PublishedExpression> = closed.expression(local).kind;
         if (!is<TypeTest<Use>>(kind)) {
             throw new Error("Type test has neither an answer nor selected arms");
         }
@@ -158,7 +159,7 @@ export class Uses {
         }
         const member = this.selected.body(this.number(application), new Host());
         const expression = member.expression(local);
-        const operation = expression.kind;
+        const operation: borrow<PublishedExpression> = expression.kind;
         if (!expression.reachable || !is<Call<Use, Invocation>>(operation)) {
             return null;
         }
@@ -180,7 +181,7 @@ export class Uses {
         }
         const index = this.number(application);
         const member = this.selected.body(index, new Host());
-        const code = this.selected.facts.bodies.code(this.program, index).body;
+        const code: borrow<Body> = this.selected.facts.bodies.code(this.program, index).body;
         const source = this.source(application, point);
         const steps = events(member, local);
         for (let i: uint32 = 0; i < rowCount(steps); i += 1) {

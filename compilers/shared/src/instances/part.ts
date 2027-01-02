@@ -534,9 +534,5 @@ export function select<Q extends Question, C extends Codes>(
         }
         exchangeRow<Trimmed | null>(bodies, position, new Trimmed(move(kept), move(uses)));
     }
-    return new Selection(
-        move(bodies),
-        changed || reached.count() !== codes.count(),
-        question.closed() || decisions !== null,
-    );
+    return new Selection(move(bodies), changed || reached.count() !== codes.count(), question.closed());
 }

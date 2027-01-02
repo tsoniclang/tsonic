@@ -141,7 +141,7 @@ export class Observations {
     readonly fails: boolean;
 
     operationFails(id: OperationId): boolean {
-        const stamp = this.stamp;
+        const stamp: borrow<BodyStamp | Members> = this.stamp;
         if (is<Members>(stamp)) {
             return this.code.body.rows.joinedCall(id) || stamp.operationFails(id);
         }
@@ -478,7 +478,7 @@ export class Observations {
             const slot = new Id<Slot>(this.homes.slots.at(i));
             const row = this.code.body.slot(slot);
             const state = this.homes.state(slot);
-            const stamp = this.stamp;
+            const stamp: borrow<BodyStamp | Members> = this.stamp;
             const needs = is<Members>(stamp) ? stamp.place(slot) : null;
             const node = needs === null ? this.selected.loans.nodes.slot(this.number, slot) : null;
             const changed = needs === null ? node !== null && storage.replaces(node) : needs.replaces;

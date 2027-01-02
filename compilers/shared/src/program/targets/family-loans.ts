@@ -1,3 +1,4 @@
+import type { BodyList } from "../rows/body-list.js";
 import type { PublishedExpression } from "./control/bodies.js";
 import type { TemplateTypes } from "../../core/bodies/body.js";
 import { Id } from "../../base/identity/id.js";
@@ -45,7 +46,7 @@ function witness(peers: mut<LoanPeers>, a: SelectedBody, b: SelectedBody): void 
 export function familyLoans(program: Program, selected: Selection, written: Written): PairIndex {
     let peers = new LoanPeers();
     let witnesses = new PairIndex();
-    const bodies = selected.facts.bodies;
+    const bodies: borrow<BodyList> = selected.facts.bodies;
     for (let i: uint32 = 0; i < bodies.count; i += 1) {
         if (!selected.facts.index.body(i)) {
             continue;

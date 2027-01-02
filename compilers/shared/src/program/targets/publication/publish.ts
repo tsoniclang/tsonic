@@ -100,7 +100,7 @@ import { Advance, Choose as Decision } from "../../../core/operations/control.js
 import { taskPrefix } from "./reachability.js";
 import type { BodyId, ClosureKey, InstanceKey } from "../../../core/storage/key.js";
 import { roleImplicitCopy, roleResult } from "../../../core/storage/origin.js";
-import { type borrow, is, move, type mut, type owned, type uint32 } from "../../../platform/core.js";
+import { Error, type borrow, is, move, type mut, type owned, type uint32 } from "../../../platform/core.js";
 import { appendRow, createList, type List, popRow, rowAt, rowCount } from "../../../platform/list.js";
 import type { TypeId } from "../../../types/rows/type-rows.js";
 import { siteOf } from "../../rows/program.js";
