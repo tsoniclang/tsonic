@@ -106,7 +106,7 @@ import { fieldOf, sharedField, armOf } from "../values/place.js";
 import { tagged, absence, sameStruct, nullablePayload } from "../../layout/union.js";
 import { deliverValue, presence, test, widenValue, unionRead } from "../values/union.js";
 import { eventAt } from "../frame/events.js";
-import { elementOf, ElementUse, beginAggregate, array, spanOf } from "../values/array.js";
+import { elementOf, ElementUse, beginAggregate, array } from "../values/array.js";
 import { calculation, choice, conversion, binaryNumber, unaryNumber, comparison } from "../values/number.js";
 import { view } from "../values/view.js";
 import { rowCount, rowAt } from "@platform/list";
@@ -121,6 +121,7 @@ import {
     requireLocation,
     storedLocation,
     inputPlace,
+    viewPlace,
     lentPlace,
     projected,
 } from "./places.js";
@@ -801,7 +802,7 @@ function writeFormal(frame: mut<Frame>, source: Source, use: Use, type: TypeId, 
     if (formal.kept) {
         return storedLoan(frame, source, use, slot.argument);
     }
-    if (to.position !== type.position && read) {
+    if (to.position !== type.position && read && !slot.byType) {
         return writeInto(frame, source, use, to, slot);
     }
     if (slot.optional && read) {
@@ -816,14 +817,11 @@ function writeFormal(frame: mut<Frame>, source: Source, use: Use, type: TypeId, 
     if (slot.union && read && (plain || unionInput(source.layout.shapes, body, formal.input))) {
         return writeInto(frame, source, use, to, slot);
     }
-    if (!slot.view) {
+    if (!slot.view && !slot.byType) {
         return null;
     }
-    const original = writeUse(frame, source, use);
-    if (slot.stackOnly) {
-        callOnly(frame, original);
-    }
-    return spanOf(frame, original, slot);
+    const value = writeUse(frame, source, use);
+    return viewPlace(frame, source, use, value, slot);
 }
 
 // The argument in the form that the class of the function type declares for this input.

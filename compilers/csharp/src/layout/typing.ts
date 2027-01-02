@@ -206,15 +206,12 @@ function spelled(shapes: Shapes, scopes: mut<Scopes>, written: Written): Type {
 }
 
 // A T[N], an F<T> or an atomic word of T in the scope of an application. C# cannot write it, so the application gives it.
+// Null for an input that is only read, which is a span or a UnionLoan.
 function fieldActual(shapes: Shapes, scopes: mut<Scopes>, written: Written): Written | null {
     if (written.scope === 0 || !unwritable(shapes.program, shapes.table.definitions, written.type)) {
         return null;
     }
-    const actual = suppliedField(shapes, scopes, written);
-    if (actual === null) {
-        throw new Error("An application without its type for a field");
-    }
-    return actual;
+    return suppliedField(shapes, scopes, written);
 }
 
 // The same value as the written definition names it, also where the type is a field F<T> of an application.

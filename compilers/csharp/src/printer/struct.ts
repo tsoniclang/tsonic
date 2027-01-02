@@ -7,7 +7,7 @@ import { addressType } from "./machine/pointer.js";
 import { attributes, inlineHint } from "./attribute.js";
 import { typeName, type Symbols } from "./types.js";
 import { slotName } from "../tree/type.js";
-import { type Placement, type Struct } from "../tree/item.js";
+import { type Placement, type Struct, type UnionPart } from "../tree/item.js";
 
 export function printLayouts(
     widths: Set<uint32>,
@@ -100,6 +100,12 @@ export function printType(item: Struct, members: string[] | null, symbols: Symbo
         for (const field of item.fields) {
             bases.push(`${symbols.support("IArm")}<${name}, ${symbols.spelling(slotName(field))}>`);
         }
+        for (const part of item.parts) {
+            bases.push(`${symbols.support("IArm")}<${name}, ${symbols.spelling(slotName(part.type))}>`);
+        }
+    }
+    if (item.nested !== null) {
+        bases.push(`${symbols.support("IAlternatives")}<${name}>`);
     }
     for (const contract of symbols.natives.contracts) {
         bases.push(contract);
@@ -249,6 +255,13 @@ function variant(lines: mut<string[]>, item: Struct, symbols: Symbols): void {
     armConstructors(lines, item, symbols);
     if (item.answers) {
         armAnswers(lines, item, symbols);
+        for (const part of item.parts) {
+            partAnswers(lines, item, part, symbols);
+        }
+    }
+    const nested = item.nested;
+    if (nested !== null) {
+        alternatives(lines, item, nested, symbols);
     }
     materialize(lines, item, true, symbols);
     if (item.fields.len() === 1) {
@@ -272,13 +285,74 @@ function armAnswers(lines: mut<string[]>, item: Struct, symbols: Symbols): void 
         const field = symbols.spelling(slotName(item.fields[i]));
         const arm = `${symbols.support("IArm")}<${name}, ${field}>`;
         const place = `union.Data.${item.names[i]}`;
-        lines.push(`    static uint ${arm}.Number => ${symbols.tag(item.tags[i])};`);
+        lines.push(`    static bool ${arm}.Has(in ${name} union) => union.Tag == ${symbols.tag(item.tags[i])};`);
         lines.push(`    static ref ${field} ${arm}.Item(ref ${name} union) => ref ${place};`);
         lines.push(`    static ref readonly ${field} ${arm}.Read(in ${name} union) => ref ${place};`);
         lines.push(
             `    static ${name} ${arm}.Of(${field} item) => ${tagged(symbols, item.type, item.tags[i], "item")};`,
         );
     }
+}
+
+// The argument LostOrTorn stands for two alternatives of LostOrTornOrString. Reading it makes a view of the one that is there.
+function partAnswers(lines: mut<string[]>, item: Struct, part: UnionPart, symbols: Symbols): void {
+    const name = symbols.spelling(item.definition());
+    const inside = symbols.spelling(slotName(part.type));
+    const arm = `${symbols.support("IArm")}<${name}, ${inside}>`;
+    if (part.whole) {
+        lines.push(`    static bool ${arm}.Has(in ${name} union) => ${part.absent ? "true" : "union.Tag != 0U"};`);
+        lines.push(`    static ref ${inside} ${arm}.Item(ref ${name} union) => ref union;`);
+        lines.push(`    static ref readonly ${inside} ${arm}.Read(in ${name} union) => ref union;`);
+        lines.push(`    static ${name} ${arm}.Of(${inside} item) => item;`);
+        return;
+    }
+    const take = symbols.support("Transfer") + ".Take(ref ";
+    let numbers: string[] = part.absent ? ["0U"] : [];
+    let views: string[] = [];
+    let moves: string[] = [];
+    let made: string[] = [];
+    for (let i: uint32 = 0; i < part.fields.len(); i += 1) {
+        const at = part.fields[i];
+        const number = symbols.tag(item.tags[at]);
+        const place = `union.Data.${item.names[at]}`;
+        numbers.push(number);
+        views.push(`${number} => ${tagged(symbols, part.type, part.tags[i], place)}`);
+        moves.push(`${number} => ${tagged(symbols, part.type, part.tags[i], take + place + ")")}`);
+        const held = part.type.optional ? "item.Value" : `item.Data.${symbols.arm(part.tags[i])}`;
+        const value = tagged(symbols, item.type, item.tags[at], held);
+        made.push(part.type.optional ? value : `${symbols.tag(part.tags[i])} => ${value}`);
+    }
+    const view = `ref new ${symbols.support("Cell")}<${inside}>(union.Tag switch { ${views.join(", ")}, _ => default }).Value`;
+    const from = part.type.optional
+        ? `item.HasValue ? ${made[0]} : default`
+        : `item.Tag switch { ${made.join(", ")}, _ => default }`;
+    lines.push(`    static bool ${arm}.Has(in ${name} union) => union.Tag is ${numbers.join(" or ")};`);
+    lines.push(`    static ref ${inside} ${arm}.Item(ref ${name} union) => ${view};`);
+    lines.push(`    static ref readonly ${inside} ${arm}.Read(in ${name} union) => ${view};`);
+    lines.push(
+        `    static ${inside} ${arm}.Take(ref ${name} union) => union.Tag switch { ${moves.join(", ")}, _ => default };`,
+    );
+    lines.push(`    static ${name} ${arm}.Of(${inside} item) => ${from};`);
+}
+
+// The union as the argument for one alternative of another one: a loan is asked for each alternative in turn.
+function alternatives(lines: mut<string[]>, item: Struct, absent: boolean, symbols: Symbols): void {
+    const name = symbols.spelling(item.definition());
+    const loan = symbols.support("UnionLoan");
+    const owner = `${symbols.support("IAlternatives")}<${name}>`;
+    let tests: string[] = absent ? ["union.Tag == 0U"] : [];
+    let view = "default";
+    for (let i: uint32 = item.fields.len(); i !== 0; i -= 1) {
+        const field = symbols.spelling(slotName(item.fields[i - 1]));
+        const value = tagged(symbols, item.type, item.tags[i - 1], `union.Read<${field}>()`);
+        view = `union.Holds<${field}>() ? ${value} : ${view}`;
+    }
+    for (const field of item.fields) {
+        tests.push(`union.Holds<${symbols.spelling(slotName(field))}>()`);
+    }
+    lines.push(`    readonly bool ${owner}.Has(${loan} union) => ${tests.join(" || ")};`);
+    lines.push(`    readonly ${loan} ${owner}.Lend(${symbols.support("Loan")}<${name}> place) => ${loan}.From(place);`);
+    lines.push(`    readonly ${name} ${owner}.View(${loan} union) => ${view};`);
 }
 
 function armConstructors(lines: mut<string[]>, item: Struct, symbols: Symbols): void {

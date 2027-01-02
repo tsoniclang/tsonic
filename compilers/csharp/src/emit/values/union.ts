@@ -145,7 +145,8 @@ export function deliverValue(
         return nest(frame, source, types, input, wanted);
     }
     const value = nested && !wanted.nestedOptional ? flatten(frame, source, from, input) : input;
-    if (optionalForm(wanted)) {
+    // An Only<Bad> gives its Bad first.
+    if (optionalForm(wanted) && !frame.routine.expressionTypes[value].only) {
         const optional = deliverOptional(frame, source.program, types, value, wanted);
         if (optional !== null) {
             return optional;
@@ -245,7 +246,7 @@ export function unionRead(frame: mut<Frame>, source: Source, use: Use, input: ui
                 [
                     "(" + test,
                     (native.lentOptional ? ")" : ".HasValue)") +
-                        ` ? global::Tsonic.Runtime.UnionLoan.Of(${storedTag(shapes, wanted, id, part)}U, global::Tsonic.Runtime.Loan.Snapshot(`,
+                        ` ? global::Tsonic.Runtime.UnionLoan.${placed(wanted, storedTag(shapes, wanted, id, part))}global::Tsonic.Runtime.Loan.Snapshot(`,
                     inside + ")) : default(global::Tsonic.Runtime.UnionLoan))",
                 ],
                 [held, held],
@@ -263,7 +264,7 @@ export function unionRead(frame: mut<Frame>, source: Source, use: Use, input: ui
         const tag = storedTag(shapes, wanted, id, part);
         // A body that knows the type only as T reads the place of a T.
         const scalar = !wanted.byType && slotType(source.layout.shapes, frame.scopes, new Written(part, 0)).scalar;
-        const method = scalar ? "Scalar" : "Of";
+        const method = scalar ? `Scalar(${tag}U, ` : placed(wanted, tag);
         const begin = scalar ? "" : "global::Tsonic.Runtime.Loan.Snapshot(";
         const extract = native.nullableReference ? "!" : ".GetValueOrDefault()";
         const end = extract + (scalar ? ")" : "))");
@@ -271,7 +272,7 @@ export function unionRead(frame: mut<Frame>, source: Source, use: Use, input: ui
             new Syntax(
                 [
                     "(",
-                    ` is not null ? global::Tsonic.Runtime.UnionLoan.${method}(${tag}U, ${begin}`,
+                    ` is not null ? global::Tsonic.Runtime.UnionLoan.${method}${begin}`,
                     end + " : default(global::Tsonic.Runtime.UnionLoan))",
                 ],
                 [held, held],
@@ -291,7 +292,7 @@ export function unionRead(frame: mut<Frame>, source: Source, use: Use, input: ui
         absent.keyword = frame.type.keyword;
         result = frame.add(absent);
     } else {
-        const union = tagged(source.program, id);
+        const union = tagged(source.program, id) || native.only;
         const tag = storedTag(shapes, wanted, id, id);
         if (is<Reference>(original) && !original.constant && !native.scalar && !native.indirect) {
             const slot: uint32 = original.slot;
@@ -299,19 +300,19 @@ export function unionRead(frame: mut<Frame>, source: Source, use: Use, input: ui
         }
         const item: borrow<Expression> = frame.routine.expressions[value];
         if (native.address) {
-            const prefix = union ? "From(" : `Of(${tag}U, `;
+            const prefix = union ? "From(" : placed(wanted, tag);
             result = frame.add(runtimeCall("UnionLoan", ["." + prefix, ")"], [value]));
         } else if (is<Reference>(item) && (item.constant || !frame.routine.variables[item.slot].backing.isEmpty())) {
             let descriptor = new Reference(item.slot);
             descriptor.constant = item.constant;
-            if (union) {
+            if (union || wanted.byType) {
                 descriptor.lend = true;
                 const target = frame.type;
                 frame.type = native;
                 frame.type.address = true;
                 const retained = frame.add(move(descriptor));
                 frame.type = target;
-                result = frame.add(runtimeCall("UnionLoan", [".From(", ")"], [retained]));
+                result = frame.add(runtimeCall("UnionLoan", [union ? ".From(" : ".Any(", ")"], [retained]));
             } else {
                 descriptor.arm = tag;
                 result = frame.add(move(descriptor));
@@ -320,11 +321,16 @@ export function unionRead(frame: mut<Frame>, source: Source, use: Use, input: ui
             result = frame.add(runtimeCall("UnionLoan", [".Snapshot(", ")"], [value]));
         } else {
             const loan = frame.add(runtimeCall("Loan", [".Snapshot(", ")"], [value]));
-            result = frame.add(runtimeCall("UnionLoan", [`.Of(${tag}U, `, ")"], [loan]));
+            result = frame.add(runtimeCall("UnionLoan", ["." + placed(wanted, tag), ")"], [loan]));
         }
     }
     frame.type = outer;
     return whole(source, id) ? renumbered(frame, source, id, result, wanted) : result;
+}
+
+// The loan of one alternative. One that is asked by type gives the alternatives of a T that is a union itself.
+function placed(wanted: Type, tag: uint32): string {
+    return wanted.byType ? "Any(" : `Of(${tag}U, `;
 }
 
 function whole(source: Source, id: TypeId): boolean {

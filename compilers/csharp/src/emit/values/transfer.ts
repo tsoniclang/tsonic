@@ -46,6 +46,11 @@ export function taken(frame: mut<Frame>, type: Type, value: uint32): uint32 {
     if (fresh(frame, value)) {
         return value;
     }
+    const row: borrow<Expression> = frame.routine.expressions[value];
+    if (is<Syntax>(row) && !row.moved.isEmpty()) {
+        const union = row.children[0];
+        return frame.add(new Syntax([row.moved, ")"], [union]));
+    }
     return around(frame, type.takeOf("@"), value);
 }
 

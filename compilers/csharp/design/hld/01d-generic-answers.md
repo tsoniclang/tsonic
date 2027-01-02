@@ -282,6 +282,18 @@ Such a loan, and a value of `TPair`, tells its alternatives apart by their type 
 
 For `T = U = Bad` the union `T | U | Bad` is the type `Bad`, which is no union. The caller then gives `Only<Bad>`, a struct of the runtime with this one alternative. It makes the struct from its `Bad` and takes the `Bad` out of a result.
 
+**An argument that is itself a union.** `type Result<T, E> = T | E` with `E = Lost | Torn` is the type `string | Lost | Torn`. The language has one flat union there, so C# has one flat struct, and no struct lies in another one. The written body still names one alternative `E`, which is the struct `LostOrTorn` in this application. The flat struct answers for that alternative too, and its test accepts the tags of both parts:
+
+    static bool IArm<LostOrTornOrString, LostOrTorn>.Has(in LostOrTornOrString union) => union.Tag is 5U or 6U;
+
+- `Of` makes the flat value from a `LostOrTorn`, and `Take` moves the part out. Each is a `switch` on the tag that moves one alternative.
+- A read has no place of type `LostOrTorn` in the flat struct. It makes the view from the alternative that is there, in an object that the collector frees: one allocation for a read of such a part, and none for every other alternative. The view owns nothing and nothing ends it.
+- A `UnionLoan` is asked by type, and its object is a `Lost` or a `Torn`. The struct `LostOrTorn` implements `IAlternatives<LostOrTorn>`, through which `x.Holds<E>()` asks for each of its alternatives and `x.As<E>()` makes the same view. A parameter that is lent as such a union gives its alternatives: `UnionLoan.Any(place)`.
+- `T = string | null` is `Maybe<string>`, which answers in the same way, with absence as one of its alternatives.
+- A change through the part, `change<E>(x)` after `is<E>(x)`, has no place to write to, as in every target. Shared refuses the application.
+
+`layout/generic/parts.ts` finds these pairs from the applications of the program: the flat union and the argument that is a part of it. A part that the struct of a family cannot name, because its alternatives have the parameters of that family, stops the compiler with an internal error.
+
 A union whose alternatives name each parameter in a place of its own, such as `One<T> | Two<T> | Bad`, has a family and keeps its own arguments.
 
 **Two type functions with the same result.** With `F<int32>` and `G<int32>` equal, `Queue<F>` and `Queue<G>` are both `Queue<TEntries>` with one `TEntries`. The language has two types there, and the program can tell them apart only by their identity: a `typeid`, a test, a union with both, two selected answers, or the signature of an exported function. `F` is written beside its storage where its identity counts, directly or through further calls and fields: `Queue<F, TEntries>`, with an empty struct for each type function. This is the rule that `N` has. A wrapper around the storage of the second type is no substitute, because a caller passes `ref` to a plain `ListBlock<int>`, and there is no `ref` from that value to a wrapper.
@@ -342,6 +354,7 @@ Used at once the loan takes 177 ms, as a plain `ref` 189 ms. Free to inline it t
 
 - The number behind `typeid<T>()` is the number of the program that shared gives, and never a hash of .NET.
 - The answer for a type is a constant. Shared gives the types that answer yes. `HasClone` tests each of them with `typeof(T) == typeof(…)` and answers no for the rest.
+- A value that the compiler computes, `comptime(size<T>())`, can differ for each `T`. Shared gives the value for every application, and the body has one expression: `typeof(T) == typeof(int) ? 4U : 8U`. A number is compared by its value, `default(N).Value == 4U`. If all applications have one value, that constant stands there. A branch on such a value is a branch of the one body, and .NET drops the other side.
 - `is<string>(x)` is `typeof(T) == typeof(string)`, and its side reads the value as `(string)(object)x`.
 - Only a union whose alternatives answer differently tests its tag: `x.Tag is 1U`. Shared says which alternatives answer yes.
 - A declared union has one struct with one tag for each alternative, whatever `T` is. A test reads the tag if every value of a tested alternative has one of the tested tags. `is<Bad>(x)` for `T | Bad` reads it, because a `T` that is a `Bad` is stored as `Bad`. `is<T>(x)` does not, and a function of the output answers it from the tag. Two alternatives that both name a parameter and can be one type also go to that function.

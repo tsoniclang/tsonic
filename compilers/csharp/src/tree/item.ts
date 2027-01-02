@@ -20,6 +20,25 @@ export class Placement {
     }
 }
 
+// A type argument that gives several alternatives of the union: LostOrTorn in LostOrTornOrString.
+export class UnionPart {
+    readonly type: Type;
+    // By alternative: its position in the union, and its number in the argument.
+    fields: uint32[];
+    tags: uint32[];
+    readonly absent: boolean;
+    // The argument is the whole union.
+    readonly whole: boolean;
+
+    constructor(type: Type, absent: boolean, whole: boolean) {
+        this.type = type;
+        this.fields = [];
+        this.tags = [];
+        this.absent = absent;
+        this.whole = whole;
+    }
+}
+
 export class Struct {
     // The module of a generic declaration.
     home: uint32 | null;
@@ -55,6 +74,9 @@ export class Struct {
     unionPattern: boolean;
     // A generic definition takes the struct as an argument and asks it for each alternative.
     answers: boolean;
+    parts: UnionPart[];
+    // The union is such an argument itself, and a loan can be asked for it. True if null is one of its alternatives.
+    nested: boolean | null;
     // By alternative: the ones that an argument can make one type with it. In T | Bad the T can be a Bad.
     merges: Map<uint32, uint32[]>;
 
@@ -82,6 +104,8 @@ export class Struct {
         this.namedArms = new Set<uint32>();
         this.unionPattern = false;
         this.answers = false;
+        this.parts = [];
+        this.nested = null;
         this.merges = new Map<uint32, uint32[]>();
     }
 }

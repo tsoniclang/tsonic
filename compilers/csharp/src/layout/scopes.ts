@@ -11,6 +11,7 @@ import type { Program } from "@program/rows/program";
 import type { Supplier, Terms } from "@program/targets/needs/answers";
 import type { Requirements } from "@program/targets/needs/carry";
 import {
+    Native,
     type NeedId,
     type Remapped,
     type Requirement,
@@ -153,13 +154,17 @@ export class Use {
         throw new Error("An application without a supplier for a requirement");
     }
 
-    // The requirement that gives the type of a field which C# cannot write.
+    // The requirement that gives the type of a field which C# cannot write. An input that is only read needs none.
     field(requirements: Requirements, term: TypeId): RequirementId | null {
         for (const given of this.given) {
             for (let i: uint32 = 0; i < given.order.count(); i += 1) {
                 const id = given.order.at(i);
                 const row: borrow<Requirement> = requirements.at(id);
-                if (is<Shape>(requirements.need(row.need).fact) && sameSubject(row.subject, term)) {
+                if (
+                    !is<Native>(row.answer) &&
+                    is<Shape>(requirements.need(row.need).fact) &&
+                    sameSubject(row.subject, term)
+                ) {
                     return id;
                 }
             }

@@ -9,13 +9,13 @@ import type { Shapes } from "../../layout/size.js";
 import { openArm } from "../../layout/application.js";
 import { becomes, distinct } from "../../layout/generic/answers.js";
 import { constraints } from "../../layout/generic/bounds.js";
-import type { GenericForm } from "../../layout/generic/classes.js";
+import type { GenericForm, Generics } from "../../layout/generic/classes.js";
 import { Head } from "../../layout/generic/heads.js";
 import type { Layout } from "../../layout/layout.js";
 import { Root, Scopes, Written } from "../../layout/scopes.js";
-import { slotType, structType } from "../../layout/typing.js";
-import { armTag } from "../../layout/union.js";
-import { Struct } from "../../tree/item.js";
+import { itemType, slotType, structType } from "../../layout/typing.js";
+import { armTag, sameStruct, withAbsence } from "../../layout/union.js";
+import { Struct, UnionPart } from "../../tree/item.js";
 import { formEnd } from "../cleanup/form.js";
 
 export function variant(program: Program, layout: Layout, type: TypeId, members: TypeId[]): Struct {
@@ -94,6 +94,10 @@ export function variant(program: Program, layout: Layout, type: TypeId, members:
         }
     }
     result.answers = asked(layout, type);
+    if (result.answers) {
+        result.parts = parts(program, layout, scopes, type, result.tags);
+    }
+    result.nested = nested(program, layout, type);
     if (result.answers && result.merges.len() !== 0) {
         throw new Error("Two forms of one union: " + result.stem);
     }
@@ -107,11 +111,79 @@ function asked(layout: Layout, type: TypeId): boolean {
     const shapes: borrow<Shapes> = layout.shapes;
     const own = shapes.table.generics.pattern(type);
     for (const position of shapes.table.variants.unions) {
-        if (position === type.position || shapes.table.generics.pattern(new Id<TypeRow>(position)).same(own)) {
+        const other = new Id<TypeRow>(position);
+        if (sameStruct(layout.shapes.program, other, type) || shapes.table.generics.pattern(other).same(own)) {
             return true;
         }
     }
     return false;
+}
+
+// Whether two unions have one struct.
+function together(program: Program, layout: Layout, left: TypeId, right: TypeId): boolean {
+    const generics: borrow<Generics> = layout.shapes.table.generics;
+    return sameStruct(program, left, right) || generics.pattern(left).same(generics.pattern(right));
+}
+
+// The arguments that give several alternatives of this union, with the alternatives that they give.
+function parts(program: Program, layout: Layout, scopes: mut<Scopes>, type: TypeId, tags: uint32[]): UnionPart[] {
+    const shapes: borrow<Shapes> = layout.shapes;
+    const generics: borrow<Generics> = shapes.table.generics;
+    let result: UnionPart[] = [];
+    let names = new Set<string>();
+    for (const row of shapes.table.parts.rows) {
+        if (!together(program, layout, row.union, type)) {
+            continue;
+        }
+        const native = itemType(shapes, scopes, new Written(row.part, 0));
+        if (!names.insert(slotName(native))) {
+            continue;
+        }
+        const whole = sameStruct(program, row.union, row.part);
+        let part = new UnionPart(native, withAbsence(program, row.part), whole);
+        for (let i: uint32 = 0; !whole && i < program.types.memberCount(row.part); i += 1) {
+            const member = program.types.member(row.part, i);
+            const tag = armTag(program, generics, row.union, member);
+            if (tag === 0) {
+                continue;
+            }
+            const at = positionOf(tags, tag);
+            if (at === null || program.types.open(openArm(program, shapes.table.definitions, row.union, member))) {
+                throw new Error(
+                    "An argument names alternatives that the declaration of the union writes with parameters",
+                );
+            }
+            part.fields.push(at);
+            part.tags.push(armTag(program, generics, row.part, member));
+        }
+        result.push(move(part));
+    }
+    return move(result);
+}
+
+function positionOf(tags: uint32[], tag: uint32): uint32 | null {
+    for (let i: uint32 = 0; i < tags.len(); i += 1) {
+        if (tags[i] === tag) {
+            return i;
+        }
+    }
+    return null;
+}
+
+function nested(program: Program, layout: Layout, type: TypeId): boolean | null {
+    let result: boolean | null = null;
+    for (const position of layout.shapes.table.parts.unions) {
+        const part = new Id<TypeRow>(position);
+        if (!together(program, layout, part, type)) {
+            continue;
+        }
+        const absent = withAbsence(program, part);
+        if (result !== null && result !== absent) {
+            throw new Error("One part of a union with null and without it");
+        }
+        result = absent;
+    }
+    return result;
 }
 
 // T | Bad: an argument can make T a Bad, and the value is the alternative Bad then. One without a parameter comes first.

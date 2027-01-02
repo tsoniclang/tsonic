@@ -244,7 +244,10 @@ export class Syntax {
     readonly parts: string[];
     readonly children: uint32[];
     projection: boolean;
+    // The code before the child that moves the value out of this place, where that is a call of its own.
+    moved: string;
     constructor(parts: owned<string[]>, children: owned<uint32[]>) {
+        this.moved = "";
         this.typeArgument = "";
         this.typePrefix = "";
         this.qualifier = "";

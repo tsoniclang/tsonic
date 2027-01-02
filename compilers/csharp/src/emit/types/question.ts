@@ -118,9 +118,18 @@ export function numberText(shapes: Shapes, scopes: mut<Scopes>, body: SelectedBo
     if (requirements.direct(asked.need) === null) {
         return `default(${computedNumber(shapes, scopes, new CallOrigin(body.id, asked.need, asked.site))}).Value`;
     }
-    const row = answerOf(shapes, scopes, asked.need);
-    if (row === null) {
+    const text = parameterNumber(shapes, scopes, asked.need);
+    if (text === null) {
         throw new Error("A number without its parameter");
+    }
+    return text;
+}
+
+// The number of a parameter in the definition that is written. Null if that has no such parameter.
+export function parameterNumber(shapes: Shapes, scopes: mut<Scopes>, need: NeedId): string | null {
+    const row = answerOf(shapes, scopes, need);
+    if (row === null) {
+        return null;
     }
     if (row.form === headLength) {
         return row.storage + ".Length";

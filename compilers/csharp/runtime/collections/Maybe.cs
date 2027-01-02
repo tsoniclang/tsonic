@@ -5,7 +5,7 @@ using System.Runtime.CompilerServices;
 namespace Tsonic.Runtime;
 
 // The `T | null` of a parameter, and of every T that C# cannot make nullable itself.
-internal struct Maybe<T> : IStored<Maybe<T>>, System.IEquatable<Maybe<T>>
+internal partial struct Maybe<T> : IStored<Maybe<T>>, System.IEquatable<Maybe<T>>
 {
     void IStored<Maybe<T>>.Release(ref Maybe<T> value, object? caller)
     {

@@ -81,11 +81,26 @@ internal readonly partial struct UnionLoan
     internal static UnionLoan Scalar<T>(uint tag, T value) => new(tag, value!);
     internal UnionLoan Renumber(uint from, uint to) => Tag == from ? new(to, payload) : this;
     // The alternatives of a union without a family are told apart by their type.
-    internal bool Holds<T>() => payload is Location<T> or T;
+    internal bool Holds<T>() =>
+        payload is Location<T> or T || (default(T) is IAlternatives<T> && ((IAlternatives<T>)default(T)!).Has(this));
     internal UnionLoan Renumber<T>(uint to) => Holds<T>() ? new(to, payload) : this;
-    internal T Read<T>() => payload is Location<T> location ? location.Value : (T)payload;
-    internal Loan<T> Place<T>() => new((Location<T>)payload);
-    internal ref T As<T>() => ref ((Location<T>)payload).Value;
+    internal T Read<T>() => payload is Location<T> location ? location.Value : View<T>();
+    internal Loan<T> Place<T>() => new(Located<T>());
+    internal ref T As<T>() => ref Located<T>().Value;
+    // The loan of a T. A T that is a union itself gives its alternative.
+    internal static UnionLoan Any<T>(Loan<T> place) =>
+        default(T) is IAlternatives<T> ? ((IAlternatives<T>)default(T)!).Lend(place) : Of(1U, place);
+    private Location<T> Located<T>() => payload as Location<T> ?? new Cell<T>(View<T>());
+    private T View<T>() => default(T) is IAlternatives<T> ? ((IAlternatives<T>)default(T)!).View(this) : (T)payload;
+}
+
+// A union that is the argument for one alternative of another union: LostOrTorn for E in string | E. The loan has a Lost or
+// a Torn, and the view of it as a LostOrTorn owns nothing.
+internal interface IAlternatives<T>
+{
+    bool Has(UnionLoan union);
+    UnionLoan Lend(Loan<T> place);
+    T View(UnionLoan union);
 }
 
 // Copies of this handle preserve object identity. Only checked moves

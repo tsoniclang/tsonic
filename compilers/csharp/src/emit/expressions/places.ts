@@ -30,6 +30,7 @@ import {
     type Use,
 } from "@program/targets/control/events";
 import type { TypeId } from "@types/rows/type-rows";
+import type { Type } from "../../tree/type.js";
 import { carried, retainedLoan, unionLoan } from "../../layout/loan.js";
 import { absence, tagged } from "../../layout/union.js";
 import {
@@ -66,6 +67,7 @@ import { givenMode, givesOwned } from "../types/signature.js";
 import { expressionType, hasEnd, localType } from "../types/declared.js";
 import { adapt, Conversion, optionalForm } from "../values/optional.js";
 import { armOf, partLoan, projection } from "../values/place.js";
+import { spanOf } from "../values/array.js";
 import { copied, taken } from "../values/transfer.js";
 import { deliverValue, tagSource, unionRead } from "../values/union.js";
 
@@ -97,14 +99,26 @@ export function requireLocation(frame: mut<Frame>, source: Source, use: Use): vo
     }
 }
 
+export function lentUnion(frame: mut<Frame>, source: Source, use: Use, value: uint32, wanted: Type): uint32 {
+    const plain = use.save !== null || !tagged(source.program, source.body.expression(use.expression).type);
+    return unionRead(frame, source, use, plain ? value : tagSource(frame, value), wanted);
+}
+
+// A value in the view that an input declares: a loan of a union, or a span.
+export function viewPlace(frame: mut<Frame>, source: Source, use: Use, value: uint32, wanted: Type): uint32 {
+    if (wanted.byType) {
+        return lentUnion(frame, source, use, value, wanted);
+    }
+    if (wanted.stackOnly) {
+        callOnly(frame, value);
+    }
+    return spanOf(frame, value, wanted);
+}
+
 export function inputPlace(frame: mut<Frame>, source: Source, use: Use, type: TypeId, value: uint32): uint32 {
     if (use.mode.read() && tagged(source.program, type)) {
-        const original =
-            use.save === null && tagged(source.program, source.body.expression(use.expression).type)
-                ? tagSource(frame, value)
-                : value;
         const wanted = unionLoan(localType(source.layout.shapes, frame.scopes, type));
-        return unionRead(frame, source, use, original, wanted);
+        return lentUnion(frame, source, use, value, wanted);
     }
     const native = frame.routine.expressionTypes[value];
     if (use.mode.read() && (native.union || optionalForm(native) || native.unionLoan)) {

@@ -157,8 +157,11 @@ export function armOf(frame: mut<Frame>, source: Source, receiver: uint32, arm: 
     }
     if (owner.variant) {
         const read = readOnly(frame, receiver);
-        const method = `global::Tsonic.Runtime.Variant.${read ? "Read" : "Item"}<${owner.keyword}, ${slotName(type)}>`;
-        return frame.add(placeStep([`${method}(${read ? "in" : "ref"} `, ")"], [receiver]));
+        const types = `<${owner.keyword}, ${slotName(type)}>`;
+        const method = `global::Tsonic.Runtime.Variant.${read ? "Read" : "Item"}${types}`;
+        let step = placeStep([`${method}(${read ? "in" : "ref"} `, ")"], [receiver]);
+        step.moved = `global::Tsonic.Runtime.Variant.Take${types}(ref `;
+        return frame.add(move(step));
     }
     const tag = storedTag(source.layout.shapes, owner, union, arm);
     return frame.add(placeStep(["", `.Data.${source.layout.shapes.table.payloads[tag]}`], [receiver]));

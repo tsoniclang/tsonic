@@ -21,6 +21,7 @@ import { Addressed } from "./address.js";
 import { fieldAt, identity, ownStruct, platformOwner } from "./class.js";
 import { Generics } from "./generic/classes.js";
 import { Limits } from "./generic/loading.js";
+import { type Parts, partsOf } from "./generic/parts.js";
 import { Routines } from "./generic/routines.js";
 import type { GenericSources } from "./generic/sources.js";
 import { type Declarations, title, valueName } from "./platform.js";
@@ -255,6 +256,7 @@ export class ShapeTable {
     // The lists on the heap whose type has the length.
     readonly storages: Set<uint32>;
     readonly variants: Variants;
+    readonly parts: Parts;
     readonly sizes: Uint32Vector;
     readonly platformEnd: Uint32Vector;
     // One for a type whose end has something to do, either in the program or on the platform.
@@ -313,6 +315,7 @@ export class ShapeTable {
         this.heapLengths = joinLengths(program, flags, sizes);
         this.storages = storages(program, sources.requirements, flags);
         this.variants = variants(program, sources.requirements);
+        this.parts = partsOf(sources, selected);
         this.limits = move(limits);
         this.generics = move(generics);
         this.interiors = new Set<uint32>();
@@ -428,7 +431,6 @@ function storages(program: Program, requirements: Requirements, flags: Uint32Vec
     return move(result);
 }
 
-// The unions whose struct a generic definition takes as an argument.
 // The unions that take the place of a type parameter which a declaration writes as a union.
 export class Variants {
     unions: Set<uint32>;
@@ -456,7 +458,8 @@ function variants(program: Program, requirements: Requirements): Variants {
         }
         const term = optionalPayload(program, row.term) ?? row.term;
         if (program.types.kind(term).same(kindUnion)) {
-            result.unions.insert(term.position);
+            // One struct serves the union with null and without it.
+            result.unions.insert(program.types.withoutAbsence(term).position);
         } else {
             result.singles = true;
         }

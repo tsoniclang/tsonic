@@ -272,7 +272,7 @@ export function emitProject(program: Program, options: CSharpOptions, selection:
 function storageSupport(used: mut<Runtime>, layout: Layout): void {
     used.longLists = layout.lengths.len() !== 0;
     const variants: borrow<Variants> = layout.shapes.table.variants;
-    used.variants = variants.unions.len() !== 0 || variants.singles;
+    used.variants = variants.unions.len() !== 0 || variants.singles || layout.shapes.table.parts.unions.len() !== 0;
     used.addresses = used.addresses || used.variants;
 }
 
