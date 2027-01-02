@@ -60,7 +60,7 @@ import type { Specialization } from "../../signatures/headers/specialize.js";
 import type { Span } from "../../source/span.js";
 import type { Types } from "../../types/formation/formation.js";
 import { noArguments, type TypeId, type TypeRow } from "../../types/rows/type-rows.js";
-import { kindNominal } from "../../types/domains/domains.js";
+import { kindNominal, kindVoid } from "../../types/domains/domains.js";
 import { Selected } from "../../typing/rows/targets.js";
 import { bind, Methods, NestedCalls, ObservedCall, CallProjection, signature } from "../projection/applications.js";
 import { Decisions } from "../projection/decisions.js";
@@ -564,10 +564,15 @@ class Filling {
         this.answers(application.key, demand, map, output.constants);
     }
 
-    // The open result of the function. A constructor and a function whose header has no type yet have none.
+    // The open result of the function. A function without a result has none.
     private signature(headers: Headers): TypeId | null {
         const header = headers.at(this.owner);
-        return is<CallableHeader>(header) ? headers.types().resultType(header.signature) : null;
+        if (!is<CallableHeader>(header)) {
+            return null;
+        }
+        const types: borrow<Types> = headers.types();
+        const result = types.resultType(header.signature);
+        return types.kind(result).same(kindVoid) ? null : result;
     }
 
     private origins(code: Code, map: Relocation, demand: Demand, types: Types): TemplateTypes {
