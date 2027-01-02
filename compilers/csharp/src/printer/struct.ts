@@ -366,6 +366,11 @@ function stored(lines: mut<string[]>, item: Struct, name: string): void {
 function recordCopy(lines: mut<string[]>, item: Struct, symbols: Symbols): void {
     const name = symbols.spelling(item.definition());
     lines.push(`    internal readonly ${name} Copy${item.type.storageSuffix}()`);
+    const clone = item.clone;
+    if (clone !== null) {
+        lines[lines.len() - 1] += ` => this.${symbols.method(clone)}();`;
+        return;
+    }
     lines.push("    {");
     if (item.type.separate) {
         lines.push("        if (data == null) return default;");

@@ -301,9 +301,9 @@ export function writeProjection(
         writable || node.base.mode.mutable(),
         is<ThroughLoan>(part) ? new StoredResult(false) : null,
     );
+    const owner = source.body.expression(node.base.expression).type;
     const receiver = is<Field | SharedField | ArmValue | Element<Use>>(part) ? loaded(frame, base) : base;
     if (is<Field>(part)) {
-        const owner = source.body.expression(node.base.expression).type;
         const wanted = frame.type;
         const native = frame.routine.expressionTypes[receiver];
         frame.type = fieldSlot(source.layout.shapes, frame.scopes, writtenOf(native, owner), part.position);
@@ -319,17 +319,14 @@ export function writeProjection(
         callOnly(frame, receiver);
         const index = writeUse(frame, source, part.selector);
         const event = eventAt(source.body, part.bounds);
-        const element = source.program.types.argument(source.body.expression(node.base.expression).type, 0);
+        const element = source.program.types.argument(owner, 0);
         const read = new ElementUse(index, element, false, writable);
         return checkedElement(frame, source, event, receiver, read) ?? elementOf(frame, source, receiver, read);
     }
     if (is<SharedField>(part)) {
-        return sharedField(frame, source, receiver, part, source.body.expression(node.base.expression).type);
+        return sharedField(frame, source, receiver, part, owner);
     }
-    if (is<ArmValue>(part)) {
-        return armOf(frame, source, receiver, part.type);
-    }
-    return receiver;
+    return is<ArmValue>(part) ? armOf(frame, source, receiver, part.type, owner) : receiver;
 }
 
 export function writeTypeTest(frame: mut<Frame>, source: Source, id: ExpressionRef, node: TypeTest<Use>): uint32 {
@@ -962,7 +959,7 @@ export function writeCoalesce(frame: mut<Frame>, source: Source, id: ExpressionR
         ? unionRead(frame, source, left, held, outputType)
         : tagged(source.program, result)
           ? deliverValue(frame, source, new Conversion(original, result), held, outputType)
-          : armOf(frame, source, held, result);
+          : armOf(frame, source, held, result, original);
     const live = finishValue(frame, source, node.installs.yes, extracted, "");
     frame.routine.leave();
     const liveType = frame.routine.expressionTypes[live];
@@ -1010,7 +1007,9 @@ function coalescePlace(frame: mut<Frame>, source: Source, node: Coalesce<Use>, r
     const held = is<Reference>(row) ? first : frame.hold(first, "ref ", source.body.expression(left.expression).names);
     const condition = presence(frame, held, false);
     const outer = frame.type;
-    const extracted = sameStruct(source.program, original, result) ? held : armOf(frame, source, held, result);
+    const extracted = sameStruct(source.program, original, result)
+        ? held
+        : armOf(frame, source, held, result, original);
     frame.type = outer;
     const block = frame.routine.child();
     frame.routine.enter(block);

@@ -50,7 +50,7 @@ export class CSharpLanguage implements Language {
     private readonly program: borrow<Program, program>;
     private readonly source: borrow<Definitions, source>;
     private readonly natives: borrow<Operations, natives>;
-    private readonly inputs: LentInputs;
+    private readonly inputs: origins<LentInputs, program | selected>;
     private readonly table: Rules;
     private readonly operation: Id<Rule>;
     private readonly constant: Id<Rule>;

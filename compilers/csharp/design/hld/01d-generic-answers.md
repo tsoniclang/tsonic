@@ -234,11 +234,11 @@ Evidence: `constant-parameter`, `constant-argument`, `constant-length`, `statics
 
 ## A field whose type C# cannot write
 
-C# has no type functions, no length of an array as a parameter, and no type chosen by another type. Three types of the source have no name in C# for that reason: `T[N]`, `F<T>`, and a union whose alternatives do not say which application of its alias it is. Their storage is an argument. The parameter `N` or `F` that only chose the storage is not written, so the number of arguments is that of the source:
+C# has no type functions, no length of an array as a parameter, and no type chosen by another type. Three types of the source have no name in C# for that reason: `T[N]`, `F<T>`, and a union whose alternatives do not say which application of its alias it is. Their storage is an argument. The parameter `N` or `F` that only chose the storage is not written, so the number of arguments stays that of the source for the first such field:
 
     class Queue<F> { entries: F<int32>; }          struct Queue<TEntries> { internal TEntries _entries; }
     class Grid<T, N> { rows: T[N]; }               struct Grid<T, TRows> { internal TRows _rows; }
-    class Pair<T, U, N> { a: T[N]; b: U[N]; }      struct Pair<T, U, TFields>
+    class Pair<T, U, N> { a: T[N]; b: U[N]; }      struct Pair<T, U, TA, TB>
 
 **A length that is written as a number** needs no argument. `T[4]` is `Fixed<T, V4<T>>` for every `T`: a list of up to 256 elements lies in its owner, whatever its elements are, and a longer one is a `ListBlock<T>`. So the declaration gives the form, and a new caller does not change it. The list asks `T` for the copy and the end of its elements, as every other container does.
 
@@ -252,7 +252,7 @@ A list that is too large for its owner is `LongList<T, Length1000>`, a `ListBloc
 
 A call that only computes with the number passes it as a type: `half<N>()` is `Half<Length<TRows, T>>()`. Whether a class keeps the name `N` follows from the declarations alone. It keeps `N` if `N` is an argument of a generic type, as in `Box<N>`, if its `typeid` is asked, or if it goes on to a parameter of which one of these is true. `layout/generic/lengths.ts` finds these in one pass over the types and calls of the program, followed by a fixed point over the calls.
 
-**Two such fields with one parameter.** `Pair` takes one struct with both, `Fields4<T, U>`, which is written once for each declaration and number. Each field keeps its own place and its own loans.
+**Several such fields.** Each storage that C# cannot name is an argument: `Pair<T, U, TA, TB>` for `a: T[N]` and `b: U[N]`. Two fields `T[N]` share one argument, and `T[N]` and `U[N]` have two, also where every caller has `U = T`. One argument for both lists would be a struct that holds them, and then no C# text names the type of one field. A result `owned<T[N]>`, a local that takes the field, and the argument of `draw<T, N>(this.a)` need that name. The constructor and every call give both lists the same length, and a body that computes with `N` reads it from the first one.
 
 **A union without a family.** `type Pair<A, B> = One<A> | One<B> | Bad`: the union `One<int32> | One<string> | Bad` belongs to `Pair<int32, string>` and to `Pair<string, int32>`, and the language has one type for both. So C# has one struct for it, `OneOfIntOrOneOfStringOrBad`, and a generic definition that holds a `Pair<A, B>` takes that struct as its argument. The struct answers for each of its alternatives:
 
@@ -266,9 +266,9 @@ A call that only computes with the number passes it as a type: `half<N>()` is `H
 
 These are static members of an interface on a struct, so the native compiler binds them and no test of a type runs. For `A = B` both bounds name one interface, and the struct has one alternative. A union that is only read is a `UnionLoan` in every function, which needs no struct. A union whose alternatives name each parameter in a place of its own, such as `One<T> | Two<T> | Bad`, has a family and keeps its own arguments.
 
-**Two type functions with the same result.** `Queue<F>` and `Queue<G>` stay two types when `F<int32>` and `G<int32>` are equal, because the language tells them apart: `typeid` differs, and so can `F<string>`. The storage of the second one is a struct of its own around the same value. It has no field beside it and costs nothing for each object.
+**Two type functions with the same result.** With `F<int32>` and `G<int32>` equal, `Queue<F>` and `Queue<G>` are both `Queue<TEntries>` with one `TEntries`. The language has two types there, and the program can tell them apart only by their identity: a `typeid`, a test, a union with both, two selected answers, or the signature of an exported function. `F` is written beside its storage where its identity counts, directly or through further calls and fields: `Queue<F, TEntries>`, with an empty struct for each type function. This is the rule that `N` has. A wrapper around the storage of the second type is no substitute, because a caller passes `ref` to a plain `ListBlock<int>`, and there is no `ref` from that value to a wrapper.
 
-**One case needs an argument more.** A class that stores `T[N]` and gives `N` on to another generic definition:
+**The identity of `N`.** One argument more goes to a class that stores `T[N]` and gives `N` on to another generic definition:
 
     class Grid<T, N extends comptime<uint32>> { rows: T[N]; box: Box<N>; }
     function touch<N extends comptime<uint32>>(one: mut<Box<N>>, other: mut<Box<N>>): void { … }

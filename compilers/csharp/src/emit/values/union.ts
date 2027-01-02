@@ -4,7 +4,7 @@ import { type Frame, discard, stableHome } from "../frame/frame.js";
 import type { Source } from "../frame/source.js";
 import type { TypeTest, Cast } from "@core/bodies/expressions";
 import type { Use } from "@program/targets/control/events";
-import { absence, nullablePayload, sameStruct, storedTag, tagged, withAbsence } from "../../layout/union.js";
+import { absence, memberTag, nullablePayload, sameStruct, storedTag, tagged, withAbsence } from "../../layout/union.js";
 import { rowCount, rowAt } from "@platform/list";
 import {
     Conditional,
@@ -28,7 +28,9 @@ import type { TypeId } from "@types/rows/type-rows";
 import { writtenOf } from "../types/declared.js";
 import { absent, deliverOptional, optionalForm, Conversion } from "./optional.js";
 import { Written } from "../../layout/scopes.js";
-import { itemType, slotType } from "../../layout/typing.js";
+import { itemType, named, slotType } from "../../layout/typing.js";
+import { entered } from "../../layout/generic/arguments.js";
+import type { Generics } from "../../layout/generic/classes.js";
 import { optionalLoan, unionLoan } from "../../layout/loan.js";
 import { optionalPayload } from "@program/types/type-contents";
 import { kindNever } from "@types/domains/domains";
@@ -176,7 +178,7 @@ export function deliverValue(
         if (!tagged(source.program, from)) {
             return value;
         }
-        const projected = armOf(frame, source, value, to);
+        const projected = armOf(frame, source, value, to, from);
         frame.type = outer;
         return projected;
     }
@@ -202,7 +204,7 @@ export function deliverValue(
         }
         frame.variants.push(to);
         let aggregate = new Aggregate(type);
-        aggregate.armIndex = storedTag(source.layout.shapes, type, to, from);
+        aggregate.armIndex = alternative(frame, source, types, value, type);
         aggregate.items.push(new Child(value));
         result = frame.add(move(aggregate));
     }
@@ -448,7 +450,7 @@ function deliverEach(frame: mut<Frame>, source: Source, types: Conversion, value
         if (absence(program, arm)) {
             continue;
         }
-        const item = armOf(frame, source, held, arm);
+        const item = armOf(frame, source, held, arm, types.from);
         const made = deliverValue(frame, source, new Conversion(arm, types.to), item, type);
         if (first) {
             result = made;
@@ -501,6 +503,28 @@ function nest(frame: mut<Frame>, source: Source, types: Conversion, value: uint3
     return result;
 }
 
+// The number of the alternative that a value becomes. In One<T> | One<uint32> the declared types decide, because T can be
+// uint32 in the application that the writer reads.
+function alternative(frame: mut<Frame>, source: Source, types: Conversion, value: uint32, wanted: Type): uint32 {
+    const shapes: borrow<Shapes> = source.layout.shapes;
+    const program: borrow<Program> = shapes.program;
+    const generics: borrow<Generics> = shapes.table.generics;
+    const actual = frame.routine.expressionTypes[value];
+    const union = named(shapes, frame.scopes, writtenOf(wanted, types.to));
+    if (actual.term !== null && generics.form(union.type) !== null && tagged(program, union.type)) {
+        const own = writtenOf(actual, types.from);
+        const scope = entered(shapes, frame.scopes, union);
+        const pattern = generics.pattern(union.type);
+        for (let i: uint32 = 0; i < program.types.memberCount(pattern); i += 1) {
+            const member = program.types.member(pattern, i);
+            if (frame.scopes.equal(program, new Written(member, scope), own)) {
+                return memberTag(program, generics, pattern, member);
+            }
+        }
+    }
+    return storedTag(shapes, wanted, types.to, types.from);
+}
+
 // For T = Bad the union T | Bad is the type Bad, and the generic struct still has both alternatives. A caller with a Bad
 // makes the struct from it, and it takes the Bad out of a result.
 function asAlternative(frame: mut<Frame>, source: Source, types: Conversion, value: uint32, wanted: Type): uint32 {
@@ -514,13 +538,13 @@ function asAlternative(frame: mut<Frame>, source: Source, types: Conversion, val
     }
     const outer = frame.type;
     if (actual.union) {
-        const part = armOf(frame, source, value, types.to);
+        const part = armOf(frame, source, value, types.to, types.from);
         frame.type = outer;
         return part;
     }
     frame.type = wanted;
     let aggregate = new Aggregate(wanted);
-    aggregate.armIndex = storedTag(source.layout.shapes, wanted, types.to, types.from);
+    aggregate.armIndex = alternative(frame, source, types, value, wanted);
     aggregate.items.push(new Child(value));
     const result = frame.add(move(aggregate));
     frame.type = outer;

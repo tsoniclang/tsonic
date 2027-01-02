@@ -29,6 +29,8 @@ export class Struct {
     constraints: string;
     // The handle of the shared object whose fields a generic struct holds.
     handle: Type | null;
+    // The method that makes its copies. Null for a copy field by field.
+    clone: uint32 | null;
     // What the struct of a generic declaration does at its end.
     end: Routine | null;
     notes: Notes;
@@ -62,6 +64,7 @@ export class Struct {
         this.parameters = [];
         this.constraints = "";
         this.end = null;
+        this.clone = null;
         this.handle = null;
         this.type = type;
         this.placement = null;

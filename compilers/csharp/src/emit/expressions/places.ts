@@ -109,7 +109,7 @@ export function inputPlace(frame: mut<Frame>, source: Source, use: Use, type: Ty
     const native = frame.routine.expressionTypes[value];
     if (use.mode.read() && (native.union || optionalForm(native) || native.unionLoan)) {
         const outer = frame.type;
-        const arm = armOf(frame, source, value, type);
+        const arm = armOf(frame, source, value, type, source.body.expression(use.expression).type);
         frame.type = outer;
         return arm;
     }
@@ -138,7 +138,7 @@ export function observe(frame: mut<Frame>, source: Source, use: Use, value: uint
         const supplied = source.body.expression(use.expression).type;
         const owner = expressionType(source.layout.shapes, frame.scopes, source.body, use.expression);
         if (!owner.union) {
-            return armOf(frame, source, item, supplied);
+            return armOf(frame, source, item, supplied, supplied);
         }
         frame.type = owner;
         return frame.add(readUnion(owner.keyword, item));

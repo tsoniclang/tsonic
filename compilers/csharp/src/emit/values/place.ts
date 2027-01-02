@@ -50,7 +50,7 @@ export function projection(
         return sharedField(frame, source, base, part, owner);
     }
     if (is<ArmPath>(part)) {
-        return armOf(frame, source, base, part.type);
+        return armOf(frame, source, base, part.type, owner);
     }
     if (is<SavedIndex>(part)) {
         const key = part.index;
@@ -115,12 +115,13 @@ function readOnly(frame: Frame, value: uint32): boolean {
     }
 }
 
-export function armOf(frame: mut<Frame>, source: Source, receiver: uint32, arm: TypeId): uint32 {
+// `union` is the type that the body has for the receiver.
+export function armOf(frame: mut<Frame>, source: Source, receiver: uint32, arm: TypeId, union: TypeId): uint32 {
     const owner = frame.routine.expressionTypes[receiver];
     const type =
         owner.term === null
             ? localType(source.layout.shapes, frame.scopes, arm)
-            : armSlot(source.layout.shapes, frame.scopes, writtenOf(owner, arm), arm);
+            : armSlot(source.layout.shapes, frame.scopes, writtenOf(owner, arm), arm, union);
     frame.type = type;
     if (absence(source.program, arm)) {
         if (!is<Reference>(frame.routine.expressions[receiver])) {
@@ -150,7 +151,7 @@ export function armOf(frame: mut<Frame>, source: Source, receiver: uint32, arm: 
         const method = `global::Tsonic.Runtime.Variant.${read ? "Read" : "Item"}<${owner.keyword}, ${slotName(type)}>`;
         return frame.add(placeStep([`${method}(${read ? "in" : "ref"} `, ")"], [receiver]));
     }
-    const tag = storedTag(source.layout.shapes, owner, arm, arm);
+    const tag = storedTag(source.layout.shapes, owner, union, arm);
     return frame.add(placeStep(["", `.Data.${source.layout.shapes.table.payloads[tag]}`], [receiver]));
 }
 
@@ -185,7 +186,7 @@ export function sharedField(
         if (!tagged && closed.keyword !== native.keyword) {
             continue;
         }
-        const item = tagged ? armOf(frame, source, base, arm) : base;
+        const item = tagged ? armOf(frame, source, base, arm, owner) : base;
         frame.requests.required.requireField(arm.position, field);
         frame.type = target;
         const current = fieldOf(frame, item, field);

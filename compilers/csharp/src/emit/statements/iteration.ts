@@ -338,7 +338,7 @@ export function cursorItem(
         frame.type = previous;
         return descriptor;
     }
-    const payload = armOf(frame, source, result, item.type);
+    const payload = armOf(frame, source, result, item.type, item.type);
     const access = loop.deliver.access;
     let value = payload;
     if (type.storage()) {

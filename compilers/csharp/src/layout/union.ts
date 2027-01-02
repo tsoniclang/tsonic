@@ -42,8 +42,11 @@ export function armTag(program: Program, generics: Generics, union: TypeId, arm:
     if (absence(program, arm)) {
         return 0;
     }
-    const owner = generics.pattern(union);
-    const member = generics.arm(union, arm);
+    return memberTag(program, generics, generics.pattern(union), generics.arm(union, arm));
+}
+
+// The same for an alternative as the declaration writes it.
+export function memberTag(program: Program, generics: Generics, owner: TypeId, member: TypeId): uint32 {
     const form = generics.number(member);
     if (form === null) {
         return member.position + 1;
@@ -65,6 +68,9 @@ export function storedTag(shapes: Shapes, native: Type, union: TypeId, arm: Type
         return armTag(shapes.program, generics, union, arm);
     }
     const closed = shapes.program.types.count();
+    if (product === generics.product(union)) {
+        return armTag(shapes.program, generics, union, arm);
+    }
     const type = product < closed ? new Id<TypeRow>(product) : generics.at(product - closed).type;
     return armTag(shapes.program, generics, type, arm);
 }

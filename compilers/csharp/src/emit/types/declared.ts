@@ -52,8 +52,8 @@ export function writtenOf(type: Type, own: TypeId): Written {
     return term === null ? new Written(own, 0) : new Written(new Id<TypeRow>(term), type.scope);
 }
 
-// An alternative of a union, as the alias of the union writes it. The alternative is a term of the body.
-export function armSlot(shapes: Shapes, scopes: mut<Scopes>, receiver: Written, arm: TypeId): Type {
+// An alternative of a union, as the alias of the union writes it. `from` and `arm` are the types that the body has.
+export function armSlot(shapes: Shapes, scopes: mut<Scopes>, receiver: Written, arm: TypeId, from: TypeId): Type {
     const program: borrow<Program> = shapes.program;
     const definitions: borrow<Definitions> = shapes.table.definitions;
     const union = named(shapes, scopes, receiver);
@@ -62,11 +62,15 @@ export function armSlot(shapes: Shapes, scopes: mut<Scopes>, receiver: Written, 
         return slotType(shapes, scopes, payload);
     }
     if (shapes.table.generics.form(union.type) !== null) {
-        const open = openArm(program, definitions, union.type, arm);
+        const known = shapes.table.generics.product(from) === shapes.table.generics.product(union.type);
+        const open = openArm(program, definitions, known ? from : union.type, arm);
         const scope = entered(shapes, scopes, union);
         return slotType(shapes, scopes, new Written(open, scope));
     }
-    const own = union.scope === 0 ? arm : (definitions.arm(union.type, receiver.type, arm) ?? arm);
+    const own =
+        union.scope === 0
+            ? arm
+            : (definitions.arm(union.type, from, arm) ?? definitions.arm(union.type, receiver.type, arm) ?? arm);
     return slotType(shapes, scopes, union.part(own));
 }
 

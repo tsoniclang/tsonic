@@ -260,7 +260,7 @@ export function oldValue(frame: mut<Frame>, source: Source, place: Use, target: 
         return target;
     }
     const previous = frame.type;
-    const read = armOf(frame, source, target, id);
+    const read = armOf(frame, source, target, id, id);
     frame.type = previous;
     return read;
 }
