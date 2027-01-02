@@ -124,9 +124,16 @@ function printItem(code: mut<Code>, tree: Tree, item: Item): void {
         for (let i: uint32 = 0; i < item.methods.count; i += 1) {
             const method = tree.methods.at(tree.methods.item(item.methods, i));
             code.text.out.line();
+            if (method.unbound) {
+                code.text.out.text("@staticmethod");
+                code.text.out.line();
+            }
             code.text.out.text("def ");
             identifier(code.text.out, method.name);
+            const mark = code.text.names.enter();
+            code.variables(method.variables, null);
             code.routine(method.routine, method, null, null);
+            code.text.names.leave(mark);
         }
         code.text.out.depth -= 1;
     } else if (is<StructItem>(item)) {
@@ -149,10 +156,13 @@ function printItem(code: mut<Code>, tree: Tree, item: Item): void {
     } else {
         code.text.out.text("comptime ");
         code.name(item.binding);
+        const mark = code.text.names.enter();
+        code.variables(item.variables, null);
         code.text.out.text(": ");
         code.text.type(item.type);
         code.text.out.text(" = ");
         code.expression(item.value, choiceStrength);
+        code.text.names.leave(mark);
         code.text.out.after(tree.declarations.at(item.binding, true));
     }
     code.text.out.text("\n");

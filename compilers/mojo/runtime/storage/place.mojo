@@ -66,6 +66,17 @@ def _lendstate[T: Movable & Deinitable, //, O: Origin](ref[O] place: Atomic[T]) 
     return Pointer(to=place).unsafe_mut_cast[True]()
 
 
+# The executor of a caller in the form that the called function wants: the executor itself, or nothing.
+@always_inline
+def callerfor[Have: AnyType, o: ImmOrigin, //, Want: AnyType](ref[o] caller: Have) -> ref[o] Want:
+    comptime if Want == Have:
+        return rebind[Want](caller)
+    else:
+        comptime assert Want == NoneType, "the called function needs an executor that its caller does not have"
+        # A NoneType has no bytes, so nothing is read at the place.
+        return Pointer(to=caller).unsafe_bitcast[Want]()[]
+
+
 trait Deep:
     comptime isdeep: Bool
 

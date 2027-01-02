@@ -106,6 +106,8 @@ export class Link {
     inside: boolean;
     // The error type of the function that is being written, where its caller chooses it. Otherwise null.
     raises: Id<Type> | null;
+    // The type of its executor input, where that is a parameter as well. Otherwise null.
+    caller: Id<Type> | null;
     // The first field that leaves a hole in storage that Mojo does not follow.
     hole: SourceSite | null;
     // Null for a module that is none of the program.
@@ -165,6 +167,7 @@ export class Link {
         this.constructorArguments = null;
         this.inside = false;
         this.raises = null;
+        this.caller = null;
         this.names = names;
         this.module = is<string>(module) ? null : module;
         this.shared = is<string>(module) && module === typesModule;
@@ -249,9 +252,18 @@ export class Link {
         this.structScope = 0;
     }
 
-    // The parameters in the head of a struct, or in the head of a method, which adds them to those of its struct.
+    // The parameters in the head of a struct or of a function that stands alone.
     header(this: mut<Link>): Run<TypeParameter> | null {
-        const parameters = this.scope.parameters(this.structScope === this.scope.count() ? 0 : this.structScope);
+        return this.listed(0);
+    }
+
+    // Those that a method adds to the ones of its struct.
+    added(this: mut<Link>): Run<TypeParameter> | null {
+        return this.listed(this.structScope);
+    }
+
+    private listed(this: mut<Link>, first: uint32): Run<TypeParameter> | null {
+        const parameters = this.scope.parameters(first);
         return parameters.count() === 0 ? null : this.tree.typeParameters.run(parameters);
     }
 

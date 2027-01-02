@@ -50,7 +50,7 @@ import {
 import type { Tree } from "../tree/tree.js";
 import { floatText, integerText } from "./numbers.js";
 import { leftStrength, rightStrength, strength } from "./strength.js";
-import { conforming, originParameters, structHead } from "./struct.js";
+import { originParameters, structHead } from "./struct.js";
 import { TypePrinter } from "./types.js";
 import { identifier, quote, conventionWord } from "./words.js";
 
@@ -318,8 +318,11 @@ export class Code {
     ): void {
         const mark = this.text.names.enter();
         this.text.out.text("(");
+        const receives = method !== null && !method.unbound;
         if (method !== null) {
             this.text.names.receiver(true);
+        }
+        if (method !== null && receives) {
             this.text.convention(method.self);
             this.text.out.text("self");
             const type = method.type;
@@ -334,7 +337,7 @@ export class Code {
         }
         this.text.names.allocate(this.tree);
         for (let position: uint32 = 0; position < routine.parameters.count; position += 1) {
-            if (position !== 0 || method !== null) {
+            if (position !== 0 || receives) {
                 this.text.out.text(", ");
             }
             const row = this.tree.parameters.at(this.tree.parameters.item(routine.parameters, position));
@@ -353,10 +356,6 @@ export class Code {
         if (value !== null) {
             this.text.out.text(" -> ");
             this.text.type(value);
-        }
-        const conditions = method === null ? null : method.conditions;
-        if (conditions !== null) {
-            conforming(this.text, "Deinitable", conditions, true);
         }
         this.text.out.text(":");
         if (trailing !== null) {
@@ -407,8 +406,16 @@ export class Code {
         structHead(this.text, item.form);
         this.text.out.after(this.tree.declarations.at(item.binding, true));
         this.text.out.depth += 1;
+        const depth = item.form.depth;
+        if (depth !== null) {
+            this.text.out.line();
+            this.text.out.text("comptime isdeep: ");
+            this.text.intrinsic(intrinsicBool.name);
+            this.text.out.text(" = ");
+            this.expression(depth.value, choiceStrength);
+        }
         this.fields(item);
-        if (item.fields.count === 0 && item.methods.count === 0) {
+        if (item.fields.count === 0 && item.methods.count === 0 && depth === null) {
             this.text.out.line();
             this.text.out.text("pass");
         }
@@ -419,6 +426,10 @@ export class Code {
             const method = this.tree.methods.at(id);
             this.text.out.before(this.tree.members.at(id, false));
             this.labels(method.routine);
+            if (method.unbound) {
+                this.text.out.text("@staticmethod");
+                this.text.out.line();
+            }
             this.text.out.text("def ");
             identifier(this.text.out, method.name);
             const mark = this.text.names.enter();

@@ -8,6 +8,7 @@ export const blockFile = "tsonic_runtime.block";
 export const packedFile = "tsonic_runtime.packed";
 export const placeFile = "tsonic_runtime.place";
 export const endFile = "tsonic_runtime.end";
+export const formFile = "tsonic_runtime.form";
 export const listFile = "tsonic_runtime.list";
 export const sliceFile = "tsonic_runtime.slice";
 export const objectFile = "tsonic_runtime.object";

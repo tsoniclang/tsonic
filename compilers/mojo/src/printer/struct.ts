@@ -1,4 +1,6 @@
 import { Error, is, type mut, type uint32 } from "@platform/core";
+import type { Id } from "@base/identity/id";
+import type { Binding } from "../tree/binding.js";
 import type { Run } from "../tree/run.js";
 import { identifier } from "./words.js";
 import { ElementTrait, type StructField, type StructForm } from "../tree/item.js";
@@ -46,23 +48,27 @@ export function associatedTypes(text: mut<TypePrinter>, entries: Run<StructField
     }
 }
 
-// What a shared struct can do where the arguments in its fields can: Copyable where conforms_to(K, Copyable) and …
-function conditional(text: mut<TypePrinter>, trait: string, held: Run<TypeParameter>): void {
-    text.out.text(", ");
-    text.intrinsic(trait);
-    conforming(text, trait, held, false);
+// A trait of Mojo by its name, or one of the runtime.
+function traitName(text: mut<TypePrinter>, trait: string | Id<Binding>): void {
+    if (is<string>(trait)) {
+        text.intrinsic(trait);
+    } else {
+        text.name(trait);
+    }
 }
 
-// where conforms_to(K, Deinitable) and …
-export function conforming(text: mut<TypePrinter>, trait: string, held: Run<TypeParameter>, member: boolean): void {
+// What a shared struct can do where the arguments in its fields can: Copyable where conforms_to(K, Copyable) and …
+function conditional(text: mut<TypePrinter>, trait: string | Id<Binding>, held: Run<TypeParameter>): void {
+    text.out.text(", ");
+    traitName(text, trait);
     for (let i: uint32 = 0; i < held.count; i += 1) {
         const parameter = text.tree.typeParameters.at(text.tree.typeParameters.item(held, i));
         text.out.text(i === 0 ? " where " : " and ");
         text.intrinsic("conforms_to");
-        text.out.text(member ? "(Self." : "(");
+        text.out.text("(");
         text.name(parameter.binding);
         text.out.text(", ");
-        text.intrinsic(trait);
+        traitName(text, trait);
         text.out.text(")");
     }
 }
@@ -88,6 +94,21 @@ export function structHead(text: mut<TypePrinter>, form: StructForm): void {
             text.out.text(", ");
             const id = text.tree.types.item(contracts, i);
             text.type(id);
+        }
+    }
+    const depth = form.depth;
+    if (depth !== null) {
+        text.out.text(", ");
+        text.name(depth.steps);
+        text.out.text(", ");
+        text.name(depth.trait);
+        const boxed = depth.boxed;
+        const held = depth.given;
+        if (boxed !== null && held !== null) {
+            conditional(text, boxed, held);
+        } else if (boxed !== null) {
+            text.out.text(", ");
+            text.name(boxed);
         }
     }
     const given = end === null ? null : end.given;

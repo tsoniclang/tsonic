@@ -1,8 +1,5 @@
-import { suppliedPosition } from "./parameters.js";
-import { concat, decimal } from "../../platform/format.js";
-import { bindArguments, finishArguments, resultOrigins } from "../frame/origins.js";
-import type { Contracts } from "../../layout/contracts.js";
-import { associations, conformances } from "./contracts.js";
+import { resultOrigins } from "../frame/origins.js";
+import { conformances } from "./contracts.js";
 import { attach } from "../frame/comments.js";
 import { siteOf } from "@program/targets/refusal";
 import { Host } from "@program/targets/control/bodies";
@@ -14,21 +11,18 @@ import { Error, is, move, type mut, type uint32 } from "@platform/core";
 import { attrAlign, attrDeprecated } from "@program/rows/attributes";
 import type { Program } from "@program/rows/program";
 import type { TypeId } from "@types/rows/type-rows";
-import { fieldAt, fieldRun, identity, genericClass, openField } from "../../layout/class.js";
+import { identity } from "../../layout/class.js";
 import type { Layout } from "../../layout/layout.js";
-import { runtimeFailure } from "../../runtime/catalog.js";
 import { Binding } from "../../tree/binding.js";
 import { intrinsicBool, intrinsicOptional, intrinsicTuple } from "../../tree/intrinsic.js";
 import { type Expression, receiver } from "../../tree/expression.js";
 import { copyNever, copyWritten, Method, StructField, StructItem, StructLabels } from "../../tree/item.js";
 import { Deprecation, Routine } from "../../tree/routine.js";
-import type { Run } from "../../tree/run.js";
 import { Assign, Evaluate, Return, type Statement } from "../../tree/statement.js";
 import {
     Outcome,
     Parameter,
     Type,
-    TypeParameter,
     conventionChange,
     conventionEnd,
     conventionMake,
@@ -36,8 +30,8 @@ import {
     conventionRead,
     originRead,
 } from "../../tree/type.js";
-import { releaseName } from "../../layout/view.js";
-import { closeEnd, Endings, hooked, openEnd, opens, structForm } from "../releases/ending.js";
+import { closeEnd, Endings, hooked, openEnd, structForm } from "../releases/ending.js";
+import { stepping } from "../releases/step.js";
 import {
     type ExpressionId,
     invoke,
@@ -51,20 +45,9 @@ import {
 } from "../frame/expression.js";
 import type { Link } from "../frame/link.js";
 import { packedInput, storage, storedField, PackedValue } from "../values/packed.js";
-import { pendingFields } from "../releases/pending.js";
 import { movedOut } from "../slots/moved.js";
 import { writeBody } from "../body.js";
-import { loopParameter } from "../frame/arguments.js";
-import {
-    fieldType,
-    readFrom,
-    ownReads,
-    receiverType,
-    separatePart,
-    separateParts,
-    valueType,
-    whichType,
-} from "./typing.js";
+import { fieldType, readFrom, ownReads, receiverType, separatePart, separateParts, whichType } from "./typing.js";
 
 // Pointer comparison needs nonempty, addressable storage for every owner.
 function emptyReference(link: Link, type: TypeId): boolean {
@@ -114,50 +97,29 @@ function fields(link: mut<Link>, type: TypeId, notes: mut<IdList<Deprecation>>):
     return move(rows);
 }
 
-// A storage parameter such as FirstStorage stands for the entire field, including its end.
-function fieldParameter(link: Link, type: TypeId, position: uint32): boolean {
-    if (link.variables === null) {
-        return false;
-    }
-    if (genericClass(link.program, type) && link.names.families.generics.extra(link.program, type, position) !== null) {
-        return true;
-    }
-    return opens(link, openField(link.program, link.names.families.source, type, position));
-}
-
-// def release(deinit self) raises Failure: the hook, then the planned fields, the last one first. Mojo releases the others at the end.
-function releasing(link: mut<Link>, type: TypeId, standalone: boolean): Method {
-    const named = standalone ? openEnd(link) : null;
+// def release[E: Raised = Never](deinit self) raises E: the hook, then the planned fields, the last one first. Mojo releases
+// the others at the end.
+function releasing(link: mut<Link>, type: TypeId): Method {
+    const head = openEnd(link, link.layout.ends.looped(type));
     let endings = new Endings();
-    let inputs = new IdList<Parameter>();
-    let loop: ExpressionId | null = null;
-    if (link.layout.releaseLooped(type)) {
-        loop = loopParameter(link, inputs);
-    }
-    const cleanup = link.program.cleanup(type);
+    const cleanup = link.program.types.open(type) ? null : link.program.cleanup(type);
     const hook = is<Cleanup>(cleanup) ? cleanup.hook : null;
     if (hook !== null && link.names.reached(hook)) {
         const value = link.tree.addExpression(receiver);
-        const call = hooked(link, hook, value, loop);
-        const throws = link.layout.releasing.hookThrows(type);
+        const call = hooked(link, hook, value, head.loop);
+        const throws = link.layout.hook(type).throws;
         endings.native(link, new Evaluate(call, true), throws);
     }
     for (let position = link.layout.fields.count(type); position > 0; position -= 1) {
         const field: Field = link.layout.fields.at(type, position - 1);
-        const inside = field.type;
-        const parameter = fieldParameter(link, type, position - 1);
-        if (!field.content.owned() || (!parameter && !link.layout.ended(inside))) {
+        const inside = link.layout.fields.declared(type, position - 1);
+        if (!field.content.owned() || !link.layout.ended(inside)) {
             continue;
         }
         const name = link.names.structs.field(type, field.name);
-        endings.endField(link, name, parameter, inside, loop);
+        endings.endField(link, name, inside, head.loop);
     }
-    const statements = endings.finish(link);
-    const body = link.tree.block(statements);
-    const error = link.raises ?? (link.layout.throws(type) ? link.runtimeType(runtimeFailure) : null);
-    const parameters = link.tree.parameters.run(inputs);
-    const routine = new Routine(parameters, new Outcome(null, error), body, false, null);
-    return named === null ? new Method(releaseName, conventionEnd, null, routine) : closeEnd(link, named, routine);
+    return closeEnd(link, head, endings.finish(link));
 }
 
 function constructedType(link: mut<Link>, type: TypeId, receiver: Id<Type>): Id<Type> {
@@ -168,12 +130,9 @@ function constructedType(link: mut<Link>, type: TypeId, receiver: Id<Type>): Id<
 
 // def __init__(out self, which: Which[1], …)
 function making(link: mut<Link>, program: Program, layout: Layout, id: InstanceId, type: TypeId): Method {
-    if (genericClass(program, type) && !link.names.families.member(id)) {
-        return closedMaking(link, program, layout, id);
-    }
-    link.memberRoutine = id;
-    const routine = writeBody(link, program, layout.selected, layout.bodies.instance(id), new Host());
-    link.memberRoutine = null;
+    const number = layout.bodies.instance(id);
+    link.enterRoutine(number, true);
+    const routine = writeBody(link, program, layout.selected, number, new Host());
     const initialized = emptyReference(link, type) ? withIdentity(link, routine) : routine;
     let result: Id<Type> | null = null;
     if (link.joinsChanges()) {
@@ -181,60 +140,18 @@ function making(link: mut<Link>, program: Program, layout: Layout, id: InstanceI
         result = constructedType(link, type, receiver);
     }
     let method = new Method("__init__", conventionMake, result, initialized);
-    method.variables = link.signature(null);
-    method.conditions = conditions(link, type, id);
+    const own = link.added();
+    method.variables = link.signature(own);
     return method;
 }
 
-// The parameters that Mojo must be able to end for this method of the one struct.
-function conditions(link: mut<Link>, type: TypeId, id: InstanceId): Run<TypeParameter> | null {
-    const variables = link.variables;
-    if (variables === null || !genericClass(link.program, type)) {
-        return null;
-    }
-    let held = new IdList<TypeParameter>();
-    for (let i: uint32 = 0; i < link.program.types.argumentCount(type); i += 1) {
-        const index = link.names.families.variable(type, null, i);
-        if (index !== null && link.names.families.ended(id, i)) {
-            held.append(link.tree.typeParameters.item(variables, index));
-        }
-    }
-    return held.count() === 0 ? null : link.tree.typeParameters.run(held);
-}
-
-// def __init__(out self: Map[String, UInt32], …): a body that depends on the native form of an argument
-function closedMaking(link: mut<Link>, program: Program, layout: Layout, id: InstanceId): Method {
-    const built = link.names.constructors.type(id);
-    if (built === null) {
-        throw new Error("Expected a constructor");
-    }
-    const variables = link.variables;
-    const owner = link.genericOwner;
-    link.variables = null;
-    link.genericOwner = null;
-    // The object keeps its own origins: out self: Row[String, StringSpan[Self.origin_r], Self.origin_r].
-    const closed = valueType(link, built);
-    bindArguments(link, built, closed);
-    link.memberRoutine = id;
-    const routine = writeBody(link, program, layout.selected, layout.bodies.instance(id), new Host());
-    link.memberRoutine = null;
-    const initialized = emptyReference(link, built) ? withIdentity(link, routine) : routine;
-    link.variables = variables;
-    link.genericOwner = owner;
-    const applied = finishArguments(link, built, closed);
-    const self = constructedType(link, built, applied);
-    let method = new Method("__init__", conventionMake, self, initialized);
-    method.variables = link.signature(null);
-    return method;
-}
-
-// What a field gives up. A value of a parameter type moves for every argument.
+// What a field gives up.
 function fieldOut(link: mut<Link>, type: TypeId, position: uint32, place: ExpressionId): ExpressionId {
     const field: Field = link.layout.fields.at(type, position);
     if (!field.content.owned()) {
         return place;
     }
-    return fieldParameter(link, type, position) ? take(link.tree, place) : movedOut(link, field.type, place);
+    return movedOut(link, link.layout.fields.declared(type, position), place);
 }
 
 // def __init__(out self, which: Which[2], var x: Int32, …): every field, for a constant or copy
@@ -318,18 +235,10 @@ function unpacking(link: mut<Link>, type: TypeId, name: string): Method {
 }
 
 // The struct of a class or a record, with its constructors and its release.
-export function writeStruct(
-    link: mut<Link>,
-    program: Program,
-    layout: Layout,
-    type: TypeId,
-    layoutContracts: Contracts,
-): void {
+export function writeStruct(link: mut<Link>, program: Program, layout: Layout, type: TypeId): void {
     const binding = link.struct(type);
-    const generic = link.layout.generics.applied(type);
-    if (generic) {
-        link.parameters(type, null);
-    }
+    link.enterStruct(type);
+    const header = link.header();
     const declaration = program.classLayout(type);
     if (declaration !== null) {
         attach(link.tree.declarations, program.comments(siteOf(program, declaration.origin)), binding, binding);
@@ -338,7 +247,6 @@ export function writeStruct(
     const copies = link.layout.copyable(link.program, type) ? copyWritten : copyNever;
     let form = structForm(link, type, copies);
     form.contracts = conformances(link, type);
-    form.associated = associations(link, layoutContracts, type);
     let notes = new IdList<Deprecation>();
     const rows = fields(link, type, notes);
     let methods = new IdList<Method>();
@@ -368,16 +276,13 @@ export function writeStruct(
         }
         const inputs = program.instance(id).signature.inputs;
         const access = program.input(program.at(inputs, 0)).content;
-        const scope = link.variables;
-        const supplied = methodParameters(link, type, id);
-        link.memberRoutine = id;
-        const body = writeBody(link, program, layout.selected, layout.bodies.instance(id), new Host());
-        link.memberRoutine = null;
-        link.variables = scope;
+        const number = layout.bodies.instance(id);
+        link.enterRoutine(number, true);
+        const body = writeBody(link, program, layout.selected, number, new Host());
         const convention = access.owned() ? conventionEnd : access.mutable() ? conventionChange : conventionRead;
         let method = new Method(name, convention, null, body);
-        method.variables = link.signature(supplied);
-        method.conditions = conditions(link, type, id);
+        const own = link.added();
+        method.variables = link.signature(own);
         const memberId = link.tree.methods.add(method);
         attach(link.tree.members, program.comments(siteOf(program, program.instance(id).origin)), memberId, memberId);
         methods.append(memberId);
@@ -388,27 +293,21 @@ export function writeStruct(
         methods.append(link.tree.methods.add(method));
     }
     const end = form.end;
-    if (link.names.structs.pending.has(type)) {
-        const method = pendingFields(link, type);
+    if (end !== null && end.trait !== null) {
+        const method = releasing(link, type);
         methods.append(link.tree.methods.add(method));
-    } else if (
-        end !== null &&
-        layout.steps.at(type) === null &&
-        (generic || layout.demand.release(type)) &&
-        layout.requiresPlan(type)
-    ) {
-        const method = releasing(link, type, end.trait !== null);
+    }
+    if (form.depth !== null) {
+        const method = stepping(link, type);
         methods.append(link.tree.methods.add(method));
     }
     const all = link.tree.fields.run(rows);
     const functions = link.tree.methods.run(methods);
     const labels = structLabels(link, type, notes);
     let item = new StructItem(binding, form, all, functions, labels);
-    item.variables = link.variables;
+    item.variables = header;
     link.item(item);
-    if (generic) {
-        link.parameters(null, null);
-    }
+    link.leave();
 }
 
 function structLabels(link: mut<Link>, type: TypeId, notes: IdList<Deprecation>): StructLabels | null {
@@ -426,38 +325,4 @@ function structLabels(link: mut<Link>, type: TypeId, notes: IdList<Deprecation>)
         plan !== null ? plan.alignment() : aligned === null ? null : link.program.attributes.alignment(aligned);
     const message = old === null ? null : link.program.attributes.text(old);
     return new StructLabels(alignment, message, link.tree.notes.run(notes));
-}
-
-// Shadow only the independent positions for the duration of this method body.
-function methodParameters(link: mut<Link>, type: TypeId, id: InstanceId): Run<TypeParameter> | null {
-    const scope = link.variables;
-    if (scope === null || !genericClass(link.program, type)) {
-        return null;
-    }
-    let local = new IdList<TypeParameter>();
-    let all = new IdList<TypeParameter>();
-    for (let i: uint32 = 0; i < link.program.types.argumentCount(type); i += 1) {
-        if (!suppliedPosition(link, id, i)) {
-            continue;
-        }
-        const index = link.names.families.variable(type, null, i);
-        if (index === null) {
-            throw new Error("Missing class parameter for a method input");
-        }
-        if (local.count() === 0) {
-            for (let j: uint32 = 0; j < scope.count; j += 1) {
-                all.append(link.tree.typeParameters.item(scope, j));
-            }
-        }
-        const constraint = link.tree.typeParameters.at(all.at(index)).constraint;
-        const name = link.tree.bindings.add(new Binding(concat("Input", decimal(i))));
-        const parameter = link.tree.typeParameters.add(new TypeParameter(name, constraint, null));
-        local.append(parameter);
-        all.replace(index, parameter);
-    }
-    if (local.count() === 0) {
-        return null;
-    }
-    link.variables = link.tree.typeParameters.run(all);
-    return link.tree.typeParameters.run(local);
 }

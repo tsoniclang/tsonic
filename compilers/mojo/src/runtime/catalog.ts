@@ -1,6 +1,7 @@
 import type { ImplicitlyCopyable } from "@platform/core";
 import {
     endFile,
+    formFile,
     faultFile,
     slotsFile,
     armFile,
@@ -53,6 +54,7 @@ export const runtimeWordsin = new RuntimeName(armFile, "wordsin", false);
 export const runtimeOptionalof = new RuntimeName(armFile, "optionalof", false);
 export const runtimeTakearm = new RuntimeName(armFile, "takearm", false);
 
+export const runtimeNumber = new RuntimeName(numberFile, "Number", false);
 export const runtimeHalfBits = new RuntimeName(numberFile, "halfBits", false);
 export const runtimeBfloatBits = new RuntimeName(numberFile, "bfloatBits", false);
 export const runtimeToHalf = new RuntimeName(numberFile, "toHalf", false);
@@ -90,19 +92,6 @@ export const runtimePlaceat = new RuntimeName(blockFile, "placeat", false);
 export const runtimeBox = new RuntimeName(blockFile, "Box", false);
 export const runtimeLendmaybebox = new RuntimeName(blockFile, "lendmaybebox", false);
 export const runtimeHookOrigin = new RuntimeName(blockFile, "HookOrigin", false);
-export const runtimeReleaseAction = new RuntimeName(blockFile, "ReleaseAction", false);
-export const runtimeReleasePayload = new RuntimeName(blockFile, "ReleasePayload", false);
-export const runtimePayloadtype = new RuntimeName(blockFile, "payloadtype", false);
-export const runtimeElementtype = new RuntimeName(blockFile, "elementtype", false);
-export const runtimeBoxedtype = new RuntimeName(blockFile, "boxedtype", false);
-export const runtimeReleases = new RuntimeName(blockFile, "Releases", false);
-export const runtimeStepbox = new RuntimeName(blockFile, "stepbox", false);
-export const runtimeStepblock = new RuntimeName(blockFile, "stepblock", false);
-export const runtimeStepobject = new RuntimeName(blockFile, "stepobject", false);
-export const runtimeStepmaybe = new RuntimeName(blockFile, "stepmaybe", false);
-export const runtimeStepmaybebox = new RuntimeName(blockFile, "stepmaybebox", false);
-export const runtimeSteplist = new RuntimeName(blockFile, "steplist", false);
-export const runtimeSteparray = new RuntimeName(blockFile, "steparray", false);
 
 export const runtimeWithinmut = new RuntimeName(placeFile, "withinmut", false);
 export const runtimeWithintext = new RuntimeName(placeFile, "withintext", false);
@@ -131,14 +120,31 @@ export const runtimePlanned = new RuntimeName(endFile, "Planned", false);
 export const runtimeRaised = new RuntimeName(endFile, "Raised", false);
 export const runtimeRaisedas = new RuntimeName(endFile, "raised", false);
 export const runtimeEnd = new RuntimeName(endFile, "end", false);
-export const runtimeEndmaybe = new RuntimeName(endFile, "endmaybe", false);
-export const runtimeEndlist = new RuntimeName(endFile, "endlist", false);
-export const runtimeEndarray = new RuntimeName(endFile, "endarray", false);
+export const runtimeCalled = new RuntimeName(endFile, "Called", false);
+export const runtimeSteps = new RuntimeName(endFile, "Steps", false);
+export const runtimeReleases = new RuntimeName(endFile, "Releases", false);
+export const runtimeDeep = new RuntimeName(placeFile, "Deep", false);
+export const runtimeCallerfor = new RuntimeName(placeFile, "callerfor", false);
+export const runtimeDeepof = new RuntimeName(placeFile, "deep", false);
 
-export const runtimeReadof = new RuntimeName(endFile, "ReadOf", false);
-export const runtimeLendany = new RuntimeName(endFile, "lendany", false);
-export const runtimeCopyany = new RuntimeName(endFile, "copyany", false);
-export const runtimeSameany = new RuntimeName(endFile, "sameany", false);
+export const runtimeLent = new RuntimeName(formFile, "Lent", false);
+export const runtimeFamily = new RuntimeName(formFile, "Family", false);
+export const runtimeBoxed = new RuntimeName(formFile, "Boxed", false);
+export const runtimeStoredarm = new RuntimeName(formFile, "ArmOf", false);
+export const runtimeMaybe = new RuntimeName(formFile, "Maybe", false);
+export const runtimeReadof = new RuntimeName(formFile, "ReadOf", false);
+export const runtimeStorearm = new RuntimeName(formFile, "storearm", false);
+export const runtimeTakestored = new RuntimeName(formFile, "takestored", false);
+export const runtimeInstored = new RuntimeName(formFile, "instored", false);
+export const runtimeSome = new RuntimeName(formFile, "some", false);
+export const runtimeNone = new RuntimeName(formFile, "none", false);
+export const runtimeMissing = new RuntimeName(formFile, "missing", false);
+export const runtimeTakesome = new RuntimeName(formFile, "takesome", false);
+export const runtimeInsome = new RuntimeName(formFile, "insome", false);
+export const runtimeLendany = new RuntimeName(formFile, "lendany", false);
+export const runtimeLendsome = new RuntimeName(formFile, "lendsome", false);
+export const runtimeCopyany = new RuntimeName(formFile, "copyany", false);
+export const runtimeSameany = new RuntimeName(formFile, "sameany", false);
 
 export const runtimePoplast = new RuntimeName(listFile, "poplast", false);
 export const runtimeRemoveat = new RuntimeName(listFile, "removeat", true);
@@ -223,6 +229,7 @@ export const runtimeReceived = new RuntimeName(frameFile, "received", false);
 export const runtimeArrived = new RuntimeName(frameFile, "arrived", false);
 export const runtimeTakeitem = new RuntimeName(frameFile, "takeitem", false);
 export const runtimeStartTask = new RuntimeName(frameFile, "start_task", false);
+export const runtimeClosing = new RuntimeName(frameFile, "Closing", false);
 export const runtimeTask = new RuntimeName(frameFile, "Task", false);
 export const runtimeAsyncSequence = new RuntimeName(frameFile, "AsyncSequence", false);
 export const runtimeNextnative = new RuntimeName(producerFile, "nextnative", false);

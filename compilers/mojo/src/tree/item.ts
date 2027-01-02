@@ -41,12 +41,15 @@ export class AliasItem implements ImplicitlyCopyable {
     }
 }
 
+// With parameters it names the value or the type that their arguments choose.
 export class ConstantItem implements ImplicitlyCopyable {
+    variables: Run<TypeParameter> | null;
     readonly binding: Id<Binding>;
     readonly type: Id<Type>;
     readonly value: Id<Expression>;
 
     constructor(binding: Id<Binding>, type: Id<Type>, value: Id<Expression>) {
+        this.variables = null;
         this.binding = binding;
         this.type = type;
         this.value = value;
@@ -114,6 +117,32 @@ export class ElementTrait implements ImplicitlyCopyable {
     }
 }
 
+// What a struct says whose values can contain such values again.
+export class StructDepth implements ImplicitlyCopyable {
+    // The trait with the step of the traversal, and the one with the answer whether the arguments make it deep.
+    readonly steps: Id<Binding>;
+    readonly trait: Id<Binding>;
+    readonly value: Id<Expression>;
+    // The trait of a type that stands in a box inside a union, or null.
+    readonly boxed: Id<Binding> | null;
+    // The parameters whose arguments decide whether it does. Null if it always does.
+    readonly given: Run<TypeParameter> | null;
+
+    constructor(
+        steps: Id<Binding>,
+        trait: Id<Binding>,
+        value: Id<Expression>,
+        boxed: Id<Binding> | null,
+        given: Run<TypeParameter> | null,
+    ) {
+        this.steps = steps;
+        this.trait = trait;
+        this.value = value;
+        this.boxed = boxed;
+        this.given = given;
+    }
+}
+
 // What stands in the head of a struct.
 export class StructForm implements ImplicitlyCopyable {
     contracts: Run<Type> | null;
@@ -126,6 +155,7 @@ export class StructForm implements ImplicitlyCopyable {
     copied: Run<TypeParameter> | null;
     // Null if Mojo releases the values by itself.
     readonly end: StructEnd | null;
+    depth: StructDepth | null;
     // The runtime trait of a frame or the native trait of a callback wrapper.
     readonly trait: Id<Binding> | ElementTrait | null;
 
@@ -139,6 +169,7 @@ export class StructForm implements ImplicitlyCopyable {
         this.contracts = null;
         this.associated = null;
         this.copied = null;
+        this.depth = null;
         this.readOrigins = reads ? 1 : 0;
         this.changes = changes;
         this.copies = copies;
@@ -149,10 +180,10 @@ export class StructForm implements ImplicitlyCopyable {
 
 // A function in a struct. Its object is no parameter of the routine.
 export class Method implements ImplicitlyCopyable {
+    // It belongs to the type and has no object.
+    unbound: boolean;
     // Type parameters of its own, beside those of the struct.
     variables: Run<TypeParameter> | null;
-    // The parameters of the struct that Mojo must be able to end: where conforms_to(Self.V, Deinitable).
-    conditions: Run<TypeParameter> | null;
     readonly name: string;
     readonly self: Convention;
     // The type of the object if it is not the one of the struct with its parameters.
@@ -160,8 +191,8 @@ export class Method implements ImplicitlyCopyable {
     readonly routine: Routine;
 
     constructor(name: string, self: Convention, type: Id<Type> | null, routine: Routine) {
+        this.unbound = false;
         this.variables = null;
-        this.conditions = null;
         this.name = name;
         this.self = self;
         this.type = type;
