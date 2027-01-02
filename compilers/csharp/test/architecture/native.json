@@ -18,7 +18,7 @@
     ["runtime/async/Sequence.cs", 499, "fba9f7e2c8fa43ae3030337fc54bb7ecca42fb450687d70ce1910fca3b78cf52", "Claude and Ada, 2 January 2027, A-4191. A container ends a sequence through the policy of the runtime."],
     ["runtime/async/Imports.cs", 56, "208d9e9686be7a33eb668d02cc16884b5aca60fd8ff4bd0cbb7b8275e35d7961", "Ada and Claude, 1 January 2027, A-3891 and B-3328. Store nullable payloads independently of progress and completion."],
     ["runtime/sharing/Entry.cs", 167, "5c1c142c633750b1cbd91c7311f68cd3310ede56a863cbdfee796930c4a0e172", "Ada and Claude, 1 January 2027, A-3887. Store nullable payloads independently of progress and completion."],
-    ["runtime/storage/Loan.cs", 112, "b14c0e6a497b2bb6fed9efa92a17214c81d663fa091a54f85ebc612d3ee66474", "Claude and Ada, 2 January 2027, A-4163. The place of a stored loan that can be absent, and the policy of a shared owner."],
+    ["runtime/storage/Loan.cs", 113, "941a085094d1aba027be15a05d0f93514493a19c5489393f7160800bb36d8033", "Claude and Ada, 2 January 2027, A-4163 and A-4209. The place of a stored loan that can be absent, the policy of a shared owner, and the number of an alternative in another union."],
     ["runtime/storage/Ref.cs", 3, "c44c6e9fb76221833bd04694229ad8367281c6f08fee682b867863fdf1f840e1", "Claude and Ada, 31 December 2026, B-2944 and A-3554, scoped read-only reference joins"],
     ["runtime/storage/Pending.cs", 72, "95b920d722ed46edd9f63ad82cf2c42fac8a541b62aa16d7e32aae00ace7293f", "Claude and Ada, 1 January 2027, from-claude-217 and from-ada-087"],
     ["runtime/async/Native.cs", 102, "c0df26d1f49178e4796651f2ffe11ee57d6c8d2f80a2c523a918ed6036e8349a", "Claude and Ada, 29 December 2026, A-2829 and 508, package frames and late result delivery"],
