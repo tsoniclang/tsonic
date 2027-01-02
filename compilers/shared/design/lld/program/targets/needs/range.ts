@@ -55,9 +55,8 @@ export class MemberEffects implements ImplicitlyCopyable {
 }
 
 export class CallRange implements ImplicitlyCopyable {
-    readonly bodies: uint32;
     readonly expands: boolean;
-    constructor(bodies: uint32, expands: boolean) {
+    constructor(expands: boolean) {
         design();
     }
 }
@@ -68,8 +67,6 @@ export class CallRange implements ImplicitlyCopyable {
  * empty then. A parameter that stands twice in the subject stays one parameter.
  * `uniform` holds for a bounded, nonempty range if each admitted type answers each bound exactly once
  * under its own bounds alone. Unrestricted ranges and missing answers give no such proof.
- * `bodies` is the number of written bodies among which an open argument of a Call chooses, normally one.
- * It grows when the called definition divides. That is a new question to the target.
  * `expands`: the term is an argument of a call that leads back to this definition with a larger term, as
  * N - 1 in f<N> that calls f<N - 1>. A language that expands every call it sees would not come to an end.
  */
@@ -79,7 +76,6 @@ export class Range {
     readonly every: boolean;
     readonly uniform: boolean;
     readonly contract: Contract | null;
-    readonly bodies: uint32;
     readonly expands: boolean;
     constructor(
         bounds: owned<IdList<TypeRow>>,
@@ -98,6 +94,10 @@ export class Ranges {
     /** [lld] Use declaration evidence published before either target selection or carrying.
      * No graph of symbolic effects or closed application ids passes the program boundary. */
     constructor(program: Program) {
+        design();
+    }
+    /** [lld] The identical range used to ask this need. Reject an unasked need. */
+    get(id: NeedId): borrow<Range, this> {
         design();
     }
     at(this: mut<Ranges>, program: Program, id: NeedId, need: Need, call: CallRange): borrow<Range, this> {

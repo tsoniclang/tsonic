@@ -1,4 +1,3 @@
-import type { PairIndex } from "../base/identity/pair-index.js";
 import type { BodyStamps } from "../core/bodies/structure.js";
 import type { Arena } from "../base/identity/arena.js";
 import { Id } from "../base/identity/id.js";
@@ -201,21 +200,6 @@ export class Template {
     }
 
     // What an instance contains. Null if it is the whole template, or if the work is refused.
-    replay(
-        decisions: PairIndex,
-        constants: Arena<Constant>,
-        reports: mut<Reports>,
-        stamps: mut<BodyStamps>,
-    ): Part | null {
-        const whole: borrow<Part> = this.whole;
-        let question = new Unasked();
-        const selection = select(question, whole, whole.closures, constants, reports, decisions);
-        if (selection === null) {
-            return null;
-        }
-        return selection.part(whole, whole.closures, constants, this.range.constants, stamps);
-    }
-
     part<Q extends Question>(
         question: mut<Q>,
         constants: Arena<Constant>,
@@ -226,7 +210,7 @@ export class Template {
             return null;
         }
         const whole: borrow<Part> = this.whole;
-        const selection = select(question, whole, whole.closures, constants, reports, null);
+        const selection = select(question, whole, whole.closures, constants, reports);
         if (selection === null || !selection.changed) {
             return null;
         }
@@ -248,7 +232,7 @@ export function templatePart(
     }
     const codes = new Proved(move(input));
     let question = new Unasked();
-    const selection = select(question, codes, closures, constants, reports, null);
+    const selection = select(question, codes, closures, constants, reports);
     if (selection === null) {
         return null;
     }

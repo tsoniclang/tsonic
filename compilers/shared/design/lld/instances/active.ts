@@ -15,7 +15,6 @@
  * across compaction. Do not select a callee here.
  */
 
-import type { PairIndex } from "../base/identity/pair-index.js";
 import { design } from "../design.js";
 import type { Arena } from "../base/identity/arena.js";
 import type { Body } from "../core/bodies/body.js";
@@ -38,7 +37,6 @@ export function active<Q extends Question>(
     ways: Ways,
     constants: Arena<Constant>,
     reports: mut<Reports>,
-    decisions: PairIndex | null,
 ): Kept | null {
     design();
 }

@@ -23,13 +23,7 @@ export class Fixed implements ImplicitlyCopyable {
         this.term = term;
     }
 }
-export class Select implements ImplicitlyCopyable {
-    readonly requirement: RequirementId;
-    constructor(requirement: RequirementId) {
-        this.requirement = requirement;
-    }
-}
-export type Form = AsWritten | ByParameter | Fixed | Select;
+export type Form = AsWritten | ByParameter | Fixed;
 
 export class WrittenDefinition {
     readonly body: borrow<SelectedBody, body>;

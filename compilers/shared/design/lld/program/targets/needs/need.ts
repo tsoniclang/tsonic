@@ -118,7 +118,8 @@ export class Shape implements ImplicitlyCopyable {}
 /** [lld] The test that keeps or drops statements. An ordinary condition on a number is no choice. */
 export class Choice implements ImplicitlyCopyable {
     readonly point: Point;
-    constructor(point: Point) {
+    readonly test: uint32;
+    constructor(point: Point, test: uint32) {
         design();
     }
 }
@@ -172,15 +173,7 @@ export class Parameter implements ImplicitlyCopyable {
 }
 
 /** [lld] Level 3. The first rule says why level 1 fails, the second why level 2 fails. Never for a class. */
-export class Separate implements ImplicitlyCopyable {
-    readonly first: Id<Rule>;
-    readonly second: Id<Rule>;
-    constructor(first: Id<Rule>, second: Id<Rule>) {
-        design();
-    }
-}
-
-export type Answer = Native | Parameter | Separate;
+export type Answer = Native | Parameter;
 
 /** [lld]
  * A term of another definition with its parameters replaced: `term` as that definition writes it, and for

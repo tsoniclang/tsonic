@@ -538,6 +538,18 @@ export class Bodies {
         }
         if (symbolic !== null) {
             const proof = this.templates.finalProof(headers, symbolic);
+            for (let i: uint32 = 0; i < bindings.count(); i += 1) {
+                const method = bindings.declarationAt(i);
+                if (!headers.hasBody(bindings, method) || !generic(bindings, headers, method)) {
+                    continue;
+                }
+                if (proof === null) {
+                    throw new Error("Missing declaration proof");
+                }
+                const body = proof.root(method);
+                const declared = proof.effects();
+                rows.recordFailure(method, declared.doubtful(body) ? null : declared.fails(body));
+            }
             if (proof !== null) {
                 const forms = new Forms(this.pending, facts, effects, rows.constants, proof, symbolic);
                 if (!forms.verify(this.stamps, rows, reports)) {
@@ -562,6 +574,13 @@ export class Bodies {
             const code = groups.check(move(open), published ? rows.constants : this.hidden, demands, threads, reports);
             if (reports.stopped()) {
                 return false;
+            }
+            if (symbolic !== null && code !== null && !demand.key(i).made()) {
+                const method = demand.at(i);
+                if (!generic(bindings, headers, method)) {
+                    const body = new Id<InstanceKey>(i);
+                    rows.recordFailure(method, effects.doubtful(body) ? null : effects.fails(body));
+                }
             }
             if (code === null || !published || reports.findingCount() !== before) {
                 continue;

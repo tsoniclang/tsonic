@@ -5,7 +5,7 @@
  * executor, domain, run-time check, work and order of ends.
  * An equal property needs nothing. For an unequal one find the need of this site that carries exactly this
  * property, and then its answer: Native or Parameter with the supplier that the callers pass for this
- * application, or Separate, and then the property has to be equal. A need without a supplier covers nothing.
+ * application. An excluded site requires the checked exclusion. A need without a supplier covers nothing.
  * An end without work is supplied by an operation that does nothing.
  * `not reached` is allowed only if the closed body of the application has no such site. The reason is the
  * number or the choice that dropped it. Everywhere else a missing entry is a gap.

@@ -1,4 +1,3 @@
-import { surelyTrue, surelyFalse } from "../../instances/question.js";
 import type { Reports } from "../../diagnostics/reports.js";
 import type { ProgramRows } from "../rows/program.js";
 import type { Proof } from "./templates.js";
@@ -47,37 +46,18 @@ function level(evidence: BodyEvidence, effects: Effects, type: TypeId): uint32 {
     return 1;
 }
 
-// A quotation, prepared view or retargeted call can withhold correspondence on any body.
-function choices(projected: Projected, paths: mut<PairIndex>, start: uint32): uint32 | null {
-    let path = start;
-    // Operation numbers are local to a body. Record the template path for each decision,
-    // so that a retained arrow without a decision adds nothing to the key.
+// Partition by declaration. Closed proofs keep their decisions. Only the
+// symbolic proof owns the two sides under their respective evidence.
+function corresponds(projected: Projected): boolean {
     for (let b: uint32 = 0; b < rowCount(projected.bodies); b += 1) {
-        const open: borrow<TemplateTypes | null> = rowAt(projected.bodies, b).rows.template;
-        if (open === null) {
-            return null;
-        }
-        for (let j: uint32 = 0; j < rowCount(open.choices); j += 1) {
-            const decision = rowAt(open.choices, j);
-            if (decision.subject === null) {
-                continue;
-            }
-            const body = paths.count() + 1;
-            path = paths.insert(path, open.path, body) ?? body;
-            const next = paths.count() + 1;
-            path = paths.insert(path, decision.source, next) ?? next;
-            const answer = paths.count() + 1;
-            path = paths.insert(path, decision.yes ? 1 : 0, answer) ?? answer;
+        if (rowAt(projected.bodies, b).rows.template === null) {
+            return false;
         }
     }
-    return path;
+    return true;
 }
 
-// At this point the checker still owns the evidence and bodies. Partition the
-// published applications by the template and its retained choices before
-// collecting any obligation. A target may subsequently ask for a subset.
 function partition(pending: Pending, facts: Facts): Uint32Vector {
-    let paths = new PairIndex();
     let groups = new PairIndex();
     let result = zeros(pending.published);
     for (let i: uint32 = 0; i < pending.published; i += 1) {
@@ -89,13 +69,12 @@ function partition(pending: Pending, facts: Facts): Uint32Vector {
         if (key.made()) {
             continue;
         }
-        const decisions = choices(projected, paths, 0);
-        if (decisions === null) {
+        if (!corresponds(projected)) {
             continue;
         }
         // Specialization can rebuild the open tree. The declaration remains
         // the same while the tree's stamp changes on each application.
-        const first = groups.insert(key.declaration().position, decisions, i);
+        const first = groups.insert(key.declaration().position, 0, i);
         result.replace(i, (first ?? i) + 1);
     }
     return move(result);
@@ -340,7 +319,7 @@ export class Forms {
         return move(joined);
     }
 
-    joined(form: uint32, stamps: mut<BodyStamps>, reports: mut<Reports>): Group | null {
+    joined(form: uint32, stamps: mut<BodyStamps>): Group | null {
         if (this.complete(form) !== null) {
             return null;
         }
@@ -348,47 +327,13 @@ export class Forms {
         const declaration = this.facts.demand.at(first);
         const template = this.proof.template(declaration);
         const root = this.proof.root(declaration);
-        const member = rowAt(this.pending.groups, first);
-        if (member === null) {
-            throw new Error("Missing form member");
-        }
-        let choices = new PairIndex();
-        for (let b: uint32 = 0; b < rowCount(member.bodies); b += 1) {
-            const open: borrow<TemplateTypes | null> = rowAt(member.bodies, b).rows.template;
-            if (open === null) {
-                throw new Error("No source for a checked choice");
-            }
-            const whole = template.whole.body(open.path);
-            for (let j: uint32 = 0; j < rowCount(open.choices); j += 1) {
-                const choice = rowAt(open.choices, j);
-                if (choice.subject !== null) {
-                    choices.insert(whole.rows.owner.serial, choice.source, choice.yes ? surelyTrue : surelyFalse);
-                }
-            }
-        }
-        const part = template.replay(choices, this.proof.shared.constants, reports, stamps);
-        if (part === null) {
-            return null;
-        }
+        const part = template.whole;
         let bodies = createList<Body>();
-        let arrows = new Uint32Vector(part.count());
-        let path: uint32 = 0;
-        for (let b: uint32 = 0; b < part.count(); b += 1) {
-            if (b !== 0) {
-                const arrow = part.closures.at(b - 1);
-                while (path < template.whole.closures.count() && !template.whole.closures.at(path).same(arrow)) {
-                    path += 1;
-                }
-                if (path >= template.whole.closures.count()) {
-                    throw new Error("Missing arrow in the whole proof");
-                }
-                arrows.append(arrow.position);
-                path += 1;
-            }
-            const code = part.code(b);
+        for (let path: uint32 = 0; path < part.count(); path += 1) {
+            const code = part.code(path);
             const types = this.facts.headers.types();
-            let open = origins(this.proof.shared, code, template.whole.body(path), path, null, this.symbolic, types);
-            if (b === 0) {
+            let open = origins(this.proof.shared, code, code.body, path, null, this.symbolic, types);
+            if (path === 0) {
                 const result = types.resultType(this.symbolic.header(root.position).signature);
                 open.signature = types.kind(result).same(kindVoid) ? null : result;
             }
@@ -398,7 +343,7 @@ export class Forms {
             appendRow(bodies, move(body));
         }
         let projected = new Projected(move(bodies), null, 0);
-        projected.arrows = move(arrows);
+        projected.arrows = null;
         return new Group(root, template.range.closures, move(projected));
     }
 
@@ -412,7 +357,7 @@ export class Forms {
             if (this.complete(f) !== null) {
                 continue;
             }
-            const form = this.joined(f, stamps, reports);
+            const form = this.joined(f, stamps);
             if (form === null) {
                 return false;
             }

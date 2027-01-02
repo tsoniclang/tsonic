@@ -487,7 +487,6 @@ export function select<Q extends Question, C extends Codes>(
     closures: IdList<ClosureKey>,
     constants: Arena<Constant>,
     reports: mut<Reports>,
-    decisions: PairIndex | null,
 ): Selection | null {
     let bodies = createList<Trimmed | null>();
     let places = new PairIndex();
@@ -504,7 +503,7 @@ export function select<Q extends Question, C extends Codes>(
     for (let next: uint32 = 0; next < reached.count(); next += 1) {
         const position = reached.at(next);
         const body = codes.body(position);
-        let kept = active(question, body, codes.ways(position), constants, reports, decisions);
+        let kept = active(question, body, codes.ways(position), constants, reports);
         if (kept === null) {
             return null;
         }

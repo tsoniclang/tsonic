@@ -16,11 +16,20 @@
 import { design } from "../../../design.js";
 import type { IdList } from "../../../base/identity/list.js";
 import type { DeclarationId } from "../../../names/declarations/declaration.js";
-import type { borrow, origins, uint32 } from "../../../platform/core.js";
+import type { TypeId, TypeRow } from "../../../types/rows/type-rows.js";
+import type { borrow, origins, owned, uint32 } from "../../../platform/core.js";
 import type { Program } from "../../rows/program.js";
 import type { Written } from "../publication/written.js";
 import type { Selection } from "../publication/select.js";
 import type { Need, NeedId, Site } from "./need.js";
+
+export class Question {
+    readonly predicate: TypeId | null;
+    readonly alternatives: IdList<TypeRow>;
+    constructor(predicate: TypeId | null, alternatives: owned<IdList<TypeRow>>) {
+        design();
+    }
+}
 
 export class Needs {
     readonly written: origins<Written, program | selected>;
@@ -33,6 +42,10 @@ export class Needs {
     constructor(program: Program, selected: Selection) {
         design();
     }
+    test(test: uint32): borrow<Question, this> {
+        design();
+    }
+
     at(id: NeedId): borrow<Need, this> {
         design();
     }

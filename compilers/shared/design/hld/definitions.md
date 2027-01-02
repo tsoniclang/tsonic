@@ -18,7 +18,7 @@ Use a native form whenever it preserves the language guarantees and meets the ag
 
 The number of calls never changes a form. `f<T>` has the same head if the program applies it once or a hundred times.
 
-Exactly one native class represents a generic class. Level 3 divides functions and methods. A record or a union can divide only where the source type itself has another form, as when two alternatives become one.
+Each generic class has one native class. Each function, method and arrow has one written body. No level 3 case has been approved. A future exception requires a design decision and evidence for that exact definition before implementation.
 
 ## Four steps with one owner each
 
@@ -85,18 +85,17 @@ The range names declarations of the source and no ability of a target.
 
 The target answers each pair of need and range once:
 
-    type Answer = Native | Parameter | Separate;
+    type Answer = Native | Parameter;
 
 - `Native`: level 1.
 - `Parameter(rule)`: level 2. The rule says why level 1 fails.
-- `Separate(first, second)`: level 3. The first rule says why level 1 fails. The second says why level 2 fails.
 
 A rule is the name of a heading in the design of the target. Under the heading stand the reason, the native program, what the compiler says to it, and the agreement. Each target has one table of its rules. The architecture test compares the table with the headings in both directions. The compiler itself contains no list of permitted exceptions.
 
 The final architecture check accounts for the output of each target by source definition. Count a method or a nested arrow at its own definition. Follow source work into helpers and wrappers. Two different definitions can happen to produce identical code.
 
 - For every extra compile-time parameter, including one carried through a caller, trace the requirement to a level 2 row in the target's table. The row names the rule, the evidence program, the result that rules out a native solution and both reviewers' agreement.
-- Match the emitted source bodies and the shared divisions in both directions. Each group has exactly one body implementing its source work. Each division requires evidence for both rules, both reviews and an approval in the target design naming the exact definition and the two differing answers, the date and Jeswin's words. A change to that definition invalidates the approval. An approval for one case cannot justify another.
+- Match the written definitions and emitted source bodies in both directions. Each group has exactly one body implementing its source work. Each division requires evidence for both rules, both reviews and an approval in the target design naming the exact definition and the two differing answers, the date and Jeswin's words. A change to that definition invalidates the approval. An approval for one case cannot justify another.
 - Fail on a missing or stale record, an extra parameter without a rule, a missing body or an extra body, including one inside a wrapper. Test each failure by introducing it deliberately. There are currently no approved level 3 cases.
 
 An answer depends on the need and its range and on nothing else. It never depends on a name, on a library, on a count or on the applications that the program has.
@@ -116,7 +115,7 @@ An answer `Native` or `Parameter` leaves a requirement on the definition: a boun
 1. Every definition starts with the requirements of its own needs.
 2. For each call, take the requirements of the called definition and the arguments of this call.
 3. A closed argument ends the work. The call records the supplier.
-4. A bare parameter of the caller passes the same requirement directly. For a composed argument shared resolves the declared implementation of a member or an author-written copy or end. It substitutes the requirements of that definition in head order. The target names the form and any parts its own work adds, or gives `Separate`. Put those additional parts last. Keep the first occurrence of each equal part after substitution.
+4. A bare parameter of the caller passes the same requirement directly. For a composed argument shared resolves the declared implementation of a member or an author-written copy or end. It substitutes the requirements of that definition in head order. The target names the form and any parts its own work adds. Put those additional parts last. Keep the first occurrence of each equal part after substitution.
 5. A definition with a new requirement puts all its callers on the list of work again.
 
 An implementation can itself require another implementation. For example, `Wrap<K, R>.keeps` can call `R.keeps`. Supplying `keeps` for `Wrap<K, Wrap<K, R>>` builds two wrappers around the requirement on `R`. The target receives the identity of the original need so that it can refer to it in a part. It never searches for that identity or reads a method body to reconstruct requirements.
@@ -132,6 +131,8 @@ A supplier that names a class carries the requirements of writing that class eve
 
 If writing `Box<T>` requires an operation on `T`, the input of `show` needs that operation even though its body never reads `value`. A runtime type with no such declaration has only the needs of its own use.
 
+**Writing a shape.** A type use has suppliers just as a call does. For a parameterized shape begin with the term at the definition, even when it is nested. A part that names the entire term is a direct requirement. Descend into a part that names an argument. For `T[][]` one target can require only the storage policy of `T`. A native shape still carries the requirements of its named declaration.
+
 **Repeated parameters.** Requirements belong to subjects and supplies belong to individual uses. If `outer<A, B>` calls `inner<A>(a)` and `inner<B>(b)`, the one requirement of `inner` gives `outer` two. If both calls pass `A`, `outer` has one requirement and both calls name it as their supplier. Each call keeps its own record of suppliers in the order of the source.
 
 **No growing types.** Carrying forms no new type. The subject in the caller is a term that the caller writes itself, or a remapped term: the term of the called definition and, for each parameter in it, what stands there in the caller. Two remapped terms are the same if the term and the arguments are the same. A function `swap<N, M>` that needs `N / 2` and calls `swap<M, N>` has two requirements, for `N / 2` and for `M / 2`. The next call leads back to the first, so the work ends.
@@ -143,34 +144,21 @@ If writing `Box<T>` requires an operation on `T`, the input of `show` needs that
         return 0;
     }
 
-First replace the terms and bring equal ones together. Only then a subject can grow: the same argument of the same call stands inside itself, as in `(N - 1) - 1`. Carrying stops there and asks the target for a supply that names only terms of the caller. That this chain stops is no proof that a parameter fails. A `Separate` at this place needs its two records as everywhere else. The number of requirements is bounded by the needs and the calls of the program, and the work ends.
+First replace the terms and bring equal ones together. Only then a subject can grow: the same argument of the same call stands inside itself, as in `(N - 1) - 1`. Carrying stops there and asks the target for a supply that names only terms of the caller. That this chain stops is no proof that a parameter fails. The number of requirements is bounded by the needs and the calls of the program, and the work ends.
 
 **A call that one application does not reach.** With `N = 0` the call above never runs, and the program has no application of `f` for the number below zero. Carrying follows only calls that an application reaches. The written call still has all its suppliers, formed from the terms of the caller alone, because its text is the same for every application and an ordinary `if` of the target checks both sides. That holds also for a call that no application reaches. If the target cannot form a supplier there, it has to answer that need in another way. It never prints an argument of another call or a made-up one. Some languages expand each call that they see and would never come to an end here. The range says so (`expands`), and the target answers for it like for any other need.
 
 **Place.** Each requirement has its own place, the definition or its class. What the fields, the native end and the written type of a class need belongs to the class. What one method uses belongs to the method where the language allows it. The place follows from the declaration, never from the number of uses.
 
-**Separate.** Only an approved level 3 answer may divide the applications of a function. Compare only what differs at that need.
-
-| Need       | What is compared                                                       |
-| ---------- | ---------------------------------------------------------------------- |
-| `Call`     | the selected body or native link, with its suppliers                   |
-| `Operate`  | the closed operation: the kind of number, the rounding and the check   |
-| `Copy`     | whether the value is copied as it is or by a body, and by which        |
-| `End`      | no work, work or work that can fail, and the body that ends it         |
-| `Lend`     | whether the loan is stored, and whether it goes to an interface        |
-| `Constant` | the value, or the type whose identity is read                          |
-| `Shape`    | the native form, which only the target can name                        |
-| `Choice`   | the checked alternative, only if the case has an approved level 3 rule |
-
-Compare every site of the need in the order of the source. Applications that agree at all sites stay together. A site that one application does not reach says nothing about the others, so it separates nothing.
-
-A caller that does not know which of the bodies it means has a need `Call` with several bodies. The target is asked about this call again, now with that number: native selection, a parameter that names the body, or `Separate`. Carrying and dividing are one work list with one owner, since each can begin the other again. Requirements only increase and groups only divide, so it ends.
+**Generic members.** A requirement on the method's own parameters belongs on the method. Express each implementation's requirements on these parameters in terms of the declared member's parameters. Carry their union in declaration order. Requirements on the receiver alone belong to its supplier.
 
 ## Groups
 
-Start with one output group per definition. Identify an arrow by its source path within the enclosing group. Only an approved `Separate` answer can divide a group. Applications that agree at every site of the separating need stay together.
+One group contains every application of a definition. Its first member names the group. Identify an arrow by the path within its enclosing definition. The group never chooses the body of a convenient application.
 
-A `Choice` records which alternative the checker kept. Different answers alone never divide the output. For example, two applications of `has<Clone>(x)` can have different proofs. First examine native selection for that operation. If that fails, examine passing the operation as a compile-time parameter. A second body for this case remains unapproved.
+A `Choice` is one question on the observed value. Equal predicates or equal lists of nominal alternatives on the same subject share a question. Keep every site. Evaluate the operand once. The answer for a particular application may be a constant or a tag test with the exact alternatives selected by verification. Only the tested place gains the right, on its true edge, until invalidated. A second value of the same type gains no right. The two sides keep their own loans, moves and ends.
+
+A supplier may be `Unreachable` only where the application's checked path excludes the site. Identify that site. Absence of a supplier or failure to find a correspondence proves nothing.
 
 All else must agree without a division. At each site compare the target, its suppliers, its modes, its waiting, its domain and the order of the ends. A site with a need may differ in what the need carries: the implementation, the value, the type, whether the end has work or can fail. A difference in another property of the same site is not covered. A witness for a member does not explain a different order of ends.
 
@@ -184,15 +172,15 @@ A loan that a native operation projects into its result or retains keeps the obl
 
 ## The proof of a shared body
 
-Verification comes before the target is chosen. For each definition, verify the applications with the same answers to its choices together. Keep the resulting proofs distinct so that no application acquires an unchecked arm. One output group can use several such proofs. Each application must be covered by the proof of its own alternative.
+Check the whole open definition under the evidence of each feasible edge. Retain this proof for writing. Verify each selected application with its own decisions and use that evidence for coverage. An application gains no new operation, supplier or demand by sharing a written body.
 
 **Which proof supplies the evidence.** The final assembly owns two tables of applications until verification ends. One holds the applications of the program. The other holds every generic definition after evaluation, including the definitions with no closed application. Read an open body only with this second table and the effects and constants of its own proof. A position in one table has no meaning in the other. Neither table is part of a written definition.
 
-**What the joined body keeps.** Start from the whole checked template and take out only what a real compile-time choice removes. An ordinary condition on a number stays, with both sides:
+**What the joined body keeps.** Keep both feasible alternatives in the whole checked template. An ordinary condition on a number stays, with both sides:
 
     function side<N extends comptime<uint32>>(): uint32 { if (N > 4) { return 1; } return 2; }
 
-[The language](../../../../docs/language/GENERICS.md) checks both sides of `if (N > 4)` for every `N`, so both can stand in the joined body. A side that a choice removed was never checked for this application and is never put back. The closed body of `side<8>` keeps one side as before. It remains the evidence for what this application calls, how it can fail and what the program has to contain. A call in the side that `side<8>` does not reach requests no application.
+[The language](../../../../docs/language/GENERICS.md) checks both sides of `if (N > 4)` for every `N`, so both can stand in the joined body. A side excluded by a choice stays excluded in that application. The closed body of `side<8>` keeps one side as before. It remains the evidence for what this application calls, how it can fail and what the program has to contain. A call in the side that `side<8>` does not reach requests no application.
 
 **What is joined.** For each property take what the most demanding member needs:
 
@@ -221,12 +209,14 @@ The application is the enclosing function instance, even for an arrow. Without a
 
 ## What a writer reads
 
-| Read                          | Content                                                                                                                                                               |
-| ----------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `definition.requirements`     | the requirements in order, each with need, answer and place                                                                                                           |
-| `definition.body`             | the joined body, and that of each arrow                                                                                                                               |
-| `definition.form(need, site)` | how this need is written at this site: as the language writes it, through a requirement, as a fixed value, or as one of several bodies. A site can have several needs |
-| `definition.supply(ref)`      | for a call: the supplier of each requirement of the called definition, in the order of its requirements                                                               |
+Read the same declared range that supplied the answer. Shared also lists each distinct pair of outer term and supplied need, in order of first use, with its construction form if any. For a need excluded at every use retain the checked exclusion. A reached use takes precedence. A supplied member names its selected written method or external link. No call identity is manufactured for a site that no application reaches. A writer can name a complete supplier before the first use of its type without rescanning bodies.
+
+| Read                          | Content                                                                                                                                    |
+| ----------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
+| `definition.requirements`     | the requirements in order, each with need, answer and place                                                                                |
+| `definition.body`             | the joined body, and that of each arrow                                                                                                    |
+| `definition.form(need, site)` | how this need is written at this site: as the language writes it, through a requirement or as a fixed value. A site can have several needs |
+| `definition.supply(ref)`      | for a call: the supplier of each requirement of the called definition, in the order of its requirements                                    |
 
 A supplier is a requirement of the caller, a closed argument, or a form that the target builds from several suppliers. The value is fixed if all applications of this body agree on it. An end without work in an application needs no test, no allocation and no failure route at its caller. A static error type such as `Infallible` can say so.
 
@@ -240,4 +230,4 @@ The stored loan positions that a class declares have the same count and order in
 
 ## Cost
 
-Needs are read once for each definition. Carrying revisits a call or a written type when its declaration gains a requirement. Its work is proportional to the requirements passed at those uses. Verification does one more pass over the sites of each joined body and its arrows, once for each definition and answer of its choices, never for each caller. Fewer bodies then pass through selection, writing and the native compiler.
+Needs are read once for each definition. Carrying revisits a call or a written type when its declaration gains a requirement. Its work is proportional to the requirements passed at those uses. Verification does one more pass over the sites of each joined body and its arrows, once for each definition, never for each caller. Fewer bodies then pass through selection, writing and the native compiler.

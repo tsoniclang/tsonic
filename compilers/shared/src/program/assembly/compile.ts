@@ -21,14 +21,20 @@ import type { Reports } from "../../diagnostics/reports.js";
 import { type Declaration, type DeclarationId, omittedAlias, spelling } from "../../names/declarations/declaration.js";
 import { ConstantValue, DeclaredType, Family } from "../../names/declarations/symbol.js";
 import type { Bindings } from "../../names/resolution/scopes.js";
-import { appendRow, createList } from "../../platform/list.js";
+import { appendRow, createList, rowAt, rowCount } from "../../platform/list.js";
 import { type borrow, Error, is, move, type mut, type owned, type uint32 } from "../../platform/core.js";
 import { moduleQuotes } from "../applications/translation.js";
 import { checkPairedBodies, compareForms } from "../../signatures/relations/form.js";
 import { checkPublicForms } from "../../signatures/relations/portable.js";
 import { kindRecord, kindUnion, kindRefined, kindCallable } from "../../types/domains/domains.js";
 import type { Headers } from "../../signatures/contracts/completed.js";
-import { AliasHeader, CallableHeader, InspectedHeaders, InterfaceHeader } from "../../signatures/types/publication.js";
+import {
+    AliasHeader,
+    CallableHeader,
+    ClassHeader,
+    InspectedHeaders,
+    InterfaceHeader,
+} from "../../signatures/types/publication.js";
 import { type HeaderTasks, resolveHeaders } from "../../signatures/headers/headers.js";
 import { TypeAlias } from "../../syntax/nodes/declaration.js";
 import type { NodeList } from "../../syntax/nodes/node.js";
@@ -64,7 +70,16 @@ import { Intact } from "../rows/intact.js";
 import { Evaluations } from "../evaluation/outcomes.js";
 import { Made } from "../rows/made.js";
 import { Order } from "../evaluation/prerequisites.js";
-import { AliasName, Assembly, Program, ProgramRows, StaticContract, StaticMember } from "../rows/program.js";
+import {
+    AliasName,
+    Assembly,
+    Program,
+    ProgramRows,
+    StaticContract,
+    StaticMember,
+    Implementation,
+    MemberProof,
+} from "../rows/program.js";
 import { publishClassForms } from "../types/declarations.js";
 import { Rounds } from "./rounds.js";
 import { prepareKernels } from "./kernels.js";
@@ -370,10 +385,19 @@ function publishDeclarations(bindings: Bindings, headers: Headers, rows: mut<Pro
         if (is<InterfaceHeader>(header)) {
             publishContract(bindings, headers, rows, id, header.self);
         }
-        if (parameters !== null) {
-            if (is<CallableHeader>(header)) {
-                rows.addGeneric(definition, id);
+        if (is<CallableHeader>(header)) {
+            rows.addGeneric(definition, id);
+            if (header.external !== null) {
+                rows.recordFailure(id, headers.rules(header.external).effects.mayFail);
             }
+        }
+        if (is<ClassHeader>(header)) {
+            const hook = headers.dropHook(id);
+            if (hook !== null) {
+                rows.hooks.insert(id.position, 0, hook.position);
+            }
+        }
+        if (parameters !== null) {
             for (let j: uint32 = 0; j < syntax.childCount(parameters); j += 1) {
                 const type = headers.types().parameterAt(id, j);
                 if (type !== null) {
@@ -417,6 +441,43 @@ function publishDeclarations(bindings: Bindings, headers: Headers, rows: mut<Pro
             }
             name(bindings, id, rows);
             rows.aliasNames.add(new AliasName(header.target, id, bindings.visible(id)));
+        }
+    }
+    publishImplementations(headers, rows);
+}
+
+function publishImplementations(headers: Headers, rows: mut<ProgramRows>): void {
+    for (let i: uint32 = 0; i < headers.types().count(); i += 1) {
+        const receiver = new Id<TypeRow>(i);
+        for (let j: uint32 = 0; j < headers.claimCount(receiver); j += 1) {
+            const claim = headers.claim(receiver, j);
+            const owner = claim.environment.owner;
+            const contract = rows.contract(owner);
+            if (contract === null) {
+                continue;
+            }
+            let methods = createList<MemberProof | null>();
+            const count = rowCount(contract.members);
+            for (let k: uint32 = 0; k < count; k += 1) {
+                const required = rowAt(contract.members, k).declaration;
+                const method = headers.implementation(claim.head, required);
+                if (method === null) {
+                    appendRow<MemberProof | null>(methods, null);
+                    continue;
+                }
+                const header = headers.at(method);
+                if (!is<CallableHeader>(header)) {
+                    throw new Error("Missing implementation header");
+                }
+                const waits = header.suspension !== null && header.suspension.waits();
+                const native = header.external;
+                const executor = native === null ? null : headers.rules(native).effects.needsExecutor;
+                appendRow<MemberProof | null>(methods, new MemberProof(method, waits, executor));
+            }
+            appendRow(
+                rows.implementations,
+                new Implementation(receiver, owner, claim.environment.actuals, move(methods)),
+            );
         }
     }
 }

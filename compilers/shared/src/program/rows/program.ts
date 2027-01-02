@@ -73,6 +73,35 @@ import { Comments, type CommentGroup } from "./comments.js";
 import { type Entry, type ExportedAlias, type External, type Module, type ModuleConstant, Site } from "./boundary.js";
 
 // The rows of a program while it is put together. All lists have the order of the sources.
+export class MemberProof implements ImplicitlyCopyable {
+    readonly method: DeclarationId;
+    readonly waits: boolean;
+    readonly executor: boolean | null;
+    constructor(method: DeclarationId, waits: boolean, executor: boolean | null) {
+        this.method = method;
+        this.waits = waits;
+        this.executor = executor;
+    }
+}
+
+export class Implementation {
+    readonly receiver: TypeId;
+    readonly contract: DeclarationId;
+    readonly actuals: TypeRange;
+    readonly methods: List<MemberProof | null>;
+    constructor(
+        receiver: TypeId,
+        contract: DeclarationId,
+        actuals: TypeRange,
+        methods: owned<List<MemberProof | null>>,
+    ) {
+        this.receiver = receiver;
+        this.contract = contract;
+        this.actuals = actuals;
+        this.methods = move(methods);
+    }
+}
+
 export class StaticMember implements ImplicitlyCopyable {
     readonly declaration: DeclarationId;
     readonly name: string;
@@ -132,6 +161,9 @@ export class ProgramRows {
     comments: Comments;
     written: Arena<Verified>;
     writtenAt: PairIndex;
+    implementations: List<Implementation>;
+    hooks: PairIndex;
+    private declaredFailures: PairIndex;
     proofOf: PairIndex;
     omissions: PairIndex;
     instances: Table<InstanceKey, Instance>;
@@ -189,6 +221,9 @@ export class ProgramRows {
         this.comments = new Comments();
         this.written = new Arena<Verified>();
         this.writtenAt = new PairIndex();
+        this.implementations = createList<Implementation>();
+        this.hooks = new PairIndex();
+        this.declaredFailures = new PairIndex();
         this.proofOf = new PairIndex();
         this.omissions = new PairIndex();
         this.instances = new Table<InstanceKey, Instance>();
@@ -420,8 +455,26 @@ export class ProgramRows {
         if (instance.application.actuals.count === 0) {
             return null;
         }
+        return this.sourceOwner(id);
+    }
+
+    sourceOwner(id: InstanceId): DeclarationId | null {
+        const instance = this.instances.at(id);
         const owner = this.genericOwners.lookup(instance.origin.node.position, 0);
         return owner === null ? null : new Id<Declaration>(owner);
+    }
+
+    recordFailure(this: mut<ProgramRows>, method: DeclarationId, failure: boolean | null): void {
+        const answer: uint32 = failure === null ? 2 : failure ? 1 : 0;
+        const previous = this.declaredFailures.insert(method.position, 0, answer);
+        if (previous !== null && previous !== answer) {
+            throw new Error("Inconsistent declaration effect");
+        }
+    }
+
+    failure(method: DeclarationId): boolean | null {
+        const answer = this.declaredFailures.lookup(method.position, 0);
+        return answer === null || answer === 2 ? null : answer === 1;
     }
 
     addContract(this: mut<ProgramRows>, owner: DeclarationId, contract: owned<StaticContract>): void {

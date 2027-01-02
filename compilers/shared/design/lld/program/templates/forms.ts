@@ -1,10 +1,8 @@
 /** [lld]
- * Prove each alternative of a definition before a target is known. These proof groups give no
- * permission to emit another body. Only needs/groups.ts determines which applications share output.
- * Group the applications by declaration and by the choices that removed statements, in the function and
- * in its arrows. A number or the identity of a type makes no group. A single application is a group too.
+ * Group by source declaration before a target is known. The whole checked template supplies
+ * the written body and every arrow. Each closed verification supplies exactly its own evidence.
  *
- * Begin with template.whole. Take out only the sides that a compile-time choice removed. A condition on a
+ * Begin with template.whole. Keep both feasible sides under their own evidence. A condition on a
  * number stays with both sides and is open. Never begin with the body of an application, because
  * Decisions.term and Selection.part dropped sides there. Those closed bodies remain the evidence for
  * demand, execution, effects and findings: a call in a side that no application reaches demands nothing.
@@ -61,7 +59,7 @@ export class Forms {
     }
 
     /** [lld] The function and its arrows with the marks, to be checked. Null if a member has them all. */
-    joined(form: uint32, stamps: mut<BodyStamps>, reports: mut<Reports>): Group | null {
+    joined(form: uint32, stamps: mut<BodyStamps>): Group | null {
         design();
     }
 

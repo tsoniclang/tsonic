@@ -1,8 +1,16 @@
+import { Id } from "../../../base/identity/id.js";
+import { Uint32Vector } from "../../../base/identity/uint32-vector.js";
+import { Arena } from "../../../base/identity/arena.js";
+import { PairIndex } from "../../../base/identity/pair-index.js";
+import { RequirementKey } from "../../../core/storage/key.js";
+import type { DeclarationId } from "../../../names/declarations/declaration.js";
+import type { Implementation, StaticMember } from "../../rows/program.js";
 import type { Program } from "../../rows/program.js";
-import type { Need, NeedId } from "./need.js";
-import type { IdList } from "../../../base/identity/list.js";
+import { Call, type Need, type NeedId } from "./need.js";
+import { IdList } from "../../../base/identity/list.js";
 import {
     Error,
+    is,
     type borrow,
     type mut,
     type ImplicitlyCopyable,
@@ -10,8 +18,18 @@ import {
     type owned,
     type uint32,
 } from "../../../platform/core.js";
-import type { List } from "../../../platform/list.js";
-import type { PassingMode, TypeRow } from "../../../types/rows/type-rows.js";
+import { type List, createList, rowAt, rowCount, appendRow } from "../../../platform/list.js";
+import {
+    BaseSet,
+    Claim,
+    Equal,
+    InterfaceType,
+    Together,
+    type TypeId,
+    type PassingMode,
+    type TypeRow,
+    type TypeRange,
+} from "../../../types/rows/type-rows.js";
 
 export const effectNever: uint32 = 0;
 export const effectAlways: uint32 = 1;
@@ -57,10 +75,8 @@ export class MemberEffects implements ImplicitlyCopyable {
 }
 
 export class CallRange implements ImplicitlyCopyable {
-    readonly bodies: uint32;
     readonly expands: boolean;
-    constructor(bodies: uint32, expands: boolean) {
-        this.bodies = bodies;
+    constructor(expands: boolean) {
         this.expands = expands;
     }
 }
@@ -71,7 +87,6 @@ export class Range {
     readonly every: boolean;
     readonly uniform: boolean;
     readonly contract: Contract | null;
-    readonly bodies: uint32;
     readonly expands: boolean;
     constructor(
         bounds: owned<IdList<TypeRow>>,
@@ -86,16 +101,321 @@ export class Range {
         this.every = every;
         this.uniform = uniform;
         this.contract = move(contract);
-        this.bodies = call.bodies;
         this.expands = call.expands;
     }
 }
 
-export class Ranges {
-    constructor(program: Program) {
-        throw new Error("Unfinished range checkpoint");
+function interfaceOf(program: Program, bound: TypeId): InterfaceType | null {
+    const condition = program.types.at(bound).shape;
+    if (is<InterfaceType>(condition)) {
+        return condition;
     }
+    if (!is<Claim>(condition)) {
+        return null;
+    }
+    const shape = program.types.at(condition.contract).shape;
+    return is<InterfaceType>(shape) ? shape : null;
+}
+
+function conditions(program: Program, subject: TypeId, required: RequirementKey | null): IdList<TypeRow> {
+    const facts = program.types.bounds.conditions(subject);
+    let bounds = new IdList<TypeRow>();
+    let stack = new IdList<TypeRow>();
+    let seen = new PairIndex();
+    for (let i = rowCount(facts); i > 0; i -= 1) {
+        stack.append(rowAt(facts, i - 1).predicate);
+    }
+    let already = false;
+    while (stack.count() !== 0) {
+        const bound = stack.pop();
+        if (seen.insert(bound.position, 0, 0) !== null) {
+            continue;
+        }
+        const shape = program.types.at(bound).shape;
+        if (is<Together>(shape)) {
+            for (let i = shape.terms.count; i > 0; i -= 1) {
+                stack.append(program.types.argument(shape.terms, i - 1));
+            }
+        } else {
+            if (
+                required !== null &&
+                (bound.same(required.contract) || (is<Claim>(shape) && shape.contract.same(required.contract)))
+            ) {
+                already = true;
+            }
+            bounds.append(bound);
+        }
+    }
+    // A true edge can prove a member for this observed value only. Its
+    // RequirementKey carries that contract even without a global assumption.
+    if (required !== null && !already) {
+        bounds.append(required.contract);
+    }
+    return move(bounds);
+}
+
+// A closed mismatch is impossible. An open mismatch can restrict a
+// declaration further, so retain it without claiming uniformity.
+function match(program: Program, declared: TypeRange, asked: TypeRange): uint32 {
+    if (declared.count !== asked.count) {
+        return 0;
+    }
+    let rank: uint32 = 1;
+    for (let i: uint32 = 0; i < asked.count; i += 1) {
+        const given = program.types.argument(declared, i);
+        const expected = program.types.argument(asked, i);
+        if (!given.same(expected)) {
+            if (!program.types.open(given) && !program.types.open(expected)) {
+                return 0;
+            }
+            rank = 2;
+        }
+    }
+    return rank;
+}
+
+function addEffect(old: uint32 | null, next: boolean | null): uint32 {
+    const value = next === null ? effectDiffers : next ? effectAlways : effectNever;
+    return old === null || old === value ? value : effectDiffers;
+}
+
+class Alternatives {
+    private fails: uint32 | null;
+    private waits: uint32 | null;
+    private executor: uint32 | null;
+
+    constructor() {
+        this.fails = null;
+        this.waits = null;
+        this.executor = null;
+    }
+
+    add(this: mut<Alternatives>, program: Program, item: Implementation, index: uint32): void {
+        const method = rowAt(item.methods, index);
+        this.fails = addEffect(this.fails, method === null ? null : program.rows.failure(method.method));
+        this.waits = addEffect(this.waits, method === null ? null : method.waits);
+        this.executor = addEffect(this.executor, method === null ? null : method.executor);
+    }
+
+    contract(program: Program, member: StaticMember): Contract {
+        const signature = member.signature;
+        const types = program.types;
+        let inputs = createList<PassingMode>();
+        for (let i: uint32 = 0; i < types.parameterCount(signature); i += 1) {
+            appendRow(inputs, types.parameterAccess(signature, i));
+        }
+        const result = types.resultBinding(signature);
+        let lends = false;
+        let keeps = false;
+        if (member.receiver !== null) {
+            for (let i: uint32 = 0; i < result.count(); i += 1) {
+                const origin = result.at(i);
+                if (origin.parameter === null) {
+                    lends = true;
+                    keeps = keeps || origin.carried || origin.stored !== null;
+                }
+            }
+        }
+        const effects = new MemberEffects(
+            this.fails ?? effectDiffers,
+            this.waits ?? effectDiffers,
+            this.executor ?? effectDiffers,
+        );
+        return new Contract(member.receiver, move(inputs), new Loans(lends, keeps), effects);
+    }
+}
+
+// Index the claims once. Source order is retained within each contract.
+// Distinct applications of a function never enter this index.
+class Implementations {
+    private readonly byContract: PairIndex;
+    private readonly counts: Uint32Vector;
+
+    constructor(program: Program) {
+        let counts = new Uint32Vector(0xffff_ffff);
+        let byContract = new PairIndex();
+        for (let i: uint32 = 0; i < rowCount(program.rows.implementations); i += 1) {
+            const item = rowAt(program.rows.implementations, i);
+            const owner = item.contract.position;
+            if (owner >= counts.count()) {
+                counts.extend(owner + 1);
+            }
+            const number = counts.at(owner);
+            byContract.insert(owner, number, i);
+            counts.replace(owner, number + 1);
+        }
+        this.byContract = move(byContract);
+        this.counts = move(counts);
+    }
+
+    count(id: DeclarationId): uint32 {
+        return id.position >= this.counts.count() ? 0 : this.counts.at(id.position);
+    }
+
+    at(id: DeclarationId, index: uint32): uint32 {
+        const result = this.byContract.lookup(id.position, index);
+        if (result === null) {
+            throw new Error("Missing declared implementation");
+        }
+        return result;
+    }
+}
+
+function memberPosition(program: Program, required: RequirementKey): uint32 {
+    const role = interfaceOf(program, required.contract);
+    const contract = role === null ? null : program.rows.contract(role.declaration);
+    if (contract !== null) {
+        for (let i: uint32 = 0; i < rowCount(contract.members); i += 1) {
+            if (rowAt(contract.members, i).declaration.same(required.member)) {
+                return i;
+            }
+        }
+    }
+    throw new Error("Member missing from its declared contract");
+}
+
+class Admitted {
+    private seen: PairIndex;
+    private answers: PairIndex;
+    private uniform: boolean;
+    types: IdList<TypeRow>;
+
+    constructor() {
+        this.seen = new PairIndex();
+        this.answers = new PairIndex();
+        this.uniform = true;
+        this.types = new IdList<TypeRow>();
+    }
+
+    include(this: mut<Admitted>, type: TypeId, bound: uint32, exact: boolean): void {
+        if (this.seen.insert(type.position, 0, 0) === null) {
+            this.types.append(type);
+        }
+        if (this.answers.insert(type.position, bound, 0) !== null || !exact) {
+            this.uniform = false;
+        }
+    }
+
+    complete(count: uint32): boolean {
+        if (!this.uniform || count === 0 || this.types.count() === 0) {
+            return false;
+        }
+        for (let i: uint32 = 0; i < this.types.count(); i += 1) {
+            for (let j: uint32 = 0; j < count; j += 1) {
+                if (this.answers.lookup(this.types.at(i).position, j) === null) {
+                    return false;
+                }
+            }
+        }
+        return true;
+    }
+}
+
+function declaredRange(
+    program: Program,
+    index: Implementations,
+    bounds: owned<IdList<TypeRow>>,
+    required: RequirementKey | null,
+    call: CallRange,
+): Range {
+    let admitted = new Admitted();
+    const role = required === null ? null : interfaceOf(program, required.contract);
+    const member = required === null ? null : memberPosition(program, required);
+    let effects = new Alternatives();
+    for (let i: uint32 = 0; i < bounds.count(); i += 1) {
+        const condition = bounds.at(i);
+        const shape = program.types.at(condition).shape;
+        if (is<Equal>(shape)) {
+            admitted.include(shape.expected, i, true);
+        } else if (is<BaseSet>(shape)) {
+            for (let j: uint32 = 0; j < shape.members.count; j += 1) {
+                admitted.include(program.types.argument(shape.members, j), i, true);
+            }
+        }
+        const owner = interfaceOf(program, condition);
+        if (owner === null) {
+            continue;
+        }
+        for (let j: uint32 = 0; j < index.count(owner.declaration); j += 1) {
+            const item = rowAt(program.rows.implementations, index.at(owner.declaration, j));
+            const rank = match(program, item.actuals, owner.actuals);
+            if (rank === 0) {
+                continue;
+            }
+            let exact = rank === 1;
+            for (let k: uint32 = 0; k < rowCount(item.methods); k += 1) {
+                exact = exact && rowAt(item.methods, k) !== null;
+            }
+            admitted.include(item.receiver, i, exact);
+            if (
+                member !== null &&
+                role !== null &&
+                owner.declaration.same(role.declaration) &&
+                match(program, item.actuals, role.actuals) !== 0
+            ) {
+                effects.add(program, item, member);
+            }
+        }
+    }
+    let contract: Contract | null = null;
+    if (role !== null && member !== null) {
+        const declared = program.rows.contract(role.declaration);
+        if (declared === null) {
+            throw new Error("No contract for a bound call");
+        }
+        contract = effects.contract(program, rowAt(declared.members, member));
+    }
+    const uniform = admitted.complete(bounds.count());
+    const every = bounds.count() === 0;
+    const types = move(admitted.types);
+    admitted.types = new IdList<TypeRow>();
+    return new Range(move(bounds), move(types), every, uniform, move(contract), call);
+}
+
+export class Ranges {
+    private readonly index: Implementations;
+    private paths: PairIndex;
+    private ends: PairIndex;
+    private byNeed: PairIndex;
+    private rows: Arena<Range>;
+
+    constructor(program: Program) {
+        this.index = new Implementations(program);
+        this.paths = new PairIndex();
+        this.ends = new PairIndex();
+        this.byNeed = new PairIndex();
+        this.rows = new Arena<Range>();
+    }
+
+    get(id: NeedId): borrow<Range, this> {
+        const index = this.byNeed.lookup(id.position, 0);
+        if (index === null) {
+            throw new Error("No declared range for an unasked need");
+        }
+        return this.rows.at(new Id<Range>(index));
+    }
+
     at(this: mut<Ranges>, program: Program, id: NeedId, need: Need, call: CallRange): borrow<Range, this> {
-        throw new Error("Unfinished range checkpoint");
+        const fact = need.fact;
+        const key = is<Call>(fact) ? fact.open : null;
+        const required = is<RequirementKey>(key) ? key : null;
+        const bounds = conditions(program, need.subject, required);
+        let path: uint32 = call.expands ? 1 : 0;
+        for (let i: uint32 = 0; i < bounds.count(); i += 1) {
+            const next = this.paths.count() + 2;
+            path = this.paths.insert(path, bounds.at(i).position, next) ?? next;
+        }
+        const member: uint32 = required === null ? 0 : required.member.position + 1;
+        const number = this.rows.count();
+        const prior = this.ends.insert(path, member, number);
+        if (prior === null) {
+            this.rows.add(declaredRange(program, this.index, move(bounds), required, call));
+        }
+        const chosen = prior ?? number;
+        const first = this.byNeed.insert(id.position, 0, chosen);
+        if (first !== null && first !== chosen) {
+            throw new Error("Range changed after the language answered");
+        }
+        return this.rows.at(new Id<Range>(chosen));
     }
 }

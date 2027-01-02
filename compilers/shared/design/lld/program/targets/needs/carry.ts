@@ -2,8 +2,6 @@
  * Ask the target for each need, carry the requirements to the callers and divide the applications. One
  * worklist does all three, because each can begin the others again:
  *   a definition gets a requirement: visit its callers;
- *   a need is Separate: divide the applications of its definition in Groups;
- *   a definition divides: each open call of it is asked again with the number of its bodies.
  * A Shape that writes a class, named record or union is a use of its declaration. Carry the requirements
  * placed on that declaration through its arguments, including nested uses, even for a native Shape.
  * Keep method requirements on their own calls. A runtime carrier without a declaration has no such edge.
@@ -28,14 +26,14 @@ import type { IdList } from "../../../base/identity/list.js";
 import type { DeclarationId } from "../../../names/declarations/declaration.js";
 import type { ImplicitlyCopyable, borrow, mut, owned, uint32 } from "../../../platform/core.js";
 import type { List } from "../../../platform/list.js";
-import type { TypeId } from "../../../types/rows/type-rows.js";
-import type { BodyId, InstanceId } from "../../../core/storage/key.js";
+import type { TypeId, TypeRow } from "../../../types/rows/type-rows.js";
+import type { BodyId, ExternalId, InstanceId } from "../../../core/storage/key.js";
 import type { Program } from "../../rows/program.js";
 import type { ExternalForms } from "../external-forms.js";
 import type { SiteCheck } from "../control/events.js";
 import type { Selection } from "../publication/select.js";
 import type { Answer, Copy, End, Need, NeedId, Remapped, Requirement, RequirementId } from "./need.js";
-import type { Rules, Separate, Site, Subject } from "./need.js";
+import type { Rules, Site, Subject } from "./need.js";
 import type { Groups } from "./groups.js";
 import type { Range } from "./range.js";
 import type { Needs } from "./sites.js";
@@ -79,12 +77,11 @@ export interface Language {
      * Shared prepends the requirements of the implementing method or declared hook, with the
      * receiver and method arguments substituted. Keep the first occurrence of each equal part.
      * The language refers to this need by id and adds only the parts of its outer operation. */
-    supply(id: NeedId, need: Need, subject: TypeId, grows: boolean): Supply | Separate;
+    supply(id: NeedId, need: Need, subject: TypeId, grows: boolean): Supply;
     /** [lld]
      * Asked only for a need Shape that is separate: the number of the native form of this closed type.
      * Equal numbers share a body.
      */
-    form(need: Need, actual: TypeId): uint32;
 }
 
 /** [lld] The remapped terms that exist. */
@@ -125,7 +122,39 @@ export class Built {
     }
 }
 /** [lld] What the written call passes. It is the same for every application of the body, so it always exists, also where some application does not reach the call. */
-export type Supplier = FromCaller | FromTerm | Built;
+export class Supplied implements ImplicitlyCopyable {
+    readonly term: TypeId;
+    readonly need: NeedId;
+    readonly form: uint32 | null;
+    readonly excluded: Site | null;
+    readonly answer: InstanceId | ExternalId | null;
+    constructor(
+        term: TypeId,
+        need: NeedId,
+        form: uint32 | null,
+        excluded: Site | null,
+        answer: InstanceId | ExternalId | null,
+    ) {
+        design();
+    }
+}
+
+export class Unreachable implements ImplicitlyCopyable {
+    readonly site: Site;
+    constructor(site: Site) {
+        design();
+    }
+}
+
+export class TestAnswer {
+    readonly constant: boolean | null;
+    readonly yes: IdList<TypeRow>;
+    constructor(constant: boolean | null, yes: owned<IdList<TypeRow>>) {
+        design();
+    }
+}
+
+export type Supplier = FromCaller | FromTerm | Built | Unreachable;
 
 export class Requirements {
     constructor(
@@ -144,6 +173,18 @@ export class Requirements {
         design();
     }
     terms(): borrow<Terms, this> {
+        design();
+    }
+    /** [lld] A checked exclusion names the excluded site. Otherwise return the
+     * checked constant or, for a tag test, the positive alternatives in order.
+     * A missing site without exclusion is an error. */
+    test(application: BodyId, need: NeedId, site: Site): TestAnswer | Unreachable {
+        design();
+    }
+    supplied(): borrow<List<Supplied>, this> {
+        design();
+    }
+    range(need: NeedId): borrow<Range, this> {
         design();
     }
     answer(need: NeedId): Answer {

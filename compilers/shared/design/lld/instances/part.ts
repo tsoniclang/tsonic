@@ -14,7 +14,6 @@
  * Identify an observed occurrence by its retained body and operation. A function value or an ordinary call needs no such identity.
  */
 
-import type { PairIndex } from "../base/identity/pair-index.js";
 import type { OperationId } from "../core/operations/operation.js";
 import { design } from "../design.js";
 import type { BodyStamps } from "../core/bodies/structure.js";
@@ -196,7 +195,6 @@ export function select<Q extends Question, C extends Codes>(
     closures: IdList<ClosureKey>,
     constants: Arena<Constant>,
     reports: mut<Reports>,
-    decisions: PairIndex | null,
 ): Selection | null {
     design();
 }

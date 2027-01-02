@@ -1,6 +1,6 @@
 import type { IdList } from "../../../base/identity/list.js";
 import type { DeclarationId } from "../../../names/declarations/declaration.js";
-import type { BodyId, InstanceId } from "../../../core/storage/key.js";
+import type { BodyId, ExternalId, InstanceId } from "../../../core/storage/key.js";
 import type { Program } from "../../rows/program.js";
 import type { ExternalForms } from "../external-forms.js";
 import type { SiteCheck } from "../control/events.js";
@@ -33,7 +33,6 @@ import {
     Remapped,
     type RequirementId,
     type Rules,
-    type Separate,
     type Subject,
 } from "./need.js";
 import type { Range } from "./range.js";
@@ -62,8 +61,7 @@ export interface Language {
     rules(): borrow<Rules, this>;
     answer(need: Need, range: Range): Answer;
     onClass(need: Need): boolean;
-    supply(id: NeedId, need: Need, subject: TypeId, grows: boolean): Supply | Separate;
-    form(need: Need, actual: TypeId): uint32;
+    supply(id: NeedId, need: Need, subject: TypeId, grows: boolean): Supply;
 }
 
 // Each edge records an argument in order. Distinguish the two id spaces
@@ -129,7 +127,44 @@ export class Built {
         this.parts = move(parts);
     }
 }
-export type Supplier = FromCaller | FromTerm | Built;
+export class Supplied implements ImplicitlyCopyable {
+    readonly term: TypeId;
+    readonly need: NeedId;
+    readonly form: uint32 | null;
+    readonly excluded: Site | null;
+    readonly answer: InstanceId | ExternalId | null;
+    constructor(
+        term: TypeId,
+        need: NeedId,
+        form: uint32 | null,
+        excluded: Site | null,
+        answer: InstanceId | ExternalId | null,
+    ) {
+        this.term = term;
+        this.need = need;
+        this.excluded = excluded;
+        this.answer = answer;
+        this.form = form;
+    }
+}
+
+export class Unreachable implements ImplicitlyCopyable {
+    readonly site: Site;
+    constructor(site: Site) {
+        this.site = site;
+    }
+}
+
+export class TestAnswer {
+    readonly constant: boolean | null;
+    readonly yes: IdList<TypeRow>;
+    constructor(constant: boolean | null, yes: owned<IdList<TypeRow>>) {
+        this.constant = constant;
+        this.yes = move(yes);
+    }
+}
+
+export type Supplier = FromCaller | FromTerm | Built | Unreachable;
 
 export class Requirements {
     constructor(
@@ -148,6 +183,15 @@ export class Requirements {
         throw new Error("Unfinished carry checkpoint");
     }
     terms(): borrow<Terms, this> {
+        throw new Error("Unfinished carry checkpoint");
+    }
+    test(application: BodyId, need: NeedId, site: Site): TestAnswer | Unreachable {
+        throw new Error("Unfinished carry checkpoint");
+    }
+    supplied(): borrow<List<Supplied>, this> {
+        throw new Error("Unfinished carry checkpoint");
+    }
+    range(need: NeedId): borrow<Range, this> {
         throw new Error("Unfinished carry checkpoint");
     }
     answer(need: NeedId): Answer {

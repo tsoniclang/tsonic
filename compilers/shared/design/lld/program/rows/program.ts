@@ -70,6 +70,34 @@ import { type Entry, type ExportedAlias, type External, type Module, type Module
  * The receiver is separate from the signature inputs. A missing receiver
  * stays absent. The signature retains passing modes and result origins.
  */
+/** [lld] Keep claims in declaration form, before applications. Methods follow the
+ * member order of the static contract. A missing answer cannot prove uniformity.
+ * Keep the declaration of the method, never a request index from verification.
+ * Null evidence for an effect requires the target to cover both possibilities. */
+export class MemberProof implements ImplicitlyCopyable {
+    readonly method: DeclarationId;
+    readonly waits: boolean;
+    readonly executor: boolean | null;
+    constructor(method: DeclarationId, waits: boolean, executor: boolean | null) {
+        design();
+    }
+}
+
+export class Implementation {
+    readonly receiver: TypeId;
+    readonly contract: DeclarationId;
+    readonly actuals: TypeRange;
+    readonly methods: List<MemberProof | null>;
+    constructor(
+        receiver: TypeId,
+        contract: DeclarationId,
+        actuals: TypeRange,
+        methods: owned<List<MemberProof | null>>,
+    ) {
+        design();
+    }
+}
+
 export class StaticMember implements ImplicitlyCopyable {
     readonly declaration: DeclarationId;
     readonly name: string;
@@ -130,6 +158,8 @@ export class ProgramRows {
     writtenAt: PairIndex;
     /** [lld] A closed application names its shared proof, including when another application
      * supplied the complete proof. Lookup of a path uses this name and the original path. */
+    implementations: List<Implementation>;
+    hooks: PairIndex;
     proofOf: PairIndex;
     /** [lld] One entry per published application missing direct template correspondence.
      * Key by instance and zero. Count distinct entries and count each reason bit separately. */
@@ -252,6 +282,18 @@ export class ProgramRows {
     }
 
     /** [lld] Index one completed contract by interface declaration, including those never used as runtime values. */
+    sourceOwner(id: InstanceId): DeclarationId | null {
+        design();
+    }
+
+    recordFailure(this: mut<ProgramRows>, method: DeclarationId, failure: boolean | null): void {
+        design();
+    }
+
+    failure(method: DeclarationId): boolean | null {
+        design();
+    }
+
     addContract(this: mut<ProgramRows>, owner: DeclarationId, contract: owned<StaticContract>): void {
         design();
     }

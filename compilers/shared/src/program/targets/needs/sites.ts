@@ -1,3 +1,5 @@
+import type { OperationRow } from "../../../core/operations/operation.js";
+import { Test } from "../../../core/operations/compute.js";
 import { Id } from "../../../base/identity/id.js";
 import { IdList } from "../../../base/identity/list.js";
 import { PairIndex } from "../../../base/identity/pair-index.js";
@@ -131,7 +133,7 @@ function equal(program: Program, a: Fact, b: Fact): boolean {
         return is<Call>(b) && sameCall(program, a, b);
     }
     if (is<Choice>(a)) {
-        return is<Choice>(b) && samePoint(a.point, b.point);
+        return is<Choice>(b) && a.test === b.test;
     }
     if (is<Lend>(a)) {
         return is<Lend>(b) && a.writes === b.writes;
@@ -147,6 +149,9 @@ function equal(program: Program, a: Fact, b: Fact): boolean {
 class Collect {
     private readonly program: borrow<Program, program>;
     private own: DeclarationId;
+    private questions: PairIndex;
+    private named: PairIndex;
+    tests: List<Question>;
     private last: PairIndex;
     private heads: Uint32Vector;
     private previous: Uint32Vector;
@@ -156,6 +161,9 @@ class Collect {
     constructor(program: Program) {
         this.program = program;
         this.own = new Id<Declaration>(0);
+        this.questions = new PairIndex();
+        this.named = new PairIndex();
+        this.tests = createList<Question>();
         this.last = new PairIndex();
         this.heads = new Uint32Vector(0xffff_ffff);
         this.previous = new Uint32Vector(0xffff_ffff);
@@ -402,19 +410,58 @@ class Collect {
                 calculation += 1;
             }
         }
-        for (let i: uint32 = 0; i < rowCount(open.choices); i += 1) {
-            const choice = rowAt(open.choices, i);
-            const subject = choice.subject;
-            if (subject !== null) {
-                this.add(subject, new Choice(choice.point), new Site(path, choice.point));
+        for (let i: uint32 = 0; i < proof.rows.operations.count(); i += 1) {
+            const id = new Id<OperationRow>(i);
+            const test = proof.row(id).operation;
+            if (!is<Test>(test) || !this.program.types.open(test.view)) {
+                continue;
             }
+            // A nominal list and a condition are different questions even
+            // when a singleton and the condition have the same type index.
+            const predicate = test.predicate;
+            let key: uint32 = predicate === null ? 0 : 1;
+            if (predicate !== null) {
+                key = this.question(key, predicate);
+            } else {
+                for (let j: uint32 = 0; j < test.arms.count; j += 1) {
+                    key = this.question(key, proof.rows.pool.at(test.arms, j));
+                }
+            }
+            const next = rowCount(this.tests);
+            const prior = this.named.insert(key, 0, next);
+            if (prior === null) {
+                let alternatives = new IdList<TypeRow>();
+                if (predicate === null) {
+                    for (let j: uint32 = 0; j < test.arms.count; j += 1) {
+                        alternatives.append(proof.rows.pool.at(test.arms, j));
+                    }
+                }
+                appendRow(this.tests, new Question(predicate, move(alternatives)));
+            }
+            const point = proof.structure().link(id).point;
+            this.add(test.view, new Choice(point, prior ?? next), new Site(path, point));
         }
         this.exits(body, path);
+    }
+
+    private question(this: mut<Collect>, start: uint32, term: TypeId): uint32 {
+        const next = this.questions.count() + 2;
+        return this.questions.insert(start, term.position, next) ?? next;
+    }
+}
+
+export class Question {
+    readonly predicate: TypeId | null;
+    readonly alternatives: IdList<TypeRow>;
+    constructor(predicate: TypeId | null, alternatives: owned<IdList<TypeRow>>) {
+        this.predicate = predicate;
+        this.alternatives = move(alternatives);
     }
 }
 
 export class Needs {
     readonly written: origins<Written, program | selected>;
+    private readonly tests: List<Question>;
     private readonly rows: List<Need>;
     private readonly first: PairIndex;
 
@@ -441,11 +488,11 @@ export class Needs {
             }
             const root =
                 i < bodies.instances ? i : program.closure(new Id<ClosureKey>(i - bodies.instances)).owner.position;
-            const key = program.instance(new Id<InstanceKey>(root)).application;
-            if (key.made()) {
+            const declaration = program.rows.sourceOwner(new Id<InstanceKey>(root));
+            if (declaration === null) {
                 continue;
             }
-            const owner = key.declaration().position;
+            const owner = declaration.position;
             if (owner >= owners.count()) {
                 owners.extend(owner + 1);
             }
@@ -471,6 +518,8 @@ export class Needs {
                 found.body(selected, number, written.body(selected, number));
             }
         }
+        this.tests = move(found.tests);
+        found.tests = createList<Question>();
         this.rows = move(found.rows);
         found.rows = createList<Need>();
         this.first = move(found.first);
@@ -480,6 +529,10 @@ export class Needs {
 
     count(): uint32 {
         return rowCount(this.rows);
+    }
+
+    test(test: uint32): borrow<Question, this> {
+        return rowAt(this.tests, test);
     }
 
     at(id: NeedId): borrow<Need, this> {

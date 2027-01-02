@@ -127,8 +127,10 @@ export class Shape implements ImplicitlyCopyable {}
 
 export class Choice implements ImplicitlyCopyable {
     readonly point: Point;
-    constructor(point: Point) {
+    readonly test: uint32;
+    constructor(point: Point, test: uint32) {
         this.point = point;
+        this.test = test;
     }
 }
 
@@ -187,16 +189,7 @@ export class Parameter implements ImplicitlyCopyable {
     }
 }
 
-export class Separate implements ImplicitlyCopyable {
-    readonly first: Id<Rule>;
-    readonly second: Id<Rule>;
-    constructor(first: Id<Rule>, second: Id<Rule>) {
-        this.first = first;
-        this.second = second;
-    }
-}
-
-export type Answer = Native | Parameter | Separate;
+export type Answer = Native | Parameter;
 
 export class Remapped {
     readonly term: TypeId;
