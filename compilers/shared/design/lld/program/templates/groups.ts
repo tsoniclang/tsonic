@@ -1,4 +1,5 @@
 /** [lld]
+ * Read the exact symbolic arrow id from a replay. Use the consecutive ids only for an ordinary group.
  * Owns: Verify a function and its arrows, check closed outcomes against their renumbered template and register
  *   conversions of declared functions
  * Excludes: The order of the groups

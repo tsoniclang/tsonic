@@ -5,7 +5,7 @@ import type { BodyForm } from "../../core/bodies/function.js";
 import type { BodyId, ClosureId, ClosureKey, InstanceId, InstanceKey } from "../../core/storage/key.js";
 import { isResult, type Slot, type SlotId } from "../../core/storage/slot.js";
 import type { Verified } from "../../core/bodies/verified.js";
-import type { borrow, mut, uint32 } from "../../platform/core.js";
+import { Error, type borrow, type mut, type uint32 } from "../../platform/core.js";
 import type { Program } from "./program.js";
 
 // All bodies of a program under one number: first the instances, then the closures.
@@ -37,7 +37,7 @@ export class BodyList {
     }
 
     written(program: Program, body: uint32): borrow<Verified, program> {
-        if (program.rows.writtenAt.count() === 0) {
+        if (program.rows.proofOf.count() === 0) {
             return this.code(program, body);
         }
         let owner = body;
@@ -51,11 +51,22 @@ export class BodyList {
             owner = arrow.owner.position;
             path = open.path;
         }
-        const position = program.rows.writtenAt.lookup(owner, path);
-        if (position === null) {
+        const root = program.rows.proofOf.lookup(owner, 0);
+        if (root === null) {
             return this.code(program, body);
         }
-        return program.rows.written.at(new Id<Verified>(position));
+        const position = program.rows.writtenAt.lookup(root, path);
+        if (position !== null) {
+            return program.rows.written.at(new Id<Verified>(position));
+        }
+        if (path === 0) {
+            return this.code(program, root);
+        }
+        const closure = program.rows.proofOf.lookup(root, path);
+        if (closure === null || program.rows.writtenAt.lookup(root, 0) !== null) {
+            throw new Error("Missing arrow in a joined proof");
+        }
+        return this.code(program, this.instances + closure);
     }
 
     form(program: Program, body: uint32): BodyForm {

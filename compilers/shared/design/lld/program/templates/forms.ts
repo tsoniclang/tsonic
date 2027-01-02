@@ -26,6 +26,10 @@
  * Use the declaration identity across reconstructions of the same template. A fresh occurrence stamp
  * identifies a tree and cannot identify a declaration. Never change a closed application.
  */
+import type { Reports } from "../../diagnostics/reports.js";
+import type { ProgramRows } from "../rows/program.js";
+import type { Proof } from "./templates.js";
+import type { Demand } from "../applications/demand.js";
 import { design } from "../../design.js";
 import type { Arena } from "../../base/identity/arena.js";
 import type { BodyStamps } from "../../core/bodies/structure.js";
@@ -35,7 +39,20 @@ import type { Effects } from "../../verify/effects/effects.js";
 import type { Facts, Group, Pending } from "../applications/pending.js";
 
 export class Forms {
-    constructor(pending: Pending, facts: Facts, effects: Effects, constants: Arena<Constant>) {
+    constructor(
+        pending: Pending,
+        facts: Facts,
+        effects: Effects,
+        constants: Arena<Constant>,
+        proof: Proof,
+        symbolic: Demand,
+    ) {
+        design();
+    }
+
+    /** [lld] Verify each missing form once in the symbolic scope. Publish the proof and the path
+     * correspondence for every member, without retaining the demands or the verifier. */
+    verify(stamps: mut<BodyStamps>, rows: mut<ProgramRows>, reports: mut<Reports>): boolean {
         design();
     }
 
@@ -44,7 +61,7 @@ export class Forms {
     }
 
     /** [lld] The function and its arrows with the marks, to be checked. Null if a member has them all. */
-    joined(form: uint32, stamps: mut<BodyStamps>): Group | null {
+    joined(form: uint32, stamps: mut<BodyStamps>, reports: mut<Reports>): Group | null {
         design();
     }
 

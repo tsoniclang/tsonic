@@ -128,6 +128,9 @@ export class ProgramRows {
      * are absent from the representative. Index by application and path in Template.whole. Zero is the host. */
     written: Arena<Verified>;
     writtenAt: PairIndex;
+    /** [lld] A closed application names its shared proof, including when another application
+     * supplied the complete proof. Lookup of a path uses this name and the original path. */
+    proofOf: PairIndex;
     /** [lld] One entry per published application missing direct template correspondence.
      * Key by instance and zero. Count distinct entries and count each reason bit separately. */
     omissions: PairIndex;

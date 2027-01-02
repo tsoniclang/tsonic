@@ -3,6 +3,7 @@
  * Excludes: Checking syntax
  */
 
+import type { PairIndex } from "../base/identity/pair-index.js";
 import { design } from "../design.js";
 import type { BodyStamps } from "../core/bodies/structure.js";
 import type { Arena } from "../base/identity/arena.js";
@@ -81,6 +82,17 @@ export class Template {
      * [lld] Select a narrower part only when a decision changed. Reusing whole as the input still requires
      * substitution with fresh owners on every build, including identity applications and operand expansions.
      */
+    /** [lld] Keep only the recorded answers to type tests. Reuse the original selection walk
+     * with no closed substitutions. Return a projection with positions in the whole template. */
+    replay(
+        decisions: PairIndex,
+        constants: Arena<Constant>,
+        reports: mut<Reports>,
+        stamps: mut<BodyStamps>,
+    ): Part | null {
+        design();
+    }
+
     part<Q extends Question>(
         question: mut<Q>,
         constants: Arena<Constant>,

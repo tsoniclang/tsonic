@@ -5,7 +5,7 @@ import type { IdList } from "../../base/identity/list.js";
 import type { Declaration, DeclarationId } from "../../names/declarations/declaration.js";
 import type { Activations } from "./activations.js";
 import { Applied, type AppliedOperand, type Origin } from "../templates/requests.js";
-import type { Body, TemplateTypes } from "../../core/bodies/body.js";
+import type { Body } from "../../core/bodies/body.js";
 import { appendRow, createList, type List, rowAt, rowCount } from "../../platform/list.js";
 import { BodyOutput, generated, generic, type Source, symbolic } from "../applications/translation.js";
 import { type Roots, type Progress, type Waiting, waitingIn } from "./waiting.js";
@@ -184,8 +184,14 @@ export class Bodies {
         }
     }
 
-    prove(this: mut<Bodies>, bindings: Bindings, headers: mut<Headers>, reports: mut<Reports>): boolean {
-        return this.templates.prove(bindings, headers, reports, this.stamps);
+    prove(
+        this: mut<Bodies>,
+        bindings: Bindings,
+        headers: mut<Headers>,
+        group: mut<Demand>,
+        reports: mut<Reports>,
+    ): boolean {
+        return this.templates.prove(bindings, headers, group, reports, this.stamps);
     }
 
     // All request ids precede the first callee. Neither arrows nor calls can change their order.
@@ -420,7 +426,7 @@ export class Bodies {
         if (reports.findingCount() !== before) {
             return false;
         }
-        if (!this.finish(before, headers, demand, rows, reports)) {
+        if (!this.finish(before, headers, demand, null, rows, reports)) {
             return false;
         }
         this.pending = new Pending();
@@ -517,6 +523,7 @@ export class Bodies {
         before: uint32,
         headers: Headers,
         demand: Demand,
+        symbolic: Demand | null,
         rows: mut<ProgramRows>,
         reports: mut<Reports>,
     ): boolean {
@@ -526,7 +533,18 @@ export class Bodies {
         if (effects === null) {
             return false;
         }
-        const forms = new Forms(this.pending, facts, effects, rows.constants);
+        if (demand.symbolic || demand.early !== (symbolic === null)) {
+            throw new Error("Wrong application table for verification");
+        }
+        if (symbolic !== null) {
+            const proof = this.templates.finalProof(headers, symbolic);
+            if (proof !== null) {
+                const forms = new Forms(this.pending, facts, effects, rows.constants, proof, symbolic);
+                if (!forms.verify(this.stamps, rows, reports)) {
+                    return false;
+                }
+            }
+        }
         const groups = new Groups(facts, effects);
         let demands = new Demands();
         let threads = new Threads();
@@ -541,32 +559,6 @@ export class Bodies {
             const omissions = open.projected.omissions;
             const relocation = move(open.projected.relocation);
             open.projected.relocation = null;
-            if (published && !demand.early) {
-                const form = forms.additional(open, this.stamps);
-                if (form !== null) {
-                    let obligations = new Demands();
-                    let workers = new Threads();
-                    let verified = groups.check(move(form), rows.constants, obligations, workers, reports);
-                    if (verified === null || !obligations.solve(reports) || !workers.solve(reports)) {
-                        return false;
-                    }
-                    while (verified.count() !== 0) {
-                        const checked = verified.take();
-                        if (checked.body.rows.joined === null) {
-                            continue;
-                        }
-                        const template: borrow<TemplateTypes | null> = checked.body.rows.template;
-                        if (template === null) {
-                            throw new Error("Missing template for a written body");
-                        }
-                        const path = template.path;
-                        const index = rows.written.add(move(checked));
-                        if (rows.writtenAt.insert(i, path, index.position) !== null) {
-                            throw new Error("Duplicate proof for a written body");
-                        }
-                    }
-                }
-            }
             const code = groups.check(move(open), published ? rows.constants : this.hidden, demands, threads, reports);
             if (reports.stopped()) {
                 return false;

@@ -1,3 +1,15 @@
+import { surelyTrue, surelyFalse } from "../../instances/question.js";
+import type { Reports } from "../../diagnostics/reports.js";
+import type { ProgramRows } from "../rows/program.js";
+import type { Proof } from "./templates.js";
+import { Groups } from "./groups.js";
+import { Demands } from "../../verify/places/demands.js";
+import { Threads } from "../../verify/obligations/threads.js";
+import { askRight, Course } from "../../verify/effects/course.js";
+import { outcomeOf } from "../../verify/effects/outcome.js";
+import type { Demand } from "../applications/demand.js";
+import { origins } from "../applications/instantiate.js";
+import { kindVoid } from "../../types/domains/domains.js";
 import { ExpressionRef } from "../../core/bodies/structure.js";
 import { Call } from "../../core/operations/call.js";
 import type { OperationRow } from "../../core/operations/operation.js";
@@ -13,10 +25,10 @@ import type { Slot } from "../../core/storage/slot.js";
 import { chosenForm } from "../../instances/tidy.js";
 import { type borrow, Error, is, move, type mut, type uint32 } from "../../platform/core.js";
 import { appendRow, createList, rowAt, rowCount } from "../../platform/list.js";
-import { ConstructorType, StaticValue, type TypeId } from "../../types/rows/type-rows.js";
+import type { TypeId } from "../../types/rows/type-rows.js";
 import type { Effects } from "../../verify/effects/effects.js";
 import { dutyRelease } from "../../verify/state/evidence.js";
-import { type Facts, Group, type Pending, Projected } from "../applications/pending.js";
+import { Facts, Group, type Pending, Projected } from "../applications/pending.js";
 import { BodyEvidence } from "../applications/sites.js";
 
 function level(evidence: BodyEvidence, effects: Effects, type: TypeId): uint32 {
@@ -47,6 +59,9 @@ function choices(projected: Projected, paths: mut<PairIndex>, start: uint32): ui
         }
         for (let j: uint32 = 0; j < rowCount(open.choices); j += 1) {
             const decision = rowAt(open.choices, j);
+            if (decision.subject === null) {
+                continue;
+            }
             const body = paths.count() + 1;
             path = paths.insert(path, open.path, body) ?? body;
             const next = paths.count() + 1;
@@ -70,23 +85,11 @@ function partition(pending: Pending, facts: Facts): Uint32Vector {
         if (projected === null || rowCount(projected.bodies) === 0) {
             continue;
         }
-        let path: uint32 = 0;
         const key = facts.demand.key(i);
         if (key.made()) {
             continue;
         }
-        const actuals = key.actuals;
-        for (let j: uint32 = 0; j < actuals.count; j += 1) {
-            const type = facts.headers.types().argument(actuals, j);
-            const shape = facts.headers.types().at(type).shape;
-            if (is<StaticValue>(shape) || is<ConstructorType>(shape)) {
-                const next = paths.count() + 1;
-                path = paths.insert(path, type.position + 1, next) ?? next;
-            }
-        }
-        const branch = paths.count() + 1;
-        path = paths.insert(path, 0, branch) ?? branch;
-        const decisions = choices(projected, paths, path);
+        const decisions = choices(projected, paths, 0);
         if (decisions === null) {
             continue;
         }
@@ -145,23 +148,61 @@ function required(body: Body, open: TemplateTypes, position: uint32): uint32 | n
     return open.sourceExpression(node.position);
 }
 
+// An exact prefix in the same order, with no discarded fork or inserted conversion.
+// A folded number has to be opened even when every current application folded it alike.
+function intact(body: Body, open: TemplateTypes, whole: Body): boolean {
+    if (
+        rowCount(open.choices) !== 0 ||
+        body.operationCount() !== whole.operationCount() ||
+        open.slots.count() !== whole.rows.slots.count() ||
+        open.expressions.count() !== rowCount(whole.structure().expressions) ||
+        open.bindingCount !== rowCount(whole.structure().bindings) ||
+        open.statementCount !== rowCount(whole.structure().statements)
+    ) {
+        return false;
+    }
+    for (let i: uint32 = 0; i < body.operationCount(); i += 1) {
+        const id = new Id<OperationRow>(i);
+        const actual = body.sourcePhase(body.structure().link(id).point);
+        const expected = whole.structure().link(id).point;
+        if (
+            actual.conversion ||
+            actual.point.phase !== expected.phase ||
+            actual.point.node.position !== expected.node.position ||
+            is<ExpressionRef>(actual.point.node) !== is<ExpressionRef>(expected.node)
+        ) {
+            return false;
+        }
+    }
+    return true;
+}
+
 export class Forms {
-    private readonly paths: PairIndex;
+    private readonly pending: borrow<Pending, pending>;
+    private readonly facts: borrow<Facts, facts>;
+    private readonly proof: borrow<Proof, proof>;
+    private readonly symbolic: borrow<Demand, symbolic>;
     private readonly groups: Uint32Vector;
-    private readonly initial: PairIndex;
+    private readonly roots: Uint32Vector;
+    private readonly completed: Uint32Vector;
+    private readonly paths: PairIndex;
     private readonly maximum: Duties;
     private readonly failures: PairIndex;
-    private readonly own: PairIndex;
 
-    constructor(pending: Pending, facts: Facts, effects: Effects, constants: Arena<Constant>) {
-        const groups = facts.demand.early ? zeros(pending.published) : partition(pending, facts);
-        let shared = zeros(groups.count());
-        for (let i: uint32 = 0; i < groups.count(); i += 1) {
-            const name = groups.at(i);
-            if (name !== 0 && name !== i + 1) {
-                shared.replace(name - 1, 1);
-            }
+    constructor(
+        pending: Pending,
+        facts: Facts,
+        effects: Effects,
+        constants: Arena<Constant>,
+        proof: Proof,
+        symbolic: Demand,
+    ) {
+        if (facts.demand.symbolic || !symbolic.symbolic || facts.demand.early) {
+            throw new Error("The open and closed tables of a form must be distinct");
         }
+        const groups = partition(pending, facts);
+        let roots = new Uint32Vector(groups.count());
+        let candidates = zeros(groups.count());
         let paths = new PairIndex();
         let initial = new PairIndex();
         let maximum = new Duties();
@@ -169,122 +210,252 @@ export class Forms {
         let own = new PairIndex();
         for (let i: uint32 = 0; i < pending.published; i += 1) {
             const name = groups.at(i);
-            if (name === 0 || shared.at(name - 1) === 0) {
+            if (name === 0) {
                 continue;
+            }
+            if (name === i + 1) {
+                roots.append(i);
             }
             const projected = rowAt(pending.groups, i);
             if (projected === null) {
-                continue;
+                throw new Error("A form requires a pending application");
             }
+            const definition = proof.template(facts.demand.at(i));
+            let exact = rowCount(projected.bodies) === definition.whole.count();
             for (let b: uint32 = 0; b < rowCount(projected.bodies); b += 1) {
                 const body = rowAt(projected.bodies, b);
                 const open: borrow<TemplateTypes | null> = body.rows.template;
-                if (open === null) {
+                if (open === null || open.path >= definition.whole.count()) {
                     throw new Error("Missing template path in a shared form");
                 }
+                exact = exact && open.path === b && intact(body, open, definition.whole.body(open.path));
                 const member = pathId(paths, i, open.path);
                 const family = pathId(paths, name - 1, open.path);
+                const id: BodyId = b === 0 ? new Id<InstanceKey>(i) : new Id<ClosureKey>(pending.firsts.at(i) + b - 1);
+                const evidence = new BodyEvidence(constants, facts.demand, facts.headers, id);
+                const course = new Course(body, effects, evidence, askRight);
                 for (let j: uint32 = 0; j < body.operationCount(); j += 1) {
                     const op = body.row(new Id<OperationRow>(j)).operation;
-                    if (!is<Call>(op) || !is<Id<InstanceKey>>(op.target) || !effects.fails(op.target)) {
+                    if (!is<Call>(op)) {
                         continue;
                     }
                     const expression = required(body, open, j);
-                    if (expression !== null) {
+                    if (expression !== null && outcomeOf(course, op).fails) {
                         failures.insert(family, expression, 1);
                         own.insert(member, expression, 1);
                     }
                 }
-                const id: BodyId = b === 0 ? new Id<InstanceKey>(i) : new Id<ClosureKey>(pending.firsts.at(i) + b - 1);
-                const evidence = new BodyEvidence(constants, facts.demand, facts.headers, id);
                 for (let j: uint32 = 0; j < open.slots.count(); j += 1) {
                     const slot = body.slot(new Id<Slot>(j));
                     if (!slot.content.owned() || !facts.headers.types().open(open.slots.at(j))) {
                         continue;
                     }
                     const value = level(evidence, effects, slot.type);
-                    if (value !== 0) {
-                        const site = open.sourceSlot(j);
-                        initial.insert(member, site, value);
-                        maximum.include(family, site, value);
+                    const site = open.sourceSlot(j);
+                    initial.insert(member, site, value);
+                    maximum.include(family, site, value);
+                }
+            }
+            if (exact) {
+                candidates.replace(i, 1);
+            }
+        }
+        // The maxima must be final before any application can be reused.
+        let completed = zeros(groups.count());
+        for (let i: uint32 = 0; i < groups.count(); i += 1) {
+            if (candidates.at(i) === 0) {
+                continue;
+            }
+            const first = groups.at(i) - 1;
+            const projected = rowAt(pending.groups, i);
+            if (projected === null || completed.at(first) !== 0) {
+                continue;
+            }
+            let equal = true;
+            for (let b: uint32 = 0; equal && b < rowCount(projected.bodies); b += 1) {
+                const body = rowAt(projected.bodies, b);
+                const open: borrow<TemplateTypes | null> = body.rows.template;
+                const member = paths.lookup(i, b);
+                const family = paths.lookup(first, b);
+                if (open === null || family === null || member === null) {
+                    throw new Error("Missing application path in complete form");
+                }
+                for (let j: uint32 = 0; equal && j < open.slots.count(); j += 1) {
+                    const site = open.sourceSlot(j);
+                    equal = maximum.at(family, site) === (initial.lookup(member, site) ?? 0);
+                }
+                for (let j: uint32 = 0; equal && j < rowCount(open.calls); j += 1) {
+                    if (is<RequirementKey>(rowAt(open.calls, j))) {
+                        const site = open.sourceExpression(j);
+                        equal = failures.lookup(family, site) === null || own.lookup(member, site) !== null;
                     }
                 }
             }
-        }
-        this.paths = move(paths);
-        this.groups = move(groups);
-        this.initial = move(initial);
-        this.maximum = move(maximum);
-        this.failures = move(failures);
-        this.own = move(own);
-    }
-
-    private marks(at: uint32, name: uint32, source: Body): PairIndex | null {
-        const open: borrow<TemplateTypes | null> = source.rows.template;
-        if (open === null) {
-            throw new Error("Missing template in a shared form");
-        }
-        const member = this.paths.lookup(at, open.path);
-        const family = this.paths.lookup(name - 1, open.path);
-        if (member === null || family === null) {
-            return null;
-        }
-        let joined = new PairIndex();
-        for (let i: uint32 = 0; i < open.slots.count(); i += 1) {
-            const site = open.sourceSlot(i);
-            const need = this.maximum.at(family, site);
-            if (need > (this.initial.lookup(member, site) ?? 0)) {
-                joined.insert(i, 0, need);
+            if (equal) {
+                completed.replace(first, i + 1);
             }
         }
-        if (this.failures.count() !== 0) {
+        this.pending = pending;
+        this.facts = facts;
+        this.proof = proof;
+        this.symbolic = symbolic;
+        this.groups = move(groups);
+        this.roots = move(roots);
+        this.paths = move(paths);
+        this.maximum = move(maximum);
+        this.failures = move(failures);
+        this.completed = move(completed);
+    }
+
+    count(): uint32 {
+        return this.roots.count();
+    }
+
+    complete(form: uint32): uint32 | null {
+        const chosen = this.completed.at(this.roots.at(form));
+        return chosen === 0 ? null : chosen - 1;
+    }
+
+    private marks(first: uint32, source: Body, open: TemplateTypes): PairIndex {
+        const family = this.paths.lookup(first, open.path);
+        let joined = new PairIndex();
+        if (family !== null) {
+            for (let i: uint32 = 0; i < open.slots.count(); i += 1) {
+                const need = this.maximum.at(family, open.sourceSlot(i));
+                if (need !== 0) {
+                    joined.insert(i, 0, need);
+                }
+            }
             for (let i: uint32 = 0; i < source.operationCount(); i += 1) {
                 const op = source.row(new Id<OperationRow>(i)).operation;
-                if (!is<Call>(op) || !is<Id<InstanceKey>>(op.target)) {
+                if (!is<Call>(op)) {
                     continue;
                 }
                 const expression = required(source, open, i);
-                if (
-                    expression !== null &&
-                    this.failures.lookup(family, expression) !== null &&
-                    this.own.lookup(member, expression) === null
-                ) {
+                if (expression !== null && this.failures.lookup(family, expression) !== null) {
                     joined.insert(i, 1, 1);
                 }
             }
         }
-        if (joined.count() === 0) {
-            return null;
-        }
         return move(joined);
     }
 
-    additional(group: Group, stamps: mut<BodyStamps>): Group | null {
-        const at = group.instance.position;
-        const name = this.groups.at(at);
-        if (name === 0 || this.paths.lookup(at, 0) === null) {
+    joined(form: uint32, stamps: mut<BodyStamps>, reports: mut<Reports>): Group | null {
+        if (this.complete(form) !== null) {
+            return null;
+        }
+        const first = this.roots.at(form);
+        const declaration = this.facts.demand.at(first);
+        const template = this.proof.template(declaration);
+        const root = this.proof.root(declaration);
+        const member = rowAt(this.pending.groups, first);
+        if (member === null) {
+            throw new Error("Missing form member");
+        }
+        let choices = new PairIndex();
+        for (let b: uint32 = 0; b < rowCount(member.bodies); b += 1) {
+            const open: borrow<TemplateTypes | null> = rowAt(member.bodies, b).rows.template;
+            if (open === null) {
+                throw new Error("No source for a checked choice");
+            }
+            const whole = template.whole.body(open.path);
+            for (let j: uint32 = 0; j < rowCount(open.choices); j += 1) {
+                const choice = rowAt(open.choices, j);
+                if (choice.subject !== null) {
+                    choices.insert(whole.rows.owner.serial, choice.source, choice.yes ? surelyTrue : surelyFalse);
+                }
+            }
+        }
+        const part = template.replay(choices, this.proof.shared.constants, reports, stamps);
+        if (part === null) {
             return null;
         }
         let bodies = createList<Body>();
-        for (let b: uint32 = 0; b < rowCount(group.projected.bodies); b += 1) {
-            const source = rowAt(group.projected.bodies, b);
-            const marks = this.marks(at, name, source);
-            if (marks === null && rowCount(bodies) === 0) {
-                continue;
+        let arrows = new Uint32Vector(part.count());
+        let path: uint32 = 0;
+        for (let b: uint32 = 0; b < part.count(); b += 1) {
+            if (b !== 0) {
+                const arrow = part.closures.at(b - 1);
+                while (path < template.whole.closures.count() && !template.whole.closures.at(path).same(arrow)) {
+                    path += 1;
+                }
+                if (path >= template.whole.closures.count()) {
+                    throw new Error("Missing arrow in the whole proof");
+                }
+                arrows.append(arrow.position);
+                path += 1;
             }
-            // Verification numbers the arrows by their position in the group.
-            // Keep the entire group in order, copying nothing until the first change.
-            while (rowCount(bodies) < b) {
-                const previous = rowAt(group.projected.bodies, rowCount(bodies));
-                appendRow(bodies, chosenForm(previous, stamps));
+            const code = part.code(b);
+            const types = this.facts.headers.types();
+            let open = origins(this.proof.shared, code, template.whole.body(path), path, null, this.symbolic, types);
+            if (b === 0) {
+                const result = types.resultType(this.symbolic.header(root.position).signature);
+                open.signature = types.kind(result).same(kindVoid) ? null : result;
             }
-            let body = chosenForm(source, stamps);
-            body.rows.joined = move(marks);
+            let body = chosenForm(code.body, stamps);
+            body.rows.joined = this.marks(first, body, open);
+            body.rows.template = move(open);
             appendRow(bodies, move(body));
         }
-        if (rowCount(bodies) === 0) {
-            return null;
+        let projected = new Projected(move(bodies), null, 0);
+        projected.arrows = move(arrows);
+        return new Group(root, template.range.closures, move(projected));
+    }
+
+    verify(stamps: mut<BodyStamps>, rows: mut<ProgramRows>, reports: mut<Reports>): boolean {
+        const facts = new Facts(this.facts.headers, this.symbolic);
+        const groups = new Groups(facts, this.proof.effects());
+        const before = reports.findingCount();
+        let obligations = new Demands();
+        let workers = new Threads();
+        for (let f: uint32 = 0; f < this.count(); f += 1) {
+            if (this.complete(f) !== null) {
+                continue;
+            }
+            const form = this.joined(f, stamps, reports);
+            if (form === null) {
+                return false;
+            }
+            let verified = groups.check(move(form), this.proof.shared.constants, obligations, workers, reports);
+            if (verified === null || reports.findingCount() !== before) {
+                return false;
+            }
+            const first = this.roots.at(f);
+            while (verified.count() !== 0) {
+                const checked = verified.take();
+                const template: borrow<TemplateTypes | null> = checked.body.rows.template;
+                if (template === null) {
+                    throw new Error("Missing correspondence for a joined proof");
+                }
+                const path = template.path;
+                const index = rows.written.add(move(checked));
+                if (rows.writtenAt.insert(first, path, index.position) !== null) {
+                    throw new Error("Duplicate proof for a written body");
+                }
+            }
         }
-        return new Group(group.instance, group.first, new Projected(move(bodies), null, 0));
+        if (!obligations.solve(reports) || !workers.solve(reports)) {
+            return false;
+        }
+        for (let i: uint32 = 0; i < this.groups.count(); i += 1) {
+            const name = this.groups.at(i);
+            if (name === 0) {
+                continue;
+            }
+            const chosen = this.completed.at(name - 1);
+            const owner = chosen === 0 ? name - 1 : chosen - 1;
+            rows.proofOf.insert(i, 0, owner);
+            const projected = rowAt(this.pending.groups, i);
+            if (projected !== null) {
+                for (let b: uint32 = 1; b < rowCount(projected.bodies); b += 1) {
+                    const open: borrow<TemplateTypes | null> = rowAt(projected.bodies, b).rows.template;
+                    if (open === null) {
+                        throw new Error("No source path for a proof member");
+                    }
+                    rows.proofOf.insert(i, open.path, this.pending.firsts.at(i) + b - 1);
+                }
+            }
+        }
+        return true;
     }
 }

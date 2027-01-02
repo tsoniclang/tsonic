@@ -1,4 +1,5 @@
 /** [lld]
+ * On replay, read only the recorded type tests by whole stamp and operation. Leave number terms open.
  * At an application, propagate constant scalar inputs through pure operations and
  * immutable transfers. Feed their comparisons into the same truth and choice walk
  * as a static boolean. A fault, overflow or unknown input supplies no answer. Keep
@@ -14,6 +15,7 @@
  * across compaction. Do not select a callee here.
  */
 
+import type { PairIndex } from "../base/identity/pair-index.js";
 import { design } from "../design.js";
 import type { Arena } from "../base/identity/arena.js";
 import type { Body } from "../core/bodies/body.js";
@@ -36,6 +38,7 @@ export function active<Q extends Question>(
     ways: Ways,
     constants: Arena<Constant>,
     reports: mut<Reports>,
+    decisions: PairIndex | null,
 ): Kept | null {
     design();
 }

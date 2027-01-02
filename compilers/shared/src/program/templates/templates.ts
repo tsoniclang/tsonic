@@ -70,8 +70,10 @@ export class Proof {
     // What the bodies call and what ties them, before anything is spread.
     threads: Threads;
     private outgoing: Callers<Runner>;
+    private solved: Effects | null;
 
     constructor() {
+        this.solved = null;
         this.definitions = new PairIndex();
         this.fragments = new PairIndex();
         this.bodies = new Arena<Template>();
@@ -79,6 +81,14 @@ export class Proof {
         this.roots = new IdList<InstanceKey>();
         this.threads = new Threads();
         this.outgoing = new Callers<Runner>(0, new IdList<Runner>());
+    }
+
+    effects(): borrow<Effects, this> {
+        const effects: borrow<Effects | null> = this.solved;
+        if (effects === null) {
+            throw new Error("Missing settled symbolic effects");
+        }
+        return effects;
     }
 
     root(id: DeclarationId): InstanceId {
@@ -286,6 +296,9 @@ export class Proof {
         demands.solve(reports);
         this.outgoing = threads.outgoing();
         this.threads = move(threads);
+        if (sources.settled) {
+            this.solved = move(effects);
+        }
         return !reports.stopped() && reports.findingCount() === before;
     }
 }
@@ -361,13 +374,16 @@ export class Templates {
         this: mut<Templates>,
         bindings: Bindings,
         headers: mut<Headers>,
+        group: mut<Demand>,
         reports: mut<Reports>,
         stamps: mut<BodyStamps>,
     ): boolean {
-        let group = new Demand(bindings, demandProof);
+        if (!this.sources.settled || this.groups.count() !== 0 || !group.symbolic || group.count() !== 0) {
+            throw new Error("The final proof requires a fresh symbolic table");
+        }
         for (let i: uint32 = 0; i < bindings.count(); i += 1) {
             const id = bindings.declarationAt(i);
-            if (!headers.hasBody(bindings, id) || this.has(id) || !generic(bindings, headers, id)) {
+            if (!headers.hasBody(bindings, id) || !generic(bindings, headers, id)) {
                 continue;
             }
             if (group.reserveDefinition(headers, id, reports) === null) {
@@ -379,6 +395,23 @@ export class Templates {
             headers.implementationDomains(bindings.syntax(), reports) &&
             !reports.hasErrors()
         );
+    }
+
+    finalProof(headers: Headers, group: Demand): borrow<Proof | null, this> {
+        if (!group.symbolic || !this.sources.settled || this.groups.count() !== (group.count() === 0 ? 0 : 1)) {
+            throw new Error("Inconsistent final symbolic table");
+        }
+        const bindings: borrow<Bindings> = group.bindings;
+        for (let i: uint32 = 0; i < bindings.count(); i += 1) {
+            const id = bindings.declarationAt(i);
+            if (headers.hasBody(bindings, id) && generic(bindings, headers, id)) {
+                const position = this.at(id).root(id).position;
+                if (position >= group.count() || group.key(position).made() || !group.at(position).same(id)) {
+                    throw new Error("Missing definition in final symbolic table");
+                }
+            }
+        }
+        return group.count() === 0 ? null : this.proof(0);
     }
 
     proof(position: uint32): borrow<Proof, this> {

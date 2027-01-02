@@ -29,13 +29,17 @@ import type { Slot, SlotId } from "../storage/slot.js";
 import type { PassingMode, TypeId, TypeRow } from "../../types/rows/type-rows.js";
 
 /** [lld] A decision from the original ordered operations. The destination is the retained
- * decision or the boundary of its selected arm in the resulting operations. */
+ * decision or the boundary of its selected arm in the resulting operations.
+ * A subject names the open type tested at source. Only these answers participate in an open proof.
+ * A folded fork has no subject and describes the closed projection alone. */
 export class Branch implements ImplicitlyCopyable {
     readonly source: uint32;
     readonly destination: uint32;
     readonly yes: boolean;
 
-    constructor(source: uint32, destination: uint32, yes: boolean) {
+    readonly subject: TypeId | null;
+
+    constructor(source: uint32, destination: uint32, yes: boolean, subject: TypeId | null) {
         design();
     }
 }

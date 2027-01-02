@@ -21,6 +21,7 @@ import type { DeclarationId } from "../../names/declarations/declaration.js";
 import type { Bindings } from "../../names/resolution/scopes.js";
 import { type borrow, type mut, type owned, type uint32 } from "../../platform/core.js";
 import type { Headers } from "../../signatures/contracts/completed.js";
+import type { Effects } from "../../verify/effects/effects.js";
 import { Threads, type ThreadTie } from "../../verify/obligations/threads.js";
 import { Demand } from "../applications/demand.js";
 import { ApplicationOutput, Shared } from "../applications/instantiate.js";
@@ -57,6 +58,11 @@ export class Proof {
     threads: Threads;
 
     constructor() {
+        design();
+    }
+
+    /** [lld] The effects solved for this proof's symbolic applications. Only the settled proof retains them. */
+    effects(): borrow<Effects, this> {
         design();
     }
 
@@ -117,9 +123,16 @@ export class Templates {
         this: mut<Templates>,
         bindings: Bindings,
         headers: mut<Headers>,
+        group: mut<Demand>,
         reports: mut<Reports>,
         stamps: mut<BodyStamps>,
     ): boolean {
+        design();
+    }
+
+    /** [lld] Require one settled group containing every generic definition with a body.
+     * Match every root to its own symbolic declaration. Null only for an empty symbolic table. */
+    finalProof(headers: Headers, group: Demand): borrow<Proof | null, this> {
         design();
     }
 

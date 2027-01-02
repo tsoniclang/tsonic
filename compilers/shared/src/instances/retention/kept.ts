@@ -25,6 +25,7 @@ export class Kept {
     private inputs: Uint32Vector;
     private results: PairIndex;
     private matches: Uint32Vector;
+    private answers: Uint32Vector;
     private choices: Uint32Vector;
     // A retained transfer can need a second operation after substitution.
     private marks: Uint32Vector;
@@ -40,6 +41,7 @@ export class Kept {
         this.inputs = new Uint32Vector(0xffff_ffff);
         this.results = new PairIndex();
         this.matches = new Uint32Vector(operations);
+        this.answers = new Uint32Vector(operations);
         this.choices = zeros(operations);
         this.marks = zeros(operations);
         this.firsts = zeros(operations);
@@ -77,6 +79,18 @@ export class Kept {
         }
         const value = this.matches.at(id.position);
         return value === 0 ? null : new Id<TypeRow>(value - 1);
+    }
+
+    answer(this: mut<Kept>, id: OperationId, yes: boolean): void {
+        if (this.answers.count() === 0) {
+            this.answers = zeros(this.marks.count());
+        }
+        this.answers.replace(id.position, yes ? 2 : 1);
+    }
+
+    answered(id: OperationId): boolean | null {
+        const value: uint32 = this.answers.count() === 0 ? 0 : this.answers.at(id.position);
+        return value === 0 ? null : value === 2;
     }
 
     hasMatches(): boolean {
@@ -162,6 +176,9 @@ export class Kept {
             }
             this.marks.replace(id.position, 0);
             this.choices.replace(id.position, 0);
+            if (this.answers.count() !== 0) {
+                this.answers.replace(id.position, 0);
+            }
             if (this.hasMatches()) {
                 this.matches.replace(id.position, 0);
             }

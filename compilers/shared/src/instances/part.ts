@@ -347,7 +347,15 @@ function choices(body: Body, kept: Kept): List<Branch> {
         const id = new Id<OperationRow>(i);
         const answer = kept.chosen(id);
         if (answer !== null) {
-            appendRow(decisions, new Branch(i, destination, answer));
+            appendRow(decisions, new Branch(i, destination, answer, null));
+        }
+        const tested = kept.answered(id);
+        if (tested !== null) {
+            const test = body.row(id).operation;
+            if (!is<Test>(test)) {
+                throw new Error("A recorded type answer must name its test");
+            }
+            appendRow(decisions, new Branch(i, destination, tested, test.view));
         }
         destination += kept.width(id);
     }
@@ -479,6 +487,7 @@ export function select<Q extends Question, C extends Codes>(
     closures: IdList<ClosureKey>,
     constants: Arena<Constant>,
     reports: mut<Reports>,
+    decisions: PairIndex | null,
 ): Selection | null {
     let bodies = createList<Trimmed | null>();
     let places = new PairIndex();
@@ -495,7 +504,7 @@ export function select<Q extends Question, C extends Codes>(
     for (let next: uint32 = 0; next < reached.count(); next += 1) {
         const position = reached.at(next);
         const body = codes.body(position);
-        let kept = active(question, body, codes.ways(position), constants, reports);
+        let kept = active(question, body, codes.ways(position), constants, reports, decisions);
         if (kept === null) {
             return null;
         }
@@ -526,5 +535,9 @@ export function select<Q extends Question, C extends Codes>(
         }
         exchangeRow<Trimmed | null>(bodies, position, new Trimmed(move(kept), move(uses)));
     }
-    return new Selection(move(bodies), changed || reached.count() !== codes.count(), question.closed());
+    return new Selection(
+        move(bodies),
+        changed || reached.count() !== codes.count(),
+        question.closed() || decisions !== null,
+    );
 }

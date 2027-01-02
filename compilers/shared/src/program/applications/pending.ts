@@ -43,6 +43,7 @@ export class Facts {
 export class Projected {
     // Only a requested inspection keeps this completed substitution until publication.
     relocation: PairIndex | null;
+    arrows: Uint32Vector | null;
     bodies: List<Body>;
     readonly ways: List<Ways> | null;
     readonly omissions: uint32;
@@ -50,6 +51,7 @@ export class Projected {
     constructor(bodies: owned<List<Body>>, ways: owned<List<Ways> | null>, omissions: uint32) {
         this.omissions = omissions;
         this.relocation = null;
+        this.arrows = null;
         this.bodies = move(bodies);
         this.ways = move(ways);
     }

@@ -16,6 +16,15 @@ import { type List } from "../../platform/list.js";
 import type { TypeId } from "../../types/rows/type-rows.js";
 
 export class Kept {
+    /** [lld] Save the truth of a decided type test even when its value disappears.
+     * Clear it on a loop rewind. A folded numeric condition has no such entry. */
+    answer(this: mut<Kept>, id: OperationId, yes: boolean): void {
+        design();
+    }
+    answered(id: OperationId): boolean | null {
+        design();
+    }
+
     expanded: boolean;
     lists: List<IdList<OperationRow>>;
     count: uint32;

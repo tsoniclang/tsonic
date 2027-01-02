@@ -31,6 +31,9 @@ export class Facts {
 export class Projected {
     // Only a requested inspection keeps this completed substitution until publication.
     relocation: PairIndex | null;
+    /** [lld] A replay uses the closure keys of the symbolic group. The surviving arrows
+     * need not be consecutive. Null for an ordinary contiguous group. */
+    arrows: Uint32Vector | null;
     bodies: List<Body>;
     readonly ways: List<Ways> | null;
     readonly omissions: uint32;

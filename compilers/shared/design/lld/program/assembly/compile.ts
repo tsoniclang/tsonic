@@ -12,6 +12,8 @@
  * Apply the same omittedAlias rule as the binder before publishing any alias spelling.
  * Publish nonparametric aliases of closed classes, interface applications and structural types from program modules once per declaration, with visibility from the binder. Keep them separate from library exports. Do not select any new body or layout for a name.
  * Close the proofs of native bounds and checked captures after layout construction and before handing off the program.
+ * After evaluation discard all provisional proofs. Own a fresh symbolic Demand alongside the closed
+ * Demand through Bodies.finish. Never publish the demands or use either to interpret the other's ids.
  * Owns: Sequence the stages, check every selected body and publish reachable instances
  * Excludes: Admission
  * Publish the name of every declaration printed by a closed type, including

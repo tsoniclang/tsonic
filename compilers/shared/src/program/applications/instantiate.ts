@@ -137,6 +137,101 @@ function copyOwner(key: CopyTarget, map: Relocation, demand: Demand, types: Type
     return new InstanceKey(null, owner, noArguments, null);
 }
 
+export function origins(
+    shared: Shared,
+    code: Code,
+    whole: Body,
+    path: uint32,
+    map: Relocation | null,
+    demand: Demand,
+    types: Types,
+): TemplateTypes {
+    const body: borrow<Body> = code.body;
+    let choices = createList<Branch>();
+    for (let i: uint32 = 0; i < rowCount(code.choices); i += 1) {
+        appendRow(choices, rowAt(code.choices, i));
+    }
+    let steps = new IdList<TypeRow>();
+    for (let i: uint32 = 0; i < body.rows.steps.count(); i += 1) {
+        steps.append(stepType(body.step(new Id<Step>(i))));
+    }
+    let slots = new IdList<TypeRow>();
+    for (let i: uint32 = 0; i < body.rows.slots.count(); i += 1) {
+        slots.append(body.rows.slots.at(new Id<Slot>(i)).type);
+    }
+    let declared = new IdList<TypeRow>();
+    let identities = createList<TypeIdentity>();
+    let calls = createList<InstanceKey | RequirementKey | null>();
+    const expressions: borrow<List<ExpressionRow>> = body.structure().expressions;
+    for (let i: uint32 = 0; i < rowCount(expressions); i += 1) {
+        declared.append(rowAt(expressions, i).type);
+        const kind: borrow<ExpressionKind<Child, Target, Pause> | OpenScalar | OpenQuotation> = rowAt(
+            expressions,
+            i,
+        ).kind;
+        if (is<Literal>(kind)) {
+            const value = shared.constants.at(kind.constant);
+            if (is<TypeKeyConstant>(value) && types.open(value.subject)) {
+                appendRow(identities, new TypeIdentity(i, value.subject));
+            }
+        }
+        const key = is<InvocationNode<Child, Target>>(kind) ? kind.target : null;
+        if (is<CopyTarget>(key)) {
+            appendRow<InstanceKey | RequirementKey | null>(
+                calls,
+                map === null ? null : copyOwner(key, map, demand, types),
+            );
+            continue;
+        }
+        if (is<RequirementTarget>(key)) {
+            const head = key.head;
+            if (is<Id<TypeRow>>(head)) {
+                appendRow<InstanceKey | RequirementKey | null>(
+                    calls,
+                    new RequirementKey(key.owner, head, key.requirement, key.actuals, key.signature),
+                );
+                continue;
+            }
+        }
+        appendRow<InstanceKey | RequirementKey | null>(
+            calls,
+            is<Id<InstanceKey>>(key)
+                ? shared.applications.at(key)
+                : is<Id<ExternalKey>>(key)
+                  ? shared.externals.at(key)
+                  : null,
+        );
+    }
+    const positions: borrow<TemplatePositions | null> = code.positions;
+    const owner = whole.rows.owner;
+    if ((positions === null ? body.rows.owner.serial : positions.owner.serial) !== owner.serial) {
+        throw new Error("Missing selection plan for template path");
+    }
+    let template = new TemplateTypes(
+        body,
+        path,
+        move(choices),
+        move(steps),
+        move(slots),
+        move(declared),
+        positions === null
+            ? new TemplatePositions(
+                  owner,
+                  createList<PhaseShift>(),
+                  null,
+                  null,
+                  null,
+                  null,
+                  rowCount(whole.structure().statements),
+                  rowCount(whole.structure().bindings),
+              )
+            : positions.copy(),
+    );
+    template.identities = move(identities);
+    template.calls = move(calls);
+    return move(template);
+}
+
 // Writes what one application contains of a template.
 class Filling {
     private readonly part: borrow<Part, part>;
@@ -582,97 +677,6 @@ class Filling {
         return types.kind(result).same(kindVoid) ? null : result;
     }
 
-    private origins(
-        code: Code,
-        whole: Body,
-        path: uint32,
-        map: Relocation,
-        demand: Demand,
-        types: Types,
-    ): TemplateTypes {
-        const body: borrow<Body> = code.body;
-        let choices = createList<Branch>();
-        for (let i: uint32 = 0; i < rowCount(code.choices); i += 1) {
-            appendRow(choices, rowAt(code.choices, i));
-        }
-        let steps = new IdList<TypeRow>();
-        for (let i: uint32 = 0; i < body.rows.steps.count(); i += 1) {
-            steps.append(stepType(body.step(new Id<Step>(i))));
-        }
-        let slots = new IdList<TypeRow>();
-        for (let i: uint32 = 0; i < body.rows.slots.count(); i += 1) {
-            slots.append(body.rows.slots.at(new Id<Slot>(i)).type);
-        }
-        let declared = new IdList<TypeRow>();
-        let identities = createList<TypeIdentity>();
-        let calls = createList<InstanceKey | RequirementKey | null>();
-        const expressions: borrow<List<ExpressionRow>> = body.structure().expressions;
-        for (let i: uint32 = 0; i < rowCount(expressions); i += 1) {
-            declared.append(rowAt(expressions, i).type);
-            const kind: borrow<ExpressionKind<Child, Target, Pause> | OpenScalar | OpenQuotation> = rowAt(
-                expressions,
-                i,
-            ).kind;
-            if (is<Literal>(kind)) {
-                const value = this.shared.constants.at(kind.constant);
-                if (is<TypeKeyConstant>(value) && types.open(value.subject)) {
-                    appendRow(identities, new TypeIdentity(i, value.subject));
-                }
-            }
-            const key = is<InvocationNode<Child, Target>>(kind) ? kind.target : null;
-            if (is<CopyTarget>(key)) {
-                appendRow<InstanceKey | RequirementKey | null>(calls, copyOwner(key, map, demand, types));
-                continue;
-            }
-            if (is<RequirementTarget>(key)) {
-                const head = key.head;
-                if (is<Id<TypeRow>>(head)) {
-                    appendRow<InstanceKey | RequirementKey | null>(
-                        calls,
-                        new RequirementKey(key.owner, head, key.requirement, key.actuals, key.signature),
-                    );
-                    continue;
-                }
-            }
-            appendRow<InstanceKey | RequirementKey | null>(
-                calls,
-                is<Id<InstanceKey>>(key)
-                    ? this.shared.applications.at(key)
-                    : is<Id<ExternalKey>>(key)
-                      ? this.shared.externals.at(key)
-                      : null,
-            );
-        }
-        const positions: borrow<TemplatePositions | null> = code.positions;
-        const owner = whole.rows.owner;
-        if ((positions === null ? body.rows.owner.serial : positions.owner.serial) !== owner.serial) {
-            throw new Error("Missing selection plan for template path");
-        }
-        let template = new TemplateTypes(
-            body,
-            path,
-            move(choices),
-            move(steps),
-            move(slots),
-            move(declared),
-            positions === null
-                ? new TemplatePositions(
-                      owner,
-                      createList<PhaseShift>(),
-                      null,
-                      null,
-                      null,
-                      null,
-                      rowCount(whole.structure().statements),
-                      rowCount(whole.structure().bindings),
-                  )
-                : positions.copy(),
-        );
-        template.identities = move(identities);
-        template.calls = move(calls);
-        return move(template);
-    }
-
     // Null after a finding or if the work is refused.
     bodies(
         whole: Part,
@@ -713,7 +717,7 @@ class Filling {
                 const fields = new SharedFields(headers.types(), shapes);
                 const code = this.part.code(i);
                 const change = new BodySpecialization(fields, map);
-                let template = this.origins(code, whole.body(path), path, map, demand, headers.types());
+                let template = origins(this.shared, code, whole.body(path), path, map, demand, headers.types());
                 if (i === 0) {
                     template.signature = this.signature(headers);
                 }

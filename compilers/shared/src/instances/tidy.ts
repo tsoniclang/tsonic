@@ -237,7 +237,7 @@ function projectTemplate(body: Body, rows: mut<BodyRows>, uses: Uses, kept: Kept
             after += kept.width(new Id<OperationRow>(before));
             before += 1;
         }
-        appendRow(choices, new Branch(branch.source, after, branch.yes));
+        appendRow(choices, new Branch(branch.source, after, branch.yes, branch.subject));
     }
     let expressions = new IdList<TypeRow>();
     let identities = createList<TypeIdentity>();
@@ -413,10 +413,6 @@ export function withoutIdleRows(body: owned<Body>, kept: Kept, stamps: mut<BodyS
 }
 
 export function chosenForm(body: Body, stamps: mut<BodyStamps>): Body {
-    const open: borrow<TemplateTypes | null> = body.rows.template;
-    if (open === null) {
-        throw new Error("Expected a template for a written form");
-    }
     const all = allOf(body);
     const uses = new Uses(body, all);
     if (!complete(uses)) {

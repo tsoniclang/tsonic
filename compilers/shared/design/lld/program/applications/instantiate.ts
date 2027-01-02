@@ -39,6 +39,9 @@
  * type on the input, collection arguments and all returned typed keys.
  */
 
+import type { Body, TemplateTypes } from "../../core/bodies/body.js";
+import type { Code } from "../../instances/part.js";
+import type { Types } from "../../types/formation/formation.js";
 import { design } from "../../design.js";
 import type { BodyStamps } from "../../core/bodies/structure.js";
 import { Projected } from "./pending.js";
@@ -86,6 +89,20 @@ export class ApplicationOutput {
     constructor(index: uint32, constants: mut<Arena<Constant>>, literals: mut<PairIndex>) {
         design();
     }
+}
+
+/** [lld] Build the declared columns for a projection of a whole template.
+ * Resolve copy targets only for closed relocation. A symbolic copy still has its checked subject. */
+export function origins(
+    shared: Shared,
+    code: Code,
+    whole: Body,
+    path: uint32,
+    map: Relocation | null,
+    demand: Demand,
+    types: Types,
+): TemplateTypes {
+    design();
 }
 
 export class Expansion {

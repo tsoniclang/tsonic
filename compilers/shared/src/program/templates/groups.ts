@@ -134,7 +134,9 @@ export class Groups {
         let codes = createList<Verified>();
         let ways = createList<Ways>();
         for (let i = count; i > 0; i -= 1) {
-            const id: BodyId = i === 1 ? group.instance : new Id<ClosureKey>(group.first + i - 2);
+            const arrows = group.projected.arrows;
+            const id: BodyId =
+                i === 1 ? group.instance : new Id<ClosureKey>(arrows === null ? group.first + i - 2 : arrows.at(i - 2));
             const evidence = new BodyEvidence(constants, this.facts.demand, this.facts.headers, id);
             if (this.hidden.count() !== 0) {
                 this.conceal(rowAt(group.projected.bodies, i - 1), evidence, request, demands);

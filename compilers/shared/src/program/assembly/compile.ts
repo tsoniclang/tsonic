@@ -50,7 +50,7 @@ import {
 } from "../../types/rows/type-rows.js";
 import { checkConstructors } from "../../typing/inputs/construction.js";
 import { preparePrimitives } from "../../typing/context/context.js";
-import { Demand, demandCode } from "../applications/demand.js";
+import { Demand, demandCode, demandProof } from "../applications/demand.js";
 import { Origin, roleWritten } from "../../core/storage/origin.js";
 import {
     aliasesOf,
@@ -275,7 +275,8 @@ function build(
     }
     const places = made.places();
     demand.answers.made = move(made);
-    if (!bodies.prove(bindings, headers, reports)) {
+    let symbolic = new Demand(bindings, demandProof);
+    if (!bodies.prove(bindings, headers, symbolic, reports)) {
         return null;
     }
     if (!bodies.collect(bindings, headers, demand, rows, reports)) {
@@ -284,7 +285,7 @@ function build(
     if (!demand.contracts(headers, reports)) {
         return null;
     }
-    if (!bodies.finish(0, headers, demand, rows, reports)) {
+    if (!bodies.finish(0, headers, demand, symbolic, rows, reports)) {
         return null;
     }
     publishDeclarations(bindings, headers, rows);

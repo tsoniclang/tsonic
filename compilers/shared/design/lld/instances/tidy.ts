@@ -1,4 +1,5 @@
 /** [lld]
+ * Carry the subject of every decided type test across compaction.
  * Owns: Write a body with the kept rows only, in their old order and with new numbers
  * Retain the path in Template.whole when compacting an application or preparing a body for another proof.
  * Project type identity sites with the same expression selection. Drop a removed
@@ -98,6 +99,8 @@ export function withoutIdleRows(body: owned<Body>, kept: Kept, stamps: mut<BodyS
 
 /** [lld] Copy the chosen form only to verify additional static requirements. Require
  * the full set of rows with identical numbering. Retain declaration and call positions. */
+/** [lld] Copy a retained projection at its own numbering for the joined marks.
+ * A symbolic projection acquires its declared columns from origins after the copy. */
 export function chosenForm(body: Body, stamps: mut<BodyStamps>): Body {
     design();
 }

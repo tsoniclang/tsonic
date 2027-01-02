@@ -74,7 +74,13 @@ export class Bodies {
         design();
     }
 
-    prove(this: mut<Bodies>, bindings: Bindings, headers: mut<Headers>, reports: mut<Reports>): boolean {
+    prove(
+        this: mut<Bodies>,
+        bindings: Bindings,
+        headers: mut<Headers>,
+        group: mut<Demand>,
+        reports: mut<Reports>,
+    ): boolean {
         design();
     }
 
@@ -246,11 +252,15 @@ export class Bodies {
         design();
     }
 
+    /** [lld] Early evaluation supplies no symbolic table. In the final assembly borrow the symbolic
+     * table and its one settled proof for all open forms. Require the proof of every generic body.
+     * Only the closed table and its own effects and constants verify the individual applications. */
     finish(
         this: mut<Bodies>,
         before: uint32,
         headers: Headers,
         demand: Demand,
+        symbolic: Demand | null,
         rows: mut<ProgramRows>,
         reports: mut<Reports>,
     ): boolean {

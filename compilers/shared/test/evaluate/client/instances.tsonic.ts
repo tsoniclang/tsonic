@@ -235,7 +235,7 @@ function contained(stamps: mut<BodyStamps>, question: mut<Asked>, template: Body
         ways.add(false, !is<Leave>(template.rows.operations.at(new Id<OperationRow>(i)).operation), 0);
     }
     let reports = createReports();
-    const kept = active(question, template, ways, constants, reports);
+    const kept = active(question, template, ways, constants, reports, null);
     if (kept === null) {
         throw new Error("The limit is reached");
     }

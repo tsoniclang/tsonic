@@ -1,3 +1,4 @@
+import type { PairIndex } from "../base/identity/pair-index.js";
 import { Call } from "../core/operations/call.js";
 import type { Arena } from "../base/identity/arena.js";
 import { Table } from "../base/identity/table.js";
@@ -111,6 +112,7 @@ class Walk<Q extends Question> {
     private question: mut<Q, question>;
     private reports: mut<Reports, reports>;
     private readonly asks: boolean;
+    private readonly decisions: borrow<PairIndex | null, decisions>;
     private kept: Kept;
     // What each slot can hold, if it is a truth value without a name.
     private values: Table<Slot, Scalar | null>;
@@ -129,11 +131,19 @@ class Walk<Q extends Question> {
     // The operation behind which each level goes on.
     private positions: Uint32Vector;
 
-    constructor(rows: BodyRows, ways: Ways, constants: Arena<Constant>, question: mut<Q>, reports: mut<Reports>) {
+    constructor(
+        rows: BodyRows,
+        ways: Ways,
+        constants: Arena<Constant>,
+        question: mut<Q>,
+        reports: mut<Reports>,
+        decisions: PairIndex | null,
+    ) {
         this.rows = rows;
         this.ways = ways;
         this.constants = constants;
         this.asks = question.closed();
+        this.decisions = decisions;
         this.question = question;
         this.reports = reports;
         this.kept = new Kept(rows.operations.count());
@@ -182,7 +192,10 @@ class Walk<Q extends Question> {
 
     private stable(slot: SlotId): boolean {
         const role = this.rows.slots.at(slot).role;
-        return this.temporary(slot) || (this.asks && is<SlotUse>(role) && role.same(constantSlot));
+        return (
+            this.temporary(slot) ||
+            ((this.asks || this.decisions !== null) && is<SlotUse>(role) && role.same(constantSlot))
+        );
     }
 
     private scalar(this: mut<Walk<Q>>, id: Id<Constant>): Scalar | null {
@@ -345,7 +358,12 @@ class Walk<Q extends Question> {
 
     private test(this: mut<Walk<Q>>, id: OperationId, operation: Test): void {
         if (!this.asks) {
-            this.note(operation.result, undecided);
+            const choices: borrow<PairIndex | null> = this.decisions;
+            const answer = choices === null ? null : choices.lookup(this.rows.owner.serial, id.position);
+            if (answer !== null) {
+                this.kept.answer(id, answer === surelyTrue);
+            }
+            this.note(operation.result, answer ?? undecided);
             return;
         }
         const place = this.members.place(this.question, operation.place, this.reports);
@@ -356,6 +374,9 @@ class Walk<Q extends Question> {
         this.members.refill(this.question, operation.result, this.reports);
         if (operation.predicate !== null && division.yes !== null) {
             this.kept.match(id, division.yes);
+        }
+        if (division.truth === surelyTrue || division.truth === surelyFalse) {
+            this.kept.answer(id, division.truth === surelyTrue);
         }
         this.note(operation.result, division.truth);
         let answers = new Fork<Region, TypeRow>(this.members.facts.mark());
@@ -826,8 +847,9 @@ export function active<Q extends Question>(
     ways: Ways,
     constants: Arena<Constant>,
     reports: mut<Reports>,
+    decisions: PairIndex | null,
 ): Kept | null {
-    let walk = new Walk<Q>(body.rows, ways, constants, question, reports);
+    let walk = new Walk<Q>(body.rows, ways, constants, question, reports, decisions);
     if (!walk.run(body.root)) {
         return null;
     }

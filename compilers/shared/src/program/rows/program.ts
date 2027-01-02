@@ -132,6 +132,7 @@ export class ProgramRows {
     comments: Comments;
     written: Arena<Verified>;
     writtenAt: PairIndex;
+    proofOf: PairIndex;
     omissions: PairIndex;
     instances: Table<InstanceKey, Instance>;
     closures: Table<ClosureKey, Closure>;
@@ -188,6 +189,7 @@ export class ProgramRows {
         this.comments = new Comments();
         this.written = new Arena<Verified>();
         this.writtenAt = new PairIndex();
+        this.proofOf = new PairIndex();
         this.omissions = new PairIndex();
         this.instances = new Table<InstanceKey, Instance>();
         this.closures = new Table<ClosureKey, Closure>();

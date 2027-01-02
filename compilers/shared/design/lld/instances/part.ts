@@ -1,4 +1,5 @@
 /** [lld]
+ * Preserve whole positions for both a closed projection and a replay of type tests.
  * Owns: The bodies of a group that an instance has, and what they refer to: types, selected targets, constants, arrows
  * Collect direct and external applications in encounter order. Both share the same projection and fit rules.
  * At an application choice, carry the original decision and the operation boundary
@@ -13,6 +14,7 @@
  * Identify an observed occurrence by its retained body and operation. A function value or an ordinary call needs no such identity.
  */
 
+import type { PairIndex } from "../base/identity/pair-index.js";
 import type { OperationId } from "../core/operations/operation.js";
 import { design } from "../design.js";
 import type { BodyStamps } from "../core/bodies/structure.js";
@@ -194,6 +196,7 @@ export function select<Q extends Question, C extends Codes>(
     closures: IdList<ClosureKey>,
     constants: Arena<Constant>,
     reports: mut<Reports>,
+    decisions: PairIndex | null,
 ): Selection | null {
     design();
 }

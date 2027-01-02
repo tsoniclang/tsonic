@@ -94,9 +94,12 @@ export class Branch implements ImplicitlyCopyable {
     readonly destination: uint32;
     readonly yes: boolean;
 
-    constructor(source: uint32, destination: uint32, yes: boolean) {
+    readonly subject: TypeId | null;
+
+    constructor(source: uint32, destination: uint32, yes: boolean, subject: TypeId | null) {
         this.source = source;
         this.destination = destination;
+        this.subject = subject;
         this.yes = yes;
     }
 }

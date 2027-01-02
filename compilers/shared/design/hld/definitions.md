@@ -8,11 +8,11 @@ One generic function or class of the source is one generic function or class of 
 
 A target uses the first level that keeps the meaning.
 
-| Level | Form | Example for `R extends Rule` |
-|---|---|---|
-| 1 | the generic form of the target language alone | a bound: `where R : Rule<R>`, `R: Rule` |
-| 2 | one more compile-time parameter that carries a number, a type or an operation | a policy, a witness, `const HALF: usize` |
-| 3 | one more body | `outer_b` beside `outer` |
+| Level | Form                                                                          | Example for `R extends Rule`             |
+| ----- | ----------------------------------------------------------------------------- | ---------------------------------------- |
+| 1     | the generic form of the target language alone                                 | a bound: `where R : Rule<R>`, `R: Rule`  |
+| 2     | one more compile-time parameter that carries a number, a type or an operation | a policy, a witness, `const HALF: usize` |
+| 3     | one more body                                                                 | `outer_b` beside `outer`                 |
 
 Use a native form whenever it preserves the language guarantees and meets the agreed performance limits. Before adding a parameter, both reviewers must examine the native alternatives and agree on evidence that none meets those conditions. Their agreement authorizes level 2. Level 3 also requires the project owner's explicit approval for each case. That level 1 fails is no evidence for level 3. Level 3 also needs the proof that a parameter fails and that a caller cannot pass it on. The evidence is a native program that the compiler of the target refuses, or one that it accepts and that breaks an obligation: the comparison of NaN, the lifetime of a loan, the handler of a failure, the order of ends. A difference in the value or the type of an argument alone is carried by a parameter.
 
@@ -22,12 +22,12 @@ Exactly one native class represents a generic class. Level 3 divides functions a
 
 ## Four steps with one owner each
 
-| Step | Owner | Question |
-|---|---|---|
-| Needs | shared | What does this definition require of its parameters, and where |
-| Answers | target | On which level does the language express that |
-| Carrying | shared | What does each caller supply, through all calls and recursion |
-| Groups | shared | Which applications share one body, and what proves that body |
+| Step     | Owner  | Question                                                       |
+| -------- | ------ | -------------------------------------------------------------- |
+| Needs    | shared | What does this definition require of its parameters, and where |
+| Answers  | target | On which level does the language express that                  |
+| Carrying | shared | What does each caller supply, through all calls and recursion  |
+| Groups   | shared | Which applications share one body, and what proves that body   |
 
 Writers print the result. They do not ask again.
 
@@ -35,16 +35,16 @@ Writers print the result. They do not ask again.
 
 A need is a fact about the source. It says what a definition does with its type parameters. There are eight facts.
 
-| Fact | The definition | Example |
-|---|---|---|
-| `Call` | calls something with a parameter in it: a member of a bound, a function of the program, a native operation, a function value | `rule.keeps(n)`, `inner<R>(rule)`, `new Allocation<H, T>()`, `step(value)` |
-| `Operate` | applies an operator or a conversion to a value of a parameter | `a === b`, `a < b`, `a + b`, `float64(a)` |
-| `Copy` | copies such a value | `const b = a;` where the checker selected a copy |
-| `End` | ends such a value | the old value in `map.set(key, value)` |
-| `Lend` | takes, keeps or returns a loan of such a value, for reading or for changing | `get(key: K): borrow<V \| null>` |
-| `Constant` | uses a value known at compile time that depends on a parameter | `typeid<T>()`, `N / 2` |
-| `Shape` | writes a type with a parameter in it, also in a field, a head or a local | `F<T>`, `T[N]`, `T \| null` |
-| `Choice` | keeps or drops statements by a compile-time test on a parameter | `if (has<Clone>(x))` |
+| Fact       | The definition                                                                                                               | Example                                                                    |
+| ---------- | ---------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------- |
+| `Call`     | calls something with a parameter in it: a member of a bound, a function of the program, a native operation, a function value | `rule.keeps(n)`, `inner<R>(rule)`, `new Allocation<H, T>()`, `step(value)` |
+| `Operate`  | applies an operator or a conversion to a value of a parameter                                                                | `a === b`, `a < b`, `a + b`, `float64(a)`                                  |
+| `Copy`     | copies such a value                                                                                                          | `const b = a;` where the checker selected a copy                           |
+| `End`      | ends such a value                                                                                                            | the old value in `map.set(key, value)`                                     |
+| `Lend`     | takes, keeps or returns a loan of such a value, for reading or for changing                                                  | `get(key: K): borrow<V \| null>`                                           |
+| `Constant` | uses a value known at compile time that depends on a parameter                                                               | `typeid<T>()`, `N / 2`                                                     |
+| `Shape`    | writes a type with a parameter in it, also in a field, a head or a local                                                     | `F<T>`, `T[N]`, `T \| null`                                                |
+| `Choice`   | keeps or drops statements by a compile-time test on a parameter                                                              | `if (has<Clone>(x))`                                                       |
 
     function put<K, V>(rows: mut<Map<K, V>>, key: K, value: owned<V>): boolean {
         if (rows.last === key) { return false; }      // Operate, K
@@ -145,16 +145,16 @@ First replace the terms and bring equal ones together. Only then a subject can g
 
 **Separate.** Only an approved level 3 answer may divide the applications of a function. Compare only what differs at that need.
 
-| Need | What is compared |
-|---|---|
-| `Call` | the selected body or native link, with its suppliers |
-| `Operate` | the closed operation: the kind of number, the rounding and the check |
-| `Copy` | whether the value is copied as it is or by a body, and by which |
-| `End` | no work, work or work that can fail, and the body that ends it |
-| `Lend` | whether the loan is stored, and whether it goes to an interface |
-| `Constant` | the value, or the type whose identity is read |
-| `Shape` | the native form, which only the target can name |
-| `Choice` | the checked alternative, only if the case has an approved level 3 rule |
+| Need       | What is compared                                                       |
+| ---------- | ---------------------------------------------------------------------- |
+| `Call`     | the selected body or native link, with its suppliers                   |
+| `Operate`  | the closed operation: the kind of number, the rounding and the check   |
+| `Copy`     | whether the value is copied as it is or by a body, and by which        |
+| `End`      | no work, work or work that can fail, and the body that ends it         |
+| `Lend`     | whether the loan is stored, and whether it goes to an interface        |
+| `Constant` | the value, or the type whose identity is read                          |
+| `Shape`    | the native form, which only the target can name                        |
+| `Choice`   | the checked alternative, only if the case has an approved level 3 rule |
 
 Compare every site of the need in the order of the source. Applications that agree at all sites stay together. A site that one application does not reach says nothing about the others, so it separates nothing.
 
@@ -180,6 +180,8 @@ A loan that a native operation projects into its result or retains keeps the obl
 
 Verification comes before the target is chosen. For each definition, verify the applications with the same answers to its choices together. Keep the resulting proofs distinct so that no application acquires an unchecked arm. One output group can use several such proofs. Each application must be covered by the proof of its own alternative.
 
+**Which proof supplies the evidence.** The final assembly owns two tables of applications until verification ends. One holds the applications of the program. The other holds every generic definition after evaluation, including the definitions with no closed application. Read an open body only with this second table and the effects and constants of its own proof. A position in one table has no meaning in the other. Neither table is part of a written definition.
+
 **What the joined body keeps.** Start from the whole checked template and take out only what a real compile-time choice removes. An ordinary condition on a number stays, with both sides:
 
     function side<N extends comptime<uint32>>(): uint32 { if (N > 4) { return 1; } return 2; }
@@ -188,12 +190,12 @@ Verification comes before the target is chosen. For each definition, verify the 
 
 **What is joined.** For each property take what the most demanding member needs:
 
-| Property | States, the last one demands most |
-|---|---|
-| end of an open slot | no work, an end, an end that can fail |
+| Property                   | States, the last one demands most           |
+| -------------------------- | ------------------------------------------- |
+| end of an open slot        | no work, an end, an end that can fail       |
 | call through a requirement | cannot fail, can fail. The same for waiting |
-| run-time check | proven, only in tests, always |
-| condition on a number | known, open |
+| run-time check             | proven, only in tests, always               |
+| condition on a number      | known, open                                 |
 
 `rows[i]` in `read<N>(rows: int32[N], i: uint32)` is checked for every `N`. `rows[5]` is proven for `N = 8`, and `read<4>` is an error of the source. So a check differs only where a number proves it for one application and not for another. The state does not depend on the profile of the build.
 
@@ -213,12 +215,12 @@ The application is the enclosing function instance, even for an arrow. Without a
 
 ## What a writer reads
 
-| Read | Content |
-|---|---|
-| `definition.requirements` | the requirements in order, each with need, answer and place |
-| `definition.body` | the joined body, and that of each arrow |
+| Read                          | Content                                                                                                                                                               |
+| ----------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `definition.requirements`     | the requirements in order, each with need, answer and place                                                                                                           |
+| `definition.body`             | the joined body, and that of each arrow                                                                                                                               |
 | `definition.form(need, site)` | how this need is written at this site: as the language writes it, through a requirement, as a fixed value, or as one of several bodies. A site can have several needs |
-| `definition.supply(ref)` | for a call: the supplier of each requirement of the called definition, in the order of its requirements |
+| `definition.supply(ref)`      | for a call: the supplier of each requirement of the called definition, in the order of its requirements                                                               |
 
 A supplier is a requirement of the caller, a closed argument, or a form that the target builds from several suppliers. The value is fixed if all applications of this body agree on it. An end without work in an application needs no test, no allocation and no failure route at its caller. A static error type such as `Infallible` can say so.
 
