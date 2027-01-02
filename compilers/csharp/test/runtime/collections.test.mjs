@@ -17,8 +17,9 @@ static class Messages { internal const string Bounds="index", Order="order", Key
 const policy = `
 struct Value : Items<int>
 {
-    public static bool Releases => true;
-    public static int Copy(int value) => value;
+    public bool Releases => true;
+    public bool Called => false;
+    public int Copy(int value) => value;
     public void Release(ref int value)
     {
         int id = value;
@@ -91,9 +92,10 @@ test("collection changes publish the specified state before each possibly failin
 const growth = `
 struct Tracked : Items<int>
 {
-    public static bool Releases => true;
+    public bool Releases => true;
+    public bool Called => false;
     internal static int ends, copies;
-    public static int Copy(int value) { ++copies; return value; }
+    public int Copy(int value) { ++copies; return value; }
     public void Release(ref int value)
     {
         if (value == 0) throw new Exception("vacant");
@@ -242,7 +244,8 @@ test("the operation supplies the caller after a list moves and after a failed it
             `
 readonly struct EndOn(object caller) : Items<int>
 {
-    public static bool Releases => true;
+    public bool Releases => true;
+    public bool Called => false;
     public void Release(ref int item)
     {
         if (caller != Probe.Owner) { throw new Exception("missing caller"); }

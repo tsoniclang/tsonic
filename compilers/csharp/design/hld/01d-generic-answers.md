@@ -7,25 +7,31 @@ Shared says what a generic definition requires ([Generic definitions](../../../s
 | Need | Range | Answer |
 |---|---|---|
 | `Call` of a bound member | only own structs (below) | native: a member of the bound |
+| `Call` of a bound member | only numbers and own structs without parameters, each with a C# type of its own | native: [a static object for each type](#a-static-object-for-each-type) |
 | `Call` of a bound member | anything else | parameter: [a type that cannot answer an interface](#a-type-that-cannot-answer-an-interface) |
 | `Call` of a declared function | one body | native: the arguments and the requirements go on |
 | `Call` of a declared function | several bodies, because of a `Choice` in it | parameter: [a function with several bodies](#a-function-with-several-bodies) |
 | `Call` of a native operation | one C# declaration for all arguments | native |
 | `Call` of a native operation | several C# declarations | parameter: [a type that cannot answer an interface](#a-type-that-cannot-answer-an-interface) |
-| `Call` of a function value | | parameter: [a function value with a parameter in its type](#a-function-value-with-a-parameter-in-its-type) |
+| `Call` of a function value | | native: [an abstract class for each form of function](#a-function-value) |
 | `Operate`: `===`, order | only numbers, `char` and own structs | native: `IEqualityOperators`, `IComparisonOperators` |
+| `Operate`: `===` | only `boolean` | native: the operator of C#, since the one type is known |
 | `Operate`: arithmetic | only numbers | native: `IAdditionOperators` and the others of .NET, in `checked` or `unchecked` as selected |
 | `Operate`: conversion | from whole numbers, or between floating-point numbers | native: `CreateTruncating`, `CreateChecked` |
 | `Operate`: conversion | from a range with a floating-point number to one with a whole number | parameter: [a type that cannot answer an interface](#a-type-that-cannot-answer-an-interface) |
-| `Operate`: `===`, order | a range that admits `string`, `boolean`, a `Rune`, a union or a shared object | parameter: [a type that cannot answer an interface](#a-type-that-cannot-answer-an-interface) |
+| `Operate`: `===`, order | a range that admits `string`, `boolean` beside another type, a `Rune`, a union or a shared object | parameter: [a type that cannot answer an interface](#a-type-that-cannot-answer-an-interface) |
+| `Copy`, `End` | no type of the range has an end, and a copy is the plain copy of C# | native: nothing is called |
 | `Copy`, `End` | only own structs | native: a member of the struct |
 | `Copy`, `End` | anything else | parameter: [a type that cannot answer an interface](#a-type-that-cannot-answer-an-interface) |
 | `Lend` | the loan is an input and no place keeps it | native: `in T`, `ref T` |
 | `Lend` | a place keeps the loan | native: `Loan<T>` |
-| `Lend` | the loan is the result | parameter: [a loan that a caller uses at once or keeps](#a-loan-that-a-caller-uses-at-once-or-keeps) |
-| `Constant` | | parameter: [a value known at compile time](#a-value-known-at-compile-time) |
-| `Shape` | `T \| null`, a list, a class with arguments | native: `Maybe<T>`, `ListBlock<T, TItems>`, `Box<T>` |
-| `Shape` | `T[N]`, `F<T>`, an atomic word | parameter: [a field whose type C# cannot write](#a-field-whose-type-c-cannot-write) |
+| `Lend` | the loan is the result | native: [the place that the body found](#a-returned-loan) |
+| `Constant`, the identity of a type | the three properties of a static object for each type | native: [a static object for each type](#a-static-object-for-each-type) |
+| `Constant` | anything else | parameter: [a value known at compile time](#a-value-known-at-compile-time) |
+| `Shape` | `T \| null`, a class, record or union with arguments | native: `Maybe<T>`, `Box<T, TItems>`. The requirements of the class go on |
+| `Shape` | a list, a task or a sequence | parameter: [a type that cannot answer an interface](#a-type-that-cannot-answer-an-interface). `ListBlock<T, TItems>` has the policy of its elements in its type |
+| `Shape` | an atomic word of numbers and `boolean` | native: `Word<T>` with the generic operations of `Interlocked` |
+| `Shape` | `T[N]`, `F<T>`, an atomic word that can be a pointer | parameter: [a field whose type C# cannot write](#a-field-whose-type-c-cannot-write) |
 | `Choice` | | open: [a choice at compile time](#a-choice-at-compile-time) |
 
 A call whose arguments are closed is no open need. It names the selected function directly.
@@ -62,9 +68,9 @@ An interface that only own structs answer is a C# interface. Its first parameter
 
 **Why the receiver is an input.** C# copies a value that it may only read before it calls an instance member on it through a bound. The program would then lose a change inside it, for example to a counter in a `Cell`. An input copies nothing. The member never reads its own `this`.
 
-**Why the call goes through `default(R)`.** .NET compiles one machine body for all reference types. In that body the call of a static member, `R.Keeps(…)`, looks the function up while the program runs as soon as the interface names a reference type, as in `Rule<Above, string>`. With `default(R)` the exact struct is known and the call is direct. 100 million calls with a text take 163 ms with a static member, 62 ms with `default(R)` and 61 ms without a generic body. The same holds for every policy: `default(KItems).Same(in a, in b)`. All interfaces of the runtime and of the program have instance members for this reason. The interfaces of .NET for operators keep their static form. They name only the operand type, which is a number or a struct there.
+**Why the call goes through `default(R)`.** .NET compiles one machine body for all reference types. In that body the call of a static member, `R.Keeps(…)`, looks the function up while the program runs as soon as the interface names a reference type, as in `Rule<Above, string>`. With `default(R)` the exact struct is known and the call is direct. 100 million calls with a text take 163 ms with a static member, 62 ms with `default(R)` and 61 ms without a generic body. The same holds for every policy: `default(KItems).Same(in a, in b)`. The interfaces of the runtime and of the program have instance members for this reason. A policy answers every member itself, because a default member of an interface would box it. Three interfaces keep static members. `Extent` of a fixed list returns a span over its storage, and .NET does not remove `default(S)` there: 217 instead of 32 ms for four numbers. `OwnedValue.Release` and `PendingAction.Step`: their input is not a value of the struct that answers, their body is long, and they run once for each end of a shared object. The interfaces of .NET for operators keep their static form. They name only the operand type, which is a number or a struct there.
 
-**The member is inlined.** `default(R)` exists only on paper if the member is inlined. Otherwise .NET clears a whole `R` at each call, 846 instead of 161 ms for a struct of 136 bytes. So each member is one call of the selected function and has `AggressiveInlining`. A policy struct has no fields, so the question does not arise there. Evidence: `texts`, `receivers`.
+**The member is inlined.** `default(R)` exists only on paper if the member is inlined. Otherwise .NET clears a whole `R` at each call, 846 instead of 161 ms for a struct of 136 bytes. So each member is one call of the selected function and has `AggressiveInlining`. A policy struct has no fields, so the question does not arise there. A struct with three texts, with 64 texts and with 64 numbers all take the time of a body of their own. Evidence: `texts`, `receivers`, `large`, `extent`.
 
 **An interface with parameters.** They follow the type that answers, with the policies that the signature needs: `interface Rule<TSelf, K, V, VItems>`. A bound can name any term of the function, also a composed one: `where R : struct, Rule<R, K[], …>` is written with the C# form of `K[]`.
 
@@ -73,6 +79,29 @@ An interface that only own structs answer is a C# interface. Its first parameter
 **Two members of one name.** C# cannot choose between two bounds with a member of the same name. If a declaration has such bounds, the members are named after their interfaces as well, such as `RuleKeeps`. The name plan decides this from the declarations.
 
 **A generic class that answers.** `struct Wrap<K, R> : Rule<Wrap<K, R>, K, uint> where R : struct, Rule<R, K, uint>`. The bounds of the class are those that its members require.
+
+## A static object for each type
+
+.NET has `EqualityComparer<T>.Default`: one object for each `T`, found through the type alone. The program can have the same for its own interfaces:
+
+    function ask<R extends Rule>(rule: R, n: int32): boolean { return rule.keeps(n); }      // int32 and Above answer Rule
+
+    internal abstract class RuleOf<R>
+    {
+        internal static readonly RuleOf<R> Default = Select();
+        internal abstract bool Keeps(in R rule, int n);
+    }
+    internal static bool Ask<R>(in R rule, int n) => RuleOf<R>.Default.Keeps(in rule, n);
+
+`Select` tests `typeof(R)` once for each type of the range and returns the object of that type. The native compiler knows the class of the object, so the call is direct: 34 ms for a number and 28 ms for a struct, 31 and 33 ms with a parameter. `typeid<T>()` is a static number in the same way, 33 ms against 36.
+
+This needs three properties of the range, and `staticTypes` in `layout/generic/answers.ts` tests them:
+
+- No reference type and no struct with a type argument. .NET shares one machine body for all of them and then looks the object up at each call: 206 ms for a text, 31 ms with a parameter.
+- No two types of the source that are one type in C#. `char` and `uint32` are both `uint`.
+- A finite list. A parameter without a bound admits every type.
+
+A test of `typeof(R)` in the body itself needs no object, but it copies the value through `object`: 105 ms for a change of a struct, 82 ms for a text. It also cannot return a loan. Evidence: `typetest`, `statics`.
 
 ## A type that cannot answer an interface
 
@@ -99,20 +128,39 @@ Evidence: `member-int`, `member-string`, `member-function`, `member-conditional`
 
 A call of `pair` with a closed type passes `TwinOfRow`, and a generic caller passes its own `TTwin` on.
 
-## A function value with a parameter in its type
-
-This is about an input whose type is a function type, `f: (item: T) => U`. An input with a parameter of its own, `f: F` with `F extends (item: T) => U`, is a call of a bound member. Its range has function values, so the policy of `F` answers.
-
-A function value is a `Binding`. Which functions it can be, and how each is called, follows from its type: a `Binding` of `(x: int32) => int32` and one of `(x: string) => uint32` have different lists. A body that knows only `(x: T) => U` cannot name the list. The caller passes it:
+## A function value
 
     function map<T, U extends Copy>(items: T[], f: (item: T) => U): U[] { … out.push(f(item)); … }
 
-    internal interface Calls<T, U> { U Invoke(in Binding function, in T item); }
+    internal abstract class Function<T, U> : Callable
+    {
+        internal abstract U Invoke(in T a0);
+    }
+    internal static ListBlock<U, UItems> Map<T, U, TItems, UItems>(in ListBlock<T, TItems> items, Function<T, U> f) …
 
-    internal static ListBlock<U, UItems> Map<T, U, TItems, UItems, FCalls>(in ListBlock<T, TItems> items, Binding f)
-        where TItems : struct, Items<T> where UItems : struct, Items<U> where FCalls : struct, Calls<T, U>
+Each arrow and each named function that becomes a value is a class that derives from it. The same holds for a function type without parameters, so C# has one form of function value. [Chapter 4](04-functions.md#6-function-values) has the class, its captures and its end.
 
-A native delegate would need no parameter. It cannot end what the function owns, and it cannot take the executor only where a function needs it, so it breaks the order of the ends. The interface has the inputs of the function type and the executor if a function of the list needs it. The call is `default(FCalls).Invoke(in f, in item)`. One body takes 131 ms for 100 million numbers and 63 ms for 100 million texts, as the two separate bodies do (`calls`, `receivers`).
+**The name comes from the declared type alone.** A caller that knows only `T` must arrive at the same name as the arrow over `uint`. So the name has the number of inputs, their modes, and whether the result is a loan:
+
+| Type | C# |
+|---|---|
+| `(item: T) => U` | `Function<T, U>` |
+| `(item: T) => void` | `Procedure<T>` |
+| `(item: mut<T>, n: int32) => void` | `ProcedureRefIn<T, int>` |
+| `(item: owned<T>) => U` | `FunctionValue<T, U>` |
+| `(item: T) => borrow<U, item>` | `LendingFunction<T, U>`, `ref readonly U Invoke(in T a0)` |
+
+**One form for each input.**
+
+- A read input is `in T`, also for a number. Each type argument has the form of an element of a container, so `string | null` is `Maybe<string>`.
+- A changed input is `ref T`. If a function of this name has to keep the place, the input is `Loan<T>` for the whole name.
+- An input that is taken is `T`.
+- If the result carries a loan of an input, as a task does that still reads it, the input is `Loan<T>`. The declared origins of the type say so.
+- A read input is `ref T` for the whole name if a function of this name reads a type with a changeable cell there, as in [chapter 1c](01c-generic-classes.md). A caller with only a read-only place of a type without a cell passes a local copy. A read-only place of a type with a cell is an error of the compiler, which makes no copy of it.
+- A body that needs an object for a read input during the call makes it from the value: `Loan.Snapshot(in a0)`. Nobody can change the value during the call, so the body sees the same contents, and no other function pays. A type with a changeable cell is refused here with a diagnostic.
+- The executor follows [chapter 1c](01c-generic-classes.md): the first input if all functions of the name need it, otherwise the last input with the default `null!`.
+
+The call is a virtual call of C#. 100 million calls take 102 ms for numbers, 83 ms with a capture and 138 ms for texts. With a list of functions behind a passed type they take 207, 262 and 170 ms. A delegate takes 132, 129 and 169 ms, and it has no end. Evidence: `function`.
 
 ## A value known at compile time
 
@@ -124,38 +172,43 @@ C# accepts only types as arguments. A number, a flag and the number of a type ar
     internal readonly struct Number4 : Number<uint> { public uint Value => 4U; }
     internal static uint Half<N>() where N : struct, Number<uint> => default(N).Value / 2U;
 
-The struct is named after its value. All equal values of a type have one struct in the program. A term such as `N - 1` in an argument is a generic struct that computes it: `struct Less1<N> : Number<uint>`. C# expands every call that it sees. A function that calls itself with such a term would not come to an end, so the number is an ordinary input there, `F(n - 1U)`. Shared says where (`expands`). `typeid<T>()` is a `Number<uint>` for each type that asks for it, and all types of a list share one interface. An ordinary `if (N > 4)` stays an `if` on `default(N).Value`, and the native compiler drops a side.
+An ordinary input would need no type argument, but then `/` and `%` by 7 take 276 instead of 106 ms and by 8 277 instead of 50 ms, and a length in a type needs a type. The struct is named after its value. All equal values of a type have one struct in the program. A term such as `N - 1` in an argument is a generic struct that computes it: `struct Less1<N> : Number<uint>`. C# expands every call that it sees. A function that calls itself with such a term would not come to an end, so the number is an ordinary input there, `F(n - 1U)`. Shared says where (`expands`). `typeid<T>()` is a `Number<uint>` for each type that asks for it, and all types of a list share one interface. An ordinary `if (N > 4)` stays an `if` on `default(N).Value`, and the native compiler drops a side.
 
-Evidence: `constant-parameter`, `constant-argument`, `constant-length`.
+Evidence: `constant-parameter`, `constant-argument`, `constant-length`, `statics`.
 
 ## A field whose type C# cannot write
 
 C# has no type functions, no length of an array as a parameter, and no type chosen by another type. Such a field gets a type parameter of its own after the policies, named after the field, and a policy if it has something to end:
 
-    struct Atomic<T, TWord>          struct Queue<F, FItems, TEntries, TEntriesItems>          Fixed<T, V4<T>>
+    struct Queue<F, FItems, TEntries, TEntriesItems>          Fixed<T, V4<T>>
 
-Evidence: `type-function`, `constant-length`.
+An atomic word needs one only if it can be a pointer. `Interlocked.CompareExchange<T>` takes every number, `bool` and `char`, and it throws for a struct. An addition goes through the static object of its type, because a loop of exchanges takes twice the time with four threads. Atomicity and order come from the specified operations, as for the closed words: `Volatile.Read` and `Volatile.Write` or a full barrier with a plain access of a word that the processor reads in one step, and `Interlocked` for every change. `Word<T>` contains only widths for which .NET gives this guarantee.
 
-## A loan that a caller uses at once or keeps
+Evidence: `type-function`, `constant-length`, `atomic`.
 
-A returned loan is a `ref`, which costs nothing. .NET allows no `ref` in an object. A caller that keeps the loan in an object needs a `Loan<T>`, which is an object with the way to the place. The caller passes which of the two it needs:
+## A returned loan
+
+A returned loan is a `ref`, which costs nothing, but .NET allows no `ref` in an object. A caller that keeps the loan needs a `Loan<T>`, an object with the way to the place. The body serves both, because it returns neither. It returns the place that it found:
 
     at(i: uint32): borrow<T, this> { return this.rows[i]; }
 
-    internal static TOut At<T, TItems, TIn, TOut, TWay>(TIn self, uint i)
-        where TIn : allows ref struct where TOut : allows ref struct
-        where TWay : Way<Keep<T, TItems>, T, TIn, TOut>
+    internal readonly struct RowsAt<T, TItems>(uint i) : Place<Keep<T, TItems>, T>
+    {
+        public ref T Of(ref Keep<T, TItems> self) => ref self._rows.At(i);
+    }
+    internal readonly RowsAt<T, TItems> FindAt(uint i) { … the checks of the source …; return new(i); }
+    internal ref T At(uint i) => ref this.FindAt(i).Of(ref this);
 
-    Ref<int> place = …At<…, Ref<Keep<…>>, Ref<int>, Direct<…>>(new(ref k), 1U);
-    Loan<int> kept = …At<…, Loan<Keep<…>>, Loan<int>, Kept<…>>(k, 1U);
+    ref int place = ref k.At(1U);                                        // used at once
+    Loan<int> kept = Loan.Of(k, k.Value.FindAt(1U));                     // kept in an object
 
-The body does its checks once and gives the last step to `default(TWay).Go(self, step)`. `step` is a struct with the positions that are found already. `Direct` runs it and returns the `ref`. `Kept` stores it. So a lookup runs once, and the kept loan names the place that the call found, also after other changes of the owner.
+- The place has the positions and the objects that the body has found, and which alternative it chose where a function can lend from several. Each check, index, call and change of the source runs once, in `FindAt`. `Of` only reaches the place. A kept loan names the place that the call found, also after other changes of the owner.
+- `At` is a wrapper without work. A function without a caller that keeps the loan still has both, because the form does not depend on the callers.
+- A function that hands a loan on has the place of its callee inside its own place.
+- A loan of `T | null` has a place that can be absent. `Of` then returns the absent place.
+- A member of an interface or of a policy has both forms, because the place of each answer is a different struct: `ref V Get(…)` and `Loan<V> Keep(…)`.
 
-The way is no property of a parameter, so a caller with two calls can use one result at once and keep the other. Each call names its way by what happens to its own result. The published storage of the written body says it (`storedLoan`, `interfaceLoan`). A result that the caller itself returns takes the way of the caller. `Heads.arguments` is the only reader of this.
-
-A function needs this form if it returns a loan with a parameter in its type. A caller that passes the result on has the same parameters. Returning `Loan<T>` always would allocate an object at each use. Repeating the call at each use of a kept loan would repeat the lookup, and it could find another place than the first time.
-
-Evidence: `loan/Program.cs`, with equal speed in the native build.
+Used at once the loan takes 177 ms, as a plain `ref` 189 ms. Free to inline it takes 188 against 156 ms, handed on through a second function 370 against 347 ms. Evidence: `step`.
 
 ## A choice at compile time
 
@@ -170,6 +223,5 @@ Evidence: `loan/Program.cs`, with equal speed in the native build.
 | a list, a class or a record with parameters | `StoredItems<ListBlock<T, TItems>>`, `StoredItems<Box<T, TItems>>`. A member of a bound: the policy struct of the class with its parameters, `ItemsWrap<K, R, RItems>` |
 | a function of the program for each type, such as `hash`, on a composed term | the policy struct of that form, `ItemsBox<T, TItems>`, which calls the function with the policies of its parts |
 | a number term | the generic struct that computes it |
-| a returned loan | the way of this call: `Direct`, `Kept` or that of the caller |
 
 No caller gets a closed body because its argument is composed.

@@ -46,7 +46,7 @@ independently by [part 3](03-loans-and-releases.md). A by-value struct copy at m
 the old obligation. Clear stale references where retention matters. Only a source copy creates an additional owner. A returned loan denotes the original location through every call.
 
 Use distinct instance and closure keys. Place each closure with its owning instance, including nested closures. Use the indirect type's
-access and result contract. Use ordinary delegates for matching callables. A required closed dispatcher uses the complete supplier sets from shared dispatch, including constants, host adapters and converted values. A widened interface keeps its original delivery tag. Dispatch that tag by the requirement slot of the receiving view.
+access and result contract. A function value is a class, [section 6](#6-function-values). The closed dispatcher of an interface uses the complete supplier sets from shared dispatch, including constants, host adapters and converted values. A widened interface keeps its original delivery tag. Dispatch that tag by the requirement slot of the receiving view.
 An impossible identity signals a compiler invariant failure. A known target still consumes the prepared inputs once.
 
 Before building a call, use Callable.known or the closed alternatives of the selected program, including adapters, environments and deliveries.
@@ -58,15 +58,14 @@ A callback registered for the same type does not make local calls indirect.
 
 ### Consuming calls and thread guarantees
 
-Use the closed type id, including invocation mode and qualifications,
-for the dispatch table. Program.callableOnce identifies a consuming
+Program.callableOnce identifies a consuming
 destination. For `once<() => T>`, preserve the checked take into the
 prepared owner before later arguments. Do not take it a second time
 at dispatch. The caller ends an abandoned or unhanded environment,
 including on argument failure. Once the call takes it, the receiving
 implementation owns cleanup on success and failure. Follow the shared
 transfers without an extra flag on each environment.
-Mutate its actual fields through Binding.Data. A taken field loses its
+Mutate the actual captures of the object. A taken field loses its
 contents there. End only remaining owners in reverse capture order.
 An incoming repeatable implementation keeps its own body and capture
 contract even when the caller has a single invocation right. Read the
@@ -216,33 +215,39 @@ declaration repeats it.
 
 ## 6. Function values
 
-A function value carries an instance, closure or external key. Keep the
-domain tag separate from its row position. Native constants have no environment. Known calls go directly
-to the selected adapter. A mixed call dispatches by the full key among
-reached bodies and adapters of the closed function type.
+A function value is an object of a class that derives from the abstract class of its type. [Chapter 1d](01d-generic-answers.md#a-function-value) gives the name and the inputs of that class.
 
-Use an ordinary delegate if its signature, capture lifetime and release
-obligations agree. A captureless function needs no allocated
-environment. `FunctionValue.captures` takes the prepared values once in capture order.
-The source paths identify origin. Never read them again. For `move(()=>use(a,b))`
-with these two captures end b before a even on failure. Store a borrowed location
-as a loan. A moved value belongs to the environment. Keep partial and
-whole ownership distinct during assembly. Repeated calls see the same
-mutable captures. A call requiring exclusion borrows the actual environment
-for change. Never copy it to a delegate target to obtain mutability.
+    const after = move((left: uint32) => left + start);
 
-A callable needing distinct dispatch, ownership or close semantics
-carries the selected key and managed environment. A lent environment
-has no release duty. For `()=>{n+=1}` one typed field is shared by the
-caller and all captures. For a caller's actual CLR ref see part 3 §3.
-Use separate environments for separate live constructions. In a loop
-`last=()=>n` must preserve the chosen iteration's cell. Only reuse a
-cell when the supplied lifetime and all ends permit it.
+    private sealed class After(uint start) : Function<uint, uint>
+    {
+        internal override uint Invoke(in uint left) => left + start;
+    }
 
-When a capture has an observable end, dispatch to its concrete release
-operation. Deep releases use the same managed work list as part 3 §9.
-An external delegate remains a managed reference. Preserve any required
-lease or single-consumer obligation through the last use.
+**Captures.** They are the inputs of the constructor, with the names of the source. C# keeps each one as a field, and the body reads and changes it under this name. A captured loan is a `Loan<T>`. Evaluate the captures once, in capture order. Two calls see the same changeable captures. Two constructions have two objects, so `last = () => n` in a loop keeps the cell of its own iteration.
+
+**No captures.** The class has one object in a static field, `internal static readonly After Shared = new();`. Nothing is allocated where the value is used.
+
+**A named function or a function of another assembly.** The class calls it. It has no captures and one object as well.
+
+**A waiting or yielding body.** `Invoke` starts the activation as any other function does. The activation has the object as a field and reads the captures through it. The same holds for the local function of a simple wait, which reads them directly.
+
+**The end.** `Callable` is the base of every function class:
+
+    internal abstract class Callable : Frame
+    {
+        internal virtual bool Releases => false;
+        public virtual void Step(ref Pending pending) => pending.Pop();
+        internal static void End<F>(ref F? value) where F : Callable { … }
+    }
+
+A class whose captures have something to end overrides both members. It is its own entry of the work list of [part 3](03-loans-and-releases.md), so a deep chain of functions ends without recursion and without another object. `move(() => use(a, b))` ends b before a, also on failure. The owner takes the object out of its place first and then runs the end, so a second end finds nothing. A lent function is the same reference, and its holder has nothing to end.
+
+**A call** is `f.Invoke(item)`. If shared knows the one function behind it, the static type of the local is its class and the call needs no table. A call that takes the captures, as for `once<() => T>`, first takes the object out of its place. The captures leave it through the events that shared supplies, and the remaining ones end in the body.
+
+**A delegate of C#.** An incoming delegate is a class as well, `Imported3(Func<int, int> target)`, and `Invoke` converts the inputs, calls it and turns an exception into a failure. Its end disposes the target. An outgoing value is a `CallbackOwner` whose method is the delegate. If such a delegate comes back, `Import` finds the function inside and returns it. `Callback`, `Entry` and `Job` call `target.Invoke`.
+
+**An arrow that C# can write as a local function** stays one: it is only called in its own body, its captures are places of that body, and it has nothing to end.
 
 ## 7. Interface values
 

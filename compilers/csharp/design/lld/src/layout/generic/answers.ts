@@ -40,3 +40,11 @@ export class CSharpLanguage implements Language {
 export function ownStructs(program: Program, range: Range): boolean {
     design();
 }
+
+/** [lld]
+ * Whether one static object for each type can answer: the range is limited, every type in it is a number,
+ * a boolean, a char or an own struct without a type argument, and no two of them have the same C# type.
+ */
+export function staticTypes(program: Program, range: Range): boolean {
+    design();
+}

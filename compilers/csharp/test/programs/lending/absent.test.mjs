@@ -114,3 +114,16 @@ export function main(): void {
 }
 `);
 });
+
+test("a constructor stores a loan that can be absent and then tests it", () => {
+    const code =
+        run(`export class Row { readonly n: int32; constructor(n: int32) { this.n = n; } size(): int32 { return this.n; } }
+export class Rows { readonly rows: Row[]; constructor(rows: owned<Row[]>) { this.rows = move(rows); }
+    find(n: int32): borrow<Row | null, this> { for (let i: uint32 = 0; i < this.rows.len(); i += 1) { if (this.rows[i].n === n) { return this.rows[i]; } } return null; } }
+export class Parts { readonly count: int32; private readonly row: borrow<Row | null, rows>;
+    constructor(rows: Rows, n: int32) { const row: borrow<Row | null> = rows.find(n); this.row = row; if (row !== null) { this.count = row.size(); } else { this.count = -1; } }
+    kept(): int32 { const row: borrow<Row | null> = this.row; return row === null ? 0 : row.n; } }
+export function main(): void { const rows = new Rows([new Row(1), new Row(2)]); const a = new Parts(rows, 2); const b = new Parts(rows, 5);
+    if (a.count !== 2 || b.count !== -1 || a.kept() !== 2 || b.kept() !== 0) { throw new Error("absent"); } }`);
+    assert.match(code, /Absent\.Is\(in row\.OrAbsent\(\)\)/);
+});

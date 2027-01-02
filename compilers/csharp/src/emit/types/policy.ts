@@ -122,7 +122,7 @@ function classPolicy(program: Program, layout: mut<Layout>, form: GenericForm, n
     return move(row);
 }
 
-// interface StepItems<T> { static abstract int Next(ref T value, int n); }
+// interface StepItems<T> { int Next(ref T value, int n); }
 function answer(layout: Layout, sample: uint32, name: string): Choice {
     const body = layout.shapes.selected.body(sample, new Host());
     const receiver = body.signature.receiver;

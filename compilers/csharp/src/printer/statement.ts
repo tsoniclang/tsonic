@@ -154,7 +154,7 @@ function release(symbols: Symbols, value: ReleaseValue): string {
     }
     if (!value.forwarded.isEmpty()) {
         const caller = symbols.executor.demanded ? ", " + symbols.executor.caller : "";
-        return collect(symbols, `${value.forwarded}.End(ref ${place}${caller});`, value.collect);
+        return collect(symbols, `default(${value.forwarded}).End(ref ${place}${caller});`, value.collect);
     }
     const slot = value.slot;
     if (slot !== null) {

@@ -43,18 +43,18 @@ test("the values of a settings file box their own classes and not the map", () =
     const code = run(`import { Map } from "common:collections";
 class Text { text: string; constructor(text: owned<string>) { this.text = text; } }
 class List { items: Value[]; constructor(items: owned<Value[]>) { this.items = move(items); } }
-class Fields { fields: Map<string, Value>; constructor() { this.fields = new Map<string, Value>(); } }
-type Value = Text | List | Fields;
+class Entries { fields: Map<string, Value>; constructor() { this.fields = new Map<string, Value>(); } }
+type Value = Text | List | Entries;
 function depth(value: Value): int32 {
     if (is<List>(value)) { return value.items.len() === 0 ? 1 : 1 + depth(value.items[0]); }
-    if (is<Fields>(value)) {
+    if (is<Entries>(value)) {
         const inner = value.fields.get("inner");
         return inner === null ? 1 : 1 + depth(inner);
     }
     return 1;
 }
 export function main(): void {
-    let fields = new Fields();
+    let fields = new Entries();
     fields.fields.set("inner", new Text("end"));
     const all: Value = new List([move(fields)]);
     if (depth(all) !== 3) throw new Error("depth");
@@ -63,20 +63,21 @@ export function main(): void {
     if (other.len() !== 1) throw new Error("other");
 }`);
     assert.equal(boxed(code, "List"), true);
-    assert.equal(boxed(code, "Fields"), true);
+    assert.equal(boxed(code, "Entries"), true);
     assert.doesNotMatch(code, /internal struct Map<[^{]*\{\s*private struct Storage/);
 });
 
 test("a union with a list of itself loads", () => {
-    run(`type Item = string | Item[];
+    run(`class Group { items: Item[]; constructor(items: owned<Item[]>) { this.items = move(items); } }
+type Item = string | Group;
 function count(item: Item): int32 {
     if (is<string>(item)) { return 1; }
     let sum: int32 = 0;
-    for (const part of item) { sum += count(part); }
+    for (const part of item.items) { sum += count(part); }
     return sum;
 }
 export function main(): void {
-    const item: Item = ["a", ["b", "c"]];
+    const item: Item = new Group(["a", new Group(["b", "c"])]);
     if (count(item) !== 3) throw new Error("count");
 }`);
 });

@@ -63,14 +63,14 @@ export function policy(symbols: mut<Symbols>, lines: mut<string[]>, row: Routine
         `    internal ${demanded ? "" : "readonly "}struct Release${row.authored}${owner} : ${symbols.support("Items")}<${type}>`,
     );
     lines.push("    {");
-    lines.push("        public static bool Releases => true;");
+    lines.push("        public bool Releases => true;");
     if (row.result.copyMethod()) {
         const copy = row.result.storage() ? row.result.copyOf("value") : "value";
-        lines.push(`        public static ${type} Copy(${type} value) => ${copy};`);
+        lines.push(`        public ${type} Copy(${type} value) => ${copy};`);
     }
+    lines.push(`        public bool Called => ${demanded ? "true" : "false"};`);
     if (demanded) {
         lines.push(`        private ${row.executor}? owner = caller;`);
-        lines.push("        public static bool Called => true;");
         lines.push(`        public void Enter(object caller) => owner = (${row.executor})caller;`);
     }
     const actual = demanded

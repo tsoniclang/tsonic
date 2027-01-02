@@ -60,8 +60,9 @@ static class Messages { internal const string Bounds = "index", Order = "order";
 readonly struct Counting : Items<int>
 {
     internal static int Copies;
-    public static bool Releases => false;
-    public static int Copy(int x) { ++Copies; return x; }
+    public bool Releases => false;
+    public bool Called => false;
+    public int Copy(int x) { ++Copies; return x; }
     public void Release(ref int value) {}
 }
 class Probe
@@ -172,7 +173,8 @@ test("failing value release retains replacement and visits every sibling", () =>
 namespace Tsonic.Runtime;
 static class Messages { internal const string Key="key", Bounds="bounds", Order="order"; }
 struct Failing : Items<int> {
-    public static bool Releases => true;
+    public bool Releases => true;
+    public bool Called => false;
     internal static int order;
     public void Release(ref int value) {
         int id = value; value = 0; order = order * 10 + id;
@@ -280,6 +282,7 @@ using System.Threading.Tasks;
 namespace Tsonic.Runtime;
 static class Probe {
     readonly struct Mark : ReleaseItem<int> {
+        public bool Called => false;
         internal static int ended;
         public void Release(ref int value) => ended = value;
     }

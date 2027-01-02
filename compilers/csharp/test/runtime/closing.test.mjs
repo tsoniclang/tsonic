@@ -7,6 +7,7 @@ namespace Tsonic.Runtime;
 
 struct Item : ReleaseItem<int>
 {
+    public bool Called => false;
     public void Release(ref int id)
     {
         Probe.trace += id;
@@ -239,6 +240,7 @@ class Probe
     static int ends;
     struct Result : ReleaseItem<int>
     {
+        public bool Called => false;
         public void Release(ref int n)
         {
             ++ends;
@@ -639,6 +641,7 @@ using System.Threading.Tasks;
 namespace Tsonic.Runtime;
 readonly struct Retire : ReleaseItem<int>
 {
+    public bool Called => false;
     public void Release(ref int n)
     {
         Probe.Trace += n;
@@ -744,6 +747,7 @@ using System.Threading.Tasks;
 namespace Tsonic.Runtime;
 readonly struct Retire(object owner) : ReleaseItem<int>
 {
+    public bool Called => false;
     public void Release(ref int value)
     {
         if (owner != Probe.Owner) { throw new Exception("wrong caller"); }

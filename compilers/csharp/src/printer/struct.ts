@@ -109,11 +109,11 @@ export function printType(item: Struct, members: string[] | null, symbols: Symbo
         const name = symbols.spelling(item.definition());
         if (copied) {
             lines.push(
-                `    static ${name} ${symbols.support("StoredValue")}<${name}>.Duplicate(${name} value) => value${item.type.operation("Copy")};`,
+                `    ${name} ${symbols.support("StoredValue")}<${name}>.Duplicate() => this${item.type.operation("Copy")};`,
             );
         }
         lines.push(
-            `    static void ${symbols.support("StoredValue")}<${name}>.Release(ref ${name} value, object? caller) => value.End${item.type.storageSuffix}(${executor.isEmpty() ? "" : `(${executor})caller!`});`,
+            `    void ${symbols.support("StoredValue")}<${name}>.Release(object? caller) => End${item.type.storageSuffix}(${executor.isEmpty() ? "" : `(${executor})caller!`});`,
         );
     }
     if (item.type.retained && item.tags.len() === 0) {

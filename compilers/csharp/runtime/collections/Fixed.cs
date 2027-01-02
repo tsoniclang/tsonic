@@ -67,8 +67,8 @@ internal struct Fixed<T,S> : StoredValue<Fixed<T,S>>
     internal void FinishUnpack() => this = default;
     internal readonly void EndRange(uint first, uint end) { }
     internal readonly Fixed<T,S> Copy() => this;
-    public static Fixed<T,S> Duplicate(Fixed<T,S> source) => source;
-    public static void Release(ref Fixed<T,S> source, object? caller) => source = default;
+    public readonly Fixed<T,S> Duplicate() => this;
+    public void Release(object? caller) => this = default;
     internal void End() => this = default;
     internal Fixed<T,S> Take()
     {
@@ -115,7 +115,7 @@ internal struct OwnedFixed<T,S,Policy> : StoredValue<OwnedFixed<T,S,Policy>>
             Span<T> target = S.Write(ref result.Data);
             while (result.Live < size)
             {
-                target[(int)result.Live] = Policy.Copy(seed);
+                target[(int)result.Live] = default(Policy).Copy(seed);
                 ++result.Live;
             }
             return result.Take();
@@ -174,19 +174,19 @@ internal struct OwnedFixed<T,S,Policy> : StoredValue<OwnedFixed<T,S,Policy>>
         return result;
     }
 
-    internal readonly OwnedFixed<T,S,Policy> Copy() => Duplicate(this);
-    public static void Release(ref OwnedFixed<T,S,Policy> source, object? caller) => source.End(Transfer.For<T, Policy>(caller));
-    public static OwnedFixed<T,S,Policy> Duplicate(OwnedFixed<T,S,Policy> source)
+    internal readonly OwnedFixed<T,S,Policy> Copy() => Duplicate();
+    public void Release(object? caller) => End(Transfer.For<T, Policy>(caller));
+    public readonly OwnedFixed<T,S,Policy> Duplicate()
     {
         OwnedFixed<T,S,Policy> result = default;
         try
         {
             Span<T> target = S.Write(ref result.Data);
-            ReadOnlySpan<T> input = S.Read(in source.Data);
-            while (result.Live < source.Live)
+            ReadOnlySpan<T> input = S.Read(in Data);
+            while (result.Live < Live)
             {
                 int i = (int)result.Live;
-                target[i] = Policy.Copy(input[i]);
+                target[i] = default(Policy).Copy(input[i]);
                 ++result.Live;
             }
             return result.Take();

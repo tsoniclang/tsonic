@@ -122,7 +122,7 @@ export function choiceInterface(symbols: Symbols, row: Choice, tree: Tree): stri
         return [
             `    internal interface ${row.name}Items<${own}${parameters}>${constraints}`,
             "    {",
-            `        static abstract ${answerHead(symbols, answer, row, own, signature)};`,
+            `        ${answerHead(symbols, answer, row, own, signature)};`,
             "    }",
         ];
     }
@@ -134,7 +134,7 @@ export function choiceInterface(symbols: Symbols, row: Choice, tree: Tree): stri
     return [
         `    internal interface ${row.name}Items<T>`,
         "    {",
-        `        static abstract ${result} ${row.name}(${inputs.join(", ")});`,
+        `        ${result} ${row.name}(${inputs.join(", ")});`,
         "    }",
     ];
 }
@@ -157,24 +157,24 @@ export function itemPolicy(symbols: Symbols, row: ItemPolicy, tree: Tree): strin
     let lines: string[] = [
         `    internal ${row.called ? "" : "readonly "}struct Items${row.name}${own} : ${contracts}${constraints}`,
         "    {",
-        `        public static bool Releases => ${storage}.Releases;`,
+        `        public ${row.called ? "readonly " : ""}bool Releases => default(${storage}).Releases;`,
     ];
     // Items<T> has the answer for a value that only moves.
     if (row.type.copyMethod()) {
-        lines.push(`        public static ${type} Copy(${type} value) => ${storage}.Copy(value);`);
+        lines.push(`        public ${type} Copy(${type} value) => default(${storage}).Copy(value);`);
     }
     lines.push(
         `        public void Release(ref ${type} value) => ${row.called ? "policy" : `default(${storage})`}.Release(ref value);`,
     );
+    lines.push(`        public bool Called => ${row.called ? `default(${storage}).Called` : "false"};`);
     if (row.called) {
         lines.push(`        private ${storage} policy;`);
-        lines.push(`        public static bool Called => ${storage}.Called;`);
         lines.push(
             `        public void Enter(object caller) => policy = ${symbols.support("Transfer")}.For<${type}, ${storage}>(caller);`,
         );
     }
     if (row.equal) {
-        lines.push(`        public static bool Same(${type} left, ${type} right) => left == right;`);
+        lines.push(`        public bool Same(${type} left, ${type} right) => left == right;`);
     }
     for (const target of row.targets) {
         const choice: borrow<Choice> = choices[target.choice];
@@ -186,9 +186,7 @@ export function itemPolicy(symbols: Symbols, row: ItemPolicy, tree: Tree): strin
                 answers === null
                     ? 'throw new global::System.InvalidOperationException("No call for this type")'
                     : answerBody(symbols, routine, choice, new Answerer(answers, row.parameters));
-            lines.push(
-                `        public static ${answerHead(symbols, routine, choice, type, target.signature)} => ${text};`,
-            );
+            lines.push(`        public ${answerHead(symbols, routine, choice, type, target.signature)} => ${text};`);
             continue;
         }
         const result = symbols.spelling(typeName(choice.result));
@@ -203,7 +201,7 @@ export function itemPolicy(symbols: Symbols, row: ItemPolicy, tree: Tree): strin
             method === null
                 ? 'throw new global::System.InvalidOperationException("No call for this type")'
                 : `${symbols.applied(method)}(${values.join(", ")})`;
-        lines.push(`        public static ${result} ${choice.name}(${inputs.join(", ")}) => ${answer};`);
+        lines.push(`        public ${result} ${choice.name}(${inputs.join(", ")}) => ${answer};`);
     }
     lines.push("    }");
     return move(lines);
@@ -240,7 +238,7 @@ export function hookPolicy(symbols: Symbols, row: HookPolicy): string[] {
     return [
         `    internal readonly struct ${row.name} : ${symbols.support("EndHook")}<${type}>`,
         "    {",
-        `        public static void End(ref ${type} value, object? caller) ${body}`,
+        `        public void End(ref ${type} value, object? caller) ${body}`,
         "    }",
     ];
 }

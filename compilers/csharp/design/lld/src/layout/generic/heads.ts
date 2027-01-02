@@ -39,9 +39,7 @@ export class Heads {
         design();
     }
     /** [lld]
-     * One type argument for each parameter of the called head. For the way of a returned loan read what the
-     * written body does with the result of this call: storedLoan or interfaceLoan gives Kept, a result that
-     * the body returns gives the way of its own head, everything else gives Direct. Nobody else asks this.
+     * One type argument for each parameter of the called head, from the suppliers of this call.
      */
     arguments(own: BodyId, call: Site): Type[] {
         design();

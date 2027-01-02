@@ -9,7 +9,7 @@ import { SharedField } from "@core/bodies/expressions";
 import { BindingRef } from "@core/bodies/structure";
 import { rowAt, rowCount } from "@platform/list";
 import { armType } from "../../layout/typing.js";
-import { discard, loaded, ordinaryLoan, stableHome } from "../frame/frame.js";
+import { discard, loaded, loanContent, ordinaryLoan, stableHome } from "../frame/frame.js";
 import { absence, storedTag } from "../../layout/union.js";
 import {
     type Expression,
@@ -78,7 +78,7 @@ export function projection(
         const closed = value.closed;
         const own = closed !== null && closed === part.type.position;
         frame.type = own ? value : itemSlot(source.layout.shapes, frame.scopes, value, part.type);
-        return frame.add(placeStep(["", frame.routine.expressionTypes[base].cell ? ".value" : ".Value"], [base]));
+        return frame.add(placeStep(["", loanContent(frame.routine.expressionTypes[base])], [base]));
     }
     return base;
 }

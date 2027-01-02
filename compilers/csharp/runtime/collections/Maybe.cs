@@ -55,16 +55,16 @@ internal static class Maybe
 internal struct MaybeItems<T, Policy> : Items<Maybe<T>> where Policy : struct, Items<T>
 {
     private Policy policy;
-    public static bool Releases => Policy.Releases;
-    public static bool Called => Policy.Called;
+    public readonly bool Releases => default(Policy).Releases;
+    public readonly bool Called => default(Policy).Called;
     public void Enter(object caller)
     {
         var next = policy;
         next.Enter(caller);
         policy = next;
     }
-    public static Maybe<T> Copy(Maybe<T> value) => value.HasValue ? new(Policy.Copy(value.Item)) : default;
-    internal static Maybe<T> Read(in T value) => Absent.Is(in value) ? default : new(Policy.Copy(value));
+    public readonly Maybe<T> Copy(Maybe<T> value) => value.HasValue ? new(default(Policy).Copy(value.Item)) : default;
+    internal static Maybe<T> Read(in T value) => Absent.Is(in value) ? default : new(default(Policy).Copy(value));
 
     public void Release(ref Maybe<T> value)
     {
@@ -113,7 +113,7 @@ internal static class Transfer
     internal static Policy For<T, Policy>(object? caller) where Policy : struct, ReleaseItem<T>
     {
         Policy policy = default;
-        if (Policy.Called && caller != null) policy.Enter(caller);
+        if (policy.Called && caller != null) policy.Enter(caller);
         return policy;
     }
 }

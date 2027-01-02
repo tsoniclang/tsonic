@@ -480,6 +480,14 @@ export function ordinaryLoan(frame: mut<Frame>, value: uint32): uint32 {
     return loan;
 }
 
+// What reads the place of a stored loan. A loan of `T | null` has no place if the value is absent.
+export function loanContent(type: Type): string {
+    if (type.lentOptional) {
+        return ".OrAbsent()";
+    }
+    return type.cell ? ".value" : ".Value";
+}
+
 // The value behind a stored loan. A performed call has no value to read any more.
 export function loaded(frame: mut<Frame>, value: uint32): uint32 {
     const type = frame.routine.expressionTypes[value];
@@ -491,9 +499,7 @@ export function loaded(frame: mut<Frame>, value: uint32): uint32 {
     frame.type = type;
     frame.type.address = false;
     frame.type.cell = false;
-    const result = frame.add(
-        placeStep(["", type.lentOptional ? ".OrAbsent()" : type.cell ? ".value" : ".Value"], [value]),
-    );
+    const result = frame.add(placeStep(["", loanContent(type)], [value]));
     frame.type = outer;
     return result;
 }

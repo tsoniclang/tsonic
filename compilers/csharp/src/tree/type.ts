@@ -20,9 +20,9 @@ export class Type implements ImplicitlyCopyable {
     private throughPolicy(): boolean {
         return this.variable || this.optional;
     }
-    // KItems.Copy(key), or key.Copy().
+    // default(KItems).Copy(key), or key.Copy().
     copyOf(place: string): string {
-        return this.throughPolicy() ? `${this.itemRelease}.Copy(${place})` : place + this.operation("Copy");
+        return this.throughPolicy() ? `default(${this.itemRelease}).Copy(${place})` : place + this.operation("Copy");
     }
     takeOf(place: string): string {
         return this.throughPolicy()

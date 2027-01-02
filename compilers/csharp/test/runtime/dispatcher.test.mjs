@@ -133,6 +133,7 @@ using System.Threading.Tasks;
 namespace Tsonic.Runtime;
 struct Item : ReleaseItem<int>
 {
+    public bool Called => false;
     internal static int Ends;
     public void Release(ref int n) { Ends++; throw new Fault("cleanup"); }
 }

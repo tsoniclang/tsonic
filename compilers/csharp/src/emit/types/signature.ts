@@ -171,7 +171,7 @@ export function chosenCall(
     const actual = program.at(program.instance(target).application.actuals, 0);
     const type = slotType(shapes, scopes, new Written(program.types.argument(key.actuals, 0), actual, 0));
     return type.variable
-        ? new ChosenCall(`${type.itemRelease}.${table.generics.member(first.position + 1)}`, type)
+        ? new ChosenCall(`default(${type.itemRelease}).${table.generics.member(first.position + 1)}`, type)
         : null;
 }
 
@@ -193,7 +193,7 @@ export function requiredCall(
     }
     const type = slotType(shapes, scopes, new Written(key.owner, answer.binding(receiver).type, 0));
     return new ChosenCall(
-        `${type.itemRelease}.${table.generics.member(table.routines.member(shapes.program, key))}`,
+        `default(${type.itemRelease}).${table.generics.member(table.routines.member(shapes.program, key))}`,
         type,
     );
 }

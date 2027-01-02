@@ -592,12 +592,12 @@ function again<U extends Rule>(rule: U): int32 { return ask<U>(rule); }
 export function main(): void {
     if (again(new First()) !== 1 || again(new Second()) !== 2) throw new Error("static bound");
 }`);
-    assert.equal(code.match(/static abstract int Score\(in T self\);/g)?.length, 1);
+    assert.equal(code.match(/    int Score\(in T self\);/g)?.length, 1);
     assert.match(
         code,
         /int Ask<R, RItems>\(in R rule\) where RItems : struct, Items<R>, CompilerServices\.ScoreItems<R>/,
     );
-    assert.match(code, /return RItems\.Score\((?:in )?rule\);/);
+    assert.match(code, /return default\(RItems\)\.Score\((?:in )?rule\);/);
     assert.equal(code.match(/internal static int (?:Ask|Again)\w*[<(]/g)?.length, 2);
     // A conversion to an interface would put the struct on the heap.
     assert.doesNotMatch(code, /\(ScoreItems<|\bas ScoreItems</);
@@ -613,9 +613,9 @@ export function main(): void {
     let second = new Second();
     if (advance(first, 4) !== 5 || advance(second, 4) !== 6) throw new Error("writable bound");
 }`);
-    assert.match(code, /static abstract int Next\(ref T self, int n\);/);
+    assert.match(code, /    int Next\(ref T self, int n\);/);
     assert.match(code, /int Advance<R, RItems>\(\s*ref R value, int n\)/);
-    assert.match(code, /return RItems\.Next\(ref value, n\);/);
+    assert.match(code, /return default\(RItems\)\.Next\(ref value, n\);/);
     assert.equal(code.match(/internal static int Advance/g)?.length, 1);
 });
 
@@ -954,8 +954,8 @@ export function main(): void {
     let d = new Holder<Second>(new Second("d"));
     if (c.step(2) !== 4 || d.step(5) !== 12) throw new Error("step");
 }`);
-    assert.match(code, /return RItems\.Next\(ref value, n\);/);
-    assert.match(code, /Advance<R, RItems>\(ref this\._rule, n\) \+ RItems\.Size\(in this\._rule\)/);
+    assert.match(code, /return default\(RItems\)\.Next\(ref value, n\);/);
+    assert.match(code, /Advance<R, RItems>\(ref this\._rule, n\) \+ default\(RItems\)\.Size\(in this\._rule\)/);
     assert.equal(code.match(/internal struct Holder\b/g)?.length, 1);
     assert.equal(code.match(/internal static int Advance/g)?.length, 1);
 });
@@ -1035,5 +1035,5 @@ export function main(): void {
     throw new Error("propagation");
 }`);
     assert.equal(code.match(/internal static int Ask\w*[<(]/g)?.length, 1);
-    assert.match(code, /return RItems\.Score\((?:in )?r, n\)/);
+    assert.match(code, /return default\(RItems\)\.Score\((?:in )?r, n\)/);
 });

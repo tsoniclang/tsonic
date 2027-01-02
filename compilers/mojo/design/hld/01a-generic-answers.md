@@ -11,13 +11,13 @@ Shared says what a generic definition requires ([Generic definitions](../../../s
 | `Call` of a declared function | one body | native: the arguments and the requirements go on |
 | `Call` of a declared function | several bodies | native: [one function for all types](#an-operation-that-every-type-answers) |
 | `Call` of a native operation | | native: the operation, or one function for all types if the operations differ |
-| `Call` of a function value | | parameter: [a function value with a parameter in its type](#a-function-value-with-a-parameter-in-its-type) |
+| `Call` of a function value | | native: [the trait of its form](#a-function-value) |
 | `Operate`: `===` | | native: `sameany` |
 | `Operate`: arithmetic, order | only numbers | native: [the trait `Number`](#numbers) |
 | `Operate`: conversion, checked arithmetic | only numbers | native: one function for all types |
 | `Copy`, `End` | | native: `copyany`, `end` |
 | `Lend` | | native: `ReadOf[T, o]`, `Pointer[T, o]`, each with its own origin |
-| `Lend` | a change through a loan whose struct can also have a read-only origin | parameter: [a change beside a read-only loan](#a-change-beside-a-read-only-loan) |
+| `Lend` | a change through a loan whose struct can also have a read-only origin | native: [a place whose access is asserted](#a-change-beside-a-read-only-loan) |
 | `Constant` | a number or a flag, also in a term such as `N / 2` or `N - 1` | native: a value parameter |
 | `Constant` | `typeid<T>()` | native: one function for all types |
 | `Shape` | `T \| null`, `T[N]`, a class with arguments | native |
@@ -97,22 +97,28 @@ The runtime declares this once. Where the parameter has no such bound, as the `K
 
 The parameter is that of the source, so nothing is added. The bounds are those that the declaration of `F` and its uses require. An atomic word and another type chosen by a type are member types in the same way. Evidence: `family`. The direct form `F: def[T: …] thin -> Movable` is refused (`family_param`).
 
-## A function value with a parameter in its type
+## A function value
 
-A function value is a struct with the number of its function and its captures. The fields differ between two function types: one has no captures, another has a loan with an origin. Mojo has no single struct for `(item: T) => U` with such fields. The caller passes the type of the function value, and Mojo infers it from the argument:
+A function value is a struct with the number of its function and its captures. The fields differ between two function types: one has no captures, another has a loan with an origin. An input of such a type names only the trait, and Mojo takes the struct from the argument:
 
     function map<T, U extends Copy>(items: T[], f: (item: T) => U): U[] { … out.push(f(item)); … }
 
     trait Calls_1:
         def call[E: Raised, T: Movable, U: Movable](self, item: ReadOf[T, _]) raises E -> U: ...
 
-    def map[T: Movable, U: Movable, F: Calls_1](items: List[T], f: F) -> List[U]:
+    def map[T: Movable, U: Movable](items: List[T], f: Some[Calls_1]) -> List[U]:
 
-There is one trait for each form of inputs: their number, their modes and whether the executor is one of them. Each struct of a function type implements it with its own closed types and checks them with `comptime assert`. A pointer to a function would need no such parameter. Mojo refuses it where a recursive function makes a closure around a call of itself ([P31](../measurements.md)). Evidence: `calls_trait`, with a struct without captures, one with a loan and one that can fail.
+There is one trait for each form of inputs: their number, their modes and whether the executor is one of them. Each struct of a function type implements it with its own closed types and checks them with `comptime assert`. A caller hands `f` on as it is. A pointer to a function needs no struct, but Mojo refuses it where a recursive function makes a closure around a call of itself ([P31](../measurements.md)). Evidence: `calls_some`, with a struct without captures, one with a loan, one that can fail, and a second function that hands `f` on.
 
 ## A change beside a read-only loan
 
-A struct can have a loan whose access is open: one application changes through it, another one only reads. Mojo does not accept a member that writes through this loan, also under a condition (`pair_conforms`, `pair_guard`). If the call needs such a write, the caller passes the operation, a function that exists for that type ([Static operations](01-output.md#native-generic-declarations)). What counts is the access of the place that the member writes. Another loan of the same struct that is only read changes nothing, and two loans that both change each have their own origin (`pair_two`).
+A struct can have a loan whose access is open: one application changes through it, another one only reads. Mojo checks the member before it knows the access, so it refuses a write through this loan, also under a `where` or a `comptime if` (`pair_conforms`, `pair_guard`). The member states at compile time that the access allows a change, and takes the place with it:
+
+    def update(mut self):
+        comptime assert Self.a.mut, "update changes through the first loan"
+        mark(rebind[Pointer[Count, HookOrigin[Self.a].value]](self.to)[], self.by[])
+
+A struct whose loan only reads cannot be built with a call of this member, and all its other members stay usable. The assertion stands in the member itself, before the place. Without it Mojo accepts a loan that only reads: `rebind` does not compare the access (`pair_rebind_wrong`), and `HookOrigin[Self.a]().value` inside a type does not run the check of its constructor (`wrong`). What counts is the access of the place that the member writes. Another loan of the same struct that is only read changes nothing, and two loans that both change each have their own origin. Evidence: `pair_member`, `ok_assert` and the refused builds `pair_member_wrong` and `wrong_assert`.
 
 ## What a caller supplies
 

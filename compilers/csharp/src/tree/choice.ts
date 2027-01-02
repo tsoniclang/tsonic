@@ -38,7 +38,7 @@ export class MemberSignature {
     }
 }
 
-// interface HashItems<T> { static abstract uint Hash(in T key); }
+// interface HashItems<T> { uint Hash(in T key); }
 export class Choice {
     readonly name: string;
     readonly result: Type;

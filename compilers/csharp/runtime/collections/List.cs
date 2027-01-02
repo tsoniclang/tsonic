@@ -63,20 +63,20 @@ internal struct ListBlock<T, Policy> : StoredValue<ListBlock<T, Policy>> where P
     }
 
     // Used for independent zero rows. The language grants no implicit list copy.
-    internal readonly ListBlock<T, Policy> Copy() => Duplicate(this);
-    public static ListBlock<T, Policy> Duplicate(ListBlock<T, Policy> source)
+    internal readonly ListBlock<T, Policy> Copy() => Duplicate();
+    public readonly ListBlock<T, Policy> Duplicate()
     {
-        var result = Create(source.count);
-        for (uint i = 0; i < source.count; ++i) result.data![i] = Policy.Copy(source.data![i]);
+        var result = Create(count);
+        for (uint i = 0; i < count; ++i) result.data![i] = default(Policy).Copy(data![i]);
         return result;
     }
 
-    public static void Release(ref ListBlock<T, Policy> source, object? caller) => source.End(Transfer.For<T, Policy>(caller));
+    public void Release(object? caller) => End(Transfer.For<T, Policy>(caller));
 
     // Sparse changes can replace a complete default row.
     internal ListBlock<T, Policy> Initial(uint index, T value, Policy policy = default)
     {
-        if (Policy.Releases) { policy.Release(ref data![index]); }
+        if (default(Policy).Releases) { policy.Release(ref data![index]); }
         data![index] = value;
         return this;
     }
@@ -90,7 +90,7 @@ internal struct ListBlock<T, Policy> : StoredValue<ListBlock<T, Policy>> where P
 
     internal void End(Policy policy = default)
     {
-        try { if (Policy.Releases) { Clear(policy); } }
+        try { if (default(Policy).Releases) { Clear(policy); } }
         finally { this = default; }
     }
 
@@ -202,7 +202,7 @@ internal struct ListBlock<T, Policy> : StoredValue<ListBlock<T, Policy>> where P
     {
         if (typeof(Policy) != typeof(PlainItems<T>))
         {
-            for (uint i = first; i < limit; ++i) data![i] = Policy.Copy(value);
+            for (uint i = first; i < limit; ++i) data![i] = default(Policy).Copy(value);
             return;
         }
         data.AsSpan((int)first, (int)(limit-first)).Fill(value);
@@ -214,7 +214,7 @@ internal struct ListBlock<T, Policy> : StoredValue<ListBlock<T, Policy>> where P
     internal void DiscardAt(uint index, Policy policy = default, string? site = null)
     {
         T old = Remove(index, site);
-        if (Policy.Releases) { policy.Release(ref old); }
+        if (default(Policy).Releases) { policy.Release(ref old); }
     }
 
     internal void EndRange(uint first, uint end, Policy policy = default)
@@ -240,7 +240,7 @@ internal struct ListBlock<T, Policy> : StoredValue<ListBlock<T, Policy>> where P
         uint limit = Math.Min(end, source.count);
         if (first >= limit) return;
         Extend(0, source.Part().Window(first, limit), true);
-        if (Policy.Releases)
+        if (default(Policy).Releases)
             for (uint i = first; i < limit; ++i) source.data![i] = default!;
     }
 
@@ -259,7 +259,7 @@ internal struct ListBlock<T, Policy> : StoredValue<ListBlock<T, Policy>> where P
             count += source.Count();
             return;
         }
-        for (uint i = 0; i < source.Count(); ++i) Add(Policy.Copy(source.Element(i)));
+        for (uint i = 0; i < source.Count(); ++i) Add(default(Policy).Copy(source.Element(i)));
     }
 
     internal void AppendOwned<S>(uint remaining, Fixed<T, S> source) where S : struct, Extent<T,S> =>
@@ -304,7 +304,7 @@ internal struct ListBlock<T, Policy> : StoredValue<ListBlock<T, Policy>> where P
     private void EndDetached(uint first, uint limit, Policy policy)
     {
         if (limit <= first) return;
-        if (!Policy.Releases)
+        if (!default(Policy).Releases)
         {
             data.AsSpan((int)first, (int)(limit-first)).Clear();
             return;

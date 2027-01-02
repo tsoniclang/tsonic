@@ -54,7 +54,7 @@ export function comparison(frame: mut<Frame>, source: Source, node: Compare<Use>
     const own = expressionType(source.layout.shapes, frame.scopes, source.body, node.left.expression);
     if (own.variable) {
         const prefix = relation.same(relationEqual) ? "" : "!";
-        return frame.add(new Syntax([`${prefix}${own.itemRelease}.Same(`, ", ", ")"], [left, right]));
+        return frame.add(new Syntax([`${prefix}default(${own.itemRelease}).Same(`, ", ", ")"], [left, right]));
     }
     const op = relation.same(relationEqual)
         ? "=="
