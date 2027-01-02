@@ -1,3 +1,6 @@
+import type { SelectedBody } from "@program/targets/control/bodies";
+import type { Location } from "@program/targets/control/events";
+import type { Definitions } from "@program/targets/definitions";
 import { design } from "../../design.js";
 import type { PackedField } from "@core/storage/packed";
 import type { ClassLayout, Field } from "@core/storage/layout";
@@ -42,5 +45,20 @@ export function needsUnits(field: PackedField, outer: uint32): boolean {
 
 /** [lld] Whether one struct stands for all applications of this class. */
 export function genericClass(program: Program, type: TypeId): boolean {
+    design();
+}
+
+/** [lld] The type of a field as its declaration or the open record writes it. */
+export function openField(program: Program, source: Definitions, type: TypeId, position: uint32): TypeId | null {
+    design();
+}
+
+/** [lld] Follow the declaration of the selected place. Use this same source type for the end's parameter requirements and for emission. */
+export function declaredPlace(
+    program: Program,
+    source: Definitions,
+    body: SelectedBody,
+    value: Location,
+): TypeId | null {
     design();
 }

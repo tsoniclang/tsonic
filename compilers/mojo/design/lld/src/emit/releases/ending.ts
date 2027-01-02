@@ -83,11 +83,12 @@ export class Endings {
         design();
     }
 
+    /** [lld] Use the parameter end for a field written with a storage parameter or an owned open argument. Only a selected typed end uses its own step. */
     endField(
         this: mut<Endings>,
         link: mut<Link>,
         name: string,
-        source: TypeId | null,
+        parameter: boolean,
         type: TypeId,
         loop: ExpressionId | null,
     ): void {
@@ -144,6 +145,11 @@ export function passed(link: mut<Link>, statements: IdList<Statement>): Statemen
 
 /** [lld] Whether the value has an end that only its type argument knows: end[E](value^) */
 export function opens(link: Link, source: TypeId | null): boolean {
+    design();
+}
+
+/** [lld] The bound can supply an end only when no typed step or executor is required. */
+export function boundEnd(link: Link, source: TypeId | null, type: TypeId): boolean {
     design();
 }
 

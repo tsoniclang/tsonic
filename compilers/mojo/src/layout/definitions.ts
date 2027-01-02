@@ -11,18 +11,18 @@ import { Id } from "@base/identity/id";
 import { PairIndex } from "@base/identity/pair-index";
 import { Uint32Vector, zeros } from "@base/identity/uint32-vector";
 import type { InstanceId, InstanceKey } from "@core/storage/key";
-import { type borrow, Error, is, move, type mut, type origins, type owned, type uint32 } from "@platform/core";
+import { type borrow, Error, is, move, type mut, type origins, type uint32 } from "@platform/core";
 import { rowAt, rowCount } from "@platform/list";
 import type { Program } from "@program/rows/program";
 import { ConstructorBody, Host } from "@program/targets/control/bodies";
-import { Definitions, ExternalForms, type Representatives } from "@program/targets/definitions";
+import { Definitions, type Representatives } from "@program/targets/definitions";
 import type { SharedShape } from "@program/targets/families";
 import { ClassType, type TypeId, type TypeRow } from "@types/rows/type-rows";
-import { fieldRun, genericClass } from "./class.js";
+import { fieldRun, genericClass, openField } from "./class.js";
 import { Bounds, BoundInputs, memberBody, openBody, powers, recordOwns } from "./bounds.js";
 import { type Dependence, instanceTarget } from "@program/targets/parameters/dependence";
 import { dependence, genericOwner } from "./exposure.js";
-import { Generics, openField } from "./generic.js";
+import { Generics } from "./generic.js";
 import type { Layout } from "./layout.js";
 import { loanForm, loanPointer, loanValue, loanMaybe } from "./loan.js";
 import { routineSubject, type Subject } from "@program/targets/parameters/subject";
@@ -262,7 +262,6 @@ function layoutKey(forms: Forms, generics: Generics, paths: mut<Paths>, type: Ty
     }
     let key = paths.step(0, layout.reads(type) ? 1 : 2);
     key = paths.step(key, layout.changes(type) ? 1 : 2);
-    key = paths.step(key, layout.releaseLooped(type) ? 1 : 2);
     for (let i: uint32 = 0; i < rowCount(family.parameters); i += 1) {
         const actual = family.argument(type, i);
         if (actual === null || program.types.at(actual).open || program.types.kind(actual).same(kindStaticValue)) {
@@ -606,7 +605,7 @@ export class Families {
     private readonly payloads: origins<Payloads, program>;
     private readonly layoutsOpen: PairIndex;
     private readonly routinesOpen: PairIndex;
-    readonly source: origins<Definitions, program | layout>;
+    readonly source: borrow<Definitions, layout>;
     readonly groups: Representatives;
     private readonly shapes: Uint32Vector;
     private readonly opened: Uint32Vector;
@@ -621,8 +620,8 @@ export class Families {
     private readonly exposures: Dependence;
     private readonly bounds: Bounds;
 
-    constructor(program: Program, layout: Layout, selected: FamilySelection, externals: owned<ExternalForms>) {
-        const source = new Definitions(program, layout.selected, move(externals));
+    constructor(program: Program, layout: Layout, selected: FamilySelection) {
+        const source: borrow<Definitions> = layout.source;
         const types = program.types.count();
         const bodies = program.instances();
         const shapes = layoutCounts(source.groups, types);
@@ -734,7 +733,7 @@ export class Families {
         this.contracts = move(contracts);
         this.following = members(groups, bodies);
         this.groups = move(groups);
-        this.source = move(source);
+        this.source = layout.source;
     }
 
     // Whether the body needs arguments that Mojo can end by itself. A method then has a condition, a function a bound.

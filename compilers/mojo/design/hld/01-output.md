@@ -571,7 +571,7 @@ The target folders are ordered `tree`, `runtime`, `printer`, `layout`, `selectio
 
 `layout/definitions.ts` owns the settled bounds in `Families`. It builds them once and passes the chosen groups and body positions to `layout/bounds.ts` to settle them before publishing the families.
 
-Layout uses `Subject` and `routineSubject` from shared `program/targets/parameters/subject.ts`. Shared owns the order and identity of the parameters of each body. The Mojo layout module `generic.ts` supplies `genericClass`, `openField` and `Generics` to selection and emission.
+Layout uses `Subject` and `routineSubject` from shared `program/targets/parameters/subject.ts`. Shared owns the order and identity of the parameters of each body. The Mojo layout module `generic.ts` supplies `Generics` and `class.ts` supplies `genericClass` and `openField` to selection and emission.
 Call `select(assembly, choices)` with the original Assembly. Keep its single Selection alive for the whole project. The [writer LLD](writer.md) gives the visit order. [All forty decisions](body-answers.md) identify the exact read and the Mojo choice. Use Program for declarations, layouts, contracts, constant data and source sites. Selection.facts supplies the closed demand. The sole executable input is Selection.body(number, domain).
 
 | Consumer | Shared input | Mojo decision |

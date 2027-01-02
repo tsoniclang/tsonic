@@ -47,7 +47,7 @@ export function runtime1(link: mut<Link>, name: RuntimeName, first: Id<Type>): I
     design();
 }
 
-/** [lld] The storage of an owned variable that knows whether a value is in it: KeepMaybe for `T | null` with a planned release, Keep for every other type. */
+/** [lld] The storage of an owned variable that knows whether a value is in it: KeepMaybe for a selected Optional with a planned release. Use the argument of that exact storage form so a type parameter or a box survives. A bare parameter and all other forms use Keep. */
 export function keepType(link: mut<Link>, type: TypeId, inside: Id<Type>): Id<Type> {
     design();
 }
@@ -135,6 +135,11 @@ export function inferredType(link: mut<Link>, source: TypeId | null, type: TypeI
 
 /** [lld] Whether a variable of the type needs the exact origins. Mojo converts only the origin of a pointer or a span by itself. */
 export function exactOrigins(link: mut<Link>, type: Id<Type>): boolean {
+    design();
+}
+
+/** [lld] The caller supplies a written argument only for an application. A bare variable can stand for an entire closed application. */
+export function writtenArgument(link: Link, source: TypeId | null, position: uint32): TypeId | null {
     design();
 }
 

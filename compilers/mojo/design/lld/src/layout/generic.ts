@@ -8,11 +8,6 @@ import type { Definitions } from "@program/targets/definitions";
 import { type TypeId } from "@types/rows/type-rows";
 import type { Layout } from "./layout.js";
 
-/** [lld] The type of a field as its declaration or the open record writes it. */
-export function openField(program: Program, source: Definitions, type: TypeId, position: uint32): TypeId | null {
-    design();
-}
-
 /** [lld] One struct stands for all applications of a class. Its parameters are those of the class, and one more for each field whose type cannot be written with them, such as `T | null` where T can contain null. */
 export class Generics {
     constructor(program: Program, layout: Layout, source: Definitions) {

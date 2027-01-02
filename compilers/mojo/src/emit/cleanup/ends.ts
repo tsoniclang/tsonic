@@ -1,3 +1,4 @@
+import { declaredPlace } from "../../layout/class.js";
 import { Id } from "@base/identity/id";
 import { IdList } from "@base/identity/list";
 import { samePoint, BindingRef } from "@core/bodies/structure";
@@ -10,11 +11,7 @@ import type { List } from "@platform/list";
 import type { SourceSite } from "@program/rows/program";
 import { EndValue, EndRange, EndOffer, ReleaseStorage } from "@program/targets/control/cleanup";
 import type { OrderedEnd, End } from "@program/targets/control/cleanup";
-import { ArmPath, type Component, Deref, FieldPath, Location, SavedIndex } from "@program/targets/control/events";
-import type { SelectedBody } from "@program/targets/control/bodies";
-import type { Types } from "@types/formation/formation";
-import { kindRecord } from "@types/domains/domains";
-import { Variable as TypeVariable, type TypeId } from "@types/rows/type-rows";
+import { Deref, Location } from "@program/targets/control/events";
 import type { Guard, Change } from "@program/targets/control/events";
 import { runtimeCall, runtimeCall2 } from "../adapters/apply.js";
 import { foreignCall } from "../adapters/foreign.js";
@@ -26,9 +23,6 @@ import { concreteBase } from "../frame/frame.js";
 import type { Frame } from "../frame/frame.js";
 import type { Reading } from "../frame/source.js";
 import { declaredEnding, hooked } from "../releases/ending.js";
-import type { Link } from "../frame/link.js";
-import { openField } from "../../layout/generic.js";
-import { onlyArm } from "../../layout/union.js";
 import { movable, still, movedOut } from "../slots/moved.js";
 import { wholeParts } from "../slots/split.js";
 import { endEnvironment, endsPlanned, endsThrowing } from "../types/environment.js";
@@ -45,61 +39,6 @@ import type { Type } from "../../tree/type.js";
 function wholeLocal(value: Location): BindingRef | null {
     const root = value.root;
     return is<BindingRef>(root) && rowCount(value.path) === 0 ? root : null;
-}
-
-// The type of a place as the declarations write it, or null if no parameter is in it.
-function declaredPlace(link: Link, body: SelectedBody, value: Location): TypeId | null {
-    const root = value.root;
-    if (!is<BindingRef>(root)) {
-        return null;
-    }
-    let closed = body.binding(root).type;
-    let type = body.binding(root).declared;
-    for (let i: uint32 = 0; i < rowCount(value.path) && type !== null; i += 1) {
-        const step: borrow<Component> = rowAt(value.path, i);
-        if (link.variables === null || !link.program.types.at(type).open) {
-            return null;
-        }
-        if (is<FieldPath>(step)) {
-            type = openMember(link, closed, type, step);
-            closed = step.type;
-        } else if (is<ArmPath>(step)) {
-            const arm = onlyArm(link.program, type);
-            type = arm ?? link.names.families.source.arm(type, step.type);
-            closed = step.type;
-        } else if (is<SavedIndex>(step)) {
-            type = link.program.types.argument(type, 0);
-            closed = step.type;
-        } else if (is<Deref>(step)) {
-            closed = step.type;
-        } else {
-            throw new Error("Expected a place with one declaration");
-        }
-    }
-    return type;
-}
-
-// The field of an open record is its argument. The field of a class has the parameters of the class.
-function openMember(link: Link, closed: TypeId, owner: TypeId, step: FieldPath): TypeId | null {
-    const types: borrow<Types> = link.program.types;
-    if (types.kind(owner).same(kindRecord)) {
-        return types.argument(owner, step.index);
-    }
-    const declared = openField(link.program, link.names.families.source, closed, step.index);
-    if (declared === null || !types.at(declared).open) {
-        return null;
-    }
-    const shape = types.at(declared).shape;
-    if (is<TypeVariable>(shape)) {
-        return types.argument(owner, shape.position);
-    }
-    for (let i: uint32 = 0; i < types.argumentCount(owner); i += 1) {
-        const argument = types.at(types.argument(owner, i)).shape;
-        if (!is<TypeVariable>(argument) || argument.position !== i) {
-            throw new Error("The end of a field of another class needs its own function");
-        }
-    }
-    return declared;
 }
 
 function endArrow(frame: mut<Frame>, local: BindingRef, arrow: ClosureId): void {
@@ -266,7 +205,10 @@ export function writeEnd(
     } else {
         item = movedOut(frame.link, end.type, place);
     }
-    const declared = declaredPlace(frame.link, reading.body, end.value);
+    const declared =
+        frame.link.variables === null
+            ? null
+            : declaredPlace(frame.link.program, frame.link.names.families.source, reading.body, end.value);
     const action = declaredEnding(frame.link, declared, end.type, item, frame.loop);
     frame.statement(move(action));
     return replacing || (!movable(frame.link.tree, place) && !still(reading.program, end.type));

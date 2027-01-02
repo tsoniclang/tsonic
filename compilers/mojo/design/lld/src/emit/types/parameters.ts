@@ -31,7 +31,7 @@ export function parameterWord(link: Link, type: TypeId, source: TypeId): string 
     design();
 }
 
-/** [lld] A method input supplies the class parameter if it directly names that parameter and the receiver has neither a stored value of it nor loans. Decide by source position. */
+/** [lld] A method input supplies the class parameter if it directly names that parameter and the receiver has neither a stored value of it nor loans. Decide by source position. A constructor always uses the enclosing struct parameters. */
 export function suppliedPosition(link: Link, id: Id<InstanceKey>, position: uint32): boolean {
     design();
 }

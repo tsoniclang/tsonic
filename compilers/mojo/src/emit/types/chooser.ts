@@ -23,7 +23,7 @@ import { routineSubject } from "@program/targets/parameters/subject";
 import { binary, type ExpressionId, placeType, invoke, load, reference, typeValue } from "../frame/expression.js";
 import { rebound } from "../frame/held.js";
 import type { Link } from "../frame/link.js";
-import { readLoan, valueType, declaredType, inferredArgument } from "./typing.js";
+import { readLoan, valueType, declaredType, writtenArgument, inferredArgument } from "./typing.js";
 
 // The loan of the parameter as the body for one type takes it. Mojo checks that both types are the same.
 function opened(link: mut<Link>, actual: TypeId, origin: Id<Type>, value: ExpressionId): ExpressionId {
@@ -169,7 +169,7 @@ export function calledRoutine(
                 if (link.names.families.variable(owner, target, i) === null) {
                     continue;
                 }
-                const open = declared === null ? null : link.program.types.argument(declared, i);
+                const open = writtenArgument(link, declared, i);
                 const actual = link.program.types.argument(owner, i);
                 const type = declaredType(link, open, actual);
                 argumentsList.append(callType(link, target, i, type, values));
@@ -195,6 +195,7 @@ export function calledMethod(
     link: mut<Link>,
     target: InstanceId,
     name: string,
+    source: InstanceKey | null,
     values: IdList<Expression>,
 ): ExpressionId {
     const owner = link.program.instance(target).application.owner;
@@ -203,8 +204,10 @@ export function calledMethod(
         owner !== null && link.program.types.applied(owner) ? link.program.types.argumentCount(owner) : 0;
     for (let i: uint32 = 0; owner !== null && i < count; i += 1) {
         if (suppliedPosition(link, target, i)) {
+            const declared = source === null ? null : source.owner;
+            const open = writtenArgument(link, declared, i);
             const argument = link.program.types.argument(owner, i);
-            const type = valueType(link, argument);
+            const type = declaredType(link, open, argument);
             args.append(callType(link, target, i, type, values));
         }
     }

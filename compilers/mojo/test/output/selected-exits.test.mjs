@@ -857,8 +857,8 @@ test("a choice of fields can name the suppliers before it calls either branch", 
             if (text !== expected) throw new Error("choice");
         }
         export function main(): void {
-            const a = [new Row(["a"])];
-            const b = [new Row(["b"])];
+            const a: Row[] = [new Row(["a"])];
+            const b: Row[] = [new Row(["b"])];
             check(a, b, true, "a");
             check(a, b, false, "b");
         }

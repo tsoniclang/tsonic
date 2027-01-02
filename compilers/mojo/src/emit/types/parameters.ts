@@ -1,4 +1,4 @@
-import { Host } from "@program/targets/control/bodies";
+import { ConstructorBody, Host } from "@program/targets/control/bodies";
 import { routineSubject } from "@program/targets/parameters/subject";
 import { genericClass } from "../../layout/class.js";
 import { Id } from "@base/identity/id";
@@ -115,6 +115,9 @@ export function suppliedPosition(link: Link, id: Id<InstanceKey>, position: uint
     }
     const subject = routineSubject(link.program, link.layout.selected, id);
     const body = link.layout.selected.body(link.layout.bodies.instance(id), new Host());
+    if (is<ConstructorBody>(body.form)) {
+        return false;
+    }
     for (let i: uint32 = 0; i < rowCount(body.signature.parameters); i += 1) {
         const input = body.binding(rowAt(body.signature.parameters, i));
         const type = input.declared;

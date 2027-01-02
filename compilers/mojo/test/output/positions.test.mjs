@@ -1,5 +1,5 @@
 import { emitInstalled, generated, buildInstalled } from "../command/installed.mjs";
-import { limited } from "../support/build.mjs";
+import { limited, memoryCheck } from "../support/build.mjs";
 import assert from "node:assert/strict";
 import test from "node:test";
 import { runAll } from "../support/adapter.mjs";
@@ -56,6 +56,253 @@ async function runSuspended({ files, manifest }, name) {
     const [results] = await runAll([{ name, output, calls: [{ call: "main" }] }]);
     assert.deepEqual(results, [{}]);
 }
+
+async function runInstalled(output) {
+    const { runBuilt } = await import("../support/command.mjs");
+    const result = runBuilt(output.at, output.out, memoryCheck("--num-threads", "1"));
+    assert.equal(result.code, 0, result.errors);
+}
+
+test("generic optional moves and planned pop homes survive a suspended main", async () => {
+    const source = `
+        import { drop } from "lang:classes";
+        import { Arc } from "common:arc";
+        import { Atomic } from "common:atomic";
+        class Mark {
+            log: Arc<Atomic<int32>>;
+            constructor(log: Arc<Atomic<int32>>) { this.log = log.clone(); }
+            @drop end(this: mut<Mark>): void { this.log.value.store(this.log.value.load() + 1); }
+        }
+        function keep<T>(x: owned<T | null>, other: owned<T>): origins<T, x | other> {
+            return move(x) ?? move(other);
+        }
+        function drain<T>(items: owned<T[]>, stop: uint32): uint32 {
+            let rest = move(items);
+            let n: uint32 = 0;
+            while (rest.len() !== 0) {
+                const item = rest.pop();
+                n += 1;
+                if (n === stop) break;
+            }
+            return n;
+        }
+        async function pause(): Task<void> {}
+        export async function main(): Task<void> {
+            const log = new Arc<Atomic<int32>>(new Atomic<int32>(0));
+            if (drain<Mark>([new Mark(log), new Mark(log), new Mark(log)], 2) !== 2) throw new Error("count");
+            await pause();
+            if (log.value.load() !== 3) throw new Error("ends");
+            if (drain<int32>([1, 2], 9) !== 2) throw new Error("numbers");
+            if (keep<int32>(3, 4) !== 3 || keep<string>(null, "x") !== "x") throw new Error("choice");
+        }
+    `;
+    const output = await emitInstalled("optional-homes", { "main.ts": source }, undefined, ["lang:all"]);
+    await runInstalled(output);
+});
+
+test("an owned interface behind Rc rejects a borrowed receiver and accepts an owner", async () => {
+    const common = `
+        import { Rc } from "common:rc";
+        interface Sink { read(): int32; }
+        class Box {
+            n: int32;
+            constructor(n: int32) { this.n = n; }
+        }
+        class Endpoint {
+            readonly sink: origins<Sink, sink>;
+            constructor(sink: owned<Sink>) { this.sink = move(sink); }
+        }
+        class Core {
+            private readonly endpoint: Rc<Endpoint>;
+            constructor(sink: owned<Sink>) { this.endpoint = new Rc<Endpoint>(new Endpoint(move(sink))); }
+            read(): int32 { return this.endpoint.value.sink.read(); }
+        }
+        export function main(): void {
+            const out = make();
+            if (out.read() !== 7) throw new Error("sink");
+        }
+    `;
+    const loan =
+        common +
+        `
+        class Held implements Sink {
+            readonly box: borrow<Box, box>;
+            constructor(box: Box) { this.box = box; }
+            read(): int32 { return this.box.n; }
+        }
+        function make(): Core {
+            const box = new Box(7);
+            return new Core(new Held(box));
+        }
+    `;
+    await assert.rejects(emitInstalled("borrowed-sink", { "main.ts": loan }, undefined, ["lang:all"]), /ORIGIN02/);
+    const owned =
+        common +
+        `
+        class Held implements Sink {
+            readonly box: Box;
+            constructor(box: owned<Box>) { this.box = move(box); }
+            read(): int32 { return this.box.n; }
+        }
+        function make(): Core { return new Core(new Held(new Box(7))); }
+    `;
+    const output = await emitInstalled("owned-sink", { "main.ts": owned }, undefined, ["lang:all"]);
+    assert.doesNotMatch(generated(output), /Core\[ImmUnsafeAnyOrigin\]/);
+    await runInstalled(output);
+});
+
+test("type function fields run the end of their actual storage", async () => {
+    const source = `
+        import { typefn } from "lang:comptime";
+        import { drop } from "lang:classes";
+        import { Arc } from "common:arc";
+        import { Atomic } from "common:atomic";
+        class Mark {
+            log: Arc<Atomic<int32>>;
+            constructor(log: Arc<Atomic<int32>>) { this.log = log.clone(); }
+            @drop end(this: mut<Mark>): void { this.log.value.store(this.log.value.load() + 1); }
+        }
+        class One<T> {
+            value: T;
+            constructor(value: owned<T>) { this.value = move(value); }
+        }
+        class Many<T> {
+            values: T[];
+            constructor() { this.values = []; }
+        }
+        class Both<F extends typefn<1>, T> {
+            first: origins<F<T>, first>;
+            second: origins<F<int32>, second>;
+            constructor(first: owned<F<T>>, second: owned<F<int32>>) {
+                this.first = move(first);
+                this.second = move(second);
+            }
+        }
+        export function main(): void {
+            const log = new Arc<Atomic<int32>>(new Atomic<int32>(0));
+            {
+                const a = new Both<One, Mark>(new One<Mark>(new Mark(log)), new One<int32>(5));
+                if (a.second.value !== 5) throw new Error("one");
+            }
+            if (log.value.load() !== 1) throw new Error("first end");
+            {
+                let many = new Many<Mark>();
+                many.values.push(new Mark(log));
+                many.values.push(new Mark(log));
+                const b = new Both<Many, Mark>(move(many), new Many<int32>());
+                if (b.first.values.len() !== 2) throw new Error("many");
+            }
+            if (log.value.load() !== 3) throw new Error("second end");
+        }
+    `;
+    const output = await emitInstalled("field-ends", { "main.ts": source }, undefined, ["lang:all"]);
+    await runInstalled(output);
+});
+
+test("an enclosing key supplies a constructor and a method through an empty index", () => {
+    const source = `
+        class Index<K> {
+            constructor(key: owned<K>) {}
+            accepts(key: K): boolean { return true; }
+        }
+        class Order<K> {
+            index: Index<K>;
+            constructor(key: owned<K>) { this.index = new Index<K>(move(key)); }
+            find(key: K): boolean { return this.index.accepts(key); }
+        }
+        export function main(): void {
+            const words = new Order<string>("a");
+            const numbers = new Order<int32>(1);
+            if (!words.find("b") || !numbers.find(2)) throw new Error("keys");
+        }
+    `;
+    const { files } = projectsOf({ source }).projects[0];
+    assert.equal(runOutput(files, "generic-inputs", undefined, [], memoryCheck()), "");
+});
+
+test("a stored callback signature supplies no owned type arguments to storage bounds", () => {
+    const source = `
+        class Maker<T, U> {
+            make: (x: T) => origins<U, never>;
+            constructor(make: owned<(x: T) => origins<U, never>>) { this.make = move(make); }
+            run(x: T): origins<U, never> { return this.make(x); }
+        }
+        export function main(): void {
+            const size = new Maker<string, uint32>(x => x === "a" ? 1 : 2);
+            const next = new Maker<int32, int32>(x => x + 1);
+            if (size.run("a") !== 1 || next.run(4) !== 5) throw new Error("maker");
+        }
+    `;
+    const { files } = projectsOf({ source }).projects[0];
+    assert.equal(runOutput(files, "generic-maker", undefined, [], memoryCheck()), "");
+});
+
+test("records use one release contract for an action and a native value", async () => {
+    const source = `
+        type Row<K, V> = { key: K; value: V };
+        async function pause(): Task<void> {}
+        class Action {
+            pending: Task<void>;
+            constructor() { this.pending = pause(); }
+        }
+        function store<K, V>(key: owned<K>, value: owned<V>): uint32 {
+            const row: Row<K, V> = { key: move(key), value: move(value) };
+            const rows: Row<K, V>[] = [move(row)];
+            return rows.len();
+        }
+        export async function main(): Task<void> {
+            if (store<string, Action>("a", new Action()) !== 1) throw new Error("action");
+            if (store<string, uint32>("b", 2) !== 1) throw new Error("number");
+            await pause();
+        }
+    `;
+    const project = suspended(source);
+    const code = project.files.map(file => file.text).join("\n");
+    assert.equal(code.match(/^struct Row(?:_\d+)?\[/gm)?.length, 1);
+    assert.doesNotMatch(code, /^struct Row(?:_\d+)?\[.*\]\(Planned/m);
+    await runSuspended(project, "record-ends");
+});
+
+test("generic locals and field replacement release the selected rows with their executor", async () => {
+    const source = `
+        async function pause(): Task<void> {}
+        async function later(): Task<int32> { await pause(); return 2; }
+        class Job {
+            work: Task<int32>;
+            constructor() { this.work = later(); }
+        }
+        class Row<T> {
+            value: T;
+            constructor(value: owned<T>) { this.value = move(value); }
+        }
+        class Table<T> {
+            rows: Row<T>[];
+            constructor() { this.rows = []; }
+            add(this: mut<Table<T>>, value: owned<T>): void { this.rows.push(new Row<T>(move(value))); }
+            clear(this: mut<Table<T>>): void { this.rows = []; }
+        }
+        function retire<T>(value: owned<T>): void { const row = new Row<T>(move(value)); }
+        function fill<T>(a: owned<T>, b: owned<T>): uint32 {
+            let table = new Table<T>();
+            table.add(move(a));
+            table.add(move(b));
+            const count = table.rows.len();
+            table.clear();
+            return count;
+        }
+        export async function main(): Task<void> {
+            retire<int32>(1);
+            retire<Job>(new Job());
+            if (fill<int32>(1, 2) !== 2 || fill<Job>(new Job(), new Job()) !== 2) throw new Error("rows");
+            await pause();
+        }
+    `;
+    const project = suspended(source);
+    const code = project.files.map(file => file.text).join("\n");
+    assert.equal(code.match(/^struct Row\[/gm)?.length, 1);
+    assert.equal(code.match(/^struct Table\[/gm)?.length, 1);
+    await runSuspended(project, "table-ends");
+});
 
 test("a direct loan across a pending turn keeps its owner and the evaluated position", async () => {
     const source = `

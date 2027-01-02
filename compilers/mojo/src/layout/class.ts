@@ -1,14 +1,20 @@
+import type { Types } from "@types/formation/formation";
+import { BindingRef } from "@core/bodies/structure";
+import { ArmPath, type Component, Deref, FieldPath, type Location, SavedIndex } from "@program/targets/control/events";
+import type { SelectedBody } from "@program/targets/control/bodies";
+import { rowAt, rowCount } from "@platform/list";
+import type { Definitions } from "@program/targets/definitions";
 import { rolePointer } from "@source/facts";
 import type { PackedField } from "@core/storage/packed";
 import type { ClassLayout, Field } from "@core/storage/layout";
 import type { Run, ProgramPool } from "@core/storage/run";
-import { type borrow, Error, type uint32 } from "@platform/core";
+import { type borrow, is, Error, type uint32 } from "@platform/core";
 import { startsAt } from "@platform/strings";
 import { concat } from "../platform/format.js";
 import type { Program } from "@program/rows/program";
 import { kindNominal, kindRecord } from "@types/domains/domains";
-import type { TypeId } from "@types/rows/type-rows";
-import { tagged } from "./union.js";
+import { type TypeId, Variable } from "@types/rows/type-rows";
+import { tagged, onlyArm } from "./union.js";
 
 export function rawPointer(layout: ClassLayout | null): boolean {
     return layout !== null && rolePointer.same(layout.form.runtime);
@@ -71,4 +77,83 @@ export function genericClass(program: Program, type: TypeId): boolean {
         ownStruct(program, type) &&
         program.packed(type) === null
     );
+}
+
+// The type of a field as its declaration or the open record writes it.
+export function openField(program: Program, source: Definitions, type: TypeId, position: uint32): TypeId | null {
+    const field = program.field(program.at(fieldRun(program, type), position));
+    if (field.declared !== null) {
+        return field.declared;
+    }
+    const family = source.record(type);
+    return family === null ? null : program.types.argument(family.pattern, position);
+}
+
+// The type of a place as the declarations write it, or null if no parameter is in it.
+export function declaredPlace(
+    program: Program,
+    source: Definitions,
+    body: SelectedBody,
+    value: Location,
+): TypeId | null {
+    const root = value.root;
+    if (!is<BindingRef>(root)) {
+        return null;
+    }
+    let closed = body.binding(root).type;
+    let type = body.binding(root).declared;
+    for (let i: uint32 = 0; i < rowCount(value.path) && type !== null; i += 1) {
+        const step: borrow<Component> = rowAt(value.path, i);
+        if (!program.types.at(type).open) {
+            return null;
+        }
+        if (is<Variable>(program.types.at(type).shape)) {
+            return type;
+        }
+        if (is<FieldPath>(step)) {
+            type = openMember(program, source, closed, type, step);
+            closed = step.type;
+        } else if (is<ArmPath>(step)) {
+            const arm = onlyArm(program, type);
+            type = arm ?? source.arm(type, step.type);
+            closed = step.type;
+        } else if (is<SavedIndex>(step)) {
+            type = program.types.argument(type, 0);
+            closed = step.type;
+        } else if (is<Deref>(step)) {
+            closed = step.type;
+        } else {
+            throw new Error("Expected a place with one declaration");
+        }
+    }
+    return type;
+}
+
+// The field of an open record is its argument. The field of a class has the parameters of the class.
+function openMember(
+    program: Program,
+    source: Definitions,
+    closed: TypeId,
+    owner: TypeId,
+    step: FieldPath,
+): TypeId | null {
+    const types: borrow<Types> = program.types;
+    if (types.kind(owner).same(kindRecord)) {
+        return types.argument(owner, step.index);
+    }
+    const declared = openField(program, source, closed, step.index);
+    if (declared === null || !types.at(declared).open) {
+        return null;
+    }
+    const shape = types.at(declared).shape;
+    if (is<Variable>(shape)) {
+        return types.argument(owner, shape.position);
+    }
+    for (let i: uint32 = 0; i < types.argumentCount(owner); i += 1) {
+        const argument = types.at(types.argument(owner, i)).shape;
+        if (!is<Variable>(argument) || argument.position !== i) {
+            throw new Error("The end of a field of another class needs its own function");
+        }
+    }
+    return declared;
 }

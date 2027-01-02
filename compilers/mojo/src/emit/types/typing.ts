@@ -1,6 +1,6 @@
 import { fieldOrigins, storageOrigins } from "../frame/origins.js";
 import { parameterIndex, parameterType, variablePosition, suppliedPosition } from "./parameters.js";
-import { type Generics, openField } from "../../layout/generic.js";
+import { type Generics } from "../../layout/generic.js";
 import type { UnionSupply } from "@program/targets/publication/select";
 import { rowCount, rowAt } from "@platform/list";
 import { carrierType } from "./carrier.js";
@@ -23,7 +23,7 @@ import {
     kindVoid,
 } from "@types/domains/domains";
 import { Variable, type PassingMode, type TypeId } from "@types/rows/type-rows";
-import { fieldAt, fieldRun, ownStruct, rawPointer, genericClass } from "../../layout/class.js";
+import { fieldAt, fieldRun, ownStruct, rawPointer, genericClass, openField } from "../../layout/class.js";
 import { NativeOrigins, loanForm, loanMaybe, loanUnion, loanValue, loanView, loanWide } from "../../layout/loan.js";
 import { foreignClassName } from "../../layout/release.js";
 import { nativeCount, typeName } from "../../layout/shape.js";
@@ -89,12 +89,13 @@ export function runtime1(link: mut<Link>, name: RuntimeName, first: Id<Type>): I
 
 // The type of a variable that knows whether an owned value is in it.
 export function keepType(link: mut<Link>, type: TypeId, inside: Id<Type>): Id<Type> {
-    const arm = onlyArm(link.program, type);
-    if (arm === null || !link.layout.releasing.requiresPlan(type)) {
-        return runtime1(link, runtimeKeep, inside);
+    const row = link.tree.types.at(inside);
+    const name = row.name;
+    if (is<Intrinsic>(name) && name.name === intrinsicOptional.name && link.layout.releasing.requiresPlan(type)) {
+        const payload = link.tree.types.item(row.inputs, 0);
+        return runtime1(link, runtimeKeepMaybe, payload);
     }
-    const payload = armType(link, arm);
-    return runtime1(link, runtimeKeepMaybe, payload);
+    return runtime1(link, runtimeKeep, inside);
 }
 
 // The type of a variable that is empty on some ways: one that knows whether something is in it, or one for which the plan knows it.
@@ -453,7 +454,7 @@ export function inferredType(link: mut<Link>, source: TypeId | null, type: TypeI
 }
 
 // A closed application may be the entire substitution for a bare parameter.
-function writtenArgument(link: Link, source: TypeId | null, position: uint32): TypeId | null {
+export function writtenArgument(link: Link, source: TypeId | null, position: uint32): TypeId | null {
     if (source === null || !link.program.types.applied(source)) {
         return null;
     }

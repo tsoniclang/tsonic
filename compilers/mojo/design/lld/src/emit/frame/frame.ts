@@ -244,7 +244,7 @@ export class Frame {
         design();
     }
 
-    /** [lld] Evaluate once at this point. A loan of a plain reference or receiver already has its address. Use it directly. A dependent place still needs a reference and an owned observation still needs a value. */
+    /** [lld] Evaluate once at this point. A loan of a plain reference or receiver already has its address. Use it directly. A dependent place still needs a reference and an owned observation still needs a value. A temporary for a consumed parameter keeps its move requirement. */
     temporary(this: mut<Frame>, value: ExpressionId, loan: boolean): ExpressionId {
         design();
     }

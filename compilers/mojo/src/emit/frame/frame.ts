@@ -382,6 +382,9 @@ export class Frame {
             return row.place;
         }
         const name = this.link.tree.bindings.add(temporary("value", 1));
+        if (!loan && is<Take>(row) && this.link.tree.passes(row.place)) {
+            this.link.tree.markPassing(name);
+        }
         this.keepLoan(name, value);
         this.statement(new Inferred(name, value, loan));
         return reference(this.link.tree, name);

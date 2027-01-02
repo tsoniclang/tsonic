@@ -35,9 +35,8 @@ import type { Link } from "../frame/link.js";
 import { movedOut, still } from "../slots/moved.js";
 import { frameArgument } from "../frame/arguments.js";
 import { ownReads } from "../types/typing.js";
-import { openField } from "../../layout/generic.js";
 import { releaseName } from "../../layout/view.js";
-import { fieldRun, ownStruct, genericClass } from "../../layout/class.js";
+import { fieldRun, ownStruct, genericClass, openField } from "../../layout/class.js";
 import { insideOf } from "../../layout/step.js";
 import { dispatched } from "../../layout/union.js";
 import { concat, decimal } from "../../platform/format.js";
@@ -254,6 +253,11 @@ export function opens(link: Link, source: TypeId | null): boolean {
     return link.variables !== null && source !== null && link.names.families.generics.owns(link.program, source);
 }
 
+// The generic end needs a bound that can release a value without an executor or a typed step.
+export function boundEnd(link: Link, source: TypeId | null, type: TypeId): boolean {
+    return !link.layout.typedEnd(type) && opens(link, source);
+}
+
 export function openRelease(link: mut<Link>, type: TypeId, value: ExpressionId): ExpressionId {
     if (!link.layout.releasing.throws(type)) {
         return runtimeCall(link, runtimeEnd, value);
@@ -270,7 +274,10 @@ export function declaredEnding(
     value: ExpressionId,
     loop: ExpressionId | null,
 ): Statement {
-    return opens(link, source) ? new Evaluate(openRelease(link, type, value), true) : ending(link, type, value, loop);
+    if (!boundEnd(link, source, type)) {
+        return ending(link, type, value, loop);
+    }
+    return new Evaluate(openRelease(link, type, value), true);
 }
 
 // A run of releases in plan order. Only a step that can fail needs a handler.
@@ -386,14 +393,14 @@ export class Endings {
         this: mut<Endings>,
         link: mut<Link>,
         name: string,
-        source: TypeId | null,
+        parameter: boolean,
         type: TypeId,
         loop: ExpressionId | null,
     ): void {
         const self = link.tree.addExpression(receiver);
         const place = member(link.tree, self, name);
         const throws = link.layout.releasing.throws(type);
-        if (opens(link, source)) {
+        if (parameter && !link.layout.typedEnd(type)) {
             const owner = take(link.tree, place);
             const end = openRelease(link, type, owner);
             this.add(link, new Evaluate(end, true), throws);

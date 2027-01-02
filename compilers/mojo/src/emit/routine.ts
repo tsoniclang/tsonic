@@ -4,6 +4,7 @@ import {
     argumentOrigins,
     hasChangeSlots,
     returnedField,
+    independentReturn,
     storedOrigin,
     inputOrigins,
     objectOrigins,
@@ -249,7 +250,7 @@ function resultOrigin(link: mut<Link>, body: SelectedBody, inputs: Run<Parameter
     let values = new IdList<Type>();
     const count = link.program.types.binding(result.origins).count();
     if (ownedRead && count === 0) {
-        return null;
+        return independentReturn(link, body) ? link.plain(intrinsicStaticOrigin) : null;
     }
     for (let i: uint32 = 0; i < count; i += 1) {
         const row = link.program.types.binding(result.origins).at(i);

@@ -44,8 +44,7 @@ import { originChange, originRead } from "../../tree/type.js";
 import { intrinsicPointer, intrinsicRebind, intrinsicRebindVar } from "../../tree/intrinsic.js";
 import { maybeValue } from "../values/arm.js";
 import { typedInput } from "../values/union.js";
-import { fieldAt, ownStruct } from "../../layout/class.js";
-import { openField } from "../../layout/generic.js";
+import { fieldAt, ownStruct, openField } from "../../layout/class.js";
 import { onlyArm } from "../../layout/union.js";
 import { plainType } from "../../layout/shape.js";
 import {

@@ -14,8 +14,7 @@ import { Error, is, move, type mut, type uint32 } from "@platform/core";
 import { attrAlign, attrDeprecated } from "@program/rows/attributes";
 import type { Program } from "@program/rows/program";
 import type { TypeId } from "@types/rows/type-rows";
-import { fieldAt, fieldRun, identity, genericClass } from "../../layout/class.js";
-import { openField } from "../../layout/generic.js";
+import { fieldAt, fieldRun, identity, genericClass, openField } from "../../layout/class.js";
 import type { Layout } from "../../layout/layout.js";
 import { runtimeFailure } from "../../runtime/catalog.js";
 import { Binding } from "../../tree/binding.js";
@@ -115,6 +114,17 @@ function fields(link: mut<Link>, type: TypeId, notes: mut<IdList<Deprecation>>):
     return move(rows);
 }
 
+// A storage parameter such as FirstStorage stands for the entire field, including its end.
+function fieldParameter(link: Link, type: TypeId, position: uint32): boolean {
+    if (link.variables === null) {
+        return false;
+    }
+    if (genericClass(link.program, type) && link.names.families.generics.extra(link.program, type, position) !== null) {
+        return true;
+    }
+    return opens(link, openField(link.program, link.names.families.source, type, position));
+}
+
 // def release(deinit self) raises Failure: the hook, then the planned fields, the last one first. Mojo releases the others at the end.
 function releasing(link: mut<Link>, type: TypeId, standalone: boolean): Method {
     const named = standalone ? openEnd(link) : null;
@@ -135,12 +145,12 @@ function releasing(link: mut<Link>, type: TypeId, standalone: boolean): Method {
     for (let position = fieldRun(link.program, type).count; position > 0; position -= 1) {
         const field: Field = fieldAt(link.program, type, position - 1);
         const inside = field.type;
-        const declared = openField(link.program, link.names.families.source, type, position - 1);
-        if (!field.content.owned() || (!opens(link, declared) && !link.layout.releasing.has(inside))) {
+        const parameter = fieldParameter(link, type, position - 1);
+        if (!field.content.owned() || (!parameter && !link.layout.releasing.has(inside))) {
             continue;
         }
         const name = link.names.structs.field(type, field.name);
-        endings.endField(link, name, declared, inside, loop);
+        endings.endField(link, name, parameter, inside, loop);
     }
     const statements = endings.finish(link);
     const body = link.tree.block(statements);
@@ -224,8 +234,7 @@ function fieldOut(link: mut<Link>, type: TypeId, position: uint32, place: Expres
     if (!field.content.owned()) {
         return place;
     }
-    const declared = openField(link.program, link.names.families.source, type, position);
-    return opens(link, declared) ? take(link.tree, place) : movedOut(link, field.type, place);
+    return fieldParameter(link, type, position) ? take(link.tree, place) : movedOut(link, field.type, place);
 }
 
 // def __init__(out self, which: Which[2], var x: Int32, …): every field, for a constant or copy

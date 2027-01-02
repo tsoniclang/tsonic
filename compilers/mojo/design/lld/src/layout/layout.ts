@@ -1,3 +1,4 @@
+import { Definitions, type ExternalForms } from "@program/targets/definitions";
 import type { Invocation } from "@program/targets/control/bodies";
 /** [lld]
  * Owns: Mojo storage and ABI choices using selection.facts.index, contents and outside.
@@ -26,9 +27,18 @@ import { Releasing } from "./release.js";
 import { Steps } from "./step.js";
 import { Views } from "./view.js";
 
+export class LayoutOrder {
+    readonly bodies: borrow<Uint32Vector, bodies>;
+    readonly types: borrow<Uint32Vector, types>;
+    constructor(bodies: Uint32Vector, types: Uint32Vector) {
+        design();
+    }
+}
+
 export class Layout {
     /** [lld] One shared selection for all host and device output. Use the selected output order to prepare all closure layouts once, including device-only environments. */
     readonly selected: borrow<Selection, selection>;
+    readonly source: origins<Definitions, program | selection>;
     readonly demand: borrow<DemandIndex, selection>;
     /** [lld] Selected body rows shared by representation decisions. */
     readonly bodies: borrow<BodyList, selection>;
@@ -49,8 +59,8 @@ export class Layout {
         program: Program,
         selection: Selection,
         externals: owned<NativeCalls>,
-        order: Uint32Vector,
-        definitions: Uint32Vector,
+        order: LayoutOrder,
+        forms: owned<ExternalForms>,
     ) {
         design();
     }
@@ -100,6 +110,11 @@ export class Layout {
         design();
     }
     requirementLooped(program: Program, type: TypeId, position: uint32): boolean {
+        design();
+    }
+
+    // A type bound cannot provide a selected step or the executor that runs an end.
+    typedEnd(type: TypeId): boolean {
         design();
     }
 

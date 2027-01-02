@@ -2,7 +2,7 @@ import type { Changes } from "./changes.js";
 /** [lld] The native definitions of generic classes, records, unions and routines. A class has one struct. Records, unions and optional values are structural and keep a comparison of their payloads. A routine stands in the struct if its text is the same for all applications, otherwise beside it. When an application with no failure would call a raising representative, account for every selected caller, including closures. A closure has no group of its own. Split the callee if the caller has no failure exit. */
 import type { IdList } from "@base/identity/list";
 import type { InstanceKey } from "@core/storage/key";
-import type { borrow, owned } from "@platform/core";
+import type { borrow } from "@platform/core";
 import { design } from "../../design.js";
 import { Contracts } from "./contracts.js";
 import type { Intrinsic } from "../tree/intrinsic.js";
@@ -10,7 +10,7 @@ import { Uint32Vector } from "@base/identity/uint32-vector";
 import type { InstanceId } from "@core/storage/key";
 import { type origins, type uint32 } from "@platform/core";
 import type { Program } from "@program/rows/program";
-import { Definitions, type ExternalForms, type Representatives } from "@program/targets/definitions";
+import { Definitions, type Representatives } from "@program/targets/definitions";
 import { type TypeId } from "@types/rows/type-rows";
 import { Generics } from "./generic.js";
 import type { Layout } from "./layout.js";
@@ -28,14 +28,14 @@ export class FamilySelection {
 
 export class Families {
     readonly contracts: Contracts;
-    readonly source: origins<Definitions, program | layout>;
+    readonly source: borrow<Definitions, layout>;
     readonly groups: Representatives;
     /** [lld] Allocate field positions from the open definitions once for this whole selection. */
     readonly changes: origins<Changes, program | layout>;
     readonly generics: Generics;
 
     /** [lld] Select the representatives and settle the same bounds used to test class membership, once the open and member positions are known. */
-    constructor(program: Program, layout: Layout, selected: FamilySelection, externals: owned<ExternalForms>) {
+    constructor(program: Program, layout: Layout, selected: FamilySelection) {
         design();
     }
     /** [lld] Whether the body needs arguments that Mojo can end by itself. A method then has a condition, a function a bound. */

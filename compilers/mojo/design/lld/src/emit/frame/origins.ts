@@ -1,3 +1,4 @@
+import type { InstanceId } from "@core/storage/key";
 /** [lld] A mutable input used for changes in the body needs a MutOrigin parameter. Retain it at the matching position of the constructed receiver. When the only operation is storing the loan use the existing field origin. Project an existing immutable slot by its actual named place. */
 import type { Binding } from "../../tree/binding.js";
 /** [lld] Map positions in a declaration onto one set of Mojo change origins. Layout owns the numbering and projection. Follow the complete field path of each shared result binding, including the positions within a nested constructor. Origins at value uses belong to expressions/origins. * For a nested loan compare the store to the receiver field, the actual input place, and the called constructor's result path. Use the unique matching path only if every reachable store agrees. Follow completed answers with a stack of open constructors. Conflicting paths, missing evidence and cycles retain all candidate positions, each supplied by the input's own origin.
@@ -110,5 +111,15 @@ export function returnedField(
     source: BindingRef,
     name: Id<Binding>,
 ): Id<Type> | null {
+    design();
+}
+
+/** [lld] An owned interface input with an empty constructor result binding admits no argument with a loan. A wrapper may use this proof only for its single owned descriptor field when every selected initialization proves it. */
+export function independentConstruction(link: Link, id: InstanceId): boolean {
+    design();
+}
+
+/** [lld] Every selected return must construct such a value. No returns, a forwarded input and an empty binding alone prove nothing. */
+export function independentReturn(link: Link, body: SelectedBody): boolean {
     design();
 }

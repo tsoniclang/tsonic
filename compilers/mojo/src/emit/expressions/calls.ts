@@ -1,5 +1,5 @@
-import { argumentOrigins, hasChangeSlots } from "../frame/origins.js";
-import { intrinsicRebind, intrinsicReceiver } from "../../tree/intrinsic.js";
+import { argumentOrigins, hasChangeSlots, independentConstruction } from "../frame/origins.js";
+import { intrinsicRebind, intrinsicReceiver, intrinsicStaticOrigin } from "../../tree/intrinsic.js";
 import { calledMethod, calledRoutine } from "../types/chooser.js";
 import { calledSource } from "../operations/invoke.js";
 import { type Link } from "../frame/link.js";
@@ -432,12 +432,14 @@ export function prepareCall(
             const type = infersOrigins(frame.link, target)
                 ? inferredType(frame.link, owner, built)
                 : declaredType(frame.link, owner, built);
-            const object = inferredObject(frame.link, type);
+            const proven = independentConstruction(frame.link, target) ? frame.link.plain(intrinsicStaticOrigin) : null;
+            const concrete = proven === null ? type : readFrom(frame.link, type, proven, null);
+            const object = inferredObject(frame.link, concrete);
             return typeValue(frame.link.tree, object);
         }
         const method = frame.link.names.methods.name(target);
         if (method !== null) {
-            return calledMethod(frame.link, target, method, values);
+            return calledMethod(frame.link, target, method, source, values);
         }
         const chosen = chooserOf(frame, target, source);
         return chosen !== null

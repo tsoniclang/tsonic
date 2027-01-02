@@ -1,3 +1,4 @@
+import { Definitions, type ExternalForms } from "@program/targets/definitions";
 import { Host, type Target, type Invocation } from "@program/targets/control/bodies";
 import type { NativeCalls } from "./raising.js";
 import { Graph } from "@base/order/graph";
@@ -99,9 +100,19 @@ function foreignInputs(program: Program, selection: Selection): Uint32Vector {
     return move(result);
 }
 
+export class LayoutOrder {
+    readonly bodies: borrow<Uint32Vector, bodies>;
+    readonly types: borrow<Uint32Vector, types>;
+    constructor(bodies: Uint32Vector, types: Uint32Vector) {
+        this.bodies = bodies;
+        this.types = types;
+    }
+}
+
 // How a program is represented in Mojo. It is computed once, before any body is emitted.
 export class Layout {
     readonly selected: borrow<Selection, selection>;
+    readonly source: origins<Definitions, program | selection>;
     readonly demand: borrow<DemandIndex, selection>;
     readonly bodies: borrow<BodyList, selection>;
     readonly contents: borrow<TypeContents, selection>;
@@ -123,10 +134,11 @@ export class Layout {
         program: Program,
         selection: Selection,
         externals: owned<NativeCalls>,
-        order: Uint32Vector,
-        definitions: Uint32Vector,
+        order: LayoutOrder,
+        forms: owned<ExternalForms>,
     ) {
         this.selected = selection;
+        const source = new Definitions(program, selection, move(forms));
         const bodies: borrow<BodyList> = selection.facts.bodies;
         let environments = new Environments(selection);
         const places = placesOf(program.types.count(), selection.facts.contents);
@@ -135,23 +147,24 @@ export class Layout {
         this.outside = selection.facts.outside;
         const parameters = new Parameters(program, selection);
         const boxes = new Boxes(places);
-        const bits = new Bits(program, selection, places, boxes, definitions);
+        const bits = new Bits(program, selection, places, boxes, order.types);
         this.boxes = move(boxes);
         const releasing = new Releasing(program, selection);
-        for (let i: uint32 = 0; i < order.count(); i += 1) {
-            const number = order.at(i);
+        for (let i: uint32 = 0; i < order.bodies.count(); i += 1) {
+            const number = order.bodies.at(i);
             if (number >= bodies.instances) {
                 const key = new Id<ClosureKey>(number - bodies.instances);
                 environments.capture(program, key, parameters.reads, parameters.changes, releasing);
             }
         }
         this.parameters = move(parameters);
-        this.loans = new Loans(program, definitions, places);
+        this.loans = new Loans(program, order.types, places);
         this.places = move(places);
         this.views = new Views(program, selection);
         this.native = move(externals);
         this.bits = move(bits);
-        this.steps = new Steps(program, releasing, selection);
+        this.steps = new Steps(program, releasing, selection, source);
+        this.source = move(source);
         this.releasing = move(releasing);
         this.environments = move(environments);
         this.bodies = selection.facts.bodies;
@@ -213,12 +226,13 @@ export class Layout {
         return this.selected.facts.needsExecutorRequirement(program.requirementAt(type, position));
     }
 
+    // A type bound cannot provide a selected step or the executor that runs an end.
+    typedEnd(type: TypeId): boolean {
+        return this.steps.at(type) !== null || this.releaseLooped(type);
+    }
+
     standaloneEnd(program: Program, type: TypeId): boolean {
-        return (
-            !this.releaseLooped(type) &&
-            this.steps.at(type) === null &&
-            releaseMethod(program, this.releasing, this.demand, type)
-        );
+        return !this.typedEnd(type) && releaseMethod(program, this.releasing, this.demand, type);
     }
 
     releaseLooped(type: TypeId): boolean {

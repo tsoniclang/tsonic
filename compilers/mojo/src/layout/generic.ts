@@ -36,16 +36,6 @@ export function open(kind: Kind): boolean {
     );
 }
 
-// The type of a field as its declaration or the open record writes it.
-export function openField(program: Program, source: Definitions, type: TypeId, position: uint32): TypeId | null {
-    const field = program.field(program.at(fieldRun(program, type), position));
-    if (field.declared !== null) {
-        return field.declared;
-    }
-    const family = source.record(type);
-    return family === null ? null : program.types.argument(family.pattern, position);
-}
-
 // Which parameters own storage in the objects of a class. Id<T> has none, so its values have no end whatever T is.
 class Stored {
     private marks: PairIndex;
