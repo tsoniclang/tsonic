@@ -586,22 +586,68 @@ Rules 1, 3, 13 and 15. Only a source rename reported by Program.importName suppl
 
 Follow [shared rule 62](../../../shared/design/hld/definitions.md). Keep one struct per generic class. The Rust answer uses the checked site, its declared range and the contract of the declaration. Include unused and foreign implementations. Adding a second caller or changing its place in a module cannot choose the form. Check every selected application, including a single one.
 
-| Need | Native Rust form and limits |
-| --- | --- |
-| `Call` | Use a trait for a bound, the declared function for an ordinary call, the admitted link for a foreign operation and the selected callable convention for a function value. Project every argument at its declared position. `R: Rule<i32, i32>`, `R: Rule<A, A>` and `R: Rule<Option<A>, [A; 2]>` are ordinary bounds. Qualify coincident method names by trait. Check coherence, receiver access, results, failure and suspension across the full contract. |
-| `Operate` | Use the operator or native trait with the verified operand and result types. `PartialEq` can express numeric equality including NaN. Preserve the arithmetic mode, conversion, checks and failure route. A wrapping operation cannot stand for a checked one. |
-| `Copy` | Use a bitwise copy or `Clone` at the verified copy site, according to the source copy operation. A move remains a move. |
-| `End` | Use ordinary destruction when its timing, order and effects agree. Otherwise use the consuming operation described under [release paths](#release-paths-of-generic-definitions). A local trait can describe an operation on a foreign type. Check coherence before adding a witness. |
-| `Lend` | Bind the original place, mutability, lifetime and projection. Preserve independent lifetimes, unsized views and references inside options. A scalar delivery by value may need `Copy`. Returning a reference alone imposes no copy bound. |
-| `Constant` | Pass a source constant as a native const parameter of its exact type. Distinguish an expression in a value from an expression in an array length. Rust `TypeId` requires a static type and does not supply the program's numeric identity. |
-| `Shape` | Use the declared binder in the field, argument, result or local. Keep fixed arguments and repeated occurrences, including those inside arrays, options and associated types. Check layout, sizedness, lifetime, boxing and ABI at the relevant position. |
-| `Choice` | Respect the verified alternative. Test whether a native form can express the checked sides with their exact bounds. A constant condition in an ordinary `if` preserves both checked sides. |
+Read the following table in the declared range of the subject. A closed call names its selected body directly. For an open call whose callee has several bodies, use the last `Call` row. A bound on a source parameter is native. A new argument in addition to the source parameters is a parameter under rule 62, including when Rust infers it.
+
+| Need | Condition | Answer |
+| --- | --- | --- |
+| `Call` | Member whose implementations are coherent for the open receiver and all trait arguments | Native. Use the trait and qualify ambiguous names. Keep repeated and composite arguments such as `Rule<A, A>` and `Rule<Option<A>, [A; 2]>`. |
+| `Call` | Declared function, native operation or function value with one convention | Native. Use the function with its requirements, the checked link or the selected callable convention. A local trait can express a common operation on several concrete native types. |
+| `Call` | Selection among several bodies | Native when the existing receiver and arguments select one coherent trait implementation. For overlapping implementations see [Overlapping operations](#overlapping-operations). |
+| `Operate` | Operator, conversion or checked arithmetic | Native. Use the operation or an exact trait on its operands. `PartialEq` preserves NaN inequality. Keep range checks, rounding, overflow and failure routes. |
+| `Copy` | A selected copy | Native. Use `Copy` for a bitwise copy and `Clone` for the corresponding copy operation. Never copy a move. |
+| `End` | Destruction with the required order, timing and effects | Native. Use ordinary destruction or a consuming trait. `Drop` alone cannot return a failure. |
+| `End` | A runtime trait on a foreign leaf with no applicable implementation | Parameter under [A foreign release](#a-foreign-release). |
+| `Lend` | Input, stored loan or result | Native. Keep independent lifetimes, mutability, projections, unsized views and optional references. Return the original address. A compact read by value may need `Copy`. Returning a reference alone imposes no such bound. |
+| `Constant` | A source constant, a value expression or a bare const argument | Native. Use a const parameter of the exact type or the expression over it. Keep ordinary conditions open. |
+| `Constant` | A type number | Native for a unique associated constant on the subject. For a collision see [A program type number](#a-program-type-number). |
+| `Shape` | Named types, loans, associated types, arrays of a bare parameter and applications of a type function | Native. Preserve fixed arguments, repeated positions, layout and lifetimes. See [Applied types](#applied-types). |
+| `Shape` or `Constant` | A computed constant required as a type argument | Parameter under [A computed length](#a-computed-length). |
+| `Choice` | The checker removed different statements | Open under D6. Keep the checked alternatives and report them independently. No approved `Separate` answer. |
+
+No row authorizes a step by itself. Record each agreement with the corresponding rule before enabling the answer. A new unsupported range is a design question. No writer may resolve it by specializing.
+
+#### A foreign release
+
+A local consuming trait can express a total or fallible end even on a foreign type. A native implementation of the runtime trait or the type's own end also needs no extra argument. When the existing runtime container delegates through the foreign trait and the leaf belongs to another crate, the consuming crate cannot supply this implementation:
+
+    use release_lib::{Release, Ticket};
+    impl Release for Ticket { fn release(self, log: &mut Vec<i32>) { log.push(self.0) } }
+
+Rust 1.98.1 rejects this with E0117. `struct Local` in the consuming crate makes `impl Release<Local> for Ticket` legal. Use that fixed marker throughout a uniform delegation. Only a range requiring different witnesses needs `fn finish<T: Release<W>, W>(v: T, log: &mut Vec<i32>)`. Forward the same `W` through the container, once per independently varying operation. A test releasing two vectors through one caller produced `2, 1, 4, 3` and the fixed marker produced `5`. See [release paths](#release-paths-of-generic-definitions).
+
+#### A computed length
+
+    fn half<const N: usize>() -> [u8; N / 2] { [0; N / 2] }
+
+Stable Rust rejects the expression in the type with “generic parameters may not be used in const operations”. It accepts `N / 2` in a value expression. For a type position, pass `const H: usize`, use `[u8; H]` and check `const { assert!(H == N / 2) }` in the definition. Forward the checked number through open calls. Inputs 6 and 9 yielded lengths 3 and 4.
+
+Growing recursive terms are a separate question. `count::<{N - 1}>()` fails the same Rust check. For a number used only as a value, `count(n - 1)` terminates at zero and needs no extra parameter beyond the original number. This does not solve a recursive type that requires a different array length. Do not infer permission to divide a body.
+
+#### A program type number
+
+    fn number<T>() -> std::any::TypeId { std::any::TypeId::of::<T>() }
+
+This fails with E0310. Adding `'static` can exclude legal loans and still yields no program number. Use a local trait with an associated `const NUMBER: u32` when each Rust type has one such number. Source aliases share it. If distinct source identities have the same Rust representation, two implementations of the trait for that representation conflict (E0119). In that case pass the number through `fn relay<T, const ID: u32>(x: &T) -> u32 { ident::<T, ID>(x) }`. The test with two numbers on `u32` models erasure. It gives no reason to treat aliases as different types.
+
+#### Applied types
+
+    fn identity<F, T>(value: F<T>) -> F<T> { value }
+
+Rust rejects this spelling with E0109. A generic associated type works. Declare `trait Family { type Of<T>; }` and use `F::Of<T>` where `F: Family`. The binder for `F` is already present. A single implementation with `type Of<T> = Option<T>` accepted both `i32` and `bool`. A type selected by a word type can likewise use an associated type on that word. These are native answers. A failed direct spelling does not justify an extra parameter for an applied type.
+
+#### Overlapping operations
+
+    struct Both<A, B>(A, B);
+    impl<A, B> Rule<A> for Both<A, B> { fn run(&self, _: A) {} }
+    impl<A, B> Rule<B> for Both<A, B> { fn run(&self, _: B) {} }
+
+Rust rejects these implementations with E0119 because `A` and `B` may coincide. Use distinct traits for distinct source operations and qualify their names. If the very same open operation has no coherent receiver implementation, the parameter candidate is a static operation selected by the caller. In particular an unbounded `T` cannot call `clone` under an ordinary test (E0277). A caller can pass `Present` or `Absent` implementing `CloneIf<T>` to a single generic caller. This is an experiment for a call across the remaining D6 alternatives. It authorizes no new body.
 
 Rust supplies its native obligations to shared. Shared carries them to callers, including recursive calls and arrows. With `outer<A, B>` calling `inner<A>` twice and `inner<B>` once, both binders acquire the bound of `inner`. Each call retains its own supply. Place field and indispensable layout bounds on the type. Put operation bounds on the method that needs them, subject to Rust's rules for the implementation.
 
 An additional compile-time argument requires an agreed rule showing the native obstruction. A separate body requires that rule and the independent reason that a forwarded argument cannot serve. A selector, helper or bridge performing the same source work is subject to the same order. A fixed foreign receiver such as `AtomicI32` with `fetch_add` prompts a check for a uniform native trait and then a static operation. It does not authorize an extra body.
 
-Compute boxes and bitwise copies before naming. Use the shared class representative for every application, including exported, packed and recursive classes. Only structural records and unions take Rust layout keys. A record with the same open fields shares one layout across end operations. Choose the release implementation and the step for a recursive queue independently of that layout. Bind stored loans in declaration order. For a generic record whose fields are all read loans, declare one storage parameter per field. Name it after a unique direct source parameter or otherwise the field. Apply the actual read types, including their individual lifetimes, at each use. Such fields own no ends. For other aggregates keep the source parameters in order, including coincident actuals. A type function used only for its identity needs only a type witness. A field whose type is an application that Rust cannot spell with those binders takes the applied type as a native argument. For example, the word of an atomic owner can be AtomicBool or AtomicI32. Supply that storage type at each use of the one struct. A native wrapper or a different end never gives a class a second declaration.
+Compute boxes and bitwise copies before naming. Use the shared class representative for every application, including exported, packed and recursive classes. Only structural records and unions take Rust layout keys. A record with the same open fields shares one layout across end operations. Choose the release implementation and the step for a recursive queue independently of that layout. Bind stored loans in declaration order. For a generic record whose fields are all read loans, declare one storage parameter per field. Name it after a unique direct source parameter or otherwise the field. Apply the actual read types, including their individual lifetimes, at each use. Such fields own no ends. For other aggregates keep the source parameters in order, including coincident actuals. A type function used only for its identity needs only a type witness. Use the associated type of the existing binder for a dependent field, such as the storage word of an atomic owner. An extra type argument for a field requires its own rule. A native wrapper or a different end never gives a class a second declaration.
 
 Emit the verified body of each definition, including the published body of each arrow. Read its ordered requirements, site answers and call supplies together. Use closed effects and actuals for a direct closed call. Preserve concrete entry points. Check the admitted link at every use and share a generic bridge only where the native path, overload, safety, conversions, failures and substitutions agree.
 
@@ -989,11 +1035,9 @@ At handoff pass the existing reference or borrow the completed operand.
 A known mutable reference type supplies the reborrow, including a lent result, field, typed optional payload or call in a loop. Keep staging for activation, separation, conversion and simultaneous grants.
 Keep an explicit reborrow at a bare type parameter or untyped local if the original reference must remain usable. A shared read of a safe load keeps the proven address. A load of a typed local reference also carries this proof, independently of the flag used to distinguish projections through boxes.
 
-Within a refined family, quantify exactly the routine and receiver
-parameters that vary among the selected instances. Compare each slot
-with the same slot of its representative. A fixed argument stays
-concrete throughout the body and its calls. An implementation still
-supplies all the arguments of a shared struct, including fixed ones.
+Bind the declared parameters of a written definition even for a single
+application. A fixed argument in the declaration remains concrete.
+An implementation supplies every argument of a shared struct.
 Separate the owner's and member's binders by their declarations, even
 when the two actual types coincide.
 
@@ -1005,11 +1049,9 @@ its loan view use the same type parameters. Read the parameters in the
 order given by the shared union binding. Resolve each arm in the declared
 pattern before substituting into a selected application. Use its substitution for
 each arm, field and use, keeping fixed alternatives concrete. Preserve
-the alias when supplied. Separate the layout if an argument is unknown. Qualify each variant through the common enum and retain the
+the alias when supplied. Check every argument against its declared position. Qualify each variant through the common enum and retain the
 representative's case name. The order of closed type IDs establishes
-neither the binder nor the arm. Separate a family before emission if its
-views, copy bounds, release plan or lifetimes cannot be expressed by the
-same Rust types.
+neither the binder nor the arm. Express the views, copy bounds, release plan and lifetimes through the shared requirements. Only shared can divide a group under rule 62.
 
 A call on a retained parameter constrained by an interface uses a static
 Rust trait bound. Shared identifies the open member and the selected
@@ -1017,18 +1059,11 @@ concrete method. Use that method with its actual receiver mode, inputs,
 result, failure convention and executor. Use one trait for a compatible
 set of members and one implementation for each selected witness. Generic
 callers substitute the full subject and trait arguments of each required bound, including applications such as `Union<T>`. Bind fresh loan names locally in each predicate.
-Omit only fixed or duplicate predicates. Call through the receiver bound. When shared identifies a free function selected by one type argument, use the same static bound for its open callers. The first read is the receiver. Each selected implementation forwards all reads to the concrete function with its own input convention.
-No dynamic interface value, heap allocation or new cleanup route is
-involved. Keep the original direct call when the receiver is fixed.
-Refine the group if the selected methods require different conventions,
-if a witness is missing or if the bound cannot express the exact
-operation. A selected dynamic call retains its dynamic interface.
+Omit only fixed or duplicate predicates. Call through the receiver bound. For a free function with several bodies, use the supplied operation for the complete open call. Keep the direct call if the selection is fixed. A missing witness or incompatible convention must be resolved in the answer to the need. It cannot divide the group during emission. A selected dynamic call retains its dynamic interface.
 
 The static bound, all of its implementations and every call agree on
 one input convention per member. Pass a compact read by value only if
-all witnesses do. The final shared representatives determine whether the
-trait member returns a result and whether this call can fail within its
-family. Lift a total implementation at the trait boundary. A total family
+the declared contract permits it. The declared range determines the trait result. Use the checked effects of this call for its failure route. Lift a total implementation at the trait boundary. A total family
 can unwrap a call to a fallible member. Preserve every selected failure
 route. Where only another witness of this family can fail, propagate
 directly along the route verified by shared. The trait adds no failure to

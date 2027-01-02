@@ -13,6 +13,14 @@ import type { EndPlan } from "./ends.js";
  * Use one ordered occurrence per checked site. An answer covers only the properties that its supplier preserves.
  * For a closed subject provide its exact operation. For an open subject give shared the required native obligations
  * on the substituted argument, retaining the enclosing operation for a composite and the call's actual substitution.
+ * Follow the table in 01-output.md, Generic definitions in Rust, for every need and declared range.
+ * Use the existing Family binder for a generic associated type. Use one associated number per Rust
+ * representation when coherent. Only differing identities on the same representation require an ID.
+ * Keep a bare source const and a value expression native. For a computed length in a type position
+ * carry the checked length. A growing value-only number takes its ordinary argument on every edge.
+ * Check coherence of the complete trait reference for an open call to multiple bodies. A closed call
+ * always has its selected body. A native consuming trait suffices for a fallible end. Distinguish
+ * a fixed local marker at a foreign leaf from an independently varying witness through a container.
  * Use native support first. A supplied argument cites one agreed rule. A separate body cites two, in order.
  * Neither physical storage classification nor the location of a method may add a routine group.
  * Publish the type and field shapes before choosing names. Read the requirements and site supplies of the final definitions
