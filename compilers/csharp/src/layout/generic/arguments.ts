@@ -1,8 +1,8 @@
 // Where the arguments of a generic class or function come from. The head of the declaration says which arguments there are,
 // and shared says for each requirement who supplies it. `typing.ts` writes them:
-//     find<string, StringItems, HashString>(…)      a closed call
-//     find<K, KItems, KHash>(…)                     a call that hands on what its own caller gave
-//     find<Box<K, KItems>, StoredItems<Box<K, KItems>>, HashBox<K, KItems, KHash>>(…)
+//     find<string>(…)            a closed call
+//     find<K>(…)                 a call that hands on what its own caller gave
+//     half<Less1<N>>(…)          a call with a computed number
 import { origins } from "@program/applications/instantiate";
 import { rowAt, rowCount } from "@platform/list";
 import type { Program } from "@program/rows/program";
@@ -59,7 +59,7 @@ export function entered(shapes: Shapes, scopes: mut<Scopes>, type: Written): uin
     return scopes.enter(contract ?? typeOwner(program, definitions, written.type), written, move(use));
 }
 
-// The policies that the types in the members of an interface need: TItems for a member with a T[].
+// The numbers and fields that the types in the members of an interface need.
 export function giveContract(shapes: Shapes, scopes: Scopes, use: mut<Use>, contract: Written): void {
     const program: borrow<Program> = shapes.program;
     const requirements: borrow<Requirements> = shapes.table.generics.asked.requirements;
@@ -134,7 +134,7 @@ export function subjectAt(shapes: Shapes, scopes: mut<Scopes>, subject: Subject,
     return new Written(row.term, scopes.map(subject, row, variables(shapes.program, row.term), scope));
 }
 
-// What an application gives for a T[N], an F<T> or an atomic word of T, which C# cannot write with T. Null if the
+// What an application gives for a T[N] or an F<T>, which C# cannot write with T. Null if the
 // declaration has no parameter for it.
 export function suppliedField(shapes: Shapes, scopes: mut<Scopes>, written: Written): Written | null {
     const generics: borrow<Generics> = shapes.table.generics;

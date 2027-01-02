@@ -23,7 +23,7 @@ export function uniformAdapter(shapes: Shapes, row: External, id: uint32, closed
     for (let i: uint32 = 0; i < names.len(); i += 1) {
         const parameter = program.types.parameterAt(own, i);
         if (parameter !== null) {
-            root.native.push(new NativeParameter(names[i], "", parameter, false));
+            root.native.push(new NativeParameter(names[i], parameter, false));
         }
     }
     let scopes = new Scopes(move(root));

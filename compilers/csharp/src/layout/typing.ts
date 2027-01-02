@@ -31,7 +31,7 @@ import type { ImplicitlyCopyable } from "@platform/core";
 import { CallableForm, CallableInput, callableName } from "../tree/callable.js";
 import { Type } from "../tree/type.js";
 import { backedElement, nativeBlock, structOwner, wide } from "./backing.js";
-import { carrierType, Element, wordPolicy } from "./carrier.js";
+import { carrierType, Element } from "./carrier.js";
 import {
     applied,
     clrHandle,
@@ -55,18 +55,8 @@ import {
 } from "./generic/arguments.js";
 import type { GenericForm, Generics } from "./generic/classes.js";
 import { type Members, withContract, withNothing, withSecond, withSignature } from "./generic/members.js";
-import {
-    Asked,
-    Head,
-    headField,
-    headInput,
-    HeadParameter,
-    headStorage,
-    headType,
-    NativeParameter,
-    unwritable,
-} from "./generic/heads.js";
-import { formNumber } from "./generic/supplies.js";
+import { Head, headField, headInput, HeadParameter, headType, NativeParameter } from "./generic/heads.js";
+import { formNumber, unwritable } from "./generic/supplies.js";
 import { plainType, errorType, managedType, slotName } from "./spelling.js";
 import { unionLoan } from "./loan.js";
 import { className, qualified } from "./platform.js";
@@ -110,15 +100,13 @@ function placed(spelling: Type, written: Written): Type {
     return type;
 }
 
-// A parameter of the written definition, or the one that stands for a type which C# cannot write. The one body ends and
-// copies its values through the policy.
+// A parameter of the written definition, or the one that stands for a type which C# cannot write. The one body asks it
+// how its values are copied and ended.
 function parameterType(shapes: Shapes, parameter: NativeParameter): Type {
     let type = new Type(parameter.name);
     type.variable = true;
-    type.called = !parameter.plain;
-    type.itemRelease = parameter.policy;
-    // Nothing ends or copies the values of a parameter without a policy.
-    type.retained = !parameter.policy.isEmpty() && !parameter.plain;
+    type.called = parameter.stored;
+    type.retained = parameter.stored;
     type.interior = shapes.table.interiors.contains(parameter.term.position);
     return type;
 }
@@ -161,10 +149,7 @@ function spelled(shapes: Shapes, scopes: mut<Scopes>, written: Written): Type {
     }
     const carrier = program.types.carrier(type);
     if (carrier !== null) {
-        let value = carrierWritten(shapes, scopes, carrier, written.part(carrier.element));
-        value.wordPolicy =
-            value.atomicWord && written.open(program) ? scopes.policy(shapes.table.generics.heads, written) : "";
-        return value;
+        return carrierWritten(shapes, scopes, carrier, written.part(carrier.element));
     }
     return (
         handleWritten(shapes, scopes, written) ??
@@ -209,9 +194,6 @@ function callableType(shapes: Shapes, scopes: mut<Scopes>, written: Written): Ty
     // A body for several applications ends the function. A function without captures has nothing to end then.
     result.retained = open || nativeBlock(shapes, written.type);
     result.called = open || shapes.selected.facts.needsExecutorRelease(written.type);
-    if (result.retained) {
-        result.itemRelease = `CallableItems<${result.keyword}>`;
-    }
     for (const input of form.inputs) {
         result.include(input.type);
     }
@@ -332,11 +314,6 @@ function optionalType(shapes: Shapes, scopes: mut<Scopes>, written: Written, arg
     result.retained = inside.storage();
     result.moveOnly = !inside.copyMethod();
     result.interior = inside.interior;
-    // No body ends or copies the values of a parameter without a policy, with or without null.
-    if (!inside.variable || !inside.itemRelease.isEmpty()) {
-        result.itemRelease = `MaybeItems<${name}, ${itemPolicy(shapes, inside)}>`;
-    }
-    result.policy = inside.policy;
     result.viewItem = name;
     result.include(inside);
     return result;
@@ -511,7 +488,7 @@ function carrierWritten(shapes: Shapes, scopes: mut<Scopes>, row: Carrier, writt
     return value;
 }
 
-// The type of an element, with the policy that its container needs.
+// The type of an element. A value that can be absent is a Maybe<T> there.
 export function itemType(shapes: Shapes, scopes: mut<Scopes>, written: Written): Type {
     const program: borrow<Program> = shapes.program;
     const type = written.type;
@@ -522,50 +499,10 @@ export function itemType(shapes: Shapes, scopes: mut<Scopes>, written: Written):
     if (kind.same(kindVoid)) {
         return new Type("global::Tsonic.Runtime.Unit");
     }
-    let item = slotType(shapes, scopes, written);
+    const item = slotType(shapes, scopes, written);
     if (item.nullable()) {
         const optional = optionalType(shapes, scopes, written, true);
         return optional === null ? item : placed(optional, written);
-    }
-    // A parameter of an application got the type and the policy of what stands for it.
-    if (item.argument && written.open(program)) {
-        return item;
-    }
-    if (item.variable || item.optional || item.callable || shapes.table.generics.form(type) !== null) {
-        return item;
-    }
-    // A generic function reaches the elements of a list of fixed length through its policy.
-    if (kind.same(kindArray)) {
-        const element = itemType(shapes, scopes, part(program, written, 0));
-        const own = `${slotName(element)}, `;
-        const storage = item.inlineStorage;
-        const policy = itemPolicy(shapes, element);
-        item.itemRelease = storage.isEmpty()
-            ? `FixedBlock<${own}${policy}>`
-            : item.keyword.startsWith("Owned")
-              ? `FixedOwned<${own}${storage}, ${policy}>`
-              : `FixedPlain<${own}${storage}>`;
-        return item;
-    }
-    // A generic class operates on its atomic word through the policy.
-    const carrier = program.types.carrier(type);
-    if (item.atomicWord && carrier !== null) {
-        const inside = program.types.kind(carrier.element);
-        item.itemRelease = written.open(program) ? item.wordPolicy : wordPolicy(inside, item.viewItem);
-        return item;
-    }
-    // The list of the runtime copies and ends its own elements. A task and a sequence end themselves.
-    if ((item.block && item.inlineStorage.isEmpty()) || produces(kind)) {
-        item.itemRelease = `StoredItems<${slotName(item)}>`;
-        return item;
-    }
-    if (
-        wide(shapes, type) ||
-        item.block ||
-        !item.copyMethod() ||
-        (plainType(kind) === null && is<Cleanup>(program.cleanup(type)))
-    ) {
-        item.policy = type.position;
     }
     return item;
 }
@@ -588,32 +525,10 @@ function element(shapes: Shapes, scopes: mut<Scopes>, written: Written): Type | 
     return itemType(shapes, scopes, written);
 }
 
-// The policy that copies and ends the values of a type.
-export function itemPolicy(shapes: Shapes, item: Type): string {
-    if (item.variable && item.itemRelease.isEmpty()) {
-        throw new Error("A parameter without a policy in a container");
-    }
-    if (!item.itemRelease.isEmpty()) {
-        return item.itemRelease;
-    }
-    const name = slotName(item);
-    const id = item.policy;
-    if (id !== null) {
-        return `CompilerServices.Release${shapes.table.endNames[id]}`;
-    }
-    return item.storage() ? `StoredItems<${name}>` : `PlainItems<${name}>`;
-}
-
-// The type and the policy of one element, for a container that ends it.
-export function elementEnd(shapes: Shapes, item: Type): string {
-    return `${slotName(item)}, ${itemPolicy(shapes, item)}`;
-}
-
-// The same if the end of an element needs the caller, and empty if it does not.
-function callerEnd(shapes: Shapes, item: Type, type: TypeId): string {
+// Whether the end of an element needs the executor of the caller.
+function callerEnd(shapes: Shapes, item: Type, type: TypeId): boolean {
     const own = produces(shapes.program.types.kind(type)) || shapes.program.types.open(type);
-    const called = item.called || (!own && shapes.selected.facts.needsExecutorRelease(type));
-    return called && item.storage() ? elementEnd(shapes, item) : "";
+    return item.storage() && (item.called || (!own && shapes.selected.facts.needsExecutorRelease(type)));
 }
 
 export function taskType(shapes: Shapes, type: TypeId): Type | null {
@@ -644,30 +559,26 @@ export class WorkForm {
     }
 }
 
-// LLD 5a. Use exactly the task payload policy for the dedicated owner.
 export function workType(shapes: Shapes, scopes: mut<Scopes>, inner: Written, form: WorkForm): Type {
     const item = itemType(shapes, scopes, inner);
-    const args = `${slotName(item)}, ${itemPolicy(shapes, item)}`;
-    let result = new Type(`${form.owner}<${args}>`);
-    result.runner = form.runner.isEmpty() ? "" : `${form.runner}<${args}>`;
+    const own = `<${slotName(item)}>`;
+    let result = new Type(form.owner + own);
+    result.runner = form.runner.isEmpty() ? "" : form.runner + own;
     return producing(shapes, result, item, inner.type);
 }
 
 function sequenceWork(shapes: Shapes, scopes: mut<Scopes>, inner: Written): Type {
     const item = itemType(shapes, scopes, inner);
     const payload = slotName(item);
-    const release = itemPolicy(shapes, item);
     let result = new Type(`Cursor<${payload}>`);
-    result.runner = `Producer<${payload}, ${release}>`;
+    result.runner = `Producer<${payload}>`;
     result.item = payload;
-    result.itemPolicy = release;
     return producing(shapes, result, item, inner.type);
 }
 
 function producing(shapes: Shapes, type: Type, item: Type, inner: TypeId): Type {
     let result = type;
-    result.policy = item.policy;
-    result.elementEnd = callerEnd(shapes, item, inner);
+    result.resultCalled = callerEnd(shapes, item, inner);
     result.retained = true;
     result.moveOnly = true;
     result.include(item);
@@ -708,18 +619,17 @@ function sequenceStorage(shapes: Shapes, scopes: mut<Scopes>, written: Written, 
         (!open && (shapes.selected.facts.hasDuty(inner) || shapes.table.platformEnd.at(inner.position) !== 0)) ||
         (item.storage() && (item.inlineStorage.isEmpty() || item.ownsElements()));
     const block = storage.isEmpty()
-        ? `ListBlock<${name}, ${itemPolicy(shapes, item)}>`
+        ? `ListBlock<${name}>`
         : count !== null && count !== 0 && tracked
-          ? `OwnedFixed<${name}, ${storage}, ${itemPolicy(shapes, item)}>`
+          ? `OwnedFixed<${name}, ${storage}>`
           : `Fixed<${name}, ${storage}>`;
     let result = new Type(view ? `Slice<${name}>` : block);
     result.inlineStorage = storage;
     result.interior = !storage.isEmpty() && item.interior;
     result.emptyArray = count !== null && count === 0;
-    result.policy = item.policy;
     result.include(item);
     result.retainedElement = item.storage();
-    result.elementEnd = callerEnd(shapes, item, inner);
+    result.called = !view && callerEnd(shapes, item, inner);
     result.block = !view;
     result.view = view;
     result.viewItem = name;
@@ -759,7 +669,7 @@ function aggregateWritten(shapes: Shapes, scopes: mut<Scopes>, written: Written)
     return withTypes(index === 0 ? form.flags : shapes.table.aggregates[index - 1], form.stem + args, types);
 }
 
-// Map<K, V, KItems, VItems>, as the struct itself and the answers that it gives write it.
+// Map<K, V>, as the struct itself and the answers that it gives write it.
 export function declaredType(shapes: Shapes, form: GenericForm): Type {
     const none: Type[] = [];
     return withTypes(form.flags, shapes.table.generics.definition(form), none);
@@ -769,9 +679,6 @@ function withTypes(flags: Type, name: string, types: Type[]): Type {
     let result = flags.named(name);
     for (const item of types) {
         result.include(item);
-    }
-    if (result.storage()) {
-        result.itemRelease = `${result.indirect ? "OwnedItems" : "StoredItems"}<${result.keyword}>`;
     }
     return result;
 }
@@ -793,169 +700,57 @@ export function argumentNames(
         const use: borrow<Use> = scopes.use(scope);
         if (row.form === headType || row.requirements.len() === 0) {
             const actual = use.types.of(row.subject);
-            names.push(typeArgument(shapes, scopes, row, actual, types));
+            if (actual === null) {
+                throw new Error("An application without an argument for a parameter");
+            }
+            const item = itemType(shapes, scopes, actual);
+            types.push(item);
+            names.push(slotName(item));
             continue;
         }
         const source = sourceOf(generics, scopes, use.supplier(generics, row.requirements[0]), use.scope);
-        names.push(suppliedArgument(shapes, scopes, row, source, types));
+        if (row.form === headField) {
+            const item = itemType(shapes, scopes, termOf(shapes, scopes, source));
+            types.push(item);
+            names.push(slotName(item));
+        } else {
+            names.push(numberName(shapes, scopes, source));
+        }
     }
     return move(names);
 }
 
-// The type for K, or the policy of its values.
-function typeArgument(
-    shapes: Shapes,
-    scopes: mut<Scopes>,
-    row: HeadParameter,
-    actual: Written | null,
-    types: mut<Type[]>,
-): string {
-    if (actual === null) {
-        throw new Error("An application without an argument for a parameter");
-    }
-    const item = itemType(shapes, scopes, actual);
-    if (row.form !== headType) {
-        return itemPolicy(shapes, item);
-    }
-    types.push(item);
-    return slotName(item);
-}
-
-function suppliedArgument(
-    shapes: Shapes,
-    scopes: mut<Scopes>,
-    row: HeadParameter,
-    source: Source,
-    types: mut<Type[]>,
-): string {
-    if (row.form === headField) {
-        const term = termOf(shapes, scopes, source);
-        const item = itemType(shapes, scopes, term);
-        types.push(item);
-        return slotName(item);
-    }
-    return row.form === headStorage ? storageName(shapes, scopes, source) : memberName(shapes, scopes, row, source);
-}
-
-// The parameter of the written definition that holds what its caller gave.
-function callerName(shapes: Shapes, scopes: Scopes, requirement: RequirementId): string {
-    const row = scopes.answering(shapes.table.generics.heads, requirement);
-    if (row === null || row.form === headType) {
-        throw new Error("A call hands on a requirement that its own definition does not take");
-    }
-    return row.name;
-}
-
-// KItems, StoredItems<Row> or MaybeItems<K, KItems>: the policy that belongs to the type.
-function storageName(shapes: Shapes, scopes: mut<Scopes>, source: Source): string {
-    const supplier: borrow<Supplier> = source.supplier;
-    if (is<FromCaller>(supplier)) {
-        const term = termOf(shapes, scopes, source);
-        const item = itemType(shapes, scopes, term);
-        return item.fixedRows ? item.itemRelease : callerName(shapes, scopes, supplier.requirement);
-    }
-    const term = termOf(shapes, scopes, source);
-    return itemPolicy(shapes, itemType(shapes, scopes, term));
-}
-
-// The struct that answers one member, or the struct with a number.
-function memberName(shapes: Shapes, scopes: mut<Scopes>, row: HeadParameter, source: Source): string {
+// The struct of a number: Number4, N of the caller, or Less1<N>.
+function numberName(shapes: Shapes, scopes: mut<Scopes>, source: Source): string {
     const generics: borrow<Generics> = shapes.table.generics;
     const supplier: borrow<Supplier> = source.supplier;
-    const need = generics.asked.requirements.at(row.requirements[0]).need;
     if (is<FromCaller>(supplier)) {
-        return callerName(shapes, scopes, supplier.requirement);
+        const row = scopes.answering(generics.heads, supplier.requirement);
+        if (row === null || row.form === headType) {
+            throw new Error("A call hands on a number that its own definition does not take");
+        }
+        return row.name;
     }
     if (is<FromTerm>(supplier)) {
-        return services(generics.policies.closed(generics.asked, supplier.term, need, supplier.contract).name);
+        return services(generics.policies.number(supplier.term, false).name);
     }
-    if (is<Unreachable>(supplier)) {
-        const term = subjectAt(shapes, scopes, supplier.subject, source.scope);
-        const item = itemType(shapes, scopes, term);
-        let names: string[] = [slotName(item)];
-        for (const part of memberNames(shapes, scopes, new AskedOf(need, supplier.contract), source.scope)) {
-            names.push(part);
-        }
-        return `${services(generics.policies.excluded(generics.asked, need).name)}<${names.join(", ")}>`;
+    if (is<Unreachable>(supplier) || supplier.form !== formNumber) {
+        throw new Error("A number that no call supplies");
     }
-    return builtName(shapes, scopes, supplier, need, source.scope);
-}
-
-// HashBox<K, KItems, KHash>, SameMaybe<T, TSame>, Less1<N>
-function builtName(shapes: Shapes, scopes: mut<Scopes>, built: Built, need: NeedId, scope: uint32): string {
-    const program: borrow<Program> = shapes.program;
-    const generics: borrow<Generics> = shapes.table.generics;
-    const asked: borrow<Asked> = generics.asked;
-    const term = asked.requirements.terms().term(built.subject);
-    const policy = generics.policies.built(program, shapes.table.definitions, asked, term, need);
-    const name = services(policy.name);
+    const term = generics.asked.requirements.terms().term(supplier.subject);
     let names: string[] = [];
-    if (built.form === formNumber) {
-        for (let i: uint32 = 0; i < rowCount(built.parts); i += 1) {
-            names.push(partName(shapes, scopes, rowAt(built.parts, i), need, scope));
-        }
-        return `${name}<${names.join(", ")}>`;
+    for (let i: uint32 = 0; i < rowCount(supplier.parts); i += 1) {
+        const part = sourceOf(generics, scopes, rowAt(supplier.parts, i), source.scope);
+        names.push(numberName(shapes, scopes, part));
     }
-    const written = subjectAt(shapes, scopes, built.subject, scope);
-    const payload = optionalPayload(program, term);
-    if (payload !== null) {
-        names.push(slotName(itemType(shapes, scopes, written.part(payload))));
-        names.push(partName(shapes, scopes, rowAt(built.parts, 0), need, scope));
-        return `${name}<${names.join(", ")}>`;
-    }
-    const owner = policy.owner;
-    const form: borrow<GenericForm | null> = generics.form(term);
-    if (owner === null || form === null) {
-        throw new Error("A struct with parameters without a declaration");
-    }
-    let types: Type[] = [];
-    const actuals = typeArguments(shapes, written);
-    const order = asked.requirements.of(owner);
-    for (const row of generics.head(form).rows) {
-        if (row.form === headInput) {
-            continue;
-        }
-        if (row.form === headType || row.requirements.len() === 0) {
-            names.push(typeArgument(shapes, scopes, row, actuals.of(row.subject), types));
-            continue;
-        }
-        const at = positionIn(order, row.requirements[0]);
-        const source = sourceOf(generics, scopes, rowAt(built.parts, at), scope);
-        names.push(suppliedArgument(shapes, scopes, row, source, types));
-    }
-    return names.len() === 0 ? name : `${name}<${names.join(", ")}>`;
+    return `${services(generics.policies.number(term, true).name)}<${names.join(", ")}>`;
 }
 
-function positionIn(order: IdList<Requirement>, id: RequirementId): uint32 {
-    for (let i: uint32 = 0; i < order.count(); i += 1) {
-        if (order.at(i).position === id.position) {
-            return i;
-        }
-    }
-    throw new Error("A requirement of another declaration");
-}
-
-function partName(shapes: Shapes, scopes: mut<Scopes>, part: Supplier, need: NeedId, scope: uint32): string {
-    const source = sourceOf(shapes.table.generics, scopes, part, scope);
-    const supplier: borrow<Supplier> = source.supplier;
-    if (is<FromCaller>(supplier)) {
-        return callerName(shapes, scopes, supplier.requirement);
-    }
-    if (is<FromTerm>(supplier)) {
-        const generics: borrow<Generics> = shapes.table.generics;
-        return services(generics.policies.closed(generics.asked, supplier.term, need, supplier.contract).name);
-    }
-    if (is<Unreachable>(supplier)) {
-        throw new Error("A part of a struct is always reached");
-    }
-    return builtName(shapes, scopes, supplier, need, source.scope);
-}
-
-// The policy for an operation on a composed term of the written definition: SameMaybe<T, TSame>.
-export function operationPolicy(shapes: Shapes, scopes: mut<Scopes>, asked: CallOrigin): string {
-    const requirements: borrow<Requirements> = shapes.table.generics.asked.requirements;
-    const suppliers = requirements.supply(asked.body, asked.need, asked.site);
-    return partName(shapes, scopes, rowAt(suppliers, 0), asked.need, 0);
+// A computed number of the written definition: Less1<N>.
+export function computedNumber(shapes: Shapes, scopes: mut<Scopes>, asked: CallOrigin): string {
+    const generics: borrow<Generics> = shapes.table.generics;
+    const suppliers = generics.asked.requirements.supply(asked.body, asked.need, asked.site);
+    return numberName(shapes, scopes, sourceOf(generics, scopes, rowAt(suppliers, 0), 0));
 }
 
 // A question with the interface, the signature or the second type that one use of it has.
@@ -997,7 +792,7 @@ export function memberTypes(shapes: Shapes, scopes: mut<Scopes>, asked: AskedOf,
     return move(result);
 }
 
-// What stands in the interface of a member after the type that answers: K, V, VItems of TakeItems<R, K, V, VItems>.
+// What stands in the interface of a member after the type that answers: K, V of TakeItems<R, K, V>.
 export function memberNames(shapes: Shapes, scopes: mut<Scopes>, asked: AskedOf, scope: uint32): string[] {
     const generics: borrow<Generics> = shapes.table.generics;
     const number = generics.asked.members.number(asked.need);

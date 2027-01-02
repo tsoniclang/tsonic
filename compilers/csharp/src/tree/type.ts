@@ -18,38 +18,29 @@ export class Type implements ImplicitlyCopyable {
         return this.keyword.endsWith("?");
     }
     nullableReference: boolean;
-    // The policy of a parameter knows how its values are copied and ended.
-    private throughPolicy(): boolean {
+    // A parameter and a Maybe<T> ask their type how it is copied and ended.
+    private asked(): boolean {
         return this.variable || this.optional;
     }
-    // default(KItems).Copy(key), or key.Copy(). A struct can hold a function value that one application copies because
-    // nothing ends it there. The copy has the same object.
+    // Ask.Copy(key), or key.Copy(). A struct can hold a function value that one application copies because nothing ends it
+    // there. The copy has the same object.
     copyOf(place: string): string {
-        if (this.callable && !this.throughPolicy()) {
-            return place;
+        if (this.asked()) {
+            return `global::Tsonic.Runtime.Ask.Copy(${place})`;
         }
-        return this.throughPolicy() ? `default(${this.itemRelease}).Copy(${place})` : place + this.operation("Copy");
+        return this.callable ? place : place + this.operation("Copy");
     }
     takeOf(place: string): string {
-        return this.throughPolicy() || this.callable
+        return this.asked() || this.callable
             ? `global::Tsonic.Runtime.Transfer.Take(ref ${place})`
             : place + this.operation("Take");
     }
     // The caller is the executor where the end runs in a body that has one.
     endOf(place: string, caller: string): string {
         const passed = this.called ? caller : "";
-        if (this.callable) {
-            return `global::Tsonic.Runtime.Callable.End(ref ${place}${passed.isEmpty() ? "" : ", " + passed})`;
-        }
-        const shared = this.indirect && !this.itemRelease.isEmpty();
-        if (this.throughPolicy() || shared) {
-            const type = shared ? "global::Tsonic.Runtime.Owner" : this.keyword;
-            const input = passed.isEmpty() ? "" : ", " + passed;
-            return `global::Tsonic.Runtime.Transfer.End<${type}, ${this.itemRelease}>(ref ${place}${input})`;
-        }
-        // A task keeps the policy of its result from its start. A list gets the one of its elements here.
-        if (this.block && !this.elementEnd.isEmpty() && !caller.isEmpty()) {
-            return `${place}.End(global::Tsonic.Runtime.Transfer.For<${this.elementEnd}>(${caller}))`;
+        if (this.callable || this.asked()) {
+            const owner = this.callable ? "Callable" : "Ask";
+            return `global::Tsonic.Runtime.${owner}.End(ref ${place}${passed.isEmpty() ? "" : ", " + passed})`;
         }
         return `${place}.End${this.storageSuffix}(${passed})`;
     }
@@ -71,20 +62,17 @@ export class Type implements ImplicitlyCopyable {
     }
     // Its end can need the executor of the caller.
     called: boolean;
-    // For a list: the type and the policy of its elements if their end can need the executor.
-    elementEnd: string;
+    // The end of a result can need the executor of the caller, for a task and a sequence.
+    resultCalled: boolean;
     // The type that an application gives to a parameter. The declaration lends it as a whole: Loan<Maybe<T>>.
     argument: boolean;
-    // A parameter of the declaration that is written. Its values are taken, copied and ended through its policy.
+    // A parameter of the declaration that is written. It answers how its values are taken, copied and ended.
     variable: boolean;
-    itemRelease: string;
-    // A list of fixed length behind a parameter: its policy gives the elements.
+    // A list of fixed length behind a parameter. The type gives the elements.
     fixedRows: boolean;
-    // The policy with the operations of an atomic word of an open type.
-    wordPolicy: string;
-    // The elements of a fixed list as a span: rows.ReadPart(), or default(TRowsItems).ReadPart(in rows). Empty for another list.
+    // The elements of a fixed list as a span: rows.ReadPart(), or TRows.ReadPart(in rows). Empty for another list.
     partBefore(writable: boolean): string {
-        return this.fixedRows ? `default(${this.itemRelease}).${writable ? "Part(ref " : "ReadPart(in "}` : "";
+        return this.fixedRows ? `${this.keyword}.${writable ? "Part(ref " : "ReadPart(in "}` : "";
     }
     partAfter(writable: boolean): string {
         return this.fixedRows ? ")" : this.inlineStorage.isEmpty() ? "" : writable ? ".Part()" : ".ReadPart()";
@@ -97,7 +85,6 @@ export class Type implements ImplicitlyCopyable {
     nestedOptional: boolean;
     runner: string;
     item: string;
-    itemPolicy: string;
     stackOnly: boolean;
     scalar: boolean;
     union: boolean;
@@ -116,15 +103,13 @@ export class Type implements ImplicitlyCopyable {
     nestedCallable: boolean;
     // It contains a Maybe<T>.
     nestedMaybe: boolean;
-    policy: uint32 | null;
     retainedElement: boolean;
     ownsElements(): boolean {
         return this.retainedElement;
     }
-    // PlainItems has no end. A collection
-    // can require an addressable home without a release at scope exit.
+    // A list of values without an end can require an addressable home without a release at scope exit.
     plainCollection(): boolean {
-        return this.block && !this.retainedElement && this.policy === null;
+        return this.block && !this.retainedElement;
     }
     smallElement: boolean;
     retained: boolean;
@@ -208,24 +193,20 @@ export class Type implements ImplicitlyCopyable {
         this.cellPlace = false;
         this.atomicWord = false;
         this.called = false;
-        this.elementEnd = "";
+        this.resultCalled = false;
         this.storageSuffix = "";
         this.nullableReference = false;
         this.term = null;
         this.scope = 0;
         this.product = null;
         this.variable = false;
-        this.itemRelease = "";
         this.fixedRows = false;
-        this.wordPolicy = "";
         this.argument = false;
         this.optional = false;
         this.lentOptional = false;
         this.nestedOptional = false;
         this.runner = "";
         this.item = "";
-        this.itemPolicy = "";
-        this.policy = null;
         this.retained = false;
         this.moveOnly = false;
         this.interior = false;

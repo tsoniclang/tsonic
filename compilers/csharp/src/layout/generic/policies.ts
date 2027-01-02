@@ -1,10 +1,8 @@
-// The structs that answer members and hold numbers. Each pair of a type and a member is one struct in the program, and
-// each generic form with a member is one too:
-//     struct HashRow : HashItems<Row>
-//     struct HashWrap<K, KHash> : HashItems<Wrap<K>> where KHash : struct, HashItems<K>
-//     struct SameMaybe<T, TSame> : SameItems<Maybe<T>> where TSame : struct, SameItems<T>
-//     struct NoClone<T> : CloneItems<T>
-// Shared lists what a supplier names, so nothing here looks at a body. Copy and end have the structs of the runtime.
+// The types that answer each member, and the numbers that are types. A struct of the program has the member itself:
+//     struct Wrap<K, R> : KeepsItems<Wrap<K, R>, K>
+// The function of the member names every other type:
+//     if (typeof(T) == typeof(int)) return Numbers.Hash((int)(object)value!);
+// Shared lists the closed types, so nothing here looks at a body.
 import { Id } from "@base/identity/id";
 import { type ExternalId, type InstanceId, RequirementKey } from "@core/storage/key";
 import type { DeclarationId } from "@names/declarations/declaration";
@@ -13,42 +11,35 @@ import type { Implementation, Program } from "@program/rows/program";
 import type { Definitions } from "@program/targets/definitions";
 import type { Supplied, TestAnswer } from "@program/targets/needs/answers";
 import { Call, Constant, type Fact, Native, type NeedId, type Subject } from "@program/targets/needs/need";
-import { kindNominal } from "@types/domains/domains";
 import type { PrimitiveWitness } from "@types/domains/operators";
+import { kindNominal } from "@types/domains/domains";
 import { ClassType, InterfaceType, TypeId, type TypeRow } from "@types/rows/type-rows";
 import { typeOwner } from "../application.js";
-import { ownStructs } from "./answers.js";
+import { openStruct } from "../class.js";
 import type { Asked } from "./heads.js";
-import { formApplied, formNumber } from "./supplies.js";
+import { formNumber } from "./supplies.js";
 
-// The closed type of the source.
+// A closed type in the function of a member.
 export const policyClosed: uint32 = 0;
-// A class with parameters. The struct has those of the class.
-export const policyClass: uint32 = 1;
-// `T | null` for the comparison of T.
-export const policyOptional: uint32 = 2;
-// A computed number.
-export const policyNumber: uint32 = 3;
-// A type for which no call is left. The member throws.
-export const policyExcluded: uint32 = 4;
+// A struct of the program with the member. One with parameters has them in the answer too.
+export const policyOwn: uint32 = 1;
+// A number: struct Number4.
+export const policyNumber: uint32 = 2;
+// A computed number: struct Less1<N>.
+export const policyComputed: uint32 = 3;
 
 export class PolicyStruct {
     readonly kind: uint32;
     // The closed type, the number term, or one application of the class.
     readonly term: TypeId;
     readonly need: NeedId;
-    // Whether the number names the type itself: typeid<T>().
-    readonly identity: boolean;
     // Null for a number.
     readonly member: uint32 | null;
     // The interface of the member as this type answers it: Rule<K, V>.
     contract: Subject | null;
-    // The struct of the type itself has the member. Nothing else is written for it.
-    native: boolean;
-    // One object holds it: MultiplyOf<R>.Default.
-    oneObject: boolean;
     // Wrap<K, R>, as the methods of the class have it.
     self: TypeId | null;
+    // Null for a closed type.
     readonly owner: DeclarationId | null;
     // The function that the member calls. Null for an operation of C#, for a test and for a number.
     readonly answer: InstanceId | ExternalId | null;
@@ -57,17 +48,15 @@ export class PolicyStruct {
     // For a test: one answer for every value of the type, or the alternatives of a union that pass.
     readonly constant: boolean | null;
     readonly passing: TypeId[];
+    // The struct of a number.
     name: string;
 
-    constructor(kind: uint32, row: Supplied, identity: boolean, member: uint32 | null, owner: DeclarationId | null) {
+    constructor(kind: uint32, row: Supplied, member: uint32 | null, owner: DeclarationId | null) {
         this.kind = kind;
-        this.identity = identity;
         this.term = row.term;
         this.need = row.need;
         this.member = member;
         this.contract = row.contract;
-        this.native = false;
-        this.oneObject = false;
         this.self = null;
         this.owner = owner;
         this.answer = row.answer;
@@ -93,73 +82,50 @@ export class Policies {
         const supplied: borrow<List<Supplied>> = asked.requirements.supplied();
         for (let i: uint32 = 0; i < rowCount(supplied); i += 1) {
             const row: borrow<Supplied> = rowAt(supplied, i);
-            const member = asked.members.number(row.need);
-            const fact: borrow<Fact> = asked.requirements.need(row.need).fact;
-            if (member === null && !is<Constant>(fact)) {
+            if (row.excluded !== null) {
                 continue;
             }
-            if (is<Native>(asked.requirements.answer(row.need))) {
-                const asks = is<Call>(fact) && is<RequirementKey>(fact.open);
-                const range = asked.requirements.range(row.need);
-                if (asks && row.excluded === null && !ownStructs(program, range)) {
-                    this.add(policyClosed, row, false, member, null);
-                    const at = this.index.get(keyOf(policyClosed, row.term.position, member, row.contract));
-                    if (at !== null) {
-                        this.rows[at].oneObject = true;
+            const member = asked.members.number(row.need);
+            const fact: borrow<Fact> = asked.requirements.need(row.need).fact;
+            if (member === null) {
+                if (is<Constant>(fact) && !is<Native>(asked.requirements.answer(row.need))) {
+                    const computed = row.form !== null && row.form === formNumber;
+                    if (computed || row.form === null) {
+                        this.add(computed ? policyComputed : policyNumber, row, null);
                     }
-                } else if (asks && row.excluded === null) {
-                    this.own(row, member, typeOwner(program, source, row.term), program);
                 }
                 continue;
             }
-            const identity = is<Constant>(fact) && fact.identity;
-            if (row.excluded !== null) {
-                this.add(policyExcluded, row, identity, member, null);
+            if (is<Call>(fact) && is<RequirementKey>(fact.open) && openStruct(program, row.term)) {
+                this.own(program, source, row, member);
             } else if (row.form === null) {
-                this.add(policyClosed, row, identity, member, null);
-            } else if (row.form === formNumber) {
-                this.add(policyNumber, row, identity, member, null);
-            } else if (row.form === formApplied) {
-                const owner = typeOwner(program, source, row.term);
-                this.add(owner === null ? policyOptional : policyClass, row, identity, member, owner);
+                this.add(policyClosed, row, member);
             }
         }
     }
 
     // A struct with parameters answers as its class declares it, whatever application is called.
-    private own(
-        this: mut<Policies>,
-        row: Supplied,
-        member: uint32 | null,
-        owner: DeclarationId | null,
-        program: Program,
-    ): void {
-        const key = `own ${owner === null ? row.term.position : owner.position} ${member ?? 0}`;
-        if (this.index.containsKey(key)) {
-            return;
-        }
-        let item = new PolicyStruct(owner === null ? policyClosed : policyClass, row, false, member, owner);
-        item.native = true;
+    private own(this: mut<Policies>, program: Program, source: Definitions, row: Supplied, member: uint32): void {
+        const owner = typeOwner(program, source, row.term);
+        let item = new PolicyStruct(policyOwn, row, member, owner);
         if (owner !== null) {
             item.contract = declaredContract(program, owner, row);
             item.self = declaredSelf(program, owner);
         }
-        this.index.set(key, this.rows.len());
-        this.rows.push(move(item));
-    }
-
-    private add(
-        this: mut<Policies>,
-        kind: uint32,
-        row: Supplied,
-        identity: boolean,
-        member: uint32 | null,
-        owner: DeclarationId | null,
-    ): void {
-        const key = keyOf(kind, owner === null ? row.term.position : owner.position, member, row.contract);
+        const contract = item.contract;
+        const at = owner === null ? `${row.term.position}` : `class ${owner.position}`;
+        const key = `own ${at} ${member} ${contract === null ? "" : `${contract.position}`}`;
         if (!this.index.containsKey(key)) {
             this.index.set(key, this.rows.len());
-            this.rows.push(new PolicyStruct(kind, row, identity, member, owner));
+            this.rows.push(move(item));
+        }
+    }
+
+    private add(this: mut<Policies>, kind: uint32, row: Supplied, member: uint32 | null): void {
+        const key = keyOf(kind, row.term, member, row.contract);
+        if (!this.index.containsKey(key)) {
+            this.index.set(key, this.rows.len());
+            this.rows.push(new PolicyStruct(kind, row, member, null));
         }
     }
 
@@ -175,60 +141,31 @@ export class Policies {
         this.rows[number].name = name;
     }
 
-    // The struct for a closed type.
-    closed(asked: Asked, type: TypeId, need: NeedId, contract: Subject | null): borrow<PolicyStruct, this> {
-        return this.found(keyOf(policyClosed, type.position, asked.members.number(need), contract));
-    }
-
-    // The struct for a term with parameters of the caller.
-    built(program: Program, source: Definitions, asked: Asked, type: TypeId, need: NeedId): borrow<PolicyStruct, this> {
-        const member = asked.members.number(need);
-        if (member === null) {
-            return this.found(keyOf(policyNumber, type.position, null, null));
-        }
-        const owner = typeOwner(program, source, type);
-        return this.found(
-            owner === null ? keyOf(policyOptional, 0, member, null) : keyOf(policyClass, owner.position, member, null),
-        );
-    }
-
-    excluded(asked: Asked, need: NeedId): borrow<PolicyStruct, this> {
-        return this.found(keyOf(policyExcluded, 0, asked.members.number(need), null));
-    }
-
-    private found(key: string): borrow<PolicyStruct, this> {
-        const at = this.index.get(key);
+    // The struct of a closed number, or of a computed one.
+    number(term: TypeId, computed: boolean): borrow<PolicyStruct, this> {
+        const at = this.index.get(keyOf(computed ? policyComputed : policyNumber, term, null, null));
         if (at === null) {
-            throw new Error("A supplier without a row in the list of shared");
+            throw new Error("A number without a row in the list of shared");
         }
         return this.rows[at];
     }
 }
 
-// A closed type can answer one interface twice, as Rule<int32> and as Rule<string>. Each is a struct. A struct with
-// parameters serves every contract of its class, since the contract is written with them.
-function keyOf(kind: uint32, term: uint32, member: uint32 | null, contract: Subject | null): string {
-    const question = member === null ? "number" : `${member}`;
-    switch (kind) {
-        case policyClosed:
-            return `closed ${term} ${question} ${contract === null ? "" : `${contract.position}`}`;
-        case policyOptional:
-        case policyExcluded:
-            return `${kind} ${question}`;
-        default:
-            return `${kind} ${term} ${question}`;
-    }
+// A closed type can answer one interface twice, as Rule<int32> and as Rule<string>.
+function keyOf(kind: uint32, term: TypeId, member: uint32 | null, contract: Subject | null): string {
+    const question = member === null ? "" : `${member} ${contract === null ? "" : `${contract.position}`}`;
+    return `${kind} ${term.position} ${question}`;
 }
 
 // Rule<K, uint32> for `class Wrap<K, R> implements Rule<K, uint32>`.
 function declaredContract(program: Program, owner: DeclarationId, row: Supplied): TypeId {
     const contract = row.contract;
-    const asked = is<TypeId>(contract) ? program.types.nominalOwner(contract) : null;
+    const asked = is<TypeId>(contract) ? contract : null;
     const rows: borrow<List<Implementation>> = program.rows.implementations;
     for (let i: uint32 = 0; i < rowCount(rows); i += 1) {
         const item = rowAt(rows, i);
         if (
-            (asked === null || item.contract.same(asked)) &&
+            (asked === null || answers(program, item, asked)) &&
             program.types.kind(item.receiver).same(kindNominal) &&
             program.types.nominalOwner(item.receiver).same(owner)
         ) {
@@ -239,6 +176,20 @@ function declaredContract(program: Program, owner: DeclarationId, row: Supplied)
         }
     }
     throw new Error("A class that answers without the contract that it declares");
+}
+
+// A class can declare Rule<int32> and Rule<string>. What each of them fixes tells them apart.
+function answers(program: Program, item: Implementation, asked: TypeId): boolean {
+    if (!item.contract.same(program.types.nominalOwner(asked))) {
+        return false;
+    }
+    for (let i: uint32 = 0; i < item.actuals.count; i += 1) {
+        const own = program.types.argument(item.actuals, i);
+        if (!program.types.open(own) && !own.same(program.types.argument(asked, i))) {
+            return false;
+        }
+    }
+    return true;
 }
 
 function contractType(program: Program, item: Implementation): TypeId | null {

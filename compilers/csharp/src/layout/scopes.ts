@@ -24,7 +24,7 @@ import { kindUnion } from "@types/domains/domains";
 import type { Types } from "@types/formation/formation";
 import { BaseProjection, ClassType, SelfType, type TypeId, type TypeRow, Variable } from "@types/rows/type-rows";
 import type { Generics } from "./generic/classes.js";
-import { type HeadParameter, type Heads, headStorage, NativeParameter, sameSubject } from "./generic/heads.js";
+import { type HeadParameter, type Heads, NativeParameter, sameSubject } from "./generic/heads.js";
 
 // A term and the scope of its parameters. Zero is the definition that is written. The scope of a closed type is not read.
 export class Written implements ImplicitlyCopyable {
@@ -438,7 +438,7 @@ export class Scopes {
                 : this.held(heads, root, map.id, written.type);
         }
         if (is<SelfType>(program.types.at(written.type).shape)) {
-            return new NativeParameter(root.self, "", written.type, false);
+            return new NativeParameter(root.self, written.type, false);
         }
         for (const row of root.native) {
             if (row.term.same(written.type)) {
@@ -453,24 +453,6 @@ export class Scopes {
         const own = inner === null ? null : heads.at(inner).native(subject, term);
         const outer = root.outer;
         return own ?? (outer === null ? null : heads.at(outer).native(subject, term));
-    }
-
-    // The policy of a composed type that the head of the written definition has, such as that of Word<T>.
-    policy(heads: Heads, written: Written): string {
-        const root: borrow<Root | null> = this.root;
-        if (root === null || written.scope !== 0) {
-            return "";
-        }
-        const inner = root.inner;
-        const own: borrow<HeadParameter | null> =
-            inner === null ? null : heads.at(inner).serving(written.type, headStorage);
-        if (own !== null) {
-            return own.name;
-        }
-        const outer = root.outer;
-        const row: borrow<HeadParameter | null> =
-            outer === null ? null : heads.at(outer).serving(written.type, headStorage);
-        return row === null ? "" : row.name;
     }
 
     // The parameter of the written definition that holds what its caller gave.

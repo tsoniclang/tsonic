@@ -1,8 +1,8 @@
 // The type parameters of each generic class, function and interface member. The writer of a head and the writer of a call
 // read the same rows, so a call always has one argument for each of them in the same order:
-//     Map<K, V, KItems, VItems, KHash, KSame, TEntries>
-// First the parameters of the source, then the policies that copy and end, then one struct for each other member, then
-// the types of the fields that C# cannot write. A number is a parameter that stands for a struct with the value.
+//     Map<K, V>, Grid<T, TRows>, Half<N>
+// First the parameters of the source, then the types of the fields that C# cannot write, then the numbers. A number is a
+// parameter that stands for a struct with the value. Copy, end, comparison and every member are asked of the type itself.
 import { Id } from "@base/identity/id";
 import type { IdList } from "@base/identity/list";
 import { type InstanceKey, RequirementKey } from "@core/storage/key";
@@ -12,6 +12,7 @@ import { rowAt, rowCount } from "@platform/list";
 import type { Program } from "@program/rows/program";
 import type { Definitions, Formal } from "@program/targets/definitions";
 import type { Requirements } from "@program/targets/needs/carry";
+import { variables } from "@program/targets/needs/substitution";
 import {
     Call,
     Constant,
@@ -28,48 +29,25 @@ import {
     Shape,
     type Subject,
 } from "@program/targets/needs/need";
-import { kindApplication, kindArray, kindRecord, kindUnion } from "@types/domains/domains";
+import { kindArray, kindRecord, kindUnion } from "@types/domains/domains";
 import { ValueInput } from "@types/formation/bounds";
 import { Application, ClassType, type TypeId, type TypeRow, Variable } from "@types/rows/type-rows";
 import { distinct } from "../../tree/item.js";
 import { generic, shapeOf, typeOwner } from "../application.js";
 import { title } from "../platform.js";
-import { ownStructs } from "./answers.js";
+import { scalars } from "./answers.js";
 import type { Limits } from "./loading.js";
 import type { Members } from "./members.js";
+import { unwritable } from "./supplies.js";
 
 // A type of the source: K.
 export const headType: uint32 = 0;
-// The policy that copies and ends the values of a type: KItems.
-export const headStorage: uint32 = 1;
-// The struct that answers one member for a type: KHash.
-export const headMember: uint32 = 2;
 // A type that the body or the class cannot write: TEntries.
-export const headField: uint32 = 3;
-// A struct with a number, or with the number of a type: N.
-export const headNumber: uint32 = 4;
+export const headField: uint32 = 1;
+// A struct with a number: N.
+export const headNumber: uint32 = 2;
 // A number in a function that calls itself with a larger term. It is an input and no type parameter.
-export const headInput: uint32 = 5;
-
-// What a parameter stands for.
-export class Served implements ImplicitlyCopyable {
-    readonly subject: Subject;
-    readonly member: uint32 | null;
-
-    constructor(subject: Subject, member: uint32 | null) {
-        this.subject = subject;
-        this.member = member;
-    }
-
-    same(other: Served): boolean {
-        const left = this.member;
-        const right = other.member;
-        return (
-            sameSubject(this.subject, other.subject) &&
-            (left === null ? right === null : right !== null && left === right)
-        );
-    }
-}
+export const headInput: uint32 = 3;
 
 export class HeadParameter {
     readonly form: uint32;
@@ -77,47 +55,37 @@ export class HeadParameter {
     // Its position in the source, or null for an extra parameter.
     readonly source: uint32 | null;
     readonly subject: Subject;
-    // The member, for that form only.
-    readonly member: uint32 | null;
     // What a call supplies for it. A native requirement of a type is a bound on that type.
     requirements: RequirementId[];
-    // The policy that C# knows without a parameter: StoredItems<T> for structs with an end of their own, PlainItems<T>
-    // for values without one. Empty if nothing copies or ends the values.
-    known: string;
-    // Whether a copy of the plain value is all that there is to do.
-    plain: boolean;
+    // The definition copies or ends values of it, and some type that it stands for has an end or a copy of its own.
+    stored: boolean;
 
-    constructor(form: uint32, name: string, source: uint32 | null, place: Served) {
+    constructor(form: uint32, name: string, source: uint32 | null, subject: Subject) {
         this.form = form;
         this.name = name;
         this.source = source;
-        this.subject = place.subject;
-        this.member = place.member;
+        this.subject = subject;
         this.requirements = [];
-        this.known = "";
-        this.plain = false;
+        this.stored = false;
     }
 }
 
-// A parameter with its native name and the policy of its values: V and VItems.
+// A parameter with its native name, and whether the definition copies or ends values of it.
 export class NativeParameter implements ImplicitlyCopyable {
     readonly name: string;
-    // Empty if nothing copies or ends a value of it.
-    readonly policy: string;
     readonly term: TypeId;
-    readonly plain: boolean;
+    readonly stored: boolean;
 
-    constructor(name: string, policy: string, term: TypeId, plain: boolean) {
+    constructor(name: string, term: TypeId, stored: boolean) {
         this.name = name;
-        this.policy = policy;
         this.term = term;
-        this.plain = plain;
+        this.stored = stored;
     }
 }
 
 export class Head {
     // In the order of C#, without those of the class around it.
-    readonly rows: HeadParameter[];
+    rows: HeadParameter[];
 
     constructor(rows: owned<HeadParameter[]>) {
         this.rows = move(rows);
@@ -145,14 +113,11 @@ export class Head {
         return null;
     }
 
-    // The parameter that stands for a term, with the policy of its values. Null for a term without one.
+    // The parameter that stands for a term. Null for a term without one.
     native(subject: Subject, term: TypeId): NativeParameter | null {
         for (const row of this.rows) {
             if ((row.form === headType || row.form === headField) && sameSubject(row.subject, subject)) {
-                const policy = this.serving(subject, headStorage);
-                return policy === null
-                    ? new NativeParameter(row.name, row.known, term, row.plain)
-                    : new NativeParameter(row.name, policy.name, term, false);
+                return new NativeParameter(row.name, term, row.stored);
             }
         }
         return null;
@@ -165,16 +130,6 @@ export class Head {
                 if (id.position === requirement.position) {
                     return row;
                 }
-            }
-        }
-        return null;
-    }
-
-    // The policy of K, or the type of the field `entries`. Null if this head has none.
-    serving(subject: Subject, form: uint32): borrow<HeadParameter | null, this> {
-        for (const row of this.rows) {
-            if (row.form === form && sameSubject(row.subject, subject)) {
-                return row;
             }
         }
         return null;
@@ -227,7 +182,7 @@ export class Heads {
             const type = new Id<TypeRow>(i);
             const own = typeOwner(program, source, type);
             if (own !== null) {
-                this.declare(from, own, null);
+                this.declare(from, own, null, true);
             } else if (generic(program, source, type)) {
                 this.shape(from, type);
             }
@@ -238,8 +193,8 @@ export class Heads {
             const open = is<Call>(fact) ? fact.open : null;
             if (is<RequirementKey>(open)) {
                 const contract = program.types.nominalOwner(open.contract);
-                this.declare(from, contract, null);
-                this.declare(from, open.member, contract);
+                this.declare(from, contract, null, true);
+                this.declare(from, open.member, contract, false);
             }
         }
         for (let i: uint32 = 0; i < program.instances(); i += 1) {
@@ -248,7 +203,7 @@ export class Heads {
             if (own !== null) {
                 const owner = program.instance(id).application.owner;
                 const outer = owner === null ? null : typeOwner(program, source, owner);
-                this.declare(from, own, outer);
+                this.declare(from, own, outer, false);
             }
         }
     }
@@ -267,8 +222,7 @@ export class Heads {
         return this.heads[number];
     }
 
-    // The head of a record or union that only a function writes. Every parameter has the policy of its values, since the
-    // struct copies and ends them.
+    // The head of a record or union that only a function writes.
     ofShape(pattern: TypeId): uint32 | null {
         return this.shapes.get(pattern.position);
     }
@@ -283,17 +237,22 @@ export class Heads {
         for (let i: uint32 = 0; i < rowCount(shape.parameters); i += 1) {
             const parameter = rowAt(shape.parameters, i);
             const name = names.next(parameter.name ?? `T${i + 1}`);
-            rows.push(new HeadParameter(headType, name, i, new Served(parameter.type, null)));
-        }
-        for (let i: uint32 = 0; i < rowCount(shape.parameters); i += 1) {
-            const name = names.made(rows[i].name + "Items");
-            rows.push(new HeadParameter(headStorage, name, i, new Served(rowAt(shape.parameters, i).type, null)));
+            let row = new HeadParameter(headType, name, i, parameter.type);
+            // The struct copies and ends its fields.
+            row.stored = true;
+            rows.push(move(row));
         }
         this.shapes.set(shape.pattern.position, this.heads.len());
         this.heads.push(new Head(move(rows)));
     }
 
-    private declare(this: mut<Heads>, from: HeadSources, own: DeclarationId, outer: DeclarationId | null): void {
+    private declare(
+        this: mut<Heads>,
+        from: HeadSources,
+        own: DeclarationId,
+        outer: DeclarationId | null,
+        type: boolean,
+    ): void {
         if (this.index.containsKey(own.position)) {
             return;
         }
@@ -306,6 +265,10 @@ export class Heads {
         }
         let names = new Names(from.style, move(taken));
         let head = declared(from, own, names);
+        // A method can copy or end a value with the parameters of its class and with its own.
+        for (let i: uint32 = 0; type && i < head.rows.len(); i += 1) {
+            head.rows[i].stored = holdsValues(from, head.rows[i]);
+        }
         this.index.set(own.position, this.heads.len());
         this.heads.push(move(head));
     }
@@ -325,31 +288,37 @@ class Names {
         return distinct(title(name, this.style), this.taken);
     }
 
-    // The policy of K is KItems and the type of `entries` is TEntries, whatever the style of the source is.
+    // The type of `entries` is TEntries, whatever the style of the source is.
     made(this: mut<Names>, name: string): string {
         return distinct(name, this.taken);
     }
 }
 
+function holdsValues(from: HeadSources, row: HeadParameter): boolean {
+    const subject = row.subject;
+    if (row.form === headField || !is<TypeId>(subject)) {
+        return row.form === headField;
+    }
+    if (row.form !== headType || from.program.implicit(subject)) {
+        return false;
+    }
+    const requirements: borrow<Requirements> = from.asked.requirements;
+    for (const id of row.requirements) {
+        const need = requirements.at(id).need;
+        if (is<Copy | End>(requirements.need(need).fact) && scalars(from.program, requirements.range(need))) {
+            return false;
+        }
+    }
+    return true;
+}
+
 function declared(from: HeadSources, own: DeclarationId, names: mut<Names>): Head {
     let rows = sources(from, own, names);
-    const count = rows.len();
     let writing = new Writing(from, own);
-    // KItems and VItems stand in the order of K and V, whatever the order of the needs is.
-    for (let i: uint32 = 0; i < count; i += 1) {
-        const subject = rows[i].subject;
-        writing.add(rows, names, headStorage, subject);
-    }
-    writing.add(rows, names, headStorage, null);
-    for (let i: uint32 = 0; i < count; i += 1) {
-        const subject = rows[i].subject;
-        writing.add(rows, names, headMember, subject);
-    }
-    writing.add(rows, names, headMember, null);
-    writing.add(rows, names, headField, null);
-    writing.add(rows, names, headNumber, null);
-    writing.add(rows, names, headInput, null);
-    writing.add(rows, names, headType, null);
+    writing.add(rows, names, headField);
+    writing.add(rows, names, headNumber);
+    writing.add(rows, names, headInput);
+    writing.bind(rows);
     return new Head(move(rows));
 }
 
@@ -370,94 +339,87 @@ class Writing {
         this.done = new Set<uint32>();
     }
 
-    // C# copies and ends the values of this parameter without an extra one.
-    private know(need: NeedId, row: mut<HeadParameter>): void {
-        const requirements: borrow<Requirements> = this.asked.requirements;
-        if (!is<Copy | End>(requirements.need(need).fact)) {
-            return;
-        }
-        row.plain = !ownStructs(this.program, requirements.range(need));
-        row.known = `global::Tsonic.Runtime.${row.plain ? "PlainItems" : "StoredItems"}<${row.name}>`;
-    }
-
-    // The elements of a list of fixed length come from its policy, also if nothing copies or ends the list.
-    private elements(
-        this: mut<Writing>,
-        rows: mut<HeadParameter[]>,
-        names: mut<Names>,
-        id: RequirementId,
-        field: string,
-    ): void {
-        const subject = this.asked.requirements.at(id).subject;
-        const last = rows[rows.len() - 1].form;
-        const term = is<Id<Remapped>>(subject) ? this.asked.requirements.terms().term(subject) : subject;
-        if (
-            last !== headField ||
-            !this.program.types.kind(term).same(kindArray) ||
-            place(rows, new Served(subject, null), headStorage) !== null
-        ) {
-            return;
-        }
-        let policy = new HeadParameter(headStorage, names.made(field + "Items"), null, new Served(subject, null));
-        policy.requirements.push(id);
-        rows.push(move(policy));
-    }
-
-    // Gives every requirement of this form a parameter, and only those of one term if there is one.
-    add(
-        this: mut<Writing>,
-        rows: mut<HeadParameter[]>,
-        names: mut<Names>,
-        form: uint32,
-        subject: Subject | null,
-    ): void {
+    // Gives every requirement of this form a parameter.
+    add(this: mut<Writing>, rows: mut<HeadParameter[]>, names: mut<Names>, form: uint32): void {
         for (let i: uint32 = 0; i < this.list.count(); i += 1) {
             const id = this.list.at(i);
             const row: borrow<Requirement> = this.asked.requirements.at(id);
             // A method finds what its class requires in the head of the class.
             const mine = row.place.same(this.own) && !this.done.contains(id.position);
-            if (
-                !mine ||
-                formOf(this.program, this.asked, row) !== form ||
-                (subject !== null && !sameSubject(row.subject, subject))
-            ) {
+            if (!mine || formOf(this.program, this.asked, row) !== form) {
                 continue;
             }
             this.done.insert(id.position);
-            const served = new Served(row.subject, form === headMember ? this.asked.members.number(row.need) : null);
-            let at = place(rows, served, form);
+            let at = place(rows, row.subject, form);
             if (at === null) {
-                // C# writes a bound for a parameter only. A composed type has its own form there, such as Function<T, U>.
-                if (form === headType) {
-                    continue;
-                }
-                const name = names.made(this.nameOf(rows, row, form));
-                rows.push(new HeadParameter(form, name, positionOf(this.program, row.subject), served));
+                const name = names.made(this.nameOf(row, form));
+                rows.push(new HeadParameter(form, name, positionOf(this.program, row.subject), row.subject));
                 at = rows.len() - 1;
-                this.elements(rows, names, id, name);
             }
             rows[at].requirements.push(id);
-            if (form === headType) {
-                this.know(row.need, rows[at]);
+        }
+    }
+
+    // A native requirement is a bound on the parameter itself, and a copy or an end says that the definition stores its
+    // values. C# writes a bound for a parameter only. A composed type has its own form there, such as Function<T, U>.
+    bind(this: mut<Writing>, rows: mut<HeadParameter[]>): void {
+        const requirements: borrow<Requirements> = this.asked.requirements;
+        for (let i: uint32 = 0; i < this.list.count(); i += 1) {
+            const id = this.list.at(i);
+            const row: borrow<Requirement> = requirements.at(id);
+            if (!row.place.same(this.own)) {
+                continue;
+            }
+            const at = this.done.contains(id.position) ? null : place(rows, row.subject, headType);
+            if (at !== null) {
+                rows[at].requirements.push(id);
+            }
+            if (is<Copy | End>(requirements.need(row.need).fact)) {
+                this.store(rows, row);
             }
         }
     }
 
-    // KItems for K, BoxItems for Box<K>, TEntries for the field `entries`, N for the number N.
-    private nameOf(rows: HeadParameter[], row: Requirement, form: uint32): string {
+    // A copy of T[] copies values of T.
+    private store(this: mut<Writing>, rows: mut<HeadParameter[]>, requirement: Requirement): void {
+        const requirements: borrow<Requirements> = this.asked.requirements;
+        const range = requirements.range(requirement.need);
+        for (let i: uint32 = 0; i < rows.len(); i += 1) {
+            const row: borrow<HeadParameter> = rows[i];
+            if (row.form !== headType && row.form !== headField) {
+                continue;
+            }
+            const subject = row.subject;
+            const whole = sameSubject(subject, requirement.subject);
+            const plain = row.form === headType && is<TypeId>(subject) && this.program.implicit(subject);
+            if (plain || (whole && scalars(this.program, range))) {
+                continue;
+            }
+            rows[i].stored = rows[i].stored || whole || this.mentions(requirement.subject, subject);
+        }
+    }
+
+    private mentions(term: Subject, parameter: Subject): boolean {
+        if (!is<TypeId>(parameter)) {
+            return false;
+        }
+        if (is<TypeId>(term)) {
+            return holds(this.program, term, parameter);
+        }
+        const row = this.asked.requirements.terms().at(term);
+        for (let i: uint32 = 0; i < rowCount(row.arguments); i += 1) {
+            if (this.mentions(rowAt(row.arguments, i), parameter)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    // TEntries for the field `entries`, N for the number N.
+    private nameOf(row: Requirement, form: uint32): string {
         const subject = row.subject;
         const need: borrow<Need> = this.asked.requirements.need(row.need);
         const term = is<Id<Remapped>>(subject) ? this.asked.requirements.terms().term(subject) : subject;
-        if (form === headStorage || form === headMember) {
-            const member = this.asked.members.number(row.need);
-            const suffix = form === headStorage || member === null ? "Items" : this.asked.members.at(member).name;
-            for (const known of rows) {
-                if (known.form === headType && sameSubject(known.subject, subject)) {
-                    return known.name + suffix;
-                }
-            }
-            return termName(this.program, term) + suffix;
-        }
         if (form === headField) {
             for (let i: uint32 = 0; i < rowCount(need.sites); i += 1) {
                 const at = rowAt(need.sites, i).at;
@@ -470,6 +432,23 @@ class Writing {
         const own = this.program.parameterName(term);
         return own === null ? termName(this.program, term) : title(own, true);
     }
+}
+
+// Whether a type contains a parameter, or the T[N] or F<T> that a parameter stands for.
+function holds(program: Program, term: TypeId, part: TypeId): boolean {
+    if (term.same(part)) {
+        return true;
+    }
+    if (!is<Variable>(program.types.at(part).shape)) {
+        return false;
+    }
+    const inside = variables(program, term);
+    for (let i: uint32 = 0; i < inside.count(); i += 1) {
+        if (inside.at(i).same(part)) {
+            return true;
+        }
+    }
+    return false;
 }
 
 // The name of a term without its arguments: Box for Box<K>, List for K[], and the name of the function for F<T>.
@@ -504,43 +483,34 @@ function sources(from: HeadSources, own: DeclarationId, names: mut<Names>): Head
         if (!is<ValueInput>(input) || renamed || limits.omits(shape.declaration.position, shape.position)) {
             continue;
         }
-        result.push(
-            new HeadParameter(headType, names.next(formal.name ?? `T${i + 1}`), i, new Served(formal.type, null)),
-        );
+        result.push(new HeadParameter(headType, names.next(formal.name ?? `T${i + 1}`), i, formal.type));
     }
     return move(result);
 }
 
-function place(rows: HeadParameter[], served: Served, form: uint32): uint32 | null {
+function place(rows: HeadParameter[], subject: Subject, form: uint32): uint32 | null {
     for (let i: uint32 = 0; i < rows.len(); i += 1) {
         const row: borrow<HeadParameter> = rows[i];
-        if (row.form === form && new Served(row.subject, row.member).same(served)) {
+        if (row.form === form && sameSubject(row.subject, subject)) {
             return i;
         }
     }
     return null;
 }
 
-// Where a call supplies this requirement. Copy and end of numbers are native too and need nothing.
+// Where a call supplies this requirement.
 function formOf(program: Program, asked: Asked, row: Requirement): uint32 {
-    const need: borrow<Need> = asked.requirements.need(row.need);
-    const fact: borrow<Fact> = need.fact;
-    if (is<Constant>(fact)) {
-        return is<Native>(row.answer) ? headType : asked.requirements.range(row.need).expands ? headInput : headNumber;
-    }
     if (is<Native>(row.answer)) {
         return headType;
     }
-    if (is<Shape>(fact)) {
-        return unwritable(program, need.subject) ? headField : headStorage;
+    const need: borrow<Need> = asked.requirements.need(row.need);
+    if (is<Constant>(need.fact)) {
+        return asked.requirements.range(row.need).expands ? headInput : headNumber;
     }
-    return is<Copy | End>(fact) ? headStorage : headMember;
-}
-
-// C# has no name for the type itself. The type of a list has one, with the policy of its elements.
-export function unwritable(program: Program, type: TypeId): boolean {
-    const kind = program.types.kind(type);
-    return kind.same(kindArray) || kind.same(kindApplication);
+    if (is<Shape>(need.fact) && unwritable(program, need.subject)) {
+        return headField;
+    }
+    throw new Error("An operation of .NET that one body cannot write for several types");
 }
 
 export function sameSubject(left: Subject, right: Subject): boolean {

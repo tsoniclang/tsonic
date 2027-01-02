@@ -1,5 +1,5 @@
-// The members of the policies. One question to a type is one member in the whole program, so the policies of K and of V
-// share `interface HashItems<T>`. Copy and end are no members: every policy has them from `Items<T>`.
+// The questions that a generic body asks of a type and for which C# has no operator or property. One question is one member
+// in the whole program, so the K and the V of a class share `interface HashItems<T>` and `CompilerServices.Hash<T>`.
 import { Id } from "@base/identity/id";
 import { type Uint32Vector, zeros } from "@base/identity/uint32-vector";
 import { type InstanceKey, OverloadKey, RequirementKey } from "@core/storage/key";
@@ -9,7 +9,8 @@ import type { ImplicitlyCopyable } from "@platform/core";
 import type { Program } from "@program/rows/program";
 import type { Target } from "@program/targets/control/bodies";
 import type { Requirements } from "@program/targets/needs/carry";
-import { Call, Choice, type Fact, Native, type Need, type NeedId, Operate } from "@program/targets/needs/need";
+import { Call, Choice, Constant, type Fact, type Need, type NeedId, Operate } from "@program/targets/needs/need";
+import type { Range } from "@program/targets/needs/range";
 import type { Needs } from "@program/targets/needs/sites";
 import { NumericOperator } from "@syntax/tokens/operators";
 import type { OpenForm } from "@types/builtins/open-numbers";
@@ -18,6 +19,8 @@ import { ClassType, InterfaceType, TypeId } from "@types/rows/type-rows";
 import { distinct, identifierKey } from "../../tree/item.js";
 import { scalarName } from "../class.js";
 import { title } from "../platform.js";
+import { bounded, operates, readsTag } from "./answers.js";
+import { equality } from "./supplies.js";
 
 // The types of a member besides the one that answers.
 export const withNothing: uint32 = 0;
@@ -52,39 +55,48 @@ export class PolicyMember implements ImplicitlyCopyable {
 
 export class Members {
     private rows: PolicyMember[];
+    // The members that some body reaches through a function, since a number, a text or a type of .NET answers them too.
+    private functions: Set<uint32>;
     // By need: its member plus one.
     private index: Uint32Vector;
 
     constructor(program: Program, requirements: Requirements, style: boolean) {
         const needs = requirements.declared();
         this.rows = [];
+        this.functions = new Set<uint32>();
         const count = needs.count();
         this.index = zeros(count);
         let known = new Map<string, uint32>();
         let taken = new Set<string>();
-        for (const name of ["Releases", "Copy", "Release", "Called", "Enter"]) {
+        for (const name of ["Copy", "Release"]) {
             taken.insert(name);
         }
         for (let i: uint32 = 0; i < count; i += 1) {
             const id = new Id<Need>(i);
             const need: borrow<Need> = needs.at(id);
             const fact: borrow<Fact> = need.fact;
-            const asks = is<Call>(fact) && is<RequirementKey>(fact.open);
-            // C# has an operator or a property for it, and no member.
-            const key = is<Native>(requirements.answer(id)) && !asks ? null : questionOf(program, need);
+            const range = requirements.range(id);
+            const key = asks(program, needs, need, range) ? questionOf(program, need) : null;
             if (key === null) {
                 continue;
             }
-            const old = known.get(key);
-            if (old !== null) {
-                this.index.replace(i, old);
-                continue;
+            let number = known.get(key);
+            if (number === null) {
+                number = this.rows.len();
+                known.set(key, number);
+                const name = distinct(identifierKey(title(nameOf(program, needs, fact), style)), taken);
+                this.rows.push(new PolicyMember(name, need, id, program));
             }
-            const name = distinct(identifierKey(title(nameOf(program, needs, fact), style)), taken);
-            this.rows.push(new PolicyMember(name, need, id, program));
-            known.set(key, this.rows.len());
-            this.index.replace(i, this.rows.len());
+            this.index.replace(i, number + 1);
+            if (!bounded(program, need, range)) {
+                this.functions.insert(number);
+            }
         }
+    }
+
+    // Whether a function names the types that answer: CompilerServices.Hash<K>(in key).
+    asked(number: uint32): boolean {
+        return this.functions.contains(number);
     }
 
     // Null for a need that no member answers, such as copy and end.
@@ -104,6 +116,22 @@ export class Members {
     count(): uint32 {
         return this.rows.len();
     }
+}
+
+// Whether C# has no operator, property or function of the runtime for the question.
+function asks(program: Program, needs: Needs, need: Need, range: Range): boolean {
+    const fact: borrow<Fact> = need.fact;
+    if (is<Call>(fact)) {
+        return is<RequirementKey | OverloadKey>(fact.open);
+    }
+    if (is<Choice>(fact)) {
+        // `value === null` reads Maybe<T>.HasValue, whatever T is.
+        return !fact.absence && !readsTag(program, needs, need.subject, fact);
+    }
+    if (is<Operate>(fact)) {
+        return !equality(fact) && !operates(program, fact, range);
+    }
+    return is<Constant>(fact) && fact.identity;
 }
 
 // The declaration of the member of an interface, in a call through a bound.
@@ -148,6 +176,9 @@ function questionOf(program: Program, need: Need): string | null {
         const open = fact.open;
         return is<OverloadKey>(open) ? `overload ${open.site.position}` : null;
     }
+    if (is<Constant>(fact)) {
+        return "identity";
+    }
     return is<Operate>(fact) ? `operate ${typesOf(program, need)} ${operationOf(program, fact)}` : null;
 }
 
@@ -167,7 +198,7 @@ function nameOf(program: Program, needs: Needs, fact: Fact): string {
         }
         return is<Id<InstanceKey>>(target) ? program.instance(target).name : "Call";
     }
-    return is<Operate>(fact) ? operationOf(program, fact) : "";
+    return is<Operate>(fact) ? operationOf(program, fact) : "TypeNumber";
 }
 
 // IsCopy for is<Copy>(x), IsText and IsSome for a test of alternatives.

@@ -1,16 +1,14 @@
 // What a declaration asks of its type parameters:
-//     where KItems : struct, Items<K> where KHash : struct, HashItems<K> where R : struct, Rule<R, K, V>
-// A native answer bounds the type itself, and every other one bounds the parameter that holds the answer.
-import { RequirementKey } from "@core/storage/key";
+//     where R : struct, KeepsItems<R, K>      where TRows : struct, IRows<TRows, T>      where N : struct, Number<uint>
+// A type with an end or a copy needs no bound, since it is asked for them.
 import { WrappingOperator } from "@names/declarations/core";
 import type { Program } from "@program/rows/program";
 import { Requirements } from "@program/targets/needs/carry";
 import {
     Call,
     Constant,
-    Copy,
-    End,
     type Fact,
+    type Need,
     Operate,
     type Requirement,
     type RequirementId,
@@ -22,13 +20,15 @@ import { TypeId } from "@types/rows/type-rows";
 import { scalarName } from "../class.js";
 import type { Scopes } from "../scopes.js";
 import type { Shapes } from "../size.js";
+import { kindArray } from "@types/domains/domains";
 import { AskedOf, itemType, memberNames } from "../typing.js";
 import { slotName } from "../spelling.js";
-import { ownStructs } from "./answers.js";
+import { bounded, operates } from "./answers.js";
 import { services, subjectAt } from "./arguments.js";
 import { Generics } from "./classes.js";
 import { withSignature } from "./members.js";
-import { type Head, headField, headInput, headMember, headNumber, type HeadParameter, headStorage } from "./heads.js";
+import { type Head, headField, headInput, headNumber, type HeadParameter } from "./heads.js";
+import { equality } from "./supplies.js";
 
 const runtime: string = "global::Tsonic.Runtime.";
 
@@ -47,30 +47,25 @@ export function constraints(shapes: Shapes, scopes: mut<Scopes>, head: Head): st
 function boundsOf(shapes: Shapes, scopes: mut<Scopes>, row: HeadParameter): string[] {
     let result: string[] = [];
     let known = new Set<string>();
-    if (row.form === headField || row.form === headInput) {
+    if (row.form === headInput) {
         return move(result);
     }
-    const generics: borrow<Generics> = shapes.table.generics;
     if (row.form === headNumber) {
         result.push(`${runtime}Number<${numberType(shapes, row)}>`);
         return move(result);
     }
-    if (row.form === headStorage) {
+    if (row.form === headField) {
         const written = subjectAt(shapes, scopes, row.subject, 0);
-        const item = itemType(shapes, scopes, written);
-        const name = slotName(item);
-        result.push(
-            item.fixedRows
-                ? `${runtime}FixedItems<${item.viewItem}, ${name}>`
-                : item.atomicWord
-                  ? `${runtime}AtomicWord<${item.viewItem}>`
-                  : `${runtime}Items<${name}>`,
-        );
+        if (shapes.program.types.kind(written.type).same(kindArray)) {
+            const item = slotName(
+                itemType(shapes, scopes, written.part(shapes.program.types.argument(written.type, 0))),
+            );
+            result.push(`${runtime}IRows<${row.name}, ${item}>`);
+        }
         return move(result);
     }
     for (const id of row.requirements) {
-        const bound =
-            row.form === headMember ? memberBound(shapes, scopes, id) : nativeBound(shapes, scopes, row.name, id);
+        const bound = nativeBound(shapes, scopes, row.name, id);
         if (!bound.isEmpty() && known.insert(bound)) {
             result.push(bound);
         }
@@ -79,7 +74,7 @@ function boundsOf(shapes: Shapes, scopes: mut<Scopes>, row: HeadParameter): stri
 }
 
 // HashItems<K>, TakeItems<R, K, V>
-export function memberBound(shapes: Shapes, scopes: mut<Scopes>, id: RequirementId): string {
+function memberBound(shapes: Shapes, scopes: mut<Scopes>, id: RequirementId): string {
     const generics: borrow<Generics> = shapes.table.generics;
     const requirement: borrow<Requirement> = generics.asked.requirements.at(id);
     const number = generics.asked.members.number(requirement.need);
@@ -124,17 +119,15 @@ function nativeBound(shapes: Shapes, scopes: mut<Scopes>, own: string, id: Requi
     const requirements: borrow<Requirements> = shapes.table.generics.asked.requirements;
     const requirement: borrow<Requirement> = requirements.at(id);
     const fact: borrow<Fact> = requirements.need(requirement.need).fact;
+    const need: borrow<Need> = requirements.need(requirement.need);
     const range = requirements.range(requirement.need);
     if (is<Call>(fact)) {
-        return is<RequirementKey>(fact.open) && ownStructs(program, range) ? memberBound(shapes, scopes, id) : "";
+        return bounded(program, need, range) ? memberBound(shapes, scopes, id) : "";
     }
     if (is<Operate>(fact)) {
-        return operatorBound(program, own, fact);
+        return !equality(fact) && operates(program, fact, range) ? operatorBound(program, own, fact) : "";
     }
-    if (is<Constant>(fact)) {
-        return `global::System.Numerics.INumberBase<${own}>`;
-    }
-    return is<Copy | End>(fact) && ownStructs(program, range) ? `${runtime}StoredValue<${own}>` : "";
+    return is<Constant>(fact) && !fact.identity ? `global::System.Numerics.INumberBase<${own}>` : "";
 }
 
 // .NET has an interface for each operator of numbers.
@@ -142,8 +135,7 @@ function operatorBound(program: Program, own: string, fact: Operate): string {
     const form = fact.operation;
     const numerics = "global::System.Numerics.";
     if (is<Relation>(form)) {
-        const equal = form.label === "equal" || form.label === "not equal";
-        return `${numerics}${equal ? "IEqualityOperators" : "IComparisonOperators"}<${own}, ${own}, bool>`;
+        return `${numerics}IComparisonOperators<${own}, ${own}, bool>`;
     }
     if (is<NumericOperator>(form)) {
         return `${numerics}${operatorInterface(form.label)}<${own}, ${own}, ${own}>`;

@@ -1,5 +1,5 @@
 // The one native declaration of each generic class, record and union, and everything that the spelling of a generic type
-// reads: the heads, the requirements of shared and the structs that answer them.
+// reads: the heads, the requirements of shared and the types that answer them.
 import { Id } from "@base/identity/id";
 import { type Uint32Vector, zeros } from "@base/identity/uint32-vector";
 import type { InstanceKey } from "@core/storage/key";
@@ -13,7 +13,7 @@ import { type Requirement, RequirementId } from "@program/targets/needs/need";
 import type { TypeId, TypeRow } from "@types/rows/type-rows";
 import { Type } from "../../tree/type.js";
 import { formKey, generic, laidOut, openArm, shapeOf, typeOwner } from "../application.js";
-import { Asked, type Head, headNumber, Heads, HeadSources } from "./heads.js";
+import { Asked, type Head, Heads, HeadSources } from "./heads.js";
 import type { Limits } from "./loading.js";
 import { Members } from "./members.js";
 import { Policies } from "./policies.js";
@@ -143,7 +143,7 @@ export class Generics {
         return rowAt(this.handed, requirement.position);
     }
 
-    // Map<K, V, KItems, VItems>, as the declaration itself writes it.
+    // Map<K, V>, as the declaration itself writes it.
     definition(form: GenericForm): string {
         const names = this.head(form).names();
         return names.len() === 0 ? form.stem : `${form.stem}<${names.join(", ")}>`;

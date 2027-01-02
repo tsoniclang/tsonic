@@ -10,112 +10,78 @@ import {
     Copy,
     End,
     type Fact,
+    Lend,
     type Need,
     type NeedId,
     Operate,
-    Lend,
     Shape,
 } from "@program/targets/needs/need";
 import { optionalPayload } from "@program/types/type-contents";
-import {
-    insideAt,
-    kindApplication,
-    kindArray,
-    kindNominal,
-    kindRecord,
-    kindUnion,
-    produces,
-} from "@types/domains/domains";
-import type { Types } from "@types/formation/formation";
-import { carrierBlock, carrierUnsafeCell } from "@types/rows/carrier";
+import { RequirementKey } from "@core/storage/key";
+import { kindApplication, kindArray, kindRecord, kindUnion } from "@types/domains/domains";
+import { Relation, relationEqual, relationNotEqual } from "@types/domains/operators";
 import { StaticCalculation, type TypeId, Variable } from "@types/rows/type-rows";
 import { shapeOf } from "../application.js";
+import { openStruct } from "../class.js";
 
-// The parameter or the whole term as the caller has it: R, TEntries.
+// The parameter or the whole term as the caller has it: N, TEntries.
 export const formOwn: uint32 = 0;
-// StoredItems or MaybeItems over the parts: MaybeItems<T, TItems>.
+// Nothing. The type of the term answers.
 export const formRuntime: uint32 = 1;
-// The struct of one member for a generic class or form: KeepsWrap<K, R, RKeeps>.
+// A struct of the program answers the member by its interface.
 export const formApplied: uint32 = 2;
 // The struct that computes a number: Less1<N>.
 export const formNumber: uint32 = 3;
 // An ordinary input, for a number in a function that calls itself with a larger term.
 export const formInput: uint32 = 4;
 
-export function suppliesOf(program: Program, source: Definitions, id: NeedId, need: Need, term: TypeId): Supply {
+export function suppliesOf(program: Program, id: NeedId, need: Need, term: TypeId): Supply {
     const fact: borrow<Fact> = need.fact;
-    // A loan has the form of its type: ref, in or Loan<T>.
-    if (is<Lend>(fact)) {
-        return new Supply(formRuntime, createList<Part>());
-    }
     if (is<Constant>(fact)) {
         return fact.identity ? whole(id) : numbers(program, id, term);
     }
     if (is<Shape>(fact)) {
-        const kind = program.types.kind(term);
-        if (kind.same(kindArray) || kind.same(kindApplication) || atomicWord(program, term)) {
-            return whole(id);
+        return unwritable(program, term) ? whole(id) : nothing(formRuntime);
+    }
+    if (is<Copy | End | Lend>(fact)) {
+        return nothing(formRuntime);
+    }
+    if (is<Operate>(fact)) {
+        // Ask.Same compares two values of every type.
+        if (equality(fact)) {
+            return nothing(formRuntime);
         }
-        return inside(program, source, term);
     }
-    // One policy copies and ends the values of T, so a copy requires no more than an end.
-    if (is<Copy | End>(fact)) {
-        // What F<T> is, only the callers know.
-        if (program.types.kind(term).same(kindApplication)) {
-            return whole(id);
-        }
-        return contained(program, source, term)
-            ? inside(program, source, term)
-            : new Supply(formRuntime, createList<Part>());
-    }
-    // `T | null` is compared through the comparison of T.
-    if (is<Operate>(fact) && optionalPayload(program, term) !== null) {
-        return single(formApplied, new Part(id, 0, true));
-    }
-    // A class answers a member of a bound. Every other answer belongs to the closed type, which the callers know.
-    return is<Call>(fact) && program.types.kind(term).same(kindNominal)
-        ? new Supply(formApplied, createList<Part>())
+    // A struct of the program answers a bound itself. For every other answer the one function of the member names the closed
+    // type, which the callers know.
+    return is<Call>(fact) && is<RequirementKey>(fact.open) && openStruct(program, term)
+        ? nothing(formApplied)
         : whole(id);
 }
 
-// An atomic word. The type in C# depends on the value inside.
-export function atomicWord(program: Program, term: TypeId): boolean {
-    const carrier = program.types.carrier(term);
-    return carrier !== null && !carrier.kind.same(carrierBlock) && !carrier.kind.same(carrierUnsafeCell);
+export function equality(fact: Operate): boolean {
+    const form = fact.operation;
+    return is<Relation>(form) && (form.same(relationEqual) || form.same(relationNotEqual));
+}
+
+// C# has no name for the type itself: T[N] and F<T>.
+export function unwritable(program: Program, type: TypeId): boolean {
+    const kind = program.types.kind(type);
+    return kind.same(kindArray) || kind.same(kindApplication);
+}
+
+function nothing(form: uint32): Supply {
+    return new Supply(form, createList<Part>());
 }
 
 // The caller takes the term as a requirement of its own, and its callers give the closed type.
 function whole(id: NeedId): Supply {
-    return single(formOwn, new Part(id, null, true));
-}
-
-function single(form: uint32, part: Part): Supply {
     let parts = createList<Part>();
-    appendRow<Part>(parts, part);
-    return new Supply(form, move(parts));
+    appendRow<Part>(parts, new Part(id, null, true));
+    return new Supply(formOwn, move(parts));
 }
 
-// The policies of the values inside. A list and a task have one value, and a record of a function one for each field.
-function inside(program: Program, source: Definitions, term: TypeId): Supply {
-    let parts = createList<Part>();
-    const types: borrow<Types> = program.types;
-    const count = nameless(program, source, term)
-        ? types.kind(term).same(kindUnion)
-            ? types.memberCount(term)
-            : types.argumentCount(term)
-        : 1;
-    for (let i: uint32 = 0; i < count; i += 1) {
-        if (
-            count === 1 ||
-            types.open(types.kind(term).same(kindUnion) ? types.member(term, i) : types.argument(term, i))
-        ) {
-            appendRow<Part>(parts, new Part(new End(), i, true));
-        }
-    }
-    return new Supply(formRuntime, move(parts));
-}
-
-// A record or union that only a function writes, { key: K, value: V }. Its struct has the policy of every parameter in it.
+// A record or union that only a function writes, { key: K, value: V }.
 export function nameless(program: Program, source: Definitions, term: TypeId): boolean {
     const kind = program.types.kind(term);
     if (!kind.same(kindRecord) && (!kind.same(kindUnion) || optionalPayload(program, term) !== null)) {
@@ -146,15 +112,4 @@ function variables(program: Program, term: TypeId, seen: mut<Set<uint32>>): void
             variables(program, program.types.argument(shape.operands, i), seen);
         }
     }
-}
-
-// The policy of the value inside stands in the name of the type: ListBlock<T, TItems>, Job<T, TItems>.
-export function contained(program: Program, source: Definitions, term: TypeId): boolean {
-    const kind = program.types.kind(term);
-    return (
-        optionalPayload(program, term) !== null ||
-        insideAt(kind) !== null ||
-        produces(kind) ||
-        nameless(program, source, term)
-    );
 }
