@@ -202,6 +202,10 @@ export class TypeEnd implements ImplicitlyCopyable {
     foreign: Type | null;
     witness: string;
     introduce: boolean;
+    /** [lld] A local projection per consuming operation. The first leaf owns the trait and carrier implementations. */
+    route: string;
+    introduceRoute: boolean;
+    nativeRoutes: Run<Type> | null;
     predicates: Run<Type> | null;
     stepOnly: boolean;
     readonly name: string;

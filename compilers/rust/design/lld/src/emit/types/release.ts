@@ -1,7 +1,7 @@
 /** [lld]
- * Owns: Applied arguments, predicates, independent operation witnesses and binders on explicit ends.
+ * Owns: Applied arguments, predicates and native marker projections on explicit ends.
  * Omit fixed parameters from binders. Preserve their types on the receiver. Use the same declaration slots as the method.
- * Keep the release bound selected by the hook. The witness appears on the trait and never in the stored type.
+ * Keep the release bound selected by the hook. Resolve the marker through the existing subject without adding a binder.
  * Excludes: Selecting ends, storage, the cleanup body and its ordering.
  */
 import { design } from "../../../design.js";
@@ -23,7 +23,7 @@ export function applyEnd(tree: mut<Tree>, forms: Forms, owner: TypeId, end: mut<
     design();
 }
 
-/** [lld] Bind the parameters used by the explicit end, including each independent operation witness. */
+/** [lld] Bind only the original parameters used by the explicit end. */
 export function releaseParameters(tree: mut<Tree>, forms: Forms, owner: TypeId): Run<Type> | null {
     design();
 }

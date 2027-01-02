@@ -3,7 +3,8 @@
  * Only a checked removal in the original extent can make a use unreachable. A missing
  * correspondence, a generated tail or the wrong path is an internal error.
  * A selected call gives its executable target. Use the caller's open key for substitution.
- * Read checks at the matched phase, excluding phases added by conversion. */
+ * Read checks at the matched phase, excluding phases added by conversion. A phase
+ * removed from a retained occurrence needs its own exact removal evidence. */
 import { design } from "../../../design.js";
 import type { IdList } from "../../../base/identity/list.js";
 import type { BodyId, ExternalId, InstanceId } from "../../../core/storage/key.js";

@@ -30,6 +30,7 @@
  * For a record of reads use the field storage parameters in place of both ordinary type and lifetime parameters. The applied field types carry the names.
  * Emit a demanded operation for a local enum in the module declaring that enum. Reuse the same implementation and delegation as for a local struct. Retain the single arm dispatch on the original enum end.
  * Emit one typed end per foreign leaf and selected operation. The first declares the shared marker.
+ * Group native leaves by operation. Project the marker from the existing binder. The runtime still owns the walk.
  * Use the same cleanup body as the adapters on local types. Explicit ends carry the hook obligations.
  * The enum is shared by a union and its nullable partner. Demand and the explicit action may be on either application.
  * A qualified hook within its own implementation uses CurrentOwner. Multiple inherent implementations can declare the same name.

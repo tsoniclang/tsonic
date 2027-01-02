@@ -1,8 +1,8 @@
 import { BindingRef } from "@core/bodies/structure";
-import { type ExpressionKind, Read } from "@core/bodies/expressions";
+import { Read } from "@core/bodies/expressions";
 import { type borrow, is, type mut } from "@platform/core";
-import type { Invocation } from "@program/targets/control/bodies";
-import { Lend, type Location, MoveValue, SelectOnly, type Suspension, type Use } from "@program/targets/control/events";
+import type { PublishedExpression } from "@program/targets/control/bodies";
+import { Lend, type Location, MoveValue, SelectOnly, type Use } from "@program/targets/control/events";
 import { SliceAction } from "@core/operations/machine";
 import { Address, Grown, Instruction, Variable } from "../../tree/expression.js";
 import { projectionPlace } from "../expressions/places.js";
@@ -21,7 +21,7 @@ export function reachPlace(frame: mut<Frame>, page: Source, use: Use, value: Exp
         }
         return;
     }
-    const kind: borrow<ExpressionKind<Use, Invocation, Suspension>> = page.body.expression(use.expression).kind;
+    const kind: borrow<PublishedExpression> = page.body.expression(use.expression).kind;
     if (is<Read>(kind) && is<BindingRef>(kind.root)) {
         frame.reachWhole(kind.root);
     }

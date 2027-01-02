@@ -183,7 +183,7 @@ export class Uses {
     }
 
     excluded(application: BodyId, site: Site): boolean {
-        return this.local(application, site) === null;
+        return this.event(application, site) === null;
     }
 
     target(application: BodyId, site: Site): InstanceId | ExternalId | null {
@@ -228,6 +228,12 @@ export class Uses {
             const original = code.sourcePhase(new Point(at, step.point.phase));
             if (!original.conversion && corresponds(original.point, source)) {
                 return step.point;
+            }
+        }
+        const omitted = this.member(application, site).omittedPhases();
+        for (let i: uint32 = 0; i < rowCount(omitted); i += 1) {
+            if (corresponds(rowAt(omitted, i), source)) {
+                return null;
             }
         }
         throw new Error("Retained occurrence has no matching phase");

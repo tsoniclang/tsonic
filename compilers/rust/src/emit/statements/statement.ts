@@ -5,6 +5,7 @@ import type { CountedLoop } from "@program/targets/selection/counting";
 import { contextIndex, eventAt, outcomesAt, written, writtenExit, writtenReturn } from "../frame/events.js";
 import { separateRounds, tested } from "../expressions/separate.js";
 import {
+    type PublishedExpression,
     AsyncSequence,
     ConstructorBody,
     type Invocation,
@@ -23,7 +24,7 @@ import { splitSignal } from "../cleanup/entries.js";
 import { chainStart, inlineInput, writeChain } from "./chain.js";
 import { completes, continues, excludesMiss, unchanged } from "../cleanup/route.js";
 import { depart, proceed } from "../cleanup/entries.js";
-import { Call, type ExpressionKind, Literal, Read, Wait } from "@core/bodies/expressions";
+import { Call, Literal, Read, Wait } from "@core/bodies/expressions";
 import {
     Absurd,
     Adapt,
@@ -732,8 +733,8 @@ function caughtReturn(frame: mut<Frame>, page: Source, node: Protected, finalize
     if (value === null || other === null) {
         return false;
     }
-    const call: borrow<ExpressionKind<Use, Invocation, Suspension>> = page.body.expression(value.expression).kind;
-    const fallback: borrow<ExpressionKind<Use, Invocation, Suspension>> = page.body.expression(other.expression).kind;
+    const call: borrow<PublishedExpression> = page.body.expression(value.expression).kind;
+    const fallback: borrow<PublishedExpression> = page.body.expression(other.expression).kind;
     if (!is<Call<Use, Invocation>>(call) || !call.target.fails || !is<Literal | Read>(fallback)) {
         return false;
     }

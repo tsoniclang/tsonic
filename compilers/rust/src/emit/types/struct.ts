@@ -74,6 +74,8 @@ export function emitArrows(tree: mut<Tree>, program: Program, forms: Layout, str
 
 function foreignEnds(tree: mut<Tree>, forms: Forms): boolean {
     const foreign: borrow<PairIndex> = forms.layout.families.bounds.foreign;
+    const native: borrow<PairIndex> = forms.layout.families.bounds.nativeRoutes;
+    let declared = new PairIndex();
     for (let i: uint32 = 0; i < foreign.count(); i += 1) {
         const subject = valueType(tree, forms, new Id<TypeRow>(foreign.leftAt(i)));
         if (subject === null) {
@@ -84,6 +86,25 @@ function foreignEnds(tree: mut<Tree>, forms: Forms): boolean {
         end.witness = forms.layout.structs.endMarker;
         end.introduce = i === 0;
         end.foreign = subject;
+        const action = foreign.rightAt(i);
+        end.route = action === 2 ? forms.layout.structs.tryEndRoute : forms.layout.structs.endRoute;
+        end.introduceRoute = declared.insert(action, 0, 1) === null;
+        if (end.introduceRoute) {
+            let leaves = new IdList<Type>();
+            for (let j: uint32 = 0; j < native.count(); j += 1) {
+                if (native.rightAt(j) !== action) {
+                    continue;
+                }
+                const leaf = valueType(tree, forms, new Id<TypeRow>(native.leftAt(j)));
+                if (leaf === null) {
+                    return false;
+                }
+                leaves.append(tree.types.add(leaf));
+            }
+            if (leaves.count() !== 0) {
+                end.nativeRoutes = tree.types.run(leaves);
+            }
+        }
         tree.items.add(end);
     }
     return true;

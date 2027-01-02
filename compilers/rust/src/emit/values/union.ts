@@ -21,7 +21,6 @@ import {
     Cast,
     Conditional,
     Element,
-    type ExpressionKind,
     Literal,
     Projection,
     Read,
@@ -31,7 +30,7 @@ import {
     Wait,
 } from "@core/bodies/expressions";
 import { BindingRef } from "@core/bodies/structure";
-import { Callable, type Invocation, type Target } from "@program/targets/control/bodies";
+import { type PublishedExpression, Callable, type Invocation, type Target } from "@program/targets/control/bodies";
 import { MoveValue, type Suspension, type Use } from "@program/targets/control/events";
 import { type TypeId, type TypeRow, readPassing } from "@types/rows/type-rows";
 import type { Source } from "../frame/source.js";
@@ -148,7 +147,7 @@ export function readMember(
 export function test(frame: mut<Frame>, page: Source, row: TypeTest<Use>, value: ExpressionId): ExpressionId {
     const input = page.body.expression(row.value.expression);
     let type = input.type;
-    const kind: borrow<ExpressionKind<Use, Invocation, Suspension>> = input.kind;
+    const kind: borrow<PublishedExpression> = input.kind;
     if (is<Read>(kind) && is<BindingRef>(kind.root) && page.program.types.kind(type).same(kindUnion)) {
         type = page.body.binding(kind.root).type;
     }
@@ -223,7 +222,7 @@ export function widen(
 
 export function storedView(frame: Frame, page: Source, use: Use): boolean {
     const expression = page.body.expression(use.expression);
-    const kind: borrow<ExpressionKind<Use, Invocation, Suspension>> = expression.kind;
+    const kind: borrow<PublishedExpression> = expression.kind;
     if (
         is<Cast<Use>>(kind) &&
         kind.numeric === null &&

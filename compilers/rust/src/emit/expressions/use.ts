@@ -2,12 +2,16 @@ import { copyUse, requireCopy } from "../types/generic.js";
 import { localMode } from "../frame/bindings.js";
 import { readPassing } from "@types/rows/type-rows";
 import { Call, Field as Member, Projection, Read, ThroughLoan } from "@core/bodies/expressions";
-import type { ExpressionKind } from "@core/bodies/expressions";
 import { BindingRef, Point, samePoint } from "@core/bodies/structure";
 import { Error, is } from "@platform/core";
 import type { borrow, mut, uint32 } from "@platform/core";
 import { rowAt, rowCount } from "@platform/list";
-import { ConstructorBody, signalReplacement, writtenSignal } from "@program/targets/control/bodies";
+import {
+    type PublishedExpression,
+    ConstructorBody,
+    signalReplacement,
+    writtenSignal,
+} from "@program/targets/control/bodies";
 import type { Invocation } from "@program/targets/control/bodies";
 import {
     ArmPath,
@@ -19,7 +23,7 @@ import {
     SavedIndex,
     SelectOnly,
 } from "@program/targets/control/events";
-import type { Location, Suspension, Use } from "@program/targets/control/events";
+import type { Location, Use } from "@program/targets/control/events";
 import { kindUnion, kindNever } from "@types/domains/domains";
 import type { TypeId } from "@types/rows/type-rows";
 import { Prepared } from "../cleanup/input.js";
@@ -62,7 +66,7 @@ import { Hold, Evaluate } from "../../tree/statement.js";
 
 // Whether the use reads a field that holds a changing loan. Such a loan does not copy.
 function changingField(page: Source, use: Use): boolean {
-    const kind: borrow<ExpressionKind<Use, Invocation, Suspension>> = page.body.expression(use.expression).kind;
+    const kind: borrow<PublishedExpression> = page.body.expression(use.expression).kind;
     if (!is<Projection<Use>>(kind) || !is<Member>(kind.part)) {
         return false;
     }
@@ -139,7 +143,7 @@ function changedPlace(
     selected: ExpressionId,
 ): ExpressionId {
     const place: borrow<Location | null> = projectionPlace(page, use);
-    const kind: borrow<ExpressionKind<Use, Invocation, Suspension>> = page.body.expression(use.expression).kind;
+    const kind: borrow<PublishedExpression> = page.body.expression(use.expression).kind;
     let selectedPlace = selected;
     const backing: borrow<Location | null> = use.wholeBacking;
     if (place === null && use.mode.mutable() && is<Read>(kind) && backing !== null) {
@@ -220,7 +224,7 @@ export function observe(frame: mut<Frame>, page: Source, use: Use, value: Expres
         throw new Error("A separated field has no name at this use");
     }
     const expression = page.body.expression(use.expression);
-    const kind: borrow<ExpressionKind<Use, Invocation, Suspension>> = expression.kind;
+    const kind: borrow<PublishedExpression> = expression.kind;
     if (converts(frame.tree, value) && !use.mode.mutable()) {
         const stored = readStored(frame.tree, value);
         return page.layout.pointer(expression.type, use.mode) && !is<SelectOnly>(use.access)

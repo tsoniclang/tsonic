@@ -1,11 +1,18 @@
 import type { Dispatch } from "@program/targets/selection/dispatch";
 import { BindingRef } from "@core/bodies/structure";
-import { Call, type ExpressionKind, FunctionValue as Written, Read } from "@core/bodies/expressions";
-import type { Suspension, Use } from "@program/targets/control/events";
+import { Call, FunctionValue as Written, Read } from "@core/bodies/expressions";
+import type { Use } from "@program/targets/control/events";
 import { kindCallable } from "@types/domains/domains";
 import type { OutputStructs } from "../../selection/structs.js";
 import type { Usage } from "../../tree/usage.js";
-import { Callable, Host, type Invocation, type SelectedBody, type Target } from "@program/targets/control/bodies";
+import {
+    type PublishedExpression,
+    Callable,
+    Host,
+    type Invocation,
+    type SelectedBody,
+    type Target,
+} from "@program/targets/control/bodies";
 import type { Selection } from "@program/targets/publication/select";
 import type { Program } from "@program/rows/program";
 import type { Layout } from "../../layout/layout.js";
@@ -66,7 +73,7 @@ function jobDemand(
             continue;
         }
         const input = rowAt(call.inputs, i).expression;
-        const given: borrow<ExpressionKind<Use, Invocation, Suspension>> = body.expression(input).kind;
+        const given: borrow<PublishedExpression> = body.expression(input).kind;
         if (is<Written<Use>>(given) && is<Id<ClosureKey>>(given.functionId)) {
             usage.invoke(forms.layout.routines.closure(given.functionId));
             continue;
@@ -98,7 +105,7 @@ function collectCalls(usage: mut<Usage>, forms: Forms, structs: OutputStructs): 
         const body = selection.body(i, host);
         for (let j: uint32 = 0; j < body.expressionCount(); j += 1) {
             const ref = body.expressionRef(j);
-            const kind: borrow<ExpressionKind<Use, Invocation, Suspension>> = body.expression(ref).kind;
+            const kind: borrow<PublishedExpression> = body.expression(ref).kind;
             if (!is<Call<Use, Invocation>>(kind)) {
                 continue;
             }
@@ -114,7 +121,7 @@ function collectCalls(usage: mut<Usage>, forms: Forms, structs: OutputStructs): 
             if (!is<Callable>(target) || callee === null) {
                 continue;
             }
-            const value: borrow<ExpressionKind<Use, Invocation, Suspension>> = body.expression(callee.expression).kind;
+            const value: borrow<PublishedExpression> = body.expression(callee.expression).kind;
             if (is<Read>(value) && is<BindingRef>(value.root) && body.binding(value.root).storage.directCallOnly) {
                 continue;
             }

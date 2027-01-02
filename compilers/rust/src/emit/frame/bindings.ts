@@ -1,8 +1,8 @@
 import { LocalHome } from "../../tree/choices.js";
-import { Call, type ExpressionKind } from "@core/bodies/expressions";
+import { Call } from "@core/bodies/expressions";
 import type { InstanceKey } from "@core/storage/key";
-import type { Invocation, Target } from "@program/targets/control/bodies";
-import type { Use, Suspension } from "@program/targets/control/events";
+import type { PublishedExpression, Invocation, Target } from "@program/targets/control/bodies";
+import type { Use } from "@program/targets/control/events";
 import { Temporary } from "../../tree/binding.js";
 import { startsAt, sliceUnits, unitLength } from "@platform/strings";
 import { Error } from "@platform/core";
@@ -156,7 +156,7 @@ function localFunctions(names: mut<RustNames>, page: Source): void {
     const module = page.layout.routines.at(id).module;
     for (let i: uint32 = 0; i < page.body.expressionCount(); i += 1) {
         const ref = page.body.expressionRef(i);
-        const kind: borrow<ExpressionKind<Use, Invocation, Suspension>> = page.body.expression(ref).kind;
+        const kind: borrow<PublishedExpression> = page.body.expression(ref).kind;
         if (is<Call<Use, Invocation>>(kind)) {
             const target: borrow<Target> = kind.target.target;
             if (is<Id<InstanceKey>>(target) && page.layout.routines.has(target)) {

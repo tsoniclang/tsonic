@@ -138,6 +138,8 @@ export function genericCases() {
         failureFinally,
         differentExit,
         boundRecursion,
+        foldedPhases,
+        endConstruction,
     ];
 }
 
@@ -426,6 +428,41 @@ function loanLayout(api) {
     );
     assert.equal(boxes.length, 2);
     assert.equal(groups[boxes[0].number + 1], groups[boxes[1].number + 1]);
+}
+
+function endConstruction(api) {
+    const { assembly, selected, rows } = subjectRows(
+        api,
+        `
+        import { drop } from "lang:classes";
+        class Item { @drop close(this: mut<this>): void {} }
+        function finish<T>(items: owned<T[]>): void {}
+        export function run(): void { finish<Item>([new Item()]); }
+    `,
+        "finish",
+    );
+    assert.equal(rows.length, 1);
+    for (const whole of [false, true]) {
+        assert.equal(api.endConstruction(assembly, selected, rows[0].number, whole), true);
+    }
+}
+
+function foldedPhases(api) {
+    const { assembly, selected, rows } = subjectRows(
+        api,
+        `
+        function choose<N extends comptime<int32>>(value: int32): int32 {
+            if (N === 0) return value + 1;
+            if (N === 1) return value + 2;
+            return value + 3;
+        }
+        export function run(): int32 { return choose<0>(1) + choose<1>(2) + choose<2>(3); }
+    `,
+        "choose",
+    );
+    assert.equal(rows.length, 3);
+    const forms = rows.map(row => api.writtenRequirements(assembly, selected, row.number)[0]);
+    assert.equal(new Set(forms).size, 1);
 }
 
 function boundRecursion(api) {

@@ -341,6 +341,8 @@ function appliedUnions(program: Program, selected: Selected, families: Families,
 function reserveContracts(program: Program, families: Families, words: mut<RustNames>, style: boolean): void {
     if (families.bounds.foreign.count() !== 0) {
         reserveType(words, "tsonic_types", "EndWitness");
+        reserveType(words, "tsonic_types", "EndRoute");
+        reserveType(words, "tsonic_types", "TryEndRoute");
     }
     for (let i: uint32 = 0; i < rowCount(families.bounds.witnesses); i += 1) {
         if (families.bounds.group(i) === i) {
@@ -358,6 +360,8 @@ function contractNames(
 ): void {
     if (families.bounds.foreign.count() !== 0) {
         names.endMarker = words.claimType("tsonic_types", "EndWitness");
+        names.endRoute = words.claimType("tsonic_types", "EndRoute");
+        names.tryEndRoute = words.claimType("tsonic_types", "TryEndRoute");
     }
     for (let i: uint32 = 0; i < rowCount(families.bounds.witnesses); i += 1) {
         const first = families.bounds.group(i);

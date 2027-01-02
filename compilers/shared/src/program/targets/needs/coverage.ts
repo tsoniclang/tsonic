@@ -138,7 +138,7 @@ function supplied(requirements: Requirements, body: BodyId, need: NeedId, site: 
     const direct = requirements.direct(need);
     if (is<Parameter>(requirements.answer(need))) {
         if (direct === null) {
-            if (rowCount(values) === 0) {
+            if (rowCount(values) !== 1 || is<Call>(requirements.need(need).fact)) {
                 return false;
             }
         } else if (!is<Parameter>(requirements.at(direct).answer)) {

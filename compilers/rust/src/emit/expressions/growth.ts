@@ -5,11 +5,10 @@ import {
     Conditional,
     type Construct,
     type Interpolate,
-    type ExpressionKind,
     Read,
 } from "@core/bodies/expressions";
 import { Store } from "@core/bodies/statements";
-import type { Location, Use, Suspension } from "@program/targets/control/events";
+import type { Location, Use } from "@program/targets/control/events";
 import { kindArray, kindChar, type Kind, floating, numeric } from "@types/domains/domains";
 import { BindingRef, type ExpressionRef, type StatementRef } from "@core/bodies/structure";
 import { type borrow, Error, is, type mut, type uint32 } from "@platform/core";
@@ -34,7 +33,7 @@ import type { Source } from "../frame/source.js";
 import { eventAt, outcomesAt } from "../frame/events.js";
 import { Type } from "../../tree/type.js";
 import { onlyInstalls } from "../cleanup/input.js";
-import { Invocation } from "@program/targets/control/bodies";
+import { type PublishedExpression } from "@program/targets/control/bodies";
 
 export const growsNot: uint32 = 0;
 // The value of the store itself. The suffix is appended where the store replaces its place.
@@ -112,7 +111,7 @@ export function growsText(frame: Frame, page: Source, id: ExpressionRef, node: I
         return direct;
     }
     const row = page.body.statement(growing.store);
-    const read: borrow<ExpressionKind<Use, Invocation, Suspension>> = page.body.expression(first.expression).kind;
+    const read: borrow<PublishedExpression> = page.body.expression(first.expression).kind;
     if (!is<Store<Use>>(row.kind) || !is<Read>(read) || !is<BindingRef>(read.root)) {
         return growsNot;
     }

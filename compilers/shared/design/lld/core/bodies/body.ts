@@ -120,6 +120,9 @@ export class TemplatePositions {
      * An empty phase list certifies that every surviving phase kept its number and owner occurrence. */
     readonly owner: BodyStamp;
     tests: List<WholeTest>;
+    /** [lld] Original phases removed from retained occurrences by checked compaction.
+     * A surviving occurrence and its surviving phases are independent facts. */
+    omitted: List<Point>;
     readonly phases: List<PhaseShift>;
     readonly slots: Uint32Vector | null;
     readonly expressions: Uint32Vector | null;
@@ -189,6 +192,10 @@ export class TemplateTypes {
     }
     /** [lld] The position of the body in Template.whole. Zero is the function. Arrows keep their positions across selections. */
     readonly path: uint32;
+    /** [lld] The exact phases with removal evidence, in coordinates of Template.whole. */
+    omittedPhases(): borrow<List<Point>, this> {
+        design();
+    }
     wholeTests(): borrow<List<WholeTest>, this> {
         design();
     }

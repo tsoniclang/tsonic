@@ -451,10 +451,26 @@ class Solver {
         return new Built(subject, request.contract, supply.form, move(parts));
     }
 
+    // A declaration builds a composed operation under the same rule as a caller.
+    // Requiring the outer operation again would make a class supply its own end.
+    private constructed(language: Language, id: NeedId): boolean {
+        const need = this.needs.at(id);
+        if (is<Variable>(this.program.types.at(need.subject).shape)) {
+            return false;
+        }
+        const supply = language.supply(id, need, need.subject, false);
+        for (let i: uint32 = 0; i < rowCount(supply.parts); i += 1) {
+            if (rowAt(supply.parts, i).at === null) {
+                return false;
+            }
+        }
+        return true;
+    }
+
     private evaluate(this: mut<Solver>, language: Language, use: NeedId): List<Supplier> {
         let values = createList<Supplier>();
         const current = this.needs.at(use);
-        if (is<Shape>(current.fact) && is<Parameter>(this.facts.answer(use))) {
+        if (!is<Call>(current.fact) && this.direct(use) === null && is<Parameter>(this.facts.answer(use))) {
             const request = new Request(use, current.subject, bound(current), language.onClass(current));
             const supplier = this.provide(language, use, request);
             appendRow<Supplier>(values, move(supplier));
@@ -479,13 +495,14 @@ class Solver {
             const call = is<Call>(fact);
             const direct = is<Call>(fact) && is<InstanceKey>(fact.open);
             const extra = is<Parameter>(this.facts.answer(id));
-            if (!shape && (!direct || extra)) {
+            const build = shape || (!call && extra && this.constructed(language, id));
+            if (!build && (!direct || extra)) {
                 const request = new Request(id, row.subject, bound(row), language.onClass(row));
                 const declaration = row.own;
                 const head = this.insert(declaration, request);
                 this.roots.insert(i, 0, head.position);
             }
-            if (shape || call) {
+            if (build || call) {
                 this.work.ask(id);
             }
         }

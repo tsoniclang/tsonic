@@ -1,7 +1,7 @@
-import { Field, SharedField, Projection, type ExpressionKind } from "@core/bodies/expressions";
+import { Field, SharedField, Projection } from "@core/bodies/expressions";
 import { Declare, type StatementKind } from "@core/bodies/statements";
 import type { Use, Suspension, ItemDelivery } from "@program/targets/control/events";
-import type { Invocation } from "@program/targets/control/bodies";
+import type { PublishedExpression } from "@program/targets/control/bodies";
 import type { BindingRef } from "@core/bodies/structure";
 import type { InstanceKey } from "@core/storage/key";
 import { Id } from "@base/identity/id";
@@ -109,9 +109,7 @@ export class Source {
             if (is<Declare<Use>>(statement)) {
                 const initial: borrow<Use | null> = statement.initial;
                 if (initial !== null) {
-                    const kind: borrow<ExpressionKind<Use, Invocation, Suspension>> = this.body.expression(
-                        initial.expression,
-                    ).kind;
+                    const kind: borrow<PublishedExpression> = this.body.expression(initial.expression).kind;
                     if (is<Projection<Use>>(kind) && (this.fieldView(kind) ?? false)) {
                         return false;
                     }

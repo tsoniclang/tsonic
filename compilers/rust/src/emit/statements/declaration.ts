@@ -3,9 +3,9 @@ import type { Frame } from "../frame/frame.js";
 import type { Source } from "../frame/source.js";
 import type { Declare } from "@core/bodies/statements";
 import { Id } from "@base/identity/id";
-import { type ExpressionKind, FunctionValue } from "@core/bodies/expressions";
-import type { Invocation } from "@program/targets/control/bodies";
-import type { Use, Suspension } from "@program/targets/control/events";
+import { FunctionValue } from "@core/bodies/expressions";
+import type { PublishedExpression } from "@program/targets/control/bodies";
+import type { Use } from "@program/targets/control/events";
 import type { ClosureKey } from "@core/storage/key";
 import { type borrow, type mut, is } from "@platform/core";
 import { Absurd, Excluded } from "../../tree/expression.js";
@@ -22,7 +22,7 @@ export function writeDeclare(frame: mut<Frame>, page: Source, node: Declare<Use>
         const binding = page.body.binding(node.binding);
         if (binding.storage.directCallOnly) {
             const source = page.body.expression(initial.expression);
-            const fn: borrow<ExpressionKind<Use, Invocation, Suspension>> = source.kind;
+            const fn: borrow<PublishedExpression> = source.kind;
             if (is<FunctionValue<Use>>(fn)) {
                 const target = fn.functionId;
                 if (is<Id<ClosureKey>>(target)) {

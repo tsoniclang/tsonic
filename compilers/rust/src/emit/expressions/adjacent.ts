@@ -5,7 +5,6 @@ import {
     Call,
     Cast,
     Compare,
-    type ExpressionKind,
     Element as SharedElement,
     type Field as Member,
     Literal,
@@ -19,7 +18,7 @@ import { BindingRef, type ExpressionRef } from "@core/bodies/structure";
 import type { ModuleConstantId } from "@core/storage/key";
 import { type borrow, is, type uint32 } from "@platform/core";
 import { rowAt, rowCount } from "@platform/list";
-import type { Invocation } from "@program/targets/control/bodies";
+import type { PublishedExpression, Invocation } from "@program/targets/control/bodies";
 import {
     type Activation,
     Deferred,
@@ -29,7 +28,6 @@ import {
     type Location,
     SavedIndex,
     Simultaneous,
-    type Suspension,
     type Use,
 } from "@program/targets/control/events";
 import type { Binding } from "../../tree/binding.js";
@@ -106,7 +104,7 @@ export function apart(page: Source, call: Call<Use, Invocation>, count: uint32, 
 
 // Compare the places and the backings of all operands below the expression with those of the loan.
 function independentWork(page: Source, loan: Use, id: ExpressionRef): boolean {
-    const kind: borrow<ExpressionKind<Use, Invocation, Suspension>> = page.body.expression(id).kind;
+    const kind: borrow<PublishedExpression> = page.body.expression(id).kind;
     if (is<Literal>(kind) || (is<Read>(kind) && !is<BindingRef>(kind.root))) {
         return true;
     }

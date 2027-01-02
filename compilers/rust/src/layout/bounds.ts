@@ -330,7 +330,7 @@ function applications(program: Program, witnesses: List<Witness>, terms: List<Te
             }
             let equal = true;
             for (let n: uint32 = 0; n < head.actuals.count; n += 1) {
-                if (!rowAt(terms, left.first + n).type.same(rowAt(terms, right.first + n).type)) {
+                if (!equalTerms(terms, rowAt(terms, left.first + n), rowAt(terms, right.first + n))) {
                     equal = false;
                     break;
                 }
@@ -549,6 +549,7 @@ function endSuppliers(
 export class Bounds {
     readonly witnesses: List<Witness>;
     readonly foreign: PairIndex;
+    readonly nativeRoutes: PairIndex;
     readonly links: PairIndex;
     private readonly policies: PairIndex;
     readonly arguments: List<Term>;
@@ -585,9 +586,19 @@ export class Bounds {
             ) {
                 const first = groups.instance(new Id<InstanceKey>(demands.leftAt(i)));
                 policies.insert(first.position, key, 1);
-                policies.insert(first.position, 0, 1);
             }
         }
+        let nativeRoutes = new PairIndex();
+        for (let i: uint32 = 0; i < demands.count(); i += 1) {
+            const first = groups.instance(new Id<InstanceKey>(demands.leftAt(i)));
+            const key = demands.rightAt(i);
+            const type = demands.valueAt(i);
+            const operation = key % 4;
+            if (policies.lookup(first.position, key) !== null && foreign.lookup(type, operation) === null) {
+                nativeRoutes.insert(type, operation, 1);
+            }
+        }
+        this.nativeRoutes = move(nativeRoutes);
         this.links = move(links);
         this.foreign = move(foreign);
         this.policies = move(policies);
@@ -618,7 +629,7 @@ export class Bounds {
         return this.suppliers.lookup(owner.position, 0) === null;
     }
 
-    witnessed(id: InstanceId, position: uint32, operation: uint32): boolean {
+    routed(id: InstanceId, position: uint32, operation: uint32): boolean {
         return this.policies.lookup(id.position, position * 4 + operation) !== null;
     }
 

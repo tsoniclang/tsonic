@@ -221,6 +221,9 @@ export class TypeEnd implements ImplicitlyCopyable {
     foreign: Type | null;
     witness: string;
     introduce: boolean;
+    route: string;
+    introduceRoute: boolean;
+    nativeRoutes: Run<Type> | null;
     predicates: Run<Type> | null;
     stepOnly: boolean;
     readonly name: string;
@@ -240,6 +243,9 @@ export class TypeEnd implements ImplicitlyCopyable {
         this.foreign = null;
         this.witness = "";
         this.introduce = false;
+        this.route = "";
+        this.introduceRoute = false;
+        this.nativeRoutes = null;
         this.name = name;
         this.lifetimes = lifetimes;
         this.parameters = parameters;

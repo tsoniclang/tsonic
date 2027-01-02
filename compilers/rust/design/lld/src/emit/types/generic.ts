@@ -36,8 +36,8 @@ import type { PairIndex } from "@base/identity/pair-index";
  * When the body uses no local end, an actual forwarded trait is still required.
  * Project each open read field into the scope of the current body. References keep the selected address and read storage which is already concrete keeps its own form.
  * Obtain each distinct end operation on a retained parameter from Bounds, including ordered native storage.
- * For an operation requiring a witness bind it on the routine and constrain the parameter in its where clause.
- * The selected end binds the same independent parameters on its trait. Exclude them from storage and from Drop.
+ * Project a foreign operation marker from the existing subject. No operation binder is added to
+ * the method, its calls, a storage declaration or a Drop implementation.
  */
 import { design } from "../../../design.js";
 import type { InstanceId, InstanceKey } from "@core/storage/key";
@@ -49,6 +49,7 @@ import type { Run } from "../../tree/run.js";
 import type { Type } from "../../tree/type.js";
 import type { Routine } from "../../tree/routine.js";
 import type { Source } from "../frame/source.js";
+import type { Term } from "../../layout/bounds.js";
 import type { Layout } from "../../layout/layout.js";
 import type { Forms } from "./typing.js";
 
@@ -154,17 +155,17 @@ export function endBound(layout: Layout, type: TypeId, ordered: boolean): string
     design();
 }
 
-/** [lld] Name an independent witness by the declaration slot and the selected operation. */
-export function witnessSlot(position: uint32, operation: uint32): string {
+/** [lld] Join native end requirements on the original parameter. */
+export function endOfParameter(layout: Layout, caller: InstanceId, position: uint32): string | null {
     design();
 }
 
-/** [lld] Join the selected end bounds of a parameter. Keep method witnesses on the method and bind explicit end witnesses in the trait. */
-export function endOfParameter(layout: Layout, caller: InstanceId, position: uint32, explicit: boolean): string | null {
+/** [lld] Choose the operation's projection when its subject varies across foreign and native leaves. */
+export function releaseRoute(layout: Layout, name: string): string {
     design();
 }
 
-/** [lld] Apply a local operation parameter to a selected end trait. */
-export function witnessedTrait(name: string, slot: string): string {
+/** [lld] Project the entire substituted argument of an implementation, preserving repeated positions and composite arguments. */
+export function predicateArgument(tree: mut<Tree>, forms: Forms, term: Term): Type {
     design();
 }

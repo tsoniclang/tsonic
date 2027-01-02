@@ -1,6 +1,6 @@
 import type { Families } from "../../layout/definitions.js";
 import { DirectField } from "../../tree/choices.js";
-import { Declared } from "@program/targets/control/bodies";
+import { type PublishedExpression, Declared } from "@program/targets/control/bodies";
 import { Call as CallNeed, type NeedId, Site } from "@program/targets/needs/need";
 import { Fixed } from "@program/targets/needs/supply";
 import { effectNever, type Contract } from "@program/targets/needs/range";
@@ -10,7 +10,6 @@ import { callTypes, ownerTypes } from "../types/generic.js";
 import { Id } from "@base/identity/id";
 import { IdList } from "@base/identity/list";
 import { Call, Literal, Read } from "@core/bodies/expressions";
-import type { ExpressionKind } from "@core/bodies/expressions";
 import { BindingRef } from "@core/bodies/structure";
 import { MachineTarget } from "@core/operations/machine";
 import type { ClosureId, ClosureKey, ExternalKey, InstanceKey } from "@core/storage/key";
@@ -21,7 +20,7 @@ import { rowAt, rowCount } from "@platform/list";
 import { Callable, DispatchSlot, Task } from "@program/targets/control/bodies";
 import type { Invocation, Target as SharedTarget } from "@program/targets/control/bodies";
 import { CopyValue, Deferred, Immediate, Lend, MoveValue } from "@program/targets/control/events";
-import type { Suspension, Use } from "@program/targets/control/events";
+import type { Use } from "@program/targets/control/events";
 import type { Selection } from "@program/targets/publication/select";
 import type { PassingMode } from "@types/rows/type-rows";
 import { kindString, kindUnion, kindVoid } from "@types/domains/domains";
@@ -174,7 +173,7 @@ export function heldInput(frame: mut<Frame>, page: Source, use: Use, value: Expr
 
 // A result can lend out of this argument and outlive the statement. A literal then needs a lasting home.
 function literalHome(frame: mut<Frame>, page: Source, use: Use): ExpressionId | null {
-    const kind: borrow<ExpressionKind<Use, Invocation, Suspension>> = page.body.expression(use.expression).kind;
+    const kind: borrow<PublishedExpression> = page.body.expression(use.expression).kind;
     return is<Literal>(kind) ? stable(frame.tree, new Forms(page.program, page.layout), kind.constant) : null;
 }
 
@@ -537,7 +536,7 @@ function consumedInputs(
         if (!is<MoveValue>(input.access)) {
             continue;
         }
-        const read: borrow<ExpressionKind<Use, Invocation, Suspension>> = page.body.expression(input.expression).kind;
+        const read: borrow<PublishedExpression> = page.body.expression(input.expression).kind;
         const root = is<Read>(read) ? read.root : null;
         if (
             !is<BindingRef>(root) ||
@@ -654,9 +653,7 @@ function application(
             const given = frame.tree.expressionAt(target);
             const place = is<Address>(given) ? given.place : target;
             if (exclusive) {
-                const read: borrow<ExpressionKind<Use, Invocation, Suspension>> = page.body.expression(
-                    callee.expression,
-                ).kind;
+                const read: borrow<PublishedExpression> = page.body.expression(callee.expression).kind;
                 if (is<Read>(read) && is<BindingRef>(read.root)) {
                     const name = frame.name(read.root);
                     frame.tree.markWrite(name);
@@ -713,7 +710,7 @@ function directClosure(frame: Frame, page: Source, call: Call<Use, Invocation>):
     if (!is<Callable>(call.target.target) || callee === null) {
         return null;
     }
-    const read: borrow<ExpressionKind<Use, Invocation, Suspension>> = page.body.expression(callee.expression).kind;
+    const read: borrow<PublishedExpression> = page.body.expression(callee.expression).kind;
     if (is<Read>(read) && is<BindingRef>(read.root)) {
         return frame.directTarget(read.root);
     }

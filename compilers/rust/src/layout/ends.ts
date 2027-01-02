@@ -13,6 +13,7 @@ import { Releasing } from "@program/targets/releasing";
 import { optionalPayload, type TypeContents } from "@program/types/type-contents";
 import {
     kindArray,
+    kindUnsafeCell,
     kindAsyncSequence,
     kindCallable,
     kindInterface,
@@ -330,7 +331,7 @@ export function endSubject(program: Program, argumentType: TypeId): TypeId {
         const kind = program.types.kind(type);
         if (payload !== null) {
             type = payload;
-        } else if (kind.same(kindList) || kind.same(kindArray)) {
+        } else if (kind.same(kindList) || kind.same(kindArray) || kind.same(kindUnsafeCell)) {
             type = program.types.argument(type, 0);
         } else {
             return type;

@@ -30,7 +30,6 @@ import {
     ThroughLoan,
     TypeTest,
     Wait,
-    type ExpressionKind,
     type Element as SharedElement,
 } from "@core/bodies/expressions";
 import type { Arm } from "@core/bodies/statements";
@@ -38,7 +37,14 @@ import { BindingRef, type ExpressionRef, Point, sameNode, samePoint } from "@cor
 import type { ClosureKey } from "@core/storage/key";
 import { Error, is, type borrow, type mut, type uint32 } from "@platform/core";
 import { rowAt, rowCount } from "@platform/list";
-import { ConstructorBody, Host, Task, nativeSignal, signalCompleted } from "@program/targets/control/bodies";
+import {
+    type PublishedExpression,
+    ConstructorBody,
+    Host,
+    Task,
+    nativeSignal,
+    signalCompleted,
+} from "@program/targets/control/bodies";
 import type { Invocation } from "@program/targets/control/bodies";
 import { CopyValue, Immediate, Impossible, Lend, Path, Deferred, MoveValue } from "@program/targets/control/events";
 import type { Outcome, Suspension, Use } from "@program/targets/control/events";
@@ -174,7 +180,7 @@ export function writeExpression(frame: mut<Frame>, page: Source, use: Use): Expr
 
 function dispatch(frame: mut<Frame>, page: Source, use: Use): ExpressionId | null {
     const id = use.expression;
-    const node: borrow<ExpressionKind<Use, Invocation, Suspension>> = page.body.expression(id).kind;
+    const node: borrow<PublishedExpression> = page.body.expression(id).kind;
     if (is<Literal>(node)) {
         const literal = constant(frame.tree, new Forms(page.program, page.layout), node.constant);
         return literal === null ? null : afterValue(frame, page, literal, node.install);
@@ -271,9 +277,7 @@ function writeProjection(frame: mut<Frame>, page: Source, use: Use, node: Projec
     const forms = new Forms(page.program, page.layout);
     if (is<Member>(part)) {
         const form = page.body.form;
-        const base: borrow<ExpressionKind<Use, Invocation, Suspension>> = page.body.expression(
-            node.base.expression,
-        ).kind;
+        const base: borrow<PublishedExpression> = page.body.expression(node.base.expression).kind;
         if (is<ConstructorBody>(form) && is<Read>(base)) {
             const root = base.root;
             if (is<BindingRef>(root) && root.position === form.receiver.position) {
@@ -289,9 +293,7 @@ function writeProjection(frame: mut<Frame>, page: Source, use: Use, node: Projec
         return fieldPlace(frame.tree, forms, value, type, part.position);
     }
     if (is<ThroughLoan>(part)) {
-        const base: borrow<ExpressionKind<Use, Invocation, Suspension>> = page.body.expression(
-            node.base.expression,
-        ).kind;
+        const base: borrow<PublishedExpression> = page.body.expression(node.base.expression).kind;
         if (
             is<Read>(base) &&
             is<BindingRef>(base.root) &&
@@ -366,7 +368,7 @@ function writeNegate(frame: mut<Frame>, page: Source, id: ExpressionRef, node: N
 function comparisonOperand(frame: mut<Frame>, page: Source, use: Use): ExpressionId {
     const saved = use.save;
     const source = page.body.expression(use.expression);
-    const kind: borrow<ExpressionKind<Use, Invocation, Suspension>> = source.kind;
+    const kind: borrow<PublishedExpression> = source.kind;
     const global = is<Read>(kind) && !is<BindingRef>(kind.root);
     if ((saved !== null && !global) || use.convert !== null || !is<CopyValue>(use.access)) {
         const native = operand(frame, page, use);
@@ -803,7 +805,7 @@ function writeStart(frame: mut<Frame>, page: Source, id: ExpressionRef, node: St
 // A direct call borrowing parent storage stays inside its pinned continuation.
 export function directFuture(frame: mut<Frame>, page: Source, use: Use): ExpressionId | null {
     const selected = page.body.expression(use.expression);
-    const kind: borrow<ExpressionKind<Use, Invocation, Suspension>> = selected.kind;
+    const kind: borrow<PublishedExpression> = selected.kind;
     if (selected.reachable && is<Call<Use, Invocation>>(kind) && !kind.target.retainsTask) {
         const producer = taskBody(frame, page, kind);
         if (producer === null) {

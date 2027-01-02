@@ -1,17 +1,16 @@
 import { TextSlice } from "../../tree/choices.js";
 import { Id } from "@base/identity/id";
 import { Call, Field as Member, Projection, Read } from "@core/bodies/expressions";
-import type { ExpressionKind } from "@core/bodies/expressions";
 import { BindingRef } from "@core/bodies/structure";
 import { MachineTarget, projection } from "@core/operations/machine";
 import type { ModuleConstantKey } from "@core/storage/key";
 import { Error, is } from "@platform/core";
 import type { borrow, mut, uint32 } from "@platform/core";
 import { rowAt, rowCount } from "@platform/list";
-import { Callable, ConstructorBody } from "@program/targets/control/bodies";
+import { type PublishedExpression, Callable, ConstructorBody } from "@program/targets/control/bodies";
 import type { Invocation } from "@program/targets/control/bodies";
 import { ArmPath, Deref, FieldPath, Lend, SavedIndex } from "@program/targets/control/events";
-import type { Component, Location, Suspension, Use } from "@program/targets/control/events";
+import type { Component, Location, Use } from "@program/targets/control/events";
 import { kindArray, kindCallable, kindInterface, kindList, kindString, kindUnion } from "@types/domains/domains";
 import { readPassing } from "@types/rows/type-rows";
 import type { TypeId, TypeRow } from "@types/rows/type-rows";
@@ -104,7 +103,7 @@ export function moduleConstant(frame: mut<Frame>, page: Source, key: Id<ModuleCo
 // A named constant stays its own pattern. Text has no constant that a pattern could name.
 export function namedConstant(frame: mut<Frame>, page: Source, key: Use): ExpressionId | null {
     const source = page.body.expression(key.expression);
-    const kind: borrow<ExpressionKind<Use, Invocation, Suspension>> = source.kind;
+    const kind: borrow<PublishedExpression> = source.kind;
     if (!is<Read>(kind) || is<BindingRef>(kind.root) || !page.program.types.kind(source.type).numeric()) {
         return null;
     }
@@ -210,7 +209,7 @@ export function projectionPlace(page: Source, use: Use): borrow<Location | null,
     if (page.body.place(use) !== null || !is<Lend>(use.access) || rowCount(use.support) !== 1) {
         return page.body.place(use);
     }
-    const kind: borrow<ExpressionKind<Use, Invocation, Suspension>> = page.body.expression(use.expression).kind;
+    const kind: borrow<PublishedExpression> = page.body.expression(use.expression).kind;
     if (!is<Projection<Use>>(kind)) {
         return page.body.place(use);
     }
@@ -322,7 +321,7 @@ export function readAddress(frame: Frame, page: Source, use: Use, value: Express
         return false;
     }
     const expression = page.body.expression(use.expression);
-    const kind: borrow<ExpressionKind<Use, Invocation, Suspension>> = expression.kind;
+    const kind: borrow<PublishedExpression> = expression.kind;
     if (is<Projection<Use>>(kind) && is<Member>(kind.part)) {
         const base = page.body.expression(kind.base.expression).type;
         const fields = page.program.fieldsOf(base);

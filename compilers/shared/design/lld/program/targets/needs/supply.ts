@@ -98,7 +98,9 @@ export class WrittenDefinition {
     }
 
     /** [lld] For a direct declared call with one output group, give its name as Fixed.
-     * A bound member keeps its native operation. Never freeze a receiver from one application. */
+     * A bound member keeps its native operation. Never freeze a receiver from one application.
+     * A constructed operation is AsWritten with its supplier at this site. Only the direct root
+     * uses ByParameter. */
     form(need: NeedId, site: Site, requirements: Requirements): Form {
         design();
     }

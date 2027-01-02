@@ -348,21 +348,27 @@ export class Occurrences {
 
     // Visit the actual output layout. A consumption point can already have moved to
     // the conversion, while the original operation still belongs to the access.
-    shifts(body: Body): List<PhaseShift> {
+    shifts(body: Body, omitted: mut<List<Point>>): List<PhaseShift> {
         if (body.rows.owner.serial !== this.source.owner.serial || !is<Renumbering>(this.change)) {
             throw new Error("Expected the compaction plan of this body");
         }
         const open: borrow<TemplateTypes | null> = body.rows.template;
+        if (open !== null) {
+            const previous = open.omittedPhases();
+            for (let i: uint32 = 0; i < rowCount(previous); i += 1) {
+                appendRow(omitted, rowAt(previous, i));
+            }
+        }
         const count = this.columns.statements.count();
         const offsets: borrow<Uint32Vector> = this.columns.offsets;
         let result = createList<PhaseShift>();
         for (let i: uint32 = 0; i < rowCount(this.plan.layout); i += 1) {
             const values: borrow<List<Planned>> = rowAt(this.plan.layout, i).values;
-            if (rowCount(values) === 0) {
-                continue;
-            }
             const statement = i < count;
             const index = statement ? i : i - count;
+            if ((statement ? this.columns.statements.at(index) : this.columns.expressions.at(index)) === 0) {
+                continue;
+            }
             if (open !== null && index >= (statement ? open.statementCount : open.expressions.count())) {
                 continue;
             }
@@ -373,6 +379,25 @@ export class Occurrences {
                 open === null ? index : statement ? open.sourceStatement(index) : open.sourceExpression(index);
             const first = offsets.at(i);
             const length = offsets.at(i + 1) - first;
+            // A folded predicate can retain evaluation but lose just the installation.
+            // Only the reservation plan knows which input phases have no output.
+            for (let j: uint32 = 0; j < length; j += 1) {
+                if (this.plan.numbered.at(first + j) !== 0) {
+                    continue;
+                }
+                const prior = open === null ? null : open.shift(statement, index, j);
+                if (prior !== null) {
+                    if (!prior.conversion) {
+                        appendRow(omitted, prior.point);
+                    }
+                } else {
+                    const stamp = open === null ? this.source.owner : open.owner;
+                    const node: Occurrence = statement
+                        ? new StatementRef(stamp, survivor)
+                        : new ExpressionRef(stamp, survivor);
+                    appendRow(omitted, new Point(node, j));
+                }
+            }
             for (let phase: uint32 = 0; phase < rowCount(values); phase += 1) {
                 const planned: Planned = rowAt(values, phase);
                 const own = planned.input >= first && planned.input - first < length;

@@ -71,6 +71,58 @@ export function whereBounds(out: mut<Writer>, tree: Tree, predicates: Run<Type> 
     out.line();
 }
 
+function projectCarrier(out: mut<Writer>, route: string, carrier: string, array: boolean): void {
+    out.line();
+    out.text("impl<T: ");
+    out.text(route);
+    out.text(array ? ", const N: usize> " : "> ");
+    out.text(route);
+    out.text(" for ");
+    out.text(carrier);
+    out.text(" { type Via = T::Via; }");
+}
+
+function projectLeaf(out: mut<Writer>, tree: Tree, route: string, leaf: Type, marker: string): void {
+    out.line();
+    out.text("impl ");
+    out.text(route);
+    out.text(" for ");
+    printType(out, tree, leaf);
+    out.text(" { type Via = ");
+    out.text(marker);
+    out.text("; }");
+}
+
+// The runtime implements the entire walk. The local trait only selects
+// the same marker through each of its transparent carriers.
+function projectRelease(out: mut<Writer>, tree: Tree, row: TypeEnd, fails: boolean): void {
+    const leaf = row.foreign;
+    if (leaf === null) {
+        return;
+    }
+    const route = row.route;
+    if (row.introduceRoute) {
+        out.line();
+        out.bind(route);
+        out.text("pub trait ");
+        out.text(route);
+        out.text(": ");
+        out.path(fails ? "tsonic_runtime::TryRelease" : "tsonic_runtime::Release");
+        out.text("<Self::Via> { type Via; }");
+        projectCarrier(out, route, "Option<T>", false);
+        projectCarrier(out, route, "Vec<T>", false);
+        projectCarrier(out, route, "[T; N]", true);
+        projectCarrier(out, route, "core::cell::UnsafeCell<T>", false);
+        const leaves = row.nativeRoutes;
+        if (leaves !== null) {
+            for (let i: uint32 = 0; i < leaves.count; i += 1) {
+                projectLeaf(out, tree, route, tree.types.at(tree.types.item(leaves, i)), "()");
+            }
+        }
+    }
+    projectLeaf(out, tree, route, leaf, row.witness);
+}
+
 export function releaseApplication(out: mut<Writer>, tree: Tree, row: TypeEnd | Enumeration, form: ReleaseForm): void {
     if (is<TypeEnd>(row) && row.introduce) {
         out.line();
@@ -81,6 +133,7 @@ export function releaseApplication(out: mut<Writer>, tree: Tree, row: TypeEnd | 
     }
     let selected = form;
     if (is<TypeEnd>(row)) {
+        projectRelease(out, tree, row, form.fails);
         selected.witness = row.witness;
     }
     releaseTrait(out, selected);

@@ -31,7 +31,7 @@ import type {
     StatementRef,
 } from "../core/bodies/structure.js";
 import type { OperationId } from "../core/operations/operation.js";
-import type { borrow, uint32 } from "../platform/core.js";
+import type { borrow, mut, uint32 } from "../platform/core.js";
 import type { Relocation } from "./relocate.js";
 import type { Renumbering } from "./retention/renumber.js";
 import type { SharedFields } from "./shared-fields.js";
@@ -58,9 +58,10 @@ export class Occurrences {
      * phases and the corresponding phases of the whole template. Record the input at
      * reservation, including for an operation-free phase. Distinguish a new conversion
      * from the original access. For a folded parent keep its point at the actual surviving
-     * child. Compose with any previous projection. Omit synthetic suffixes. Publish no
-     * layout, offset, link index or operation number. */
-    shifts(body: Body): List<PhaseShift> {
+     * child. Compose with any previous projection. Keep separate evidence of a removed
+     * phase at a retained occurrence. Exclude inserted conversions and generated suffixes.
+     * Publish no layout, offset, link index or operation number. */
+    shifts(body: Body, omitted: mut<List<Point>>): List<PhaseShift> {
         design();
     }
     /** [lld] Source of typed children and old links. Release this borrow before handing off the new body. */

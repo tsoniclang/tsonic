@@ -54,15 +54,15 @@ export function endBound(layout: Layout, type: TypeId, ordered: boolean): string
     return executor === null ? name : concat(name, concat("With<", concat(executor, ">")));
 }
 
-export function witnessSlot(position: uint32, operation: uint32): string {
-    return concat("End", decimal(position * 4 + operation));
+export function releaseRoute(layout: Layout, name: string): string {
+    const route = name === "tsonic_runtime::TryRelease" ? layout.structs.tryEndRoute : layout.structs.endRoute;
+    if (route === "" || (name !== "tsonic_runtime::TryRelease" && name !== "tsonic_runtime::Release")) {
+        throw new Error("Missing native release projection");
+    }
+    return concat("crate::tsonic_types::", route);
 }
 
-export function witnessedTrait(name: string, slot: string): string {
-    return concat(name, concat("<", concat(slot, ">")));
-}
-
-export function endOfParameter(layout: Layout, caller: InstanceId, position: uint32, explicit: boolean): string | null {
+export function endOfParameter(layout: Layout, caller: InstanceId, position: uint32): string | null {
     const families: borrow<Families> = layout.families;
     const id = families.groups().instance(caller);
     let result: string | null = null;
@@ -70,9 +70,8 @@ export function endOfParameter(layout: Layout, caller: InstanceId, position: uin
         const supplied = families.bounds.requiredEnd(id, position, action);
         if (supplied !== null) {
             const name = endBound(layout, supplied, true);
-            const witnessed = families.bounds.witnessed(id, position, action);
-            if (name !== null && (explicit || !witnessed)) {
-                const bound = witnessed ? witnessedTrait(name, witnessSlot(position, action)) : name;
+            if (name !== null) {
+                const bound = families.bounds.routed(id, position, action) ? releaseRoute(layout, name) : name;
                 result = result === null ? bound : concat(result, concat(" + ", bound));
             }
         }
@@ -105,19 +104,19 @@ class Quantifier {
     }
 }
 
-function termType(tree: mut<Tree>, forms: Forms, term: Term, loans: mut<Quantifier>): Type {
+function termType(tree: mut<Tree>, forms: Forms, term: Term, loans: mut<Quantifier>, quantified: boolean): Type {
     const slot = term.slot;
     if (slot !== null) {
         return parameter(slot);
     }
     if (term.count === 0) {
         const fixed = argument(tree, forms, null, null, term.type);
-        return loans.bind(tree, fixed);
+        return quantified ? loans.bind(tree, fixed) : fixed;
     }
     let args = new IdList<Type>();
     for (let i: uint32 = 0; i < term.count; i += 1) {
         const child = rowAt(forms.layout.families.bounds.arguments, term.first + i);
-        const value = termType(tree, forms, child, loans);
+        const value = termType(tree, forms, child, loans, quantified);
         args.append(tree.types.add(value));
     }
     const kind = forms.program.types.kind(term.type);
@@ -126,10 +125,15 @@ function termType(tree: mut<Tree>, forms: Forms, term: Term, loans: mut<Quantifi
     }
     const actuals = tree.types.run(args);
     const applied = application(tree, forms, term.type, actuals);
-    const value = loans.bind(tree, applied);
+    const value = quantified ? loans.bind(tree, applied) : applied;
     return kind.same(kindUnion) && nullable(forms.program, term.type)
         ? new Type("Option", tree.types.add(value), null, null)
         : value;
+}
+
+export function predicateArgument(tree: mut<Tree>, forms: Forms, term: Term): Type {
+    let loans = new Quantifier(0);
+    return termType(tree, forms, term, loans, false);
 }
 
 function predicateTrait(tree: mut<Tree>, forms: Forms, index: uint32, loans: mut<Quantifier>): Type {
@@ -147,7 +151,7 @@ function predicateTrait(tree: mut<Tree>, forms: Forms, index: uint32, loans: mut
         let args = new IdList<Type>();
         for (let j: uint32 = 0; j < head.actuals.count; j += 1) {
             const term = rowAt(forms.layout.families.bounds.arguments, bound.first + j);
-            const item = termType(tree, forms, term, loans);
+            const item = termType(tree, forms, term, loans, true);
             args.append(tree.types.add(item));
         }
         trait.actuals = tree.types.run(args);
@@ -155,36 +159,8 @@ function predicateTrait(tree: mut<Tree>, forms: Forms, index: uint32, loans: mut
     return trait;
 }
 
-// Witnesses on receiver arguments must be bound by the method. Rust
-// rejects them as unconstrained parameters of an inherent impl.
-function operationSlots(tree: mut<Tree>, page: Source, id: InstanceId, rows: mut<IdList<Type>>, mode: uint32): void {
-    const families: borrow<Families> = page.layout.families;
-    const key = families.groups().instance(id);
-    const count = ownerCount(page, id) + page.program.instance(id).application.actuals.count;
-    for (let i: uint32 = 0; i < count; i += 1) {
-        for (let action: uint32 = 1; action <= 2; action += 1) {
-            if (!families.bounds.witnessed(key, i, action)) {
-                continue;
-            }
-            const word = witnessSlot(i, action);
-            if (mode === 0) {
-                let subject = parameter(i);
-                subject.declared = 0;
-                const name = action === 1 ? "tsonic_runtime::Release" : "tsonic_runtime::TryRelease";
-                let bounds = new IdList<Type>();
-                bounds.append(tree.types.add(new Type(witnessedTrait(name, word), null, null, null)));
-                subject.bounds = tree.types.run(bounds);
-                rows.append(tree.types.add(subject));
-            } else {
-                rows.append(tree.types.add(new Type(mode === 1 ? word : "_", null, null, null)));
-            }
-        }
-    }
-}
-
 function predicates(tree: mut<Tree>, page: Source, id: InstanceId, start: uint32): Run<Type> | null {
     let rows = new IdList<Type>();
-    operationSlots(tree, page, id, rows, 0);
     const forms = new Forms(page.program, page.layout);
     for (let i: uint32 = 0; i < rowCount(page.layout.families.bounds.clauses); i += 1) {
         const bound = rowAt(page.layout.families.bounds.clauses, i);
@@ -202,7 +178,7 @@ function predicates(tree: mut<Tree>, page: Source, id: InstanceId, start: uint32
             continue;
         }
         let loans = new Quantifier(start);
-        let subject = termType(tree, forms, bound.subject, loans);
+        let subject = termType(tree, forms, bound.subject, loans, true);
         let traits = new IdList<Type>();
         for (let j = i; j < rowCount(page.layout.families.bounds.clauses); j += 1) {
             if (page.layout.families.bounds.sameSubject(i, j)) {
@@ -246,7 +222,7 @@ function parameters(
         if (page !== null) {
             const key = page.body.id;
             if (is<Id<InstanceKey>>(key)) {
-                const release = endOfParameter(page.layout, key, offset + i, false);
+                const release = endOfParameter(page.layout, key, offset + i);
                 if (release !== null) {
                     const prior = slot.requirement;
                     slot.requirement = prior === null ? release : concat(prior, concat(" + ", release));
@@ -641,15 +617,7 @@ export function bindRoutine(
     const offset = ownerCount(page, id);
     const count = page.program.instance(id).application.actuals.count;
     item.predicates = predicates(tree, page, id, item.result.declared);
-    const ordinary = parameters(tree, offset, count, requirements, page);
-    let method = new IdList<Type>();
-    if (ordinary !== null) {
-        for (let i: uint32 = 0; i < ordinary.count; i += 1) {
-            method.append(tree.types.item(ordinary, i));
-        }
-    }
-    operationSlots(tree, page, id, method, 1);
-    item.parameters = method.count() === 0 ? null : tree.types.run(method);
+    item.parameters = parameters(tree, offset, count, requirements, page);
     if (owner === null) {
         return;
     }
@@ -816,9 +784,6 @@ export function callTypes(
         const origin = open === null ? null : page.program.types.argument(open.actuals, i);
         const type = argument(tree, forms, scope, origin, page.program.at(actuals, i));
         args.append(tree.types.add(type));
-    }
-    if (args.count() !== 0) {
-        operationSlots(tree, page, id, args, 2);
     }
     return args.count() === 0 ? null : tree.types.run(args);
 }

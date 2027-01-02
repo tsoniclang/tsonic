@@ -167,6 +167,7 @@ function copyPositions(values: Uint32Vector | null): Uint32Vector | null {
 export class TemplatePositions {
     readonly owner: BodyStamp;
     tests: List<WholeTest>;
+    omitted: List<Point>;
     readonly phases: List<PhaseShift>;
     readonly slots: Uint32Vector | null;
     readonly expressions: Uint32Vector | null;
@@ -188,6 +189,7 @@ export class TemplatePositions {
     ) {
         this.owner = owner;
         this.tests = createList<WholeTest>();
+        this.omitted = createList<Point>();
         this.phases = move(phases);
         this.slots = move(slots);
         this.expressions = move(expressions);
@@ -214,6 +216,9 @@ export class TemplatePositions {
         );
         for (let i: uint32 = 0; i < rowCount(this.tests); i += 1) {
             appendRow(result.tests, rowAt(this.tests, i));
+        }
+        for (let i: uint32 = 0; i < rowCount(this.omitted); i += 1) {
+            appendRow(result.omitted, rowAt(this.omitted, i));
         }
         return move(result);
     }
@@ -261,6 +266,9 @@ export class TemplateTypes {
     readonly bindingCount: uint32;
     // Position in Template.whole, before selection renumbers the surviving arrows.
     readonly path: uint32;
+    omittedPhases(): borrow<List<Point>, this> {
+        return this.positions.omitted;
+    }
     wholeTests(): borrow<List<WholeTest>, this> {
         return this.positions.tests;
     }

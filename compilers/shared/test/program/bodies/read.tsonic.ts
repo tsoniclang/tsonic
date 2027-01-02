@@ -8,13 +8,18 @@ import {
     type TestAnswer,
     FromTerm,
     type Language,
-    type Part,
+    Part,
+    Built,
+    FromCaller,
     Supply,
 } from "../../../src/program/targets/needs/answers.js";
 import {
     type Fact,
     type Answer,
     Call as CallNeed,
+    End as EndNeed,
+    Parameter as Extra,
+    type Rule,
     Constant as ConstantNeed,
     Choice as ChoiceNeed,
     Native,
@@ -23,7 +28,7 @@ import {
     Rules,
 } from "../../../src/program/targets/needs/need.js";
 import { type Contract, effectNever, type Range } from "../../../src/program/targets/needs/range.js";
-import { Fixed, WrittenDefinitions } from "../../../src/program/targets/needs/supply.js";
+import { AsWritten, ByParameter, Fixed, WrittenDefinitions } from "../../../src/program/targets/needs/supply.js";
 import { Call } from "../../../src/core/bodies/expressions.js";
 import { RequirementKey } from "../../../src/core/storage/key.js";
 import { ExternalForms } from "../../../src/program/targets/external-forms.js";
@@ -312,6 +317,80 @@ export function frameArguments(assembly: Assembly, selected: Selection, number: 
         appendRow(result, actual.position);
     }
     return move(result);
+}
+
+// The target decides whether it owns the outer operation of a list.
+class EndLanguage implements Language {
+    private readonly names: Rules;
+    private readonly policy: Id<Rule>;
+    private readonly whole: boolean;
+
+    constructor(whole: boolean) {
+        let rules = new Rules();
+        this.policy = rules.add("Explicit consuming operation");
+        this.names = move(rules);
+        this.whole = whole;
+    }
+
+    rules(): borrow<Rules, this> {
+        return this.names;
+    }
+    answer(need: Need, _range: Range): Answer {
+        return is<EndNeed>(need.fact) ? new Extra(this.policy) : new Native();
+    }
+    onClass(_need: Need): boolean {
+        return false;
+    }
+    supply(id: NeedId, need: Need, _subject: TypeId, _grows: boolean): Supply {
+        let parts = createList<Part>();
+        if (is<EndNeed>(need.fact)) {
+            appendRow(parts, new Part(id, this.whole ? null : 0, false));
+        }
+        return new Supply(17, move(parts));
+    }
+}
+
+export function endConstruction(assembly: Assembly, selected: Selection, number: uint32, whole: boolean): boolean {
+    const program: borrow<Program> = assembly.program;
+    const id = new Id<InstanceKey>(number);
+    const needs = new Needs(program, selected);
+    const language = new EndLanguage(whole);
+    const requirements = new Requirements(program, selected, needs, null, language);
+    const definitions = new WrittenDefinitions(program, selected, requirements);
+    const definition = definitions.at(id);
+    const own = definition.own;
+    if (own === null) {
+        return false;
+    }
+    const declared = needs.of(own);
+    for (let i: uint32 = 0; i < declared.count(); i += 1) {
+        const key = declared.at(i);
+        const need = needs.at(key);
+        if (!is<EndNeed>(need.fact) || !program.types.kind(need.subject).same(kindList)) {
+            continue;
+        }
+        const site = rowAt(need.sites, 0);
+        const form = definition.form(key, site, requirements);
+        const direct = requirements.direct(key);
+        if (whole) {
+            return direct !== null && is<ByParameter>(form) && form.requirement.same(direct);
+        }
+        const values = definition.supply(key, site, requirements);
+        if (direct !== null || !is<AsWritten>(form) || rowCount(values) !== 1) {
+            return false;
+        }
+        const outer = rowAt(values, 0);
+        if (!is<Built>(outer) || outer.form !== 17 || rowCount(outer.parts) !== 1) {
+            return false;
+        }
+        const part = rowAt(outer.parts, 0);
+        if (!is<FromCaller>(part)) {
+            return false;
+        }
+        const inner = requirements.at(part.requirement);
+        return requirements.terms().term(inner.subject).same(program.types.argument(need.subject, 0));
+    }
+    return false;
 }
 
 class TestLanguage implements Language {

@@ -6,12 +6,11 @@ import { is, type borrow, type mut, type uint32 } from "@platform/core";
 import { kindUnion } from "@types/domains/domains";
 import type { TypeId } from "@types/rows/type-rows";
 import type { Families } from "../../layout/definitions.js";
-import { concat } from "../../platform/format.js";
 import type { Tree } from "../../tree/tree.js";
 import type { Run } from "../../tree/run.js";
 import { Type } from "../../tree/type.js";
 import type { Forms } from "./typing.js";
-import { argument, parameter, endBound, endOfParameter, witnessSlot, witnessedTrait } from "./generic.js";
+import { argument, parameter, endBound, endOfParameter, releaseRoute } from "./generic.js";
 
 export function releaseArguments(tree: mut<Tree>, forms: Forms, owner: TypeId): Run<Type> | null {
     const families: borrow<Families> = forms.layout.families;
@@ -40,47 +39,19 @@ export function releaseArguments(tree: mut<Tree>, forms: Forms, owner: TypeId): 
 
 export function applyEnd(tree: mut<Tree>, forms: Forms, owner: TypeId, end: mut<TypeEnd>): void {
     const links: borrow<PairIndex> = forms.layout.families.bounds.links;
-    let slots = new EndSlots();
-    bindParameters(tree, forms, owner, links, slots);
+    end.releaseParameters = bindParameters(tree, forms, owner, links);
     end.releaseArguments = releaseArguments(tree, forms, owner);
-    if (slots.parameters.count() !== 0) {
-        end.predicates = bindFields(tree, forms, owner, links, slots);
-        end.releaseParameters = tree.types.run(slots.parameters);
-        if (slots.witnesses !== "") {
-            end.witness = concat("(", concat(slots.witnesses, ")"));
-        }
+    if (end.releaseParameters !== null) {
+        end.predicates = bindFields(tree, forms, owner, links);
     }
 }
 
-// Keep a witness binder and its occurrence on the trait inseparable.
-class EndSlots {
-    parameters: IdList<Type>;
-    witnesses: string;
-    constructor() {
-        this.parameters = new IdList<Type>();
-        this.witnesses = "";
-    }
-    bind(this: mut<EndSlots>, tree: mut<Tree>, position: uint32, action: uint32): string {
-        const word = witnessSlot(position, action);
-        this.parameters.append(tree.types.add(new Type(word, null, null, null)));
-        this.witnesses = concat(this.witnesses, concat(word, ","));
-        return word;
-    }
-}
-
-function bindFields(
-    tree: mut<Tree>,
-    forms: Forms,
-    owner: TypeId,
-    links: PairIndex,
-    slots: mut<EndSlots>,
-): Run<Type> | null {
+function bindFields(tree: mut<Tree>, forms: Forms, owner: TypeId, links: PairIndex): Run<Type> | null {
     const fields = forms.program.fieldsOf(owner);
     if (fields === null || forms.layout.nativeEnd(owner)) {
         return null;
     }
     const families: borrow<Families> = forms.layout.families;
-    const offset = families.arity(forms.program, owner);
     let predicates = new IdList<Type>();
     for (let i: uint32 = 0; i < fields.count; i += 1) {
         if (!families.nestedEnd(forms.program, owner, i)) {
@@ -96,7 +67,7 @@ function bindFields(
                 forms.layout.releaseExecutor(field.type) === null &&
                 forms.layout.releaseExecutor(owner) === null &&
                 forms.layout.stepGroup(owner) === null;
-            const bound = open ? witnessedTrait(name, slots.bind(tree, offset + i, 0)) : name;
+            const bound = open ? releaseRoute(forms.layout, name) : name;
             let bounds = new IdList<Type>();
             bounds.append(tree.types.add(new Type(bound, null, null, null)));
             subject.declared = 0;
@@ -107,7 +78,8 @@ function bindFields(
     return predicates.count() === 0 ? null : tree.types.run(predicates);
 }
 
-function bindParameters(tree: mut<Tree>, forms: Forms, owner: TypeId, links: PairIndex, slots: mut<EndSlots>): void {
+function bindParameters(tree: mut<Tree>, forms: Forms, owner: TypeId, links: PairIndex): Run<Type> | null {
+    let slots = new IdList<Type>();
     const families: borrow<Families> = forms.layout.families;
     const count = families.arity(forms.program, owner);
     const cleanup = forms.program.cleanup(owner);
@@ -119,15 +91,9 @@ function bindParameters(tree: mut<Tree>, forms: Forms, owner: TypeId, links: Pai
         }
         let slot = parameter(i);
         const ordered = families.orderedStorage(forms.program, owner, i);
-        const called = hook === null ? null : endOfParameter(forms.layout, hook, i, true);
-        if (called !== null && hook !== null) {
+        const called = hook === null ? null : endOfParameter(forms.layout, hook, i);
+        if (called !== null) {
             slot.requirement = called;
-            const first = families.groups().instance(hook);
-            for (let action: uint32 = 1; action <= 2; action += 1) {
-                if (families.bounds.witnessed(first, i, action)) {
-                    slots.bind(tree, i, action);
-                }
-            }
         } else if (ordered || forms.program.types.kind(owner).same(kindUnion)) {
             const value = families.argument(forms.program, owner, owner, i);
             const name = endBound(forms.layout, value, ordered);
@@ -137,14 +103,13 @@ function bindParameters(tree: mut<Tree>, forms: Forms, owner: TypeId, links: Pai
                 forms.layout.releaseExecutor(owner) === null &&
                 !forms.layout.nativeEnd(owner) &&
                 forms.layout.stepGroup(owner) === null;
-            slot.requirement = name !== null && open ? witnessedTrait(name, slots.bind(tree, i, 0)) : name;
+            slot.requirement = name !== null && open ? releaseRoute(forms.layout, name) : name;
         }
-        slots.parameters.append(tree.types.add(slot));
+        slots.append(tree.types.add(slot));
     }
+    return slots.count() === 0 ? null : tree.types.run(slots);
 }
 
 export function releaseParameters(tree: mut<Tree>, forms: Forms, owner: TypeId): Run<Type> | null {
-    let slots = new EndSlots();
-    bindParameters(tree, forms, owner, new PairIndex(), slots);
-    return slots.parameters.count() === 0 ? null : tree.types.run(slots.parameters);
+    return bindParameters(tree, forms, owner, forms.layout.families.bounds.links);
 }

@@ -1,6 +1,6 @@
 import { effectNever } from "@program/targets/needs/range";
 import { Witness } from "../../layout/bounds.js";
-import { contractType, structParameters, wrapped } from "./generic.js";
+import { contractType, predicateArgument, structParameters, wrapped } from "./generic.js";
 import { rowAt, rowCount } from "@platform/list";
 import { definitionHome, type OutputModules } from "../../selection/modules.js";
 import { Host } from "@program/targets/control/bodies";
@@ -301,10 +301,7 @@ function staticTrait(tree: mut<Tree>, forms: Forms, first: uint32, instance: uin
         let args = new IdList<Type>();
         for (let j: uint32 = 0; j < head.actuals.count; j += 1) {
             const term = rowAt(forms.layout.families.bounds.arguments, implementation.first + j);
-            const type = valueType(tree, forms, term.type);
-            if (type === null) {
-                return false;
-            }
+            const type = predicateArgument(tree, forms, term);
             args.append(tree.types.add(type));
         }
         result.parameters = tree.types.run(args);

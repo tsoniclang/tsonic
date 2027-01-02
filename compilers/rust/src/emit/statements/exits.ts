@@ -2,7 +2,6 @@ import { splitSignal } from "../cleanup/entries.js";
 import { kindString } from "@types/domains/domains";
 import { PairIndex } from "@base/identity/pair-index";
 import { Call } from "@core/bodies/expressions";
-import type { ExpressionKind } from "@core/bodies/expressions";
 import { BreakLoop, CloseBody, ContinueLoop, ReturnValue, Sequence, ThrowValue } from "@core/bodies/statements";
 import type { StatementKind } from "@core/bodies/statements";
 import { Point } from "@core/bodies/structure";
@@ -10,7 +9,13 @@ import type { StatementRef } from "@core/bodies/structure";
 import { Error, is } from "@platform/core";
 import type { borrow, mut, uint32 } from "@platform/core";
 import { rowAt, rowCount } from "@platform/list";
-import { AsyncSequence, SequenceBody, Task, signalLeft } from "@program/targets/control/bodies";
+import {
+    type PublishedExpression,
+    AsyncSequence,
+    SequenceBody,
+    Task,
+    signalLeft,
+} from "@program/targets/control/bodies";
 import type { Invocation } from "@program/targets/control/bodies";
 import { Path, Raise, Suspension } from "@program/targets/control/events";
 import type { ItemDelivery, Outcome, Use } from "@program/targets/control/events";
@@ -90,7 +95,7 @@ function returnsCall(frame: Frame, page: Source, id: StatementRef, value: Expres
         return false;
     }
     const source = page.body.expression(input.expression);
-    const call: borrow<ExpressionKind<Use, Invocation, Suspension>> = source.kind;
+    const call: borrow<PublishedExpression> = source.kind;
     if (!is<Call<Use, Invocation>>(call) || !call.target.fails || !source.type.same(page.body.signature.result.type)) {
         return false;
     }

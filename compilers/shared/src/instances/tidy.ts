@@ -1,7 +1,7 @@
 import { Call } from "../core/operations/call.js";
 import type { DirectRows, Run } from "../core/storage/run.js";
 import { type Constant, type ConstantId, ScalarConstant } from "../core/storage/constant.js";
-import { BindingRef, type BodyStamps, ExpressionRef, StatementRef } from "../core/bodies/structure.js";
+import { BindingRef, type BodyStamps, ExpressionRef, type Point, StatementRef } from "../core/bodies/structure.js";
 import { type Specialization, Occurrences } from "./occurrences.js";
 import { sealStructure } from "./structure.js";
 import type { Arena } from "../base/identity/arena.js";
@@ -219,9 +219,11 @@ export function positions(body: Body, uses: Uses, ids: Occurrences): TemplatePos
     const keptExpressions = move(expressions).take();
     const keptStatements = move(statements).take();
     const keptBindings = move(bindings).take();
+    let omitted = createList<Point>();
+    const phases = ids.shifts(body, omitted);
     let result = new TemplatePositions(
         prior === null ? owner : prior.owner,
-        ids.shifts(body),
+        move(phases),
         move(keptSlots),
         move(keptExpressions),
         move(keptStatements),
@@ -229,6 +231,7 @@ export function positions(body: Body, uses: Uses, ids: Occurrences): TemplatePos
         statementCount,
         bindingCount,
     );
+    result.omitted = move(omitted);
     if (prior !== null) {
         const tests = prior.wholeTests();
         for (let i: uint32 = 0; i < rowCount(tests); i += 1) {

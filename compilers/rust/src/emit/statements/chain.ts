@@ -1,6 +1,5 @@
 import { IdList } from "@base/identity/list";
 import { Call, Literal, Read } from "@core/bodies/expressions";
-import type { ExpressionKind } from "@core/bodies/expressions";
 import { Evaluate, Sequence } from "@core/bodies/statements";
 import type { StatementKind } from "@core/bodies/statements";
 import type { StatementRef } from "@core/bodies/structure";
@@ -8,6 +7,7 @@ import { Error, is } from "@platform/core";
 import type { borrow, mut, uint32 } from "@platform/core";
 import { rowAt, rowCount } from "@platform/list";
 import {
+    type PublishedExpression,
     AsyncSequence,
     ConstructorBody,
     SequenceBody,
@@ -50,7 +50,7 @@ export function inlineInput(frame: Frame, page: Source, use: Use): boolean {
     ) {
         return false;
     }
-    const leaf: borrow<ExpressionKind<Use, Invocation, Suspension>> = page.body.expression(use.expression).kind;
+    const leaf: borrow<PublishedExpression> = page.body.expression(use.expression).kind;
     return is<Read | Literal>(leaf);
 }
 
@@ -60,7 +60,7 @@ function unitCall(frame: Frame, page: Source, node: Sequence, id: StatementRef):
         return false;
     }
     const source = page.body.expression(statement.value.expression);
-    const call: borrow<ExpressionKind<Use, Invocation, Suspension>> = source.kind;
+    const call: borrow<PublishedExpression> = source.kind;
     if (
         !is<Call<Use, Invocation>>(call) ||
         !call.target.fails ||
@@ -127,9 +127,7 @@ export function writeChain(frame: mut<Frame>, page: Source, node: Sequence, firs
         if (!is<Evaluate<Use>>(statement)) {
             throw new Error("Missing unit statement");
         }
-        const call: borrow<ExpressionKind<Use, Invocation, Suspension>> = page.body.expression(
-            statement.value.expression,
-        ).kind;
+        const call: borrow<PublishedExpression> = page.body.expression(statement.value.expression).kind;
         if (!is<Call<Use, Invocation>>(call)) {
             throw new Error("Missing unit call");
         }

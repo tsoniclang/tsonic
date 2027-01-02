@@ -1,5 +1,4 @@
 import { Wait, Literal, Read, Scalar } from "@core/bodies/expressions";
-import type { ExpressionKind } from "@core/bodies/expressions";
 import { Declare, ReturnValue } from "@core/bodies/statements";
 import type { Sequence, StatementKind } from "@core/bodies/statements";
 import { Point } from "@core/bodies/structure";
@@ -7,8 +6,13 @@ import type { StatementRef } from "@core/bodies/structure";
 import { is } from "@platform/core";
 import type { borrow, uint32, mut } from "@platform/core";
 import { rowAt, rowCount } from "@platform/list";
-import { signalFailed, signalCompleted, signalClosed, Task } from "@program/targets/control/bodies";
-import type { Invocation } from "@program/targets/control/bodies";
+import {
+    type PublishedExpression,
+    signalFailed,
+    signalCompleted,
+    signalClosed,
+    Task,
+} from "@program/targets/control/bodies";
 import { Ordered, EndValue } from "@program/targets/control/cleanup";
 import type { GeneralRef, End } from "@program/targets/control/cleanup";
 import { EntryKey, Finish, ReturnResult, Raise, Path } from "@program/targets/control/events";
@@ -114,7 +118,7 @@ function deliveredValue(frame: Frame, page: Source, use: Use): boolean {
             return false;
         }
     }
-    const kind: borrow<ExpressionKind<Use, Invocation, Suspension>> = expression.kind;
+    const kind: borrow<PublishedExpression> = expression.kind;
     if (is<Scalar<Use>>(kind)) {
         const right: borrow<Use | null> = kind.right;
         return deliveredValue(frame, page, kind.left) && (right === null || deliveredValue(frame, page, right));
@@ -154,7 +158,7 @@ export function terminalAwait(frame: mut<Frame>, page: Source, node: Sequence): 
     ) {
         return false;
     }
-    const wait: borrow<ExpressionKind<Use, Invocation, Suspension>> = page.body.expression(input.expression).kind;
+    const wait: borrow<PublishedExpression> = page.body.expression(input.expression).kind;
     if (
         !is<Wait<Use, Suspension>>(wait) ||
         !sameResumeEnd(frame, page, node, wait.waiting) ||

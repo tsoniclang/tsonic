@@ -7,12 +7,12 @@ import { type borrow, is } from "@platform/core";
 import { rowAt } from "@platform/list";
 import { ArrowForm } from "../../tree/type.js";
 import { Captured, FunctionValue, JobValue } from "../../tree/expression.js";
-import { type Call, type ExpressionKind, FunctionValue as Written } from "@core/bodies/expressions";
+import { type Call, FunctionValue as Written } from "@core/bodies/expressions";
 
 import type { mut, uint32 } from "@platform/core";
 import type { ExpressionId, Frame } from "../frame/frame.js";
-import type { Suspension, Use } from "@program/targets/control/events";
-import type { Invocation, Target } from "@program/targets/control/bodies";
+import type { Use } from "@program/targets/control/events";
+import type { PublishedExpression, Invocation, Target } from "@program/targets/control/bodies";
 import type { ClosureKey } from "@core/storage/key";
 
 export function receiverJob(program: Program, id: ExternalId, position: uint32): boolean {
@@ -52,7 +52,7 @@ export function jobAt(
         return frame.expression(jobEntry(item, false));
     }
     if (is<Captured>(item)) {
-        const kind: borrow<ExpressionKind<Use, Invocation, Suspension>> = page.body.expression(use.expression).kind;
+        const kind: borrow<PublishedExpression> = page.body.expression(use.expression).kind;
         const closure = is<Written<Use>>(kind) ? kind.functionId : null;
         const changes =
             closure !== null && is<Id<ClosureKey>>(closure)

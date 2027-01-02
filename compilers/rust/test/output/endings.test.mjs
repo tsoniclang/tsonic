@@ -1041,8 +1041,12 @@ export function run(task: owned<Task<int32>>): void {
         );
         assert.doesNotMatch(text, /TryRelease<EndWitness> for Option</);
         assert.equal(text.match(/struct Map\w*<T, U>/g)?.length, 1);
+        assert.match(text, /trait TryEndRoute:\s*(?:\w+::)*TryRelease<Self::Via>/);
+        assert.match(text, /impl TryEndRoute for (?:\w+::)*(?:Endpoint|Instant)\s*\{\s*type Via = EndWitness;/);
+        assert.match(text, /impl<T: TryEndRoute> TryEndRoute for Option<T>\s*\{\s*type Via = T::Via;/);
+        assert.doesNotMatch(text, /\bEnd\d+\b/);
         if (forward) {
-            assert.match(text, /fn store<T, End\d+>/);
+            assert.match(text, /fn store<T:\s*(?:\w+::)*TryEndRoute>/);
         }
         runMapEnd(project, "library::run(pending(&ends, 1, false))?;");
     });

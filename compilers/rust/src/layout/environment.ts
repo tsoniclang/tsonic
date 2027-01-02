@@ -1,9 +1,9 @@
 import { Declare, type StatementKind } from "@core/bodies/statements";
-import { type ExpressionKind, FunctionValue } from "@core/bodies/expressions";
+import { FunctionValue } from "@core/bodies/expressions";
 import type { Dispatch } from "@program/targets/selection/dispatch";
 import { type List, rowAt, rowCount } from "@platform/list";
 import type { Input } from "@core/storage/signature";
-import { Host, type Invocation } from "@program/targets/control/bodies";
+import { type PublishedExpression, Host } from "@program/targets/control/bodies";
 import type { ClosureId, ClosureKey, DeliveryKey } from "@core/storage/key";
 import type { Graph } from "@base/order/graph";
 import { PairIndex } from "@base/identity/pair-index";
@@ -69,7 +69,7 @@ function calledOnly(selected: Selection): PairIndex {
             if (initial === null) {
                 continue;
             }
-            const value: borrow<ExpressionKind<Use, Invocation, Suspension>> = body.expression(initial.expression).kind;
+            const value: borrow<PublishedExpression> = body.expression(initial.expression).kind;
             const target = is<FunctionValue<Use>>(value) ? value.functionId : null;
             if (is<Id<ClosureKey>>(target)) {
                 found.insert(target.position, 0, 1);

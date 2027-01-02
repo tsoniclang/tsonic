@@ -11,7 +11,7 @@ import type { Requirements } from "@program/targets/needs/carry";
  * A source number can be a const argument. A computed array extent must be legal in a Rust type. TypeId is no numeric supplier.
  * Map a checked copy to the required Copy or Clone operation. A mention, loan or move alone never requests a clone.
  * Use ordinary destruction only where it implements the selected step. Check a direct local trait on a foreign type
- * before an additional witness. Keep distinct steps on the same type. An explicit step on a container keeps the outer
+ * before the marker on a foreign trait. Select this marker on the original subject. Keep distinct steps on the same type. An explicit step on a container keeps the outer
  * walk and consumes only the elements it owns. Preserve failure, hook receiver, executor and queue at each step.
  * Build clauses from the final ordered requirements. Intern equal native predicates on the same subject, preserving
  * the supply for every occurrence. Only shared transports them through calls. Never infer a missing bound from a use.
@@ -97,6 +97,8 @@ export class Variation {
 export class Bounds {
     readonly witnesses: List<Witness>;
     readonly foreign: PairIndex;
+    /** [lld] Exact supplied leaves requiring the default marker under the same projected operation. */
+    readonly nativeRoutes: PairIndex;
     readonly links: PairIndex;
     readonly arguments: List<Term>;
     readonly clauses: List<Bound>;
@@ -119,8 +121,8 @@ export class Bounds {
         design();
     }
 
-    /** [lld] Whether this requirement has an approved supplied witness at this position. */
-    witnessed(id: InstanceId, position: uint32, operation: uint32): boolean {
+    /** [lld] Whether this position uses a native projection on the original Rust binder. */
+    routed(id: InstanceId, position: uint32, operation: uint32): boolean {
         design();
     }
 

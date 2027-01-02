@@ -1,6 +1,9 @@
 /** [lld]
  * Ask the target for each need and carry the requirements to the callers.
  * When a definition gains a requirement, revisit its callers.
+ * At the declaration, an additional operation on a composed subject is constructed
+ * like an argument whenever the language supplies all outer work. Calls keep
+ * their own argument lists. A request for the entire subject stays direct.
  * A Shape that writes a class, named record or union is a use of its declaration. Carry the requirements
  * placed on that declaration through its arguments, including nested uses, even for a native Shape.
  * Keep method requirements on their own calls. A runtime carrier without a declaration has no such edge.
@@ -90,7 +93,7 @@ export class Requirements {
     test(application: BodyId, need: NeedId, site: Site): TestAnswer | Unreachable {
         design();
     }
-    /** [lld] Direct requirement of a definition, absent for a decomposed shape. */
+    /** [lld] Direct requirement, absent for an operation constructed from its parts or a decomposed shape. */
     direct(need: NeedId): RequirementId | null {
         design();
     }

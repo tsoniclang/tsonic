@@ -5,9 +5,10 @@ import { boundReceiver, boundFresh } from "@source/external";
 import { PairIndex } from "@base/identity/pair-index";
 import { Id } from "@base/identity/id";
 import type { ClosureId, ClosureKey, ExternalKey } from "@core/storage/key";
-import { Call, type ExpressionKind, FunctionValue } from "@core/bodies/expressions";
-import type { Suspension, Use } from "@program/targets/control/events";
+import { Call, FunctionValue } from "@core/bodies/expressions";
+import type { Use } from "@program/targets/control/events";
 import {
+    type PublishedExpression,
     Host,
     Ordinary,
     type Invocation,
@@ -198,7 +199,7 @@ function transfer(
     found: mut<PairIndex>,
 ): boolean {
     const use = rowAt(call.inputs, input);
-    const written: borrow<ExpressionKind<Use, Invocation, Suspension>> = body.expression(use.expression).kind;
+    const written: borrow<PublishedExpression> = body.expression(use.expression).kind;
     const suppliers = rowAt(call.target.suppliers, input);
     if (
         !is<FunctionValue<Use>>(written) ||
@@ -252,7 +253,7 @@ function transfers(layout: Layout, inputs: PairIndex, found: mut<PairIndex>): Re
         const body = selection.body(i, host);
         for (let j: uint32 = 0; j < body.expressionCount(); j += 1) {
             const row = body.expression(body.expressionRef(j));
-            const call: borrow<ExpressionKind<Use, Invocation, Suspension>> = row.kind;
+            const call: borrow<PublishedExpression> = row.kind;
             if (!is<Call<Use, Invocation>>(call)) {
                 continue;
             }

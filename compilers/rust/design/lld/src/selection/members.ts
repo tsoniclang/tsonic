@@ -5,6 +5,7 @@ import type { Families } from "../layout/definitions.js";
  * Reserve generic definition names in their defining modules using the declaration spelling.
  * The declared union pattern connects an actual alternative to its representative. Never infer the correspondence from its spelling.
  * Take the union payload stem from the shared definition for every selected family, with Rust style, loan spelling and collision handling here. Use the declaration stem for the retained generic type.
+ * Reserve and allocate the marker and its distinct total and fallible routes in the generated type namespace.
  * Reserve the static requirement heads before assigning any spelling in the shared type namespace. Allocate only the first name of each witness group and reuse it at later witnesses.
  * Reserve each static trait in the type namespace alongside tagged and dynamic types, in selected order.
  * Claim the enum names and variant spellings once for the selected tagged family. Transfer those spellings to each closed application by the retained arm mapping, including nullable partners.

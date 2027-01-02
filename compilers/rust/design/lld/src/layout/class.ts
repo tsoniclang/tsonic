@@ -22,6 +22,9 @@ export class StructNames {
     unions: UnionNames;
     contracts: List<string>;
     endMarker: string;
+    /** [lld] The native associated marker of each consuming operation has its own local trait. */
+    endRoute: string;
+    tryEndRoute: string;
     constructor(count: uint32) {
         design();
     }
