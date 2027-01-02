@@ -9,7 +9,7 @@ export function typed(program: Program, actual: TypeId): boolean {
     design();
 }
 
-/** [lld] Whether the open form can be written so. A field that cannot gets an extra parameter, a signature a second body with the limit "native form of a signature". */
+/** [lld] Whether the open form can be written so. A field or an input that cannot gets an extra parameter. */
 export function spellable(program: Program, source: Definitions, limits: Limits, written: Written): boolean {
     design();
 }

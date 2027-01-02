@@ -1,31 +1,19 @@
+/** [lld]
+ * The signature of one member, from the need and not from a caller: its inputs and its result with the terms
+ * of the interface, `[UnscopedRef]` or `Loan<TSelf>` as the contract asks, and the executor if an answer in
+ * the range needs it. The interface, the native bound, the policies and the calls use this one signature.
+ */
 import { design } from "../../design.js";
-import type { AppliedAnswer } from "../../layout/generic/applied.js";
-import type { GenericForm } from "../../layout/generic/classes.js";
 import type { Layout } from "../../layout/layout.js";
-import { MemberSignature } from "../../tree/choice.js";
+import type { MemberSignature } from "../../tree/choice.js";
+import type { Need } from "@program/targets/needs/need";
+import type { Type } from "../../tree/type.js";
 
-/** [lld] The signature for the interface, with the names of the first caller. */
-export function openMember(layout: Layout, member: uint32): MemberSignature | null {
+export function memberSignature(layout: Layout, need: Need): MemberSignature {
     design();
 }
 
-/** [lld] The same signature in the policy of a closed type, with the types of Policies.supplies for the parameters. */
-export function closedMember(
-    layout: Layout,
-    member: uint32,
-    type: uint32,
-    own: string,
-    method: uint32 | null,
-): MemberSignature | null {
-    design();
-}
-
-export function appliedMember(
-    layout: Layout,
-    member: uint32,
-    form: GenericForm,
-    own: string,
-    answer: AppliedAnswer,
-): MemberSignature | null {
+/** [lld] The same signature in a struct that answers, with its type for `TSelf` and the arguments of the bound for the parameters of the interface. */
+export function answeringSignature(layout: Layout, need: Need, own: Type, given: Type[]): MemberSignature {
     design();
 }

@@ -1,0 +1,147 @@
+# 1d. Answers for generic definitions
+
+Shared says what a generic definition requires ([Generic definitions](../../../shared/design/hld/definitions.md)). This page says how C# expresses each requirement. `layout/generic/answers.ts` gives these answers, and `layout/generic/supplies.ts` says what a caller needs to supply one. [Generic classes](01c-generic-classes.md) describes the types that result.
+
+## The answers
+
+| Need | Range | Answer |
+|---|---|---|
+| `Call` of a bound member | only own classes that C# stores as structs | native: a static member of the bound |
+| `Call` of a bound member | anything else | parameter: [a type that cannot answer an interface](#a-type-that-cannot-answer-an-interface) |
+| `Call` of a declared function | | native: the arguments and the requirements go on |
+| `Call` of a native operation | one C# declaration for all arguments | native |
+| `Call` of a native operation | several C# declarations | parameter: [a type that cannot answer an interface](#a-type-that-cannot-answer-an-interface) |
+| `Call` of a function value | | parameter: [a function value with a parameter in its type](#a-function-value-with-a-parameter-in-its-type) |
+| `Operate`: `===`, order | numbers, `char` and own structs | native: `IEqualityOperators`, `IComparisonOperators` |
+| `Operate`: arithmetic | numbers | native: `IAdditionOperators` and the others of .NET, in `checked` or `unchecked` as selected |
+| `Operate`: conversion | between whole numbers, or to a floating-point number | native: `CreateTruncating`, `CreateChecked` |
+| `Operate` | anything else | parameter: [a type that cannot answer an interface](#a-type-that-cannot-answer-an-interface) |
+| `Copy`, `End` | only own classes that C# stores as structs | native: a static member of the struct |
+| `Copy`, `End` | anything else | parameter: [a type that cannot answer an interface](#a-type-that-cannot-answer-an-interface) |
+| `Lend` | the loan is an input and no place keeps it | native: `in T`, `ref T` |
+| `Lend` | a place keeps the loan | native: `Loan<T>` |
+| `Lend` | the loan is the result | parameter: [a loan that a caller uses at once or keeps](#a-loan-that-a-caller-uses-at-once-or-keeps) |
+| `Constant` | | parameter: [a value known at compile time](#a-value-known-at-compile-time) |
+| `Shape` | `T \| null`, a list, a class with arguments | native: `Maybe<T>`, `ListBlock<T, TItems>`, `Box<T>` |
+| `Shape` | `T[N]`, `F<T>`, an atomic word | parameter: [a field whose type C# cannot write](#a-field-whose-type-c-cannot-write) |
+| `Choice` | | open: [a choice at compile time](#a-choice-at-compile-time) |
+
+The range decides and not the program. `R extends Rule<int32>` gets a policy if a library has a number that answers `Rule`, also if no call passes one.
+
+## Native members
+
+An interface that only own structs answer is a C# interface with static members. Its first parameter is the type that answers:
+
+    interface Rule { keeps(n: int32): boolean; raise(this: mut<this>): void; }
+    class Above implements Rule { … }
+    function ask<R extends Rule>(rule: mut<R>, n: int32): boolean { rule.raise(); return rule.keeps(n); }
+
+    internal interface Rule<TSelf> where TSelf : struct, Rule<TSelf>
+    {
+        static abstract bool Keeps(in TSelf self, int n);
+        static abstract void Raise(ref TSelf self);
+    }
+    internal struct Above : Rule<Above>
+    {
+        static bool Rule<Above>.Keeps(in Above self, int n) => self.Keeps(n);
+        static void Rule<Above>.Raise(ref Above self) => self.Raise();
+    }
+    internal static bool Ask<R>(ref R rule, int n) where R : struct, Rule<R>
+    {
+        R.Raise(ref rule);
+        return R.Keeps(in rule, n);
+    }
+
+The members are static because C# copies a value that it may only read before it calls an instance member through a bound. The program would then lose a change inside it, for example to a counter in a `Cell`. A static member with an explicit receiver copies nothing. .NET compiles the body for each struct and calls the function directly. The forwarder writes the call as any other call of that function.
+
+**An interface with parameters.** They follow the type that answers, with the policies that the signature needs: `interface Rule<TSelf, K, V, VItems>`. A bound can name any term of the function, also a composed one: `where R : struct, Rule<R, K[], …>` is written with the C# form of `K[]`.
+
+**A member that lends its receiver** has `[UnscopedRef]` on that input, in the interface and in every struct. A member with an answer that keeps the receiver takes `Loan<TSelf>`, and every answer and caller follows that form. The declared origins say so. No use of the program enters.
+
+**Two members of one name.** C# cannot choose between two bounds with a member of the same name. If a declaration has such bounds, the members are named after their interfaces as well, such as `RuleKeeps`. The name plan decides this from the declarations.
+
+**A generic class that answers.** `struct Wrap<K, R> : Rule<Wrap<K, R>, K, uint> where R : struct, Rule<R, K, uint>`. The bounds of the class are those that its members require.
+
+## A type that cannot answer an interface
+
+`int`, `string`, a function value, a shared object and a type of another assembly cannot implement an interface of ours. A runtime struct cannot answer under a condition on its argument, and one struct cannot answer `Keep<T>` and `Keep<U>`. `string` and `bool` have no `IEqualityOperators`. `IEquatable` and the default comparer exist for them, but they call NaN equal to NaN. `CreateTruncating` turns `300.7` into the byte 255, where the closed conversion of C# gives 0.
+
+    static bool Ask<R>(R rule) where R : struct, Rule<R> …      Ask(5)        CS0315
+    static bool Same<K>(K a, K b) where K : IEqualityOperators<K, K, bool> …   Same("a", "a")   CS0311
+
+The caller passes a struct with the operations, the policy of the parameter. [What a policy adds for its type](01c-generic-classes.md#what-a-policy-adds-for-its-type) describes it:
+
+    internal static bool Ask<R, RItems>(in R rule, int n) where RItems : struct, Items<R>, KeepsItems<R> => RItems.Keeps(in rule, n);
+
+Evidence: `member-int`, `member-string`, `member-function`, `member-conditional`, `two-bounds-unify`, `equal-string`, `equal-bool`, `copy-int`, and the rows `IEquatable` and `300.7 to byte` of the programs that run. Speed: equal to a closed function in the native build.
+
+## A function value with a parameter in its type
+
+A function value is a `Binding`. Which functions it can be, and how each is called, follows from its type: a `Binding` of `(x: int32) => int32` and one of `(x: string) => uint32` have different lists. A body that knows only `(x: T) => U` cannot name the list. The caller passes it:
+
+    function map<T, U extends Copy>(items: T[], f: (item: T) => U): U[] { … out.push(f(item)); … }
+
+    internal interface Calls<T, U> { static abstract U Invoke(in Binding function, in T item); }
+
+    internal static ListBlock<U, UItems> Map<T, U, TItems, UItems, FCalls>(in ListBlock<T, TItems> items, Binding f)
+        where TItems : struct, Items<T> where UItems : struct, Items<U> where FCalls : struct, Calls<T, U>
+
+A native delegate would need no parameter. It cannot end what the function owns, and it cannot take the executor only where a function needs it, so it breaks the order of the ends. The interface has the inputs of the function type and the executor if a function of the list needs it.
+
+## A value known at compile time
+
+C# accepts only types as arguments. A number, a flag and the number of a type are passed as a struct that holds the value:
+
+    function half<N extends comptime<uint32>>(): uint32 { return N / 2; }
+
+    internal interface Number<T> { static abstract T Value { get; } }
+    internal readonly struct Number4 : Number<uint> { public static uint Value => 4U; }
+    internal static uint Half<N>() where N : struct, Number<uint> => N.Value / 2U;
+
+The struct is named after its value. All equal values of a type have one struct in the program. A term such as `N - 1` in an argument is a generic struct that computes it: `struct Less1<N> : Number<uint>`. C# expands every call that it sees. A function that calls itself with such a term would not come to an end, so the number is an ordinary input there, `F(n - 1U)`. Shared says where (`expands`). `typeid<T>()` is a `Number<uint>` for each type that asks for it, and all types of a list share one interface. An ordinary `if (N > 4)` stays an `if` on `N.Value`, and the native compiler drops a side.
+
+Evidence: `constant-parameter`, `constant-argument`, `constant-length`.
+
+## A field whose type C# cannot write
+
+C# has no type functions, no length of an array as a parameter, and no type chosen by another type. Such a field gets a type parameter of its own after the policies, named after the field, and a policy if it has something to end:
+
+    struct Atomic<T, TWord>          struct Queue<F, FItems, TEntries, TEntriesItems>          Fixed<T, V4<T>>
+
+Evidence: `type-function`, `constant-length`.
+
+## A loan that a caller uses at once or keeps
+
+A returned loan is a `ref`, which costs nothing. .NET allows no `ref` in an object. A caller that keeps the loan in an object needs a `Loan<T>`, which is an object with the way to the place. The caller passes which of the two it needs:
+
+    at(i: uint32): borrow<T, this> { return this.rows[i]; }
+
+    internal static TOut At<T, TItems, TIn, TOut, TWay>(TIn self, uint i)
+        where TIn : allows ref struct where TOut : allows ref struct
+        where TWay : Way<Keep<T, TItems>, T, TIn, TOut>
+
+    Ref<int> place = …At<…, Ref<Keep<…>>, Ref<int>, Direct<…>>(new(ref k), 1U);
+    Loan<int> kept = …At<…, Loan<Keep<…>>, Loan<int>, Kept<…>>(k, 1U);
+
+The body does its checks once and gives the last step to `TWay.Go(self, step)`. `step` is a struct with the positions that are found already. `Direct` runs it and returns the `ref`. `Kept` stores it. So a lookup runs once, and the kept loan names the place that the call found, also after other changes of the owner.
+
+A function needs this form if it returns a loan with a parameter in its type. A caller that passes the result on has the same parameters. Returning `Loan<T>` always would allocate an object at each use. Repeating the call at each use of a kept loan would repeat the lookup, and it could find another place than the first time.
+
+Evidence: `loan/Program.cs`, with equal speed in the native build.
+
+## A choice at compile time
+
+`if (has<Clone>(x)) { return x.clone(); } return null;` has different statements for two types. C# has a native test, `typeof(T).IsAssignableTo(…)`, but inside it `x` is still a `T` without the member (`choice-branch`, CS1061). A policy with one member for each side has not been tried on all forms. Until that is settled there is one body for each answer, as the shared design provides. Each of these bodies is counted and named in the report.
+
+## What a caller supplies
+
+| The open term in the caller | Supply |
+|---|---|
+| a parameter with the same need | its requirement: `RItems`, or the bound |
+| `T \| null` | `MaybeItems<T, TItems>` from the policy of `T` |
+| a list, a class or a record with parameters | `StoredItems<ListBlock<T, TItems>>`, `StoredItems<Box<T, TItems>>`. A member of a bound: the policy struct of the class with its parameters, `ItemsWrap<K, R, RItems>` |
+| a function of the program for each type, such as `hash`, on a composed term | the policy struct of that form, `ItemsBox<T, TItems>`, which calls the function with the policies of its parts |
+| a number term | the generic struct that computes it |
+| the same term and a body that keeps its loan | `Kept`, otherwise the way that the caller has |
+
+No caller gets a closed body because its argument is composed.

@@ -1,5 +1,5 @@
 import { design } from "../design.js";
-import type { Representatives } from "@program/targets/definitions";
+import type { WrittenDefinition } from "@program/targets/needs/supply";
 import type { UnionSupply } from "@program/targets/publication/select";
 import { type Shapes } from "./size.js";
 import type { BindingRef } from "@core/bodies/structure";
@@ -33,7 +33,7 @@ export function unionInput(shapes: Shapes, body: SelectedBody, id: BindingRef): 
 }
 
 /** [lld] Use the selected result suppliers for direct bodies. Keep an exact whole read as a reference, using Loan<U> for selected result storage or interface delivery. When only the original supplier outlives the call, a direct ref readonly return preserves the loan. Function and interface calls without an exact answer use the common descriptor. Preserve the existing convention for other types. */
-export function selectedResult(groups: Representatives, type: Type, result: Result, whole: boolean): Type {
+export function selectedResult(written: WrittenDefinition, type: Type, result: Result, whole: boolean): Type {
     design();
 }
 
@@ -64,7 +64,7 @@ export function copiedInput(body: SelectedBody, input: uint32): boolean {
 }
 
 /** [lld] A binding that supplies a stored or interface loan, is captured or crosses suspension needs a durable representation of any byref. Use this test for formals, saved operands, declarations, ranges and iteration items. It does not turn an owned binding into a loan. */
-export function retainedLoan(groups: Representatives, storage: Storage): boolean {
+export function retainedLoan(written: WrittenDefinition, storage: Storage): boolean {
     design();
 }
 

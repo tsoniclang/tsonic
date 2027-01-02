@@ -120,6 +120,7 @@ Check the remaining files against this list in both directions.
           bounds.test.mjs
           ends.test.mjs
           forms.test.mjs
+          levels.test.mjs
           products.test.mjs
           results.test.mjs
           shared-bodies.test.mjs
@@ -696,7 +697,7 @@ be expressed. The extension declares the original owner binders and
 constraints. Infer them from the receiver at the call. Never relax the
 CLR escape checks.
 
-[Generic classes](01c-generic-classes.md) describes the one declaration for all applications under rule 62.
+[Generic classes](01c-generic-classes.md) describes the one declaration for all applications under rule 62. [Answers for generic definitions](01d-generic-answers.md) says what C# expresses natively, and where a type parameter is added.
 
 ### Receiver names and storage members
 

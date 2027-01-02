@@ -27,7 +27,6 @@ export class Layout {
      * Each arm takes it directly or reads its Value according to the emitted formal.
      */
     locations: Map<string, Set<uint32>>;
-    keptReceivers: Set<uint32>;
     detached: Set<uint32>;
     /** [lld] First declared method at each closed CLR member signature. */
     members: Map<string, uint32>;

@@ -1,11 +1,8 @@
 import { design } from "../../design.js";
-import { type Routines } from "./routines.js";
-import { Id } from "@base/identity/id";
+import type { Heads } from "./heads.js";
 import type { ImplicitlyCopyable } from "@platform/core";
-import type { InstanceKey } from "@core/storage/key";
 import type { Program } from "@program/rows/program";
 import type { Definitions } from "@program/targets/definitions";
-import type { Selection } from "@program/targets/publication/select";
 import { type TypeId } from "@types/rows/type-rows";
 import { Policies } from "./policies.js";
 import { NativeParameter } from "../scopes.js";
@@ -50,19 +47,15 @@ export class GenericForm {
 }
 
 /** [lld]
- * Every generic declaration of the program, selected before the closed layouts. Policies are a fixpoint:
- * a position has one if a field stores the value in a block, if a written body ends, copies or compares
- * it, or if it goes to a declaration with a policy at that position. Placement, loan cells, interior
+ * Every generic declaration of the program, selected before the closed layouts. Its type parameters and
+ * bounds come from Heads, its policies from Policies. Placement, loan cells, interior
  * words and storage names join over all applications of one declaration.
  */
 export class Generics {
     readonly policies: Policies;
+    readonly heads: Heads;
 
-    constructor(program: Program, selected: Selection, definitions: Definitions, routines: Routines, style: boolean) {
-        design();
-    }
-
-    member(member: uint32): string {
+    constructor(program: Program, definitions: Definitions, heads: owned<Heads>, policies: owned<Policies>, style: boolean) {
         design();
     }
 
@@ -88,16 +81,6 @@ export class Generics {
     }
 
     name(this: mut<Generics>, number: uint32, stem: string): void {
-        design();
-    }
-
-    routine(
-        program: Program,
-        selected: Selection,
-        definitions: Definitions,
-        id: Id<InstanceKey>,
-        taken: mut<Set<string>>,
-    ): NativeParameter[] {
         design();
     }
 }

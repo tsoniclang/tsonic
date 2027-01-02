@@ -648,12 +648,9 @@ selected constructor group, including the absence of a constructor.
 Split a member surface with unsupported storage off on its own. A split
 must not disable sharing among the remaining compatible applications.
 
-Partition a routine group by its native signature before choosing the
-member. A scalar read returns by value. A place returned by reference
-keeps the selected ref or ref readonly result. Distinguish these keys
-from a retained loan descriptor and from an erased union loan. Require
-matching parameter modes, open result and storage operations. Propagate
-each split to callers through Definitions.refine.
+The groups of routines come from shared. Write one body for each, with the
+type parameters that `Requirements.of` lists. A returned loan takes the form
+that the caller names ([part 1d](01d-generic-answers.md)).
 
 Only a nominal occurrence of the matching declaration can introduce
 its product parameters. An open variable bound to a closed product is

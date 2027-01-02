@@ -1,117 +1,38 @@
+/** [lld]
+ * The C# side of each written body: its number, its name and how it takes the executor. Which applications
+ * share a body comes from shared, and the body comes from WrittenDefinitions, for functions and arrows alike.
+ * All applications need the executor: first input. Only some: last input with a default. None: no input.
+ */
 import { design } from "../../design.js";
-import { type Operations } from "./operation.js";
-import { type TypeId } from "@types/rows/type-rows";
-import { Id } from "@base/identity/id";
-import { type Uint32Vector } from "@base/identity/uint32-vector";
-import type { ExpressionRef } from "@core/bodies/structure";
-import type { ExternalKey, InstanceKey, RequirementKey } from "@core/storage/key";
+import type { BodyId } from "@core/storage/key";
+import type { borrow } from "@platform/core";
 import type { Program } from "@program/rows/program";
-import { type SelectedBody } from "@program/targets/control/bodies";
-import type { Definitions, Representatives } from "@program/targets/definitions";
+import type { Requirements } from "@program/targets/needs/carry";
+import type { WrittenDefinition, WrittenDefinitions } from "@program/targets/needs/supply";
 import type { Selection } from "@program/targets/publication/select";
-import type { AppliedPolicies } from "./applied.js";
-import type { OpenCall } from "./contracts.js";
-import { Written } from "../scopes.js";
-import { StoredForms } from "./stored.js";
 
 export class Routines {
-    readonly groups: Representatives;
-
-    constructor(program: Program, selected: Selection, definitions: Definitions, operations: owned<Operations>) {
+    constructor(program: Program, selected: Selection, requirements: Requirements, written: WrittenDefinitions) {
         design();
     }
-
-    operation(target: Id<ExternalKey>): uint32 | null {
+    /** [lld] The body that is written for this application. */
+    first(id: BodyId): BodyId {
         design();
     }
-
-    omits(declaration: uint32, position: uint32): boolean {
+    body(id: BodyId): borrow<WrittenDefinition, this> {
         design();
     }
-
-    spells(program: Program, definitions: Definitions, written: Written): boolean {
+    open(id: BodyId): boolean {
         design();
     }
-
-    requirement(program: Program, source: Definitions, id: Id<InstanceKey>, ref: ExpressionRef): RequirementKey | null {
+    needsExecutor(id: BodyId): boolean {
         design();
     }
-
-    member(program: Program, key: RequirementKey): uint32 {
+    optionalExecutor(id: BodyId): boolean {
         design();
     }
-
-    openCall(member: uint32): borrow<OpenCall | null, this> {
+    /** [lld] Distinguishes the bodies of a definition that is separate. Empty for the first. */
+    suffix(id: BodyId): string {
         design();
     }
-
-    sample(member: uint32): Id<InstanceKey> | null {
-        design();
-    }
-
-    policies(): borrow<AppliedPolicies, this> {
-        design();
-    }
-
-    answering(member: uint32): uint32 {
-        design();
-    }
-
-    answer(type: TypeId, member: uint32): uint32 | null {
-        design();
-    }
-
-    hooked(program: Program, definitions: Definitions, type: TypeId): boolean {
-        design();
-    }
-
-    first(number: uint32): uint32 {
-        design();
-    }
-
-    needsExecutor(selected: Selection, number: uint32): boolean {
-        design();
-    }
-
-    optionalExecutor(number: uint32): boolean {
-        design();
-    }
-
-    open(number: uint32): boolean {
-        design();
-    }
-
-    chosen(target: Id<InstanceKey>): Id<InstanceKey> | null {
-        design();
-    }
-
-    suffix(number: uint32): string {
-        design();
-    }
-
-    applied(body: SelectedBody): boolean {
-        design();
-    }
-
-    separate(body: SelectedBody): boolean {
-        design();
-    }
-
-    body(selected: Selection, number: uint32): borrow<SelectedBody, this | selected> {
-        design();
-    }
-}
-
-function separate(
-    program: Program,
-    selected: Selection,
-    groups: Representatives,
-    stored: StoredForms,
-    closed: mut<Uint32Vector>,
-): boolean {
-    design();
-}
-
-function written(program: Program, selected: Selection, number: uint32, closed: Uint32Vector): uint32 | null {
-    design();
 }

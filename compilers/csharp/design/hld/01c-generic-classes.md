@@ -1,7 +1,7 @@
 # 1c. Generic classes
 
 One C# declaration serves all applications of a generic class or function.
-[Output](01-output.md) holds the tree, the printer and the names.
+[Output](01-output.md) holds the tree, the printer and the names. [Answers for generic definitions](01d-generic-answers.md) says what C# expresses by itself and where it needs one more type parameter.
 
 ## One declaration for each generic class under rule 62
 
@@ -32,7 +32,7 @@ A generic class or generic record has one C# declaration with all its parameters
 
 **Inputs.** An ordinary read of a parameter type is an `in` parameter for every argument: `internal void Append(in K key, V value, Placement place)`. A fixed scalar in the same signature stays a value. Keep owned arguments, explicit copies, writable places, retained loans and the native return form. Use the open self type for the receiver and for each matching occurrence in the signature.
 
-**Second bodies of one method.** They follow the five reasons of rule 62. A body that needs a fixed argument is a static method of the function container of the module whose first input names that application. A second constructor body is a static factory. One limit of C# has a key of its own: an end that waits, because `Items.Release` is synchronous.
+**One body for each method.** An extra type parameter carries what differs, under one of the rules of [part 1d](01d-generic-answers.md). Shared proves the body that is written. C# has no rule of its own that keeps closed types.
 
 ## How a generic definition gets its types
 
@@ -45,9 +45,9 @@ So one function spells both, and a generic body and its closed callers agree wit
 
 - A struct of a generic declaration implements `StoredValue` and is an element under `StoredItems`, also for arguments without an end. `Releases` is a constant made from the policies of its arguments, so a block of plain rows has no loop at its end.
 - The placement behind a managed box, a loan cell, an interior word and the names of the storage operations hold for all applications if one of them needs them.
-- Where the rule cannot hold, a field gets a parameter of its own, as above. A fixed array of a parameter type and an atomic word are such fields. A signature with such a type is a second body under the named limit "native form of a signature".
+- Where the rule cannot hold, a field gets a parameter of its own, as above. A fixed array of a parameter type and an atomic word are such fields. A function with such a type in its signature has the same parameter.
 
-**Values of a parameter type.** They have three operations, and one function writes each: a transfer `Transfer.Take(ref value)`, a copy `KItems.Copy(value)` and an end `KItems.End(ref value)`. A body that only moves, lends, ends, copies or compares such values has the same text for every argument. A conversion, arithmetic, an order, a text built from the value, a type test or a branch on the type depends on the argument. Which parameter positions a body depends on is found once in shared for C# and Mojo, and a call carries the dependence of the callee to its caller.
+**Values of a parameter type.** They have three operations, and one function writes each: a transfer `Transfer.Take(ref value)`, a copy `KItems.Copy(value)` and an end `KItems.End(ref value)`. A body that only moves, lends, ends, copies or compares such values has the same text for every argument. An operator is a need of its own ([part 1d](01d-generic-answers.md#the-answers)). Shared finds the needs and carries them to the callers.
 
 **One policy for each type.** A closed type has one policy struct in the whole program. It is `PlainItems<T>` or `StoredItems<T>` if the type needs nothing else, otherwise a generated struct that implements `Items` and every work that the program asks of this type. So `Map<string, int>` and a `Row<string, int>` inside it name the same policy, and the rule above holds for policies too. `Items` compares as well: `KItems.Same(left, right)` is the comparison of the type, with the operator `==` for a floating-point number, because `Equals` treats two NaN values as equal.
 
@@ -100,75 +100,18 @@ A union with parameters is one struct as well: `Result<T, TItems>` for `type Res
 
 `layout/union.ts` decides the number (`armTag`, and `storedTag` for a value that exists already).
 
-## Native requirement calls under rule 62
+## Calls in a generic definition
 
-A shared body calls a function of an interface through the policy of the parameter, as it does for a chosen function ([below](#what-a-policy-adds-for-its-type)):
+A call of a bound member uses the native bound if only own structs can answer it, and the policy of the parameter otherwise ([part 1d](01d-generic-answers.md#native-members)).
 
-    interface Step { next(this: mut<this>, n: int32): int32; }
-    function advance<R extends Step>(value: mut<R>, n: int32): int32 { return value.next(n); }
-
-    internal interface NextItems<T> { static abstract int Next(ref T self, int n); }
-
-    internal static int Advance<R, RItems>(ref R value, int n) where RItems : struct, Items<R>, NextItems<R>
-    {
-        return RItems.Next(ref value, n);
-    }
-
-    internal readonly struct ItemsFirst : Items<First>, NextItems<First>
-    {
-        public static int Next(ref First self, int n) => self.Next(n);
-    }
-
-This is the only form. A struct constraint such as `where R : struct, IStep` cannot serve a number, a text or a class of another assembly, so it would need a second form beside it. .NET compiles the body for each struct policy and calls the function directly. There is no interface object, no allocation and no dynamic lookup. `value` goes by `ref` if the function changes it and by `in` otherwise.
-
-The member takes its inputs and its result from a function that answers. All types that answer have to agree on them. The own type can differ, where it stands alone: `merge(other: this)`, and the parameters of the interface can. A body keeps its closed types if they do not agree, if the function has type parameters of its own, if it needs the executor, or if the type is a class with one shared object.
-
-**An interface with parameters.** The bound can name other parameters of the function, such as `R extends Rule<K, V>`. The interface of the member then has these parameters too, after the own type and with the policies that its signature needs:
-
-    interface Rule<K, V> { take(this: mut<this>, facts: mut<Facts<K, V>>, n: uint32): boolean; }
-    function run<K, V, R extends Rule<K, V>>(rule: mut<R>, facts: mut<Facts<K, V>>): boolean { return rule.take(facts, 1); }
-
-    internal interface TakeItems<R, K, V, VItems> where VItems : struct, Items<V>
-    {
-        static abstract bool Take(ref R self, ref Facts<K, V, VItems> facts, uint n);
-    }
-
-    internal static bool Run<K, V, R, VItems, RItems>(ref R rule, ref Facts<K, V, VItems> facts)
-        where VItems : struct, Items<V> where RItems : struct, Items<R>, TakeItems<R, K, V, VItems>
-    {
-        return RItems.Take(ref rule, ref facts, 1U);
-    }
-
-Shared supplies the open signature of every such call with its requirement. The names of the parameters are those of the first function that makes the call. Two calls share one member if their bounds are applications of the same interface and agree on each argument that is a closed type. Each other argument of the bound is one parameter of the calling function, and no parameter stands there twice.
-
-A value of such a parameter goes to the member as `in V` for reading, as `ref V` for changing and as `V` for keeping it. The policy of a closed type writes its closed types at the same places and passes the input on.
-
-A body keeps its closed types under the reason of a named limit in these cases: an argument of the bound is a composed type such as `K[]`, the signature contains `V | null` or a fixed array of a parameter, or the function returns a loan of a type with parameters.
-
-**A generic class that answers for an interface.** All applications of the class share one policy. It has the parameters of the class and passes them on:
-
-    class Wrap<K, R extends Rule<K, uint32>> implements Rule<K, uint32> { rule: R; take(key: K, value: uint32): uint32 { … } }
-    function both<K, R extends Rule<K, uint32>>(rule: Wrap<K, R>, key: K): uint32 { return run(rule, key, 3); }
+**A policy of a generic class.** A generic class that answers through a policy has one policy struct for all its applications. It has the parameters of the class and passes them on:
 
     internal readonly struct ItemsWrap<K, R, RItems> : Items<Wrap<K, R, RItems>>, TakeItems<Wrap<K, R, RItems>, K, uint>
-        where RItems : struct, Items<R>, TakeItems<R, K>
+        where RItems : struct, Items<R>, TakeItems<R, K, uint>
 
-So `both` has one body, which calls `Run<K, uint, Wrap<K, R, RItems>, ItemsWrap<K, R, RItems>>`. The parameters of the interface are read from the function of the class that answers. The class keeps one policy for each closed type if that function needs closed types itself, or if its signature gives a composed type for a parameter of the interface. Then a body that gives `Wrap<K, R>` to such a parameter also keeps its closed types. `layout/generic/applied.ts` collects these classes, and `layout/generic/asking.ts` the parameters whose policies have such a member. A function chosen for each closed type, such as `hash`, has no generic form: its callers keep closed types when they give it a composed type.
+**Arrows.** Shared gives the written body of each arrow beside that of the function. An arrow is one C# method with the type parameters of the function around it. `(): uint32 => typeid<T>()` reads the number that the function got. An arrow in which nothing names a parameter has no type parameters.
 
-**Arrows.** An arrow in which no type, type identity, compile-time choice, call or requirement names a parameter is written once for all applications of the function around it. The environment, the dispatch and the calls then name the arrow of the body that is written (`layout/generic/arrows.ts`). The same holds for the arrows inside it. An arrow that names a parameter keeps the function around it closed: `(): uint32 => typeid<T>()` has one body for each `T`.
-
-**Native operations that only keep their inputs.** The constructor of `Allocation<H, T>` keeps its values and ends none of them, so its call has no executor. Its declaration says so: `keeps: true` for the inputs and `reenters: false` for the operation. Shared reads both for each operation (`needsExecutorExternal`). An operation that ends a value of the program before it returns, such as one that replaces a stored value, must not state `reenters: false`. If the value of one application then ends with the executor, that application has a call of its own.
-
-**Closed bodies.** A body with closed types asks for no policy of a parameter.
-
-**A receiver that an answer keeps.** One class can keep a loan of itself where another one only uses it. All answers of a member take the receiver in one form. If at least one of them keeps it, the member takes a `Loan<R>`, and every caller supplies that loan:
-
-    internal interface LeaveItems<R, K, V> { static abstract bool Leave(Loan<R> self, ref Facts<K, V> held, in Id scope); }
-    public static bool Leave(Loan<Scan> self, ref Facts<Id, Mark> held, in Id scope) => ScanFunctions.Leave(ref self.Value, ref held, in scope);
-
-If a caller keeps the result of a member, the member returns a `Loan<Body>`. All answers then do so, and a caller that only reads the result writes `.Value`.
-
-`keptReceivers` in `emit/module.ts` collects these members before the first body is written. `keptReceiver` in `emit/types/signature.ts` answers for the call.
+**Native operations that only keep their inputs.** The constructor of `Allocation<H, T>` keeps its values and ends none of them, so its call has no executor. Its declaration says so: `keeps: true` for the inputs and `reenters: false` for the operation. Shared reads both for each operation (`needsExecutorExternal`). An operation that ends a value of the program before it returns, such as one that replaces a stored value, must not state `reenters: false`. Such an operation takes the executor as an optional last input, as a function does.
 
 A C# signature has no failure mode. A selected failure keeps its local cleanup and handler. Where the written body has a continuation for an end that is total in one application, the same handler stands there and never runs.
 
@@ -188,15 +131,7 @@ A field that a parameter writes ends through its policy, and a field with a stru
 
 A declaration that contains itself, such as `class Tree<T> { value: T; kids: Tree<T>[]; }`, implements `PendingAction` itself. `End()` is `Work<Tree<T, TItems>>.Run(ref this)`, and its list goes to the stack of the pending ends as a `ListStep<Tree<T, TItems>, …>`. So the depth of a tree does not become the depth of the call stack. A cycle that only closes through an argument, such as a `Scope` in the `Map<string, Scope>` of a `Scope`, ends in nested calls. Its depth is the depth of the value.
 
-The cleanup of the author can need a closed body, for example since it calls `allocator.release` or computes with a value of a parameter. Then there is one body for each application, and C# has no way to choose between them by the arguments alone. The struct gets one more type parameter for the end. It is an empty struct that forwards to the body of that application, so the call is direct and costs no field:
-
-    internal struct AllocatedList<T, A, TEnd> where TEnd : struct, EndHook<AllocatedList<T, A, TEnd>>
-    {
-        internal void End() { TEnd.End(ref this); … }
-    }
-    internal readonly struct HookAllocatedListUint8Heap : EndHook<AllocatedList<byte, Heap<byte>, HookAllocatedListUint8Heap>>
-
-A body that names such a type with parameters of its own is closed as well, as it is for every other extra parameter. A cleanup that has one body for all applications stays a method of the struct.
+The cleanup of the author is a method of the struct. What it requires, such as `release` of an allocator, is a requirement of the class: `struct AllocatedList<T, A, TItems> where A : struct, Allocator<A, T>`.
 
 A cleanup can keep a loan of its receiver in an object, such as `let edit = new Edit(this.child)`. Such a cleanup takes a `Loan` of the struct. `End()` moves the struct into a cell for the call and puts it back before the fields end, also when the cleanup fails. So a field that the cleanup changed ends with its new value. A struct without parameters does the same.
 
@@ -232,26 +167,9 @@ The class and the second method of a function that waits or yields have the type
 
 A native call that serves all applications of a class, such as the constructor of `Allocation<H, T>`, only keeps its inputs. It ends none of them and has no executor.
 
-## Two physical forms of one function
+## The result that is a loan
 
-C# has two forms for a loan. A `ref` is an address and costs nothing, but .NET allows no `ref` in an object. A loan that an object keeps is a `Loan<T>`. Most functions need one of the two. `Rc.deref` needs both: one caller reads the result at once, another one stores it in a cursor.
-
-    internal static ref T Deref<T, TItems>(this in Rc<T, TItems> @this) where TItems : struct, Items<T>
-    internal static Loan<T> DerefLoan<T, TItems>(this Loan<Rc<T, TItems>> self) where TItems : struct, Items<T>
-
-Such a function has a body for each physical form that the program uses. `layout/generic/stored.ts` finds the form of a body:
-
-- It starts from two facts of shared for the result and for each declared binding: the loan is stored, or the loan goes to an interface.
-- A caller names the form that it calls. So the forms of the called bodies belong to the form of the caller. Repeat this until no function gets another form. Each round starts at the forms of the round before, so two bodies that differ stay different. The forms are counted for each function: the same number in two functions counts twice. A call through a policy is left out, because the policy names the function.
-- A type argument is never an input. Two applications with the same facts share one body.
-
-The plain form keeps the name of the source. The name of the other one ends in `Loan`. A third form of a caller has the number 2 after it. The two names differ everywhere, because C# prefers a member of a struct to an extension method of the same name.
-
-A cleanup hook has one caller, the `End` of its struct. If the hook has two physical forms, the class gets the parameter `TEnd`, as in "The end of a generic struct".
-
-A function that returns its parameter as a loan, `at(i): borrow<T>`, lends the whole value for every argument. Its result is `ref readonly T` also where `T` is a union, and the caller makes a loan of an alternative itself if it needs one.
-
-Each additional body counts under reason 5 of rule 62 with the name "stored reference". Without this split one stored use would turn every `Deref` into a `Loan<T>`, and a cleanup would need its receiver in a managed cell. Shared has no such split: Rust and Mojo write both uses with one lifetime parameter.
+C# has two forms for a loan. A `ref` is an address and costs nothing, but .NET allows no `ref` in an object. A loan that an object keeps is a `Loan<T>`. A function that returns a loan has one body, and its caller says which form it needs ([part 1d](01d-generic-answers.md#a-loan-that-a-caller-uses-at-once-or-keeps)). Such a function lends the whole value for every argument, also where `T` is a union. The caller makes a loan of an alternative itself if it needs one.
 
 ## Lists and native operations in generic definitions
 
@@ -312,8 +230,6 @@ A shared body cannot write `==` between two values of a parameter, and it cannot
 
 A closed type at such a parameter has one policy in the whole program, `CompilerServices.ItemsUint32`. It implements every interface asked of this type, and each member calls the function that the program selected for it. Every other container of the type names the same policy, so `List<uint>` stays one type. Copy and end come from the policy that the type has without these members. A type that only moves has no `Copy` there, and `Items<T>` answers for it.
 
-A body stays closed if it compares a parameter by order, computes with it, converts a number to it or from it, or passes a type that contains a parameter where a member is asked.
-
 ## Physical dependencies and loading cycles
 
 Complete the walk over the stored fields before selecting declarations that only type arguments mention. Traverse every emitted argument transitively, even when its layout has no other use.
@@ -331,7 +247,7 @@ Often no value of the argument is stored at all. `Key<Row>` only says which tabl
     class Edge { next: Key<Row>; }          struct Edge { Key next; }
     class Row { edge: Edge; }               struct Row { Edge edge; }
 
-If an argument for such a parameter closes a cycle in the program, the struct does not have the parameter: `struct Key { uint index; }`. The source has checked already that no index goes to another table. `layout/generic/loading.ts` decides this once for the declaration, before any form. A field of another declaration that passes the parameter on loses it as well. A body that uses the parameter in any other place, such as `make<Row>(): Row[]`, has one body for each application. All other parameters stay, also unused ones.
+If an argument for such a parameter closes a cycle in the program, the struct does not have the parameter: `struct Key { uint index; }`. The source has checked already that no index goes to another table. `layout/generic/loading.ts` decides this once for the declaration, before any form. A field of another declaration that passes the parameter on loses it as well. A function that uses it elsewhere, such as `make<Row>(): Row[]`, has the parameter itself. All other parameters stay, also unused ones.
 
 A cycle through a stored argument remains. Find the cycles through two or more declarations once, in the order of the program, and cut each at its first field whose class is generic and whose storage needs no parameter that lies on the cycle.
 
