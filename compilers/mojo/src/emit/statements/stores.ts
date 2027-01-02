@@ -201,7 +201,7 @@ function replaceAt(
                     owned;
                 if (!staged && reading.body.binding(input).mode.owned()) {
                     const named = followed(frame.link.tree, value);
-                    const planned = frame.link.layout.ends(type);
+                    const planned = frame.link.layout.ended(type);
                     const incoming = named || !planned ? value : frame.temporary(value, false);
                     given = named || planned ? movedOut(frame.link, type, incoming) : incoming;
                 }

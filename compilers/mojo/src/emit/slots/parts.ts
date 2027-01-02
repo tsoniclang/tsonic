@@ -154,7 +154,7 @@ export function leaveParts(frame: mut<Frame>, type: TypeId, object: ExpressionId
     if (consuming(frame, type) !== null) {
         return;
     }
-    let empties = frame.link.layout.ends(type);
+    let empties = frame.link.layout.ended(type);
     const count = frame.link.layout.fields.count(type);
     for (let i: uint32 = 0; i < count && !empties; i += 1) {
         const field = frame.link.layout.fields.at(type, i);

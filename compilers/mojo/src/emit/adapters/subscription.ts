@@ -102,7 +102,7 @@ function callback(link: mut<Link>, id: ExternalId, type: TypeId, end: boolean): 
 
 function delivery(link: mut<Link>, id: ExternalId, type: TypeId, cell: ExpressionId): ExpressionId {
     const call = callback(link, id, type, false);
-    const end = link.layout.ends(type) ? callback(link, id, type, true) : null;
+    const end = link.layout.ended(type) ? callback(link, id, type, true) : null;
     return supplied(link, type, cell, call, end);
 }
 

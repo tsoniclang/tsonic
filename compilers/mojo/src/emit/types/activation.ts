@@ -125,7 +125,7 @@ export function activation(
     if (close !== null) {
         methods.append(link.tree.methods.add(new Method("close", conventionChange, null, close)));
     }
-    if (is<Task>(body.form) && link.layout.ends(inner)) {
+    if (is<Task>(body.form) && link.layout.ended(inner)) {
         const drop = dropping(link, body.number, inner);
         methods.append(link.tree.methods.add(drop));
     }

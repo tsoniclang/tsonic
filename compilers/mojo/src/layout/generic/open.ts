@@ -3,7 +3,8 @@
 // one for all applications, and a body never asks from which of them it was read.
 import { Id } from "@base/identity/id";
 import { type Uint32Vector, zeros } from "@base/identity/uint32-vector";
-import { type borrow, is, move, type mut, type owned, type uint32 } from "@platform/core";
+import { Cleanup } from "@core/storage/layout";
+import { type borrow, type ImplicitlyCopyable, is, move, type mut, type owned, type uint32 } from "@platform/core";
 import { type List, rowAt, rowCount } from "@platform/list";
 import type { Program } from "@program/rows/program";
 import type { Requirements } from "@program/targets/needs/carry";
@@ -18,6 +19,7 @@ import { ownStruct } from "../class.js";
 import type { Releasing } from "../release.js";
 import { dispatched } from "../union.js";
 import { onlyNumbers } from "./answers.js";
+import type { Generics } from "./classes.js";
 import type { Fields } from "./fields.js";
 import type { Choice, Terms } from "./terms.js";
 
@@ -27,6 +29,18 @@ const bitPlan: uint32 = 4;
 const bitThrows: uint32 = 8;
 const bitExecutor: uint32 = 16;
 const ownLoans: uint32 = 3;
+
+// What the hook of a class adds to its end.
+export class Hook implements ImplicitlyCopyable {
+    readonly runs: boolean;
+    readonly throws: boolean;
+    readonly executor: boolean;
+    constructor(runs: boolean, throws: boolean, executor: boolean) {
+        this.runs = runs;
+        this.throws = throws;
+        this.executor = executor;
+    }
+}
 
 // What the program says about its closed types.
 export class Closed {
@@ -42,6 +56,20 @@ export class Closed {
         this.facts = selection.facts;
     }
 
+    // The hook of a class, by one of its applications.
+    hook(program: Program, type: TypeId): Hook {
+        const cleanup = program.types.open(type) ? null : program.cleanup(type);
+        const hook = is<Cleanup>(cleanup) ? cleanup.hook : null;
+        if (hook === null || !this.facts.index.body(hook.position)) {
+            return new Hook(false, false, false);
+        }
+        return new Hook(
+            true,
+            this.releasing.hookThrows(type),
+            this.facts.needsExecutor(this.facts.bodies.instance(hook)),
+        );
+    }
+
     bits(type: TypeId): uint32 {
         const reads: uint32 = this.reads.at(type.position) !== 0 ? bitReads : 0;
         const changes: uint32 = this.changes.at(type.position) !== 0 ? bitChanges : 0;
@@ -55,15 +83,32 @@ export class Closed {
 export class Open {
     // By type: its bits. A class without arguments of its own here, such as the Row of Row<T>, is a type like any other.
     private bits: Uint32Vector;
+    // By the declaration of a class: the bits of its hook.
+    private hooks: Uint32Vector;
 
-    constructor(program: Program, fields: Fields, requirements: Requirements, terms: Terms, closed: Closed) {
+    constructor(
+        program: Program,
+        generics: Generics,
+        fields: Fields,
+        requirements: Requirements,
+        terms: Terms,
+        closed: Closed,
+    ) {
         const count = program.types.count();
         this.bits = zeros(count);
+        this.hooks = zeros(count);
         for (let i: uint32 = 0; i < count; i += 1) {
             const type = new Id<TypeRow>(i);
             if (!program.types.open(type)) {
                 const known = closed.bits(type);
                 this.bits.replace(i, known);
+                const hook = closed.hook(program, type);
+                if (hook.runs) {
+                    const first = generics.first(type).position;
+                    const own = bitPlan | (hook.throws ? bitThrows : 0) | (hook.executor ? bitExecutor : 0);
+                    const all = this.hooks.at(first) | own;
+                    this.hooks.replace(first, all);
+                }
             } else if (dispatched(program.types.kind(type)) || produces(program.types.kind(type))) {
                 // Function values, interface values and tasks own an object of the heap.
                 this.bits.replace(i, bitPlan);
@@ -89,7 +134,8 @@ export class Open {
             for (let i: uint32 = 0; i < count; i += 1) {
                 const type = new Id<TypeRow>(i);
                 if (program.types.open(type) && !is<Variable>(program.types.at(type).shape)) {
-                    const next = this.bits.at(i) | this.parts(program, fields, type);
+                    const hook = this.hooks.at(generics.first(type).position);
+                    const next = this.bits.at(i) | hook | this.parts(program, fields, type);
                     moved = moved || next !== this.bits.at(i);
                     this.bits.replace(i, next);
                 }
@@ -154,6 +200,12 @@ export class Open {
             }
         }
         return all;
+    }
+
+    // The bits of the hook that the struct of a type runs first.
+    hook(generics: Generics, type: TypeId): Hook {
+        const bits = this.hooks.at(generics.first(type).position);
+        return new Hook(bits !== 0, (bits & bitThrows) !== 0, (bits & bitExecutor) !== 0);
     }
 
     reads(type: TypeId): boolean {

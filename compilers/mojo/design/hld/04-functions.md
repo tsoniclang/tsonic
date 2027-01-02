@@ -202,6 +202,7 @@ alternative. Inspect the generated types and run the chosen calls.
 - Use Outside.gives on the closed type to admit an incoming supplier. Give it a typed receiver, a call entry and one consuming end. Preserve the source signature, results, failure and executor answers for each entry. A read that needs the original address stays a `ref` on the dispatch method. Its stored thin entry takes a typed immutable pointer because a `ref` parameter would make the function generic in its origin. Lend the same place under G1 for the authorized lifetime. No copy or change of access occurs.
 - Lend the existing typed record or transfer its owner. Keep the capture address stable through its last access. Use the tag to select the matching field before a read, call or consuming end.
 - Dispatch end once at the checked action, even without invocation. For `move(()=>f(a,b))` end b then a, including on error. Free only a separate block.
+- An arrow that a body with parameters makes has one number for each application, and its value is made by `made` of the struct that the alias chooses ([01a](01a-generic-answers.md#a-function-value-in-a-body-with-parameters)).
 - Store each capture by position as `capture_N`, including loans. The routine beside its environment takes that pointer first. Omit both for an empty environment.
 - A callable has the same closed representation when stored in an aggregate or passed as an argument.
 

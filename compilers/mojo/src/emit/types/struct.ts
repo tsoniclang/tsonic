@@ -146,7 +146,7 @@ function releasing(link: mut<Link>, type: TypeId, standalone: boolean): Method {
         const field: Field = link.layout.fields.at(type, position - 1);
         const inside = field.type;
         const parameter = fieldParameter(link, type, position - 1);
-        if (!field.content.owned() || (!parameter && !link.layout.ends(inside))) {
+        if (!field.content.owned() || (!parameter && !link.layout.ended(inside))) {
             continue;
         }
         const name = link.names.structs.field(type, field.name);

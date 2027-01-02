@@ -677,7 +677,7 @@ function callbackMethod(link: mut<Link>, type: TypeId, owned: boolean, fresh: bo
 
 function callbackEnd(link: mut<Link>, type: TypeId): Method {
     let statements = new IdList<Statement>();
-    if (link.layout.ends(type)) {
+    if (link.layout.ended(type)) {
         const self = link.tree.addExpression(receiver);
         const value = member(link.tree, self, "f");
         let given = new IdList<Expression>();
@@ -808,7 +808,7 @@ export function writeDispatch(link: mut<Link>, type: TypeId): void {
             methods.append(link.tree.methods.add(method));
         }
     }
-    if (link.layout.ends(type)) {
+    if (link.layout.ended(type)) {
         const method = releasing(link, type);
         methods.append(link.tree.methods.add(method));
     }

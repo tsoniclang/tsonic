@@ -43,7 +43,7 @@ export function recordChoice(link: Link, type: TypeId): boolean {
     if (
         !fieldChoice(link, type) ||
         !link.program.implicit(type) ||
-        link.layout.ends(type) ||
+        link.layout.ended(type) ||
         link.layout.reads(type) ||
         link.layout.changes(type)
     ) {

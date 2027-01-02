@@ -166,7 +166,7 @@ export function storage(
     if (boundEnd(frame.link, element, carrier.element)) {
         return openRelease(frame.link, carrier.element, result);
     }
-    if (!frame.link.layout.ends(carrier.element)) {
+    if (!frame.link.layout.ended(carrier.element)) {
         return runtimeCall(frame.link, runtimeEndvalue, result);
     }
     return released(frame.link, carrier.element, result, frame.loop);

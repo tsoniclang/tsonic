@@ -157,7 +157,7 @@ function accept(link: mut<Link>, frame: InstanceId, root: ExpressionId, loop: Ex
     for (let i: uint32 = 0; i < 2; i += 1) {
         const type = inputType(link, frame, i);
         const call = callback(link, type, i === 0, false);
-        const end = link.layout.ends(type) ? callback(link, type, i === 0, true) : null;
+        const end = link.layout.ended(type) ? callback(link, type, i === 0, true) : null;
         given.append(supplied(link, type, root, call, end));
     }
     // A retained owner and a transferred background task already have their liveness policy.

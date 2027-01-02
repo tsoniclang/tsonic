@@ -116,7 +116,7 @@ function releasing(link: mut<Link>, id: ClosureId): Method {
     for (let position = captureCount(link, id); position > 0; position -= 1) {
         const slot = captureSlot(link, id, position - 1);
         const fieldType = slot.type;
-        if (!slot.content.owned() || !link.layout.ends(slot.type)) {
+        if (!slot.content.owned() || !link.layout.ended(slot.type)) {
             continue;
         }
         const name = captureName(position - 1);

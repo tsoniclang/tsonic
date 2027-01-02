@@ -125,7 +125,7 @@ export function emptyLiteral(frame: Frame, node: Construct<Use>, use: Use | null
     return (
         frame.link.program.types.kind(receiver.type).same(kindList) &&
         !receiver.storage.partial &&
-        !frame.link.layout.ends(receiver.type) &&
+        !frame.link.layout.ended(receiver.type) &&
         (saved === null || (saved.position === node.receiver.position && samePoint(use.handoff, use.observe)))
     );
 }

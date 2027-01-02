@@ -85,7 +85,7 @@ export function homes(link: mut<Link>, body: SelectedBody): List<Home> {
         }
         const register =
             field !== null && !rights.sharedCell && !row.mode.mutable() && scalar(link.program.types.kind(row.type));
-        const release = row.mode.owned() && link.layout.ends(row.type);
+        const release = row.mode.owned() && link.layout.ended(row.type);
         const capturedLoan = field !== null && !row.mode.owned() && captureIndex(body.signature, position) !== null;
         // An absent arm has nothing to end, and Mojo asks for the end of every value that it follows.
         const absentArm =

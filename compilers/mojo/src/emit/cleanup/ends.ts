@@ -80,7 +80,7 @@ export function endRaises(reading: Reading, frame: Frame, end: End): boolean {
 
 // The item of a producer that nobody has taken.
 function endOffer(reading: Reading, frame: mut<Frame>, value: BindingRef): void {
-    if (!frame.link.layout.ends(reading.body.binding(value).type)) {
+    if (!frame.link.layout.ended(reading.body.binding(value).type)) {
         return;
     }
     // The item stands in the base of the frame until someone takes it.
@@ -130,7 +130,7 @@ export function writeEnd(
         return false;
     }
     if (is<EndRange>(end)) {
-        if (!frame.link.layout.ends(end.element)) {
+        if (!frame.link.layout.ended(end.element)) {
             return false;
         }
         const removed = frame.removed;
@@ -144,7 +144,7 @@ export function writeEnd(
         endOffer(reading, frame, end.value);
         return false;
     }
-    if (end.hook === null && !frame.link.layout.ends(end.type)) {
+    if (end.hook === null && !frame.link.layout.ended(end.type)) {
         return false;
     }
     const root = end.value.root;

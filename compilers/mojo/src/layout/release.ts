@@ -78,6 +78,8 @@ export class Releasing {
     private readonly own: Uint32Vector;
     // A native container can call a destructor, but has no way to run a release of the program.
     readonly needsPlan: Uint32Vector;
+    // By type: one if a value can contain others of its group at any depth.
+    private readonly depth: Uint32Vector;
 
     constructor(program: Program, selection: Selection) {
         let own = countedTypes(program, selection);
@@ -102,6 +104,11 @@ export class Releasing {
                 own.replace(position, 1);
             }
         }
+        let depth = zeros(deep.count());
+        for (let position: uint32 = 0; position < deep.count(); position += 1) {
+            depth.replace(position, deep.at(position));
+        }
+        this.depth = move(depth);
         // These roots need ordered work. Remaining foreign values can
         // require storage to live until an end without imposing an order.
         for (let position: uint32 = 0; position < deep.count(); position += 1) {
@@ -141,6 +148,10 @@ export class Releasing {
     }
     requiresPlan(type: TypeId): boolean {
         return this.needsPlan.at(type.position) !== 0;
+    }
+    // Whether its end is one traversal: a value in it can contain such a value again.
+    deep(type: TypeId): boolean {
+        return this.depth.at(type.position) !== 0;
     }
     // Whether the destructor of Mojo does the release, at the moment that the plan says.
     whole(type: TypeId): boolean {

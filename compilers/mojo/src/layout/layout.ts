@@ -24,7 +24,8 @@ import { LoanForms, Loans } from "./loan.js";
 import { Releasing } from "./release.js";
 import { Fields } from "./generic/fields.js";
 import { Generics } from "./generic/classes.js";
-import { Closed, Open } from "./generic/open.js";
+import { StructEnds } from "./generic/ends.js";
+import { Closed, type Hook, Open } from "./generic/open.js";
 import { Routines } from "./generic/routines.js";
 import { MojoMembers } from "./generic/answers.js";
 import { type Bound, boundsOf } from "./generic/bounds.js";
@@ -151,6 +152,8 @@ export class Layout {
     readonly changing: Changes;
     readonly forms: LoanForms;
     private readonly open: Open;
+    // What the heads of the structs say about their ends.
+    readonly ends: StructEnds;
     readonly demand: borrow<DemandIndex, selection>;
     readonly bodies: borrow<BodyList, selection>;
     readonly contents: borrow<TypeContents, selection>;
@@ -191,7 +194,7 @@ export class Layout {
         const releasing = new Releasing(program, selection);
         const closed = new Closed(move(parameters.reads), move(parameters.changes), releasing, selection);
         const terms = new Terms(program, generics, requirements);
-        const open = new Open(program, fields, requirements, terms, closed);
+        const open = new Open(program, generics, fields, requirements, terms, closed);
         const members = new Members(program, requirements, new MojoMembers(program, requirements));
         this.contracts = new Contracts(program, members);
         this.members = move(members);
@@ -205,6 +208,7 @@ export class Layout {
             }
         }
         this.routines = move(routines);
+        this.ends = new StructEnds(program, generics, fields, open, releasing);
         this.open = move(open);
         this.loans = new Loans(program, order.types, places);
         this.places = move(places);
@@ -372,8 +376,18 @@ export class Layout {
         return this.selected.facts.needsExecutorRequirement(program.requirementAt(type, position));
     }
 
+    // The hook that the struct of a type runs first.
+    hook(type: TypeId): Hook {
+        return this.open.hook(this.generics, type);
+    }
+
+    // Whether the end of a value can go to any depth. Only its argument says it for a type with parameters.
+    deepens(program: Program, type: TypeId): boolean {
+        return program.types.open(type) ? this.requiresPlan(type) : this.releasing.deep(type);
+    }
+
     // Whether the end of the value does something, also where Mojo does it.
-    ends(type: TypeId): boolean {
+    ended(type: TypeId): boolean {
         return this.open.requiresPlan(type) || this.releasing.has(type);
     }
 }

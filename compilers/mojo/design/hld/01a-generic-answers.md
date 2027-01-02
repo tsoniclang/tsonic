@@ -264,6 +264,33 @@ A caller that waits for a closed type names `LaterFrame[File]`. Evidence: `frame
 
 The struct of the function value takes the parameters of the enclosing functions that its body or its captures name, then the origins of its captures: `Pick[K, origin_of(key)]`. It has one `call`, as every function value. Evidence: `frame_generic`.
 
+An arrow in a body with parameters can leave the body as a value. Its function type then names a parameter, so the struct is the one that [the alias](#a-type-whose-struct-belongs-to-one-closed-type) chooses, and the number of the arrow differs for each application:
+
+    function constant<T extends Copy>(value: T): () => T { return () => value; }
+
+    trait Calls_1(Movable):
+        @staticmethod
+        def made(code: UInt32, object: Address) -> Self: ...
+
+    def number_constant[T: AnyType]() -> UInt32:
+        comptime if T == Int32:
+            return 3
+        elif T == String:
+            return 7
+        else:
+            comptime assert False, "constant has no number for this type"
+
+    def constant[T: Copyable & Deinitable](value: T) -> ToResult[T]:
+        var captures = makeblock(Captures[T](value.copy()))
+        return ToResult[T].made(number_constant[T](), addressof(captures[]))
+
+- Every struct that such an alias can choose implements `made`. It builds the value from the number of the arrow and the block with its captures. A struct without room for captures leaves the block out, and the body then makes none.
+- One function for each arrow gives the number. It has one branch for each application and refuses every other type while Mojo compiles. Where all applications have one number, the body writes the number itself and the function is absent.
+- `call` of the closed struct keeps one branch for each closed arrow. The branch names the captures with the arguments of its application: `placeat[Captures[String]](self.object)`.
+- Mojo decides the struct and the number while it compiles, so the value costs what a closed function value costs.
+
+Evidence: `open_arrow`.
+
 ### An object that loses its fields
 
 An owned object that the body takes apart has one slot for each field, with the declared type of the field. `move(pair.a)` of `Pair<T, U>` gives a slot of type `T`. Each slot ends through `end`, also after a call between two moves has failed: a slot that is still full then ends, in the reverse order of the fields, and a slot that was moved out does not. A receiver that is saved over a wait is a field of the frame like any other value, so a call of a bound member reads it there as `R` and not as `ReadOf[R, o]`.
@@ -314,6 +341,23 @@ Evidence: `steps`, with a file whose end needs the executor and can fail, a pair
 ### What goes
 
 With one body these decisions have no question left, and their files and members are removed in the same change: which argument a body needs in its closed form (`exposure.ts`), the keys by which applications form groups, their refinement by copies and failures, the choice of a first member by its ends, the release function that a caller passes for a generic end (`step-input.ts`), the numbers of the steps and their binding functions, extra parameters for a field that the declaration can write, and `chooser.ts` for the first argument alone.
+
+### The executor of a body that only some applications need
+
+An application of `keep<T>` with a task needs the executor of its caller, and one with a number does not. Shared says so for each application (`routines.optionalExecutor`). The input has one form, and an alias of the function decides its type:
+
+    comptime Caller_keep[T: AnyType]: AnyType = Executor if T == Job[Int32] else NoneType
+
+    def keep[T: Movable](var value: T, caller: Caller_keep[T]):
+        end(value^, caller)
+
+- The alias has one branch for each application that needs the executor. Every other application has `NoneType`, and its caller writes `NoneType()`. An application whose argument carries a loan has an origin that this test cannot name. Where such an application needs the executor, the alias lists the applications without it instead. If both sides carry loans, the origins are parameters of the alias, as for [a type whose struct belongs to one closed type](#a-type-whose-struct-belongs-to-one-closed-type).
+- A part of the body that needs the executor stands behind `comptime if Caller_keep[T] == Executor` and names it with `rebind[Executor](caller)`.
+- One such function calls another with `rebind[Caller_other[T]](caller)`. Mojo refuses the build if the two answers differ.
+- A function that always needs the executor has the input `caller: Executor`, and one that never needs it has none.
+- A method names the parameters of its class: `caller: Caller_give[Self.A, B]`.
+
+The function has no parameter beside those of the source. Evidence: `caller_alias`, and `caller_loans` with a loan, a method and two parameters.
 
 ## What a caller supplies
 

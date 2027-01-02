@@ -141,7 +141,7 @@ export function removeContents(
     const key = outcomesAt(event, frame.contextAt(event)).replacement;
     const type = inputType(frame, call, 0);
     const element = frame.link.program.types.argument(type, 0);
-    if (key === null || !frame.link.layout.ends(element)) {
+    if (key === null || !frame.link.layout.ended(element)) {
         return runtimeCall(frame.link, runtimeEnddetached, rest);
     }
     const action = released(frame.link, type, rest, frame.loop);
