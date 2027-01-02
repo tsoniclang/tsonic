@@ -1,4 +1,13 @@
-/** [lld] Use the supplied method arguments from the chooser before dropping the receiver from the call inputs. */
+/** [lld]
+ * Read WrittenDefinition.form for the NeedId and Site and supply for this call occurrence. A fixed body names its published
+ * definition. A native bound uses the declared subject. A parameter uses its supplied position, including a selector.
+ * Bind every requirement against this edge, even for two occurrences of the same call with equal actual arguments.
+ * Retain the verified order of receiver, arguments, staging, transfers, suspension and cleanup. A static supply performs
+ * no new evaluation of a source operand. A call in a retained but unreached branch has complete symbolic supplies.
+ * A FromCaller names a parameter, a FromTerm supplies the concrete argument, and Built composes its ordered parts.
+ * Never choose a callee by comparing actual types or counting uses.
+ */
+/** [lld] Read supplied arguments at the checked Call site before removing a method receiver from the native argument list. */
 /** [lld] For a shared record input with mutable loan positions, evaluate the place once. Name an immutable reborrow at its first read in this suite and reuse it only for a stable shared binding. Keep type arguments and existing immutable positions. Preserve other inputs and calling conventions. */
 /** [lld] An ordinary constructor keeps the generic arguments and infers the retained origins from the actual inputs. */
 /** [lld] Read-only arm conversion accepts the span directly. Materialize an owned String only for the consumption of the text itself. */

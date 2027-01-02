@@ -1,3 +1,6 @@
+/** [lld] Read the declared shape for the argument in this definition. A binder carries its own internal origins.
+ * Only an expanded record has trailing origin arguments. Validate their full count and order, and preserve the
+ * remaining type arguments. A missing position in an expanded representation is a contract violation. */
 import type { Use } from "@program/targets/control/events";
 import type { InstanceId } from "@core/storage/key";
 /** [lld] A mutable input used for changes in the body needs a MutOrigin parameter. Retain it at the matching position of the constructed receiver. When the only operation is storing the loan use the existing field origin. Project an existing immutable slot by its actual named place. */

@@ -9,10 +9,10 @@ import type { Cleanup } from "@program/targets/control/cleanup";
 import { design } from "../../../design.js";
 import type { borrow, uint32 } from "@platform/core";
 import type { Domain, SelectedBody } from "@program/targets/control/bodies";
-import type { Selection } from "@program/targets/publication/select";
+import type { WrittenDefinitions } from "@program/targets/needs/supply";
 
-/** [lld] Return selection.body(number, domain). Use the selected device number directly in its domain. Borrow only within this selection. */
-export function selectedBody(selection: Selection, number: uint32, domain: Domain): borrow<SelectedBody, selection> {
+/** [lld] Resolve the published body for this definition, including an arrow, in its admitted domain. Borrow from this publication only. */
+export function selectedBody(written: WrittenDefinitions, number: uint32, domain: Domain): borrow<SelectedBody, written> {
     design();
 }
 

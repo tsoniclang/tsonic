@@ -13,7 +13,6 @@ import type { Order } from "./flow/order.js";
 import { design } from "../../design.js";
 import type { InstanceId } from "@core/storage/key";
 import type { borrow, mut, uint32 } from "@platform/core";
-import type { Representatives } from "@program/targets/definitions";
 import type { Program } from "@program/rows/program";
 import type { OutputOrder } from "./exports.js";
 import type { TypeId } from "@types/rows/type-rows";
