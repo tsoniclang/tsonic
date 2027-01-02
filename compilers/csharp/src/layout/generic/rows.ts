@@ -175,14 +175,15 @@ function declaredProvider(program: Program, asked: Asked, row: Supplied, owner: 
     if (!is<RequirementKey>(key)) {
         throw new Error("A class answers only a member of an interface");
     }
-    const providers = asked.requirements.providers(key.contract, 0);
+    const providers = asked.requirements.providers(program.types.nominalOwner(key.contract), 0);
     for (let i: uint32 = 0; i < rowCount(providers); i += 1) {
         const item = rowAt(providers, i);
+        const declared = item.contract;
         if (
             program.types.kind(item.receiver).same(kindNominal) &&
             program.types.nominalOwner(item.receiver).same(owner) &&
-            item.contract !== null &&
-            (wanted === null || answers(program, item.contract, wanted))
+            declared !== null &&
+            (wanted === null || answers(program, declared, wanted))
         ) {
             return item;
         }

@@ -15,7 +15,8 @@ Shared says what a generic definition requires ([Generic definitions](../../../s
 | `Operate`: `===` | | native: `sameany` |
 | `Operate`: arithmetic, order | only numbers | native: [the trait `Number`](#numbers) |
 | `Operate`: conversion, checked arithmetic | only numbers | native: one function for all types |
-| `Copy`, `End` | | native: `copyany`, `end` |
+| `Copy` | | native: `copyany` |
+| `End` | | native: [`end`](#the-end-of-a-value-of-a-parameter-type) |
 | `Lend` | | native: `ReadOf[T, o]`, `Pointer[T, o]`, each with its own origin |
 | `Lend` | a change through a loan whose struct can also have a read-only origin | native: [a place whose access is asserted](#a-change-beside-a-read-only-loan) |
 | `Constant` | a number or a flag, also in a term such as `N / 2` or `N - 1` | native: a value parameter |
@@ -215,9 +216,51 @@ The struct of the function value takes the parameters of the enclosing functions
 
 An owned object that the body takes apart has one slot for each field, with the declared type of the field. `move(pair.a)` of `Pair<T, U>` gives a slot of type `T`. Each slot ends through `end`, also after a call between two moves has failed: a slot that is still full then ends, in the reverse order of the fields, and a slot that was moved out does not. A receiver that is saved over a wait is a field of the frame like any other value, so a call of a bound member reads it there as `R` and not as `ReadOf[R, o]`.
 
+### The end of a value of a parameter type
+
+`T` can stand for a text, for a file whose end can fail, for a value whose end needs the executor, and for a node of a tree of any depth. One body ends all of them with one call:
+
+    end[E](value^, caller)
+
+`caller` is the executor of the body, or `NoneType()` where it has none. Its type is a parameter of `end`, so nothing is erased. A struct that needs the executor names it with `rebind[Executor](caller)`, and Mojo refuses the build if another type arrives there. `end` chooses by the type while Mojo compiles:
+
+| The type | What `end` does |
+|---|---|
+| is `Deinitable` | Mojo ends it |
+| conforms to `Planned` | `value^.release[E]()` |
+| conforms to `Called`, because its end can need the executor | `value^.release[E](caller)` |
+| can have any depth | one traversal with a stack of pending parts |
+
+**Which trait.** The declaration decides. A struct conforms to `Called` if the declared range of the end of one of its parts can need the executor, and otherwise to `Planned`. A struct of a recursive group conforms to `Stepped` alone. A generic struct that owns a parameter has both forms, because `Pair<T, U>` with a node for `T` is part of a chain. The step of a generic struct is written only if a recursive type of the program owns an application of it.
+
+    trait Deep:
+        comptime isdeep: Bool
+    trait Stepped(Movable):
+        @staticmethod
+        def step[C: AnyType](mut releases: Releases[C], caller: C) raises Failure: ...
+
+    struct Pair[T: Movable, U: Movable](Movable, not Deinitable, Planned, Stepped, Deep):
+        comptime isdeep: Bool = deep[Self.T]() or deep[Self.U]()
+        @staticmethod
+        def step[C: AnyType](mut releases: Releases[C], caller: C) raises Failure:
+            ref pair = placeat[Self](releases.at)
+            if releases.part == 0:
+                releases.again(1)
+                releases.end(pair.b, caller)
+            else:
+                releases.end(pair.a, caller)
+
+- `releases.end(place, caller)` puts a part that can be deep on the stack, and ends every other part at once. Each planned part is a step of its own, so the order is that of nested calls.
+- The stack takes the exact type of a part from its place, with all origins. So no step needs a number, and no function exists only to bind origins.
+- `List`, `Optional` and `Array` get their step from the runtime. Their depth is that of their element, which the function `deep` finds.
+- A hook that writes through its receiver asserts the access in the step itself, as [a change beside a read-only loan](#a-change-beside-a-read-only-loan) does.
+- A failure does not stop the traversal. The last one goes on, and `E` is `Never` where no part can fail.
+
+Evidence: `steps`, with a file whose end needs the executor and can fail, a pair, a chain of 1,000,000 nodes, a chain inside a pair, and a pair inside a chain.
+
 ### What goes
 
-With one body these decisions have no question left, and their files and members are removed in the same change: which argument a body needs in its closed form (`exposure.ts`), the keys by which applications form groups, their refinement by copies and failures, the choice of a first member by its ends, the release function that a caller passes for a generic end (`step-input.ts`), extra parameters for a field that the declaration can write, and `chooser.ts` for the first argument alone.
+With one body these decisions have no question left, and their files and members are removed in the same change: which argument a body needs in its closed form (`exposure.ts`), the keys by which applications form groups, their refinement by copies and failures, the choice of a first member by its ends, the release function that a caller passes for a generic end (`step-input.ts`), the numbers of the steps and their binding functions, extra parameters for a field that the declaration can write, and `chooser.ts` for the first argument alone.
 
 ## What a caller supplies
 
