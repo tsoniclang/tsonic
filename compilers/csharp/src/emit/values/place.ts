@@ -26,6 +26,7 @@ import { armSlot, fieldSlot, itemSlot, localType, writtenOf } from "../types/dec
 import { elementOf, ElementUse } from "./array.js";
 import { constantValue } from "./symbolic.js";
 import { reachable } from "./optional.js";
+import { slotName } from "../../tree/type.js";
 
 export function projection(
     frame: mut<Frame>,

@@ -8,7 +8,7 @@ internal readonly struct Unit {}
 
 // The base of every function value. The object is its own entry of the work list, so a chain of functions ends without
 // recursion and without another object.
-internal abstract class Callable : Frame
+internal abstract class Callable : Ended, Frame
 {
     public uint Next { get; set; }
 
@@ -21,9 +21,14 @@ internal abstract class Callable : Frame
     {
         var function = value;
         value = null!;
-        if (function is not { Releases: true }) return;
+        function?.Finish(caller);
+    }
+
+    internal sealed override void Finish(object? caller)
+    {
+        if (!Releases) return;
         var pending = Pending.On(caller);
-        pending.Push(function);
+        pending.Push(this);
         pending.Run();
     }
 
@@ -32,6 +37,17 @@ internal abstract class Callable : Frame
         var function = value;
         value = null!;
         if (function is { Releases: true }) pending.Push(function);
+    }
+}
+
+// A function in a list or behind an interface. It is its own entry of the work list.
+internal readonly struct CallableStep<F> : PendingAction where F : Callable
+{
+    public static void Step(ref Pending pending)
+    {
+        ref var value = ref pending.Data<F>();
+        if (pending.Advance() == 0) { Callable.Push(ref pending, ref value); }
+        else { pending.Pop(); }
     }
 }
 

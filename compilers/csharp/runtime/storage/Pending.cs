@@ -91,14 +91,3 @@ internal readonly struct MaybeStep<T, Action> : PendingAction where Action : str
         else { pending.Pop(); }
     }
 }
-
-// A function in a list or behind an interface. It is its own entry of the work list.
-internal readonly struct CallableStep<F> : PendingAction where F : Callable
-{
-    public static void Step(ref Pending pending)
-    {
-        ref var value = ref pending.Data<F>();
-        if (pending.Advance() == 0) { Callable.Push(ref pending, ref value); }
-        else { pending.Pop(); }
-    }
-}

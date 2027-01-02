@@ -18,7 +18,7 @@ import type { TypeId } from "@types/rows/type-rows";
 import { constraints } from "../../layout/generic/bounds.js";
 import type { Generics } from "../../layout/generic/classes.js";
 import type { Head } from "../../layout/generic/heads.js";
-import { type MemberRow, withSecond, withSignature } from "../../layout/generic/members.js";
+import { type MemberRow, withSignature } from "../../layout/generic/members.js";
 import type { AnswerRows, AnswerRow } from "../../layout/generic/rows.js";
 import type { Layout } from "../../layout/layout.js";
 import { selectedResult, storedInput, wholeUnion } from "../../layout/loan.js";

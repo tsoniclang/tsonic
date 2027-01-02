@@ -19,7 +19,7 @@ import { armType } from "../../layout/typing.js";
 import { type Literal, Syntax } from "../../tree/expression.js";
 import type { Frame } from "../frame/frame.js";
 import type { Source } from "../frame/source.js";
-import { numberText, Question } from "../types/question.js";
+import { memberText, numberText, Question } from "../types/question.js";
 import { constantOperand } from "./constant.js";
 
 // A constant of the source at any place that reads one: a literal, a bound, a saved index or a value that is put back.

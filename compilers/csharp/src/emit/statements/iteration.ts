@@ -39,7 +39,7 @@ import { retainedLoan } from "../../layout/loan.js";
 import { Child, loanPlace, Negated, Reference, runtimeCall, Syntax } from "../../tree/expression.js";
 import { Variable } from "../../tree/routine.js";
 import { Break, Declare, Evaluate, For, If } from "../../tree/statement.js";
-import { Type } from "../../tree/type.js";
+import { slotName, Type } from "../../tree/type.js";
 import { completeAt } from "../cleanup/entries.js";
 import { finishValue, protectedValue } from "../expressions/calls.js";
 import { writeUse } from "../expressions/expression.js";

@@ -14,17 +14,17 @@ namespace Tsonic.Runtime;
 static class Messages { internal const string Bounds="index", Order="order", Key="key", Separator="separator"; }
 `;
 
-const policy = `
-struct Value : Items<int>
+const value = `
+struct Value(int value) : IStored<Value>
 {
-    public bool Releases => true;
-    public bool Called => false;
-    public void Enter(object caller) { }
-    public int Copy(int value) => value;
-    public void Release(ref int value)
+    private int value = value;
+    public static implicit operator Value(int value) => new(value);
+    public static implicit operator int(Value item) => item.value;
+    public Value Copy(in Value item) => item;
+    public void Release(ref Value item, object? caller)
     {
-        int id = value;
-        value = 0;
+        int id = item;
+        item = 0;
         Probe.trace += "V" + id;
         Probe.inspect();
         if (id % 2 == 1) throw new Fault(id.ToString());
@@ -37,7 +37,7 @@ class Probe
 {
     internal static string trace = "";
     internal static Action inspect = () => {};
-    static ListBlock<int,Value> list;
+    static ListBlock<Value> list;
 
     static void Shrink()
     {
@@ -60,13 +60,13 @@ class Probe
         try { Bounds.Through(1, 0); throw new Exception(); } catch (Fault) {}
         if (trace != "") throw new Exception("before handoff");
         list.Add(1); list.Add(2); list.Add(3); list.Add(4); list.Add(5);
-        int head = list.TakeAt(0);
-        ListBlock<int,Value> rest = default;
+        Value head = list.TakeAt(0);
+        ListBlock<Value> rest = default;
         rest.Range(ref list, 3, uint.MaxValue);
         try { list.EndRange(1, 3); throw new Exception(); } catch (Fault e) when (e.Message == "3") {}
         list.FinishUnpack();
         try { rest.End(); throw new Exception(); } catch (Fault e) when (e.Message == "5") {}
-        try { new Value().Release(ref head); throw new Exception(); } catch (Fault e) when (e.Message == "1") {}
+        try { Ask.End(ref head); throw new Exception(); } catch (Fault e) when (e.Message == "1") {}
         if (trace != "V3V2V5V4V1" || list.HasStorage) throw new Exception(trace);
     }
     static void Replace()
@@ -74,7 +74,7 @@ class Probe
         inspect = () => {};
         trace = "";
         list.Add(1);
-        ListBlock<int,Value> next = default;
+        ListBlock<Value> next = default;
         next.Add(2);
         try { try { list.End(); } finally { list = next.Take(); } throw new Exception("missing failure"); }
         catch (Fault error) when (error.Message == "1") {}
@@ -87,21 +87,21 @@ class Probe
 }`;
 
 test("collection changes publish the specified state before each possibly failing end", () => {
-    run(files, header + policy + changes);
+    run(files, header + value + changes);
 });
 
 const growth = `
-struct Tracked : Items<int>
+struct Tracked(int value) : IStored<Tracked>
 {
-    public bool Releases => true;
-    public bool Called => false;
-    public void Enter(object caller) { }
+    private int value = value;
+    public static implicit operator Tracked(int value) => new(value);
+    public static implicit operator int(Tracked item) => item.value;
     internal static int ends, copies;
-    public int Copy(int value) { ++copies; return value; }
-    public void Release(ref int value)
+    public Tracked Copy(in Tracked item) { ++copies; return item; }
+    public void Release(ref Tracked item, object? caller)
     {
-        if (value == 0) throw new Exception("vacant");
-        value = 0;
+        if (item == 0) throw new Exception("vacant");
+        item = 0;
         ++ends;
     }
 }
@@ -113,11 +113,11 @@ class Probe
         var text = StringBoundary.Import("a");
         var view = text;
         var suffix = "x";
-        var list = ListBlock<int,Tracked>.Create(1);
+        var list = ListBlock<Tracked>.Create(1);
         list.Element(0) = 7;
-        ListBlock<int,Tracked> item = default;
+        ListBlock<Tracked> item = default;
         item.Add(8);
-        ListBlock<int,Tracked> fresh = default;
+        ListBlock<Tracked> fresh = default;
         fresh.Append(2, list.Part());
         if (fresh.Reserved != 3) throw new Exception("literal capacity");
         fresh.End();
@@ -201,7 +201,7 @@ static class Environment {
 static class Probe {
     public static void Main() {
         const uint large = 1U + int.MaxValue;
-        try { _ = ListBlock<byte, PlainItems<byte>>.Create(large); throw new Exception("writable block"); }
+        try { _ = ListBlock<byte>.Create(large); throw new Exception("writable block"); }
         catch (Exhausted) {}
         try { _ = Capacity.Grow(1, large); throw new Exception("growth"); }
         catch (Exhausted) {}
@@ -244,16 +244,16 @@ test("the operation supplies the caller after a list moves and after a failed it
         files,
         header +
             `
-readonly struct EndOn(object caller) : Items<int>
+struct EndOn(int value) : IStored<EndOn>
 {
-    public bool Releases => true;
-    public bool Called => false;
-    public void Enter(object caller) { }
-    public int Copy(int value) => throw new InvalidOperationException("Copy of a value that only moves");
-    public void Release(ref int item)
+    private int value = value;
+    public static implicit operator EndOn(int value) => new(value);
+    public static implicit operator int(EndOn item) => item.value;
+    public EndOn Copy(in EndOn item) => throw new InvalidOperationException("Copy of a value that only moves");
+    public void Release(ref EndOn item, object? caller)
     {
         if (caller != Probe.Owner) { throw new Exception("missing caller"); }
-        Probe.Trace += item;
+        Probe.Trace += item.value;
         if (item == 2) { throw new Fault("two"); }
     }
 }
@@ -264,15 +264,14 @@ static class Probe
 
     static void Main()
     {
-        var list = ListBlock<int, EndOn>.Adopt([1, 2, 3]);
+        var list = ListBlock<EndOn>.Adopt([1, 2, 3]);
         var moved = list.Take();
-        EndOn policy = new(Owner);
-        try { moved.Clear(policy); throw new Exception("lost item failure"); }
+        try { moved.Clear(Owner); throw new Exception("lost item failure"); }
         catch (Fault fault) when (fault.Message == "two") {}
         moved.Add(4);
-        moved.DiscardLast(policy);
+        moved.DiscardLast(Owner);
         moved.Add(5);
-        moved.End(policy);
+        moved.End(Owner);
         if (Trace != "32145") { throw new Exception(Trace); }
     }
 }`,
@@ -313,7 +312,7 @@ test("an optional item is absent before its end runs, and an absent loan stays a
     run(
         [...files, "collections/Maybe.cs"],
         header +
-            policy +
+            value +
             `
 class Probe
 {
@@ -324,12 +323,11 @@ class Probe
 
     static void Main()
     {
-        MaybeItems<int,Value> policy = default;
-        var item = new Maybe<int>(3);
-        try { policy.Release(ref item); throw new Exception("missing failure"); }
+        var item = new Maybe<Value>(3);
+        try { Ask.End(ref item); throw new Exception("missing failure"); }
         catch (Fault fault) when (fault.Message == "3") {}
         if (item.HasValue) throw new Exception("still present");
-        policy.Release(ref item);
+        Ask.End(ref item);
         if (trace != "V3") throw new Exception(trace);
 
         int zero = 0;

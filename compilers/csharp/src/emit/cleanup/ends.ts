@@ -48,13 +48,15 @@ export function writeEnd(frame: mut<Frame>, source: Source, end: End): void {
         const native = frame.routine.expressionTypes[value];
         const hook = end.hook;
         if (native.storage() || (carrier !== null && carrierBlock.same(carrier.kind))) {
-            frame.emit(new Evaluate(ended(frame, native, value)));
+            const released = ended(frame, native, value);
+            frame.emit(new Evaluate(released));
         } else if (is<Id<ExternalKey>>(hook)) {
             let call = new Invoke(hook.position, source.program.external(hook).rules.effects.needsExecutor);
             call.native = true;
             call.arguments.push(new Child(value));
             call.modes.push("ref ");
-            frame.emit(new Evaluate(frame.add(move(call))));
+            const released = frame.add(move(call));
+            frame.emit(new Evaluate(released));
         }
         return;
     }
@@ -69,7 +71,8 @@ export function writeEnd(frame: mut<Frame>, source: Source, end: End): void {
     const index = frame.homes.local(owner);
     const home = frame.routine.variables[index].type;
     const reference = frame.add(new Reference(index));
-    frame.emit(new Evaluate(ended(frame, home, reference)));
+    const released = ended(frame, home, reference);
+    frame.emit(new Evaluate(released));
 }
 
 function endRange(frame: mut<Frame>, source: Source, end: EndRange): void {
@@ -90,7 +93,7 @@ function endRange(frame: mut<Frame>, source: Source, end: EndRange): void {
     frame.routine.enter(block);
     const type = itemSlot(source.layout.shapes, frame.scopes, frame.routine.variables[list].type, end.element);
     const caller = frame.routine.executor.isEmpty() ? "" : frame.routine.caller;
-    const parts = type.endOf("@", caller).split("@");
+    const parts = type.endOf("$", caller).split("$");
     const call = frame.add(new Syntax([parts[0], "[(int)--", "]" + parts[1]], [value, index]));
     frame.emit(new Evaluate(call));
     frame.routine.leave();

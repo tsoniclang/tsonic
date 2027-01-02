@@ -16,7 +16,6 @@ import {
     type Target,
 } from "@program/targets/control/bodies";
 import type { Use } from "@program/targets/control/events";
-import { Types } from "@types/formation/formation";
 import { PassingMode, type TypeId } from "@types/rows/type-rows";
 import { selectedResult, storedInput, wholeUnion } from "../../layout/loan.js";
 import { type Scopes, Written } from "../../layout/scopes.js";

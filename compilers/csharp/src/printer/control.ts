@@ -1,44 +1,58 @@
 import { quoted } from "./machine/words.js";
-import { leading, trailing } from "./comments.js";
-import type { Notes } from "../tree/notes.js";
-import { Declare, Evaluate, Assign, ReleaseValue, Yield } from "../tree/statement.js";
-import type { Case, Line, Statement, Reader } from "../tree/statement.js";
 import {
-    Literal,
-    Reference,
-    TextLiteral,
-    Child,
-    type Operand,
-    type Expression,
+    ArmTest,
     Binary,
     Cast,
-    Negated,
-    ArmTest,
+    Child,
     Conditional,
     DefaultValue,
+    type Expression,
+    Literal,
+    Negated,
+    type Operand,
+    Reference,
+    TextLiteral,
 } from "../tree/expression.js";
-import type { Tree } from "../tree/tree.js";
-import { typeName } from "./types.js";
+import type { Notes } from "../tree/notes.js";
 import {
-    LocalFunction,
-    While,
+    type Block,
+    Direct,
+    type Execution,
+    GatedBody,
+    givesUnit,
+    IteratorBody,
+    type Routine,
+    type Variable,
+} from "../tree/routine.js";
+import {
+    Assign,
+    BlockStatement,
+    Break,
+    type Case,
+    Continue,
+    Declare,
+    Evaluate,
     For,
     ForEach,
-    Switch,
-    BlockStatement,
-    If,
-    Try,
-    Raise,
-    Return,
-    Break,
-    Continue,
     Goto,
+    If,
+    type Line,
+    LocalFunction,
+    Raise,
+    type Reader,
+    ReleaseValue,
+    Return,
+    type Statement,
+    Switch,
+    Try,
+    While,
+    Yield,
 } from "../tree/statement.js";
+import type { Tree } from "../tree/tree.js";
 import { childCode, parameterList } from "./code.js";
+import { leading, trailing } from "./comments.js";
 import { statement } from "./statement.js";
-import { Direct, givesUnit, GatedBody, IteratorBody, type Execution } from "../tree/routine.js";
-import type { Routine, Block, Variable } from "../tree/routine.js";
-import type { Symbols } from "./types.js";
+import { type Symbols, typeName } from "./types.js";
 
 function operandWorks(row: Routine, value: Operand): boolean {
     if (is<Child>(value)) {

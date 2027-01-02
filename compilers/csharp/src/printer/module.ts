@@ -1,3 +1,4 @@
+import { quoted } from "./machine/words.js";
 import type { CallableFamily, FunctionClass } from "../tree/callable.js";
 import type { Struct } from "../tree/item.js";
 import type { Notes } from "../tree/notes.js";
@@ -16,7 +17,6 @@ import { callbacks } from "./callback.js";
 import { operand, parameterList } from "./code.js";
 import { leading, trailing } from "./comments.js";
 import { control, unopened } from "./control.js";
-import { quoted } from "./machine/words.js";
 import { adapter } from "./native.js";
 import { activation, Generics } from "./runtime/async.js";
 import { arrowClass, formOf, functionClass } from "./runtime/callable.js";
@@ -26,6 +26,7 @@ import { discard, memberFunction, memberInterface, nativeMembers, numberStruct }
 import { ending } from "./runtime/work.js";
 import { printType } from "./struct.js";
 import { NativeMembers, Symbols, typeName } from "./types.js";
+import { Discarded } from "../tree/member.js";
 
 function constructorStorage(
     symbols: Symbols,
@@ -390,7 +391,7 @@ function helpers(symbols: mut<Symbols>, parts: mut<Part[]>, initial: uint32, tre
     for (const row of tree.numbers) {
         append(parts, shared, numberStruct(symbols, row));
     }
-    const discarded = tree.discarded;
+    const discarded: borrow<Discarded | null> = tree.discarded;
     if (discarded !== null) {
         append(parts, shared, discard(symbols, discarded));
     }

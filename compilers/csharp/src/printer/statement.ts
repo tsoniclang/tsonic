@@ -30,11 +30,9 @@ import {
     While,
     Yield,
 } from "../tree/statement.js";
-import type { Type } from "../tree/type.js";
 import { childCode, construction, declarationCode, directCode, initialAddress, invocation, lineValue } from "./code.js";
 import { referenceCode } from "./loan.js";
 import { initializer } from "./numbers.js";
-import { withCaller } from "./runtime/executor.js";
 import { releaseHome } from "./runtime/members.js";
 import { type Symbols, typeName } from "./types.js";
 

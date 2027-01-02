@@ -36,8 +36,6 @@ export class Struct {
     placement: Placement | null;
     // A class, whose fields get their values in its constructor.
     constructs: boolean;
-    // The fields or alternatives that the steps before the end of the storage have ended.
-    ended: Set<uint32>;
     readonly type: Type;
     attributes: Attribute[];
     properties: Set<uint32>;

@@ -57,21 +57,21 @@ test("reserve preserves items and exchange checks both indexes before mutation",
         `using System;
 namespace Tsonic.Runtime;
 static class Messages { internal const string Bounds = "index", Order = "order"; }
-readonly struct Counting : Items<int>
+struct Counting(int value) : IStored<Counting>
 {
+    private int value = value;
+    public static implicit operator Counting(int value) => new(value);
+    public static implicit operator int(Counting item) => item.value;
     internal static int Copies;
-    public bool Releases => false;
-    public bool Called => false;
-    public void Enter(object caller) { }
-    public int Copy(int x) { ++Copies; return x; }
-    public void Release(ref int value) {}
+    public Counting Copy(in Counting item) { ++Copies; return item; }
+    public void Release(ref Counting item, object? caller) {}
 }
 class Probe
 {
     static void Main()
     {
-        var first = ListBlock<int, PlainItems<int>>.Create(0);
-        var second = ListBlock<int, PlainItems<int>>.Create(0);
+        var first = ListBlock<int>.Create(0);
+        var second = ListBlock<int>.Create(0);
         if (!first.HasStorage || !first.Part().Range().Equals(Array.Empty<int>().AsMemory()))
             throw new Exception("empty backing");
         first.Add(11);
@@ -81,7 +81,7 @@ class Probe
         second.End();
         foreach (bool from in new[] { false, true })
         {
-            var growing = ListBlock<int, PlainItems<int>>.Create(0);
+            var growing = ListBlock<int>.Create(0);
             Memory<int> previous = default;
             int allocations = 0;
             for (int n = 1; n <= 1024; ++n)
@@ -97,7 +97,7 @@ class Probe
                 if (growing.Element(i) != i + 1) throw new Exception("lost prefix");
             growing.End();
         }
-        ListBlock<int, PlainItems<int>> list = default;
+        ListBlock<int> list = default;
         if (list.HasStorage) throw new Exception();
         list.End();
         list.Reserve(2);
@@ -125,7 +125,7 @@ class Probe
         list.Resize(3, 42);
         list.Resize(10, 8);
         for (uint i = 1; i < 10; ++i) if (list.Element(i) != 8) throw new Exception("suffix");
-        var counted = ListBlock<int, Counting>.Filled(2, 1);
+        var counted = ListBlock<Counting>.Filled(2, 1);
         counted.Resize(5, 4);
         counted.Resize(1, 0);
         if (Counting.Copies != 5 || counted.Element(0) != 1) throw new Exception("copy policy");
@@ -173,24 +173,25 @@ test("failing value release retains replacement and visits every sibling", () =>
         `using System;
 namespace Tsonic.Runtime;
 static class Messages { internal const string Key="key", Bounds="bounds", Order="order"; }
-struct Failing : Items<int> {
-    public bool Releases => true;
-    public bool Called => false;
-    public void Enter(object caller) { }
-    public int Copy(int value) => throw new InvalidOperationException("Copy of a value that only moves");
+struct Failing(int value) : IStored<Failing>
+{
+    private int value = value;
+    public static implicit operator Failing(int value) => new(value);
+    public static implicit operator int(Failing item) => item.value;
+    public Failing Copy(in Failing item) => throw new InvalidOperationException("Copy of a value that only moves");
     internal static int order;
-    public void Release(ref int value) {
-        int id = value; value = 0; order = order * 10 + id;
+    public void Release(ref Failing item, object? caller) {
+        int id = item; item = 0; order = order * 10 + id;
         throw new Fault(id.ToString());
     }
 }
 class Program {
     static void Main() {
-        try { ListBlock<int,Failing>.Filled(0, 7); throw new Exception("missing seed release"); }
+        try { ListBlock<Failing>.Filled(0, 7); throw new Exception("missing seed release"); }
         catch (Fault e) when (e.Message == "7") {}
         if (Failing.order != 7) throw new Exception("seed released twice");
         Failing.order = 0;
-        ListBlock<int,Failing> list = default;
+        ListBlock<Failing> list = default;
         list.Add(1); list.Add(2);
         list.Reserve(256);
         if (Failing.order != 0) throw new Exception();
@@ -216,14 +217,14 @@ static class Probe {
         catch (Fault) { throw new Exception(); }
         finally { order = order * 10 + 2; }
     }
-    static async Task<int> Outer(Flow self, Job<int,PlainItems<int>> job) {
+    static async Task<int> Outer(Flow self, Job<int> job) {
         try { return await job.Wait(self); }
         finally { order = order * 10 + 3; }
     }
     static void Main() {
         var source = new TaskCompletionSource<int>();
-        var inner = new Execution<int,PlainItems<int>>();
-        var outer = new Execution<int,PlainItems<int>>();
+        var inner = new Execution<int>();
+        var outer = new Execution<int>();
         var job = outer.Attach(Outer(outer, inner.Attach(Inner(inner, source.Task))));
         source.SetResult(1);
         job.End();
@@ -251,7 +252,7 @@ static class Probe {
             finally { order = order * 10 + 2; }
         }
     }
-    sealed class Protected : Producer<int, PlainItems<int>> {
+    sealed class Protected : Producer<int> {
         internal async Task<Unit> Execute() {
             await Open();
             try { await Offer(3); throw new Exception(); }
@@ -284,18 +285,21 @@ test("a worker completes its background result before handing back the join resu
 using System.Threading.Tasks;
 namespace Tsonic.Runtime;
 static class Probe {
-    readonly struct Mark : ReleaseItem<int> {
-        public bool Called => false;
-        public void Enter(object caller) { }
+    struct Mark(int value) : IStored<Mark>
+    {
+        private int value = value;
+        public static implicit operator Mark(int value) => new(value);
+        public static implicit operator int(Mark item) => item.value;
+        public Mark Copy(in Mark item) => throw new InvalidOperationException();
         internal static int ended;
-        public void Release(ref int value) => ended = value;
+        public void Release(ref Mark item, object? caller) => ended = item;
     }
     static void Main() {
         var caller = Environment.CurrentManagedThreadId;
-        var result = Dedicated<int,PlainItems<int>>.Start(() => {
-            var work = new Execution<int,Mark>();
+        var result = Dedicated<int>.Start(() => {
+            var work = new Execution<Mark>();
             var driver = new FrameProbe();
-            work.Attach(Task.FromResult(9)).Background(driver.Admit);
+            work.Attach(Task.FromResult<Mark>(9)).Background(driver.Admit);
             if (driver.Independent || driver.Active.Poll() != true) { throw new Exception("background"); }
             driver.Active.End();
             return Environment.CurrentManagedThreadId;
@@ -318,7 +322,7 @@ static class Probe {
             var driver = new FrameProbe();
             int owner = Environment.CurrentManagedThreadId;
             var source = new TaskCompletionSource<int>(TaskCreationOptions.RunContinuationsAsynchronously);
-            var job = Job<int,PlainItems<int>>.Import(new ValueTask<int>(source.Task), static x => x, true);
+            var job = Job<int>.Import(new ValueTask<int>(source.Task), static x => x, true);
             var result = job.Publish(driver.Admit, x => {
                 if (owner != Environment.CurrentManagedThreadId) throw new Exception("wrong thread");
                 return x + 1;
@@ -330,7 +334,7 @@ static class Probe {
             driver.Active.End();
             if (result.Result != 9) { throw new Exception("wrong result"); }
             var bad = Task.FromException<int>(new ArgumentException("bad\ud800"));
-            var failed = Job<int,PlainItems<int>>.Import(bad, static x => x, true);
+            var failed = Job<int>.Import(bad, static x => x, true);
             var rejection = failed.Publish(driver.Admit, static x => x);
             if (driver.Active.Poll() != true) { throw new Exception("ready"); }
             driver.Active.End();
@@ -380,13 +384,13 @@ class Probe : IDisposable {
         received.Dispose();
         if (received.calls != 1) throw new Exception("callee release");
         var bytes = new byte[] {7, 1};
-        var list = ListBlock<byte, PlainItems<byte>>.Adopt(Arrays.Copy(bytes));
+        var list = ListBlock<byte>.Adopt(Arrays.Copy(bytes));
         bytes[0] = 9;
         if (Arrays.Export(list)[0] != 7) throw new Exception();
         list.End();
         try { TextArrays.Copy(["ok", "bad\ud800"]); throw new Exception(); }
         catch (InvalidOperationException) {}
-        var texts = ListBlock<string, PlainItems<string>>.Adopt(TextArrays.Copy(["x", "😀"]));
+        var texts = ListBlock<string>.Adopt(TextArrays.Copy(["x", "😀"]));
         if (TextArrays.Export(texts)[1] != "😀") throw new Exception();
         texts.End();
     }
@@ -437,7 +441,7 @@ internal static class Probe
 {
     public static void Main()
     {
-        var item = ListBlock<long, PlainItems<long>>.Adopt(Arrays.Copy(new long[] { 32768, 5, 0, 0 }, 4));
+        var item = ListBlock<long>.Adopt(Arrays.Copy(new long[] { 32768, 5, 0, 0 }, 4));
         if (item.Element(1) != 5) throw new Exception();
         item.End();
         try { Arrays.Copy(new long[3], 4); }

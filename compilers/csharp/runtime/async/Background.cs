@@ -4,6 +4,12 @@ using System.Threading;
 
 namespace Tsonic.Runtime;
 
+// A task that nobody waits for goes on in the background.
+internal interface ITask<T>
+{
+    void Background(ref T value, Action<Root, bool> admit);
+}
+
 // Only this right crosses to the producer. In particular the dispatch
 // function is static and carries neither the root nor an executor.
 internal sealed class Wake

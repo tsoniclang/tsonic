@@ -1,12 +1,11 @@
-import type { Expression } from "../../tree/expression.js";
-import { View, Reference } from "../../tree/expression.js";
+import type { Cast } from "@core/bodies/expressions";
+import type { Use } from "@program/targets/control/events";
+import { type Expression, Reference, View } from "../../tree/expression.js";
 import { Declare } from "../../tree/statement.js";
 import { slotName } from "../../tree/type.js";
 import { actionOf, EndStack } from "../cleanup/step.js";
 import type { Frame } from "../frame/frame.js";
 import type { Source } from "../frame/source.js";
-import type { Cast } from "@core/bodies/expressions";
-import type { Use } from "@program/targets/control/events";
 
 export function view(frame: mut<Frame>, source: Source, node: Cast<Use>, value: uint32): uint32 {
     const delivery = node.delivery;
@@ -18,7 +17,8 @@ export function view(frame: mut<Frame>, source: Source, node: Cast<Use>, value: 
     const own = node.value.mode.owned();
     let action = "";
     if (own && !type.view) {
-        action = actionOf(new EndStack(source.layout, frame.scopes), type, concrete);
+        let steps = new EndStack(source.layout, frame.scopes);
+        action = actionOf(steps, type, concrete);
         action = action.isEmpty() ? `global::Tsonic.Runtime.EndStep<${slotName(type)}>` : action;
     }
     const row: borrow<Expression> = frame.routine.expressions[value];

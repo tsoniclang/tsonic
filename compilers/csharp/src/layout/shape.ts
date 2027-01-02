@@ -37,12 +37,12 @@ import {
     Variable,
 } from "@types/rows/type-rows";
 import { Literal } from "../tree/expression.js";
-import { distinct, identifierKey } from "../tree/item.js";
+import { distinct } from "../tree/item.js";
 import { Type } from "../tree/type.js";
 import { argumentsOf, laidOut, shapeOf, typed, typeOwner } from "./application.js";
 import { blockKind, nativeBlock, wide } from "./backing.js";
 import { applied, fieldAt, fieldRun, identity, inlineCount, openStruct, ownStruct, platformOwner } from "./class.js";
-import { type GenericForm, Generics } from "./generic/classes.js";
+import { Generics } from "./generic/classes.js";
 import { productName, qualifiedProduct, reservedProduct } from "./generic/naming.js";
 import { answerNumber, type AnswerRow } from "./generic/rows.js";
 import type { GenericSources } from "./generic/sources.js";

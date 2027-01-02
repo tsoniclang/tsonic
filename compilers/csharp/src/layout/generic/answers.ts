@@ -6,13 +6,14 @@ import { type ExternalKey, RequirementKey } from "@core/storage/key";
 import { WrappingOperator } from "@names/declarations/core";
 import { createList } from "@platform/list";
 import type { Program } from "@program/rows/program";
-import { Callable, type Target } from "@program/targets/control/bodies";
+import { type Target } from "@program/targets/control/bodies";
 import { type Language, type Part, Supply } from "@program/targets/needs/answers";
 import {
     type Answer,
     Call,
     type Choice,
     Constant,
+    Fact,
     Native,
     type Need,
     type NeedId,
@@ -65,11 +66,10 @@ export class CSharpLanguage implements Language {
     }
 
     answer(need: Need, range: Range): Answer {
-        const fact = need.fact;
+        const fact: borrow<Fact> = need.fact;
         if (is<Call>(fact)) {
             const target: borrow<Target> = fact.target;
-            const foreign = is<Id<ExternalKey>>(target) && !is<Callable>(target);
-            return this.by(!foreign || this.natives.first(target) !== null, this.operation);
+            return this.by(!is<Id<ExternalKey>>(target) || this.natives.first(target) !== null, this.operation);
         }
         if (is<Constant>(fact)) {
             // A number of type T is T.CreateTruncating(1), and the type knows its own number.
@@ -149,7 +149,7 @@ function distinctArms(types: Types, union: TypeId): boolean {
 // declaration admits is a struct of the program with the member.
 //     where R : struct, KeepsItems<R>      default(R).Keeps(in rule, n)
 export function bounded(program: Program, need: Need, range: Range): boolean {
-    const fact = need.fact;
+    const fact: borrow<Fact> = need.fact;
     if (!is<Call>(fact) || !is<RequirementKey>(fact.open) || !is<Variable>(program.types.at(need.subject).shape)) {
         return false;
     }

@@ -83,9 +83,9 @@ export class Members {
             if (key === null) {
                 continue;
             }
-            let number = known.get(key);
-            if (number === null) {
-                number = this.rows.len();
+            const prior = known.get(key);
+            const number: uint32 = prior ?? this.rows.len();
+            if (prior === null) {
                 known.set(key, number);
                 const name = distinct(identifierKey(title(nameOf(program, needs, fact), style)), taken);
                 this.rows.push(new MemberRow(name, need, id, program));

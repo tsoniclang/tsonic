@@ -20,11 +20,14 @@ static class Probe {
 
     static int retired;
     static Action check = () => {};
-    readonly struct Mark : ReleaseItem<int> {
-        public bool Called => false;
-        public void Enter(object caller) { }
-        public void Release(ref int value) {
-            if (value != 42) throw new Exception("wrong result");
+    struct Mark(int value) : IStored<Mark>
+    {
+        private int value = value;
+        public static implicit operator Mark(int value) => new(value);
+        public static implicit operator int(Mark item) => item.value;
+        public Mark Copy(in Mark item) => throw new InvalidOperationException();
+        public void Release(ref Mark item, object? caller) {
+            if (item.value != 42) throw new Exception("wrong result");
             check();
             Interlocked.Increment(ref retired);
             throw new Fault("release");
@@ -35,12 +38,12 @@ static class Probe {
         int calls = 0, ends = 0;
         var original = new Fault("refused");
         try {
-            Entry<int,Mark>.Start<int>(() => ++calls, () => { ends++; throw new Fault("cleanup"); },
+            Entry<Mark>.Start<int>(() => ++calls, () => { ends++; throw new Fault("cleanup"); },
                 (_, _) => throw original);
             throw new Exception("accepted");
         } catch (Fault error) when (error == original) {}
         if (calls != 0 || ends != 1) throw new Exception("refusal");
-        var pending = Entry<int,Mark>.Start(() => ++calls, () => ends++, (run, cancel) => {
+        var pending = Entry<Mark>.Start(() => ++calls, () => ends++, (run, cancel) => {
             cancel();
             return run;
         });
@@ -52,12 +55,12 @@ static class Probe {
         int status = Environment.ExitCode;
         var original = new Fault("worker");
         int ends = 0;
-        var handle = Dedicated<int,Mark>.Start(() => throw original, () => { ends++; throw new Fault("cleanup"); }, Report);
+        var handle = Dedicated<Mark>.Start(() => throw original, () => { ends++; throw new Fault("cleanup"); }, Report);
         try { handle.Join(); throw new Exception("success"); }
         catch (Fault error) when (error == original) {}
         handle.Dispose();
         if (retired != 0 || ends != 1) throw new Exception("worker failure");
-        var lost = Dedicated<int,Mark>.Start(() => 42, () => throw original, Report);
+        var lost = Dedicated<Mark>.Start(() => 42, () => throw original, Report);
         try { lost.Join(); throw new Exception("success"); }
         catch (Fault error) when (error == original) {}
         if (retired != 1) throw new Exception("abandoned result");
@@ -69,7 +72,7 @@ static class Probe {
         using var proceed = new ManualResetEventSlim();
         var baseline = retired;
         Thread worker = null;
-        var handle = Dedicated<int,Mark>.Start(() => {
+        var handle = Dedicated<Mark>.Start(() => {
             worker = Thread.CurrentThread;
             running.Set();
             if (!proceed.Wait(5000)) throw new Exception("blocked release");
@@ -92,11 +95,11 @@ static class Probe {
         var baseline = retired;
         int ends = 0;
         {
-            var job = Entry<int,Mark>.Start<Job<int,Mark>>(() => {
+            var job = Entry<Mark>.Start<Job<Mark>>(() => {
                 running.Set();
                 if (!proceed.Wait(5000)) throw new Exception("waited for worker");
                 return 42;
-            }, () => ends++, (run, cancel) => Job<int,Mark>.Queue(run, cancel, Report));
+            }, () => ends++, (run, cancel) => Job<Mark>.Queue(run, cancel, Report));
             if (!running.Wait(5000)) throw new Exception("pool");
             job.End();
         }

@@ -36,14 +36,14 @@ dependency or the fields read even when the signature stays the same.
 | Move and adapt | Destination |
 | --- | --- |
 | `emit/releases/step.ts` | `emit/cleanup/step.ts` |
-| `emit/releases/stepped.ts` | `emit/cleanup/stepped.ts` |
+| `emit/releases/stepped.ts` | `emit/cleanup/captures.ts` |
 | `printer/pointer.ts` | `printer/machine/pointer.ts` |
 | `printer/words.ts` | `printer/machine/words.ts` |
 | `selection/exports.ts` | `selection/public/exports.ts` |
 | `selection/properties.ts` | `selection/public/properties.ts` |
 | `selection/publication.ts` | `selection/public/publication.ts` |
 
-`cleanup/step` and `cleanup/stepped` implement the bounded native stack
+`cleanup/step` and `cleanup/captures` implement the bounded native stack
 for recursive value destruction. Neither reads a verification body.
 All recognition of source constructs, local alias recovery and exit
 reconstruction in `emit/control`, `emit/slots`, `emit/operations` and

@@ -1,13 +1,10 @@
 // The native type of every slot. This is the only file that spells a type. A parameter gives its name, a container and an
 // application spell their parts first. So the closed type Row<string, uint> is Row<K, V> with the arguments put in.
-import type { IdList } from "@base/identity/list";
 import { type ClassLayout, Cleanup } from "@core/storage/layout";
 import { rowAt, rowCount } from "@platform/list";
 import type { Program } from "@program/rows/program";
-import { Built, FromCaller, FromTerm, type Supplier, type Unreachable } from "@program/targets/needs/answers";
-import type { Requirements } from "@program/targets/needs/carry";
-import { NeedId, type Requirement, RequirementId, type Subject } from "@program/targets/needs/need";
-import { optionalPayload } from "@program/types/type-contents";
+import { FromCaller, FromTerm, type Supplier, type Unreachable } from "@program/targets/needs/answers";
+import { NeedId, type Subject } from "@program/targets/needs/need";
 import { rolePointer, roleSimdPacked } from "@source/facts";
 import {
     kindApplication,
@@ -43,21 +40,12 @@ import {
     storedHandle,
     storedSlot,
 } from "./class.js";
-import {
-    entered,
-    services,
-    type Source,
-    sourceOf,
-    subjectAt,
-    suppliedField,
-    termOf,
-    typeArguments,
-} from "./generic/arguments.js";
+import { entered, services, type Source, sourceOf, subjectAt, suppliedField, termOf } from "./generic/arguments.js";
 import type { GenericForm, Generics } from "./generic/classes.js";
 import { type Members, withContract, withNothing, withSecond, withSignature } from "./generic/members.js";
-import { Head, headField, headInput, HeadParameter, headType, NativeParameter } from "./generic/heads.js";
+import { Head, headField, headInput, headType, NativeParameter } from "./generic/heads.js";
 import { formNumber, unwritable } from "./generic/supplies.js";
-import { plainType, errorType, managedType } from "./spelling.js";
+import { plainType, managedType } from "./spelling.js";
 import { unionLoan } from "./loan.js";
 import { className, qualified } from "./platform.js";
 import { CallOrigin, payloadOf, Scopes, Use, Written } from "./scopes.js";
@@ -711,9 +699,11 @@ export function argumentNames(
             names.push(slotName(item));
             continue;
         }
-        const source = sourceOf(generics, scopes, use.supplier(generics, row.requirements[0]), use.scope);
+        const supplier = use.supplier(generics, row.requirements[0]);
+        const source = sourceOf(generics, scopes, supplier, use.scope);
         if (row.form === headField) {
-            const item = itemType(shapes, scopes, termOf(shapes, scopes, source));
+            const term = termOf(shapes, scopes, source);
+            const item = itemType(shapes, scopes, term);
             types.push(item);
             names.push(slotName(item));
         } else {

@@ -11,6 +11,9 @@ const needs = {
     "collections/Maybe.cs": ["collections/Items.cs", "storage/Loan.cs"],
 };
 
+// The values that end and copy themselves.
+export const values = ["collections/Items.cs", "storage/Loan.cs", "collections/Maybe.cs"];
+
 export function run(files, source, replacements = {}) {
     const cwd = temporaryDirectory("csharp runtime ");
     const all = new Set(files);

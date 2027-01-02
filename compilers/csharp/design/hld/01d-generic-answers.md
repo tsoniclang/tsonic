@@ -12,14 +12,15 @@ Shared says what a generic definition requires ([Generic definitions](../../../s
 | `Call` of a native operation | one C# declaration for all arguments | native |
 | `Call` of a native operation or of an overloaded function | several C# declarations | native: [the type answers](#the-type-answers) |
 | `Call` of a function value | | native: [an abstract class for each form of function](#a-function-value) |
-| `Operate`: `===`, order | only numbers and `char` | native: `IEqualityOperators`, `IComparisonOperators` |
+| `Operate`: order | only numbers and `char` | native: `IComparisonOperators` |
+| `Operate`: `===` | | native: `Ask.Same`, [the type answers](#the-type-answers) |
 | `Operate`: arithmetic | only numbers | native: `IAdditionOperators` and the others of .NET, in `checked` or `unchecked` as selected |
 | `Operate`: conversion | from whole numbers, or between floating-point numbers | native: `CreateTruncating`, `CreateChecked` |
 | `Operate`: conversion | from a range with a floating-point number to one with a whole number | native: [the type answers](#the-type-answers) |
-| `Operate`: `===`, order | a range that admits another type, such as `string`, `boolean`, a struct of the program, a union or a shared object | native: [the type answers](#the-type-answers) |
+| `Operate`: order | a range that admits another type, such as `string`, `boolean`, a struct of the program, a union or a shared object | native: [the type answers](#the-type-answers) |
 | `Copy`, `End` | no type of the range has an end, and a copy is the plain copy of C# | native: nothing is called |
 | `Copy`, `End` | anything else | native: [the type answers](#the-type-answers) |
-| `Copy` at `x.clone()` | a range with types that have no `clone` of their own, such as `string` | the two rows above: `Ask.Copy(in x)`, or `x` itself |
+| `Copy` at `x.clone()` | | native: a need of its own beside the implicit copy. The clone that the compiler makes is `Ask.Copy(x)`, and a `clone` that the author wrote is a member of the bound |
 | `Lend` | the loan is an input and no place keeps it | native: `in T`, `ref T` |
 | `Lend` | a place keeps the loan | native: `Loan<T>` |
 | `Lend` | the loan is the result | native: [the place that the body found](#a-returned-loan) |
@@ -79,7 +80,7 @@ The bound names the members that the function requires, and nothing else of the 
 
 The same holds for an input of the member whose type is a parameter of the interface, such as `K` in `take(key: K)`. A function that hands its `T` on to a parameter with `ref` has `ref` for its own `T` too. `spreadInteriors` in `layout/shape.ts` follows both relations until nothing changes.
 
-**Why the call goes through `default(R)`.** .NET compiles one machine body for all reference types. In that body the call of a static member, `R.Keeps(…)`, looks the function up while the program runs as soon as the interface names a reference type, as in `Rule<Above, string>`. With `default(R)` the exact struct is known and the call is direct. 100 million calls with a text take 163 ms with a static member, 62 ms with `default(R)` and 61 ms without a generic body. The interfaces of the runtime and of the program have instance members for this reason. A struct answers every member itself, because a default member of an interface would box it. This includes the members that do nothing, such as `Copy` of a type that only moves, which throws. The checker refuses a copy of such a type, so no program reaches it. Three interfaces keep static members. `Extent` of a fixed list returns a span over its storage, and .NET does not remove `default(S)` there: 217 instead of 32 ms for four numbers. `OwnedValue.Release` and `PendingAction.Step`: their input is not a value of the struct that answers, their body is long, and they run once for each end of a shared object. The interfaces of .NET for operators keep their static form. They name only the operand type, which is a number or a struct there.
+**Why the call goes through `default(R)`.** .NET compiles one machine body for all reference types. In that body the call of a static member, `R.Keeps(…)`, looks the function up while the program runs as soon as the interface names a reference type, as in `Rule<Above, string>`. With `default(R)` the exact struct is known and the call is direct. 100 million calls with a text take 163 ms with a static member, 62 ms with `default(R)` and 61 ms without a generic body. The interfaces of the runtime and of the program have instance members for this reason. A struct answers every member itself, because a default member of an interface would box it. This includes the members that do nothing, such as `Copy` of a type that only moves, which throws. The checker refuses a copy of such a type, so no program reaches it. Two interfaces keep static members. `Extent` of a fixed list returns a span over its storage, and .NET does not remove `default(S)` there: 217 instead of 32 ms for four numbers. `PendingAction.Step` is called on a type argument that is always a struct, its body is long, and it runs once for each end in steps. The interfaces of .NET for operators keep their static form. They name only the operand type, which is a number or a struct there.
 
 **The member is inlined.** `default(R)` exists only on paper if the member is inlined. `AggressiveInlining` is a request to .NET and no promise. The times of large receivers below are measurements and not a rule of .NET. Otherwise .NET clears a whole `R` at each call, 846 instead of 161 ms for a struct of 136 bytes. So each member is one call of the selected function and has `AggressiveInlining`. A function that only forwards to another one keeps an explicit receiver, so that it stays a member of its class. A struct with three texts, with 64 texts and with 64 numbers all take the time of a body of their own. Evidence: `texts`, `receivers`, `large`, `extent`.
 
@@ -106,11 +107,13 @@ The same holds for an input of the member whose type is a parameter of the inter
     internal interface IStored<T> { void Release(ref T value, object? caller); T Copy(in T value); }
 
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    internal static void End<T>(ref T value, object? caller)
+    internal static void End<T>(ref T value, object? caller = null)
     {
         if (default(T) is IStored<T>) ((IStored<T>)default(T)!).Release(ref value, caller);
         else if (!typeof(T).IsValueType && typeof(T) != typeof(string)) EndObject(ref value, caller);
     }
+
+Every struct of the program ends and copies itself, generic or not. There is no second struct that knows the end of a type, and no function of its own for it ([chapter 1c](01c-generic-classes.md#the-end-of-a-struct)). The interface only forwards: `void IStored<Row>.Release(ref Row value, object? caller) => value.End();`.
 
 .NET compiles one body for each struct, knows the test there and calls the member directly. It makes no object. For a text it compares the type once. The executor is an input of the end. An object answers for itself, since `default(T)` is no object there: a function value ends its captures once, also after a failure and if nobody has called it.
 
@@ -125,9 +128,9 @@ The same holds for an input of the member whose type is a parameter of the inter
         return ((SizeItems<T>)default(T)!).Size(in value);
     }
 
-It names every type outside the program that the declarations admit, used or not. A list of the types that callers supply today is no such proof, and no function is written from one. A composed type such as `T[]` answers by its own constructor: `ListBlock<T>` implements the interface and asks `T` inside. If neither is possible, the compiler refuses the program with a diagnostic. .NET keeps one line of it for a number and for a struct, and removes the conversion through `object`.
+Its type arguments are those of the interface, and the caller writes them: `CompilerServices.Size<T>(in value)`. The test compares all of them, so a type that answers `Rule<int32>` and `Rule<string>` has two lines. The function exists only if some type of the range is no struct of the program. It names every type outside the program that the declarations admit, used or not. A new caller can add a line to it, and never a second signature, a type argument or a second body. A composed type such as `T[]` answers by its own constructor: `ListBlock<T>` implements the interface and asks `T` inside. If neither is possible, the compiler refuses the program with a diagnostic. .NET keeps one line of it for a number and for a struct, and removes the conversion through `object`.
 
-**Equality.** `Ask.Same` uses `EqualityComparer<T>.Default`, and a struct of the program implements `IEquatable<T>`. Two types stand before it: `float` and `double`, because the comparer calls NaN equal to NaN, and `string`, because its comparison is then direct. A composed value compares its parts with `Ask.Same` too, so NaN inside a record or a `Maybe<double>` is not equal to itself. An operator that the source declares for a class is a member of that class and is never replaced by `Equals`.
+**Equality.** A body for several types writes `Ask.Same(in left, in right)` for every `===` between two values of a parameter, also if the range has only numbers. The table above gives the bound of .NET for the order, where a number has an operator that `Ask` has not. `Ask.Same` uses `EqualityComparer<T>.Default`, and a struct of the program implements `IEquatable<T>`. Two types stand before it: `float` and `double`, because the comparer calls NaN equal to NaN, and `string`, because its comparison is then direct. A composed value compares its parts with `Ask.Same` too, so NaN inside a record or a `Maybe<double>` is not equal to itself. An operator that the source declares for a class is a member of that class and is never replaced by `Equals`.
 
 **A word.** `Interlocked.Exchange<T>` and `CompareExchange<T>` take numbers, `bool` and `char`. A pointer is a struct and answers itself with its address. An addition has one instruction for each number: `typeof(T) == typeof(int)` and then `Interlocked.Add` on the same place, seen as `int` through `MemoryMarshal.Cast`. A loop of exchanges takes 254 to 302 ms with four threads, this form 96 and a closed body 92 to 107.
 
@@ -245,7 +248,7 @@ C# has no type functions, no length of an array as a parameter, and no type chos
 
 `grid.box` must be exactly the `Box<N>` that `touch` gets for `other`, so the class needs `N`. C# cannot compute `T[N]` from `T` and `N`: the length of an `InlineArray` is a constant (CS0182), and a type parameter has no member types (CS0704). So the storage is an argument of its own.
 
-A list of fixed length is a `Fixed<int, V4<int>>`, or a `ListBlock<int>` if it is large. Both answer one interface of the runtime for their elements, and a body asks the list for its span. An input that no place keeps is that span and has no extra argument:
+A list of fixed length is a `Fixed<int, V4<int>>`, or a `ListBlock<int>` if it is large. Both answer one interface of the runtime, `where TRows : struct, IRows<TRows, T>`. A body makes the list with `TRows.Create([…])` and asks it for its span with `TRows.Part(ref rows)`. An input that no place keeps is that span and has no extra argument:
 
     function at<N extends comptime<uint32>>(rows: int32[N], i: uint32): int32 { return i < N ? rows[i] : 0; }
 
@@ -285,12 +288,12 @@ Used at once the loan takes 177 ms, as a plain `ref` 189 ms. Free to inline it t
 
     internal static Maybe<T> Twin<T>(in T x)
     {
-        if (Ask.HasClone<T>()) { return new(Deep<T>(in x)); }
+        if (CompilerServices.HasClone<T>()) { return new(Deep<T>(in x)); }
         return default;
     }
 
 - The number behind `typeid<T>()` is the number of the program that shared gives, and never a hash of .NET.
-- The answer for a type is a constant. `HasClone` tests `default(T) is CloneItems<T>` and the types outside the program that answer, each with `typeof(T) == typeof(…)`.
+- The answer for a type is a constant. Shared gives the types that answer yes. `HasClone` tests each of them with `typeof(T) == typeof(…)` and answers no for the rest.
 - `is<string>(x)` is `typeof(T) == typeof(string)`, and its side reads the value as `(string)(object)x`.
 - Only a union whose alternatives answer differently tests its tag: `x.Tag is 1U`. Shared says which alternatives answer yes.
 - A declared union has one struct with one tag for each alternative, whatever `T` is. A test for some of them reads the tag, if no two alternatives can become one type.
@@ -305,9 +308,9 @@ Used at once the loan takes 177 ms, as a plain `ref` 189 ms. Free to inline it t
 
 If `U` is a task, it runs in the background and reports its failure itself. Every other value ends. The body asks `U` once, where the result is consumed:
 
-    internal static void Run<U>(Executor executor, Function<U> f) => Ask.Discard(f.Invoke(), executor);
+    internal static void Run<U>(Executor executor, Function<U> f) => CompilerServices.Discard<U>(executor, f.Invoke());
 
-`Ask.Discard` starts a task and ends another value. A struct with a task inside is another value. Each task of the runtime answers one interface for this. The executor is an input because a range with tasks needs it. A type parameter whose range has no task ends its value with `Ask.End`, and `Task<U>` always runs in the background.
+`Discard` is one function of the output, since it reports a failure to the program. It starts a task and ends another value. A struct with a task inside is another value. Each task of the runtime answers one interface for this, `ITask<T>`. The executor is an input because a range with tasks needs it. A type parameter whose range has no task ends its value with `Ask.End`, and `Task<U>` always runs in the background.
 
 ## What a caller supplies
 

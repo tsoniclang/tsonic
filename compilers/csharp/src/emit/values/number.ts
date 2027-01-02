@@ -5,7 +5,7 @@ import { domainBFloat16, domainFloat16, domainInt128, domainUInt128 } from "@nam
 import type { Program } from "@program/rows/program";
 import { type Calculation, PublishedExpression } from "@program/targets/control/bodies";
 import type { Use } from "@program/targets/control/events";
-import { Choice, Constant, type Fact, Native, Operate } from "@program/targets/needs/need";
+import { Choice, Native, Operate } from "@program/targets/needs/need";
 import {
     NumericOperator,
     opAdd,
@@ -60,7 +60,7 @@ import { NumericMethod } from "../../tree/operator.js";
 import type { Type } from "../../tree/type.js";
 import type { Frame } from "../frame/frame.js";
 import type { Source } from "../frame/source.js";
-import { memberText, numberText, pointOf, questionAt } from "../types/question.js";
+import { memberText, pointOf, questionAt } from "../types/question.js";
 
 export function comparison(frame: mut<Frame>, source: Source, id: ExpressionRef, left: uint32, right: uint32): uint32 {
     const node: borrow<PublishedExpression> = source.body.expression(id).kind;

@@ -1,26 +1,25 @@
+import type { Applied } from "../tree/applied.js";
 import { Callables, FunctionClass, functionKey } from "../tree/callable.js";
-import { type Applied } from "../tree/applied.js";
-import { receiverLoan } from "../tree/routine.js";
 import {
-    Invoke,
-    Reference,
     Aggregate,
-    Syntax,
-    type Operand,
     Environment,
     type Expression,
+    Invoke,
     Literal,
+    type Operand,
+    Reference,
+    Syntax,
 } from "../tree/expression.js";
-import { Imports } from "../tree/names.js";
-import { importFields, importInitializer, importType, runtimeHead, supportDirectives, bindMembers } from "./imports.js";
-import { quoted } from "./machine/words.js";
+import { distinct, identifierKey, initial, reserveStorage, type Struct } from "../tree/item.js";
 import { localNames } from "../tree/locals.js";
+import { Imports } from "../tree/names.js";
+import { receiverLoan, type Routine } from "../tree/routine.js";
 import { Declare, ForEach, Try } from "../tree/statement.js";
+import type { RootCalls, SourceFiles, Tree } from "../tree/tree.js";
+import { slotName, type Type } from "../tree/type.js";
+import { bindMembers, importFields, importInitializer, importType, runtimeHead, supportDirectives } from "./imports.js";
+import { quoted } from "./machine/words.js";
 import { ExecutorInputs } from "./runtime/executor.js";
-import { type Struct, distinct, identifierKey, initial, reserveStorage } from "../tree/item.js";
-import type { Type } from "../tree/type.js";
-import type { Tree, RootCalls, SourceFiles } from "../tree/tree.js";
-import type { Routine } from "../tree/routine.js";
 
 // Slot numbers restart at zero in every routine. Share their spellings
 // across this output without keeping any names alive between projects.

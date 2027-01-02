@@ -1,6 +1,6 @@
 // A function value: the abstract class of its type, and one class for each function that becomes a value.
 import type { ImplicitlyCopyable } from "@platform/core";
-import type { Type } from "./type.js";
+import { slotName, type Type } from "./type.js";
 
 // What the type of a function says about one input. The name of the class has it, since a caller knows only the type.
 // "in" for an input that is read, "ref" for one that is changed, "value" for one that is taken, and "loan" for one whose

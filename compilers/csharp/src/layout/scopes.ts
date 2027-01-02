@@ -6,7 +6,7 @@ import { PairIndex } from "@base/identity/pair-index";
 import type { BodyId, InstanceKey } from "@core/storage/key";
 import type { DeclarationId } from "@names/declarations/declaration";
 import type { ImplicitlyCopyable } from "@platform/core";
-import { type List, rowAt } from "@platform/list";
+import { rowAt } from "@platform/list";
 import type { Program } from "@program/rows/program";
 import type { Supplier, Terms } from "@program/targets/needs/answers";
 import type { Requirements } from "@program/targets/needs/carry";

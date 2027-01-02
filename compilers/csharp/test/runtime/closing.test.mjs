@@ -1,18 +1,20 @@
 import test from "node:test";
-import { frame, run, tasks } from "./probe.mjs";
+import { frame, run, tasks, values } from "./probe.mjs";
 
 const flow = `using System;
 using System.Threading.Tasks;
 namespace Tsonic.Runtime;
 
-struct Item : ReleaseItem<int>
+struct Item(int value) : IStored<Item>
 {
-    public bool Called => false;
-    public void Enter(object caller) { }
-    public void Release(ref int id)
+    private int value = value;
+    public static implicit operator Item(int value) => new(value);
+    public static implicit operator int(Item item) => item.value;
+    public Item Copy(in Item item) => throw new InvalidOperationException();
+    public void Release(ref Item item, object? caller)
     {
-        Probe.trace += id;
-        id = 0;
+        Probe.trace += item.value;
+        item = 0;
         throw new Fault("unread");
     }
 }
@@ -34,7 +36,7 @@ class Probe
         finally { trace += "C"; }
     }
 
-    static async Task<int> Outer(Flow self, Job<int,PlainItems<int>> task)
+    static async Task<int> Outer(Flow self, Job<int> task)
     {
         try { return await task.Wait(self); }
         catch (Fault) { throw new Exception("caught close failure"); }
@@ -43,8 +45,8 @@ class Probe
 
     static void ChildFirstAction()
     {
-        var parent = new Execution<int,PlainItems<int>>();
-        var child = new Execution<int,PlainItems<int>>();
+        var parent = new Execution<int>();
+        var child = new Execution<int>();
         var never = new TaskCompletionSource<int>();
         var pending = child.Attach(Inner(child, parent, never.Task));
         var top = parent.Attach(Outer(parent, pending.Take()));
@@ -62,19 +64,19 @@ class Probe
 
     static void Depth()
     {
-        var leaf = new Execution<int,PlainItems<int>>();
+        var leaf = new Execution<int>();
         var current = leaf.Attach(Block(leaf));
         trace = "";
         for (int i = 0; i < 3000; ++i)
         {
-            var parent = new Execution<int,PlainItems<int>>();
+            var parent = new Execution<int>();
             current = parent.Attach(Outer(parent, current.Take()));
         }
         current.End();
         if (trace.Length != 3000) throw new Exception("incomplete chain");
     }
 
-    static async Task<Unit> Offer(Producer<int,Item> producer)
+    static async Task<Unit> Offer(Producer<Item> producer)
     {
         try { await producer.Open(); await producer.Offer(7); }
         finally { trace += "F"; }
@@ -84,15 +86,15 @@ class Probe
     static void Occupancy()
     {
         trace = "";
-        var first = new Producer<int, Item>();
+        var first = new Producer<Item>();
         var cursor = first.Start(Offer(first));
         cursor.End();
-        var second = new Producer<int, Item>();
+        var second = new Producer<Item>();
         cursor = second.Start(Offer(second));
         second.Request();
         try { cursor.End(); throw new Exception(); } catch (Fault e) when (e.Message == "unread") {}
         cursor.End();
-        var third = new Producer<int, Item>();
+        var third = new Producer<Item>();
         cursor = third.Start(Offer(third));
         var turn = cursor.Next();
         cursor = turn.Rest;
@@ -104,11 +106,11 @@ class Probe
     static void Completed()
     {
         trace = "";
-        var failed = new Execution<int,Item>().Attach(Task.FromException<int>(new Fault("stored")));
+        var failed = new Execution<Item>().Attach(Task.FromException<Item>(new Fault("stored")));
         failed.End();
         failed.End();
         if (trace != "") throw new Exception("ended a missing result");
-        var unread = new Execution<int,Item>().Attach(Task.FromResult(9));
+        var unread = new Execution<Item>().Attach(Task.FromResult<Item>(9));
         try { unread.End(); throw new Exception("lost end failure"); }
         catch (Fault e) when (e.Message == "unread") {}
         unread.End();
@@ -117,10 +119,10 @@ class Probe
 
     static void Waits()
     {
-        var parent = new Execution<int,PlainItems<int>>();
-        var ready = new Job<int,PlainItems<int>>[1024];
+        var parent = new Execution<int>();
+        var ready = new Job<int>[1024];
         for (int i = 0; i < ready.Length; i++)
-            ready[i] = new Execution<int,PlainItems<int>>().Attach(Task.FromResult(i));
+            ready[i] = new Execution<int>().Attach(Task.FromResult(i));
         if (ready[0].Wait(parent).GetResult() != 0) throw new Exception("warmup");
         long before = GC.GetAllocatedBytesForCurrentThread();
         for (int i = 1; i < ready.Length; i++)
@@ -132,14 +134,14 @@ class Probe
             throw new Exception("ready wait needed a gate");
 
         var fault = new Fault("stored");
-        var bad = new Execution<int,PlainItems<int>>().Attach(Task.FromException<int>(fault));
+        var bad = new Execution<int>().Attach(Task.FromException<int>(fault));
         var failed = bad.Wait(parent);
         if (!failed.IsCompleted) throw new Exception("ready failure parked");
         try { failed.GetResult(); throw new Exception("lost failure"); }
         catch (Fault e) when (e == fault) {}
 
         var source = new TaskCompletionSource<int>();
-        var pending = new Execution<int,PlainItems<int>>().Attach(source.Task);
+        var pending = new Execution<int>().Attach(source.Task);
         var wait = pending.Wait(parent);
         var copy = wait;
         if (wait.IsCompleted) throw new Exception("pending");
@@ -155,35 +157,35 @@ class Probe
 
     static void LazyOwner()
     {
-        Execution<int, PlainItems<int>>? flow = null;
-        var child = new Execution<int, PlainItems<int>>();
+        Execution<int>? flow = null;
+        var child = new Execution<int>();
         var pending = child.Attach(Block(child));
         async Task<int> Run()
         {
-            var first = new Job<int, PlainItems<int>>(Task.FromResult(3));
+            var first = new Job<int>(Task.FromResult(3));
             if (await first.Wait(ref flow) != 3 || flow != null) throw new Exception("eager execution");
             try { return await pending.Wait(ref flow); }
             finally { trace += "P"; }
         }
         trace = "";
-        var job = Execution<int, PlainItems<int>>.Start(Run(), flow);
+        var job = Execution<int>.Start(Run(), flow);
         if (flow?.Current == null) throw new Exception("lost second wait");
         job.End();
         job.End();
         if (trace != "P") throw new Exception(trace);
 
-        var stored = new Job<int, Item>(Task.FromResult(5));
+        var stored = new Job<Item>(Task.FromResult<Item>(5));
         var owned = stored.Retain((_, _) => throw new Exception("ready task scheduled"));
         stored.End();
         try { owned.End(); throw new Exception("lost release failure"); }
         catch (Fault e) when (e.Message == "unread") {}
         owned.End();
         if (trace != "P5") throw new Exception(trace);
-        var failed = new Job<int, Item>(Task.FromException<int>(new Fault("stored")));
+        var failed = new Job<Item>(Task.FromException<Item>(new Fault("stored")));
         failed.End();
         if (trace != "P5") throw new Exception("released a missing result");
 
-        var bound = new Job<int, PlainItems<int>>(Task.FromResult(11));
+        var bound = new Job<int>(Task.FromResult(11));
         bool rejected = false;
         var thread = new System.Threading.Thread(() => {
             try { bound.Wait(ref flow); }
@@ -203,7 +205,7 @@ namespace Tsonic.Runtime;
 
 class Probe
 {
-    static async Task<Unit> Block(Producer<int,PlainItems<int>> producer)
+    static async Task<Unit> Block(Producer<int> producer)
     {
         await producer.Open();
         try
@@ -215,11 +217,11 @@ class Probe
     }
 
     static void Main() {
-        var producer = new Producer<int,PlainItems<int>>();
+        var producer = new Producer<int>();
         var cursor = producer.Start(Block(producer));
         var driver = new FrameProbe();
         var values = cursor.Project(source =>
-            new PublishedAsyncValues<int,PlainItems<int>,int>(source, i => i, driver.Admit)).GetAsyncEnumerator();
+            new PublishedAsyncValues<int, int>(source, i => i, driver.Admit)).GetAsyncEnumerator();
         var pending = values.MoveNextAsync();
         if (pending.IsCompleted || driver.Active.Poll() != null || !driver.Independent) { throw new Exception(); }
         try { values.DisposeAsync().GetAwaiter().GetResult(); throw new Exception("missing close error"); }
@@ -239,19 +241,23 @@ namespace Tsonic.Runtime;
 class Probe
 {
     static int ends;
-    struct Result : ReleaseItem<int>
+    struct Result(int value) : IStored<Result>
     {
-        public bool Called => false;
-        public void Enter(object caller) { }
-        public void Release(ref int n)
+        private int value = value;
+        public static implicit operator Result(int value) => new(value);
+        public static implicit operator int(Result item) => item.value;
+        public Result Copy(in Result item) => throw new InvalidOperationException();
+        public void Release(ref Result item, object? caller)
         {
+            int n = item;
+            item = 0;
             ++ends;
             if (n == 1) Start(2);
             if (n == 3) throw new Fault("result");
         }
     }
     static FrameProbe driver = new();
-    static void Start(int n) => new Execution<int,Result>().Attach(Task.FromResult(n)).Background(driver.Admit);
+    static void Start(int n) => new Execution<Result>().Attach(Task.FromResult<Result>(n)).Background(driver.Admit);
     static void Failed(string text)
     {
         var root = driver.Active;
@@ -264,7 +270,7 @@ class Probe
     {
         Start(3);
         Failed("result");
-        new Execution<int,Result>().Attach(Task.FromException<int>(new Fault("background"))).Background(driver.Admit);
+        new Execution<Result>().Attach(Task.FromException<Result>(new Fault("background"))).Background(driver.Admit);
         Failed("background");
         ends = 0;
         Start(1);
@@ -306,7 +312,7 @@ class Probe
     {
         var driver = new FrameProbe();
         var signal = new TaskCompletionSource<int>();
-        var body = new Execution<int,PlainItems<int>>();
+        var body = new Execution<int>();
         var job = body.Attach(Save(body, signal.Task));
         Task<int> result = null;
         if (independent) { result = job.Publish(driver.Admit, static n => n); }
@@ -448,7 +454,7 @@ class Probe : AsyncIterator<int>
     {
         var p = new Probe { failWait = wait, failEnd = end };
         var cursor = p.Start();
-        var host = new Execution<int,PlainItems<int>>();
+        var host = new Execution<int>();
         var moves = cursor.Moves!;
         if (!moves.Step(out var item, out bool waiting) || waiting || item != 11) throw new Exception("ready");
         if (moves.Step(out item, out waiting) || !waiting) throw new Exception("pending");
@@ -479,7 +485,7 @@ class Probe : AsyncIterator<int>
     static void NativeLoop(bool stop, bool pending)
     {
         var p = new Probe();
-        var host = new Execution<int,PlainItems<int>>();
+        var host = new Execution<int>();
         if (!pending) p.answer.SetResult(29);
         var result = Loop(host, p.Start(), stop);
         if (pending)
@@ -500,7 +506,7 @@ class Probe : AsyncIterator<int>
     static void Resumed()
     {
         var p = new Probe();
-        var host = new Execution<int,PlainItems<int>>();
+        var host = new Execution<int>();
         var wake = new Wake();
         var job = host.Attach(Loop(host, p.Start(), false));
         if (host.Poll(wake) == true || host.Current is not Advance<int>)
@@ -571,10 +577,10 @@ class Probe
             };
             if (n % 2 == 0)
             {
-                var job = Job<int,PlainItems<int>>.Import(source.Task, Convert, true);
+                var job = Job<int>.Import(source.Task, Convert, true);
                 if (await job.Wait(frame) != n) throw new Exception("typed result");
             }
-            else await Job<Unit,PlainItems<Unit>>.Import((Task)source.Task, true).Wait(frame);
+            else await Job<Unit>.Import((Task)source.Task, true).Wait(frame);
             Convert(n);
             if (n == 1) depth = new StackTrace().FrameCount;
             if (n == 99999 && new StackTrace().FrameCount > depth + 4) throw new Exception("stack growth");
@@ -585,7 +591,7 @@ class Probe
     static async Task<int> OtherThread(Flow frame)
     {
         var signal = new TaskCompletionSource<int>();
-        var job = Job<int,PlainItems<int>>.Import(signal.Task, Convert, true);
+        var job = Job<int>.Import(signal.Task, Convert, true);
         var worker = new Thread(() => signal.SetResult(37));
         send = worker.Start;
         int value = await job.Wait(frame);
@@ -600,8 +606,8 @@ class Probe
             };
             try
             {
-                if (cancel) await Job<Unit,PlainItems<Unit>>.Import((Task)source.Task, true).Wait(frame);
-                else await Job<int,PlainItems<int>>.Import(source.Task, Convert, true).Wait(frame);
+                if (cancel) await Job<Unit>.Import((Task)source.Task, true).Wait(frame);
+                else await Job<int>.Import(source.Task, Convert, true).Wait(frame);
                 throw new Exception("lost failure");
             }
             catch (Fault error) when (cancel || error.Message == "failed") { Convert(0); }
@@ -612,7 +618,7 @@ class Probe
     static void Check(Func<Flow,Task<int>> action, int expected)
     {
         var driver = new FrameProbe();
-        var body = new Execution<int,PlainItems<int>>();
+        var body = new Execution<int>();
         var result = body.Attach(action(body)).Publish(driver.Admit, Convert);
         while (driver.Active.Poll() != true)
         {
@@ -641,12 +647,16 @@ test("a failed release installs the incoming task and cursor and neither source 
         `using System;
 using System.Threading.Tasks;
 namespace Tsonic.Runtime;
-readonly struct Retire : ReleaseItem<int>
+struct Retire(int value) : IStored<Retire>
 {
-    public bool Called => false;
-    public void Enter(object caller) { }
-    public void Release(ref int n)
+    private int value = value;
+    public static implicit operator Retire(int value) => new(value);
+    public static implicit operator int(Retire item) => item.value;
+    public Retire Copy(in Retire item) => throw new InvalidOperationException();
+    public void Release(ref Retire item, object? caller)
     {
+        int n = item;
+        item = 0;
         Probe.Trace += n;
         if (n == 1) { throw new Fault("job"); }
     }
@@ -667,8 +677,8 @@ static class Probe
     internal static string Trace = "";
     static void Main()
     {
-        var job = new Execution<int, Retire>().Attach(Task.FromResult(1));
-        var next = new Execution<int, Retire>().Attach(Task.FromResult(2));
+        var job = new Execution<Retire>().Attach(Task.FromResult<Retire>(1));
+        var next = new Execution<Retire>().Attach(Task.FromResult<Retire>(2));
         try { try { job.End(); } finally { job = next.Take(); } throw new Exception("missing failure"); }
         catch (Fault error) when (error.Message == "job") {}
         next.End();
@@ -691,7 +701,7 @@ static class Probe
 
 test("a failed end keeps its caller for the child on the same work stack", () => {
     run(
-        ["Fault.cs", "storage/Loan.cs", "storage/Pending.cs"],
+        ["Fault.cs", ...values, "storage/Pending.cs"],
         `using System;
 namespace Tsonic.Runtime;
 
@@ -735,27 +745,30 @@ class Probe
         try { Work<Parent>.Run(new Caller(Identity), ref value); throw new Exception("lost failure"); }
         catch (Fault error) when (error == Failure) {}
         if (value != 0 || Visited != 1) { throw new Exception("child was not consumed once"); }
-        try { Work<Child>.Run(ref value); throw new Exception("missing caller accepted"); }
+        try { Work<Child>.Run(null, ref value); throw new Exception("missing caller accepted"); }
         catch (InvalidOperationException error) when (error.Message == "Release without its executor") {}
     }
 }`,
     );
 });
 
-test("an unread result uses the policy of the owning activation", () => {
+test("an unread result ends with the caller of the owning activation", () => {
     run(
         tasks,
         `using System;
 using System.Threading.Tasks;
 namespace Tsonic.Runtime;
-readonly struct Retire(object owner) : ReleaseItem<int>
+struct Retire(int value) : IStored<Retire>
 {
-    public bool Called => false;
-    public void Enter(object caller) { }
-    public void Release(ref int value)
+    private int value = value;
+    public static implicit operator Retire(int value) => new(value);
+    public static implicit operator int(Retire item) => item.value;
+    public Retire Copy(in Retire item) => throw new InvalidOperationException();
+    public void Release(ref Retire item, object? caller)
     {
-        if (owner != Probe.Owner) { throw new Exception("wrong caller"); }
-        Probe.Trace += value;
+        if (caller != Probe.Owner) { throw new Exception("wrong caller"); }
+        Probe.Trace += item.value;
+        item = 0;
     }
 }
 class Probe
@@ -764,11 +777,11 @@ class Probe
     internal static string Trace = "";
     static void Main()
     {
-        var task = new Execution<int, Retire>(new Retire(Owner)).Attach(Task.FromResult(1));
+        var task = new Execution<Retire>(Owner).Attach(Task.FromResult<Retire>(1));
         var moved = task.Take();
         moved.End();
         task.End();
-        new Execution<int, Retire>(new Retire(Owner)).Attach(Task.FromResult(2)).End();
+        new Execution<Retire>(Owner).Attach(Task.FromResult<Retire>(2)).End();
         if (Trace != "12") { throw new Exception(Trace); }
     }
 }`,

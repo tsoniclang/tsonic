@@ -26,12 +26,12 @@ static class Probe
 
     static async Task<int> Run(Flow body)
     {
-        int a = await Job<int, PlainItems<int>>.Import(first.Task, static n => n, true).Wait(body);
+        int a = await Job<int>.Import(first.Task, static n => n, true).Wait(body);
         if (Environment.CurrentManagedThreadId != owner) { throw new Exception("foreign resume"); }
         steps++;
         await Registration.Start(Install, Right.Call).Wait(body);
         steps++;
-        int b = await Job<int, PlainItems<int>>.Import(last.Task, static n => n, true).Wait(body);
+        int b = await Job<int>.Import(last.Task, static n => n, true).Wait(body);
         return a + b;
     }
 
@@ -39,7 +39,7 @@ static class Probe
     {
         var context = new SynchronizationContext();
         SynchronizationContext.SetSynchronizationContext(context);
-        var body = new Execution<int, PlainItems<int>>();
+        var body = new Execution<int>();
         var result = body.Attach(Run(body)).Publish(driver.Admit, static n => n);
         var root = driver.Active;
         if (!driver.Independent || root.Poll() != null) { throw new Exception("foreign"); }
@@ -131,12 +131,14 @@ test("admission failure and a repeated close release each unread result once", (
         `using System;
 using System.Threading.Tasks;
 namespace Tsonic.Runtime;
-struct Item : ReleaseItem<int>
+struct Item(int value) : IStored<Item>
 {
-    public bool Called => false;
-    public void Enter(object caller) { }
+    private int value = value;
+    public static implicit operator Item(int value) => new(value);
+    public static implicit operator int(Item item) => item.value;
+    public Item Copy(in Item item) => throw new InvalidOperationException();
     internal static int Ends;
-    public void Release(ref int n) { Ends++; throw new Fault("cleanup"); }
+    public void Release(ref Item item, object? caller) { Ends++; throw new Fault("cleanup"); }
 }
 static class Probe
 {
@@ -144,7 +146,7 @@ static class Probe
     {
         foreach (bool early in new[] { false, true })
         {
-            var work = new Execution<int, Item>().Attach(Task.FromResult(7));
+            var work = new Execution<Item>().Attach(Task.FromResult<Item>(7));
             try
             {
                 work.Background((root, independent) =>
@@ -180,7 +182,7 @@ static class Probe
     {
         var driver = new FrameProbe();
         var source = new TaskCompletionSource<int>();
-        var job = Job<int, PlainItems<int>>.Import(source.Task, static n => n, true);
+        var job = Job<int>.Import(source.Task, static n => n, true);
         var result = job.Publish(driver.Admit, static n => n);
         using var done = new ManualResetEventSlim();
         using var timer = new Timer(_ => { source.SetResult(42); done.Set(); }, null, 15, Timeout.Infinite);
@@ -208,7 +210,7 @@ sealed class Probe : IDisposable {
         var source = new TaskCompletionSource<Probe>(TaskCreationOptions.RunContinuationsAsynchronously);
         var value = new Probe();
         {
-            var job = Job<int,PlainItems<int>>.Import(source.Task,
+            var job = Job<int>.Import(source.Task,
                 static _ => throw new Exception("import after close"), true, static x => x.Dispose(), static error => throw error);
             job.End();
         }
@@ -231,7 +233,7 @@ static class Probe {
     static void Main() {
         {
             var source = new TaskCompletionSource<int>();
-            var job = Job<int,PlainItems<int>>.Import(source.Task, static _ => throw new Exception("import"), false,
+            var job = Job<int>.Import(source.Task, static _ => throw new Exception("import"), false,
                 static _ => { calls++; throw new InvalidOperationException("disposal"); }, static error => throw error);
             source.SetResult(42);
             try { job.End(); throw new Exception("missing close failure"); }
@@ -258,7 +260,7 @@ static class Probe
         using var done = new ManualResetEventSlim();
         int reports = 0;
         Fault failure = null;
-        var job = Job<int,PlainItems<int>>.Import(source.Task, static _ => throw new Exception("import"), false,
+        var job = Job<int>.Import(source.Task, static _ => throw new Exception("import"), false,
             static _ => throw new InvalidOperationException("late disposal"),
             error => { failure = error; Interlocked.Increment(ref reports); done.Set(); });
         job.End();
@@ -277,7 +279,7 @@ test("a retained job progresses once, keeps its result and transfers its wake be
         [...tasks, "async/Imports.cs", "async/Publication.cs"],
         `using System;
 using System.Threading.Tasks;
-using Work = Tsonic.Runtime.Job<int, Tsonic.Runtime.PlainItems<int>>;
+using Work = Tsonic.Runtime.Job<int>;
 namespace Tsonic.Runtime;
 static class Probe
 {
@@ -286,7 +288,7 @@ static class Probe
     static void Main()
     {
         var driver = new FrameProbe();
-        var ready = new Execution<int, PlainItems<int>>().Attach(Task.FromResult(12)).Retain(driver.Admit);
+        var ready = new Execution<int>().Attach(Task.FromResult(12)).Retain(driver.Admit);
         ready.End();
         if (driver.Admissions != 0) { throw new Exception("inline admission"); }
 
@@ -305,7 +307,7 @@ static class Probe
             throw new Exception("did not progress before observation");
         }
         root.End();
-        var parent = new Execution<int, PlainItems<int>>();
+        var parent = new Execution<int>();
         var answer = parent.Attach(Join(parent, moved.Take())).Publish(driver.Admit, static n => n);
         if (driver.Active.Poll() != true || answer.Result != 42 || driver.Stops != 0 || converted != 1)
         {
@@ -317,7 +319,7 @@ static class Probe
         var pending = Work.Import(later.Task, static n => n, true).Retain(driver.Admit);
         var old = driver.Active;
         if (old.Poll() != null) { throw new Exception("first pending poll"); }
-        var outer = new Execution<int, PlainItems<int>>();
+        var outer = new Execution<int>();
         var next = outer.Attach(Join(outer, pending.Take())).Publish(driver.Admit, static n => n);
         if (driver.Stops != 1 || driver.Active.Poll() != null) { throw new Exception("no handoff"); }
         old.Wake.Post();

@@ -8,7 +8,7 @@ import { type Routine, Variable } from "../../tree/routine.js";
 import type { Emission } from "@program/targets/control/bodies";
 import type { Refusal, SourceSite } from "@program/targets/refusal";
 import { Line, type Statement, Declare, Evaluate, Assign, Yield, Raise, Try } from "../../tree/statement.js";
-import { Type } from "../../tree/type.js";
+import { slotName, Type } from "../../tree/type.js";
 import { distinct, identifierKey } from "../../tree/item.js";
 import {
     type Expression,

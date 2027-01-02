@@ -18,10 +18,10 @@ internal interface IStored<T>
     T Copy(in T value);
 }
 
-// A task that nobody waits for goes on in the background.
-internal interface ITask<T>
+// An object with an end: a function value.
+internal abstract class Ended
 {
-    void Background(ref T value, System.Action<Root, bool> admit);
+    internal abstract void Finish(object? caller);
 }
 
 internal static class Ask
@@ -42,14 +42,15 @@ internal static class Ask
     internal static void End<T>(ref T value, object? caller = null)
     {
         if (default(T) is IStored<T>) ((IStored<T>)default(T)!).Release(ref value, caller);
-        else if (!typeof(T).IsValueType && value is Callable) Function(ref value, caller);
+        else if (!typeof(T).IsValueType && value is Ended) Finish(ref value, caller);
     }
 
-    private static void Function<T>(ref T value, object? caller)
+    // The object leaves its place first. A second end finds nothing.
+    private static void Finish<T>(ref T value, object? caller)
     {
-        var function = (Callable)(object)value!;
+        var item = (Ended)(object)value!;
         value = default!;
-        Callable.End(ref function, caller);
+        item.Finish(caller);
     }
 
     [MethodImpl(inline)]
