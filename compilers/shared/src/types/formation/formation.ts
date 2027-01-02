@@ -1,4 +1,4 @@
-import { scalarChoices } from "./scalar-choices.js";
+import { scalarBases, scalarChoices } from "./scalar-choices.js";
 import type { ScalarSet } from "../builtins/open-numbers.js";
 import { AliasUses } from "./alias-uses.js";
 import { TypeKeys } from "./identities.js";
@@ -434,6 +434,10 @@ export class Types {
 
     scalars(type: TypeId): ScalarSet | null {
         return scalarChoices(this, type);
+    }
+
+    scalarBases(type: TypeId): ScalarSet | null {
+        return scalarBases(this, type);
     }
 
     staticDomain(term: TypeId): TypeId | null {

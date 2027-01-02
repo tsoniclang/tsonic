@@ -30,13 +30,17 @@ export function overloadSelector(program: Program, key: OverloadKey, input: uint
     return null;
 }
 
+export function baseSubject(program: Program, type: TypeId): TypeId | null {
+    const shape = program.types.at(type).shape;
+    return is<BaseProjection>(shape) ? shape.subject : null;
+}
+
 export function overloadSubject(program: Program, key: OverloadKey, signature: TypeId, selector: uint32): TypeId {
     for (let i: uint32 = 0; i < program.types.parameterCount(key.signature); i += 1) {
         const axis = overloadSelector(program, key, i);
         if (axis !== null && axis === selector) {
             const type = program.types.parameterType(signature, i);
-            const shape = program.types.at(type).shape;
-            return is<BaseProjection>(shape) ? shape.subject : type;
+            return baseSubject(program, type) ?? type;
         }
     }
     throw new Error("Missing input for a checked overload selector");

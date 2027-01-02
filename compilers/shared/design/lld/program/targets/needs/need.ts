@@ -21,6 +21,11 @@ export function overloadSelector(program: Program, key: OverloadKey, input: uint
     design();
 }
 
+/** [lld] Return the subject of a written projection to its scalar base. No representation inference. */
+export function baseSubject(program: Program, type: TypeId): TypeId | null {
+    design();
+}
+
 /** [lld] Read the source type supplying a selector in a corresponding signature, removing a scalar base projection only after locating the input. Missing selector positions contradict checked coverage. */
 export function overloadSubject(program: Program, key: OverloadKey, signature: TypeId, selector: uint32): TypeId {
     design();

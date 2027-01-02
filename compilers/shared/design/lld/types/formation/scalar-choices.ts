@@ -21,6 +21,11 @@ export function scalarBase(types: Types, type: TypeId): boolean {
     design();
 }
 
+/** [lld] The declared scalar representations of this term, ignoring nominal identity. */
+export function scalarBases(types: Types, subject: Subject): ScalarSet | null {
+    design();
+}
+
 export function scalarChoices(types: Types, subject: Subject): ScalarSet | null {
     design();
 }

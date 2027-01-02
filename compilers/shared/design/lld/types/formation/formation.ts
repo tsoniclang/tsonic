@@ -193,6 +193,11 @@ export class Types {
     scalars(type: TypeId): ScalarSet | null {
         design();
     }
+    /** [lld] The allowed primitive representations, without narrowing the nominal domain of the parameter. */
+    scalarBases(type: TypeId): ScalarSet | null {
+        design();
+    }
+
     staticDomain(term: TypeId): TypeId | null {
         design();
     }

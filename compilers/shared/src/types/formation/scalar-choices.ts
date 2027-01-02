@@ -56,8 +56,16 @@ function choices(types: Types, predicate: TypeId, projected: boolean): ScalarSet
 }
 
 export function scalarChoices(types: Types, subject: Subject): ScalarSet | null {
+    return declaredScalars(types, subject, false);
+}
+
+export function scalarBases(types: Types, subject: Subject): ScalarSet | null {
+    return declaredScalars(types, subject, true);
+}
+
+function declaredScalars(types: Types, subject: Subject, bases: boolean): ScalarSet | null {
     const type = subjectType(subject);
-    const kind = types.kind(type);
+    const kind = types.kind(bases && !types.open(type) ? types.representation(type) : type);
     if (!kind.open()) {
         return ScalarSet.member(kind);
     }
@@ -67,7 +75,7 @@ export function scalarChoices(types: Types, subject: Subject): ScalarSet | null 
     let result: ScalarSet | null = null;
     for (let i: uint32 = 0; i < rowCount(facts); i += 1) {
         const fact = rowAt(facts, i);
-        result = intersect(result, choices(types, fact.predicate, is<BaseProjection>(shape)));
+        result = intersect(result, choices(types, fact.predicate, bases || is<BaseProjection>(shape)));
     }
     return result !== null && result.bits !== 0 ? result : null;
 }

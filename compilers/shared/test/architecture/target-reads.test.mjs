@@ -70,13 +70,17 @@ test("writers read a checked definition family without its proof rows", () => {
     const coordinates = 'import { Site, Rule } from "@program/targets/needs/need";';
     check(coordinates + "new Site(path, point);");
     assert.throws(() => check(coordinates + 'new Rule("call");'), /cannot construct Rule/);
-    check(program + "program.types.scalars(id);");
+    check(program + "program.types.scalars(id); program.types.scalarBases(id);");
     const operation = 'import type { OpenForm } from "@types/builtins/open-numbers"; declare const op: OpenForm;';
     check(operation + 'if ("operator" in op) { op.operator; }');
     assert.throws(() => check(operation + 'if ("operator" in op) { op.name; }'), /unlisted member/);
     assert.throws(() => check('import { WrappingOperator } from "@names/declarations/core";'), /WrappingOperator/);
     assert.throws(() => check(requirements + "table.declared().written;"), /unlisted member/);
-    for (const expr of ["program.types.scalars(id).bits", "program.types.scalars(id).joined(domain)"]) {
+    for (const expr of [
+        "program.types.scalars(id).bits",
+        "program.types.scalarBases(id).bits",
+        "program.types.scalars(id).joined(domain)",
+    ]) {
         assert.throws(() => check(program + expr + ";"), /unlisted member/);
     }
     assert.throws(() => check('import { scalarChoices } from "@types/formation/scalar-choices";'), /scalar-choices/);

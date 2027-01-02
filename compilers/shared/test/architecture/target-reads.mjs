@@ -287,7 +287,7 @@ allow("program/targets/arrows", "independent");
 allow("program/targets/definitions", "Definitions Formal");
 allow(
     "program/targets/needs/need",
-    `NeedId RequirementId FieldSite HeadSite ExitSite Site overloadSelector overloadSubject
+    `NeedId RequirementId FieldSite HeadSite ExitSite Site overloadSelector overloadSubject baseSubject
     Call Operate Copy End Lend Constant Shape Choice Fact Need Rule Rules Native Parameter Answer Remapped Subject Requirement`,
 );
 allow("program/targets/needs/sites", "Question Needs");
@@ -440,7 +440,7 @@ const fields = new Map([
     ["PackedPlacement", words("type cap count at field alignment size stride")],
     [
         "Types",
-        words(`binding nominalOwner nativeKey staticValue staticDomain scalars at count open carrier applied argument arguments typeKind kind storageKind representation element extent parameterCount parameterAt parameterAccess parameterType resultType
+        words(`binding nominalOwner nativeKey staticValue staticDomain scalars scalarBases at count open carrier applied argument arguments typeKind kind storageKind representation element extent parameterCount parameterAt parameterAccess parameterType resultType
         resultBinding resultBindingId name fixed length alternative alternativeCount argumentCount hiddenArgument fieldName fieldPosition fieldAccess member memberCount size withoutAbsence`),
     ],
 ]);
