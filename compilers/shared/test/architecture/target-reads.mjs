@@ -287,7 +287,7 @@ allow("program/targets/arrows", "independent");
 allow("program/targets/definitions", "Definitions Formal");
 allow(
     "program/targets/needs/need",
-    `NeedId RequirementId FieldSite HeadSite ExitSite Site
+    `NeedId RequirementId FieldSite HeadSite ExitSite Site overloadSelector overloadSubject
     Call Operate Copy End Lend Constant Shape Choice Fact Need Rule Rules Native Parameter Answer Remapped Subject Requirement`,
 );
 allow("program/targets/needs/sites", "Question Needs");
@@ -370,7 +370,7 @@ const fields = new Map([
             "facts body environment constantLoanEscapes frameCircle independentField independentInput fieldExtraction fieldNeedsPlace armNeedsPlace unions",
         ),
     ],
-    ["OverloadKey", words("member")],
+    ["OverloadKey", words("member signature actuals")],
     ["SymbolicLiteral", words("value install same")],
     ["ScalarSet", words("member contains")],
     ["SharedShape", words("name origin parameters pattern argument")],
@@ -429,7 +429,7 @@ const fields = new Map([
     ["ThreadPromise", words("count parameter capability")],
     [
         "Program",
-        words(`generic parameterName main driverRoots driverModule packed addressCount address at entry alias attributes kernels aliases site comments position name importName types modules module instances instance closure closures entries
+        words(`generic cloneMethod parameterName main driverRoots driverModule packed addressCount address at entry alias attributes kernels aliases site comments position name importName types modules module instances instance closure closures entries
         constant constants component value values delivery deliveries externals external input field fieldsOf classForm classLayout recordLayout
         interfaceLayout requirement requirementAt part cleanup copies implicit threadPromise sendable shareable callableOnce threadQualified threadBound`),
     ],

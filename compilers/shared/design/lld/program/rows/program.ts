@@ -226,6 +226,7 @@ export class ProgramRows {
     overloadSites: PairIndex;
     overloads: List<List<OverloadProof>>;
     hooks: PairIndex;
+    cloneMethods: PairIndex;
     enclosing: PairIndex;
     receiverAliases: PairIndex;
     /** [lld] Store the receiver separately from the signature's ordinary arguments. */
@@ -379,7 +380,6 @@ export class ProgramRows {
         design();
     }
 
-    /** [lld] Index one completed contract by interface declaration, including those never used as runtime values. */
     sourceOwner(id: InstanceId): DeclarationId | null {
         design();
     }
@@ -392,6 +392,7 @@ export class ProgramRows {
         design();
     }
 
+    /** [lld] Index one completed contract by interface declaration, including those never used as runtime values. */
     addContract(this: mut<ProgramRows>, owner: DeclarationId, contract: owned<StaticContract>): void {
         design();
     }
@@ -607,6 +608,11 @@ export class Program {
      * form through it, and never reads the rows behind it.
      */
     generic(id: InstanceId): DeclarationId | null {
+        design();
+    }
+
+    /** [lld] Return the checked clone operator for the named class. Absence says nothing about copy permission. */
+    cloneMethod(owner: DeclarationId): DeclarationId | null {
         design();
     }
 

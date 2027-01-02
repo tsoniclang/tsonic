@@ -236,6 +236,7 @@ export class ProgramRows {
     overloadSites: PairIndex;
     overloads: List<List<OverloadProof>>;
     hooks: PairIndex;
+    cloneMethods: PairIndex;
     enclosing: PairIndex;
     receiverAliases: PairIndex;
     private declaredSignatures: PairIndex;
@@ -310,6 +311,7 @@ export class ProgramRows {
         this.overloadSites = new PairIndex();
         this.overloads = createList<List<OverloadProof>>();
         this.hooks = new PairIndex();
+        this.cloneMethods = new PairIndex();
         this.enclosing = new PairIndex();
         this.receiverAliases = new PairIndex();
         this.declaredSignatures = new PairIndex();
@@ -895,6 +897,10 @@ export class Program {
     // The declaration whose own parameters this function has. Null without any.
     generic(id: InstanceId): DeclarationId | null {
         return this.rows.generic(id);
+    }
+    cloneMethod(owner: DeclarationId): DeclarationId | null {
+        const method = this.rows.cloneMethods.lookup(owner.position, 0);
+        return method === null ? null : new Id<Declaration>(method);
     }
     // The name of a type parameter in the source. Null for any other type.
     parameterName(type: TypeId): string | null {

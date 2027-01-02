@@ -14,6 +14,17 @@ import type { ImplicitlyCopyable, borrow, mut, owned, uint32 } from "../../../pl
 import type { List } from "../../../platform/list.js";
 import type { TypeId } from "../../../types/rows/type-rows.js";
 import type { Target } from "../control/bodies.js";
+import type { Program } from "../../rows/program.js";
+
+/** [lld] Identify an input of the open signature, or the result for null, by its checked scalar parameter. Preserve every repeated position and never infer a match from the supplied value. */
+export function overloadSelector(program: Program, key: OverloadKey, input: uint32 | null): uint32 | null {
+    design();
+}
+
+/** [lld] Read the source type supplying a selector in a corresponding signature, removing a scalar base projection only after locating the input. Missing selector positions contradict checked coverage. */
+export function overloadSubject(program: Program, key: OverloadKey, signature: TypeId, selector: uint32): TypeId {
+    design();
+}
 
 export type NeedId = Id<Need>;
 export type RequirementId = Id<Requirement>;

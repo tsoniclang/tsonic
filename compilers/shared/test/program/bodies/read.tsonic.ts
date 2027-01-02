@@ -21,6 +21,8 @@ import {
     type Fact,
     type Answer,
     Call as CallNeed,
+    overloadSelector,
+    overloadSubject,
     End as EndNeed,
     Operate as OperationNeed,
     Shape as ShapeNeed,
@@ -1450,6 +1452,34 @@ export function declaredChoices(assembly: Assembly, selected: Selection, number:
     return move(values);
 }
 
+export function selectorPositions(assembly: Assembly, selected: Selection, number: uint32): List<uint32> {
+    const program: borrow<Program> = assembly.program;
+    const own = program.rows.sourceOwner(new Id<InstanceKey>(number));
+    if (own === null) {
+        throw new Error("Missing overload caller");
+    }
+    const needs = new Needs(program, selected);
+    const rows = needs.of(own);
+    let result = createList<uint32>();
+    for (let i: uint32 = 0; i < rows.count(); i += 1) {
+        const fact: borrow<Fact> = needs.at(rows.at(i)).fact;
+        if (!is<CallNeed>(fact) || !is<OverloadKey>(fact.open)) {
+            continue;
+        }
+        const key = fact.open;
+        appendRow(result, key.actuals.count);
+        if (!overloadSubject(program, key, key.signature, 0).same(key.owner)) {
+            throw new Error("Wrong scalar subject");
+        }
+        for (let j: uint32 = 0; j < program.types.parameterCount(key.signature); j += 1) {
+            const axis = overloadSelector(program, key, j);
+            const position: uint32 = axis === null ? 0 : axis + 1;
+            appendRow(result, position);
+        }
+    }
+    return move(result);
+}
+
 export function callChoices(assembly: Assembly, selected: Selection, number: uint32): List<uint32> {
     const program: borrow<Program> = assembly.program;
     const id = new Id<InstanceKey>(number);
@@ -1679,8 +1709,17 @@ export function explicitCopies(assembly: Assembly, selected: Selection, needs: N
                 if (row.answer !== null && row.cloneBody !== null) {
                     throw new Error("Two clone actions for one subject");
                 }
-                if (row.answer !== null) {
+                const head = program.types.at(row.term).shape;
+                const method = is<ClassType>(head) ? program.cloneMethod(head.declaration) : null;
+                const answer = row.answer;
+                if (answer !== null) {
+                    const selectedMethod = is<Id<InstanceKey>>(answer) ? program.rows.sourceOwner(answer) : null;
+                    if (method === null || selectedMethod === null || !selectedMethod.same(method)) {
+                        throw new Error("The published class clone differs from its checked copy answer");
+                    }
                     bits = bits | 4;
+                } else if (method !== null) {
+                    throw new Error("A class clone was bypassed");
                 } else if (row.cloneBody !== null) {
                     bits = bits | 2;
                 } else if (program.implicit(row.term)) {

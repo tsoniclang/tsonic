@@ -56,13 +56,15 @@ An operation that can end an element has an `End` need on the open element type 
 
 A need has one identity: the definition, the fact and the subject. The subject is the type, number or target as the source writes it, with the parameters of this definition. Each need holds its sites in the order of the source. A site is an expression, a statement, a slot, a field or the head, and the arrow in which it stands. A site refers to what the checked body already records there: target, suppliers, origins, executor, waiting, failure and run-time checks. Nothing is inferred a second time.
 
+A lexical overload preserves the ordered distinct scalar parameters from its checked call. Each input of the open signature, and its result, identifies the selector it repeats or is independent of those selectors. A selector can occur after a fixed input or at several positions. Read those positions before substitution. A call such as `choose(base(k), flag, base(k))` has one selector, even though it occurs twice. A call with distinct parameters `K` and `L` keeps both, including at `K = L = int32`. A loan changes how an argument is passed and leaves its selector unchanged.
+
 For `Operate` the fact names the operator as checked in the source. An unsigned right shift can become an ordinary right shift for an unsigned type. That does not change the need. Wrapping addition and ordinary addition are different needs even where they use the same instruction.
 
 The needs are read from the whole checked template. Calls do not change them. The order of extra parameters follows from the order of the needs, so the order of the input files has no influence.
 
 Three more rules:
 
-- `Copy` stands only where the checker selected a copy. That a value is owned is no evidence of one. At an explicit clone of an open subject the requirement belongs to the invocation. Its application can use a checked method or a direct copy of the same input. A converting operation remains separate.
+- `Copy` stands only where the checker selected a copy. That a value is owned is no evidence of one. At an explicit clone of an open subject the requirement belongs to the invocation. Its application can use a checked method or a direct copy of the same input. A converting operation remains separate. A class publishes the declaration of its checked clone operator independently of any open need. An explicit clone of that class, including a field of a structural clone, uses the same operator as a direct call. Publishing the declaration neither selects an application nor makes its body reachable.
 - An end that has no work in any application needs no statement. The writer leaves it out. The head keeps its form.
 - A need on a composed type is replaced by needs on its parts only if a supplier does the outer work as well. `Box<V>` can have a hook of its own. The end of `V[]` is the end of `V` and the walk over the elements in their order.
 

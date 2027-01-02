@@ -1494,6 +1494,22 @@ function callChoices(api) {
         "hash",
     );
     assert.deepEqual(overload, [2, 2, 0, 0, 2]);
+    const positions = subjectRows(
+        api,
+        `
+        import { base } from "lang:comptime";
+        type Key = base<int32 | uint32>;
+        function choose(first: boolean, x: int32, y: int32): boolean { return first && x < y; }
+        function choose(first: boolean, x: uint32, y: uint32): boolean { return first && x > y; }
+        function order<K extends Key>(x: K, y: K): boolean { return choose(true, base(x), base(y)); }
+        export function run(): boolean { return order<int32>(1, 2) && order<uint32>(2, 1); }
+        `,
+        "order",
+    );
+    assert.deepEqual(
+        api.selectorPositions(positions.assembly, positions.selected, positions.rows[0].number),
+        [1, 0, 1, 1],
+    );
     // Only the branches needed by the selected clients become executable.
     // Every client must nevertheless see the same proof of both overloads.
     for (const [use, calls] of [

@@ -15,8 +15,32 @@ import {
 } from "../../../platform/core.js";
 import type { List } from "../../../platform/list.js";
 import { type OpenForm, openSecond, sameOpenForm } from "../../../types/builtins/open-numbers.js";
-import type { TypeId } from "../../../types/rows/type-rows.js";
+import { BaseProjection, type TypeId } from "../../../types/rows/type-rows.js";
 import type { Target } from "../control/bodies.js";
+import type { Program } from "../../rows/program.js";
+
+export function overloadSelector(program: Program, key: OverloadKey, input: uint32 | null): uint32 | null {
+    const type =
+        input === null ? program.types.resultType(key.signature) : program.types.parameterType(key.signature, input);
+    for (let i: uint32 = 0; i < key.actuals.count; i += 1) {
+        if (type.same(program.types.argument(key.actuals, i))) {
+            return i;
+        }
+    }
+    return null;
+}
+
+export function overloadSubject(program: Program, key: OverloadKey, signature: TypeId, selector: uint32): TypeId {
+    for (let i: uint32 = 0; i < program.types.parameterCount(key.signature); i += 1) {
+        const axis = overloadSelector(program, key, i);
+        if (axis !== null && axis === selector) {
+            const type = program.types.parameterType(signature, i);
+            const shape = program.types.at(type).shape;
+            return is<BaseProjection>(shape) ? shape.subject : type;
+        }
+    }
+    throw new Error("Missing input for a checked overload selector");
+}
 
 export type NeedId = Id<Need>;
 export type RequirementId = Id<Requirement>;

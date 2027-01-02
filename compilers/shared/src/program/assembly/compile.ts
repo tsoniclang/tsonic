@@ -1,3 +1,4 @@
+import { slotClone } from "../../syntax/tokens/operators.js";
 import { typeParameters } from "../../names/bindings/inputs.js";
 import { BodyStamps } from "../../core/bodies/structure.js";
 import type { EntryPoints } from "../rows/driver.js";
@@ -491,6 +492,10 @@ function publishDeclarations(bindings: Bindings, headers: Headers, rows: mut<Pro
         }
         if (is<ClassHeader>(header)) {
             declareFields(bindings, headers, rows, id);
+            const clone = bindings.operatorFamily(id, slotClone);
+            if (clone !== null) {
+                rows.cloneMethods.insert(id.position, 0, clone.first.position);
+            }
             const hook = headers.dropHook(id);
             if (hook !== null) {
                 rows.hooks.insert(id.position, 0, hook.position);
