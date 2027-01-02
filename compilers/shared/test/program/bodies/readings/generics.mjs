@@ -148,6 +148,7 @@ export function genericCases() {
         unionDefinitions,
         frameDefinitions,
         ambiguousArms,
+        remainingArms,
         optionalArms,
         callableFields,
         listDefinitions,
@@ -1301,6 +1302,42 @@ function boundDefinitions(api) {
 
 // Neither sorting by the substituted id nor guessing the first matching
 // declaration gives a writer an unambiguous arm in both directions.
+function remainingArms(api) {
+    for (const reverse of [false, true]) {
+        const calls = [
+            "opt<int32>(2) + many<int32>([1]) + large<int32>(new One<int32>())",
+            'opt<string>("x") + many<string>(["y"]) + large<string>(new One<string>())',
+        ];
+        if (reverse) {
+            calls.reverse();
+        }
+        const source = `
+            class One<T> { constructor() {} }
+            class Bad {}
+            class Worse {}
+            type Opt<T> = T | Bad;
+            type Many<T> = T[] | Bad;
+            type Large<T> = One<T> | One<uint8[]> | Bad | Worse;
+            function opt<T>(x: Opt<T>): uint32 { return is<Bad>(x) ? 1 : 2; }
+            function many<T>(x: Many<T>): uint32 { return is<Bad>(x) ? 1 : x.len(); }
+            function large<T>(x: Large<T>): uint32 { return is<Bad>(x) ? 1 : 3; }
+            export function run(): uint32 { return ${calls.join(" + ")}; }
+        `;
+        const assembly = checked(api, { library: true, source });
+        const selected = api.textSelection(assembly, "run");
+        const rows = api
+            .readings(assembly, selected)
+            .map(({ number, device }) => api.readingBody(selected, number, device));
+        for (const name of ["opt", "many", "large"]) {
+            const uses = rows.filter(row => row.definition.name === name);
+            assert.equal(uses.length, 2, name);
+            for (const row of uses) {
+                assert.equal(api.checkedArms(assembly, selected, row.number), true, name);
+            }
+        }
+    }
+}
+
 function ambiguousArms(api) {
     const source = `
         class Tag<T> {}

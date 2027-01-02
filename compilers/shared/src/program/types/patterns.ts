@@ -14,7 +14,7 @@ import type { Types } from "../../types/formation/formation.js";
 import { sameConvention } from "../../types/relations/relations.js";
 import type { TypeId, TypeRow } from "../../types/rows/type-rows.js";
 import type { ProgramRows } from "../rows/program.js";
-import { arm, argumentsOf, declared, variables } from "../rows/patterns.js";
+import { arms, argumentsOf, declared, variables } from "../rows/patterns.js";
 
 export class Images {
     private readonly types: borrow<Types, types>;
@@ -88,21 +88,15 @@ export class Images {
         if (count !== this.types.memberCount(closed) || this.pairs.lookup(source.position, closed.position) !== null) {
             return;
         }
-        for (let i: uint32 = 0; i < count; i += 1) {
-            const item = this.types.member(source, i);
-            const chosen = arm(this.types, closed, item);
-            const original = chosen === null ? null : arm(this.types, source, chosen);
-            if (original === null || !original.same(item)) {
-                return;
-            }
+        let matches = new PairIndex();
+        const paired = arms(this.types, source, closed, matches);
+        if (paired === null) {
+            return;
         }
         this.pair(source, closed);
         for (let i: uint32 = 0; i < count; i += 1) {
             const item = this.types.member(source, i);
-            const chosen = arm(this.types, closed, item);
-            if (chosen !== null) {
-                this.add(item, chosen);
-            }
+            this.add(item, paired.at(i));
         }
         if (count > 2) {
             const left = this.types.withoutAbsence(source);

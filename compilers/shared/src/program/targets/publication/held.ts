@@ -75,7 +75,7 @@ function directRights(code: Verified, maker: OperationId, use: Use, rights: List
 
 // A module constant, a binding that nothing changes, empties or replaces while the use can still read it, or what an
 // input lends for reading. The loan of an input lasts for the whole call. Or a plain field of one of them.
-export function fixed(code: Verified, points: PointUses, homes: Homes, ref: ExpressionRef, site: OperationId): boolean {
+function fixed(code: Verified, points: PointUses, homes: Homes, ref: ExpressionRef, site: OperationId): boolean {
     const place = points.place(ref);
     if (place === null) {
         return false;

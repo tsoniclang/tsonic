@@ -147,8 +147,8 @@ export class Definitions {
         design();
     }
 
-    /** [lld] Return the unique corresponding arm in the requested union in either direction. */
-    arm(union: TypeId, member: TypeId): TypeId | null {
+    /** [lld] Project a member of from into to. Use the complete pattern and its image in either direction. Return null for a non-member or an unproved correspondence. */
+    arm(to: TypeId, from: TypeId, member: TypeId): TypeId | null {
         design();
     }
 }

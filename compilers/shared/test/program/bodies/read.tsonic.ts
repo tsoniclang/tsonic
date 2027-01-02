@@ -147,7 +147,7 @@ export function originalTypes(assembly: Assembly, selected: Selection, number: u
                     if (program.types.kind(closed).same(kindUnion)) {
                         for (let n: uint32 = 0; n < program.types.memberCount(closed); n += 1) {
                             const item = program.types.member(closed, n);
-                            const self = definitions.arm(closed, item);
+                            const self = definitions.arm(closed, closed, item);
                             if (self === null || !self.same(item)) {
                                 throw new Error("Exact arm identity lost");
                             }
@@ -160,8 +160,8 @@ export function originalTypes(assembly: Assembly, selected: Selection, number: u
                         appendRow(result, open.position);
                         for (let n: uint32 = 0; n < program.types.memberCount(closed); n += 1) {
                             const member = program.types.member(closed, n);
-                            const source = definitions.arm(open, member);
-                            const back = source === null ? null : definitions.arm(closed, source);
+                            const source = definitions.arm(open, closed, member);
+                            const back = source === null ? null : definitions.arm(closed, open, source);
                             if (back === null || !back.same(member)) {
                                 throw new Error("Union correspondence did not preserve the arm");
                             }
@@ -298,6 +298,40 @@ export function inputNames(assembly: Assembly, selected: Selection, body: Select
         appendRow(result, definitions.unionName(input.type));
     }
     return move(result);
+}
+
+export function checkedArms(assembly: Assembly, selected: Selection, number: uint32): boolean {
+    const program: borrow<Program> = assembly.program;
+    const definitions = new Definitions(program, selected);
+    const body = selected.body(number, new Host());
+    const input = body.binding(rowAt(body.signature.parameters, 0));
+    const closed = input.type;
+    const family = definitions.union(closed);
+    const declared = definitions.binding(new Id<InstanceKey>(number), rowAt(body.signature.parameters, 0));
+    if (family === null || declared === null || rowCount(family.parameters) !== 1) {
+        return false;
+    }
+    const original = definitions.union(declared);
+    if (original === null || !original.pattern.same(family.pattern)) {
+        return false;
+    }
+    const application = program.instance(new Id<InstanceKey>(number)).application;
+    const actual = family.argument(closed, 0);
+    if (actual === null || !actual.same(program.at(application.actuals, 0))) {
+        return false;
+    }
+    for (let i: uint32 = 0; i < program.types.memberCount(closed); i += 1) {
+        const member = program.types.member(closed, i);
+        const open = definitions.arm(family.pattern, closed, member);
+        if (open === null || (!program.types.open(open) && !open.same(member))) {
+            return false;
+        }
+        const back = definitions.arm(closed, family.pattern, open);
+        if (back === null || !back.same(member)) {
+            return false;
+        }
+    }
+    return definitions.arm(family.pattern, closed, closed) === null;
 }
 
 export function frameArguments(assembly: Assembly, selected: Selection, number: uint32): List<uint32> {

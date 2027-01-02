@@ -598,7 +598,7 @@ export function variantStorage(tree: mut<Tree>, forms: Forms, union: TypeId, arm
         return storage;
     }
     const family = forms.layout.families.source.union(union);
-    const member = family === null ? null : forms.layout.families.source.arm(family.pattern, arm);
+    const member = family === null ? null : forms.layout.families.source.arm(family.pattern, union, arm);
     if (member === null || !forms.program.types.open(member)) {
         return storage;
     }

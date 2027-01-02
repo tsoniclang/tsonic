@@ -293,7 +293,7 @@ export class Definitions {
         return this.names.name(this.scope.program, this.scope.selected, this.scope.sources, type);
     }
 
-    arm(union: TypeId, member: TypeId): TypeId | null {
-        return arm(this.scope.program.types, union, member);
+    arm(to: TypeId, from: TypeId, member: TypeId): TypeId | null {
+        return arm(this.scope.program.types, to, from, member);
     }
 }

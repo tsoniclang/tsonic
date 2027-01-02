@@ -524,7 +524,7 @@ function path(a: List<Component>, b: List<Component>, template: boolean): boolea
     return true;
 }
 
-function sameLocation(a: Location, b: Location, template: boolean): boolean {
+function sameLocation(a: Location, b: Location): boolean {
     const left = a.root;
     const right = b.root;
     if (is<BindingRef>(left)) {
@@ -534,17 +534,17 @@ function sameLocation(a: Location, b: Location, template: boolean): boolean {
     } else if (is<BindingRef>(right) || !left.same(right)) {
         return false;
     }
-    return path(a.path, b.path, template);
+    return path(a.path, b.path, false);
 }
 
-export function sameWork(a: Work, b: Work): boolean {
+function sameWork(a: Work, b: Work): boolean {
     if (is<EndValue>(a)) {
         if (
             !is<EndValue>(b) ||
             a.storageOnly !== b.storageOnly ||
             a.mayWait !== b.mayWait ||
             !a.type.same(b.type) ||
-            !sameLocation(a.value, b.value, false)
+            !sameLocation(a.value, b.value)
         ) {
             return false;
         }
@@ -586,7 +586,7 @@ export function sameEnd(a: Action, b: Action): boolean {
     );
 }
 
-export function sameChanges(a: List<Change>, b: List<Change>): boolean {
+function sameChanges(a: List<Change>, b: List<Change>): boolean {
     if (rowCount(a) !== rowCount(b)) {
         return false;
     }
@@ -604,7 +604,7 @@ export function sameChanges(a: List<Change>, b: List<Change>): boolean {
     return true;
 }
 
-export function sameInstallation(a: InstallValue | null, b: InstallValue | null): boolean {
+function sameInstallation(a: InstallValue | null, b: InstallValue | null): boolean {
     if (a === null || b === null) {
         return a === null && b === null;
     }
@@ -613,7 +613,7 @@ export function sameInstallation(a: InstallValue | null, b: InstallValue | null)
     if (is<Guard>(left) ? !is<Guard>(right) || !sameGuard(left, right) : is<Guard>(right) || left !== right) {
         return false;
     }
-    if (!samePoint(a.at, b.at) || !sameLocation(a.destination, b.destination, false)) {
+    if (!samePoint(a.at, b.at) || !sameLocation(a.destination, b.destination)) {
         return false;
     }
     const x = a.source;
@@ -869,8 +869,4 @@ function sameSignals(all: Cleanup, a: Outcomes, b: Outcomes, resumes: boolean): 
 // Field indices and selectors derive their types from the corresponding root.
 export function components(a: List<Component>, b: List<Component>): boolean {
     return path(a, b, true);
-}
-
-export function location(a: Location | null, b: Location | null): boolean {
-    return a === null ? b === null : b !== null && sameLocation(a, b, true);
 }

@@ -583,18 +583,15 @@ export function sameResidual(all: Cleanup, left: uint32, right: uint32): boolean
 export function components(a: List<Component>, b: List<Component>): boolean {
     design();
 }
-export function location(a: Location | null, b: Location | null): boolean {
-    design();
-}
 
 /** [lld] Compare selected work within a body. Preserve explicit hook identity. */
-export function sameWork(a: Work, b: Work): boolean {
+function sameWork(a: Work, b: Work): boolean {
     design();
 }
-export function sameChanges(a: List<Change>, b: List<Change>): boolean {
+function sameChanges(a: List<Change>, b: List<Change>): boolean {
     design();
 }
 /** [lld] Use exact location identity within a body. Check occupancy, point and source. */
-export function sameInstallation(a: InstallValue | null, b: InstallValue | null): boolean {
+function sameInstallation(a: InstallValue | null, b: InstallValue | null): boolean {
     design();
 }

@@ -11,10 +11,18 @@ import type { AliasUse, TypeId, TypeRow } from "../../types/rows/type-rows.js";
 import type { mut } from "../../platform/core.js";
 
 /** [lld]
- * A nominal arm is found by its declaration. In X | null the one other arm is found by the absence arm if one of the two
- * is a variable or both have the same kind, such as { value: T } | null and T[] | null. The caller compares the contents.
+ * Compare two complete unions of the same cardinality. Reserve exact arms
+ * before pairing nominal heads unique among the unclaimed arms on both
+ * sides. At most one remaining pair follows by elimination. Check every
+ * pair against the same variable bindings. Return the image arms in
+ * pattern order only after proving the entire correspondence.
  */
-export function arm(types: Types, union: TypeId, source: TypeId): TypeId | null {
+export function arms(types: Types, pattern: TypeId, image: TypeId, matches: mut<PairIndex>): IdList<TypeRow> | null {
+    design();
+}
+
+/** [lld] Look up one member through the complete checked correspondence, in either direction. */
+export function arm(types: Types, to: TypeId, from: TypeId, member: TypeId): TypeId | null {
     design();
 }
 

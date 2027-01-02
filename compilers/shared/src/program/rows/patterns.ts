@@ -2,55 +2,125 @@ import { IdList } from "../../base/identity/list.js";
 import { Id } from "../../base/identity/id.js";
 import { PairIndex } from "../../base/identity/pair-index.js";
 import { move, type mut, type uint32 } from "../../platform/core.js";
-import {
-    kindAbsence,
-    kindCallable,
-    kindUnion,
-    kindNominal,
-    kindRecord,
-    kindVariable,
-} from "../../types/domains/domains.js";
+import { kindCallable, kindUnion, kindNominal, kindRecord, kindVariable } from "../../types/domains/domains.js";
 import type { Types } from "../../types/formation/formation.js";
 import { sameConvention } from "../../types/relations/relations.js";
 import type { TypeId, TypeRow, AliasUse } from "../../types/rows/type-rows.js";
 
-// A union is sorted anew at each substitution. Only a unique nominal
-// declaration identifies a varying tagged arm. In T | null the other
-// arm follows from the absence arm even when T has no nominal head, as
-// in { value: T } | null and T[] | null.
-export function arm(types: Types, union: TypeId, source: TypeId): TypeId | null {
-    if (!types.kind(union).same(kindUnion)) {
-        return null;
-    }
-    const kind = types.kind(source);
-    const count = types.memberCount(union);
+// The order of a union can change under substitution. Keep both sides
+// of the correspondence, so no two patterns can claim the same arm.
+function pair(links: mut<PairIndex>, left: TypeId, right: TypeId): void {
+    links.insert(left.position, 0, right.position);
+    links.insert(right.position, 1, left.position);
+}
+
+function uniqueHead(types: Types, union: TypeId, side: uint32, source: TypeId, links: PairIndex): TypeId | null {
+    const owner = types.nominalOwner(source);
     let found: TypeId | null = null;
-    let ambiguous = false;
-    for (let i: uint32 = 0; i < count; i += 1) {
+    for (let i: uint32 = 0; i < types.memberCount(union); i += 1) {
         const item = types.member(union, i);
-        if (item.same(source)) {
-            return item;
-        }
-        const other = types.kind(item);
-        const same =
-            kind.same(kindNominal) &&
-            other.same(kindNominal) &&
-            types.nominalOwner(source).same(types.nominalOwner(item));
         if (
-            same ||
-            (count === 2 &&
-                !kind.same(kindAbsence) &&
-                (kind.same(kindVariable) ||
-                    other.same(kindVariable) ||
-                    (kind.same(other) && !kind.same(kindNominal))) &&
-                types.kind(types.member(union, 1 - i)).same(kindAbsence))
+            links.lookup(item.position, side) === null &&
+            types.kind(item).same(kindNominal) &&
+            types.nominalOwner(item).same(owner)
         ) {
-            // A later member may still be the exact match.
-            ambiguous = found !== null;
+            if (found !== null) {
+                return null;
+            }
             found = item;
         }
     }
-    return ambiguous ? null : found;
+    return found;
+}
+
+export function arms(types: Types, pattern: TypeId, image: TypeId, matches: mut<PairIndex>): IdList<TypeRow> | null {
+    if (!types.kind(pattern).same(kindUnion) || !types.kind(image).same(kindUnion)) {
+        return null;
+    }
+    const count = types.memberCount(pattern);
+    if (count !== types.memberCount(image)) {
+        return null;
+    }
+    let links = new PairIndex();
+    for (let i: uint32 = 0; i < count; i += 1) {
+        const source = types.member(pattern, i);
+        for (let j: uint32 = 0; j < count; j += 1) {
+            if (source.same(types.member(image, j))) {
+                pair(links, source, source);
+                break;
+            }
+        }
+    }
+    for (let i: uint32 = 0; i < count; i += 1) {
+        const source = types.member(pattern, i);
+        if (
+            links.lookup(source.position, 0) !== null ||
+            !types.kind(source).same(kindNominal) ||
+            uniqueHead(types, pattern, 0, source, links) === null
+        ) {
+            continue;
+        }
+        const target = uniqueHead(types, image, 1, source, links);
+        if (target !== null) {
+            pair(links, source, target);
+        }
+    }
+    let last: TypeId | null = null;
+    for (let i: uint32 = 0; i < count; i += 1) {
+        const item = types.member(image, i);
+        if (links.lookup(item.position, 1) === null) {
+            if (last !== null) {
+                return null;
+            }
+            last = item;
+        }
+    }
+    let result = new IdList<TypeRow>();
+    for (let i: uint32 = 0; i < count; i += 1) {
+        const source = types.member(pattern, i);
+        const index = links.lookup(source.position, 0);
+        const target = index === null ? last : new Id<TypeRow>(index);
+        if (target === null || !argumentsOf(types, source, target, matches)) {
+            return null;
+        }
+        result.append(target);
+    }
+    return move(result);
+}
+
+function project(types: Types, pattern: TypeId, image: TypeId, member: TypeId, forward: boolean): TypeId | null {
+    let matches = new PairIndex();
+    const paired = arms(types, pattern, image, matches);
+    if (paired !== null) {
+        for (let i: uint32 = 0; i < paired.count(); i += 1) {
+            const left = types.member(pattern, i);
+            const right = paired.at(i);
+            if (member.same(forward ? left : right)) {
+                return forward ? right : left;
+            }
+        }
+    }
+    return null;
+}
+
+export function arm(types: Types, to: TypeId, from: TypeId, member: TypeId): TypeId | null {
+    if (to.same(from)) {
+        if (types.kind(to).same(kindUnion)) {
+            for (let i: uint32 = 0; i < types.memberCount(to); i += 1) {
+                if (types.member(to, i).same(member)) {
+                    return member;
+                }
+            }
+        }
+        return null;
+    }
+    if (types.open(from)) {
+        const found = project(types, from, to, member, true);
+        if (found !== null || !types.open(to)) {
+            return found;
+        }
+    }
+    return project(types, to, from, member, false);
 }
 
 // Match only positions that the comparison can relate. This is
@@ -68,22 +138,7 @@ export function argumentsOf(types: Types, pattern: TypeId, image: TypeId, matche
         return false;
     }
     if (kind.same(kindUnion)) {
-        const count = types.memberCount(pattern);
-        if (count !== types.memberCount(image)) {
-            return false;
-        }
-        for (let i: uint32 = 0; i < count; i += 1) {
-            const member = types.member(pattern, i);
-            const target = arm(types, image, member);
-            if (target === null) {
-                return false;
-            }
-            const back = arm(types, pattern, target);
-            if (back === null || !back.same(member) || !argumentsOf(types, member, target, matches)) {
-                return false;
-            }
-        }
-        return true;
+        return arms(types, pattern, image, matches) !== null;
     }
     if (kind.same(kindCallable)) {
         if (!sameConvention(types, pattern, image)) {

@@ -41,13 +41,7 @@ function suppliers(program: Program, bodies: BodyList, dispatch: Dispatch): Uint
     return move(result);
 }
 
-export function ownedPart(
-    bodies: BodyList,
-    index: DemandIndex,
-    dispatch: Dispatch,
-    type: TypeId,
-    edge: TypeEdge,
-): boolean {
+function ownedPart(bodies: BodyList, index: DemandIndex, dispatch: Dispatch, type: TypeId, edge: TypeEdge): boolean {
     const path = edge.path;
     if (!edge.owned) {
         return false;

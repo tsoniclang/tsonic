@@ -155,8 +155,9 @@ function aliasUnion(program: Program, families: Families, output: mut<UnionNames
     for (let i: uint32 = 0; i < program.types.memberCount(type); i += 1) {
         const item = program.types.member(type, i);
         if (!absence(program, item)) {
-            const member = family === null ? null : families.source.arm(family.pattern, item);
-            const corresponding = member === null ? null : families.source.arm(first, member);
+            const member = family === null ? null : families.source.arm(family.pattern, type, item);
+            const corresponding =
+                member === null || family === null ? null : families.source.arm(first, family.pattern, member);
             if (corresponding === null) {
                 throw new Error("Missing selected Rust variant");
             }

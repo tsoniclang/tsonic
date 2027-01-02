@@ -14,8 +14,9 @@
  * argument can fill several independent positions in another source.
  * Include an existing non-null union if both sides have that projection.
  * Prefer the exact member even if another member has the same nominal head.
- * Match varying nominal arms by unique declaration and an
- * optional payload by the complement of absence. Never pair arms by ordinal.
+ * Reserve fixed alternatives before matching unique nominal declarations.
+ * Match a sole remaining pair by elimination. Check all pairs against
+ * the same substitution. Never pair arms by ordinal.
  * Keep an ambiguous, missing, flattened or collapsed correspondence separate.
  */
 import { design } from "../../design.js";

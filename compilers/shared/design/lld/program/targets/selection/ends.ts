@@ -29,13 +29,7 @@ import type { Dispatch } from "./dispatch.js";
  * selected owned deliveries and supplied owned captures. The knowledge
  * that a supplier exists is separate from owning its implementation.
  */
-export function ownedPart(
-    bodies: BodyList,
-    index: DemandIndex,
-    dispatch: Dispatch,
-    type: TypeId,
-    edge: TypeEdge,
-): boolean {
+function ownedPart(bodies: BodyList, index: DemandIndex, dispatch: Dispatch, type: TypeId, edge: TypeEdge): boolean {
     design();
 }
 

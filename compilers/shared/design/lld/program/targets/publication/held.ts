@@ -65,7 +65,7 @@ export function heldReads(code: Verified, points: PointUses, makers: Fillers, ho
 }
 
 /** [lld] An unchanged read whose root still exists at the use. */
-export function fixed(code: Verified, points: PointUses, homes: Homes, ref: ExpressionRef, site: OperationId): boolean {
+function fixed(code: Verified, points: PointUses, homes: Homes, ref: ExpressionRef, site: OperationId): boolean {
     design();
 }
 
