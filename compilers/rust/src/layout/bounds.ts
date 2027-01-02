@@ -9,7 +9,7 @@ import { arity, argument } from "./union.js";
 import { Id } from "@base/identity/id";
 import { PairIndex } from "@base/identity/pair-index";
 import { zeros, type Uint32Vector } from "@base/identity/uint32-vector";
-import { type InstanceId, type InstanceKey, RequirementKey } from "@core/storage/key";
+import { type InstanceId, type InstanceKey, OverloadKey, RequirementKey } from "@core/storage/key";
 import { Error, is, move, type borrow, type ImplicitlyCopyable, type mut, type uint32 } from "@platform/core";
 import { appendRow, createList, rowAt, rowCount, type List } from "@platform/list";
 import type { Program } from "@program/rows/program";
@@ -18,6 +18,8 @@ import type { Selection } from "@program/targets/publication/select";
 import type { Definitions } from "@program/targets/definitions";
 import type { Groups } from "@program/targets/needs/groups";
 import type { Requirements } from "@program/targets/needs/carry";
+import { Members, type MemberForms } from "@program/targets/needs/members";
+import type { Range } from "@program/targets/needs/range";
 import {
     Shape,
     Call,
@@ -25,6 +27,8 @@ import {
     Constant,
     Operate,
     End,
+    overloadSubject,
+    type Need,
     type NeedId,
     type Subject,
     type Fact,
@@ -49,16 +53,27 @@ export class Term implements ImplicitlyCopyable {
 
 export class Witness implements ImplicitlyCopyable {
     readonly need: NeedId;
-    readonly requirement: RequirementKey;
+    readonly requirement: RequirementKey | OverloadKey;
     readonly target: InstanceId;
     readonly receiver: TypeId;
     readonly first: uint32;
-    constructor(need: NeedId, requirement: RequirementKey, target: InstanceId, receiver: TypeId, first: uint32) {
+    constructor(
+        need: NeedId,
+        requirement: RequirementKey | OverloadKey,
+        target: InstanceId,
+        receiver: TypeId,
+        first: uint32,
+    ) {
         this.need = need;
         this.requirement = requirement;
         this.target = target;
         this.receiver = receiver;
         this.first = first;
+    }
+
+    parameters(program: Program): uint32 {
+        const key = this.requirement;
+        return is<OverloadKey>(key) ? key.actuals.count - 1 : contract(program, key).actuals.count;
     }
 }
 
@@ -227,13 +242,25 @@ class Choices {
         return application(terms, type, children);
     }
 
-    arguments(terms: mut<List<Term>>, id: InstanceId | null, subject: Subject): Term {
+    arguments(
+        terms: mut<List<Term>>,
+        id: InstanceId | null,
+        subject: Subject,
+        key: RequirementKey | OverloadKey,
+    ): Term {
         const type = this.requirements.terms().term(subject);
+        let values = createList<Term>();
+        if (is<OverloadKey>(key)) {
+            for (let j: uint32 = 1; j < key.actuals.count; j += 1) {
+                const part = overloadSubject(this.program, key, type, j);
+                appendRow(values, this.project(terms, id, this.child(subject, part)));
+            }
+            return application(terms, type, values);
+        }
         const shape = this.program.types.at(type).shape;
         if (!is<InterfaceType>(shape)) {
             throw new Error("Missing Rust predicate contract");
         }
-        let values = createList<Term>();
         for (let j: uint32 = 0; j < shape.actuals.count; j += 1) {
             const part = this.program.types.argument(shape.actuals, j);
             appendRow(values, this.project(terms, id, this.child(subject, part)));
@@ -282,33 +309,62 @@ function contract(program: Program, key: RequirementKey): InterfaceType {
     return shape;
 }
 
-// Concrete witnesses are indexed by the original need. The same requirement
-// can be carried into callers that contain no member call of their own.
+// A source member or lexical overload is carried by a static trait.
+class TraitForms implements MemberForms {
+    asks(need: Need, _range: Range): boolean {
+        const fact: borrow<Fact> = need.fact;
+        return is<Call>(fact) && is<RequirementKey | OverloadKey>(fact.open);
+    }
+
+    bounded(_need: Need, _range: Range): boolean {
+        return true;
+    }
+}
+
+function providers(view: Choices, witnesses: mut<List<Witness>>, terms: mut<List<Term>>): PairIndex {
+    const members = new Members(view.program, view.requirements, new TraitForms());
+    const supplied = view.requirements.supplied();
+    let first = zeros(members.count());
+    for (let i: uint32 = 0; i < members.count(); i += 1) {
+        const member = members.at(i);
+        const fact: borrow<Fact> = view.requirements.need(member.need).fact;
+        const key = is<Call>(fact) ? fact.open : null;
+        if (!is<RequirementKey | OverloadKey>(key)) {
+            throw new Error("Missing selected trait member");
+        }
+        const answers = members.answers(i);
+        for (let j: uint32 = 0; j < rowCount(answers); j += 1) {
+            const row = rowAt(supplied, rowAt(answers, j));
+            const target = row.answer;
+            const contract = row.contract;
+            if (contract === null || !is<Id<InstanceKey>>(target)) {
+                continue;
+            }
+            const start = view.arguments(terms, null, contract, key).first;
+            if (first.at(i) === 0) {
+                first.replace(i, rowCount(witnesses) + 1);
+            }
+            appendRow(witnesses, new Witness(member.need, key, target, row.term, start));
+        }
+    }
+    let names = new PairIndex();
+    const needs = view.requirements.declared();
+    for (let i: uint32 = 0; i < needs.count(); i += 1) {
+        const number = members.number(new Id<Need>(i));
+        if (number !== null && first.at(number) !== 0) {
+            names.insert(i, 0, first.at(number) - 1);
+        }
+    }
+    return move(names);
+}
+
 function collect(
     view: Choices,
-    witnesses: mut<List<Witness>>,
     terms: mut<List<Term>>,
     clauses: mut<List<Bound>>,
     scalars: mut<List<ScalarBound>>,
+    names: PairIndex,
 ): void {
-    let names = new PairIndex();
-    const supplied = view.requirements.supplied();
-    for (let i: uint32 = 0; i < rowCount(supplied); i += 1) {
-        const row = rowAt(supplied, i);
-        const target = row.answer;
-        const contract = row.contract;
-        const fact: borrow<Fact> = view.requirements.need(row.need).fact;
-        if (!is<Call>(fact) || contract === null || !is<Id<InstanceKey>>(target) || row.excluded !== null) {
-            continue;
-        }
-        const key = fact.open;
-        if (!is<RequirementKey>(key) || view.program.types.open(row.term)) {
-            continue;
-        }
-        const args = view.arguments(terms, null, contract);
-        names.insert(row.need.position, 0, rowCount(witnesses));
-        appendRow(witnesses, new Witness(row.need, key, target, row.term, args.first));
-    }
     for (let i: uint32 = 0; i < view.program.instances(); i += 1) {
         const id = new Id<InstanceKey>(i);
         if (!view.selected.facts.index.body(i) || !view.groups.instance(id).same(id)) {
@@ -344,7 +400,7 @@ function collect(
                 }
                 continue;
             }
-            if (!is<Call>(fact) || !is<RequirementKey>(fact.open) || contract === null) {
+            if (!is<Call>(fact) || !is<RequirementKey | OverloadKey>(fact.open) || contract === null) {
                 continue;
             }
             const witness = names.lookup(requirement.need.position, 0);
@@ -352,7 +408,7 @@ function collect(
                 throw new Error("No implementation supplied for Rust member requirement");
             }
             const subject = view.project(terms, id, requirement.subject);
-            const args = view.arguments(terms, id, contract);
+            const args = view.arguments(terms, id, contract, fact.open);
             if (subject.varies || args.varies) {
                 appendRow(clauses, new Bound(id, subject, witness, args.first));
             }
@@ -366,24 +422,36 @@ function applications(program: Program, witnesses: List<Witness>, terms: List<Te
     let result = zeros(rowCount(witnesses));
     for (let i: uint32 = 0; i < rowCount(witnesses); i += 1) {
         const left = rowAt(witnesses, i);
-        const head = contract(program, left.requirement);
+        const key = left.requirement;
         let first = i;
         for (let j: uint32 = 0; j < i; j += 1) {
             const right = rowAt(witnesses, j);
-            if (
-                !left.receiver.same(right.receiver) ||
-                !head.declaration.same(contract(program, right.requirement).declaration)
+            if (!left.receiver.same(right.receiver)) {
+                continue;
+            }
+            const other = right.requirement;
+            if (is<OverloadKey>(key)) {
+                if (!left.need.same(right.need)) {
+                    continue;
+                }
+            } else if (
+                is<OverloadKey>(other) ||
+                !contract(program, key).declaration.same(contract(program, other).declaration)
             ) {
                 continue;
             }
             let equal = true;
-            for (let n: uint32 = 0; n < head.actuals.count; n += 1) {
+            const count = left.parameters(program);
+            for (let n: uint32 = 0; n < count; n += 1) {
                 if (!equalTerms(terms, rowAt(terms, left.first + n), rowAt(terms, right.first + n))) {
                     equal = false;
                     break;
                 }
             }
             if (equal) {
+                if (is<OverloadKey>(key) && !left.target.same(right.target)) {
+                    throw new Error("Incoherent scalar overload for a checked selector tuple");
+                }
                 first = j;
                 break;
             }
@@ -398,11 +466,11 @@ function contracts(witnesses: List<Witness>, implementations: Uint32Vector): Uin
     let methods = new PairIndex();
     let groups = zeros(rowCount(witnesses));
     for (let i: uint32 = 0; i < rowCount(witnesses); i += 1) {
-        const member = rowAt(witnesses, i).requirement.member.position;
+        const member = rowAt(witnesses, i).need.position;
         coverage.insert(member, implementations.at(i), 1);
     }
     for (let i: uint32 = 0; i < rowCount(witnesses); i += 1) {
-        const member = rowAt(witnesses, i).requirement.member.position;
+        const member = rowAt(witnesses, i).need.position;
         const prior = methods.insert(member, 0, i);
         if (prior !== null) {
             const first = groups.at(prior);
@@ -414,7 +482,7 @@ function contracts(witnesses: List<Witness>, implementations: Uint32Vector): Uin
             if (groups.at(j) !== j) {
                 continue;
             }
-            const other = rowAt(witnesses, j).requirement.member.position;
+            const other = rowAt(witnesses, j).need.position;
             let equal = true;
             for (let k: uint32 = 0; k < rowCount(witnesses); k += 1) {
                 if (
@@ -689,6 +757,7 @@ function endSuppliers(
 }
 
 export class Bounds {
+    private readonly byNeed: PairIndex;
     readonly witnesses: List<Witness>;
     readonly foreign: PairIndex;
     readonly nativeRoutes: PairIndex;
@@ -717,7 +786,9 @@ export class Bounds {
         let terms = createList<Term>();
         let direct = createList<Bound>();
         let scalars = createList<ScalarBound>();
-        collect(view, witnesses, terms, direct, scalars);
+        const operations = providers(view, witnesses, terms);
+        collect(view, terms, direct, scalars, operations);
+        this.byNeed = move(operations);
         this.scalars = move(scalars);
         this.cells = cellDemand(view);
         this.words = wordDemand(view);
@@ -772,7 +843,7 @@ export class Bounds {
         for (let i: uint32 = 0; i < rowCount(direct); i += 1) {
             const bound = rowAt(direct, i);
             const key = bound.witness;
-            const count = contract(program, rowAt(witnesses, key).requirement).actuals.count;
+            const count = rowAt(witnesses, key).parameters(program);
             include(clauses, bound, sets, terms, count);
         }
         this.groups = move(sets);
@@ -821,6 +892,14 @@ export class Bounds {
         const b = rowAt(this.clauses, right);
         return a.routine.same(b.routine) && equalTerms(this.arguments, a.subject, b.subject);
     }
+    operation(need: NeedId): uint32 {
+        const witness = this.byNeed.lookup(need.position, 0);
+        if (witness === null) {
+            throw new Error("Missing selected trait for lexical operation");
+        }
+        return this.group(witness);
+    }
+
     group(index: uint32): uint32 {
         return this.groups.at(index);
     }

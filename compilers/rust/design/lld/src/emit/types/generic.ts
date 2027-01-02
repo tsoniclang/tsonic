@@ -4,6 +4,7 @@ import type { Id } from "@base/identity/id";
 import type { Cloned } from "../../tree/expression.js";
 import type { Expression } from "../../tree/expression.js";
 /** [lld]
+ * A lexical scalar operation uses the same propagated Rust predicate as a member. Its receiver is the selected type, independently of the way an input is lent.
  * Bind every impl to the storage requirements of its owner, even if the method does not access the field.
  * Use one native associated cell per open word and print its bound on both storage and operations. A closed word has the corresponding concrete representation.
  * A fixed actual in a written call is authoritative wherever it occurs.

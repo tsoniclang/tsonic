@@ -1,5 +1,9 @@
 import type { OutputModules } from "../../selection/modules.js";
 /** [lld]
+ * Emit each shared question once in the trait. Keep one method per distinct question even when their source names agree.
+ * A free operation is an associated function. Preserve every input in source order, including fixed inputs before the first selector. Repeat Self or the appropriate trait parameter at every checked selector position, independently of which concrete arguments happen to agree.
+ * A free scalar operation takes its checked selector as Self. A loan borrows Self. The open signature decides which other inputs and results repeat the selector, never equality between two concrete input types.
+ * A witness preserves the checked modes at the trait boundary. Copy an individual read only when the selected native function receives that input by value. Keep the checked failure and executor join on both sides of the trait.
  * Use the declared range for both the trait and its implementations. Only forwarding to the
  * supplied body uses that body's own executor and failure convention.
  * A witness impl names its own inherent method through Self so different specializations cannot compete.

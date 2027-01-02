@@ -2,9 +2,9 @@ import type { TypeId } from "@types/rows/type-rows";
 import { Field, SharedField, Projection } from "@core/bodies/expressions";
 import { Declare, type StatementKind } from "@core/bodies/statements";
 import type { Use, Suspension, ItemDelivery } from "@program/targets/control/events";
-import type { PublishedExpression } from "@program/targets/control/bodies";
+import { type PublishedExpression, Callable, Declared, type Target } from "@program/targets/control/bodies";
 import { BindingRef, type ExpressionRef } from "@core/bodies/structure";
-import type { InstanceKey } from "@core/storage/key";
+import { type InstanceKey, OverloadKey, RequirementKey } from "@core/storage/key";
 import { Id } from "@base/identity/id";
 import { type List, rowAt, rowCount } from "@platform/list";
 import type { Program } from "@program/rows/program";
@@ -12,6 +12,14 @@ import type { Layout } from "../../layout/layout.js";
 import type { Cleanup, EndValue } from "@program/targets/control/cleanup";
 import { Error, type borrow, is, move, type owned, type uint32 } from "@platform/core";
 import { Host, type Domain, type SelectedBody, type Signature } from "@program/targets/control/bodies";
+
+export function sourceSignature(target: Target): boolean {
+    if (is<Declared>(target)) {
+        const key = target.key;
+        return is<RequirementKey | OverloadKey>(key) || !key.made();
+    }
+    return is<Callable>(target);
+}
 
 export function selectedBody(layout: Layout, number: uint32, domain: Domain): borrow<SelectedBody, layout> {
     if (is<Host>(domain)) {

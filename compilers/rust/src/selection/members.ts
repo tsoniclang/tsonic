@@ -1,3 +1,4 @@
+import { OverloadKey } from "@core/storage/key";
 import type { Families } from "../layout/definitions.js";
 import { Id } from "@base/identity/id";
 import type { Instance } from "@core/bodies/function";
@@ -205,7 +206,14 @@ function nameUnions(
 }
 
 function contractWord(program: Program, families: Families, i: uint32, style: boolean): string {
-    const key = rowAt(families.bounds.witnesses, i).requirement;
+    const witness = rowAt(families.bounds.witnesses, i);
+    const key = witness.requirement;
+    if (is<OverloadKey>(key)) {
+        const source = families.requirements.need(witness.need).own;
+        const body = families.requirements.functionBody(source);
+        const caller = body === null ? program.name(key.member) : program.instance(body).name;
+        return concat(typeWord(caller, style), "Operation");
+    }
     const head = program.types.at(key.contract).shape;
     if (!is<InterfaceType>(head)) {
         throw new Error("Missing Rust contract head");

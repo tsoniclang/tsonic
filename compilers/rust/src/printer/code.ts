@@ -766,9 +766,15 @@ function methodReceiver(out: mut<Writer>, tree: Tree, id: Id<Expression>): void 
 }
 
 function dispatch(out: mut<Writer>, tree: Tree, row: Dispatch, propagate: boolean): void {
-    const first: uint32 = 1;
-    methodReceiver(out, tree, tree.expressions.item(row.inputs, 0));
-    out.text(".");
+    const trait = row.trait;
+    const first: uint32 = trait === null ? 1 : 0;
+    if (trait === null) {
+        methodReceiver(out, tree, tree.expressions.item(row.inputs, 0));
+        out.text(".");
+    } else {
+        out.path(trait);
+        out.text("::");
+    }
     out.text(row.method);
     out.text("(");
     for (let i: uint32 = first; i < row.inputs.count; i += 1) {

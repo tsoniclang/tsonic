@@ -16,7 +16,12 @@ import type { Cleanup, EndValue } from "@program/targets/control/cleanup";
 import { type owned } from "@platform/core";
 import { design } from "../../../design.js";
 import type { borrow, uint32 } from "@platform/core";
-import type { Domain, SelectedBody } from "@program/targets/control/bodies";
+import type { Domain, SelectedBody, Target } from "@program/targets/control/bodies";
+
+/** [lld] A callable or a declared call uses its source signature for parameter and result loans. A structural copy and a machine operation have their own conventions. */
+export function sourceSignature(target: Target): boolean {
+    design();
+}
 
 /** [lld] Resolve the published body for this definition, including an arrow, in its admitted domain. Borrow from this layout only. */
 export function selectedBody(layout: Layout, number: uint32, domain: Domain): borrow<SelectedBody, layout> {

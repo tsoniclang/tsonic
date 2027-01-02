@@ -1,4 +1,6 @@
 /** [lld]
+ * An associated function has no receiver. Its first formal is a0 and each recorded input uses its own source position, including conversions and the optional executor.
+ * Forward each read marked by the trait plan as a value using one dereference. The receiver is input zero. No operand order or modes are recovered here.
  * Keep Clone available under its own field bounds even when Copy is conditional. Phantom fields require no operation.
  * Use the selected release arguments in the ordinary type printer between the trait and signature. Retain the declaration arguments for a universal receiver.
  * Keep source origins independent of field spelling. The field table includes generated captures.

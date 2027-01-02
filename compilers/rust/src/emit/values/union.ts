@@ -30,10 +30,10 @@ import {
     Wait,
 } from "@core/bodies/expressions";
 import { BindingRef } from "@core/bodies/structure";
-import { type PublishedExpression, Callable, type Invocation, type Target } from "@program/targets/control/bodies";
+import { Declared, type PublishedExpression, type Invocation, type Target } from "@program/targets/control/bodies";
 import { MoveValue, type Suspension, type Use } from "@program/targets/control/events";
 import { type TypeId, type TypeRow, readPassing } from "@types/rows/type-rows";
-import type { Source } from "../frame/source.js";
+import { type Source, sourceSignature } from "../frame/source.js";
 import type { Program } from "@program/rows/program";
 import { Id } from "@base/identity/id";
 import { IdList } from "@base/identity/list";
@@ -265,7 +265,7 @@ export function storedView(frame: Frame, page: Source, use: Use): boolean {
         const signature = kind.target.signature;
         if (is<Id<TypeRow>>(signature)) {
             const target: borrow<Target> = kind.target.target;
-            if (is<Callable>(target)) {
+            if (sourceSignature(target)) {
                 return page.program.types.resultBinding(signature).access.read();
             }
             // A built-in operation refers to the stored union itself. It has made no loan of the arms.
@@ -638,10 +638,13 @@ export function resultUnion(
     let given: TypeId;
     let read: boolean;
     if (is<Id<TypeRow>>(signature)) {
-        if (!is<Callable>(call.target.target)) {
+        if (!sourceSignature(call.target.target)) {
             return value;
         }
-        given = page.program.types.resultType(signature);
+        // A declared signature belongs to the callee. Its type variables have
+        // already been substituted on the expression in the caller.
+        const declared = page.program.types.resultType(signature);
+        given = is<Declared>(call.target.target) && page.program.types.open(declared) ? type : declared;
         const access = page.program.types.resultBinding(signature).access;
         if (access.mutable()) {
             return value;

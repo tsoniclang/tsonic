@@ -153,6 +153,7 @@ export class Tree {
     closures: Rows<ClosureCase>;
     destinations: Rows<Destination>;
     methods: Rows<TraitMethod>;
+    methodCopies: PairIndex;
     variants: Rows<Variant>;
     projections: Rows<Projection>;
     mappings: Rows<Mapping>;
@@ -578,6 +579,7 @@ export class Tree {
         this.closures = new Rows<ClosureCase>();
         this.destinations = new Rows<Destination>();
         this.methods = new Rows<TraitMethod>();
+        this.methodCopies = new PairIndex();
         this.variants = new Rows<Variant>();
         this.projections = new Rows<Projection>();
         this.mappings = new Rows<Mapping>();

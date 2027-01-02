@@ -148,16 +148,13 @@ function predicateTrait(tree: mut<Tree>, forms: Forms, index: uint32, loans: mut
     const bound = rowAt(forms.layout.families.bounds.clauses, index);
     const key = bound.witness;
     const witness = rowAt(forms.layout.families.bounds.witnesses, key);
-    const head = forms.program.types.at(witness.requirement.contract).shape;
-    if (!is<InterfaceType>(head)) {
-        throw new Error("Missing interface of Rust bound");
-    }
+    const count = witness.parameters(forms.program);
     const path = concat("crate::tsonic_types::", rowAt(forms.layout.structs.contracts, key));
     tree.usage.name(path);
     let trait = new Type(path, null, null, null);
-    if (head.actuals.count !== 0) {
+    if (count !== 0) {
         let args = new IdList<Type>();
-        for (let j: uint32 = 0; j < head.actuals.count; j += 1) {
+        for (let j: uint32 = 0; j < count; j += 1) {
             const term = rowAt(forms.layout.families.bounds.arguments, bound.first + j);
             const item = termType(tree, forms, term, loans, true);
             args.append(tree.types.add(item));

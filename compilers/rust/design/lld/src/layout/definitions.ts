@@ -8,6 +8,10 @@ import type { BindingRef } from "@core/bodies/structure";
 import type { SelectedBody } from "@program/targets/control/bodies";
 import type { EndPlan } from "./ends.js";
 /** [lld]
+ * For a structural record, pass the End of each owned field to shared as an obligation on that part.
+ * Read the supplied operations for the whole record at its declared End. Join failure and executor
+ * independently. A storage end consumes the record through that operation even when it is not a bare binder.
+ * Keep a record parameter generic if all its fields use native destruction, even for a single application.
  * Keep copy requirements on the routine or the conditional implementation that uses them.
  * Index a declared class by its source identity to read the written fields independently of any caller.
  * A native word shape requires its element bound on the enclosing declaration. Forward an atomic operation through the corresponding open subject.

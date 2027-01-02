@@ -70,6 +70,11 @@ export function validModulePrefix(text: string): boolean {
     design();
 }
 
+/** [lld] A lexical overload gets a distinct method in the compiler namespace, shared by every caller carrying this need. */
+export function operationName(name: string, need: uint32): string {
+    design();
+}
+
 export function requirementName(name: string): string {
     design();
 }

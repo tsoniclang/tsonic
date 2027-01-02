@@ -248,10 +248,11 @@ foreign bytes once on entry. Test slice bounds and UTF-8 boundaries
 with `str::get`. Translate absence at the selected failure point.
 Only a loan may retain the slice without owning a result.
 
-A shared generic read takes the address of the actual type parameter.
-A string slice has no address of its String owner. Keep an instantiation
-with such a read separate when the abstract parameter would demand that
-address. A generic result can still lend the exact owner. In a fallible
+A generic read uses the view of the original type parameter. Borrow a
+string as `&str` when the storage type is `String`. Use `&T` for an
+ordinary shared reference. Retain the source binder and one function
+body. A loan of the view neither reconstructs the owner nor copies its
+bytes. A generic result can still lend the exact owner. In a fallible
 call, convert the success payload at the return site when the enclosing
 function promises a slice. A match reads the full slice of its subject
 once. Coalescence uses the same payload conversion as an optional transfer.

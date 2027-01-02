@@ -103,6 +103,12 @@ export class NativeForms implements Language {
                 kind.same(kindList) || kind.same(kindArray) || optionalPayload(this.program, subject) !== null;
             if (element) {
                 appendRow(parts, new Part(id, 0, false));
+            } else if (kind.same(kindRecord) && is<EndNeed>(fact)) {
+                for (let i: uint32 = 0; i < program.types.argumentCount(subject); i += 1) {
+                    if (program.types.fieldAccess(subject, i).owned()) {
+                        appendRow(parts, new Part(new EndNeed(), i, false));
+                    }
+                }
             } else if (!grows && !kind.same(kindNominal)) {
                 appendRow(parts, new Part(id, null, false));
             }
@@ -484,8 +490,7 @@ function needsExplicitHook(
     return false;
 }
 
-// A varying field that never needs an explicit end can stay parametric
-// in every implementation, even when a single application needs this trait.
+// The declaration supplies the positions. Only explicit ends constrain their representation.
 function recordPositions(
     program: Program,
     ends: EndPlan,
@@ -500,19 +505,46 @@ function recordPositions(
             continue;
         }
         const owner = groups.type(type);
-        if (owner.same(type)) {
-            continue;
-        }
         const count = arity(program, source, owner);
         for (let j: uint32 = 0; j < count; j += 1) {
-            const first = argument(program, source, owner, owner, j);
             const field = argument(program, source, owner, type, j);
-            if (!field.same(first)) {
-                result.insert(owner.position, j * 2, 1);
+            if (ends.operation(field) !== 0) {
+                result.insert(owner.position, j, 1);
             }
-            if (ends.operation(first) !== 0 || ends.operation(field) !== 0) {
-                result.insert(owner.position, j * 2 + 1, 1);
-            }
+        }
+    }
+    return move(result);
+}
+
+// A machine end consumes the stored record. Its own operation can fail even
+// when no individual type parameter is the type of that record.
+function recordEnds(program: Program, requirements: Requirements, ends: EndPlan): PairIndex {
+    const needs = requirements.declared();
+    const rows = requirements.supplied();
+    let operations = zeros(needs.count());
+    for (let i: uint32 = 0; i < rowCount(rows); i += 1) {
+        const row = rowAt(rows, i);
+        const index = row.need.position;
+        if (index >= needs.count() || row.excluded !== null || program.types.open(row.term)) {
+            continue;
+        }
+        const need = needs.at(row.need);
+        if (!is<EndNeed>(need.fact) || !program.types.kind(need.subject).same(kindRecord)) {
+            continue;
+        }
+        const operation = ends.operation(row.term);
+        if (operation !== 0) {
+            const prior = operations.at(index);
+            const fails = operation === 2 || operation === 4 || prior === 2 || prior === 4;
+            const effect: uint32 = fails ? 2 : 1;
+            operations.replace(index, prior > 2 || operation > 2 ? effect + 2 : effect);
+        }
+    }
+    let result = new PairIndex();
+    for (let i: uint32 = 0; i < needs.count(); i += 1) {
+        if (operations.at(i) !== 0) {
+            const need = needs.at(new Id<Need>(i));
+            result.insert(need.own.position, need.subject.position, operations.at(i));
         }
     }
     return move(result);
@@ -544,6 +576,7 @@ export class Families {
     private readonly receivers: Uint32Vector;
     private readonly layoutsBySlot: Variation;
     private readonly recordSlots: PairIndex;
+    private readonly recordOperations: PairIndex;
 
     groups(): borrow<Groups, this> {
         return this.requirements.groups();
@@ -590,6 +623,7 @@ export class Families {
         this.written = rules.written;
         this.nativeFields = new NativeFields(program, source, types, ends.selection);
         this.recordSlots = recordPositions(program, ends, source, groups, types);
+        this.recordOperations = recordEnds(program, requirements, ends);
         this.receivers = releaseOwners(program, ends, groups, types);
         this.layoutsBySlot = layoutVariation(program, ends, source, this.receivers, types);
         this.bounds = new Bounds(program, ends, rules, requirements, positions);
@@ -644,7 +678,8 @@ export class Families {
         const group = this.groups().instance(parent);
         const position = this.binder(this.program, parent, type);
         if (position === null) {
-            return 0;
+            const declaration = this.written.at(id).own;
+            return declaration === null ? 0 : (this.recordOperations.lookup(declaration.position, type.position) ?? 0);
         }
         if (this.bounds.requiredEnd(group, position, 4) !== null) {
             return 4;
@@ -678,9 +713,8 @@ export class Families {
         }
         if (program.types.kind(owner).same(kindRecord)) {
             const layout = this.groups().type(owner).position;
-            const varies = this.recordSlots.lookup(layout, position * 2) !== null;
-            const native = this.recordSlots.lookup(layout, position * 2 + 1) === null;
-            if ((varies && native) || this.ends.operation(this.argument(program, owner, owner, position)) !== 0) {
+            const native = this.recordSlots.lookup(layout, position) === null;
+            if (native || this.ends.operation(this.argument(program, owner, owner, position)) !== 0) {
                 return false;
             }
         }

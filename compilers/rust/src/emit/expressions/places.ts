@@ -3,11 +3,11 @@ import { Id } from "@base/identity/id";
 import { Call, Field as Member, Projection, Read } from "@core/bodies/expressions";
 import { BindingRef } from "@core/bodies/structure";
 import { MachineTarget, projection } from "@core/operations/machine";
-import { type ModuleConstantKey, OverloadKey, RequirementKey } from "@core/storage/key";
+import type { ModuleConstantKey } from "@core/storage/key";
 import { Error, is } from "@platform/core";
 import type { borrow, mut, uint32 } from "@platform/core";
 import { rowAt, rowCount } from "@platform/list";
-import { type PublishedExpression, Callable, ConstructorBody, Declared } from "@program/targets/control/bodies";
+import { type PublishedExpression, ConstructorBody } from "@program/targets/control/bodies";
 import type { Invocation, Target as SharedTarget } from "@program/targets/control/bodies";
 import { ArmPath, Deref, FieldPath, Lend, SavedIndex } from "@program/targets/control/events";
 import type { Component, Location, Use } from "@program/targets/control/events";
@@ -15,7 +15,7 @@ import { kindArray, kindCallable, kindInterface, kindList, kindString, kindUnion
 import { readPassing } from "@types/rows/type-rows";
 import type { TypeId, TypeRow } from "@types/rows/type-rows";
 import type { ExpressionId, Frame } from "../frame/frame.js";
-import type { Source } from "../frame/source.js";
+import { type Source, sourceSignature } from "../frame/source.js";
 import { Forms } from "../types/typing.js";
 import { ArmSource, common, patternPath, selectArm } from "../values/arm.js";
 import { constantInput } from "../values/constant.js";
@@ -346,11 +346,8 @@ export function readAddress(frame: Frame, page: Source, use: Use, value: Express
             return projection(kind.target.target) !== null;
         }
         const target: borrow<SharedTarget> = kind.target.target;
-        if (is<Declared>(target) && !is<RequirementKey | OverloadKey>(target.key) && target.key.made()) {
-            return false;
-        }
         return (
-            is<Callable | Declared>(target) &&
+            sourceSignature(target) &&
             page.layout.pointer(expression.type, resultPassing(page.program.types.resultBinding(signature).access))
         );
     }

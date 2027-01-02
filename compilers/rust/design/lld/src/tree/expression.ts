@@ -6,6 +6,7 @@ import {
     type Adjustment,
 } from "./choices.js";
 /** [lld]
+ * Dispatch names an optional static trait path for an associated function with no implicit receiver. The failure convention is independent of the spelling.
  * Owns: Closed Rust expression rows of one tree.
  * Store each explicit type argument at its particular invocation.
  * Invoke records whether its declared result is unit before the failure wrapper.
@@ -581,6 +582,7 @@ export class ClosureCase implements ImplicitlyCopyable {
 }
 
 export class Dispatch implements ImplicitlyCopyable {
+    trait: string | null;
     readonly method: string;
     readonly inputs: Run<Expression>;
     readonly fails: boolean | null;

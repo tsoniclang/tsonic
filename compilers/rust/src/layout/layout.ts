@@ -1,3 +1,4 @@
+import { OverloadKey } from "@core/storage/key";
 import type { Witness } from "./bounds.js";
 import type { Families } from "./definitions.js";
 import { type Requirement } from "@core/storage/layout";
@@ -232,7 +233,11 @@ export class Layout {
         for (let pass: uint32 = 0; pass < 2; pass += 1) {
             for (let i: uint32 = 0; i < rowCount(witnesses); i += 1) {
                 const row = rowAt(witnesses, i);
-                const member = row.requirement.member.position;
+                const key = row.requirement;
+                if (is<OverloadKey>(key)) {
+                    continue;
+                }
+                const member = key.member.position;
                 const number = this.selection.facts.bodies.instance(row.target);
                 const signature: borrow<Signature> = this.selection.body(number, host).signature;
                 for (let j: uint32 = 0; j < rowCount(signature.parameters); j += 1) {

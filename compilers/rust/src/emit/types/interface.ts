@@ -1,6 +1,7 @@
 import { effectNever, type Contract } from "@program/targets/needs/range";
 import { Witness } from "../../layout/bounds.js";
-import { contractType, predicateArgument, structParameters, wrapped } from "./generic.js";
+import { overloadSelector } from "@program/targets/needs/need";
+import { contractType, parameter, predicateArgument, structParameters, wrapped } from "./generic.js";
 import { rowAt, rowCount } from "@platform/list";
 import { definitionHome, type OutputModules } from "../../selection/modules.js";
 import { Host } from "@program/targets/control/bodies";
@@ -12,19 +13,59 @@ import type { Releasing } from "@program/targets/releasing";
 import type { CallSignature } from "@core/storage/signature";
 import { Id } from "@base/identity/id";
 import { PairIndex } from "@base/identity/pair-index";
-import { requirementName } from "../../selection/names.js";
+import { operationName, requirementName } from "../../selection/names.js";
 import { concat } from "../../platform/format.js";
 import { IdList } from "@base/identity/list";
-import type { DeliveryKey, InstanceId } from "@core/storage/key";
+import { type DeliveryKey, type InstanceId, OverloadKey, RequirementKey } from "@core/storage/key";
 import { is, type borrow, type mut, type uint32 } from "@platform/core";
 import { kindSlice } from "@types/domains/domains";
-import { InterfaceType, type TypeId, type TypeRow } from "@types/rows/type-rows";
+import { type TypeId, type TypeRow } from "@types/rows/type-rows";
 import { routinePath } from "../../selection/members.js";
 import { signatureLending } from "../../layout/origins.js";
 import { SliceView, Trait, TraitCall, TraitEnd, TraitMethod } from "../../tree/item.js";
 import type { Tree } from "../../tree/tree.js";
 import { Type } from "../../tree/type.js";
 import { type Forms, contentType, lentType, valueType } from "./typing.js";
+
+function selectorType(index: uint32): Type {
+    return index === 0 ? new Type("Self", null, null, null) : parameter(index - 1);
+}
+
+function memberName(forms: Forms, key: Id<Requirement> | Witness): string {
+    if (!is<Witness>(key)) {
+        return requirementName(forms.program.requirement(key).name);
+    }
+    const open = key.requirement;
+    return is<OverloadKey>(open)
+        ? operationName(forms.program.name(open.member), key.need.position)
+        : requirementName(forms.program.name(open.member));
+}
+
+function memberResult(
+    tree: mut<Tree>,
+    forms: Forms,
+    signature: CallSignature,
+    open: OverloadKey | RequirementKey | null,
+): Type | null {
+    const bare = contentType(tree, forms, signature.result, signature.content, false);
+    if (bare === null) {
+        return null;
+    }
+    let value = bare;
+    if (is<OverloadKey>(open)) {
+        const axis = overloadSelector(forms.program, open, null);
+        if (axis !== null) {
+            value = wrapped(tree, bare, selectorType(axis));
+        }
+    } else if (is<RequirementKey>(open)) {
+        const source = forms.program.types.resultType(open.signature);
+        if (forms.program.types.open(source)) {
+            const actual = contractType(tree, forms, open.contract, source, signature.result);
+            value = wrapped(tree, bare, actual);
+        }
+    }
+    return value;
+}
 
 function method(
     tree: mut<Tree>,
@@ -38,16 +79,24 @@ function method(
         return null;
     }
     const receiver = forms.program.input(forms.program.at(signature.inputs, 0));
-    const access = receiver.content.owned() ? "owned" : receiver.content.mutable() ? "mut" : "read";
+    const open = is<Witness>(key) ? key.requirement : null;
+    const associated = is<OverloadKey>(open);
+    const offset: uint32 = associated ? 0 : 1;
+    const access = associated
+        ? "static"
+        : receiver.content.owned()
+          ? "owned"
+          : receiver.content.mutable()
+            ? "mut"
+            : "read";
     let lending = signatureLending(forms.program, forms.layout, signature);
     const own = lending.input(0);
-    if (own.content === null || own.content !== 0) {
+    if (!associated && (own.content === null || own.content !== 0)) {
         // The trait has no name for what is inside of its receiver.
         lending.merge();
     }
-    const open = is<Witness>(key) && id === null ? key.requirement : null;
     let inputs = new IdList<Type>();
-    for (let i: uint32 = 1; i < signature.inputs.count; i += 1) {
+    for (let i: uint32 = offset; i < signature.inputs.count; i += 1) {
         const input = forms.program.input(forms.program.at(signature.inputs, i));
         const planned = is<Witness>(key) ? forms.layout.inputMode(key.target, i) : null;
         const type = contentType(tree, forms, input.type, planned ?? input.content, false);
@@ -55,7 +104,18 @@ function method(
             return null;
         }
         let applied = type;
-        if (open !== null) {
+        if (is<OverloadKey>(open)) {
+            const axis = overloadSelector(forms.program, open, i);
+            if (axis !== null) {
+                const receiverType = id === null ? selectorType(axis) : valueType(tree, forms, input.type);
+                if (receiverType === null) {
+                    return null;
+                }
+                applied = input.content.owned()
+                    ? receiverType
+                    : new Type(input.content.mutable() ? "&mut" : "&", tree.types.add(receiverType), null, null);
+            }
+        } else if (open !== null && id === null) {
             const source = forms.program.types.parameterType(open.signature, i - 1);
             if (forms.program.types.open(source)) {
                 const actual = contractType(tree, forms, open.contract, source, input.type);
@@ -78,9 +138,7 @@ function method(
         plain = forms.layout.plainMethod(forms.program, key);
         receives = forms.layout.requirementExecutor(key);
     }
-    const name = requirementName(
-        is<Witness>(key) ? forms.program.name(key.requirement.member) : forms.program.requirement(key).name,
-    );
+    const name = memberName(forms, key);
     if (receives) {
         const executor = executorReference(tree, forms.layout.executorPath());
         if (executor === null) {
@@ -88,19 +146,11 @@ function method(
         }
         inputs.append(tree.types.add(executor));
     }
-    const bare = contentType(tree, forms, signature.result, signature.content, false);
-    if (bare === null) {
+    const value = memberResult(tree, forms, signature, id === null ? open : null);
+    if (value === null) {
         return null;
     }
     const lends = forms.program.types.binding(signature.origins).count() !== 0;
-    let value = bare;
-    if (open !== null) {
-        const source = forms.program.types.resultType(open.signature);
-        if (forms.program.types.open(source)) {
-            const actual = contractType(tree, forms, open.contract, source, signature.result);
-            value = wrapped(tree, bare, actual);
-        }
-    }
     const result = lends ? lentType(tree, value, lending, lending.result()) : value;
     const run = tree.types.run(inputs);
     if (id === null) {
@@ -116,7 +166,8 @@ function method(
     if (forwards && !receives) {
         return null;
     }
-    const count = forwards ? signature.inputs.count : signature.inputs.count - 1;
+    const extra: uint32 = forwards ? 1 : 0;
+    const count = signature.inputs.count - offset + extra;
     const call = new TraitCall(
         path,
         invocationEffect(forms, forms.layout.selection.body(body, new Host())),
@@ -259,10 +310,8 @@ function inherited(forms: Forms, source: TypeId, slot: uint32, method: TraitMeth
 
 function staticTrait(tree: mut<Tree>, forms: Forms, first: uint32, instance: uint32 | null): boolean {
     const row = rowAt(forms.layout.families.bounds.witnesses, first);
-    const head = forms.program.types.at(row.requirement.contract).shape;
-    if (!is<InterfaceType>(head)) {
-        return false;
-    }
+    const head = row.requirement;
+    const count = row.parameters(forms.program);
     const name = rowAt(forms.layout.structs.contracts, first);
     let methods = new IdList<TraitMethod>();
     let seen = new PairIndex();
@@ -274,7 +323,7 @@ function staticTrait(tree: mut<Tree>, forms: Forms, first: uint32, instance: uin
             continue;
         }
         const witness = rowAt(forms.layout.families.bounds.witnesses, i);
-        if (seen.insert(witness.requirement.member.position, 0, 1) !== null) {
+        if (seen.insert(witness.need.position, 0, 1) !== null) {
             continue;
         }
         const selected = forms.program.instance(witness.target);
@@ -282,12 +331,35 @@ function staticTrait(tree: mut<Tree>, forms: Forms, first: uint32, instance: uin
         if (item === null) {
             return false;
         }
-        methods.append(tree.methods.add(item));
+        const at = tree.methods.add(item);
+        methods.append(at);
+        const key = witness.requirement;
+        if (instance !== null && is<OverloadKey>(key)) {
+            for (let j: uint32 = 0; j < selected.signature.inputs.count; j += 1) {
+                const input = forms.program.input(forms.program.at(selected.signature.inputs, j));
+                const mode = forms.layout.inputMode(witness.target, j) ?? input.content;
+                if (
+                    input.content.read() &&
+                    overloadSelector(forms.program, key, j) !== null &&
+                    !forms.layout.pointer(input.type, mode)
+                ) {
+                    tree.methodCopies.insert(at.position, j, 1);
+                }
+            }
+        }
     }
     const run = tree.methods.run(methods);
     if (instance === null) {
         let declaration = new Trait(name, null, run, null);
-        declaration.parameters = structParameters(tree, forms, row.requirement.contract, head.actuals.count);
+        if (is<RequirementKey>(head)) {
+            declaration.parameters = structParameters(tree, forms, head.contract, count);
+        } else if (count !== 0) {
+            let slots = new IdList<Type>();
+            for (let j: uint32 = 0; j < count; j += 1) {
+                slots.append(tree.types.add(parameter(j)));
+            }
+            declaration.parameters = tree.types.run(slots);
+        }
         tree.items.add(declaration);
         return true;
     }
@@ -297,9 +369,9 @@ function staticTrait(tree: mut<Tree>, forms: Forms, first: uint32, instance: uin
         return false;
     }
     let result = new Trait(name, target, run, null);
-    if (head.actuals.count !== 0) {
+    if (count !== 0) {
         let args = new IdList<Type>();
-        for (let j: uint32 = 0; j < head.actuals.count; j += 1) {
+        for (let j: uint32 = 0; j < count; j += 1) {
             const term = rowAt(forms.layout.families.bounds.arguments, implementation.first + j);
             const type = predicateArgument(tree, forms, term);
             args.append(tree.types.add(type));

@@ -705,10 +705,12 @@ export class ClosureCase implements ImplicitlyCopyable {
 }
 
 export class Dispatch implements ImplicitlyCopyable {
+    trait: string | null;
     readonly method: string;
     readonly inputs: Run<Expression>;
     readonly fails: boolean | null;
     constructor(method: owned<string>, inputs: Run<Expression>, fails: boolean | null) {
+        this.trait = null;
         this.method = method;
         this.inputs = inputs;
         this.fails = fails;

@@ -1,6 +1,7 @@
 import type { CheckedPayload, ConditionTerm, ConditionChain } from "./statement.js";
 import type { Run } from "./run.js";
 /** [lld]
+ * Record a conversion of a loan to a copied native scalar separately at each trait method and input, with the receiver in position zero.
  * Owns: One complete Rust module, native names and expression rows.
  * Index leading lines, trailing lines and a requested break by emitted statement identity. An absent entry requires no storage.
  * Index bindings of checked variants by the Rust test expression. A test has at most one selected native pattern.
@@ -117,6 +118,7 @@ export class Tree {
     closures: Rows<ClosureCase>;
     destinations: Rows<Destination>;
     methods: Rows<TraitMethod>;
+    methodCopies: PairIndex;
     variants: Rows<Variant>;
     projections: Rows<Projection>;
     mappings: Rows<Mapping>;

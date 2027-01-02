@@ -1,4 +1,5 @@
 /** [lld]
+ * For a qualified static operation emit its path and all arguments in order. Only ordinary method syntax consumes input zero as the receiver.
  * Parenthesize the operand of a borrow at unary precedence, just as for dereferencing.
  * A full text slice borrows the entire subject for a match. Parenthesize it before selecting the range.
  * Use the width of the argument list as well as the available columns to decide whether a call fits.

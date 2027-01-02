@@ -409,20 +409,27 @@ function certainRelease(
 }
 
 function method(out: mut<Writer>, tree: Tree, row: Trait, i: uint32, dispatch: boolean): void {
-    const item = tree.methods.at(tree.methods.item(row.methods, i));
+    const index = tree.methods.item(row.methods, i);
+    const item = tree.methods.at(index);
     const call = item.call;
     out.line();
     out.text(dispatch ? "pub(crate) fn " : "fn ");
     out.text(item.name);
     out.text(generics(item.result));
-    if (item.receiver === "owned") {
+    const associated = item.receiver === "static";
+    if (associated) {
+        out.text("(");
+    } else if (item.receiver === "owned") {
         out.text(row.end === null ? "(self" : "(self: Box<Self>");
     } else {
         out.text(item.borrowsSelf ? "(&'a " : "(&");
         out.text(item.receiver === "mut" ? "mut self" : "self");
     }
     for (let n: uint32 = 0; n < item.inputs.count; n += 1) {
-        out.text(!dispatch && call !== null && n >= call.count ? ", _a" : ", a");
+        if (!associated || n !== 0) {
+            out.text(", ");
+        }
+        out.text(!dispatch && call !== null && n >= call.count ? "_a" : "a");
         out.text(decimal(n));
         out.text(": ");
         inputType(out, tree, tree.types.at(tree.types.item(item.inputs, n)));
@@ -464,10 +471,15 @@ function method(out: mut<Writer>, tree: Tree, row: Trait, i: uint32, dispatch: b
         openCall(out, call.effect);
     }
     out.path(call.path);
-    const byValue = call.copyReads !== 0 || (row.end !== null && item.receiver === "owned" && !call.forwarded);
-    out.text(byValue ? "(*self" : "(self");
+    out.text("(");
+    if (!associated) {
+        out.text(row.end !== null && item.receiver === "owned" && !call.forwarded ? "*self" : "self");
+    }
     for (let n: uint32 = 0; n < call.count; n += 1) {
-        out.text(n + 1 < call.copyReads ? ", *a" : ", a");
+        if (!associated || n !== 0) {
+            out.text(", ");
+        }
+        out.text(associated && tree.methodCopies.lookup(index.position, n) !== null ? "*a" : "a");
         out.text(decimal(n));
         const effect = call.effect;
         if (is<TaskStart>(effect) && effect.caller && n + 1 === call.count) {

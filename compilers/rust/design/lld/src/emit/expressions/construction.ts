@@ -1,4 +1,7 @@
 /** [lld]
+ * A structural record supplies the field type at its written position, even if the selected storage has already substituted a tagged union.
+ * Determine union delivery to a parameter field from the argument of the written owner.
+ * Use the corresponding physical class for field indexing and storage, never for choosing a generic arm.
  * Resolve the physical owner and its fields through the binding correspondence.
  * Keep the written binding for order, address, modes and generic obligations.
  * Owns: Installation into one typed receiver in selected order.

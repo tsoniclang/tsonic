@@ -170,6 +170,10 @@ export function validModulePrefix(text: string): boolean {
     );
 }
 
+export function operationName(name: string, need: uint32): string {
+    return concat("ts0_", concat(snakeCase(name), concat("_", decimal(need))));
+}
+
 export function requirementName(name: string): string {
     return name === "end" ? "ts0_end" : publicIdentifier(name);
 }

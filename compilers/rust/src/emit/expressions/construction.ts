@@ -1,3 +1,4 @@
+import { classSubject } from "@program/targets/parameters/subject";
 import { IdList } from "@base/identity/list";
 import { TailValue } from "../../tree/expression.js";
 import { Initializer as FieldInput } from "@core/bodies/expressions";
@@ -8,7 +9,7 @@ import type { mut, uint32 } from "@platform/core";
 import { rowAt, rowCount } from "@platform/list";
 import { ConstructorBody } from "@program/targets/control/bodies";
 import type { Use } from "@program/targets/control/events";
-import { kindArray, kindList, kindNever } from "@types/domains/domains";
+import { kindArray, kindList, kindNever, kindRecord } from "@types/domains/domains";
 import type { TypeId } from "@types/rows/type-rows";
 import { proceed } from "../cleanup/entries.js";
 import { coercedItem } from "./places.js";
@@ -88,15 +89,25 @@ export function installField(
     value: ExpressionId,
 ): void {
     const type = page.bindingStorage(receiver);
+    const owner = page.body.binding(receiver).type;
     const kind = page.program.types.kind(type);
     const fields = page.program.fieldsOf(type);
     let delivered = value;
     if (kind.same(kindList) || kind.same(kindArray)) {
-        const element = page.program.types.argument(type, 0);
+        const element = page.program.types.argument(owner, 0);
         delivered = deliverUnion(frame, page, field.value, value, element);
+    } else if (kind.same(kindRecord)) {
+        const destination = page.program.types.argument(owner, field.position);
+        delivered = deliverUnion(frame, page, field.value, value, destination);
     } else if (fields !== null) {
         const member = page.program.field(page.program.at(fields, field.position));
-        delivered = deliverUnion(frame, page, field.value, value, member.type);
+        const declared = member.declared;
+        const slot =
+            declared === null || !page.program.types.open(owner)
+                ? null
+                : classSubject(page.program, owner).position(page.program, declared);
+        const destination = slot === null ? member.type : page.program.types.argument(owner, slot);
+        delivered = deliverUnion(frame, page, field.value, value, destination);
     }
     const saved = field.value.save;
     const form = page.body.form;

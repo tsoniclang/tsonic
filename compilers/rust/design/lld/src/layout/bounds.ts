@@ -2,6 +2,12 @@ import type { WrittenDefinitions } from "@program/targets/needs/supply";
 import type { Operate, NeedId } from "@program/targets/needs/need";
 import type { Requirements } from "@program/targets/needs/carry";
 /** [lld]
+ * Read the member numbers and ordered answer positions from shared. Map every original
+ * NeedId to its member's first Rust witness, including requests forwarded through other bodies.
+ * The original site still determines the call's effects. Combine compatible trait declarations
+ * only after resolving the complete receiver and trait arguments.
+ * A static witness records the declared interface or the checked lexical scalar overload and its supplied function. Key an overload by the originating need throughout propagation. Keep distinct lexical selections apart even when the first closed answer agrees.
+ * For a lexical operation the first distinct scalar selector supplies Self and the others supply ordered trait arguments. Project each through the shared remapping of the checked signature. Compare the full selector tuple before checking coherence.
  * A fieldOnly copy belongs to the conditional implementation. Demand a routine bound only for an actual use.
  * Derive Scalar from native word shapes and operations, and FetchAdd only from integer addition. Use the projected element of each requirement, including forwarded uses.
  * Obtain scalar membership from the declared range. A possible string rules out a Rust Copy bound.
@@ -23,7 +29,7 @@ import type { Requirements } from "@program/targets/needs/carry";
  * Excludes source member lookup, computing another partition or selecting an alternative body.
  */
 import { design } from "../../design.js";
-import type { InstanceId, RequirementKey } from "@core/storage/key";
+import type { InstanceId, OverloadKey, RequirementKey } from "@core/storage/key";
 import type { ImplicitlyCopyable, mut, uint32, borrow } from "@platform/core";
 import type { List } from "@platform/list";
 import type { Program } from "@program/rows/program";
@@ -47,11 +53,22 @@ export class Term implements ImplicitlyCopyable {
 /** [lld] Name the need for its declared effects and keep its implementation separate from its closed receiver. */
 export class Witness implements ImplicitlyCopyable {
     readonly need: NeedId;
-    readonly requirement: RequirementKey;
+    readonly requirement: RequirementKey | OverloadKey;
     readonly target: InstanceId;
     readonly receiver: TypeId;
     readonly first: uint32;
-    constructor(need: NeedId, requirement: RequirementKey, target: InstanceId, receiver: TypeId, first: uint32) {
+    constructor(
+        need: NeedId,
+        requirement: RequirementKey | OverloadKey,
+        target: InstanceId,
+        receiver: TypeId,
+        first: uint32,
+    ) {
+        design();
+    }
+
+    /** [lld] Count trait arguments other than Self. */
+    parameters(program: Program): uint32 {
         design();
     }
 }
@@ -166,6 +183,10 @@ export class Bounds {
 
     /** [lld] Group static traits required of the same substituted subject on the same routine. */
     sameSubject(left: uint32, right: uint32): boolean {
+        design();
+    }
+    /** [lld] Look up the selected trait at a lexical operation to qualify its associated function. */
+    operation(need: NeedId): uint32 {
         design();
     }
     /** [lld] The index of the first witness of the static trait that includes this member. */

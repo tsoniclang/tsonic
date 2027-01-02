@@ -23,7 +23,7 @@ import type { Invocation, Target as SharedTarget } from "@program/targets/contro
 import { CopyValue, Deferred, Immediate, Lend, MoveValue } from "@program/targets/control/events";
 import type { Use } from "@program/targets/control/events";
 import type { Selection } from "@program/targets/publication/select";
-import type { PassingMode } from "@types/rows/type-rows";
+import { ClassType, type PassingMode } from "@types/rows/type-rows";
 import { kindString, kindUnion, kindVoid } from "@types/domains/domains";
 import type { TypeId, TypeRow } from "@types/rows/type-rows";
 import { proceed } from "../cleanup/entries.js";
@@ -32,7 +32,7 @@ import { borrowPlace, literalRead, readsUnion } from "./places.js";
 import { separate } from "./separate.js";
 import { eventAt } from "../frame/events.js";
 import type { ExpressionId, Frame } from "../frame/frame.js";
-import type { Source } from "../frame/source.js";
+import { type Source, sourceSignature } from "../frame/source.js";
 import { jobAt } from "../operations/job.js";
 import { machineCall } from "../operations/machine.js";
 import { Forms } from "../types/typing.js";
@@ -40,7 +40,7 @@ import { stable } from "../values/constant.js";
 import { deliverUnion, storedView, wholeArgument } from "../values/union.js";
 import { callerArgument, contractExecutor, externalExecutor } from "../../layout/driver.js";
 import { concat } from "../../platform/format.js";
-import { externalName, requirementName } from "../../selection/names.js";
+import { externalName, operationName, requirementName } from "../../selection/names.js";
 import {
     Address,
     Builtin,
@@ -178,13 +178,33 @@ function literalHome(frame: mut<Frame>, page: Source, use: Use): ExpressionId | 
     return is<Literal>(kind) ? stable(frame.tree, new Forms(page.program, page.layout), kind.constant) : null;
 }
 
-function directGroup(page: Source, target: SharedTarget): Id<InstanceKey> | null {
+function directGroup(page: Source, call: Call<Use, Invocation>): Id<InstanceKey> | null {
+    const target: borrow<SharedTarget> = call.target.target;
     if (is<Id<InstanceKey>>(target)) {
         return target;
     }
     if (is<Declared>(target)) {
         const key = target.key;
-        if (!is<RequirementKey | OverloadKey>(key) && !key.made()) {
+        if (!is<RequirementKey | OverloadKey>(key)) {
+            if (key.made()) {
+                const owner = key.owner;
+                if (owner === null) {
+                    throw new Error("A declared clone has no owner");
+                }
+                const shape = page.program.types.at(owner).shape;
+                if (!is<ClassType>(shape)) {
+                    return null;
+                }
+                const method = page.program.cloneMethod(shape.declaration);
+                if (method === null) {
+                    return null;
+                }
+                const operator = page.layout.families.requirements.functionBody(method);
+                if (operator === null) {
+                    throw new Error("Missing selected clone method of a declared class");
+                }
+                return operator;
+            }
             return page.layout.families.requirements.functionBody(key.declaration());
         }
     }
@@ -206,7 +226,7 @@ export function prepareInput(
         frame.wholeInputs.insert(use.expression.position, 0, 1);
         return;
     }
-    const body = directGroup(page, target);
+    const body = directGroup(page, call);
     if (body === null) {
         return;
     }
@@ -261,10 +281,11 @@ function formalInput(
     return frame.tree.isReference(delivered) ? frame.tree.dereference(delivered) : delivered;
 }
 
-function callNeed(page: Source, site: Site): NeedId {
+function invocationNeed(page: Source, call: Call<Use, Invocation>): NeedId {
     const families: borrow<Families> = page.layout.families;
     const written = families.written.at(page.body.id);
     const own = written.own;
+    const site = new Site(written.path, call.invoke);
     if (own !== null) {
         const requirements: borrow<Requirements> = families.requirements;
         const uses = requirements.declared().here(own, site);
@@ -279,9 +300,9 @@ function callNeed(page: Source, site: Site): NeedId {
 }
 
 function memberContract(page: Source, call: Call<Use, Invocation>): borrow<Contract, page> {
-    const definition = page.layout.families.written.at(page.body.id);
-    const site = new Site(definition.path, call.invoke);
-    const contract: borrow<Contract | null> = page.layout.families.requirements.range(callNeed(page, site)).contract;
+    const contract: borrow<Contract | null> = page.layout.families.requirements.range(
+        invocationNeed(page, call),
+    ).contract;
     if (contract === null) {
         throw new Error("Missing contract of a declared Rust invocation");
     }
@@ -315,14 +336,11 @@ export function handoff(
     const offset: uint32 = receiver === null ? 0 : 1;
     const destination: borrow<SharedTarget> = call.target.target;
     const signature: borrow<CallSignature | TypeId> = call.target.signature;
-    const body = directGroup(page, destination);
-    const copy =
-        is<Declared>(destination) && !is<RequirementKey | OverloadKey>(destination.key) && destination.key.made();
+    const body = directGroup(page, call);
+    const source = sourceSignature(destination);
     const declaredMember = is<Declared>(destination) && is<RequirementKey | OverloadKey>(destination.key);
     const lends = is<Id<TypeRow>>(signature)
-        ? !copy &&
-          (is<Callable>(destination) || is<Declared>(destination)) &&
-          page.program.types.resultBinding(signature).count() !== 0
+        ? source && page.program.types.resultBinding(signature).count() !== 0
         : !signature.content.owned();
     for (let i: uint32 = 0; i < values.count(); i += 1) {
         const use: borrow<Use> = receiver !== null && i === 0 ? receiver : rowAt(call.inputs, i - offset);
@@ -359,7 +377,7 @@ export function handoff(
                         }
                         mode = compact ?? rowAt(member.inputs, position);
                     }
-                } else if (!copy && i >= offset && i - offset < page.program.types.parameterCount(signature)) {
+                } else if (source && i >= offset && i - offset < page.program.types.parameterCount(signature)) {
                     mode = page.program.types.parameterAccess(signature, i - offset);
                 }
                 address = page.layout.pointer(type, mode);
@@ -623,6 +641,56 @@ function directInvocation(
     return frame.expression(invocationRow);
 }
 
+function declaredCall(
+    frame: mut<Frame>,
+    page: Source,
+    call: Call<Use, Invocation>,
+    givenTarget: Declared,
+    values: IdList<Expression>,
+): ExpressionId {
+    const invocation: borrow<Invocation> = call.target;
+    const key = givenTarget.key;
+    if (is<RequirementKey | OverloadKey>(key)) {
+        const need = invocationNeed(page, call);
+        const contract: borrow<Contract> = memberContract(page, call);
+        const method = is<RequirementKey>(key)
+            ? requirementName(page.program.name(key.member))
+            : operationName(page.program.name(key.member), need.position);
+        const args = frame.tree.expressions.run(values);
+        let dispatch = new Dispatch(method, args, contract.fails === effectNever ? null : invocation.fails);
+        if (is<OverloadKey>(key)) {
+            const group = page.layout.families.bounds.operation(need);
+            const path = concat("crate::tsonic_types::", rowAt(page.layout.structs.contracts, group));
+            frame.tree.usage.name(path);
+            dispatch.trait = path;
+        }
+        return frame.expression(dispatch);
+    }
+    if (key.made()) {
+        const operator = directGroup(page, call);
+        if (operator !== null) {
+            const inputs = frame.tree.expressions.run(values);
+            return directInvocation(frame, page, call, operator, inputs);
+        }
+        if (invocation.fails || invocation.requiresExecutor) {
+            throw new Error("Missing effectful copy implementation");
+        }
+        const item = values.at(0);
+        const value = frame.tree.isReference(item) ? frame.tree.dereference(item) : item;
+        const clone = copyUse(page, rowAt(call.inputs, 0), value);
+        return clone === null ? value : frame.expression(clone);
+    }
+    const families: borrow<Families> = page.layout.families;
+    const written = families.written.at(page.body.id);
+    const site = new Site(written.path, call.invoke);
+    const answer = written.form(invocationNeed(page, call), site, families.requirements);
+    if (is<Fixed>(answer) && is<Id<InstanceKey>>(answer.term)) {
+        const args = frame.tree.expressions.run(values);
+        return directInvocation(frame, page, call, answer.term, args);
+    }
+    throw new Error("Declared Rust function has no written group");
+}
+
 function application(
     frame: mut<Frame>,
     page: Source,
@@ -633,31 +701,7 @@ function application(
     const invocation: borrow<Invocation> = call.target;
     const givenTarget: borrow<SharedTarget> = invocation.target;
     if (is<Declared>(givenTarget)) {
-        const key = givenTarget.key;
-        if (is<RequirementKey | OverloadKey>(key)) {
-            const contract: borrow<Contract> = memberContract(page, call);
-            const declaration = is<RequirementKey>(key) ? key.member : key.member;
-            const method = requirementName(page.program.name(declaration));
-            const args = frame.tree.expressions.run(values);
-            return frame.expression(
-                new Dispatch(method, args, contract.fails === effectNever ? null : invocation.fails),
-            );
-        }
-        if (key.made() && !invocation.fails && !invocation.requiresExecutor) {
-            const item = values.at(0);
-            const value = frame.tree.isReference(item) ? frame.tree.dereference(item) : item;
-            const clone = copyUse(page, rowAt(call.inputs, 0), value);
-            return clone === null ? value : frame.expression(clone);
-        }
-        const families: borrow<Families> = page.layout.families;
-        const written = families.written.at(page.body.id);
-        const site = new Site(written.path, call.invoke);
-        const answer = written.form(callNeed(page, site), site, families.requirements);
-        if (is<Fixed>(answer) && is<Id<InstanceKey>>(answer.term)) {
-            const args = frame.tree.expressions.run(values);
-            return directInvocation(frame, page, call, answer.term, args);
-        }
-        throw new Error("Declared Rust function has no written group");
+        return declaredCall(frame, page, call, givenTarget, values);
     }
     const destination: borrow<SharedTarget> = givenTarget;
     if (is<MachineTarget>(destination)) {
@@ -750,7 +794,7 @@ export function taskBody(frame: Frame, page: Source, call: Call<Use, Invocation>
     const target: borrow<SharedTarget> = call.target.target;
     const selection: borrow<Selection> = page.layout.selection;
     let index: uint32;
-    const body = directGroup(page, target);
+    const body = directGroup(page, call);
     if (body !== null) {
         index = selection.facts.bodies.instance(body);
     } else {

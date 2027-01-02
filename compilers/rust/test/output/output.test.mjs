@@ -979,3 +979,70 @@ test("preserving authored spelling allows naming lints once at the root", () => 
     assert.match(body, /fn readValue\(/);
     assert.doesNotMatch(body, /non_snake_case|non_camel_case_types|non_upper_case_globals/);
 });
+
+test("a written class calls its total clone operator through an open receiver", () => {
+    const { project, diagnostic } = emit(`
+        import { operators } from "lang:arithmetic";
+        import { Clone } from "lang:capabilities";
+        class Ticket<T> implements Clone {
+            stamp: boolean;
+            constructor(stamp: boolean) { this.stamp = stamp; }
+            [operators.clone](this: Ticket<T>): Ticket<T> { return new Ticket<T>(!this.stamp); }
+        }
+        function duplicate<T>(ticket: Ticket<T>): Ticket<T> { return ticket.clone(); }
+        export function run(): boolean {
+            const a = new Ticket<int32>(true);
+            const b = new Ticket<string>(false);
+            return !duplicate<int32>(a).stamp && duplicate<string>(b).stamp && a.stamp && !b.stamp;
+        }`);
+    assert.equal(diagnostic, null, JSON.stringify(diagnostic));
+    const code = project.files.find(file => file.path === "app/main.rs").text;
+    assert.equal(code.match(/fn duplicate\w*</g)?.length, 1);
+    checkClient(project, "assert!(library::run());");
+});
+
+test("the scalar trait joins failures while a direct total call stays total", () => {
+    const { project, diagnostic } = emit(`
+        import { base } from "lang:comptime";
+        type Key = base<int32 | uint32>;
+        function choose(x: int32): boolean { return x < 0; }
+        function choose(x: uint32): boolean {
+            if (x === 0) throw new Error("zero");
+            return x === 2;
+        }
+        function probe<K extends Key>(x: K): boolean { return choose(base(x)); }
+        export function direct(): boolean { return choose(int32(-1)); }
+        export function run(n: uint32): boolean {
+            return probe<int32>(-1) && probe<uint32>(n);
+        }`);
+    assert.equal(diagnostic, null, JSON.stringify(diagnostic));
+    const code = project.files.map(file => file.text).join("\n");
+    assert.equal(code.match(/fn probe\w*</g)?.length, 1);
+    assert.match(code, /trait ProbeOperation\b/);
+    assert.match(code, /fn direct\(\) -> bool/);
+    checkClient(
+        project,
+        "assert!(library::direct()); assert!(library::run(2).unwrap()); assert!(!library::run(1).unwrap()); assert!(library::run(0).is_err());",
+    );
+});
+
+test("independent scalar selectors keep a fixed leading input and a permuted forwarding call", () => {
+    const { project, diagnostic } = emit(`
+        import { base } from "lang:comptime";
+        type Key = base<int32 | uint32>;
+        function mark(f:boolean,x:int32,y:int32):boolean { return f && x < y; }
+        function mark(f:boolean,x:uint32,y:int32):boolean { return f && x === 1 && y === 2; }
+        function mark(f:boolean,x:int32,y:uint32):boolean { return !f && x === 1 && y === 2; }
+        function mark(f:boolean,x:uint32,y:uint32):boolean { return f && x > y; }
+        function visit<K extends Key,L extends Key>(x:K,y:L):boolean { return mark(true,base(x),base(y)); }
+        function forward<L extends Key,K extends Key>(y:L,x:K):boolean { return visit<K,L>(x,y); }
+        export function run():boolean {
+            return forward<int32,int32>(2,1) && forward<int32,uint32>(2,1)
+                && !forward<uint32,uint32>(2,1) && !forward<uint32,int32>(2,1);
+        }`);
+    assert.equal(diagnostic, null, JSON.stringify(diagnostic));
+    const code = project.files.map(file => file.text).join("\n");
+    assert.equal(code.match(/fn visit\w*</g)?.length, 1);
+    assert.equal(code.match(/fn forward\w*</g)?.length, 1);
+    checkClient(project, "assert!(library::run());");
+});

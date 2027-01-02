@@ -1,5 +1,6 @@
 import { type GateMode } from "./choices.js";
 /** [lld]
+ * Trait calls name the exact destination and argument count. Input conversions belong to the trait method, with no assumption that copies form a prefix.
  * A structure stores its field spellings separately from its authored origin.
  * Store release binders independently of the ordinary declaration. A release requirement belongs on the implementation that calls it.
  * A static trait stores the declaration parameters or the implementation arguments. Only a dynamic trait has an object release entry.
@@ -397,7 +398,6 @@ export class Arrow implements ImplicitlyCopyable {
 }
 
 export class TraitCall implements ImplicitlyCopyable {
-    copyReads: uint32;
     readonly path: string;
     readonly effect: boolean | TaskStart;
 

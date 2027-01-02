@@ -1,4 +1,7 @@
 /** [lld]
+ * At a written call use the declared signature for access and the caller's applied result for its arms.
+ * Distinct declaration binders can name the same delivered type after substitution.
+ * A declared call with a source result loan delivers the same loan of the arms as a callable. Preserve it through saves and return without taking a reference to each reference.
  * Pack a single payload before remapping union alternatives. An owned destination needs its own value from a borrowed payload. Keep a reference when the destination is a loan.
  * For a native optional read, use as_ref on the reference supplied by a checked load.
  * A reference to a whole formal result supplies a place. Only the caller converts that place to an optional view or reads a scalar from it.

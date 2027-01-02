@@ -1,4 +1,7 @@
 /** [lld]
+ * A free operation uses its qualified trait path. All inputs retain their original order. Receiver syntax is reserved for receiver calls.
+ * A declared copy is an explicit Copy, without a Call requirement. For a known class read cloneMethod from the published declaration and select its written body, including a total operator. Use this same group when preparing inputs and invoking the method. A bare parameter never names a class method. Only a structural copy can use native copy or clone directly.
+ * Dispatch a lexical operation using the same name and input modes as the checked trait. A lexical selection does not imply an implicit receiver in the source signature.
  * Use the same compact-input decision on a declared member as on its
  * trait signature. The decision addresses the first ordinary argument at
  * zero even when the receiver has already been prepared.
