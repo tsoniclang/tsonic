@@ -9,7 +9,7 @@ import { Call, type ExitSite, type Fact, type NeedId, Operate, Site, type Subjec
 import { bounded } from "../../layout/generic/answers.js";
 import { services } from "../../layout/generic/arguments.js";
 import { memberArguments } from "../../layout/generic/bounds.js";
-import { type HeadParameter, headInput } from "../../layout/generic/heads.js";
+import { type HeadParameter, headInput, headLength } from "../../layout/generic/heads.js";
 import { Members, withSecond } from "../../layout/generic/members.js";
 import { equality } from "../../layout/generic/supplies.js";
 import { CallOrigin, type Scopes, Written } from "../../layout/scopes.js";
@@ -121,6 +121,9 @@ export function numberText(shapes: Shapes, scopes: mut<Scopes>, body: SelectedBo
     const row = answerOf(shapes, scopes, asked.need);
     if (row === null) {
         throw new Error("A number without its parameter");
+    }
+    if (row.form === headLength) {
+        return row.storage + ".Length";
     }
     return row.form === headInput ? row.name : `default(${row.name}).Value`;
 }

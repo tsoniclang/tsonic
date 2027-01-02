@@ -76,6 +76,8 @@ export function writeBody(
     } else {
         routine.result = calledResult(arrow, layout.callables.families[arrow.family]);
         routine.base = arrow.keyword();
+        // A type with the parameters of the function around it is none of the closed types.
+        layout.callables.forms.set(routine.base, arrow.copy());
     }
     routine.styleNames = options.styleNames;
     nameRoutine(layout, body, number, routine);

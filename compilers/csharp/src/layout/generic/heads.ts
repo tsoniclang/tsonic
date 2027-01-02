@@ -35,6 +35,7 @@ import { distinct } from "../../tree/item.js";
 import { generic, shapeOf, typeOwner } from "../application.js";
 import { title } from "../platform.js";
 import { scalars } from "./answers.js";
+import { Lengths } from "./lengths.js";
 import type { Limits } from "./loading.js";
 import type { Members } from "./members.js";
 import { unwritable } from "./supplies.js";
@@ -47,6 +48,8 @@ export const headField: uint32 = 1;
 export const headNumber: uint32 = 2;
 // A number in a function that calls itself with a larger term. It is an input and no type parameter.
 export const headInput: uint32 = 3;
+// A number that the type of a list in the class knows: TRows.Length. It has no place between `<` and `>`.
+export const headLength: uint32 = 4;
 
 export class HeadParameter {
     readonly form: uint32;
@@ -56,6 +59,9 @@ export class HeadParameter {
     readonly subject: Subject;
     // What a call supplies for it. A native requirement of a type is a bound on that type.
     requirements: RequirementId[];
+    // For a number that a list knows: the parameter of the list, TRows, and the type of its elements.
+    storage: string;
+    element: TypeId | null;
     // The definition copies or ends values of it, and some type that it stands for has an end or a copy of its own.
     stored: boolean;
 
@@ -65,7 +71,14 @@ export class HeadParameter {
         this.source = source;
         this.subject = subject;
         this.requirements = [];
+        this.storage = "";
+        this.element = null;
         this.stored = false;
+    }
+
+    // Whether it stands between `<` and `>`.
+    written(): boolean {
+        return this.form !== headInput && this.form !== headLength;
     }
 }
 
@@ -94,7 +107,7 @@ export class Head {
     names(): string[] {
         let result: string[] = [];
         for (const row of this.rows) {
-            if (row.form !== headInput) {
+            if (row.written()) {
                 result.push(row.name);
             }
         }
@@ -153,6 +166,7 @@ export class HeadSources {
     readonly asked: borrow<Asked, asked>;
     readonly limits: borrow<Limits, limits>;
     readonly style: boolean;
+    readonly lengths: origins<Lengths, program | source>;
 
     constructor(program: Program, source: Definitions, asked: Asked, limits: Limits, style: boolean) {
         this.program = program;
@@ -160,6 +174,7 @@ export class HeadSources {
         this.asked = asked;
         this.limits = limits;
         this.style = style;
+        this.lengths = new Lengths(program, source, asked.requirements);
     }
 }
 
@@ -264,6 +279,9 @@ export class Heads {
         }
         let names = new Names(from.style, move(taken));
         let head = declared(from, own, names);
+        if (type) {
+            lengths(from, own, head.rows);
+        }
         // A method can copy or end a value with the parameters of its class and with its own.
         for (let i: uint32 = 0; type && i < head.rows.len(); i += 1) {
             head.rows[i].stored = holdsValues(from, head.rows[i]);
@@ -322,6 +340,25 @@ function declared(from: HeadSources, own: DeclarationId, names: mut<Names>): Hea
     return new Head(move(rows));
 }
 
+// The type of a field T[N] of the class gives its number.
+function lengths(from: HeadSources, own: DeclarationId, rows: mut<HeadParameter[]>): void {
+    for (let i: uint32 = 0; i < rows.len(); i += 1) {
+        const position = rows[i].form === headNumber ? positionOf(from.program, rows[i].subject) : null;
+        const list = position === null ? null : from.lengths.storage(own, position);
+        const at = list === null ? null : place(rows, list, headField);
+        if (list === null || at === null) {
+            continue;
+        }
+        let row = new HeadParameter(headLength, rows[i].name, null, rows[i].subject);
+        for (const id of rows[i].requirements) {
+            row.requirements.push(id);
+        }
+        row.storage = rows[at].name;
+        row.element = from.program.types.argument(list, 0);
+        rows[i] = move(row);
+    }
+}
+
 class Writing {
     private readonly program: borrow<Program, from>;
     private readonly source: borrow<Definitions, from>;
@@ -346,7 +383,7 @@ class Writing {
             const row: borrow<Requirement> = this.asked.requirements.at(id);
             // A method finds what its class requires in the head of the class.
             const mine = row.place.same(this.own) && !this.done.contains(id.position);
-            if (!mine || formOf(this.program, this.asked, row) !== form) {
+            if (!mine || formOf(this.asked, row) !== form) {
                 continue;
             }
             this.done.insert(id.position);
@@ -500,7 +537,7 @@ function place(rows: HeadParameter[], subject: Subject, form: uint32): uint32 | 
 }
 
 // Where a call supplies this requirement.
-function formOf(program: Program, asked: Asked, row: Requirement): uint32 {
+function formOf(asked: Asked, row: Requirement): uint32 {
     if (is<Native>(row.answer)) {
         return headType;
     }
@@ -508,7 +545,7 @@ function formOf(program: Program, asked: Asked, row: Requirement): uint32 {
     if (is<Constant>(need.fact)) {
         return asked.requirements.range(row.need).expands ? headInput : headNumber;
     }
-    if (is<Shape>(need.fact) && unwritable(program, need.subject)) {
+    if (is<Shape>(need.fact)) {
         return headField;
     }
     throw new Error("An operation of .NET that one body cannot write for several types");

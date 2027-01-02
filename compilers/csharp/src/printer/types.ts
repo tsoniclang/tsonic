@@ -35,6 +35,10 @@ export class NativeMembers {
     }
 }
 
+// What a function class has from its base classes and from object.
+const functionMembers: string =
+    " Invoke End Finish Step Push Releases Equals GetHashCode GetType MemberwiseClone ReferenceEquals ToString ";
+
 export class Symbols {
     executor: ExecutorInputs;
     natives: NativeMembers;
@@ -74,6 +78,8 @@ export class Symbols {
     readonly containers: Map<uint32, string>;
     active: uint32 | null;
     host: string;
+    // The routine stands in a function class, whose own members hide the functions of the file.
+    private inherits: boolean;
     imports: Map<uint32, Imports>;
     rows: Map<uint32, uint32>;
     backing: string[];
@@ -107,6 +113,7 @@ export class Symbols {
         this.applications = move(applications);
         this.ends = new Map<uint32, string[]>();
         this.host = "";
+        this.inherits = false;
         this.imports = new Map<uint32, Imports>();
         this.executor = new ExecutorInputs(tree);
         this.root = tree.root;
@@ -678,7 +685,8 @@ export class Symbols {
 
     private reference(owner: string, name: string): string {
         const active = this.active;
-        if (active !== null && !this.scope.contains(identifierKey(name))) {
+        const hidden = this.inherits && functionMembers.contains(" " + name + " ");
+        if (active !== null && !hidden && !this.scope.contains(identifierKey(name))) {
             if (
                 owner === this.host ||
                 (this.imports[active].usingClasses.contains(owner) &&
@@ -701,6 +709,7 @@ export class Symbols {
     enter(this: mut<Symbols>, row: Routine): void {
         this.active = row.sourceModule;
         this.host = this.containers.get(row.method) ?? "";
+        this.inherits = !row.base.isEmpty();
         this.executor.caller = row.caller;
         this.executor.demanded = !row.executor.isEmpty();
         this.lists.clear();

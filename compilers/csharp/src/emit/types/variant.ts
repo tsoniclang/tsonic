@@ -3,8 +3,11 @@ import { slotName } from "../../tree/type.js";
 import type { Definitions } from "@program/targets/definitions";
 import type { Facts } from "@program/targets/selection/facts";
 import { kindInterface } from "@types/domains/domains";
-import type { TypeId } from "@types/rows/type-rows";
+import type { TypeId, TypeRow } from "@types/rows/type-rows";
+import { Id } from "@base/identity/id";
+import type { Shapes } from "../../layout/size.js";
 import { openArm } from "../../layout/application.js";
+import { distinct } from "../../layout/generic/answers.js";
 import { constraints } from "../../layout/generic/bounds.js";
 import type { GenericForm } from "../../layout/generic/classes.js";
 import { Head } from "../../layout/generic/heads.js";
@@ -36,6 +39,7 @@ export function variant(program: Program, layout: Layout, type: TypeId, members:
     const facts: borrow<Facts> = layout.shapes.selected.facts;
     let names = new Set<string>();
     let first = new Map<string, uint32>();
+    let arms: TypeId[] = [];
     let eligible = !result.type.separate && !result.type.retained && !facts.hasDuty(type);
     for (let i: uint32 = 0; i < program.types.memberCount(type); i += 1) {
         const arm = program.types.member(type, i);
@@ -80,8 +84,55 @@ export function variant(program: Program, layout: Layout, type: TypeId, members:
             eligible = false;
         }
         result.fields.push(field);
+        arms.push(open);
     }
-    result.unionPattern = eligible && result.fields.len() > 1;
+    result.merges = merged(program, arms);
+    result.answers = asked(layout, type);
+    if (result.answers && result.merges.len() !== 0) {
+        throw new Error("Two forms of one union: " + result.stem);
+    }
+    result.unionPattern = eligible && result.merges.len() === 0 && result.fields.len() > 1;
     result.end = formEnd(layout, scopes, result, members);
+    return move(result);
+}
+
+// Whether a generic definition takes an application of the union as its argument.
+function asked(layout: Layout, type: TypeId): boolean {
+    const shapes: borrow<Shapes> = layout.shapes;
+    const own = shapes.table.generics.pattern(type);
+    for (const position of shapes.table.variants) {
+        if (position === type.position || shapes.table.generics.pattern(new Id<TypeRow>(position)).same(own)) {
+            return true;
+        }
+    }
+    return false;
+}
+
+// T | Bad: an argument can make T a Bad, and the value is the alternative Bad then. One without a parameter comes first.
+function merged(program: Program, arms: TypeId[]): Map<uint32, uint32[]> {
+    let result = new Map<uint32, uint32[]>();
+    for (let i: uint32 = 0; i < arms.len(); i += 1) {
+        if (!program.types.open(arms[i])) {
+            continue;
+        }
+        let closed: uint32[] = [];
+        let later: uint32[] = [];
+        for (let j: uint32 = 0; j < arms.len(); j += 1) {
+            if (i === j || distinct(program.types, arms[i], arms[j])) {
+                continue;
+            }
+            if (!program.types.open(arms[j])) {
+                closed.push(j);
+            } else if (j > i) {
+                later.push(j);
+            }
+        }
+        for (const j of later) {
+            closed.push(j);
+        }
+        if (closed.len() !== 0) {
+            result.set(i, move(closed));
+        }
+    }
     return move(result);
 }

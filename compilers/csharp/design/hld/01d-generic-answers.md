@@ -208,7 +208,7 @@ Each arrow and each named function that becomes a value is a class that derives 
 - A body that needs an object for a read input during the call makes it from the value: `Loan.Snapshot(in a0)`. Nobody can change the value during the call, so the body sees the same contents, and no other function pays. A type with a changeable cell is refused here with a diagnostic.
 - The executor follows [chapter 1c](01c-generic-classes.md): the first input if all functions of the name need it, otherwise the last input with the default `null!`.
 
-**An arrow in a generic function** has the parameters of that function, `Closure<T>(…) : Function<T, int>`, if its inputs, its result, its captures or its body mention one of them. An arrow that mentions none has no parameters, so all applications of the function share one class and one object of it.
+**An arrow in a generic function** has the parameters of that function, `Closure<T>(…) : Function<T, int>`, if its inputs, its result, its captures or its body mention one of them. An arrow that mentions none has no parameters, so all applications of the function share one class and one object of it. The class derives from the function type as the generic function writes it, `Function<T, Maybe<U>>`, and not from that of one application.
 
 **A lent result** is a place, `ref readonly U Invoke(…)`, or `ref U` if the type lends it for changes. Two properties of the functions behind the name change it for the whole name. If one of them returns a loan that it keeps in an object, `Invoke` returns `Loan<U>`. If a lent type has a changeable cell, the place is `ref U`, because C# copies a value behind `ref readonly` before a call on it. A result `borrow<U, item> | null` has the name `FindingFunction`, and a result that is lent for changes `ChangingFunction`. A lent union keeps its `UnionLoan`.
 
@@ -248,11 +248,23 @@ One thing overrides this: a list that cannot lie in its owner, because it would 
 
     while (i < N)                  while (i < TRows.Length)
 
-A list that is too large for its owner is `Fixed<T, Long<T, Number1000>>`, with an array on the heap, so that its type has the length too.
+A list that is too large for its owner is `LongList<T, Length1000>`, a `ListBlock<T>` whose type has the length too. `Length1000` is a struct like `Number4`.
+
+A call that only computes with the number passes it as a type: `half<N>()` is `Half<Length<TRows, T>>()`. Whether a class keeps the name `N` follows from the declarations alone. It keeps `N` if `N` is an argument of a generic type, as in `Box<N>`, if its `typeid` is asked, or if it goes on to a parameter of which one of these is true. `layout/generic/lengths.ts` finds these in one pass over the types and calls of the program, followed by a fixed point over the calls.
 
 **Two such fields with one parameter.** `Pair` takes one struct with both, `Fields4<T, U>`, which is written once for each declaration and number. Each field keeps its own place and its own loans.
 
-**A union without a family.** `type Pair<A, B> = One<A> | One<B> | Bad`: the union `One<int32> | One<string> | Bad` belongs to `Pair<int32, string>` and to `Pair<string, int32>`, and the language has one type for both. So C# has one struct for it, `OneOfIntOrOneOfStringOrBad`, and a generic body that holds a `Pair<A, B>` takes that struct as its argument: `static uint First<A, B, TPair>(in TPair pair)`. The function that tests an alternative and the one that reads it are members of the output, as for every other question about a parameter. A union whose alternatives name each parameter in a place of its own, such as `One<T> | Two<T> | Bad`, has a family and keeps its own arguments.
+**A union without a family.** `type Pair<A, B> = One<A> | One<B> | Bad`: the union `One<int32> | One<string> | Bad` belongs to `Pair<int32, string>` and to `Pair<string, int32>`, and the language has one type for both. So C# has one struct for it, `OneOfIntOrOneOfStringOrBad`, and a generic definition that holds a `Pair<A, B>` takes that struct as its argument. The struct answers for each of its alternatives:
+
+    internal struct OneOfIntOrOneOfStringOrBad : IVariant<…>, IArm<…, One<int>>, IArm<…, One<string>>, IArm<…, Bad>
+
+    internal struct Holder<A, B, TPair>
+        where TPair : struct, IVariant<TPair>, IArm<TPair, One<A>>, IArm<TPair, One<B>>, IArm<TPair, Bad>
+
+    if (Variant.Is<TPair, One<A>>(in pair)) { ref One<A> one = ref Variant.Item<TPair, One<A>>(ref pair); … }
+    TPair next = Variant.Of<TPair, Bad>(bad);
+
+These are static members of an interface on a struct, so the native compiler binds them and no test of a type runs. For `A = B` both bounds name one interface, and the struct has one alternative. A union that is only read is a `UnionLoan` in every function, which needs no struct. A union whose alternatives name each parameter in a place of its own, such as `One<T> | Two<T> | Bad`, has a family and keeps its own arguments.
 
 **Two type functions with the same result.** `Queue<F>` and `Queue<G>` stay two types when `F<int32>` and `G<int32>` are equal, because the language tells them apart: `typeid` differs, and so can `F<string>`. The storage of the second one is a struct of its own around the same value. It has no field beside it and costs nothing for each object.
 
@@ -314,7 +326,8 @@ Used at once the loan takes 177 ms, as a plain `ref` 189 ms. Free to inline it t
 - The answer for a type is a constant. Shared gives the types that answer yes. `HasClone` tests each of them with `typeof(T) == typeof(…)` and answers no for the rest.
 - `is<string>(x)` is `typeof(T) == typeof(string)`, and its side reads the value as `(string)(object)x`.
 - Only a union whose alternatives answer differently tests its tag: `x.Tag is 1U`. Shared says which alternatives answer yes.
-- A declared union has one struct with one tag for each alternative, whatever `T` is. A test for some of them reads the tag, if no two alternatives can become one type.
+- A declared union has one struct with one tag for each alternative, whatever `T` is. A test reads the tag if no alternative outside of the test can become one type with a tested one. Otherwise a function of the output answers, and its input is the tag.
+- `T | Bad` with `T = Bad` is the type `Bad`. The struct of the declaration keeps both alternatives, and its constructor for `T` takes the alternative `Bad` if `typeof(T) == typeof(Bad)`. A caller with a plain `Bad` makes the struct from it, and takes the `Bad` out of a result.
 - A member that only one side uses is asked inside that side. No type without the member reaches it.
 - A test on two parameters, such as `has<Same>(pair)` for a `Pair<A, B>`, asks the type `Pair<A, B>`.
 

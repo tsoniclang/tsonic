@@ -36,7 +36,7 @@ import {
     Conditional as NativeConditional,
     type Expression,
 } from "../../tree/expression.js";
-import { kindNever } from "@types/domains/domains";
+import { kindArray, kindList, kindNever } from "@types/domains/domains";
 import { Type } from "../../tree/type.js";
 import {
     declaredContent,
@@ -102,7 +102,6 @@ import {
     startBackground,
 } from "./calls.js";
 import { retainedLoan, unionInput, unionLoan, optionalLoan, lendsOptional } from "../../layout/loan.js";
-import { ownStruct } from "../../layout/class.js";
 import { fieldOf, sharedField, armOf } from "../values/place.js";
 import { tagged, absence, sameStruct, nullablePayload } from "../../layout/union.js";
 import { deliverValue, presence, test, widenValue, unionRead } from "../values/union.js";
@@ -874,7 +873,8 @@ export function installGroup(
 export function initialValue(frame: mut<Frame>, source: Source, item: Initializer<Use>, receiver: BindingRef): uint32 {
     const owner = source.body.binding(receiver).type;
     const own = source.body.expression(item.value.expression).type;
-    if (!ownStruct(source.program, owner)) {
+    const kind = source.program.types.kind(owner);
+    if (kind.same(kindArray) || kind.same(kindList)) {
         const container = frame.routine.variables[frame.homes.local(receiver)].type;
         const element = source.program.types.argument(owner, 0);
         const slot = itemSlot(source.layout.shapes, frame.scopes, container, element);

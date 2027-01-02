@@ -1,3 +1,4 @@
+import type { ImplicitlyCopyable } from "@platform/core";
 import { type Routine } from "../tree/routine.js";
 import { leading, trailing } from "./comments.js";
 import type { Notes } from "../tree/notes.js";
@@ -5,6 +6,7 @@ import { tagged } from "./code.js";
 import { addressType } from "./machine/pointer.js";
 import { attributes, inlineHint } from "./attribute.js";
 import { typeName, type Symbols } from "./types.js";
+import { slotName } from "../tree/type.js";
 import { type Placement, type Struct } from "../tree/item.js";
 
 export function printLayouts(
@@ -29,6 +31,15 @@ export function printLayouts(
             lines.push(`    public static global::System.ReadOnlySpan<T> Read(in V${width}<T> source) => source;`);
             lines.push("}");
         }
+    }
+    return lines.len() === 0 ? "" : lines.join("\n") + "\n";
+}
+
+// The length of a list on the heap as a type: LongList<int, Length1000>.
+export function printLengths(lengths: Set<uint32>): string {
+    let lines: string[] = [];
+    for (const length of lengths) {
+        lines.push(`internal struct Length${length} : Number<uint> { public uint Value => ${length}U; }`);
     }
     return lines.len() === 0 ? "" : lines.join("\n") + "\n";
 }
@@ -78,8 +89,13 @@ export function printType(item: Struct, members: string[] | null, symbols: Symbo
         bases.push(symbols.support("PendingAction"));
     }
     if (item.unionPattern) {
-    } else if (item.unionPattern) {
         bases.push("global::System.Runtime.CompilerServices.IUnion");
+    }
+    if (item.answers) {
+        bases.push(`${symbols.support("IVariant")}<${name}>`);
+        for (const field of item.fields) {
+            bases.push(`${symbols.support("IArm")}<${name}, ${symbols.spelling(slotName(field))}>`);
+        }
     }
     for (const contract of symbols.natives.contracts) {
         bases.push(contract);
@@ -227,6 +243,9 @@ function variant(lines: mut<string[]>, item: Struct, symbols: Symbols): void {
         unionMembers(lines, symbols.spelling(item.definition()), tags, item.names, types);
     }
     armConstructors(lines, item, symbols);
+    if (item.answers) {
+        armAnswers(lines, item, symbols);
+    }
     materialize(lines, item, true, symbols);
     if (item.fields.len() === 1) {
         const name = symbols.spelling(item.definition());
@@ -235,6 +254,26 @@ function variant(lines: mut<string[]>, item: Struct, symbols: Symbols): void {
         lines.push("    " + inlineHint());
         lines.push(`    internal static ${name} From(${field}? value) => value is { } present`);
         lines.push(`        ? ${tagged(symbols, item.type, armIndex, "present")} : default;`);
+    }
+}
+
+function armAnswers(lines: mut<string[]>, item: Struct, symbols: Symbols): void {
+    const name = symbols.spelling(item.definition());
+    const loan = symbols.support("UnionLoan");
+    const variant = `${symbols.support("IVariant")}<${name}>`;
+    lines.push(`    readonly uint ${variant}.Tag => Tag;`);
+    lines.push(`    static ${loan} ${variant}.From(${symbols.support("Loan")}<${name}> place) => ${loan}.From(place);`);
+    lines.push(`    static ${loan} ${variant}.Snapshot(in ${name} value) => ${loan}.Snapshot(in value);`);
+    for (let i: uint32 = 0; i < item.fields.len(); i += 1) {
+        const field = symbols.spelling(slotName(item.fields[i]));
+        const arm = `${symbols.support("IArm")}<${name}, ${field}>`;
+        const place = `union.Data.${item.names[i]}`;
+        lines.push(`    static uint ${arm}.Number => ${symbols.tag(item.tags[i])};`);
+        lines.push(`    static ref ${field} ${arm}.Item(ref ${name} union) => ref ${place};`);
+        lines.push(`    static ref readonly ${field} ${arm}.Read(in ${name} union) => ref ${place};`);
+        lines.push(
+            `    static ${name} ${arm}.Of(${field} item) => ${tagged(symbols, item.type, item.tags[i], "item")};`,
+        );
     }
 }
 
@@ -248,7 +287,8 @@ function armConstructors(lines: mut<string[]>, item: Struct, symbols: Symbols): 
             ? "public static implicit operator " + name
             : "internal static " + name + " " + factory;
         const mode = item.fields[i].scalar || item.unionPattern ? "" : "in ";
-        const head = `    ${declaration}(${mode}${field} value) =>`;
+        const inputs = `    ${declaration}(${mode}${field} value)`;
+        const head = inputs + " =>";
         if (item.unionPattern) {
             lines.push(head + " new(value);");
             continue;
@@ -258,6 +298,11 @@ function armConstructors(lines: mut<string[]>, item: Struct, symbols: Symbols): 
         const data = `new Payload${kind} { ${member} = value }`;
         const tag = symbols.tag(arm);
         const body = `new() { Tag = ${tag}, Data = ${data} };`;
+        const merges: borrow<uint32[] | null> = item.merges.get(i);
+        if (merges !== null) {
+            mergingArm(lines, item, symbols, new Merging(inputs, body, field), merges);
+            continue;
+        }
         if ((head + " " + body).characterCount() <= 120) {
             lines.push(head + " " + body);
         } else {
@@ -265,6 +310,31 @@ function armConstructors(lines: mut<string[]>, item: Struct, symbols: Symbols): 
             lines.push("        " + body);
         }
     }
+}
+
+class Merging implements ImplicitlyCopyable {
+    readonly head: string;
+    readonly body: string;
+    readonly field: string;
+
+    constructor(head: string, body: string, field: string) {
+        this.head = head;
+        this.body = body;
+        this.field = field;
+    }
+}
+
+// The runtime compiles one of the branches for each argument.
+function mergingArm(lines: mut<string[]>, item: Struct, symbols: Symbols, row: Merging, targets: uint32[]): void {
+    lines.push(row.head);
+    lines.push("    {");
+    for (const target of targets) {
+        const field = symbols.spelling(typeName(item.fields[target]));
+        const value = tagged(symbols, item.type, item.tags[target], `(${field})(object)value!`);
+        lines.push(`        if (typeof(${row.field}) == typeof(${field})) return ${value};`);
+    }
+    lines.push(`        return ${row.body}`);
+    lines.push("    }");
 }
 
 function backing(lines: mut<string[]>, item: Struct, symbols: Symbols): void {

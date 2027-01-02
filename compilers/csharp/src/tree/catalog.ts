@@ -50,6 +50,10 @@ export class Runtime {
     scalarReader: boolean;
     format: boolean;
     collections: boolean;
+    // A list on the heap whose type has its length.
+    longLists: boolean;
+    // A union whose struct is an argument.
+    variants: boolean;
     numbers: boolean;
     faults: boolean;
     objects: boolean;
@@ -86,6 +90,8 @@ export class Runtime {
         this.scalarReader = false;
         this.format = false;
         this.collections = false;
+        this.longLists = false;
+        this.variants = false;
         this.numbers = false;
         this.faults = false;
         this.objects = false;

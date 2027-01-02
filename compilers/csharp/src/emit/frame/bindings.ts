@@ -42,7 +42,7 @@ import { internal } from "../../selection/diagnostic.js";
 import type { CallableForm } from "../../tree/callable.js";
 import { distinct } from "../../tree/item.js";
 import { type Routine, Variable } from "../../tree/routine.js";
-import { Type } from "../../tree/type.js";
+import { spanType, Type } from "../../tree/type.js";
 import { comments } from "../comments.js";
 import { arrowForm } from "../types/callable.js";
 import { bindingType, hasEnd } from "../types/declared.js";
@@ -61,7 +61,7 @@ export function listHome(layout: Layout, body: SelectedBody, id: BindingRef, typ
         !facts.escapes &&
         !binding.mode.owned()
     ) {
-        return spanType(type, binding.mode.mutable());
+        return spanType(type, type.viewItem, binding.mode.mutable());
     }
     const needs = binding.storage.list;
     const shapes: borrow<Shapes> = layout.shapes;
@@ -563,15 +563,4 @@ function installInput(
     const byReference = !routine.variables[slot].mode.isEmpty();
     routine.variables[slot].scoped = byReference && !routine.result.refReturn.isEmpty();
     routine.variables[slot].localStorage = body.binding(id).mode.owned();
-}
-
-export function spanType(type: Type, mutable: boolean): Type {
-    const name = mutable ? "Span" : "ReadOnlySpan";
-    let range = new Type(`global::System.${name}<${type.viewItem}>`);
-    range.view = true;
-    range.stackOnly = true;
-    range.viewItem = type.viewItem;
-    range.writableView = mutable;
-    range.include(type);
-    return range;
 }

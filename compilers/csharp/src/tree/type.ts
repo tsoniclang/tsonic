@@ -75,6 +75,8 @@ export class Type implements ImplicitlyCopyable {
     argument: boolean;
     // A parameter of the declaration that is written. It answers how its values are taken, copied and ended.
     variable: boolean;
+    // A union whose struct the caller gives: TPair. The struct answers for its alternatives.
+    variant: boolean;
     // A list of fixed length behind a parameter. The type gives the elements.
     fixedRows: boolean;
     // The elements of a fixed list as a span: rows.ReadPart(), or TRows.ReadPart(in rows). Empty for another list.
@@ -207,6 +209,7 @@ export class Type implements ImplicitlyCopyable {
         this.scope = 0;
         this.product = null;
         this.variable = false;
+        this.variant = false;
         this.fixedRows = false;
         this.argument = false;
         this.optional = false;
@@ -250,6 +253,18 @@ export class Type implements ImplicitlyCopyable {
     content(): string {
         return this.lentOptional ? ".OrAbsent()" : ".Value";
     }
+}
+
+// The elements of a list during a call. `from` has what the element itself needs.
+export function spanType(from: Type, item: string, mutable: boolean): Type {
+    const name = mutable ? "Span" : "ReadOnlySpan";
+    let range = new Type(`global::System.${name}<${item}>`);
+    range.view = true;
+    range.stackOnly = true;
+    range.viewItem = item;
+    range.writableView = mutable;
+    range.include(from);
+    return range;
 }
 
 export function unionLoanType(): Type {

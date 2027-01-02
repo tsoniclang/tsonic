@@ -65,6 +65,9 @@ export function runtimeFiles(used: Runtime): string[] {
     }
     if (loans) {
         files.push("storage/Loan.cs");
+        if (used.variants) {
+            files.push("storage/Variant.cs");
+        }
     }
     if (used.bindings) {
         files.push("storage/Binding.cs");
@@ -94,6 +97,9 @@ export function runtimeFiles(used: Runtime): string[] {
         files.push("collections/Fixed.cs");
         files.push("collections/List.cs");
         files.push("collections/Slice.cs");
+        if (used.longLists) {
+            files.push("collections/LongList.cs");
+        }
         if (used.pending) {
             files.push("collections/ListStep.cs");
         }

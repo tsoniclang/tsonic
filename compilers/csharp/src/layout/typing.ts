@@ -26,7 +26,7 @@ import { type Carrier, carrierBlock, carrierUnsafeCell, carrierWord } from "@typ
 import type { TypeId } from "@types/rows/type-rows";
 import type { ImplicitlyCopyable } from "@platform/core";
 import { CallableForm, CallableInput, callableName } from "../tree/callable.js";
-import { slotName, Type } from "../tree/type.js";
+import { slotName, spanType, Type, unionLoanType } from "../tree/type.js";
 import { backedElement, nativeBlock, structOwner, wide } from "./backing.js";
 import { carrierType, Element } from "./carrier.js";
 import {
@@ -43,7 +43,7 @@ import {
 import { entered, services, type Source, sourceOf, subjectAt, suppliedField, termOf } from "./generic/arguments.js";
 import type { GenericForm, Generics } from "./generic/classes.js";
 import { type Members, withContract, withNothing, withSecond, withSignature } from "./generic/members.js";
-import { Head, headField, headInput, headType, NativeParameter } from "./generic/heads.js";
+import { Head, headField, headType, NativeParameter } from "./generic/heads.js";
 import { formNumber, unwritable } from "./generic/supplies.js";
 import { plainType, managedType } from "./spelling.js";
 import { unionLoan } from "./loan.js";
@@ -99,6 +99,19 @@ function parameterType(shapes: Shapes, parameter: NativeParameter): Type {
     return type;
 }
 
+// A list or a union that the function only reads: ReadOnlySpan<int>, UnionLoan.
+function lentInput(shapes: Shapes, scopes: mut<Scopes>, written: Written): Type {
+    const kind = shapes.program.types.kind(written.type);
+    if (kind.same(kindUnion)) {
+        return unionLoanType();
+    }
+    if (!kind.same(kindArray)) {
+        throw new Error("A type function without its parameter");
+    }
+    const item = itemType(shapes, scopes, part(shapes.program, written, 0));
+    return spanType(item, slotName(item), false);
+}
+
 function spelled(shapes: Shapes, scopes: mut<Scopes>, written: Written): Type {
     const program: borrow<Program> = shapes.program;
     if (written.open(program)) {
@@ -109,9 +122,17 @@ function spelled(shapes: Shapes, scopes: mut<Scopes>, written: Written): Type {
                 type.fixedRows = true;
                 type.viewItem = slotName(itemType(shapes, scopes, part(program, written, 0)));
             }
+            type.variant = program.types.kind(written.type).same(kindUnion);
+            type.union = type.variant;
             return type;
         }
-        const actual = scopes.actual(program, written) ?? fieldActual(shapes, scopes, written);
+        const inside = unwritable(program, shapes.table.definitions, written.type);
+        const actual =
+            scopes.actual(program, written) ??
+            (inside && written.scope !== 0 ? suppliedField(shapes, scopes, written) : null);
+        if (actual === null && inside) {
+            return lentInput(shapes, scopes, written);
+        }
         if (actual !== null) {
             let type = itemType(shapes, scopes, actual);
             type.argument = true;
@@ -149,7 +170,7 @@ function spelled(shapes: Shapes, scopes: mut<Scopes>, written: Written): Type {
 
 // A T[N], an F<T> or an atomic word of T in the scope of an application. C# cannot write it, so the application gives it.
 function fieldActual(shapes: Shapes, scopes: mut<Scopes>, written: Written): Written | null {
-    if (written.scope === 0 || !unwritable(shapes.program, written.type)) {
+    if (written.scope === 0 || !unwritable(shapes.program, shapes.table.definitions, written.type)) {
         return null;
     }
     const actual = suppliedField(shapes, scopes, written);
@@ -608,18 +629,16 @@ function sequenceStorage(shapes: Shapes, scopes: mut<Scopes>, written: Written, 
     const count = kind.same(kindArray) ? program.types.size(program.types.extent(type)) : null;
     const storage =
         count !== null &&
+        !shapes.table.heapLengths.contains(count) &&
         shapes.table.placement.at(type.position) === 0 &&
         (shapes.table.addressed.inline.contains(type.position) || fits(shapes, inner, count))
             ? `V${count}<${name}>`
             : "";
-    const tracked =
-        (!open && (shapes.selected.facts.hasDuty(inner) || shapes.table.platformEnd.at(inner.position) !== 0)) ||
-        (item.storage() && (item.inlineStorage.isEmpty() || item.ownsElements()));
-    const block = storage.isEmpty()
-        ? `ListBlock<${name}>`
-        : count !== null && count !== 0 && tracked
-          ? `OwnedFixed<${name}, ${storage}>`
-          : `Fixed<${name}, ${storage}>`;
+    const block = !storage.isEmpty()
+        ? `Fixed<${name}, ${storage}>`
+        : count !== null && shapes.table.storages.contains(type.position)
+          ? `LongList<${name}, Length${count}>`
+          : `ListBlock<${name}>`;
     let result = new Type(view ? `Slice<${name}>` : block);
     result.inlineStorage = storage;
     result.interior = !storage.isEmpty() && item.interior;
@@ -691,7 +710,7 @@ export function argumentNames(
     const generics: borrow<Generics> = shapes.table.generics;
     let names: string[] = [];
     for (const row of head.rows) {
-        if (row.form === headInput) {
+        if (!row.written()) {
             continue;
         }
         const use: borrow<Use> = scopes.use(scope);
@@ -727,6 +746,11 @@ function numberName(shapes: Shapes, scopes: mut<Scopes>, source: Source): string
         const row = scopes.answering(generics.heads, supplier.requirement);
         if (row === null || row.form === headType) {
             throw new Error("A call hands on a number that its own definition does not take");
+        }
+        const element = row.element;
+        if (element !== null) {
+            const item = slotName(itemType(shapes, scopes, new Written(element, 0)));
+            return `global::Tsonic.Runtime.Length<${row.storage}, ${item}>`;
         }
         return row.name;
     }

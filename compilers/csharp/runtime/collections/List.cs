@@ -4,7 +4,7 @@ using System;
 namespace Tsonic.Runtime;
 
 // The caller owns copying and release. Growth moves the existing element claims.
-internal struct ListBlock<T> : IStored<ListBlock<T>>, IRows<ListBlock<T>, T>
+internal struct ListBlock<T> : IStored<ListBlock<T>>
 {
     private T[]? data;
     private uint count;
@@ -71,11 +71,6 @@ internal struct ListBlock<T> : IStored<ListBlock<T>>, IRows<ListBlock<T>, T>
         return result;
     }
 
-    static ListBlock<T> IRows<ListBlock<T>, T>.Create(scoped ReadOnlySpan<T> items) => Adopt(items.ToArray());
-    static ListBlock<T> IRows<ListBlock<T>, T>.Zero(uint size) => Create(size);
-    static Span<T> IRows<ListBlock<T>, T>.Part(ref ListBlock<T> rows) => rows.data.AsSpan(0, (int)rows.count);
-    static ReadOnlySpan<T> IRows<ListBlock<T>, T>.ReadPart(in ListBlock<T> rows) => rows.data.AsSpan(0, (int)rows.count);
-    static T IRows<ListBlock<T>, T>.TakeAt(ref ListBlock<T> rows, uint index) => rows.TakeAt(index);
     void IStored<ListBlock<T>>.Release(ref ListBlock<T> value, object? caller) => value.End(caller);
     ListBlock<T> IStored<ListBlock<T>>.Copy(in ListBlock<T> value) => value.Duplicate();
 
@@ -271,22 +266,13 @@ internal struct ListBlock<T> : IStored<ListBlock<T>>, IRows<ListBlock<T>, T>
     internal void AppendOwned<S>(uint remaining, Fixed<T, S> source) where S : struct, Extent<T,S> =>
         Extend(remaining, source.Part(), true);
 
-    internal void AppendOwned<S>(uint remaining, OwnedFixed<T,S> source) where S : struct, Extent<T,S> =>
-        Extend(remaining, source.Part(), true);
-
     internal void Range<S>(ref Fixed<T, S> source, uint first, uint end) where S : struct, Extent<T,S>
-    {
-        var limit = Math.Min(end, source.Count());
-        if (first < limit) Extend(0, source.Part().Window(first, limit), true);
-    }
-
-    internal void Range<S>(ref OwnedFixed<T,S> source, uint first, uint end) where S : struct, Extent<T,S>
     {
         var limit = Math.Min(end, source.Count());
         if (first >= limit) return;
         var part = source.Part().Window(first, limit);
         Extend(0, part, true);
-        part.Clear();
+        if (Ask.Releases<T>()) part.Clear();
     }
 
     internal void AppendOwned(uint remaining, ListBlock<T> source)

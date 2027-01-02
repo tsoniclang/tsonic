@@ -145,6 +145,11 @@ export function armOf(frame: mut<Frame>, source: Source, receiver: uint32, arm: 
         projection.typeArgument = spelling;
         return frame.add(move(projection));
     }
+    if (owner.variant) {
+        const read = readOnly(frame, receiver);
+        const method = `global::Tsonic.Runtime.Variant.${read ? "Read" : "Item"}<${owner.keyword}, ${slotName(type)}>`;
+        return frame.add(placeStep([`${method}(${read ? "in" : "ref"} `, ")"], [receiver]));
+    }
     const tag = storedTag(source.layout.shapes, owner, arm, arm);
     return frame.add(placeStep(["", `.Data.${source.layout.shapes.table.payloads[tag]}`], [receiver]));
 }

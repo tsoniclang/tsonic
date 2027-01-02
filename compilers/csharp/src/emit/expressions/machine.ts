@@ -3,7 +3,7 @@ import { expressionType, itemSlot } from "../types/declared.js";
 import { type Shapes } from "../../layout/size.js";
 import { adapt, Conversion, optionalForm } from "../values/optional.js";
 import { deliverValue } from "../values/union.js";
-import type { Type } from "../../tree/type.js";
+import { spanType, type Type } from "../../tree/type.js";
 import type { Frame } from "../frame/frame.js";
 import type { Source } from "../frame/source.js";
 import type { Call } from "@core/bodies/expressions";
@@ -27,7 +27,6 @@ import { Declare } from "../../tree/statement.js";
 import { indexedMethod, machineMethod } from "../../selection/machine.js";
 import { armTag, tagged } from "../../layout/union.js";
 import { outsideHolder } from "./places.js";
-import { spanType } from "../frame/bindings.js";
 import { storage } from "../../layout/shape.js";
 import { rolePointer } from "@source/facts";
 
@@ -111,7 +110,7 @@ function emitListStep(
     }
     if (slice && (!list.inlineStorage.isEmpty() || list.stackOnly)) {
         const outer = frame.type;
-        frame.type = spanType(list, action.name === "Part");
+        frame.type = spanType(list, list.viewItem, action.name === "Part");
         const result = frame.add(move(methodCall));
         frame.type = outer;
         return result;

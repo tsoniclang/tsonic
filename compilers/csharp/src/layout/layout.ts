@@ -64,6 +64,8 @@ export class Layout {
     named: Set<uint32>;
     structs: TypeId[];
     widths: Set<uint32>;
+    // The lengths that are types: struct Length1000.
+    lengths: Set<uint32>;
     rawAddress: boolean;
 
     constructor(shapes: Shapes, test: boolean) {
@@ -104,6 +106,7 @@ export class Layout {
         this.named = new Set<uint32>();
         this.structs = [];
         this.widths = new Set<uint32>();
+        this.lengths = new Set<uint32>();
         this.rawAddress = false;
     }
 
@@ -271,6 +274,11 @@ export class Layout {
                     return null;
                 }
                 this.widths.insert(count);
+            } else if (this.shapes.table.storages.contains(type.position)) {
+                const count = program.types.size(program.types.extent(type));
+                if (count !== null) {
+                    this.lengths.insert(count);
+                }
             }
             if (!this.element(program, program.types.argument(type, 0))) {
                 return null;

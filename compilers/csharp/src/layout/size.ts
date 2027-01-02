@@ -3,10 +3,13 @@ import { type Uint32Vector, zeros } from "@base/identity/uint32-vector";
 import { BindingRef } from "@core/bodies/structure";
 import type { Field } from "@core/storage/layout";
 import type { ImplicitlyCopyable } from "@platform/core";
-import { rowAt, rowCount } from "@platform/list";
+import { type List, rowAt, rowCount } from "@platform/list";
 import type { Program } from "@program/rows/program";
 import { Host, type SelectedBody } from "@program/targets/control/bodies";
 import type { Definitions } from "@program/targets/definitions";
+import type { Supplied } from "@program/targets/needs/answers";
+import type { Requirements } from "@program/targets/needs/carry";
+import { type Fact, Shape } from "@program/targets/needs/need";
 import type { Selection } from "@program/targets/publication/select";
 import type { Written } from "@program/targets/publication/written";
 import type { Facts } from "@program/targets/selection/facts";
@@ -24,6 +27,9 @@ import { type Declarations, title, valueName } from "./platform.js";
 // All product fields and union data arms coexist. A managed link cuts
 // the inline size walk, including the edge back into a recursive type.
 const inlinePlaces: uint32 = 256;
+// A list of up to 256 elements lies in its owner, whatever its elements are, since T[4] has one form for every T. A value
+// of more than 64 KB goes to the heap.
+const listPlaces: uint32 = 8192;
 
 class Measure implements ImplicitlyCopyable {
     readonly type: TypeId;
@@ -48,6 +54,11 @@ class Measure implements ImplicitlyCopyable {
                     : fields.count;
         this.next = 0;
         this.places = this.extent ?? (this.union ? this.count + 1 : this.count);
+    }
+
+    large(): boolean {
+        const extent = this.extent;
+        return extent === null ? this.places > inlinePlaces : extent > inlinePlaces || this.places > listPlaces;
     }
 
     child(program: Program): TypeId | null {
@@ -80,8 +91,8 @@ function measure(
         const top = stack.len() - 1;
         const current = stack[top];
         const index = current.type.position;
-        if (current.next === current.count || current.places > inlinePlaces) {
-            if (current.places > inlinePlaces) {
+        if (current.next === current.count || current.large()) {
+            if (current.large()) {
                 flags.replace(index, 2);
             }
             const size: uint32 = flags.at(index) !== 0 ? 0 : current.places;
@@ -238,6 +249,11 @@ export class ShapeTable {
     styleNames: boolean;
     readonly addressed: Addressed;
     readonly placement: Uint32Vector;
+    // The lengths n of which T[n] is a list on the heap for every T.
+    readonly heapLengths: Set<uint32>;
+    // The lists on the heap whose type has the length.
+    readonly storages: Set<uint32>;
+    readonly variants: Set<uint32>;
     readonly sizes: Uint32Vector;
     readonly platformEnd: Uint32Vector;
     // One for a type whose end has something to do, either in the program or on the platform.
@@ -293,6 +309,9 @@ export class ShapeTable {
         }
         joinNullable(program, this.addressed, flags, sizes);
         joinForms(program, generics, flags, sizes);
+        this.heapLengths = joinLengths(program, flags, sizes);
+        this.storages = storages(program, sources.requirements, flags);
+        this.variants = variants(program, sources.requirements);
         this.limits = move(limits);
         this.generics = move(generics);
         this.interiors = new Set<uint32>();
@@ -361,7 +380,64 @@ export function largePayload(shapes: Shapes, root: TypeId): boolean {
 export function fits(shapes: Shapes, element: TypeId, count: uint32): boolean {
     const size = shapes.table.sizes.at(element.position);
     const width: uint32 = size <= 3 || identity(shapes.program, element) ? 1 : size - 2;
-    return count <= inlinePlaces / width;
+    return count <= inlinePlaces && count <= listPlaces / width;
+}
+
+// A generic body writes T[4] once, so the lists of four elements have one placement where a declaration names it.
+function joinLengths(program: Program, flags: mut<Uint32Vector>, sizes: mut<Uint32Vector>): Set<uint32> {
+    let open = new Set<uint32>();
+    let heap = new Set<uint32>();
+    for (let i: uint32 = 0; i < program.types.count(); i += 1) {
+        const length = lengthOf(program, new Id<TypeRow>(i));
+        if (length !== null && program.types.open(new Id<TypeRow>(i))) {
+            open.insert(length);
+        }
+    }
+    for (let i: uint32 = 0; i < program.types.count(); i += 1) {
+        const length = lengthOf(program, new Id<TypeRow>(i));
+        if (length !== null && open.contains(length) && (flags.at(i) !== 0 || length > inlinePlaces)) {
+            heap.insert(length);
+        }
+    }
+    for (let i: uint32 = 0; i < program.types.count(); i += 1) {
+        const length = lengthOf(program, new Id<TypeRow>(i));
+        if (length !== null && heap.contains(length) && flags.at(i) === 0) {
+            flags.replace(i, 1);
+            sizes.replace(i, 2);
+        }
+    }
+    return move(heap);
+}
+
+function lengthOf(program: Program, type: TypeId): uint32 | null {
+    return program.types.kind(type).same(kindArray) ? program.types.size(program.types.extent(type)) : null;
+}
+
+// The closed lists on the heap that a generic class takes as its storage: TRows = LongList<int, Length1000>.
+function storages(program: Program, requirements: Requirements, flags: Uint32Vector): Set<uint32> {
+    let result = new Set<uint32>();
+    const supplied: borrow<List<Supplied>> = requirements.supplied();
+    for (let i: uint32 = 0; i < rowCount(supplied); i += 1) {
+        const row: borrow<Supplied> = rowAt(supplied, i);
+        const fact: borrow<Fact> = requirements.need(row.need).fact;
+        if (is<Shape>(fact) && lengthOf(program, row.term) !== null && flags.at(row.term.position) !== 0) {
+            result.insert(row.term.position);
+        }
+    }
+    return move(result);
+}
+
+// The unions whose struct a generic definition takes as an argument.
+function variants(program: Program, requirements: Requirements): Set<uint32> {
+    let result = new Set<uint32>();
+    const supplied: borrow<List<Supplied>> = requirements.supplied();
+    for (let i: uint32 = 0; i < rowCount(supplied); i += 1) {
+        const row: borrow<Supplied> = rowAt(supplied, i);
+        if (is<Shape>(requirements.need(row.need).fact) && program.types.kind(row.term).same(kindUnion)) {
+            result.insert(program.types.withoutAbsence(row.term).position);
+        }
+    }
+    return move(result);
 }
 
 function storageSuffix(owner: string, names: Set<string> | null, copy: boolean): string {
@@ -434,5 +510,11 @@ export function nameStorage(program: Program, selected: Selection, table: mut<Sh
                 : title(selected.facts.names.plainType(type), table.styleNames);
         const suffix = storageSuffix(name, methods, value.union || value.copyMethod());
         table.aggregates[index - 1].storageSuffix = suffix;
+        const form = table.generics.number(type);
+        if (form !== null) {
+            let flags = table.generics.at(form).flags;
+            flags.storageSuffix = suffix;
+            table.generics.flag(form, move(flags));
+        }
     }
 }

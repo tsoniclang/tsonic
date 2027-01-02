@@ -35,13 +35,13 @@ export const formNumber: uint32 = 3;
 // An ordinary input, for a number in a function that calls itself with a larger term.
 export const formInput: uint32 = 4;
 
-export function suppliesOf(program: Program, id: NeedId, need: Need, term: TypeId): Supply {
+export function suppliesOf(program: Program, source: Definitions, id: NeedId, need: Need, term: TypeId): Supply {
     const fact: borrow<Fact> = need.fact;
     if (is<Constant>(fact)) {
         return fact.identity ? whole(id) : numbers(program, id, term);
     }
     if (is<Shape>(fact)) {
-        return unwritable(program, term) ? whole(id) : nothing(formRuntime);
+        return unwritable(program, source, term) ? whole(id) : nothing(formRuntime);
     }
     if (is<Copy | End | Lend>(fact)) {
         return nothing(formRuntime);
@@ -64,10 +64,16 @@ export function equality(fact: Operate): boolean {
     return is<Relation>(form) && (form.same(relationEqual) || form.same(relationNotEqual));
 }
 
-// C# has no name for the type itself: T[N] and F<T>.
-export function unwritable(program: Program, type: TypeId): boolean {
+// C# has no name for the type itself: T[N], F<T>, and a union such as One<A> | One<B> that is the same type for other
+// arguments. T[4] is Fixed<T, V4<T>>.
+export function unwritable(program: Program, source: Definitions, type: TypeId): boolean {
     const kind = program.types.kind(type);
-    return kind.same(kindArray) || kind.same(kindApplication);
+    if (kind.same(kindArray)) {
+        return program.types.size(program.types.extent(type)) === null;
+    }
+    return kind.same(kindUnion)
+        ? program.types.open(type) && optionalPayload(program, type) === null && shapeOf(program, source, type) === null
+        : kind.same(kindApplication);
 }
 
 function nothing(form: uint32): Supply {

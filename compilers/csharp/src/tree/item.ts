@@ -51,6 +51,10 @@ export class Struct {
     tags: uint32[];
     namedArms: Set<uint32>;
     unionPattern: boolean;
+    // A generic definition takes the struct as an argument and asks it for each alternative.
+    answers: boolean;
+    // By alternative: the ones that an argument can make one type with it. In T | Bad the T can be a Bad.
+    merges: Map<uint32, uint32[]>;
 
     constructor(type: Type) {
         this.home = null;
@@ -74,6 +78,8 @@ export class Struct {
         this.tags = [];
         this.namedArms = new Set<uint32>();
         this.unionPattern = false;
+        this.answers = false;
+        this.merges = new Map<uint32, uint32[]>();
     }
 }
 

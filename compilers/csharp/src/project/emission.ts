@@ -33,7 +33,7 @@ import { plainSource } from "../printer/plain.js";
 import { library } from "../printer/publication.js";
 import { functionClasses } from "../printer/runtime/callable.js";
 import { reportSource } from "../printer/runtime/reports.js";
-import { printLayouts, printType, unionLoans } from "../printer/struct.js";
+import { printLayouts, printLengths, printType, unionLoans } from "../printer/struct.js";
 import { nativeSymbols } from "../printer/symbol.js";
 import { Symbols } from "../printer/types.js";
 import { runtimeFiles } from "../runtime/files.js";
@@ -152,7 +152,7 @@ export function emitProject(program: Program, options: CSharpOptions, selection:
     const natives = new Operations(program);
     const needs = new Needs(program, selected);
     const definitions = new Definitions(program, selected);
-    const language = new CSharpLanguage(program, natives);
+    const language = new CSharpLanguage(program, selected, definitions, natives);
     const requirements = new Requirements(program, selected, needs, natives.forms(program), language);
     const written = new WrittenDefinitions(program, selected, requirements);
     const sources = new GenericSources(program, definitions, natives, requirements, written);
@@ -223,6 +223,9 @@ export function emitProject(program: Program, options: CSharpOptions, selection:
     let used = replace(layout.requests.runtime, new Runtime());
     used.bounded = options.nativeSources || selected.facts.driver.host !== null;
     includeSupport(used, selection, exports, layout.widths.contains(0), handles);
+    used.longLists = layout.lengths.len() !== 0;
+    used.variants = layout.shapes.table.variants.len() !== 0;
+    used.addresses = used.addresses || used.variants;
     let project = new CSharpProject(runtimeFiles(used), move(links));
     if (handles) {
         addHandles(project, exports);
@@ -308,6 +311,10 @@ function writeTypes(
     const support = printLayouts(layout.widths, layout.rawAddress, views, compare, words);
     if (!support.isEmpty()) {
         layouts.push(support);
+    }
+    const lengths = printLengths(layout.lengths);
+    if (!lengths.isEmpty()) {
+        layouts.push(lengths);
     }
     for (const item of types) {
         if (!symbols.modules.homes.containsKey(item.id)) {

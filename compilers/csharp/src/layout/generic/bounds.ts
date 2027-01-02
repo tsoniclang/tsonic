@@ -21,13 +21,13 @@ import { TypeId } from "@types/rows/type-rows";
 import { scalarName } from "../class.js";
 import type { Scopes } from "../scopes.js";
 import type { Shapes } from "../size.js";
-import { kindArray } from "@types/domains/domains";
+import { kindAbsence, kindArray, kindUnion } from "@types/domains/domains";
 import { AskedOf, itemType, memberNames } from "../typing.js";
 import { bounded, operates } from "./answers.js";
 import { services, subjectAt } from "./arguments.js";
 import { Generics } from "./classes.js";
 import { withSignature } from "./members.js";
-import { type Head, headField, headInput, headNumber, type HeadParameter } from "./heads.js";
+import { type Head, headField, headNumber, type HeadParameter } from "./heads.js";
 import { equality } from "./supplies.js";
 
 const runtime: string = "global::Tsonic.Runtime.";
@@ -47,7 +47,7 @@ export function constraints(shapes: Shapes, scopes: mut<Scopes>, head: Head): st
 function boundsOf(shapes: Shapes, scopes: mut<Scopes>, row: HeadParameter): string[] {
     let result: string[] = [];
     let known = new Set<string>();
-    if (row.form === headInput) {
+    if (!row.written()) {
         return move(result);
     }
     if (row.form === headNumber) {
@@ -61,6 +61,16 @@ function boundsOf(shapes: Shapes, scopes: mut<Scopes>, row: HeadParameter): stri
                 itemType(shapes, scopes, written.part(shapes.program.types.argument(written.type, 0))),
             );
             result.push(`${runtime}IRows<${row.name}, ${item}>`);
+        }
+        if (shapes.program.types.kind(written.type).same(kindUnion)) {
+            result.push(`${runtime}IVariant<${row.name}>`);
+            for (let i: uint32 = 0; i < shapes.program.types.memberCount(written.type); i += 1) {
+                const arm = shapes.program.types.member(written.type, i);
+                if (!shapes.program.types.kind(arm).same(kindAbsence)) {
+                    const item = slotName(itemType(shapes, scopes, written.part(arm)));
+                    result.push(`${runtime}IArm<${row.name}, ${item}>`);
+                }
+            }
         }
         return move(result);
     }

@@ -7,6 +7,7 @@ import { WrappingOperator } from "@names/declarations/core";
 import { createList } from "@platform/list";
 import type { Program } from "@program/rows/program";
 import { type Target } from "@program/targets/control/bodies";
+import type { Definitions } from "@program/targets/definitions";
 import { type Language, type Part, Supply } from "@program/targets/needs/answers";
 import {
     type Answer,
@@ -25,6 +26,7 @@ import {
 } from "@program/targets/needs/need";
 import type { Range } from "@program/targets/needs/range";
 import type { Needs, Question } from "@program/targets/needs/sites";
+import type { Selection } from "@program/targets/publication/select";
 import { NumericOperator } from "@syntax/tokens/operators";
 import { scalarCount, scalarKind } from "@types/builtins/open-numbers";
 import {
@@ -40,20 +42,25 @@ import { Relation } from "@types/domains/operators";
 import type { Types } from "@types/formation/formation";
 import { type TypeId, Variable } from "@types/rows/type-rows";
 import { openStruct, scalarName } from "../class.js";
+import { LentInputs } from "./inputs.js";
 import type { Operations } from "./operation.js";
 import { formInput, suppliesOf, unwritable } from "./supplies.js";
 
 export class CSharpLanguage implements Language {
     private readonly program: borrow<Program, program>;
+    private readonly source: borrow<Definitions, source>;
     private readonly natives: borrow<Operations, natives>;
+    private readonly inputs: LentInputs;
     private readonly table: Rules;
     private readonly operation: Id<Rule>;
     private readonly constant: Id<Rule>;
     private readonly field: Id<Rule>;
 
-    constructor(program: Program, natives: Operations) {
+    constructor(program: Program, selected: Selection, source: Definitions, natives: Operations) {
         this.program = program;
+        this.source = source;
         this.natives = natives;
+        this.inputs = new LentInputs(program, selected);
         let table = new Rules();
         this.operation = table.add("An operation of .NET for one type");
         this.constant = table.add("A value known at compile time");
@@ -76,13 +83,15 @@ export class CSharpLanguage implements Language {
             return this.by(fact.identity || every(this.program, need.subject, range, number), this.constant);
         }
         if (is<Shape>(fact)) {
-            return this.by(!unwritable(this.program, need.subject), this.field);
+            return this.by(!unwritable(this.program, this.source, need.subject) || this.inputs.only(need), this.field);
         }
         return new Native();
     }
 
     supply(id: NeedId, need: Need, subject: TypeId, grows: boolean): Supply {
-        return grows ? new Supply(formInput, createList<Part>()) : suppliesOf(this.program, id, need, subject);
+        return grows
+            ? new Supply(formInput, createList<Part>())
+            : suppliesOf(this.program, this.source, id, need, subject);
     }
 
     // A class has the number and the type of its field in its own type, so its methods need none of their own.
@@ -138,7 +147,7 @@ function meets(types: Types, question: Question, arm: TypeId): boolean {
 }
 
 // One<T> and Bad: yes. T and Bad, One<T> and One<uint8[]>: no.
-function distinct(types: Types, left: TypeId, right: TypeId): boolean {
+export function distinct(types: Types, left: TypeId, right: TypeId): boolean {
     if (!types.open(left) && !types.open(right)) {
         return !left.same(right);
     }

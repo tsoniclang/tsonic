@@ -2,7 +2,7 @@
 import { Id } from "@base/identity/id";
 import { IdList } from "@base/identity/list";
 import type { Call as Calling } from "@core/bodies/expressions";
-import type { BindingRef, ExpressionRef } from "@core/bodies/structure";
+import { type BindingRef, ExpressionRef, type Occurrence } from "@core/bodies/structure";
 import { type ClosureKey, type ExternalKey, InstanceKey, OverloadKey, RequirementKey } from "@core/storage/key";
 import { CallSignature } from "@core/storage/signature";
 import { MachineTarget } from "@core/operations/machine";
@@ -25,7 +25,7 @@ import type { GenericForm, Generics } from "../../layout/generic/classes.js";
 import { storedInput } from "../../layout/loan.js";
 import { Arguments, CallOrigin, Root, Scopes, TypeOrigin, Use, Written } from "../../layout/scopes.js";
 import type { Shapes, ShapeTable } from "../../layout/size.js";
-import { argumentNames, itemType, slotType } from "../../layout/typing.js";
+import { argumentNames, foreignType, itemType, slotType } from "../../layout/typing.js";
 import { tagged } from "../../layout/union.js";
 import { Applied } from "../../tree/applied.js";
 import type { Routine } from "../../tree/routine.js";
@@ -467,9 +467,28 @@ export function nativeArguments(
 ): string[] {
     const shapes: borrow<Shapes> = source.layout.shapes;
     const program: borrow<Program> = shapes.program;
-    const application = program.external(target).application;
+    const row = program.external(target);
+    const application = row.application;
     let result: string[] = [];
-    if (application.owner !== null || shapes.table.routines.operation(target) === null) {
+    if (shapes.table.routines.operation(target) === null) {
+        return move(result);
+    }
+    const owner = application.owner;
+    if (owner !== null) {
+        // Foreign says nothing of the class behind it, and an object that is made has no receiver.
+        const made = row.constructs();
+        if (!made && !foreignType(shapes, owner).foreign()) {
+            return move(result);
+        }
+        const at: borrow<Occurrence> = call.invoke.node;
+        if (!is<ExpressionRef>(at)) {
+            throw new Error("A call outside of an expression");
+        }
+        const place = made ? at : calledOn(call, at);
+        const whole = scopes.resolved(program, new Written(source.body.expression(place).type, 0));
+        for (let i: uint32 = 0; i < program.types.argumentCount(whole.type); i += 1) {
+            result.push(slotName(itemType(shapes, scopes, whole.part(program.types.argument(whole.type, i)))));
+        }
         return move(result);
     }
     const question = questionAt(shapes, source.body, call.invoke, fact => is<Call>(fact));

@@ -16,9 +16,8 @@ import {
     Reference,
 } from "../../tree/expression.js";
 import { kindArray, kindList } from "@types/domains/domains";
-import { Type } from "../../tree/type.js";
+import { spanType, Type } from "../../tree/type.js";
 import type { TypeId } from "@types/rows/type-rows";
-import { spanType } from "../frame/bindings.js";
 import { itemSlot } from "../types/declared.js";
 
 export function array(frame: mut<Frame>, source: Source, node: Construct<Use>, values: uint32[]): uint32 {
@@ -208,7 +207,7 @@ export function sliceOf(frame: mut<Frame>, collection: uint32): uint32 {
     } else if (!type.partAfter(false).isEmpty()) {
         const entry: borrow<Expression> = frame.routine.expressions[collection];
         const read = is<Reference>(entry) && (entry.constant || frame.routine.variables[entry.slot].mode === "in ");
-        frame.type = spanType(type, !read);
+        frame.type = spanType(type, type.viewItem, !read);
         result = frame.add(new Syntax([type.partBefore(!read), type.partAfter(!read)], [collection]));
     } else {
         result = frame.add(new Syntax(["", ".Part()"], [collection]));

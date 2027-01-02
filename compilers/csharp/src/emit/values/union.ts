@@ -33,7 +33,7 @@ import { optionalLoan, unionLoan } from "../../layout/loan.js";
 import { optionalPayload } from "@program/types/type-contents";
 import { kindNever } from "@types/domains/domains";
 import { armOf } from "./place.js";
-import { Type } from "../../tree/type.js";
+import { slotName, Type } from "../../tree/type.js";
 import type { Shapes } from "../../layout/size.js";
 
 export function presence(frame: mut<Frame>, value: uint32, present: boolean): uint32 {
@@ -165,6 +165,9 @@ export function deliverValue(
         frame.type = previous;
         return loaded;
     }
+    if (actual.union !== type.union && !tagged(source.program, from) && !tagged(source.program, to)) {
+        return asAlternative(frame, source, types, value, type);
+    }
     if (sameStruct(source.program, from, to) || source.program.types.kind(from).same(kindNever)) {
         return value;
     }
@@ -190,6 +193,12 @@ export function deliverValue(
             if (!is<Literal | Reference | DefaultValue>(item)) {
                 discard(frame, value);
             }
+        }
+        if (type.variant) {
+            const made = absence(source.program, from) ? emptyUnion(type) : madeVariant(frame, type, value);
+            result = frame.add(move(made));
+            frame.type = outer;
+            return result;
         }
         frame.variants.push(to);
         let aggregate = new Aggregate(type);
@@ -394,6 +403,11 @@ function deliverArms(frame: mut<Frame>, source: Source, types: Conversion, value
         frame.type = type;
     }
     const read = frame.routine.expressionTypes[input];
+    if (read.variant || type.variant) {
+        const delivered = deliverEach(frame, source, types, input, type);
+        frame.type = outer;
+        return delivered;
+    }
     let arms = new Widening(new Child(input), type);
     arms.nullableSource = frame.routine.expressionTypes[input].nullable();
     for (let i: uint32 = 0; i < source.program.types.memberCount(selected); i += 1) {
@@ -408,6 +422,49 @@ function deliverArms(frame: mut<Frame>, source: Source, types: Conversion, value
     }
     const result = frame.add(move(arms));
     frame.type = outer;
+    return result;
+}
+
+function emptyUnion(type: Type): Expression {
+    let none = new DefaultValue();
+    none.keyword = type.keyword;
+    return move(none);
+}
+
+function madeVariant(frame: Frame, type: Type, value: uint32): Expression {
+    const arm = slotName(frame.routine.expressionTypes[value]);
+    return new Syntax([`global::Tsonic.Runtime.Variant.Of<${type.keyword}, ${arm}>(`, ")"], [value]);
+}
+
+// One of the two structs is a parameter, and only its alternatives have names. Each one goes over by its type.
+function deliverEach(frame: mut<Frame>, source: Source, types: Conversion, value: uint32, type: Type): uint32 {
+    const program: borrow<Program> = source.program;
+    const held = frame.keep(value);
+    const native = frame.routine.expressionTypes[held];
+    let result = frame.add(emptyUnion(type));
+    let first = !withAbsence(program, types.from);
+    for (let i: uint32 = 0; i < program.types.memberCount(types.from); i += 1) {
+        const arm = program.types.member(types.from, i);
+        if (absence(program, arm)) {
+            continue;
+        }
+        const item = armOf(frame, source, held, arm);
+        const made = deliverValue(frame, source, new Conversion(arm, types.to), item, type);
+        if (first) {
+            result = made;
+            first = false;
+            continue;
+        }
+        frame.type = new Type("bool");
+        const name = slotName(itemType(source.layout.shapes, frame.scopes, writtenOf(native, arm)));
+        const test = native.variant
+            ? frame.add(new Syntax([`global::Tsonic.Runtime.Variant.Is<${native.keyword}, ${name}>(in `, ")"], [held]))
+            : frame.add(
+                  new Syntax(["(", `.Tag == ${storedTag(source.layout.shapes, native, types.from, arm)}U)`], [held]),
+              );
+        frame.type = type;
+        result = frame.add(new Conditional(test, made, result));
+    }
     return result;
 }
 
@@ -440,6 +497,32 @@ function nest(frame: mut<Frame>, source: Source, types: Conversion, value: uint3
             result = frame.add(new Syntax(["(", ` ? new ${wanted.keyword}(`, none], [test, held]));
         }
     }
+    frame.type = outer;
+    return result;
+}
+
+// For T = Bad the union T | Bad is the type Bad, and the generic struct still has both alternatives. A caller with a Bad
+// makes the struct from it, and it takes the Bad out of a result.
+function asAlternative(frame: mut<Frame>, source: Source, types: Conversion, value: uint32, wanted: Type): uint32 {
+    const actual = frame.routine.expressionTypes[value];
+    if (
+        actual.unionLoan ||
+        absence(source.program, types.from) ||
+        source.program.types.kind(types.from).same(kindNever)
+    ) {
+        return value;
+    }
+    const outer = frame.type;
+    if (actual.union) {
+        const part = armOf(frame, source, value, types.to);
+        frame.type = outer;
+        return part;
+    }
+    frame.type = wanted;
+    let aggregate = new Aggregate(wanted);
+    aggregate.armIndex = storedTag(source.layout.shapes, wanted, types.to, types.from);
+    aggregate.items.push(new Child(value));
+    const result = frame.add(move(aggregate));
     frame.type = outer;
     return result;
 }
