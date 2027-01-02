@@ -1,7 +1,7 @@
 /** [lld]
  * What a writer reads for one written definition. It joins the requirements, the groups and the joined
  * bodies and decides nothing. A writer has no way from here to the closed body of one application.
- * Publish the joined body of each group for the function and for each arrow that a member reaches.
+ * Publish the joined body of each group for the function and for each arrow that the body keeps.
  */
 import { design } from "../../../design.js";
 import type { IdList } from "../../../base/identity/list.js";
@@ -69,7 +69,7 @@ export class WrittenDefinitions {
     at(id: BodyId): borrow<WrittenDefinition, this> {
         design();
     }
-    /** [lld] The arrows of a definition by their path, or null where no member reaches one. */
+    /** [lld] An arrow of a definition by its path. It exists for each arrow that the written body builds, also on a side that no application reaches. Null if a choice removed it. */
     arrow(own: InstanceId, path: uint32): borrow<WrittenDefinition | null, this> {
         design();
     }

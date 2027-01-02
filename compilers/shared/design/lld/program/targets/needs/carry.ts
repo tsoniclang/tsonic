@@ -10,8 +10,11 @@
  *   an open term that the caller writes, or a remapped one: ask supply.
  * A remapped subject whose parameters come back to the same places is the same subject. So
  * swap<A, B> that calls swap<B, A> has two requirements and ends. A subject grows only if one argument
- * term of one call stands inside itself, as N - 1 in N - 1. Then ask supply with `grows`, and the parts
- * of the answer may name only terms that the caller writes.
+ * term of one call stands inside itself after equal subjects have come together, as N - 1 in N - 1.
+ * Then ask supply with `grows`, and the parts of the answer may name only terms that the caller writes.
+ * This stops the chain. It is no evidence that a parameter fails.
+ * Form the suppliers of every call that the written body keeps, also of one that no application reaches,
+ * from the terms of the caller. Such a call gives no application and no demand.
  * Ask each pair of need and range once, and each pair of need and subject once. An answer that depends
  * on anything else is a fault of the target.
  * Requirements only increase, groups only divide, and both are finite, so this ends.

@@ -16,13 +16,14 @@ import type { Need, NeedId } from "./need.js";
 
 export const effectNever: uint32 = 0;
 export const effectAlways: uint32 = 1;
-/** [lld] Implementations disagree, or one has no checked body because no application uses it. */
+/** [lld] Implementations disagree, or the effect of one depends on a type argument. */
 export const effectDiffers: uint32 = 2;
 
 /** [lld]
  * The contract of a bound member for all implementations together. Modes, loans and retention come from
- * the declared signature, which every implementation has to satisfy. The three effects come from the
- * checked bodies and the declared effects of native operations.
+ * the declared signature, which every implementation has to satisfy. The three effects come from the ways
+ * of each checked template and from the declared effects of native operations. Never read the demand or
+ * an application: with one more call of an implementation the answer must stay the same.
  */
 export class Contract {
     readonly receiver: PassingMode | null;

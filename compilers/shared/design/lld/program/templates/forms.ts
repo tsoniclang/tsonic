@@ -10,12 +10,13 @@
  *
  * For each open slot take the strongest duty of the members: no work, a total end, an end that can fail.
  * For each call through a requirement take whether a member can fail or wait there. For each run-time
- * check take the weakest of proven, only in tests and always. Do this by the place in the source and the step there,
+ * check take the strictest of proven, only in tests and always, for every profile of the build. Do this by the place in the source and the step there,
  * in the function and in every arrow. An arrow has the path of the template, mapped to its number in each
- * application. An arrow that no member reaches gets no body.
+ * application. An arrow or a call on a side that no member reaches stays in the form. Use the ways of the
+ * template of the called definition there, and form no application.
  *
  * Verify the function and its arrows with these marks in the ordinary checker. The marks are the question
- * and no proof. If one member has every site and every mark, its own proof is the form and nothing is
+ * and no proof. If one member has every site with equal checks, effects and mapping, its own proof is the form and nothing is
  * verified again. Verify once for each form, never for each caller.
  * Use the declaration identity across reconstructions of the same template. A fresh occurrence stamp
  * identifies a tree and cannot identify a declaration. Never change a closed application.

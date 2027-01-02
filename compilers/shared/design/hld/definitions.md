@@ -73,7 +73,7 @@ For `R extends Rule<int32>` the range has every implementation of `Rule` in the 
 For a call of a member the range also has the contract of all its implementations together:
 
 - From the declarations: the mode of the receiver and of each input, and whether the result borrows from the receiver or an input keeps it. Every implementation has to agree with the declared signature, so these are the same for all.
-- From the checked bodies: failure, waiting and the executor. Each is `never`, `always` or `differs`. An implementation that the program never applies has no checked body. It counts as `differs`, because nothing proves the contrary.
+- From what the checker proved about each implementation as it is declared, before any application: failure, waiting and the executor. Each is `never`, `always` or `differs`. Whether a call uses an implementation has no influence, so one more call never changes the contract. An effect that depends on a type argument `differs`. The exact effects of each application stay with its calls.
 
 The range names declarations of the source and no ability of a target.
 
@@ -113,13 +113,16 @@ An answer `Native` or `Parameter` leaves a requirement on the definition: a boun
 
 **No growing types.** Carrying forms no new type. The subject in the caller is a term that the caller writes itself, or a remapped term: the term of the called definition and, for each parameter in it, what stands there in the caller. Two remapped terms are the same if the term and the arguments are the same. A function `swap<N, M>` that needs `N / 2` and calls `swap<M, N>` has two requirements, for `N / 2` and for `M / 2`. The next call leads back to the first, so the work ends.
 
-`f<T>` may call `f<List<T>>`. The end of `List<T>` is supplied from the end of `T`, which `f` has already, so nothing new arises. A number has no such supplier. In the following function the half of `N - 1` cannot be made from the half of `N`:
+`f<T>` may call `f<List<T>>`. The end of `List<T>` is supplied from the end of `T`, which `f` has already, so nothing new arises. A length has no such supplier in a language that cannot calculate with numbers in a type. In the following function `(N - 1) / 2` cannot be made from `N / 2`:
 
-    function f<N extends comptime<uint32>>(): uint32 { if (N > 0) { return N / 2 + f<N - 1>(); } return 0; }
+    function f<N extends comptime<uint32>>(): uint32 {
+        if (N > 0) { const half = new uint32[N / 2](); return half.len() + f<N - 1>(); }
+        return 0;
+    }
 
-A subject grows if the same argument of the same call stands inside itself, as in `(N - 1) - 1`. The target is told so and has to answer with a supply that names only terms of the caller, for example the number as an ordinary value, or with `Separate`. So the number of requirements is bounded by the needs and the calls of the program, and the work ends.
+First replace the terms and bring equal ones together. Only then a subject can grow: the same argument of the same call stands inside itself, as in `(N - 1) - 1`. Carrying stops there and asks the target for a supply that names only terms of the caller. That this chain stops is no proof that a parameter fails. A `Separate` at this place needs its two records as everywhere else. The number of requirements is bounded by the needs and the calls of the program, and the work ends.
 
-**A call that one application does not reach.** With `N = 0` the call above never runs, and the program has no application of `f` for the number below zero. Carrying follows only calls that an application reaches. The written call still has all its suppliers, because its text is the same for every application. Some languages expand each call that they see and would never come to an end here. The range says so (`expands`), and the target answers for it like for any other need.
+**A call that one application does not reach.** With `N = 0` the call above never runs, and the program has no application of `f` for the number below zero. Carrying follows only calls that an application reaches. The written call still has all its suppliers, formed from the terms of the caller alone, because its text is the same for every application and an ordinary `if` of the target checks both sides. That holds also for a call that no application reaches. If the target cannot form a supplier there, it has to answer that need in another way. It never prints an argument of another call or a made-up one. Some languages expand each call that they see and would never come to an end here. The range says so (`expands`), and the target answers for it like for any other need.
 
 **Place.** Each requirement has its own place, the definition or its class. What the fields, the native end and the written type of a class need belongs to the class. What one method uses belongs to the method where the language allows it. The place follows from the declaration, never from the number of uses.
 
@@ -168,22 +171,24 @@ Verification comes before the target is chosen. It cannot know the groups. It th
 
 [The language](../../../../docs/language/GENERICS.md) checks both sides of `if (N > 4)` for every `N`, so both can stand in the joined body. A side that a choice removed was never checked for this application and is never put back. The closed body of `side<8>` keeps one side as before. It remains the evidence for what this application calls, how it can fail and what the program has to contain. A call in the side that `side<8>` does not reach requests no application.
 
-**What is joined.** For each property take the weakest promise of all members:
+**What is joined.** For each property take what the most demanding member needs:
 
-| Property | States, from strong to weak |
+| Property | States, the last one demands most |
 |---|---|
 | end of an open slot | no work, an end, an end that can fail |
 | call through a requirement | cannot fail, can fail. The same for waiting |
 | run-time check | proven, only in tests, always |
 | condition on a number | known, open |
 
-`rows[i]` in `read<N>(rows: int32[N], i: uint32)` is checked for every `N`. `rows[5]` is proven for `N = 8`, and `read<4>` is an error of the source. So a check differs only where a number proves it for one application and not for another.
+`rows[i]` in `read<N>(rows: int32[N], i: uint32)` is checked for every `N`. `rows[5]` is proven for `N = 8`, and `read<4>` is an error of the source. So a check differs only where a number proves it for one application and not for another. The state does not depend on the profile of the build.
+
+A side that no member reaches stays in the written body, so its calls and arrows need a proof as well. For such a call use what the checker proved about the called definition before any application. This requests no application of it.
 
 The body with these marks is then verified as a whole by the ordinary checker, and so is every arrow in it. The marks are the question and not the proof. An arrow is named by its path in the template, because its number changes when a side is removed. Each application maps the path to its own arrow, if it has one.
 
 **What each application shows.** Shared keeps a table for each application: for every site and every property of the joined body, what this application does there. An end without work is supplied by an operation that does nothing. A side is recorded as not reached only if the number or the choice of this application dropped it. A need covers a difference only together with the supplier that the callers pass for it. The order of the ends, the continuation after a failure and the modes must be those of the application. Only an application with a complete table may use the body. Sites are named by their place in the source and the step at that place, because the numbers of operations change when a template is filled in.
 
-If the closed body of one application has every site and every joined mark of the group, it is the proof and nothing is verified twice. That holds for most functions without a number and without an end.
+If the closed body of one application has every site, and its checks, effects and mapping agree with the joined ones, it is the proof and nothing is verified twice. That holds for most functions without a number and without an end.
 
 **One body for the writer.** A writer reads this body for a function and for each of its arrows. It cannot reach the closed body of one application through the definition. A caller outside the group keeps the effects of the application that it calls: a call that cannot fail stays one that cannot fail, also if the shared body has a handler for another application.
 
@@ -204,7 +209,7 @@ Keep the type before substitution at each position. In `pair<A, B>(a: A, b: B)` 
 
 An open field can contain a union. Match its alternatives by identity or by their unique nominal declaration with the arguments of each. The number of a closed type orders one union only, and two such orders need not agree. Match the inputs and the result of a function type by position when qualifiers, access and origins are equal: `{ finish: () => T }` is one record for every `T`. Where two alternatives become one for some argument, record it at the site. It is a need `Shape` and divides no class.
 
-The stored loan positions of a class have the same count and order in every application, including loans held through a parameter. A fixed wrapper at an entry is no second body.
+The stored loan positions that a class declares have the same count and order in every application. A loan inside a type argument travels with that argument and adds no position to the class. A wrapper at an entry is no second body if it only adapts the inputs and the result and calls the definition once.
 
 ## Cost
 
