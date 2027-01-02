@@ -126,6 +126,9 @@ export class Supplied {
     readonly need: NeedId;
     form: uint32 | null;
     readonly excluded: Site | null;
+    /** [lld] The representative of the method or external group, both for
+     * a direct call and for a hook or part supplied by a nested term.
+     * Read the actual type from term, never from this representative. */
     answer: InstanceId | ExternalId | null;
     readonly test: TestAnswer | null;
     constructor(

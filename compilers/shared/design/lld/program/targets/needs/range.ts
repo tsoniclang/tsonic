@@ -5,6 +5,8 @@
  * A target reads the kinds of types here and decides on which level its language covers them all.
  */
 import { design } from "../../../design.js";
+import type { Declaration } from "../../../names/declarations/declaration.js";
+import type { RequirementKey } from "../../../core/storage/key.js";
 import type { IdList } from "../../../base/identity/list.js";
 
 import type { ImplicitlyCopyable, borrow, mut, owned, uint32 } from "../../../platform/core.js";
@@ -97,6 +99,13 @@ export class Ranges {
         design();
     }
     /** [lld] The identical range used to ask this need. Reject an unasked need. */
+    /** [lld] Continue a declaration walk through a bound call. Follow the
+     * corresponding member of each compatible implementation, including
+     * conditional claims. The abstract member alone cannot complete a cycle. */
+    follow(program: Program, required: RequirementKey, pending: mut<IdList<Declaration>>): void {
+        design();
+    }
+
     get(id: NeedId): borrow<Range, this> {
         design();
     }

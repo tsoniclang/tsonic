@@ -3,7 +3,6 @@
  * Excludes: Operation ids, a second call graph or target-specific control recovery
  */
 
-import type { General } from "./cleanup.js";
 import type { DeclarationSite } from "./homes.js";
 import type { CountedLoop } from "../selection/counting.js";
 import type { Suggestion } from "../selection/suggestions.js";
@@ -925,9 +924,10 @@ export class SelectedBody {
         design();
     }
 
-    /** [lld] Unfiltered verified regions, before a language projects storage.
-     * Preserve every action and its original entry and step. */
-    regions(): borrow<List<General>, this> {
+    /** [lld] Unfiltered verified cleanup, before a language projects storage.
+     * Keep the entries as well as the steps. A region can have several starts.
+     * Follow each path from its event and outcome, including failure entries. */
+    plan(): borrow<Cleanup, this> {
         design();
     }
 

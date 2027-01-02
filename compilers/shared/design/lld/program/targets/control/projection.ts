@@ -4,7 +4,6 @@
  * required for retained native storage. Departures owns the transfers.
  */
 
-import type { General } from "./cleanup.js";
 import type { Uint32Vector } from "../../../base/identity/uint32-vector.js";
 import { design } from "../../../design.js";
 import type { BindingRef, Enter, Point } from "../../../core/bodies/structure.js";
@@ -44,9 +43,10 @@ export class CleanupPlan {
         design();
     }
 
-    /** [lld] Unfiltered verified regions, before a language projects storage.
-     * Preserve every action and its original entry and step. */
-    regions(): borrow<List<General>, this> {
+    /** [lld] Unfiltered verified cleanup, before a language projects storage.
+     * Keep the entries as well as the steps. A region can have several starts.
+     * Follow each path from its event and outcome, including failure entries. */
+    plan(): borrow<Cleanup, this> {
         design();
     }
 

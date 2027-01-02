@@ -10,7 +10,13 @@
  * `not reached` is allowed only if the closed body of the application has no such site. The reason is the
  * number or the choice that dropped it. Everywhere else a missing entry is a gap.
  * Keep the table as views on the sealed rows. A point maps by its original phase. A binding maps
- * by its declared position. Cleanup work maps by its source site, place and selectors. The verifier
+ * by its declared position. Every reachable suspension or resumption of the application
+ * needs a reachable phase of its own kind at the corresponding point of the written body.
+ * The proof that a native finally can resume an unchanged continuation is independent of suspension.
+ * Compare cleanup for the same source point, outcome and continuation. Follow each entry to its
+ * own start and its next entry. Compare lexical entry points, guards and the initial state of the
+ * sampled flags. Compare the root of each surviving suffix, even when another start of the same
+ * region has an identical end. Cleanup work maps by its source site, place and selectors. The verifier
  * publishes tails before their users. Compare tails first, keeping the possible correspondences for
  * each pair of steps. Follow success, both guard arms and their join. A guard disappears only if
  * both arms become the same tail. Ignore installations and local temporaries in the end comparison.

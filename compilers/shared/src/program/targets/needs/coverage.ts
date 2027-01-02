@@ -5,10 +5,28 @@ import type { BodyList } from "../../rows/body-list.js";
 import { Id } from "../../../base/identity/id.js";
 import { type BodyId, type InstanceKey, type ExternalKey, type ClosureKey } from "../../../core/storage/key.js";
 import type { DeclarationId } from "../../../names/declarations/declaration.js";
-import { BindingRef, ExpressionRef, StatementRef, type Occurrence, Point } from "../../../core/bodies/structure.js";
+import {
+    BindingRef,
+    ExpressionRef,
+    StatementRef,
+    type Occurrence,
+    type ScopeRef,
+    samePoint,
+    Suspend,
+    Resume,
+    Point,
+} from "../../../core/bodies/structure.js";
 import { Call as Invoke } from "../../../core/bodies/expressions.js";
 import { MachineTarget } from "../../../core/operations/machine.js";
-import { is, move, Error, type ImplicitlyCopyable, type uint32, type borrow } from "../../../platform/core.js";
+import {
+    is,
+    move,
+    Error,
+    type ImplicitlyCopyable,
+    type mut,
+    type uint32,
+    type borrow,
+} from "../../../platform/core.js";
 import { type List, rowAt, rowCount } from "../../../platform/list.js";
 import type { Program } from "../../rows/program.js";
 import {
@@ -20,13 +38,23 @@ import {
     Host,
     type Invocation,
     type SelectedBody,
+    type Signal,
+    signalCompleted,
+    signalFailed,
+    signalYes,
+    signalNo,
+    signalClosed,
+    signalExhausted,
+    signalLeft,
     type Target,
 } from "../control/bodies.js";
 import {
     Action,
     components,
     sameSite,
-    type StepRef,
+    StepRef,
+    type Cleanup,
+    type Arrive,
     EndOffer,
     EndValue,
     EndRange,
@@ -37,6 +65,8 @@ import {
 } from "../control/cleanup.js";
 import {
     type Outcome,
+    type Guard,
+    EntryKey,
     type Event,
     type Use,
     Outcomes,
@@ -54,7 +84,8 @@ import type { Selection } from "../publication/select.js";
 import type { Written } from "../publication/written.js";
 import type { Requirements } from "./carry.js";
 import { Built, FromCaller, FromTerm, Unreachable, type Supplier } from "./answers.js";
-import { Site, Call, Choice, ExitSite, HeadSite, FieldSite, Parameter, type NeedId } from "./need.js";
+import { Site, Call, Choice, HeadSite, FieldSite, Parameter, type NeedId } from "./need.js";
+import type { Uses } from "./uses.js";
 import type { Needs } from "./sites.js";
 
 export function endBinding(work: End): BindingRef | null {
@@ -210,25 +241,160 @@ function cases(event: Event): uint32 {
     return is<Outcomes>(outcomes) ? 1 : rowCount(outcomes);
 }
 
-function coversFailure(written: Written, application: BodyId, open: Event, closed: Event): boolean {
-    for (let i: uint32 = 0; i < cases(closed); i += 1) {
-        const failure: borrow<Outcome | null> = closed.at(i).failed;
-        if (!is<Path>(failure)) {
-            continue;
+// The unprojected entries belong to a particular signal of a particular
+// source event. A structurally identical tail at another return cannot cover it.
+class Routes {
+    readonly written: borrow<Written, written>;
+    readonly uses: borrow<Uses, uses>;
+    readonly open: borrow<Cleanup, open>;
+    readonly closed: borrow<Cleanup, closed>;
+    readonly application: BodyId;
+    readonly path: uint32;
+    readonly declared: uint32;
+    constructor(
+        written: Written,
+        uses: Uses,
+        open: Cleanup,
+        closed: Cleanup,
+        application: BodyId,
+        path: uint32,
+        declared: uint32,
+    ) {
+        this.written = written;
+        this.uses = uses;
+        this.open = open;
+        this.closed = closed;
+        this.application = application;
+        this.path = path;
+        this.declared = declared;
+    }
+
+    point(a: Point, b: Point): boolean {
+        const local = this.uses.event(this.application, new Site(this.path, a));
+        return local !== null && samePoint(local, b);
+    }
+
+    scope(a: ScopeRef | null, b: ScopeRef | null): boolean {
+        if (a === null || b === null) {
+            return a === null && b === null;
         }
-        let found = false;
-        for (let j: uint32 = 0; j < cases(open); j += 1) {
-            const path: borrow<Outcome | null> = open.at(j).failed;
-            if (is<Path>(path) && continues(written, application, path.transfer, failure.transfer)) {
+        const left = rowAt(this.open.regions, a.position);
+        const right = rowAt(this.closed.regions, b.position);
+        if (left === null || right === null) {
+            return false;
+        }
+        const x = left.enter;
+        const y = right.enter;
+        return x === null ? y === null : y !== null && this.point(x, y);
+    }
+
+    guard(a: Guard, b: Guard): boolean {
+        if (!this.scope(a.scope, b.scope)) {
+            return false;
+        }
+        const left = rowAt(this.open.regions, a.scope.position);
+        const right = rowAt(this.closed.regions, b.scope.position);
+        if (left === null || right === null) {
+            return false;
+        }
+        // Flags are numbered for the whole body. Match the flag in the
+        // corresponding lexical scope, independently of earlier scopes.
+        for (let i: uint32 = 0; i < rowCount(left.initial) && i < rowCount(right.initial); i += 1) {
+            const x = rowAt(left.initial, i);
+            const y = rowAt(right.initial, i);
+            if (x.guard.position === a.position) {
+                return y.guard.position === b.position && x.value === y.value;
+            }
+        }
+        return false;
+    }
+
+    entry(first: EntryKey | null, second: EntryKey): boolean {
+        let a: EntryKey | Arrive | null = first;
+        let b: EntryKey | Arrive = second;
+        while (is<EntryKey>(b)) {
+            const right = rowAt(this.closed.entries, b.position);
+            b = right.success;
+            const start = right.start;
+            if (!is<StepRef>(start)) {
+                continue;
+            }
+            const plan = rowAt(this.closed.generals, start.plan.position);
+            const member = memberSteps(plan, this.declared);
+            if (tail(member, start) === 0) {
+                continue;
+            }
+            let found = false;
+            while (is<EntryKey>(a)) {
+                const left = rowAt(this.open.entries, a.position);
+                a = left.success;
+                const source = left.start;
+                if (!is<StepRef>(source) || !this.scope(left.scope, right.scope)) {
+                    continue;
+                }
+                const general = rowAt(this.open.generals, source.plan.position);
+                if (!region(this, general, source, plan, start, member)) {
+                    return false;
+                }
                 found = true;
                 break;
             }
+            if (!found) {
+                return false;
+            }
         }
-        if (!found) {
-            return false;
-        }
+        return true;
     }
-    return true;
+
+    signal(signal: Signal, before: Outcomes, after: Outcomes): boolean {
+        const b = signal.outcome(after);
+        if (!is<Path>(b)) {
+            return true;
+        }
+        const a = signal.outcome(before);
+        return this.entry(is<Path>(a) ? a.transfer.entry : null, b.transfer.entry);
+    }
+
+    outcome(before: Outcomes, after: Outcomes): boolean {
+        const replace = after.replacement;
+        return (
+            (replace === null || this.entry(before.replacement, replace)) &&
+            this.signal(signalCompleted, before, after) &&
+            this.signal(signalFailed, before, after) &&
+            this.signal(signalLeft, before, after) &&
+            this.signal(signalYes, before, after) &&
+            this.signal(signalNo, before, after) &&
+            this.signal(signalClosed, before, after) &&
+            this.signal(signalExhausted, before, after)
+        );
+    }
+
+    difference(before: Event, after: Event): uint32 {
+        for (let i: uint32 = 0; i < cases(after); i += 1) {
+            const current = after.at(i);
+            const failure: borrow<Outcome | null> = current.failed;
+            let reason: uint32 = is<Path>(failure) ? 5 : 11;
+            for (let j: uint32 = 0; j < cases(before); j += 1) {
+                const prior = before.at(j);
+                const path: borrow<Outcome | null> = prior.failed;
+                if (
+                    is<Path>(failure) &&
+                    (!is<Path>(path) || !continues(this.written, this.application, path.transfer, failure.transfer))
+                ) {
+                    continue;
+                }
+                reason = 11;
+                if (this.outcome(prior, current)) {
+                    reason = 0;
+                    break;
+                }
+            }
+            if (reason !== 0) {
+                return reason;
+            }
+        }
+        return 0;
+    }
 }
 
 function strength(check: SiteCheck): uint32 {
@@ -297,6 +463,7 @@ function invocation(
 
 function operation(
     requirements: Requirements,
+    routes: Routes,
     own: DeclarationId,
     path: uint32,
     open: SelectedBody,
@@ -308,9 +475,6 @@ function operation(
     const uses = requirements.events();
     for (let i: uint32 = 0; i < rowCount(steps); i += 1) {
         const before = rowAt(steps, i);
-        if (!before.reachable) {
-            continue;
-        }
         const site = new Site(path, before.point);
         const point = uses.event(application, site);
         if (point === null) {
@@ -328,14 +492,21 @@ function operation(
             if (!step.reachable) {
                 break;
             }
+            if (
+                (is<Suspend>(step.phase) && (!before.reachable || !is<Suspend>(before.phase))) ||
+                (is<Resume>(step.phase) && (!before.reachable || !is<Resume>(before.phase)))
+            ) {
+                return new Gap(application, site, 6);
+            }
+            if (!before.reachable) {
+                return new Gap(application, site, 1);
+            }
             if (!checks(SiteCheck.fromEvent(before), SiteCheck.fromEvent(step))) {
                 return new Gap(application, site, 9);
             }
-            if (!coversFailure(requirements.declared().written, application, before, step)) {
-                return new Gap(application, site, 5);
-            }
-            if (step.resumesWaiting && !before.resumesWaiting) {
-                return new Gap(application, site, 6);
+            const difference = routes.difference(before, step);
+            if (difference !== 0) {
+                return new Gap(application, site, difference);
             }
             if (is<ExpressionRef>(node) && is<ExpressionRef>(local)) {
                 const a: borrow<PublishedExpression> = open.expression(node).kind;
@@ -344,9 +515,9 @@ function operation(
                     if (!is<Invoke<Use, Invocation>>(b)) {
                         return new Gap(application, site, 4);
                     }
-                    const difference = invocation(requirements, own, site, a, b);
-                    if (difference !== 0) {
-                        return new Gap(application, site, difference);
+                    const callDifference = invocation(requirements, own, site, a, b);
+                    if (callDifference !== 0) {
+                        return new Gap(application, site, callDifference);
                     }
                 }
             }
@@ -359,11 +530,11 @@ function operation(
     return null;
 }
 
-function correspondingEnd(written: Written, application: BodyId, a: End, b: End): boolean {
+function correspondingEnd(routes: Routes, a: End, b: End): boolean {
     const left = endBinding(a);
     const right = endBinding(b);
     if (left !== null) {
-        const local = written.binding(application, left);
+        const local = routes.written.binding(routes.application, left);
         if (right === null || local === null || local.position !== right.position) {
             return false;
         }
@@ -384,7 +555,11 @@ function correspondingEnd(written: Written, application: BodyId, a: End, b: End)
             components(a.value.path, b.value.path)
         );
     }
-    return is<EndRange>(a) ? is<EndRange>(b) : is<EndOffer>(a) ? is<EndOffer>(b) : is<ReleaseStorage>(b);
+    return is<EndRange>(a)
+        ? is<EndRange>(b) && routes.point(a.bounds, b.bounds)
+        : is<EndOffer>(a)
+          ? is<EndOffer>(b)
+          : is<ReleaseStorage>(b);
 }
 
 // A zero denotes the continuation outside this plan. All other numbers are
@@ -435,20 +610,54 @@ function connection(
     return pairs.lookup(tail(open, left), tail(member, right)) !== null;
 }
 
+function mark(bits: mut<Uint32Vector>, step: StepRef | null): void {
+    if (step !== null) {
+        bits.replace(step.position, 1);
+    }
+}
+
+// A general plan holds tails for several exits. Follow failures only from
+// the chosen start. A failure may itself enter a shorter tail of this plan.
+function reached(plan: General, start: StepRef): Uint32Vector {
+    let bits = zeros(start.position + 1);
+    mark(bits, start);
+    for (let end = start.position + 1; end !== 0; end -= 1) {
+        const i = end - 1;
+        if (bits.at(i) === 0) {
+            continue;
+        }
+        const row = rowAt(plan.steps, i);
+        if (is<Action>(row)) {
+            mark(bits, row.success);
+        } else {
+            mark(bits, row.yes);
+            mark(bits, row.no);
+            mark(bits, row.join);
+        }
+    }
+    return move(bits);
+}
+
 // Two independent entries can share a tail. Preserve all matches until the
 // predecessor checks its own edges, without enumerating paths through guards.
 function region(
-    written: Written,
-    application: BodyId,
+    routes: Routes,
     joined: General,
+    source: StepRef,
     closed: General,
+    start: StepRef,
     member: Uint32Vector,
 ): boolean {
-    let open = new Uint32Vector(rowCount(joined.steps));
+    const left = reached(joined, source);
+    const right = reached(closed, start);
+    let open = new Uint32Vector(left.count());
     let pairs = new PairIndex();
     pairs.insert(0, 0, 0);
-    let matched = zeros(member.count());
-    for (let j: uint32 = 0; j < rowCount(joined.steps); j += 1) {
+    for (let j: uint32 = 0; j < left.count(); j += 1) {
+        if (left.at(j) === 0) {
+            open.append(0);
+            continue;
+        }
         const before = rowAt(joined.steps, j);
         let retained = j + 1;
         if (is<Action>(before)) {
@@ -461,8 +670,8 @@ function region(
             retained = arm(open, before.yes, before.no, retained);
         }
         let hasWork = false;
-        for (let i: uint32 = 0; retained === j + 1 && i < member.count(); i += 1) {
-            if (member.at(i) !== i + 1) {
+        for (let i: uint32 = 0; retained === j + 1 && i < right.count(); i += 1) {
+            if (right.at(i) === 0 || member.at(i) !== i + 1) {
                 continue;
             }
             const step = rowAt(closed.steps, i);
@@ -472,7 +681,7 @@ function region(
                     is<Install>(before.work) ||
                     is<Install>(step.work) ||
                     !sameSite(before.site, step.site) ||
-                    !correspondingEnd(written, application, before.work, step.work)
+                    !correspondingEnd(routes, before.work, step.work)
                 ) {
                     continue;
                 }
@@ -480,13 +689,17 @@ function region(
                 const a: borrow<Departure | null> = before.failure;
                 const b: borrow<Departure | null> = step.failure;
                 if (
-                    (b !== null && (a === null || !continues(written, application, a, b))) ||
+                    (b !== null &&
+                        (a === null ||
+                            !continues(routes.written, routes.application, a, b) ||
+                            !routes.entry(a.entry, b.entry))) ||
                     !connection(pairs, open, member, before.success, step.success)
                 ) {
                     continue;
                 }
             } else if (
                 is<Action>(step) ||
+                !routes.guard(before.sample, step.sample) ||
                 !connection(pairs, open, member, before.yes, step.yes) ||
                 !connection(pairs, open, member, before.no, step.no) ||
                 !connection(pairs, open, member, before.join, step.join)
@@ -494,47 +707,13 @@ function region(
                 continue;
             }
             pairs.insert(j + 1, i + 1, 1);
-            matched.replace(i, 1);
         }
         if (is<Action>(before) && !hasWork) {
             retained = tail(open, before.success);
         }
         open.append(retained);
     }
-    for (let i: uint32 = 0; i < member.count(); i += 1) {
-        if (member.at(i) === i + 1 && matched.at(i) === 0) {
-            return false;
-        }
-    }
-    return true;
-}
-
-function exits(written: Written, path: uint32, joined: SelectedBody, closed: SelectedBody, count: uint32): Gap | null {
-    const a = joined.regions();
-    const b = closed.regions();
-    for (let i: uint32 = 0; i < rowCount(b); i += 1) {
-        const member = rowAt(b, i);
-        const kept = memberSteps(member, count);
-        let matched = false;
-        for (let j: uint32 = 0; j < rowCount(a); j += 1) {
-            if (region(written, closed.id, rowAt(a, j), member, kept)) {
-                matched = true;
-                break;
-            }
-        }
-        if (!matched) {
-            for (let j: uint32 = 0; j < rowCount(member.steps); j += 1) {
-                const row = rowAt(member.steps, j);
-                if (is<Action>(row) && !is<Install>(row.work)) {
-                    const place = endBinding(row.work);
-                    if (place === null || place.position < count) {
-                        return new Gap(closed.id, new Site(path, new ExitSite(i, j)), 11);
-                    }
-                }
-            }
-        }
-    }
-    return null;
+    return connection(pairs, open, member, source, start);
 }
 
 function needsCovered(
@@ -606,7 +785,7 @@ export function uncovered(
     if (b.fails && !a.fails) {
         return new Gap(application, result, 5);
     }
-    if (closed.canSuspend && !joined.canSuspend) {
+    if ((closed.canSuspend && !joined.canSuspend) || (closed.initial !== null && joined.initial === null)) {
         return new Gap(application, result, 6);
     }
     for (let i: uint32 = 0; i < source.bindingCount; i += 1) {
@@ -636,18 +815,26 @@ export function uncovered(
             return new Gap(application, new Site(path, ref), 3);
         }
     }
+    const routes = new Routes(
+        needs.written,
+        requirements.events(),
+        joined.plan(),
+        closed.plan(),
+        application,
+        path,
+        member.bindingCount,
+    );
     for (let i: uint32 = 0; i < source.statementCount; i += 1) {
-        const gap = operation(requirements, own, path, joined, closed, new StatementRef(joined.owner, i));
+        const gap = operation(requirements, routes, own, path, joined, closed, new StatementRef(joined.owner, i));
         if (gap !== null) {
             return gap;
         }
     }
     for (let i: uint32 = 0; i < source.expressions.count(); i += 1) {
-        const gap = operation(requirements, own, path, joined, closed, joined.expressionRef(i));
+        const gap = operation(requirements, routes, own, path, joined, closed, joined.expressionRef(i));
         if (gap !== null) {
             return gap;
         }
     }
-    const missing = needsCovered(requirements, own, path, joined, application);
-    return missing ?? exits(needs.written, path, joined, closed, member.bindingCount);
+    return needsCovered(requirements, own, path, joined, application);
 }

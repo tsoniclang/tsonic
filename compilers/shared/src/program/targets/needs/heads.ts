@@ -205,21 +205,31 @@ export function callee(program: Program, need: Need): DeclarationId | null {
     return null;
 }
 
+function follow(program: Program, ranges: Ranges, call: Call, stack: mut<IdList<Declaration>>): void {
+    const key = call.open;
+    if (is<RequirementKey>(key)) {
+        ranges.follow(program, key, stack);
+    } else if (is<InstanceKey>(key) && !key.made()) {
+        stack.append(key.declaration());
+    }
+}
+
 // Growth is a question about the written declarations, including mutual
 // recursion. Never infer it from the depth of a selected call tree.
-function expands(program: Program, needs: Needs, id: NeedId): boolean {
+function expands(program: Program, needs: Needs, id: NeedId, ranges: Ranges): boolean {
     const need = needs.at(id);
     const fact: borrow<Fact> = need.fact;
     if (!is<Call>(fact)) {
         return false;
     }
     const key = fact.open;
-    if (!is<InstanceKey>(key) || key.made()) {
+    if (key === null || (is<InstanceKey>(key) && key.made())) {
         return false;
     }
+    const actuals = is<RequirementKey>(key) ? key.actuals : key.actuals;
     let nested = false;
-    for (let i: uint32 = 0; i < key.actuals.count; i += 1) {
-        const arg = program.types.argument(key.actuals, i);
+    for (let i: uint32 = 0; i < actuals.count; i += 1) {
+        const arg = program.types.argument(actuals, i);
         if (program.types.open(arg) && !is<Variable>(program.types.at(arg).shape)) {
             nested = true;
         }
@@ -229,7 +239,7 @@ function expands(program: Program, needs: Needs, id: NeedId): boolean {
     }
     let seen = new PairIndex();
     let stack = new IdList<Declaration>();
-    stack.append(key.declaration());
+    follow(program, ranges, fact, stack);
     while (stack.count() !== 0) {
         const target = stack.pop();
         if (target.same(need.own)) {
@@ -241,11 +251,9 @@ function expands(program: Program, needs: Needs, id: NeedId): boolean {
         const calls = needs.of(target);
         for (let i: uint32 = 0; i < calls.count(); i += 1) {
             const called = needs.at(calls.at(i));
-            if (is<Call>(called.fact)) {
-                const current = callee(program, called);
-                if (current !== null) {
-                    stack.append(current);
-                }
+            const operation: borrow<Fact> = called.fact;
+            if (is<Call>(operation)) {
+                follow(program, ranges, operation, stack);
             }
         }
     }
@@ -270,7 +278,8 @@ export class Questions {
         for (let i: uint32 = 0; i < needs.count(); i += 1) {
             const id = new Id<Need>(i);
             const need = needs.at(id);
-            const range = ranges.at(program, id, need, new CallRange(expands(program, needs, id)));
+            const call = new CallRange(expands(program, needs, id, ranges));
+            const range = ranges.at(program, id, need, call);
             const answer = language.answer(need, range);
             if (is<Parameter>(answer)) {
                 language.rules().at(answer.rule);
@@ -520,7 +529,9 @@ export function include(requests: mut<List<Request>>, program: Program, question
 }
 
 function sameTest(a: TestAnswer, b: TestAnswer): boolean {
-    if (a.constant !== b.constant || a.yes.count() !== b.yes.count()) {
+    const x = a.constant;
+    const y = b.constant;
+    if ((x === null ? y !== null : y === null || x !== y) || a.yes.count() !== b.yes.count()) {
         return false;
     }
     for (let i: uint32 = 0; i < a.yes.count(); i += 1) {

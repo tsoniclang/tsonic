@@ -136,6 +136,8 @@ export function genericCases() {
         arithmeticProof,
         loanLayout,
         failureFinally,
+        differentExit,
+        boundRecursion,
     ];
 }
 
@@ -424,6 +426,67 @@ function loanLayout(api) {
     );
     assert.equal(boxes.length, 2);
     assert.equal(groups[boxes[0].number + 1], groups[boxes[1].number + 1]);
+}
+
+function boundRecursion(api) {
+    const { assembly, selected, rows } = subjectRows(
+        api,
+        `
+        interface Rule { score(): int32; }
+        class Wrap<N extends comptime<int32>> implements Rule {
+            score(): int32 {
+                if (N === 0) return 0;
+                const next = N - 1;
+                return visit<Wrap<next>>(new Wrap<next>());
+            }
+        }
+        function visit<T extends Rule>(item: T): int32 { return item.score(); }
+        export function run(): int32 { return visit<Wrap<2>>(new Wrap<2>()); }
+    `,
+        "score",
+    );
+    assert.ok(rows.length >= 2);
+    for (const row of rows) {
+        assert.equal(api.growingCall(assembly, selected, row.number), true);
+    }
+}
+
+function differentExit(api) {
+    const { assembly, selected, rows } = subjectRows(
+        api,
+        `
+        class File { @drop close(this: mut<File>): void {} }
+        function finish<T>(x: owned<T>, stop: boolean): void {
+            if (stop) { return; }
+        }
+        export function run(stop: boolean): void {
+            finish<File>(new File(), stop);
+            finish<int32>(1, stop);
+        }
+    `,
+        "finish",
+    );
+    assert.equal(rows.length, 2);
+    const needs = api.coverageNeeds(assembly, selected);
+    const property = row => api.coverageProperty(assembly, selected, needs, row.number);
+    const plan = api.coveragePlan(needs, selected, rows[0].number);
+    const exits = plan.entries.filter(entry => api.variantStart(entry.start) === "StepRef");
+    const empty = plan.entries.find(entry => api.variantStart(entry.start) === "NoWork");
+    assert.ok(empty);
+    assert.ok(exits.length >= 2);
+    assert.deepEqual(rows.map(property), [0, 0]);
+    // Keep the action in the plan and the other exit unchanged. Only the
+    // particular entry has lost the end owed by the File application.
+    for (const entry of exits) {
+        const original = entry.start;
+        entry.start = empty.start;
+        assert.deepEqual(
+            rows.map(property).sort((a, b) => a - b),
+            [0, 11],
+        );
+        entry.start = original;
+    }
+    assert.deepEqual(rows.map(property), [0, 0]);
 }
 
 function failureFinally(api) {

@@ -1,6 +1,7 @@
 import { ValueUses } from "../../../src/program/targets/parameters/uses.js";
 import { Definitions } from "../../../src/program/targets/definitions.js";
 import { Groups } from "../../../src/program/targets/needs/groups.js";
+import { uncovered } from "../../../src/program/targets/needs/coverage.js";
 import { Needs } from "../../../src/program/targets/needs/sites.js";
 import { Requirements } from "../../../src/program/targets/needs/carry.js";
 import {
@@ -40,7 +41,7 @@ import type {
     ModuleConstantId,
 } from "../../../src/core/storage/key.js";
 import { BindingRef, ExpressionRef, StatementRef } from "../../../src/core/bodies/structure.js";
-import { type borrow, Error, is, move, type mut, type uint32 } from "../../../src/platform/core.js";
+import { type borrow, Error, is, move, type mut, type origins, type uint32 } from "../../../src/platform/core.js";
 import { type List, appendRow, createList, rowAt, rowCount } from "../../../src/platform/list.js";
 import { FieldPart, type TypeContents } from "../../../src/program/types/type-contents.js";
 import { kindList, kindUnion } from "../../../src/types/domains/domains.js";
@@ -434,7 +435,8 @@ export function supplierTests(assembly: Assembly, selected: Selection, number: u
         if (answer === null || (answer.constant === null) !== (answer.yes.count() !== 0)) {
             throw new Error("Incomplete closed test");
         }
-        let result: uint32 = answer.constant === true ? 1 : 0;
+        const fixed = answer.constant;
+        let result: uint32 = fixed !== null && fixed ? 1 : 0;
         if (answer.constant === null) {
             result = answer.yes.count() + 1;
             for (let j: uint32 = 0; j < answer.yes.count(); j += 1) {
@@ -573,6 +575,27 @@ export function branchEnds(assembly: Assembly, selected: Selection, number: uint
     return move(result);
 }
 
+// The JS harness damages one entry of the written plan without changing
+// the verified member or making a writable view available to a target.
+export function coverageNeeds(assembly: Assembly, selected: Selection): origins<Needs, assembly | selected> {
+    return new Needs(assembly.program, selected);
+}
+
+export function coveragePlan(needs: Needs, selected: Selection, number: uint32): borrow<Cleanup, needs | selected> {
+    const id = new Id<InstanceKey>(number);
+    return needs.written.body(selected, needs.written.form(id)).plan();
+}
+
+export function coverageProperty(assembly: Assembly, selected: Selection, needs: Needs, number: uint32): uint32 {
+    const program: borrow<Program> = assembly.program;
+    const id = new Id<InstanceKey>(number);
+    const language = new TestLanguage();
+    const requirements = new Requirements(program, selected, needs, null, language);
+    const joined = needs.written.body(selected, needs.written.form(id));
+    const gap = uncovered(program, selected, needs, requirements, joined, id);
+    return gap === null ? 0 : gap.property;
+}
+
 export function writtenRequirements(assembly: Assembly, selected: Selection, number: uint32): List<uint32> {
     const definitions = new Definitions(assembly.program, selected);
     const id = new Id<InstanceKey>(number);
@@ -606,6 +629,25 @@ export function writtenRequirements(assembly: Assembly, selected: Selection, num
         appendRow(result, written.binding(rowAt(written.signature.parameters, i)).type.position);
     }
     return move(result);
+}
+
+export function growingCall(assembly: Assembly, selected: Selection, number: uint32): boolean {
+    const program: borrow<Program> = assembly.program;
+    const own = program.rows.sourceOwner(new Id<InstanceKey>(number));
+    if (own === null) {
+        throw new Error("Missing source owner");
+    }
+    const needs = new Needs(program, selected);
+    const language = new TestLanguage();
+    const requirements = new Requirements(program, selected, needs, null, language);
+    const declared = needs.of(own);
+    for (let i: uint32 = 0; i < declared.count(); i += 1) {
+        const key = declared.at(i);
+        if (is<CallNeed>(needs.at(key).fact) && requirements.range(key).expands) {
+            return true;
+        }
+    }
+    return false;
 }
 
 export function requirementEffects(assembly: Assembly, selected: Selection, number: uint32): List<boolean> {

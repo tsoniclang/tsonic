@@ -106,7 +106,7 @@ class Solver {
     private empty: List<Supplier>;
     values: List<List<Supplier>>;
 
-    constructor(program: Program, selected: Selection, needs: Needs, language: Language) {
+    constructor(program: Program, selected: Selection, needs: Needs, language: Language, groups: Groups) {
         this.program = program;
         this.needs = needs;
         this.methods = new MethodInputs(program);
@@ -133,10 +133,11 @@ class Solver {
             if (selected.facts.index.body(i)) {
                 const owner = program.rows.sourceOwner(id);
                 if (owner !== null) {
-                    this.source.insert(owner.position, 0, i);
+                    const representative = methodBody(groups, id);
+                    this.source.insert(owner.position, 0, representative.position);
                     const key = program.instance(id).application;
                     if (key.owner !== null) {
-                        this.shapes.insert(owner.position, key.owner.position, i);
+                        this.shapes.insert(owner.position, key.owner.position, representative.position);
                     }
                 }
             }
@@ -633,6 +634,10 @@ function selectedTarget(groups: Groups, target: InstanceId | ExternalId | null):
     if (is<Id<ExternalKey>>(target)) {
         return groups.external(target) ?? target;
     }
+    return methodBody(groups, target);
+}
+
+function methodBody(groups: Groups, target: InstanceId): InstanceId {
     const group = groups.body(target);
     if (!is<Id<InstanceKey>>(group)) {
         throw new Error("A method cannot be represented by an arrow");
@@ -746,7 +751,7 @@ export class Requirements {
     ) {
         const groups = new Groups(program, selected, needs, move(links));
         const uses = new Uses(program, selected, needs);
-        let result = new Solver(program, selected, needs, language);
+        let result = new Solver(program, selected, needs, language, groups);
         closedUses(program, selected, result, groups, uses);
         result.solve(language);
         result.closeApplications(selected, language);

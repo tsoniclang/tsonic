@@ -33,7 +33,7 @@ import { Error, type borrow, is, move, type mut, type uint32 } from "../../../pl
 import { type List, appendRow, createList, popRow, rowAt, rowCount } from "../../../platform/list.js";
 import type { Program } from "../../rows/program.js";
 import { RequirementKey } from "../../../core/storage/key.js";
-import { Declared, type InputHome, type Invocation } from "../control/bodies.js";
+import { Declared, type InputHome, type Invocation, type Target as PublishedTarget } from "../control/bodies.js";
 import {
     type Access,
     type Activation,
@@ -377,7 +377,7 @@ export function formalMode(
         const first: uint32 = received && !signature.receiver ? 1 : 0;
         return position < first ? null : program.input(program.at(signature.inputs, position - first)).content;
     }
-    const target = call.target;
+    const target: borrow<PublishedTarget> = call.target;
     if (is<Declared>(target) && received) {
         if (position === 0) {
             const key = target.key;

@@ -1,4 +1,8 @@
-/** [lld] Internal declaration heads, substitution and propagation work. */
+/** [lld] Internal declaration heads, substitution and propagation work.
+ * Test growth on the graph of declarations. For a nested open argument,
+ * follow direct calls to the declaration and bound calls through the member
+ * of each admitted implementation. Mark expansion on a path back to its
+ * owner. Visit each declaration once per walk, independently of applications. */
 import type { Arguments } from "./substitution.js";
 import { design } from "../../../design.js";
 import type { IdList } from "../../../base/identity/list.js";

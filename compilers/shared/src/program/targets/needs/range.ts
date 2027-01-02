@@ -3,7 +3,7 @@ import { Uint32Vector } from "../../../base/identity/uint32-vector.js";
 import { Arena } from "../../../base/identity/arena.js";
 import { PairIndex } from "../../../base/identity/pair-index.js";
 import { RequirementKey } from "../../../core/storage/key.js";
-import type { DeclarationId } from "../../../names/declarations/declaration.js";
+import type { DeclarationId, Declaration } from "../../../names/declarations/declaration.js";
 import type { StaticContract, Implementation, StaticMember } from "../../rows/program.js";
 import type { Program } from "../../rows/program.js";
 import { type Fact, Call, type Need, type NeedId } from "./need.js";
@@ -388,6 +388,23 @@ export class Ranges {
         this.ends = new PairIndex();
         this.byNeed = new PairIndex();
         this.rows = new Arena<Range>();
+    }
+
+    follow(program: Program, required: RequirementKey, pending: mut<IdList<Declaration>>): void {
+        const role = interfaceOf(program, required.contract);
+        if (role === null) {
+            throw new Error("A member needs an interface contract");
+        }
+        const member = memberPosition(program, required);
+        for (let i: uint32 = 0; i < this.index.count(role.declaration); i += 1) {
+            const item = rowAt(program.rows.implementations, this.index.at(role.declaration, i));
+            if (match(program, item.actuals, role.actuals) !== 0) {
+                const proof = rowAt(item.methods, member);
+                if (proof !== null) {
+                    pending.append(proof.method);
+                }
+            }
+        }
     }
 
     get(id: NeedId): borrow<Range, this> {

@@ -409,7 +409,8 @@ export class Templates {
         for (let i: uint32 = 0; i < bindings.count(); i += 1) {
             const id = bindings.declarationAt(i);
             if (headers.hasBody(bindings, id) && generic(bindings, headers, id)) {
-                if (expected === 0 || this.owners.lookup(id.position, 0) !== 0) {
+                const groupId = this.owners.lookup(id.position, 0);
+                if (expected === 0 || groupId === null || groupId !== 0) {
                     throw new Error("Definition belongs to a different proof");
                 }
                 const position = this.proof(0).root(id).position;

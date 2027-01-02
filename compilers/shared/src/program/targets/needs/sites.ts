@@ -44,7 +44,16 @@ import {
     type Invocation,
     type SelectedBody,
 } from "../control/bodies.js";
-import { type Work, type Step, Action, EndOffer, EndRange, EndValue, Install } from "../control/cleanup.js";
+import {
+    type Work,
+    type General,
+    type Step,
+    Action,
+    EndOffer,
+    EndRange,
+    EndValue,
+    Install,
+} from "../control/cleanup.js";
 import type { Event, Use } from "../control/events.js";
 import {
     Call,
@@ -299,7 +308,7 @@ class Collect {
     }
 
     private exits(this: mut<Collect>, body: SelectedBody, path: uint32): void {
-        const regions = body.regions();
+        const regions: borrow<List<General>> = body.plan().generals;
         for (let i: uint32 = 0; i < rowCount(regions); i += 1) {
             const steps: borrow<List<Step>> = rowAt(regions, i).steps;
             for (let j: uint32 = 0; j < rowCount(steps); j += 1) {

@@ -851,8 +851,8 @@ export class CleanupPlan {
         return move(result);
     }
 
-    regions(): borrow<List<General>, this> {
-        return this.all.generals;
+    plan(): borrow<Cleanup, this> {
+        return this.all;
     }
 
     project(retained: List<BindingRef>, through: Uint32Vector | null): Cleanup {
