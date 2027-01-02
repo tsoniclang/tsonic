@@ -93,15 +93,23 @@ export class Call {
 export class Operate implements ImplicitlyCopyable {
     readonly operation: OpenForm;
     readonly second: TypeId | null;
-    constructor(operation: OpenForm, right: TypeId | null) {
+    /** When only the destination varies it owns the need.
+     * The second term then names the fixed input of the conversion. */
+    readonly destinationFirst: boolean;
+    constructor(operation: OpenForm, right: TypeId | null, fixedInput: TypeId | null) {
         this.operation = operation;
-        this.second = openSecond(operation, right);
+        this.destinationFirst = fixedInput !== null;
+        this.second = fixedInput ?? openSecond(operation, right);
     }
 
     same(other: Operate): boolean {
         const a = this.second;
         const b = other.second;
-        return (a === null ? b === null : b !== null && a.same(b)) && sameOpenForm(this.operation, other.operation);
+        return (
+            this.destinationFirst === other.destinationFirst &&
+            (a === null ? b === null : b !== null && a.same(b)) &&
+            sameOpenForm(this.operation, other.operation)
+        );
     }
 }
 

@@ -1,4 +1,6 @@
 /** [lld]
+ * Read the selected identity of an arrow or named function at the
+ * corresponding member occurrence before publishing the written body.
  * Publish a narrowing only on a reachable payload projection, stamped for this body.
  * Publish a counted loop only after ruling out captures and escapes. A private counter can survive suspension. Preserve the selected frame and resumption points.
  * Preserve each staged pattern delivery and its checked destination together.

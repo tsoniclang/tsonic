@@ -1,4 +1,6 @@
 /** [lld]
+ * In a written proof retain possible cleanup of removed elements of an
+ * open collection until a concrete element supplies its end.
  * A conditional replacement uses the destination flag even if its old value needs no end.
  * Owns: Project each exit's retained actions, guard samples and observable changes
  * Use the verified completion and replacement points to place each change

@@ -6,9 +6,9 @@ import { Id } from "../../../base/identity/id.js";
 import { Uint32Vector } from "../../../base/identity/uint32-vector.js";
 import { Arena } from "../../../base/identity/arena.js";
 import { PairIndex } from "../../../base/identity/pair-index.js";
-import { RequirementKey } from "../../../core/storage/key.js";
+import { RequirementKey, OverloadKey } from "../../../core/storage/key.js";
 import type { DeclarationId, Declaration } from "../../../names/declarations/declaration.js";
-import type { StaticContract, MemberProof, StaticMember } from "../../rows/program.js";
+import type { StaticContract, MemberProof } from "../../rows/program.js";
 import type { Program } from "../../rows/program.js";
 import { type Fact, Call, type Need, type NeedId } from "./need.js";
 import { IdList } from "../../../base/identity/list.js";
@@ -209,8 +209,7 @@ class Alternatives {
         this.executor = addEffect(this.executor, method === null ? null : method.executor);
     }
 
-    contract(program: Program, member: StaticMember): Contract {
-        const signature = member.signature;
+    contract(program: Program, signature: TypeId, receiver: PassingMode | null): Contract {
         let inputs = createList<PassingMode>();
         for (let i: uint32 = 0; i < program.types.parameterCount(signature); i += 1) {
             appendRow(inputs, program.types.parameterAccess(signature, i));
@@ -218,7 +217,7 @@ class Alternatives {
         const result = program.types.resultBinding(signature);
         let lends = false;
         let keeps = false;
-        if (member.receiver !== null) {
+        if (receiver !== null) {
             for (let i: uint32 = 0; i < result.count(); i += 1) {
                 const origin = result.at(i);
                 if (origin.parameter === null) {
@@ -232,7 +231,7 @@ class Alternatives {
             this.waits ?? effectDiffers,
             this.executor ?? effectDiffers,
         );
-        return new Contract(member.receiver, move(inputs), new Loans(lends, keeps), effects);
+        return new Contract(receiver, move(inputs), new Loans(lends, keeps), effects);
     }
 }
 
@@ -440,6 +439,7 @@ function declaredRange(
     index: Implementations,
     bounds: owned<IdList<TypeRow>>,
     required: RequirementKey | null,
+    overload: OverloadKey | null,
     call: CallRange,
 ): Range {
     let admitted = new Admitted();
@@ -496,7 +496,22 @@ function declaredRange(
         if (declared === null) {
             throw new Error("No contract for a bound call");
         }
-        contract = effects.contract(program, rowAt(declared.members, member));
+        const method = rowAt(declared.members, member);
+        contract = effects.contract(program, method.signature, method.receiver);
+    } else if (overload !== null) {
+        const proof = program.rows.overloadSites.lookup(overload.site.position, overload.signature.position);
+        if (proof === null) {
+            throw new Error("Missing declared scalar alternatives");
+        }
+        const alternatives = rowAt(program.rows.overloads, proof);
+        for (let i: uint32 = 0; i < rowCount(alternatives); i += 1) {
+            effects.add(program, rowAt(alternatives, i));
+        }
+        contract = effects.contract(
+            program,
+            overload.signature,
+            program.rows.declaredSignature(overload.member).receiver,
+        );
     }
     for (let i: uint32 = 0; i < bounds.count(); i += 1) {
         const condition = program.types.at(bounds.at(i)).shape;
@@ -571,11 +586,13 @@ export class Ranges {
             const next = this.paths.count() + 2;
             path = this.paths.insert(path, bounds.at(i).position, next) ?? next;
         }
+        const overload = is<OverloadKey>(key) ? key : null;
         const member: uint32 = required === null ? 0 : required.member.position + 1;
         const number = this.rows.count();
-        const prior = this.ends.insert(path, member, number);
+        // The bounds alone do not describe the winners of a lexical overload.
+        const prior = overload === null ? this.ends.insert(path, member, number) : this.byNeed.lookup(id.position, 0);
         if (prior === null) {
-            this.rows.add(declaredRange(program, this.index, move(bounds), required, call));
+            this.rows.add(declaredRange(program, this.index, move(bounds), required, overload, call));
         }
         const chosen = prior ?? number;
         const first = this.byNeed.insert(id.position, 0, chosen);

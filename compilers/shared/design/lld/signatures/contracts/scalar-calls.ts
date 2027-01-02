@@ -5,7 +5,7 @@
 
 import { design } from "../../design.js";
 import type { DeclarationId } from "../../names/declarations/declaration.js";
-import { type ImplicitlyCopyable, type mut, type owned, type uint32 } from "../../platform/core.js";
+import { type borrow, type ImplicitlyCopyable, type mut, type owned, type uint32 } from "../../platform/core.js";
 import type { NodeId } from "../../syntax/nodes/node.js";
 import type { TypeId, TypeRange } from "../../types/rows/type-rows.js";
 
@@ -56,6 +56,20 @@ export class ScalarCalls {
     }
 
     publish(this: mut<ScalarCalls>, site: NodeId, signature: TypeId, proof: owned<Coverage>): void {
+        design();
+    }
+
+    /** [lld] Enumerate lexical proofs, including alternatives with no selected caller. */
+    count(): uint32 {
+        design();
+    }
+    site(position: uint32): uint32 {
+        design();
+    }
+    signature(position: uint32): uint32 {
+        design();
+    }
+    proof(position: uint32): borrow<Coverage, this> {
         design();
     }
 

@@ -26,6 +26,9 @@
  * A binary requirement keeps the declared call. At its own site a closed
  * member can instead have a verified binary operation or string join. Require
  * the same two inputs, operation and contract before accepting that answer.
+ * A whole-place end can specialize to storage release on the same
+ * binding. A suffix end needs the same bounds point and never maps to
+ * release of the collection.
  * Every end, including an added home for a temporary, must have a corresponding end.
  * A failure retains its own pending mode, arrival and continuation.
  * No copy of the facts of a closed body is needed. Check the signature, declared places, operations

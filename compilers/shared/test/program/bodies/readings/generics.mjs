@@ -141,6 +141,8 @@ export function genericCases() {
         callChoices,
         fieldOperations,
         joinedStorage,
+        collectionEnds,
+        writtenResults,
         boundLiterals,
         publishedLiterals,
         boundRecursion,
@@ -566,6 +568,71 @@ function fieldOperations(api) {
         const assembly = checked(api, { library: true, source });
         const selected = api.textSelection(assembly, "run");
         assert.deepEqual(api.fieldOperations(assembly, selected), [1, 0]);
+    }
+}
+
+function writtenResults(api) {
+    const source = `
+        import { Sequence } from "lang:sequences";
+        function* two<T>(a: owned<T>, b: owned<T>): Sequence<T> {
+            yield move(a); yield move(b);
+        }
+        function digit<I extends uint32 | uint64>(code: uint32): I { return I(code - 48); }
+        export function run(): void {
+            for (const x of two<string>("a", "b")) { break; }
+            for (const x of two<int32>(1, 2)) { break; }
+            digit<uint32>(50); digit<uint64>(49);
+        }
+    `;
+    for (const name of ["two", "digit"]) {
+        const { assembly, selected, rows } = subjectRows(api, source, name);
+        assert.equal(rows.length, 2, name);
+        for (const { number } of rows) {
+            assert.equal(api.writtenResult(assembly, selected, number), true, name);
+            if (name === "digit") {
+                assert.equal(api.destinationOperations(assembly, selected, number), 1);
+            }
+        }
+    }
+}
+
+function collectionEnds(api) {
+    const source = `
+        class Item implements Clone {
+            [operators.clone](this: Item): Item { return new Item(); }
+            @drop close(this: mut<Item>): void {}
+        }
+        function leave<T>(items: owned<T[]>): void {
+            for (const x of move(items)) { break; }
+        }
+        function shorten<T extends Clone>(items: mut<T[]>, n: uint32, seed: T): void {
+            items.resize(n, seed);
+        }
+        export function run(n: uint32): void {
+            let a: Item[] = [new Item(), new Item()]; let b: string[] = ["a", "b"];
+            shorten<Item>(a,n,new Item()); shorten<string>(b,n,"s");
+            leave<Item>(move(a)); leave<string>(move(b));
+        }
+    `;
+    for (const name of ["leave", "shorten"]) {
+        const { assembly, selected, rows } = subjectRows(api, source, name);
+        const needs = api.coverageNeeds(assembly, selected);
+        assert.equal(rows.length, 2, name);
+        for (const { number } of rows) {
+            const open = api.coveragePlan(needs, selected, number);
+            const kinds = [];
+            for (const region of open.regions) {
+                if (region && api.variantRegion(region.form) === "Ordered") {
+                    for (const end of region.form.value.ends) kinds.push(api.variantWork(end.work));
+                }
+            }
+            for (const step of open.generals.flatMap(item => item.steps)) {
+                if (api.variantStep(step) === "Action") kinds.push(api.variantWork(step.value.work));
+            }
+            assert.equal(kinds.includes("EndRange"), name === "shorten", name);
+            if (name === "leave") assert.ok(kinds.includes("EndValue"));
+            assert.equal(api.coverageProperty(assembly, selected, needs, number), 0, name);
+        }
     }
 }
 

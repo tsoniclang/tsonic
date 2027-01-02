@@ -602,7 +602,7 @@ function correspondingEnd(routes: Routes, a: End, b: End): boolean {
     // Ownership has already been paired above. An end can specialize to
     // releasing the same storage without any element or user cleanup.
     if (is<ReleaseStorage>(b)) {
-        return is<ReleaseStorage | EndRange>(a) || (is<EndValue>(a) && rowCount(a.value.path) === 0);
+        return is<ReleaseStorage>(a) || (is<EndValue>(a) && rowCount(a.value.path) === 0);
     }
     if (is<EndValue>(a)) {
         return (

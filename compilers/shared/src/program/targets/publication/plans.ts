@@ -310,10 +310,6 @@ function duty(request: Request, id: ActionId): Work {
         throw new Error("Cleanup action has no local owner");
     }
     const local = view.binding(slot);
-    if (!semantic) {
-        return new ReleaseStorage(local);
-    }
-    const type = code.body.slot(slot).type;
     if (is<EndRemaining>(work)) {
         const live = code.remaining(work.parts).live;
         if (is<Range>(live)) {
@@ -324,7 +320,15 @@ function duty(request: Request, id: ActionId): Work {
             );
         }
     }
-    return ending(request, new Location(local, createList<Component>()), type, view.declaredSlot(slot));
+    if (!semantic) {
+        return new ReleaseStorage(local);
+    }
+    return ending(
+        request,
+        new Location(local, createList<Component>()),
+        code.body.slot(slot).type,
+        view.declaredSlot(slot),
+    );
 }
 
 class Segment implements ImplicitlyCopyable {

@@ -1,4 +1,6 @@
 /** [lld]
+ * The subject of a conversion is its input when open and otherwise
+ * the open destination. Preserve the other term and the direction.
  * Read the needs of every definition from its joined body, and the fields and heads of its class.
  * One walk in source order over the function and then its arrows. Read only expressions, bindings,
  * statements and exits that exist already with their open types and call keys.

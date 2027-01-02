@@ -2,6 +2,9 @@
  * What the declarations admit for the subject of a need. Neither the calls of the program nor their
  * number enter. Read the bounds of the parameter, and for each bound the implementations in the program
  * and its libraries: used, unused, native and conditional ones.
+ * An overload contract uses the open signature at its own lexical site.
+ * Combine the effects of every winner in the checked scalar coverage.
+ * Distinguish calls with the same bounds and different winners.
  * A target reads the kinds of types here and decides on which level its language covers them all.
  */
 import { design } from "../../../design.js";

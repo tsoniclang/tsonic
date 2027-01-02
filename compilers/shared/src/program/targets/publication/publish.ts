@@ -98,6 +98,7 @@ import {
 import { type Target as ProofTarget } from "../../../core/operations/call.js";
 import { Advance, Choose as Decision } from "../../../core/operations/control.js";
 import { taskPrefix } from "./reachability.js";
+import { Members } from "./members.js";
 import type { BodyId, ClosureKey, InstanceKey } from "../../../core/storage/key.js";
 import { roleImplicitCopy, roleResult } from "../../../core/storage/origin.js";
 import { Error, type borrow, is, move, type mut, type owned, type uint32 } from "../../../platform/core.js";
@@ -773,7 +774,12 @@ function expression(
         return parts === null ? missingObservation(view, id) : new Interpolate<Use>(move(parts));
     }
     if (is<FunctionValue<Child>>(op)) {
-        return new FunctionValue<Use>(op.functionId, operands(view, op.captures), view.point(op.complete));
+        const stamp = view.stamp;
+        const target = is<Members>(stamp) ? stamp.functionValue(id.position) : op.functionId;
+        if (target === null) {
+            return missingObservation(view, id);
+        }
+        return new FunctionValue<Use>(target, operands(view, op.captures), view.point(op.complete));
     }
     if (is<InvocationNode<Child, ProofTarget>>(op)) {
         const call = invocation(view, id, suppliers, storage);

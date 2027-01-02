@@ -208,6 +208,10 @@ export class ProgramRows {
      * supplied the complete proof. Lookup of a path uses this name and the original path. */
     implementations: List<Implementation>;
     operators: List<BinaryMethod>;
+    /** [lld] All proved scalar winners by lexical site and open signature.
+     * An unused winner contributes to effects without selecting its body. */
+    overloadSites: PairIndex;
+    overloads: List<List<MemberProof>>;
     hooks: PairIndex;
     enclosing: PairIndex;
     receiverAliases: PairIndex;

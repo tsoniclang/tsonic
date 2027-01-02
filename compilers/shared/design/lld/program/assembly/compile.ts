@@ -14,6 +14,8 @@
  * Close the proofs of native bounds and checked captures after layout construction and before handing off the program.
  * After evaluation discard all provisional proofs. Own a fresh symbolic Demand alongside the closed
  * Demand through Bodies.finish. Never publish the demands or use either to interpret the other's ids.
+ * Publish member effects for the winners of each checked scalar call.
+ * Index by lexical call and open signature, retaining unused winners.
  * Owns: Sequence the stages, check every selected body and publish reachable instances
  * Excludes: Admission
  * Publish the name of every declaration printed by a closed type, including

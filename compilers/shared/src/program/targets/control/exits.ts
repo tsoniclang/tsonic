@@ -191,7 +191,7 @@ function required(
         }
         return scope.selected.ends.captures(program, closure);
     }
-    return type !== null && is<Cleanup>(program.cleanup(type));
+    return type !== null && (program.types.open(type) || is<Cleanup>(program.cleanup(type)));
 }
 
 export class ActionScope {

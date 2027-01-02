@@ -4,6 +4,7 @@
  * The executor, effect and loan demands include every surviving use. An occurrence without a
  * use keeps its checked proof and its declaration key. Such a key never requests an application.
  */
+import type { BodyId, ExternalId } from "../../../core/storage/key.js";
 import { design } from "../../../design.js";
 import type { Uint32Vector } from "../../../base/identity/uint32-vector.js";
 import type { BodyStamp } from "../../../core/bodies/structure.js";
@@ -44,7 +45,13 @@ export class Members {
     place(slot: SlotId): PlaceNeeds {
         design();
     }
-    /** [lld] The written call at this expression, or null if only the proof has the operation.
+    /** [lld] Project the written function occurrence into a selected
+     * application. Proof-local arrow and instance ids are never program ids. */
+    functionValue(expression: uint32): BodyId | ExternalId | null {
+        design();
+    }
+    /** [lld] A native application retains its external target. The open
+     * key remains on the corresponding need. The written call at this expression, or null if only the proof has the operation.
      * Its callback sets contain the distinct answers of every reaching member. */
     call(expression: uint32, id: OperationId, inputs: uint32, acknowledged: boolean): Invocation | null {
         design();

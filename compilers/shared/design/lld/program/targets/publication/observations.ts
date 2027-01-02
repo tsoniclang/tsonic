@@ -112,6 +112,8 @@ export class Observations {
         design();
     }
 
+    /** [lld] Read the declared signature first. Its sequence or task is
+     * distinct from the return slot inside the body. */
     resultType(closed: TypeId): TypeId {
         design();
     }

@@ -5,10 +5,17 @@ import { Id } from "../../../base/identity/id.js";
 import { PairIndex } from "../../../base/identity/pair-index.js";
 import type { Uint32Vector } from "../../../base/identity/uint32-vector.js";
 import type { Body, TemplateTypes } from "../../../core/bodies/body.js";
-import { Call } from "../../../core/bodies/expressions.js";
+import { Call, FunctionValue } from "../../../core/bodies/expressions.js";
 import { type BodyStamp, ExpressionRef, type Point } from "../../../core/bodies/structure.js";
 import type { OperationId, OperationRow } from "../../../core/operations/operation.js";
-import { InstanceKey, OverloadKey, RequirementKey } from "../../../core/storage/key.js";
+import {
+    type BodyId,
+    type ExternalId,
+    type ExternalKey,
+    InstanceKey,
+    OverloadKey,
+    RequirementKey,
+} from "../../../core/storage/key.js";
 import type { Slot, SlotId } from "../../../core/storage/slot.js";
 import type { TypeId } from "../../../types/rows/type-rows.js";
 import { Error, type borrow, is, move, type mut, type uint32 } from "../../../platform/core.js";
@@ -247,6 +254,24 @@ export class Members {
         return move(result);
     }
 
+    functionValue(expression: uint32): BodyId | ExternalId | null {
+        const original = this.open.sourceExpression(expression);
+        for (let at = this.first + 1; at !== 0; at = this.next.at(at - 1)) {
+            const number = at - 1;
+            const position = source(this.program, this.selected, number).localExpression(original);
+            if (position === null) {
+                continue;
+            }
+            const member = this.selected.body(number, new Host());
+            const site = member.expression(member.expressionRef(position));
+            const kind: borrow<PublishedExpression> = site.kind;
+            if (site.reachable && is<FunctionValue<Use>>(kind)) {
+                return kind.functionId;
+            }
+        }
+        return null;
+    }
+
     call(expression: uint32, id: OperationId, inputs: uint32, acknowledged: boolean): Invocation | null {
         if (expression >= rowCount(this.open.calls)) {
             return null;
@@ -284,20 +309,19 @@ export class Members {
             appendRow<List<CallbackSupplier> | null>(supplied, move(input));
         }
         let effects = new CallEffects(fails, executor, acknowledged, retained, move(supplied));
+        const first: borrow<Invocation | null> = calls.count() === 0 ? null : reached(this.selected, calls, 0);
         if (
             key !== null &&
             (is<RequirementKey | OverloadKey>(key) ||
                 (!key.made() &&
-                    (calls.count() === 0 ||
-                        key.actuals.open ||
-                        (key.owner !== null && this.program.types.open(key.owner)))))
+                    (first === null || !is<Id<ExternalKey>>(first.target)) &&
+                    (first === null || key.actuals.open || (key.owner !== null && this.program.types.open(key.owner)))))
         ) {
             return new Invocation(move(effects), new Declared(key), new Host(), contract(this.program, key), null);
         }
-        if (calls.count() === 0) {
+        if (first === null) {
             return null;
         }
-        const first = reached(this.selected, calls, 0);
         effects.scopedWorker = first.scopedWorker;
         return new Invocation(move(effects), copyTarget(first.target), first.domain, first.signature, first.device);
     }

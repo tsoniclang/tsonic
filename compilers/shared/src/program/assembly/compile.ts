@@ -540,6 +540,21 @@ function publishDeclarations(bindings: Bindings, headers: Headers, rows: mut<Pro
             rows.aliasNames.add(new AliasName(header.target, id, bindings.visible(id)));
         }
     }
+    const calls = headers.scalarCalls();
+    for (let i: uint32 = 0; i < calls.count(); i += 1) {
+        const proof = calls.proof(i);
+        let winners = createList<MemberProof>();
+        for (let j: uint32 = 0; j < proof.count(); j += 1) {
+            const method = proof.at(j).declaration;
+            const header = headers.at(method);
+            if (!is<CallableHeader>(header)) {
+                throw new Error("Missing signature of a proved scalar overload");
+            }
+            appendRow(winners, memberProof(headers, method, header));
+        }
+        rows.overloadSites.insert(calls.site(i), calls.signature(i), rowCount(rows.overloads));
+        appendRow(rows.overloads, move(winners));
+    }
     publishImplementations(headers, rows);
 }
 

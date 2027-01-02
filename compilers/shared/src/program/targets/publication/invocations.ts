@@ -210,10 +210,6 @@ export function invocation(
 
     const stamp: borrow<BodyStamp | Members> = view.stamp;
     if (is<Members>(stamp)) {
-        const joined = stamp.call(expression.position, id, count, proof.origin.role.same(roleAcknowledged));
-        if (joined !== null) {
-            return move(joined);
-        }
         const target = op.target;
         if (is<MachineTarget>(target)) {
             let sets = createList<List<CallbackSupplier> | null>();
@@ -229,7 +225,7 @@ export function invocation(
             );
             return new Invocation(move(effects), target, view.domain, target.type, null);
         }
-        return null;
+        return stamp.call(expression.position, id, count, proof.origin.role.same(roleAcknowledged));
     }
     const call = view.selected.index.call(view.number, id, op);
     const to = call.target;

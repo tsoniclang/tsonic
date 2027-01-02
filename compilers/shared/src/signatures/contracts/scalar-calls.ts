@@ -2,7 +2,15 @@
 // checked there. Only the compiler holds this table.
 import { PairIndex } from "../../base/identity/pair-index.js";
 import type { DeclarationId } from "../../names/declarations/declaration.js";
-import { Error, type ImplicitlyCopyable, move, type mut, type owned, type uint32 } from "../../platform/core.js";
+import {
+    Error,
+    type borrow,
+    type ImplicitlyCopyable,
+    move,
+    type mut,
+    type owned,
+    type uint32,
+} from "../../platform/core.js";
 import { appendRow, createList, type List, rowAt, rowCount } from "../../platform/list.js";
 import type { NodeId } from "../../syntax/nodes/node.js";
 import type { TypeId, TypeRange } from "../../types/rows/type-rows.js";
@@ -76,6 +84,19 @@ export class ScalarCalls {
         if (this.calls.insert(site.position, signature.position, rowCount(this.proofs)) === null) {
             appendRow(this.proofs, move(proof));
         }
+    }
+
+    count(): uint32 {
+        return this.calls.count();
+    }
+    site(position: uint32): uint32 {
+        return this.calls.leftAt(position);
+    }
+    signature(position: uint32): uint32 {
+        return this.calls.rightAt(position);
+    }
+    proof(position: uint32): borrow<Coverage, this> {
+        return rowAt(this.proofs, this.calls.valueAt(position));
     }
 
     parameters(site: NodeId, signature: TypeId): TypeRange | null {

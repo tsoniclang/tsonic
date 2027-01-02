@@ -851,6 +851,9 @@ export function callChoices(assembly: Assembly, selected: Selection, number: uin
         if (!is<CallNeed>(fact)) {
             continue;
         }
+        if (is<OverloadKey>(fact.open) && requirements.range(key).contract === null) {
+            throw new Error("A lexical overload needs the effects of all winners");
+        }
         const tag: uint32 = is<OverloadKey>(fact.open) ? 2 : is<RequirementKey>(fact.open) ? 1 : 0;
         appendRow(values, tag);
         appendRow(values, requirements.range(key).types.count());
@@ -874,6 +877,37 @@ export function callChoices(assembly: Assembly, selected: Selection, number: uin
         appendRow(values, functions);
     }
     return move(values);
+}
+
+export function writtenResult(assembly: Assembly, selected: Selection, number: uint32): boolean {
+    const program: borrow<Program> = assembly.program;
+    const id = new Id<InstanceKey>(number);
+    const needs = new Needs(program, selected);
+    const body = needs.written.body(selected, needs.written.form(id));
+    return program.types.open(body.signature.result.type);
+}
+
+export function destinationOperations(assembly: Assembly, selected: Selection, number: uint32): uint32 {
+    const program: borrow<Program> = assembly.program;
+    const id = new Id<InstanceKey>(number);
+    const own = program.rows.sourceOwner(id);
+    if (own === null) {
+        throw new Error("Missing owner of a conversion");
+    }
+    const needs = new Needs(program, selected);
+    let count: uint32 = 0;
+    for (let i: uint32 = 0; i < needs.count(); i += 1) {
+        const need = needs.at(new Id<Need>(i));
+        const fact: borrow<Fact> = need.fact;
+        if (need.own.same(own) && is<OperationNeed>(fact) && fact.destinationFirst) {
+            const input = fact.second;
+            if (input === null || !program.types.kind(input).same(kindUInt32) || !program.types.open(need.subject)) {
+                throw new Error("Reversed a conversion from a fixed type");
+            }
+            count += 1;
+        }
+    }
+    return count;
 }
 
 export function fieldOperations(assembly: Assembly, selected: Selection): List<uint32> {

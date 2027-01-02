@@ -216,6 +216,10 @@ export class ProgramRows {
     writtenAt: PairIndex;
     implementations: List<Implementation>;
     operators: List<BinaryMethod>;
+    /** All proved scalar winners by lexical site and open signature.
+     * An unused winner contributes to effects without selecting its body. */
+    overloadSites: PairIndex;
+    overloads: List<List<MemberProof>>;
     hooks: PairIndex;
     enclosing: PairIndex;
     receiverAliases: PairIndex;
@@ -287,6 +291,8 @@ export class ProgramRows {
         this.writtenAt = new PairIndex();
         this.implementations = createList<Implementation>();
         this.operators = createList<BinaryMethod>();
+        this.overloadSites = new PairIndex();
+        this.overloads = createList<List<MemberProof>>();
         this.hooks = new PairIndex();
         this.enclosing = new PairIndex();
         this.receiverAliases = new PairIndex();

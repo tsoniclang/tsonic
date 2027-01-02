@@ -485,7 +485,13 @@ class Collect {
                     if (!is<Calculation>(kind)) {
                         throw new Error("A written numeric operation lost its calculation");
                     }
-                    this.add(item.subject, new Operate(operation.form, item.right), new Site(path, kind.compute));
+                    const form = operation.form;
+                    const at = new Site(path, kind.compute);
+                    if (is<Id<TypeRow>>(form) && !this.program.types.open(item.subject)) {
+                        this.add(form, new Operate(form, null, item.subject), at);
+                    } else {
+                        this.add(item.subject, new Operate(form, item.right, null), at);
+                    }
                 }
                 calculation += 1;
             }

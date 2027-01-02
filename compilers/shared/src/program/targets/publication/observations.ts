@@ -182,7 +182,7 @@ export class Observations {
 
     resultType(closed: TypeId): TypeId {
         const open: borrow<TemplateTypes | null> = this.code.body.rows.template;
-        return this.writing && open !== null ? (open.result ?? closed) : closed;
+        return this.writing && open !== null ? (open.signature ?? open.result ?? closed) : closed;
     }
 
     readonly number: uint32;

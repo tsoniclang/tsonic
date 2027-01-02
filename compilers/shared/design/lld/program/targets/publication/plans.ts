@@ -1,4 +1,6 @@
-/** [lld] Bind checked departures to cleanup entries and their shared continuations. */
+/** [lld] Bind checked departures to cleanup entries and their shared continuations.
+ * A retained partial end of a shortened collection owns only the removed
+ * range. It never consumes the source collection. */
 
 import { design } from "../../../design.js";
 import type { uint32 } from "../../../platform/core.js";

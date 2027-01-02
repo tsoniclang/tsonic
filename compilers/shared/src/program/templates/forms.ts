@@ -12,6 +12,7 @@ import type { Demand } from "../applications/demand.js";
 import { origins } from "../applications/instantiate.js";
 import { kindVoid } from "../../types/domains/domains.js";
 import { ExpressionRef, samePoint } from "../../core/bodies/structure.js";
+import { MachineTarget } from "../../core/operations/machine.js";
 import { Call } from "../../core/operations/call.js";
 import type { OperationRow } from "../../core/operations/operation.js";
 import type { Arena } from "../../base/identity/arena.js";
@@ -170,10 +171,21 @@ function intact(body: Body, open: TemplateTypes, whole: Body): boolean {
         const id = new Id<OperationRow>(i);
         const actual = body.sourcePhase(body.structure().link(id).point);
         const expected = whole.structure().link(id).point;
+        const operation = whole.row(id).operation;
+        const selected = body.row(id).operation;
+        if (is<Call>(operation) && is<MachineTarget>(operation.target)) {
+            if (
+                !is<Call>(selected) ||
+                !is<MachineTarget>(selected.target) ||
+                !operation.target.type.same(selected.target.type)
+            ) {
+                return false;
+            }
+        }
         if (
             actual.conversion ||
             !samePoint(actual.point, expected) ||
-            (is<Call>(whole.row(id).operation) && !is<Call>(body.row(id).operation) && required(body, open, i) !== null)
+            (is<Call>(operation) && !is<Call>(selected) && required(body, open, i) !== null)
         ) {
             return false;
         }
