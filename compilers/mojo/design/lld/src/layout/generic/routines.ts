@@ -47,8 +47,16 @@ export class Routines {
     body(number: uint32): borrow<SelectedBody, this> {
         design();
     }
-    /** [lld] One body serves all applications, so it takes the executor if the declared contract of one of its needs can use it. */
+    /** [lld] One body serves all applications, so it has an executor input if one of them needs it. */
     needsExecutor(number: uint32): boolean {
+        design();
+    }
+    /** [lld] Some applications do not need it, and their callers can have none. The type of the input is then a parameter of the function, and such a caller gives NoneType(). */
+    optionalExecutor(number: uint32): boolean {
+        design();
+    }
+    /** [lld] The body of a function that a call names with the parameters of its caller. */
+    written(declaration: DeclarationId): uint32 {
         design();
     }
 }

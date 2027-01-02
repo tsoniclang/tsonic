@@ -9,14 +9,14 @@ import type { Range } from "@program/targets/needs/range";
 import type { TypeId } from "@types/rows/type-rows";
 
 export class MojoLanguage implements Language {
-    constructor(program: Program) {
+    constructor() {
         design();
     }
     /** [lld] Empty. A rule names a parameter that a target adds, and Mojo adds none. */
     rules(): borrow<Rules, this> {
         design();
     }
-    /** [lld] Native for every need. A need outside of the table stops with an internal error, so a new fact of shared cannot pass unread. */
+    /** [lld] Native for every need. */
     answer(need: Need, range: Range): Answer {
         design();
     }
