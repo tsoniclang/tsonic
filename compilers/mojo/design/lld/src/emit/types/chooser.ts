@@ -39,7 +39,7 @@ export function calledMethod(
     design();
 }
 
-/** [lld] Write the function of one EveryType: the trait first, then one branch for each answer, the last one without a test. Each branch is one call of the selected function with its inputs bound to the closed type. A branch that can fail converts its error with `raised[E]`. */
+/** [lld] Write the function of one EveryType: the trait first, then one branch for each answer, which tests every type of it, then a `comptime assert` that refuses any other type. Each branch is one call of the selected function with its inputs bound to the closed types. A branch that can fail asserts `E == Failure` and converts its error with `raised[E]`. */
 export function writeEveryType(link: mut<Link>, layout: Layout, row: EveryType): void {
     design();
 }

@@ -15,9 +15,9 @@ A generic class or generic record has one C# declaration with all its parameters
 
 **Policies.** A parameter has at most one policy parameter, named after it with `Items`. It is present if a method of the class ends, copies or compares values of that parameter, or hands the parameter to a declaration that needs a policy. Its constraints are the interfaces that these methods use. An argument supplies one struct that implements all of them: `PlainItems<T>`, `StoredItems<T>` or a generated one. A policy is a struct, so the .NET compilers resolve each call and remove an end without work. An end that fails throws, and the signature does not change.
 
-**Work chosen by a type.** When the calls at one site of the written body go to different method bodies, the site calls a static member of the policy. Shared supplies the site and the selected bodies. The generated policy of each argument forwards to its body:
+**Work chosen by a type.** When the calls at one site of the written body go to different method bodies, the site calls a member of the policy. Shared supplies the site and the selected bodies. The generated policy of each argument forwards to its body:
 
-    internal interface KeyWork<T> { static abstract uint Hash(in T key); }
+    internal interface KeyWork<T> { uint Hash(in T key); }
     internal readonly struct TextKeys : Items<string>, KeyWork<string>
     {
         public static uint Hash(in string key) => Hashing.HashText(key);
@@ -47,7 +47,7 @@ So one function spells both, and a generic body and its closed callers agree wit
 - The placement behind a managed box, a loan cell, an interior word and the names of the storage operations hold for all applications if one of them needs them.
 - Where the rule cannot hold, a field gets a parameter of its own, as above. A fixed array of a parameter type and an atomic word are such fields. A function with such a type in its signature has the same parameter.
 
-**Values of a parameter type.** They have three operations, and one function writes each: a transfer `Transfer.Take(ref value)`, a copy `KItems.Copy(value)` and an end `KItems.End(ref value)`. A body that only moves, lends, ends, copies or compares such values has the same text for every argument. An operator is a need of its own ([part 1d](01d-generic-answers.md#the-answers)). Shared finds the needs and carries them to the callers.
+**Values of a parameter type.** They have three operations, and one function writes each: a transfer `Transfer.Take(ref value)`, a copy `default(KItems).Copy(value)` and an end `default(KItems).End(ref value)`. A body that only moves, lends, ends, copies or compares such values has the same text for every argument. An operator is a need of its own ([part 1d](01d-generic-answers.md#the-answers)). Shared finds the needs and carries them to the callers.
 
 **One policy for each type.** A closed type has one policy struct in the whole program. It is `PlainItems<T>` or `StoredItems<T>` if the type needs nothing else, otherwise a generated struct that implements `Items` and every work that the program asks of this type. So `Map<string, int>` and a `Row<string, int>` inside it name the same policy, and the rule above holds for policies too. `Items` compares as well: `KItems.Same(left, right)` is the comparison of the type, with the operator `==` for a floating-point number, because `Equals` treats two NaN values as equal.
 
@@ -147,7 +147,7 @@ A cleanup can keep a loan of its receiver in an object, such as `let edit = new 
         }
     }
 
-A policy gets its caller with `Transfer.For<T, Policy>(executor)`: it makes the policy value and, if `Policy.Called` is true, hands the caller over with `Enter`. `Called` is a constant of each policy, so .NET removes the call for every other one. `StoredItems`, `OwnedItems` and `MaybeItems` pass the caller on to the value inside. A local list of jobs that wait for a task ends the same way: `jobs.End(Transfer.For<Job, CompilerServices.ReleaseJob>(executor))`. A generated policy keeps it with its own type and refuses an end without one.
+A policy gets its caller with `Transfer.For<T, Policy>(executor)`: it makes the policy value and, if `default(Policy).Called` is true, hands the caller over with `Enter`. `Called` is a constant of each policy, so .NET removes the call for every other one. `StoredItems`, `OwnedItems` and `MaybeItems` pass the caller on to the value inside. A local list of jobs that wait for a task ends the same way: `jobs.End(Transfer.For<Job, CompilerServices.ReleaseJob>(executor))`. A generated policy keeps it with its own type and refuses an end without one.
 
 A function with one body for several applications follows the same rule. Shared says for each application whether it needs the executor. If all of them do, or if the body has one application, the executor is the first input. If only some of them do, it is the last input and has a default:
 
@@ -199,7 +199,7 @@ The handle of such an object is the `Owner` of every other shared object, and it
     {
         internal Maybe<Owner> _next;
         internal T _value;
-        static void OwnedValue.Release(ref Owner value) => Work<Node<T, TItems>>.Run(ref value);
+        void OwnedValue.Release(ref Owner value) => Work<Node<T, TItems>>.Run(ref value);
     }
 
 A chain of such objects ends in steps, as a list of a recursive struct does. A field with the class itself goes to the stack of the pending ends with the struct as its action.
@@ -217,13 +217,13 @@ So a body with parameters can call it, for example `N5(in this._claim._address)`
 
 ## What a policy adds for its type
 
-A shared body cannot write `==` between two values of a parameter, and it cannot name a function that has one body for each type. Both become static members of the policy of that parameter:
+A shared body cannot write `==` between two values of a parameter, and it cannot name a function that has one body for each type. Both become members of the policy of that parameter, called through `default(KItems)` ([why](01d-generic-answers.md#native-members)):
 
-    internal interface HashItems<T> { static abstract uint Hash(in T key); }
+    internal interface HashItems<T> { uint Hash(in T key); }
 
     internal struct KeyIndex<K, KItems> where KItems : struct, Items<K>, EqualItems<K>, HashItems<K>
     {
-        internal uint HashOf(in K key) => KItems.Hash(key);
+        internal uint HashOf(in K key) => default(KItems).Hash(key);
     }
 
 `EqualItems<T>` has `Same` and is part of the runtime. Each function that shared calls `chosen` has one interface of its own with one member. The name of a member is unique in the program, so two functions with the same signature stay two members. A parameter has an interface if a written body uses its member, or if it goes to a parameter that has it.

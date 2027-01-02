@@ -1,4 +1,4 @@
-import type { Need } from "@program/targets/needs/need";
+import type { NeedId } from "@program/targets/needs/need";
 import type { Requirements } from "@program/targets/needs/carry";
 import type { Groups } from "@program/targets/needs/groups";
 /** [lld] Compare interface declaration identity, fixed arguments, associated names and projected native member effects across distinct enclosing binders. Do not require an identical source variable across unrelated routines. */
@@ -54,25 +54,28 @@ export class Projection {
 
 /** [lld]
  * One native function for one member that every type of a range answers, by design/hld/01a-generic-answers.md.
- * Its answers are the closed types of the program that are asked for the member, in the order of the types,
- * without own classes: those answer through the trait in the first branch. `fails` if one answer can fail.
+ * Its answers are the combinations of closed types that the program asks for, in the order of the types,
+ * without own receivers: those answer through the trait in the first branch. No such answer: no function.
+ * Every combination that a call can pass is in the list. Check this against the calls before writing it.
  * A type that is asked adds one answer and changes no body that calls the function.
  */
 export class EveryType {
-    readonly need: Need;
+    readonly need: NeedId;
     readonly trait: uint32 | null;
     readonly name: string;
     answers: List<TypeAnswer>;
-    readonly fails: boolean;
-    constructor(need: Need, trait: uint32 | null, name: string, answers: owned<List<TypeAnswer>>, fails: boolean) {
+    constructor(need: NeedId, trait: uint32 | null, name: string, answers: owned<List<TypeAnswer>>) {
         design();
     }
 }
-export class TypeAnswer implements ImplicitlyCopyable {
-    readonly type: TypeId;
+export class TypeAnswer {
+    /** [lld] One type for each parameter of the signature, in its order. */
+    readonly types: List<TypeId>;
     /** [lld] Null where the answer is no function of the program: the number of a type or a native operation. */
     readonly method: InstanceId | null;
-    constructor(type: TypeId, method: InstanceId | null) {
+    /** [lld] Whether the edge of this answer can fail. Each answer keeps its own. */
+    readonly fails: boolean;
+    constructor(types: owned<List<TypeId>>, method: InstanceId | null, fails: boolean) {
         design();
     }
 }

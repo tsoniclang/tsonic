@@ -54,18 +54,25 @@ The trait has this form if any class in the range declares several answers. Othe
         comptime if conforms_to(R, Rule):
             return rebind[downcast[R, Rule]](rule).keeps[E](n)
         elif R == String:
-            return keeps_string(rebind[StringSpan[o]](rule), n)
-        else:
+            comptime assert E == Failure, "keeps of a text can fail"
+            try:
+                return keeps_string(rebind[StringSpan[o]](rule), n)
+            except error:
+                raise raised[E](error^)
+        elif R == Int32:
             return keeps_int32(rebind[Int32](rule), n)
+        else:
+            comptime assert False, "keeps has no answer for this type"
 
 - Own classes answer through the trait, in the first branch. This includes a generic class and one with loans, whose origins no comparison could name.
-- Every other type of the program that is asked has one branch, in the order of the types. The last branch has no test, and `rebind` refuses a type that does not fit when the program is built.
-- A branch that can fail converts its error with `raised[E]`. With `E = Never` no failing branch is compiled, since shared proved that the type of this call cannot fail.
+- Every other combination of types that the program asks for has one branch, in the order of the types. A branch tests each parameter of the signature, so `merge<R, K>` tests `R` and `K`. An interface that no such type is asked for has no function.
+- The last branch is tested like the others. Behind it stands a check that refuses the build. No type falls through to a wrong answer.
+- A branch whose function can fail converts its error. It states that with a check of `E`. If shared had called such an edge total, Mojo would refuse the build there. A total branch serves every `E`.
 - A native view with an origin of its own, as an argument, gets the trait by an extension in the runtime.
 
 The generic bodies stay as they are when a type is added. Only this function gets a branch. It is one function for each member, and it holds no work of the program beside the call. A closed caller calls the selected function directly.
 
-Evidence: `chooser`, `chooser_result`, `chooser_pair`, `identity_choice`.
+Evidence: `chooser_total`, `chooser_result`, `chooser_pair`, `identity_choice`, and the two refused builds `chooser_gap` and `chooser_unproved`.
 
 ## Numbers
 
@@ -101,11 +108,11 @@ A function value is a struct with the number of its function and its captures. T
 
     def map[T: Movable, U: Movable, F: Calls_1](items: List[T], f: F) -> List[U]:
 
-There is one trait for each form of inputs: their number, their modes and whether the executor is one of them. Each struct of a function type implements it with its own closed types. A pointer to a function would need no such parameter. Mojo refuses it where a recursive function makes a closure around a call of itself ([P31](../measurements.md)). Evidence: `callable`, where the fields are passed as the parameter.
+There is one trait for each form of inputs: their number, their modes and whether the executor is one of them. Each struct of a function type implements it with its own closed types and checks them with `comptime assert`. A pointer to a function would need no such parameter. Mojo refuses it where a recursive function makes a closure around a call of itself ([P31](../measurements.md)). Evidence: `calls_trait`, with a struct without captures, one with a loan and one that can fail.
 
 ## A change beside a read-only loan
 
-A struct with a loan that one application changes and another one only reads has an origin whose access is open. Mojo does not accept a member that changes through it, also under a condition (`pair_conforms`, `pair_guard`). The caller then passes the operation, a function that exists for that type ([Static operations](01-output.md#native-generic-declarations)). Two loans that both change need no such parameter: each has its own origin (`pair_two`).
+A struct can have a loan whose access is open: one application changes through it, another one only reads. Mojo does not accept a member that writes through this loan, also under a condition (`pair_conforms`, `pair_guard`). If the call needs such a write, the caller passes the operation, a function that exists for that type ([Static operations](01-output.md#native-generic-declarations)). What counts is the access of the place that the member writes. Another loan of the same struct that is only read changes nothing, and two loans that both change each have their own origin (`pair_two`).
 
 ## What a caller supplies
 

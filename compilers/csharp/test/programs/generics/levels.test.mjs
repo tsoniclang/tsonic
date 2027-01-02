@@ -53,8 +53,8 @@ export function main(): void {
     if (again(first, 2) || !again(first, 3)) throw new Error("first");
     ${more}
 }`);
-        assert.match(code, /R\.Keeps\((?:in )?rule, n\)/);
-        assert.match(code, /R\.Raise\(ref rule\)/);
+        assert.match(code, /default\(R\)\.Keeps\((?:in )?rule, n\)/);
+        assert.match(code, /default\(R\)\.Raise\(ref rule\)/);
         assert.match(code, /Ask<R>\(/);
         assert.equal(count(code, /internal static bool (?:Ask|Again)\w*[<(]/g), 2);
     }

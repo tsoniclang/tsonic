@@ -6,7 +6,7 @@ Shared says what a generic definition requires ([Generic definitions](../../../s
 
 | Need | Range | Answer |
 |---|---|---|
-| `Call` of a bound member | only own structs (below) | native: a static member of the bound |
+| `Call` of a bound member | only own structs (below) | native: a member of the bound |
 | `Call` of a bound member | anything else | parameter: [a type that cannot answer an interface](#a-type-that-cannot-answer-an-interface) |
 | `Call` of a declared function | one body | native: the arguments and the requirements go on |
 | `Call` of a declared function | several bodies, because of a `Choice` in it | parameter: [a function with several bodies](#a-function-with-several-bodies) |
@@ -18,7 +18,7 @@ Shared says what a generic definition requires ([Generic definitions](../../../s
 | `Operate`: conversion | from whole numbers, or between floating-point numbers | native: `CreateTruncating`, `CreateChecked` |
 | `Operate`: conversion | from a range with a floating-point number to one with a whole number | parameter: [a type that cannot answer an interface](#a-type-that-cannot-answer-an-interface) |
 | `Operate`: `===`, order | a range that admits `string`, `boolean`, a `Rune`, a union or a shared object | parameter: [a type that cannot answer an interface](#a-type-that-cannot-answer-an-interface) |
-| `Copy`, `End` | only own structs | native: a static member of the struct |
+| `Copy`, `End` | only own structs | native: a member of the struct |
 | `Copy`, `End` | anything else | parameter: [a type that cannot answer an interface](#a-type-that-cannot-answer-an-interface) |
 | `Lend` | the loan is an input and no place keeps it | native: `in T`, `ref T` |
 | `Lend` | a place keeps the loan | native: `Loan<T>` |
@@ -36,7 +36,7 @@ The range decides and not the program. `R extends Rule<int32>` gets a policy if 
 
 ## Native members
 
-An interface that only own structs answer is a C# interface with static members. Its first parameter is the type that answers:
+An interface that only own structs answer is a C# interface. Its first parameter is the type that answers, and the receiver is an ordinary input:
 
     interface Rule { keeps(n: int32): boolean; raise(this: mut<this>): void; }
     class Above implements Rule { … }
@@ -44,21 +44,27 @@ An interface that only own structs answer is a C# interface with static members.
 
     internal interface Rule<TSelf> where TSelf : struct, Rule<TSelf>
     {
-        static abstract bool Keeps(in TSelf self, int n);
-        static abstract void Raise(ref TSelf self);
+        bool Keeps(in TSelf self, int n);
+        void Raise(ref TSelf self);
     }
     internal struct Above : Rule<Above>
     {
-        static bool Rule<Above>.Keeps(in Above self, int n) => self.Keeps(n);
-        static void Rule<Above>.Raise(ref Above self) => self.Raise();
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        bool Rule<Above>.Keeps(in Above self, int n) => self.Keeps(n);
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        void Rule<Above>.Raise(ref Above self) => self.Raise();
     }
     internal static bool Ask<R>(ref R rule, int n) where R : struct, Rule<R>
     {
-        R.Raise(ref rule);
-        return R.Keeps(in rule, n);
+        default(R).Raise(ref rule);
+        return default(R).Keeps(in rule, n);
     }
 
-The members are static because C# copies a value that it may only read before it calls an instance member through a bound. The program would then lose a change inside it, for example to a counter in a `Cell`. A static member with an explicit receiver copies nothing. .NET compiles the body for each struct and calls the function directly. The forwarder writes the call as any other call of that function.
+**Why the receiver is an input.** C# copies a value that it may only read before it calls an instance member on it through a bound. The program would then lose a change inside it, for example to a counter in a `Cell`. An input copies nothing. The member never reads its own `this`.
+
+**Why the call goes through `default(R)`.** .NET compiles one machine body for all reference types. In that body the call of a static member, `R.Keeps(…)`, looks the function up while the program runs as soon as the interface names a reference type, as in `Rule<Above, string>`. With `default(R)` the exact struct is known and the call is direct. 100 million calls with a text take 163 ms with a static member, 62 ms with `default(R)` and 61 ms without a generic body. The same holds for every policy: `default(KItems).Same(in a, in b)`. All interfaces of the runtime and of the program have instance members for this reason. The interfaces of .NET for operators keep their static form. They name only the operand type, which is a number or a struct there.
+
+**The member is inlined.** `default(R)` exists only on paper if the member is inlined. Otherwise .NET clears a whole `R` at each call, 846 instead of 161 ms for a struct of 136 bytes. So each member is one call of the selected function and has `AggressiveInlining`. A policy struct has no fields, so the question does not arise there. Evidence: `texts`, `receivers`.
 
 **An interface with parameters.** They follow the type that answers, with the policies that the signature needs: `interface Rule<TSelf, K, V, VItems>`. A bound can name any term of the function, also a composed one: `where R : struct, Rule<R, K[], …>` is written with the C# form of `K[]`.
 
@@ -77,7 +83,7 @@ The members are static because C# copies a value that it may only read before it
 
 The caller passes a struct with the operations, the policy of the parameter. [What a policy adds for its type](01c-generic-classes.md#what-a-policy-adds-for-its-type) describes it:
 
-    internal static bool Ask<R, RItems>(in R rule, int n) where RItems : struct, Items<R>, KeepsItems<R> => RItems.Keeps(in rule, n);
+    internal static bool Ask<R, RItems>(in R rule, int n) where RItems : struct, Items<R>, KeepsItems<R> => default(RItems).Keeps(in rule, n);
 
 Evidence: `member-int`, `member-string`, `member-function`, `member-conditional`, `two-bounds-unify`, `equal-string`, `equal-bool`, `copy-int`, and the rows `IEquatable` and `300.7 to byte` of the programs that run. Speed: equal to a closed function in the native build.
 
@@ -88,7 +94,7 @@ Evidence: `member-int`, `member-string`, `member-function`, `member-conditional`
 
 `twin` has one body for each answer of `has`. C# cannot choose between two methods by a type parameter. Two overloads that differ only in a `where` are one signature (CS0111). The caller `pair` stays one body and gets the selected function in a struct:
 
-    internal interface TwinOf<T> { static abstract Maybe<T> Run(in T x); }
+    internal interface TwinOf<T> { Maybe<T> Run(in T x); }
     internal static Pair<T, TItems> Pair<T, TItems, TTwin>(in T a, in T b) where TTwin : struct, TwinOf<T>
 
 A call of `pair` with a closed type passes `TwinOfRow`, and a generic caller passes its own `TTwin` on.
@@ -101,12 +107,12 @@ A function value is a `Binding`. Which functions it can be, and how each is call
 
     function map<T, U extends Copy>(items: T[], f: (item: T) => U): U[] { … out.push(f(item)); … }
 
-    internal interface Calls<T, U> { static abstract U Invoke(in Binding function, in T item); }
+    internal interface Calls<T, U> { U Invoke(in Binding function, in T item); }
 
     internal static ListBlock<U, UItems> Map<T, U, TItems, UItems, FCalls>(in ListBlock<T, TItems> items, Binding f)
         where TItems : struct, Items<T> where UItems : struct, Items<U> where FCalls : struct, Calls<T, U>
 
-A native delegate would need no parameter. It cannot end what the function owns, and it cannot take the executor only where a function needs it, so it breaks the order of the ends. The interface has the inputs of the function type and the executor if a function of the list needs it.
+A native delegate would need no parameter. It cannot end what the function owns, and it cannot take the executor only where a function needs it, so it breaks the order of the ends. The interface has the inputs of the function type and the executor if a function of the list needs it. The call is `default(FCalls).Invoke(in f, in item)`. One body takes 131 ms for 100 million numbers and 63 ms for 100 million texts, as the two separate bodies do (`calls`, `receivers`).
 
 ## A value known at compile time
 
@@ -114,11 +120,11 @@ C# accepts only types as arguments. A number, a flag and the number of a type ar
 
     function half<N extends comptime<uint32>>(): uint32 { return N / 2; }
 
-    internal interface Number<T> { static abstract T Value { get; } }
-    internal readonly struct Number4 : Number<uint> { public static uint Value => 4U; }
-    internal static uint Half<N>() where N : struct, Number<uint> => N.Value / 2U;
+    internal interface Number<T> { T Value { get; } }
+    internal readonly struct Number4 : Number<uint> { public uint Value => 4U; }
+    internal static uint Half<N>() where N : struct, Number<uint> => default(N).Value / 2U;
 
-The struct is named after its value. All equal values of a type have one struct in the program. A term such as `N - 1` in an argument is a generic struct that computes it: `struct Less1<N> : Number<uint>`. C# expands every call that it sees. A function that calls itself with such a term would not come to an end, so the number is an ordinary input there, `F(n - 1U)`. Shared says where (`expands`). `typeid<T>()` is a `Number<uint>` for each type that asks for it, and all types of a list share one interface. An ordinary `if (N > 4)` stays an `if` on `N.Value`, and the native compiler drops a side.
+The struct is named after its value. All equal values of a type have one struct in the program. A term such as `N - 1` in an argument is a generic struct that computes it: `struct Less1<N> : Number<uint>`. C# expands every call that it sees. A function that calls itself with such a term would not come to an end, so the number is an ordinary input there, `F(n - 1U)`. Shared says where (`expands`). `typeid<T>()` is a `Number<uint>` for each type that asks for it, and all types of a list share one interface. An ordinary `if (N > 4)` stays an `if` on `default(N).Value`, and the native compiler drops a side.
 
 Evidence: `constant-parameter`, `constant-argument`, `constant-length`.
 
@@ -143,7 +149,7 @@ A returned loan is a `ref`, which costs nothing. .NET allows no `ref` in an obje
     Ref<int> place = …At<…, Ref<Keep<…>>, Ref<int>, Direct<…>>(new(ref k), 1U);
     Loan<int> kept = …At<…, Loan<Keep<…>>, Loan<int>, Kept<…>>(k, 1U);
 
-The body does its checks once and gives the last step to `TWay.Go(self, step)`. `step` is a struct with the positions that are found already. `Direct` runs it and returns the `ref`. `Kept` stores it. So a lookup runs once, and the kept loan names the place that the call found, also after other changes of the owner.
+The body does its checks once and gives the last step to `default(TWay).Go(self, step)`. `step` is a struct with the positions that are found already. `Direct` runs it and returns the `ref`. `Kept` stores it. So a lookup runs once, and the kept loan names the place that the call found, also after other changes of the owner.
 
 The way is no property of a parameter, so a caller with two calls can use one result at once and keep the other. Each call names its way by what happens to its own result. The published storage of the written body says it (`storedLoan`, `interfaceLoan`). A result that the caller itself returns takes the way of the caller. `Heads.arguments` is the only reader of this.
 

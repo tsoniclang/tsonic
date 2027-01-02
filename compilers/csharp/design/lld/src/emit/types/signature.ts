@@ -57,7 +57,7 @@ export function operationSlot(
 /** [lld] A call as its need says at this site: a declared function, a member of a native bound, a member of a policy or the list of a function type. */
 export class CalledForm implements ImplicitlyCopyable {
     readonly method: string;
-    /** [lld] The type in front of the point. Null for a declared function in the same class. */
+    /** [lld] The type whose default value stands in front of the point. Null for a declared function in the same class. */
     readonly owner: Type | null;
     readonly lendsReceiver: boolean;
     readonly keepsReceiver: boolean;
@@ -67,7 +67,7 @@ export class CalledForm implements ImplicitlyCopyable {
     }
 }
 
-/** [lld] The only place that reads the form of a call. Native: the function, or `R.Keeps`. ByParameter: the member of the parameter that Heads names. Fixed: the function of that target. Select: the body that the requirement names. */
+/** [lld] The only place that reads the form of a call. Native: the function, or `default(R).Keeps`. ByParameter: the member of the parameter that Heads names. Fixed: the function of that target. Select: the body that the requirement names. */
 export function calledForm(source: Source, scopes: Scopes, need: NeedId, call: Site): CalledForm {
     design();
 }
