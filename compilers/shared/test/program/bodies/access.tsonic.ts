@@ -211,7 +211,7 @@ class InputProof {
         for (let i: uint32 = 0; i < code.actionCount(); i += 1) {
             appendRow<Retained>(kept, new Id<Action>(i));
         }
-        const actions = new Actions(program, code, kept, new ActionScope(facts, number));
+        const actions = new Actions(program, code, kept, new ActionScope(facts, number, null));
         const homes = new Homes(program, facts, new PublishedProof(number, code, actions), points, makers);
         this.transfers = new Transfers(program, code, homes.outline, points, homes.delayed);
         this.points = move(points);

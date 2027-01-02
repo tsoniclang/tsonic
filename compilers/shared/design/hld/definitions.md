@@ -248,6 +248,19 @@ For one need at one site the writer can ask for the bound policy, the selected f
 
 The application is the enclosing function instance, even for an arrow. Without an application the answer is the strictest one required by the checked declaration, including domains for which there is no caller. A writer can use one check where the answers agree. The continuation always comes from the written event. These facts never take part in the target's answer to a need.
 
+For a range of removed elements, keep the verified failure route separate from the selected failure
+of the range. A written body has the union of the release effects of the closed members at this source
+phase. A failing member retains the route even when the first member is total. If all are total, omit
+the route. Keep a growth clone's invocation failure independent of the end of the removed elements.
+A selected failure requires a possible failure in the proof. A written range with selected applications
+must have a corresponding checked range. Missing correspondence is an internal error.
+Verification without a selection retains its conservative answer.
+
+The invocation graph already connects each released element to its caller. Selection propagates
+executor demand over those edges and the written head joins that demand across its members.
+An element end does not suspend the caller. Waiting is determined by the selected routine form and
+its suspension sites. Starting a task in a hook can require an executor without adding a wait.
+
 ## What a writer reads
 
 The publication owns the ordered requirements and end effects of each written group. Reading a definition pairs these rows with the selected body for the lifetime of the publication. The body and its proof have one owner.

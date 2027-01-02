@@ -182,7 +182,7 @@ export function recipients(mode: string, body: uint32): string {
     if (root === null || !is<Ordered>(root.form) || rowCount(root.form.ends) !== 1 || !rowAt(root.form.ends, 0).fails) {
         return "missing fallible end";
     }
-    const actions = new Actions(program, code, createList<Retained>(), new ActionScope(selection.facts, body));
+    const actions = new Actions(program, code, createList<Retained>(), new ActionScope(selection.facts, body, null));
     let report = createText();
     let first = true;
     for (let i: uint32 = 0; i < code.facts.starts.count(); i += 1) {

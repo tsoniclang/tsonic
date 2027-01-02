@@ -112,7 +112,7 @@ export function taskClose(): boolean {
     const end = new Releasing(program, selected, zeros(program.types.count()));
     const code = selected.bodies.code(program, 0);
     const conservative = new Actions(program, code, createList<Retained>(), null);
-    const active = new Actions(program, code, createList<Retained>(), new ActionScope(selected, 0));
+    const active = new Actions(program, code, createList<Retained>(), new ActionScope(selected, 0, null));
     const close = new Id<Action>(0);
     return (
         end.throws(task) &&

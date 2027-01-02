@@ -1,7 +1,9 @@
 /** [lld]
  * For an end on a part, consult the joined duty of the displaced place.
  * A root loan and the value it points at have separate duties.
- * Keep a joined failing range release even where the local application proves the element end total. Its failure continuation belongs to the range operation.
+ * For a selected written body take the joined answer for the range at its bounds.
+ * Retain a failure route if any member can fail there. The proof must admit it.
+ * Keep a clone failure on the invocation. Never infer it from a range release.
  * In a written proof retain possible cleanup of removed elements of an
  * open collection until a concrete element supplies its end.
  * A conditional replacement uses the destination flag even if its old value needs no end.
@@ -51,11 +53,18 @@ export function rangeElement(program: Program, code: Verified, live: Range): Typ
     design();
 }
 
-/** [lld] Use the body number of this selection for slot-specific decisions. */
+/** [lld] The selected failure of the release, independent of the invocation. */
+export interface RangeEffects {
+    rangeFails(id: OperationId): boolean;
+}
+
+/** [lld] Use the body number of this selection for slot-specific decisions.
+ * Only a written body needs the joined range answers from its checked members. */
 export class ActionScope {
     readonly selected: borrow<Facts, selected>;
     readonly number: uint32;
-    constructor(selected: Facts, number: uint32) {
+    readonly ranges: borrow<RangeEffects | null, ranges>;
+    constructor(selected: Facts, number: uint32, ranges: RangeEffects | null) {
         design();
     }
 }

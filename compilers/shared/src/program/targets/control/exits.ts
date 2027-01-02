@@ -195,12 +195,18 @@ function required(
     return type !== null && (program.types.open(type) || is<Cleanup>(program.cleanup(type)));
 }
 
+export interface RangeEffects {
+    rangeFails(id: OperationId): boolean;
+}
+
 export class ActionScope {
     readonly selected: borrow<Facts, selected>;
     readonly number: uint32;
-    constructor(selected: Facts, number: uint32) {
+    readonly ranges: borrow<RangeEffects | null, ranges>;
+    constructor(selected: Facts, number: uint32, ranges: RangeEffects | null) {
         this.selected = selected;
         this.number = number;
+        this.ranges = ranges;
     }
 }
 
@@ -243,8 +249,19 @@ export class Actions {
                 scope.selected.contents.throws(type) &&
                 !scope.selected.failures.release(type);
             const live = is<EndRemaining>(work) ? code.remaining(work.parts).live : null;
-            const range = is<Range>(live) && code.body.rows.joinedRange(live.bounds);
-            if (is<Possible>(action.failure) && (joined === joinedFallible || range || (!empty && !total))) {
+            const possible = is<Possible>(action.failure);
+            let fails = possible && (joined === joinedFallible || (!empty && !total));
+            if (is<Range>(live)) {
+                if (scope !== null && scope.ranges !== null) {
+                    fails = scope.ranges.rangeFails(live.bounds);
+                    if (fails && !possible) {
+                        throw new Error("A selected range failure has no verified failure route");
+                    }
+                } else if (code.body.rows.joinedRange(live.bounds)) {
+                    fails = possible;
+                }
+            }
+            if (fails) {
                 this.failing.replace(i, 1);
             }
             if (

@@ -354,7 +354,7 @@ export function selectedEnd(program: Program, selection: Selection, instance: ui
     }
     const releasing = new Releasing(program, selection.facts, own);
     const conservative = new Actions(program, code, kept, null);
-    const selected = new Actions(program, code, kept, new ActionScope(selection.facts, instance));
+    const selected = new Actions(program, code, kept, new ActionScope(selection.facts, instance, null));
     let result = createList<boolean>();
     appendRow(result, selection.facts.environmentFree(type));
     appendRow(result, releasing.has(type));

@@ -227,7 +227,12 @@ export class Observations {
         for (let i: uint32 = 0; i < code.actionCount(); i += 1) {
             appendRow<Retained>(kept, new Id<Action>(i));
         }
-        const actions = new Actions(program, code, kept, new ActionScope(selected, number));
+        const actions = new Actions(
+            program,
+            code,
+            kept,
+            new ActionScope(selected, number, is<Members>(stamp) ? stamp : null),
+        );
         let homes = new Homes(program, selected, new PublishedProof(number, code, actions), points, makers);
         this.actions = move(actions);
         const transfers = new Transfers(program, code, homes.outline, points, homes.delayed);

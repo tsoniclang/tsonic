@@ -1,5 +1,6 @@
 import { Members } from "./members.js";
 /** [lld]
+ * Give the action projection the written member answers only for a written proof.
  * When translating a payload path for a place or support, record the same
  * step in the retained template prefix. A later step has no such identity.
  * Verifier-only slots appended after substitution have no original position. They require identical closed types.

@@ -5,6 +5,7 @@
  * The executor, effect and loan demands include every surviving use. An occurrence without a
  * use keeps its checked proof and its declaration key. Such a key never requests an application.
  */
+import type { RangeEffects } from "../control/exits.js";
 import type { BodyId, ExternalId } from "../../../core/storage/key.js";
 import { design } from "../../../design.js";
 import type { Uint32Vector } from "../../../base/identity/uint32-vector.js";
@@ -31,11 +32,18 @@ export class PlaceNeeds {
     }
 }
 
-export class Members {
+export class Members implements RangeEffects {
     readonly owner: BodyStamp;
     readonly fails: boolean;
     readonly executor: boolean;
     constructor(program: Program, selected: Selection, first: uint32, next: Uint32Vector) {
+        design();
+    }
+    /** [lld] Join the selected releases of the removed elements at the original
+     * call phase. Require a matching checked call even when the answer is total.
+     * Executor demand is already joined from the invocation graph. A synchronous
+     * end adds no suspension site. Ignore the separate growth clone's failure. */
+    rangeFails(id: OperationId): boolean {
         design();
     }
     /** [lld] The strongest failure effect at this phase. No contribution from inserted conversions. */

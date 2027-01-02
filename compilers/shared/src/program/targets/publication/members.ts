@@ -1,3 +1,5 @@
+import { Call as Invoke, releasedElement } from "../../../core/operations/call.js";
+import type { RangeEffects } from "../control/exits.js";
 import type { Facts } from "../selection/facts.js";
 import type { Verified } from "../../../core/bodies/verified.js";
 import type { BodyList } from "../../rows/body-list.js";
@@ -140,7 +142,9 @@ function contract(program: Program, key: InstanceKey | RequirementKey | Overload
     return program.rows.declaredSignature(key.declaration()).type;
 }
 
-export class Members {
+export class Members implements RangeEffects {
+    private readonly ranges: Phases;
+    private readonly failedRanges: Phases;
     private readonly program: borrow<Program, program>;
     private readonly selected: borrow<Selection, selected>;
     private readonly first: uint32;
@@ -161,6 +165,8 @@ export class Members {
         }
         let executor = false;
         let fails = false;
+        let ranges = new Phases();
+        let failedRanges = new Phases();
         let reached = new Phases();
         let failed = new Phases();
         for (let at = first + 1; at !== 0; at = next.at(at - 1)) {
@@ -191,6 +197,16 @@ export class Members {
                     continue;
                 }
                 reached.add(original.point);
+                const operation = body.row(id).operation;
+                if (is<Invoke>(operation)) {
+                    const element = releasedElement(program.types, operation.target);
+                    if (element !== null) {
+                        ranges.add(original.point);
+                        if (selected.facts.failures.release(element)) {
+                            failedRanges.add(original.point);
+                        }
+                    }
+                }
                 if (code.fails(id) && selected.facts.failures.operation(program, number, id)) {
                     failed.add(original.point);
                 }
@@ -206,6 +222,18 @@ export class Members {
         this.fails = fails;
         this.failed = move(failed);
         this.reached = move(reached);
+        this.ranges = move(ranges);
+        this.failedRanges = move(failedRanges);
+    }
+
+    rangeFails(id: OperationId): boolean {
+        const proof = this.selected.facts.bodies.written(this.program, this.first);
+        const point = proof.body.structure().link(id).point;
+        const original = proof.body.sourcePhase(point);
+        if (original.conversion || !this.ranges.has(original.point)) {
+            throw new Error("No selected operation supplies the written range");
+        }
+        return this.failedRanges.has(original.point);
     }
 
     operationFails(id: OperationId): boolean {

@@ -170,6 +170,7 @@ export function genericCases() {
         branchEnds,
         closedFunctionHead,
         machineElementRequirements,
+        selectedRangeEffects,
         conditionalFieldOperations,
         nativeCellHolders,
         wholeChoice,
@@ -205,6 +206,103 @@ export function genericCases() {
     ];
 }
 
+function releaseAnswers(api, body) {
+    const plan = api.textCleanup(body);
+    const ranges = [];
+    for (const region of plan.regions) {
+        if (region && api.variantRegion(region.form) === "Ordered") {
+            for (const end of region.form.value.ends) {
+                if (api.variantWork(end.work) === "EndRange") {
+                    ranges.push(end.fails);
+                }
+            }
+        }
+    }
+    for (const step of plan.generals.flatMap(item => item.steps)) {
+        if (api.variantStep(step) === "Action" && api.variantWork(step.value.work) === "EndRange") {
+            ranges.push(step.value.failure !== null);
+        }
+    }
+    return ranges;
+}
+
+function selectedRangeEffects(api) {
+    function joined(source, name, count, clone, release) {
+        const { assembly, selected, rows } = subjectRows(api, source, name);
+        assert.equal(rows.length, count, source);
+        const needs = api.coverageNeeds(assembly, selected);
+        for (const { number } of rows) {
+            assert.equal(api.coverageProperty(assembly, selected, needs, number), 0, source);
+            const body = api.coverageBody(needs, selected, number);
+            const calls = body.rows.expressions.filter(row => api.variantExpression(row.kind) === "Call");
+            assert.equal(calls.length, 1, name);
+            assert.equal(calls[0].kind.value.target.fails, clone, source);
+            assert.equal(body.signature.fails, clone || release, source);
+            const answers = releaseAnswers(api, body);
+            assert.equal(answers.includes(true), release, name + " " + answers);
+        }
+    }
+    const block = `
+        import { Block, end, allocate, put } from "lang:storage";
+        import { unsafe } from "lang:unsafe";
+        function finish<T>(rows: mut<Block<T>>): void { unsafe(() => end(rows, 0)); }
+    `;
+    // Both callback types have a conservative release, but neither selected
+    // callback carries an environment. No failed exit remains in the range.
+    joined(
+        `${block}
+        type Read = () => int32;
+        class First { readonly cb: origins<Read, cb>; constructor(cb: owned<Read>){this.cb=move(cb);} }
+        class Second { readonly cb: origins<Read, cb>; constructor(cb: owned<Read>){this.cb=move(cb);} }
+        function both(first: owned<Read>, second: owned<Read>): void {
+            let a = allocate<First>(1);
+            let b = allocate<Second>(1);
+            unsafe(() => put(a, 0, new First(move(first))));
+            unsafe(() => put(b, 0, new Second(move(second))));
+            finish<First>(a);
+            finish<Second>(b);
+        }
+        function left(): int32 { return 1; }
+        function right(): int32 { return 2; }
+        export function run(): void { both(left, right); }
+    `,
+        "finish",
+        2,
+        false,
+        false,
+    );
+    for (const order of [
+        ["finish<int32>(a);", "finish<Job>(b);"],
+        ["finish<Job>(b);", "finish<int32>(a);"],
+    ]) {
+        joined(
+            `${block}
+            class Job { tasks: Task<void>[]; constructor() { this.tasks = []; } }
+            export function run(a: mut<Block<int32>>, b: mut<Block<Job>>): void { ${order.join(" ")} }
+        `,
+            "finish",
+            2,
+            false,
+            true,
+        );
+    }
+    joined(
+        `
+        import { Clone } from "lang:capabilities";
+        class Item implements Clone {
+            [operators.clone](this: Item): Item { throw new Error("clone"); }
+            @drop close(this: mut<Item>): void {}
+        }
+        function grow<T extends Clone>(items: mut<T[]>, size:uint32, seed:T): void { items.resize(size,seed); }
+        export function run(items: mut<Item[]>, size:uint32, seed:Item):void { grow<Item>(items,size,seed); }
+    `,
+        "grow",
+        1,
+        true,
+        false,
+    );
+}
+
 // An operation can finish its invocation and then fail while ending the
 // range. The collection itself is borrowed throughout.
 function elementEndings(api) {
@@ -214,22 +312,7 @@ function elementEndings(api) {
         assert.equal(calls.length, 1, name);
         assert.equal(calls[0].kind.value.target.fails, invocation, source);
         assert.equal(body.signature.fails, invocation || ends.includes(true), source);
-        const plan = api.textCleanup(body);
-        const ranges = [];
-        for (const region of plan.regions) {
-            if (region && api.variantRegion(region.form) === "Ordered") {
-                for (const end of region.form.value.ends) {
-                    if (api.variantWork(end.work) === "EndRange") {
-                        ranges.push(end.fails);
-                    }
-                }
-            }
-        }
-        for (const step of plan.generals.flatMap(item => item.steps)) {
-            if (api.variantStep(step) === "Action" && api.variantWork(step.value.work) === "EndRange") {
-                ranges.push(step.value.failure !== null);
-            }
-        }
+        const ranges = releaseAnswers(api, body);
         assert.deepEqual(ranges, ends, source);
     }
 
