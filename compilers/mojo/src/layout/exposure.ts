@@ -365,7 +365,9 @@ function required(
         if (declared === null || row.mode.owned() || !declared.same(key.owner)) {
             continue;
         }
-        if (row.storage.escapes || !takes(body, i)) {
+        // Evaluating the receiver can save it until this call. That temporary still has the input's type.
+        const local = row.temporary && !row.storage.captured && !row.storage.suspended && internal(body, i);
+        if (row.storage.escapes || (!local && !takes(body, i))) {
             marks.replace(position, 1);
         }
     }

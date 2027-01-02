@@ -46,7 +46,8 @@ export class Projection {
 
 export class Contracts {
     traits: List<Projection>;
-    constructor(program: Program, layout: Layout, source: Definitions, groups: Representatives, positions: PairIndex) {
+    operands: Operations;
+    constructor(program: Program, layout: Layout, answers: Answers, groups: Representatives, positions: PairIndex) {
         design();
     }
 
@@ -73,12 +74,57 @@ export class Contracts {
     }
 }
 
-export function available(
-    program: Program,
-    layout: Layout,
-    source: Definitions,
-    id: InstanceId,
-    witnesses: Uint32Vector,
-): boolean {
-    design();
+/** [lld] Decide at the declared member. An implementation outside its struct makes all its uses static operations. */
+export class Answers {
+    constructor(program: Program, layout: Layout, witnesses: Uint32Vector) {
+        design();
+    }
+    operation(key: RequirementKey): boolean {
+        design();
+    }
+    available(program: Program, layout: Layout, id: InstanceId): boolean {
+        design();
+    }
+}
+export class Operation implements ImplicitlyCopyable {
+    readonly declared: TypeId;
+    readonly position: uint32;
+    readonly key: RequirementKey;
+    readonly method: InstanceId;
+    constructor(declared: TypeId, position: uint32, key: RequirementKey, method: InstanceId) {
+        design();
+    }
+}
+/** [lld] The declared subject and member identify one operand. Keep its implementation per application. Pass it back along open edges until no caller needs another operand. */
+export class Operations {
+    constructor(program: Program) {
+        design();
+    }
+    count(id: InstanceId): uint32 {
+        design();
+    }
+    at(id: InstanceId, index: uint32): Operation {
+        design();
+    }
+    find(id: InstanceId, declared: TypeId, key: RequirementKey): uint32 | null {
+        design();
+    }
+    uses(id: InstanceId, position: uint32): boolean {
+        design();
+    }
+    add(this: mut<Operations>, id: InstanceId, row: Operation): boolean {
+        design();
+    }
+    forward(
+        this: mut<Operations>,
+        program: Program,
+        layout: Layout,
+        groups: Representatives,
+        positions: PairIndex,
+    ): void {
+        design();
+    }
+    same(program: Program, layout: Layout, id: InstanceId, first: InstanceId): boolean {
+        design();
+    }
 }

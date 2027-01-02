@@ -1,7 +1,7 @@
 import { argumentOrigins, hasChangeSlots, independentConstruction } from "../frame/origins.js";
 import { intrinsicRebind, intrinsicReceiver, intrinsicStaticOrigin } from "../../tree/intrinsic.js";
 import { calledMethod, calledRoutine } from "../types/chooser.js";
-import { calledSource } from "../operations/invoke.js";
+import { calledSource, operationBinding } from "../operations/invoke.js";
 import { type Link } from "../frame/link.js";
 import { runtimeCall } from "../adapters/apply.js";
 import { runtimeLendany } from "../../runtime/catalog.js";
@@ -437,6 +437,10 @@ export function prepareCall(
             const object = inferredObject(frame.link, concrete);
             return typeValue(frame.link.tree, object);
         }
+        const operation = operationBinding(frame, call);
+        if (operation !== null) {
+            return reference(frame.link.tree, operation);
+        }
         const method = frame.link.names.methods.name(target);
         if (method !== null) {
             return calledMethod(frame.link, target, method, source, values);
@@ -501,7 +505,10 @@ export function callInput(
     if (
         receiver !== null &&
         receiver.expression.position === input.expression.position &&
-        (is<DispatchSlot>(target) || (is<Id<InstanceKey>>(target) && frame.link.names.methods.name(target) !== null))
+        (is<DispatchSlot>(target) ||
+            (is<Id<InstanceKey>>(target) &&
+                frame.link.names.methods.name(target) !== null &&
+                operationBinding(frame, call) === null))
     ) {
         return value;
     }

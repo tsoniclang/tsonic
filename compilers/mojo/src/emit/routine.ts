@@ -1,3 +1,4 @@
+import type { Operations } from "../layout/contracts.js";
 import { onlyArm } from "../layout/union.js";
 import {
     boundArgument,
@@ -552,6 +553,15 @@ function retainedView(frame: mut<Frame>, id: BindingRef): Id<Type> {
 // A stored record shares its origins with the object: headers: Headers[Self.origin_r, Self.headers_index_origin].
 function recordInput(frame: mut<Frame>, id: BindingRef, change: boolean): Id<Type> {
     const row = frame.body.binding(id);
+    const caller = frame.link.genericRoutine;
+    if (caller !== null && row.declared !== null) {
+        const operations: borrow<Operations> = frame.link.names.families.contracts.operands;
+        for (let i: uint32 = 0; i < operations.count(caller); i += 1) {
+            if (operations.at(caller, i).declared.same(row.declared)) {
+                return declaredType(frame.link, row.declared, row.type);
+            }
+        }
+    }
     const argument = boundArgument(frame.link, frame.body.signature.result.type, row.declared);
     if (argument !== null) {
         return argument;

@@ -952,6 +952,89 @@ export function main(): void {
         const { files } = projectsOf({ source: program }).projects[0];
         const code = files.map(file => file.text).join("\n");
         assert.doesNotMatch(code, /MutUnsafeAnyOrigin|unsafe_mut_cast/);
+        for (const caller of ["meet", "collect", "route"]) {
+            const declarations = code
+                .split("\n")
+                .filter(line => line.startsWith("def " + caller + "[") || line.startsWith("def " + caller + "_"));
+            assert.equal(declarations.length, 1, declarations.join("\n"));
+            // The module already defines the free function update.
+            assert.match(declarations[0], /update_1: def\(mut R\) thin -> None/);
+        }
+        assert.match(code, /def meet\[[^\n]+\n    update_1\(rule\)/);
+        assert.match(code, /meet\[R, update_1\]\(rule\)/);
+        assert.match(code, /collect\[R, update_1\]\(rule\)/);
+        assert.match(code, /route\[Simple, Simple\.update\]\(plain\)/);
+        assert.match(
+            code,
+            /route\[type_of\(rule\), update\[type_of\(rule\)\.a_origin, type_of\(rule\)\.b_origin\]\]\(rule\)/,
+        );
         assert.equal(runOutput(files, "two-changes-" + name), "");
     }
+    // Visiting the native method first must not select a different convention.
+    const reversed = source.replace(
+        "route<Pair>(rule);\n    route<Simple>(plain);",
+        "route<Simple>(plain);\n    route<Pair>(rule);",
+    );
+    const { files } = projectsOf({ source: reversed }).projects[0];
+    const code = files.map(file => file.text).join("\n");
+    assert.match(code, /route\[Simple, Simple\.update\]\(plain\)[\s\S]*route\[type_of\(rule\), update\[/);
+    assert.equal(runOutput(files, "two-changes-reversed"), "");
+});
+
+test("forwarded members keep distinct parameters, returns and failure paths", () => {
+    const source = `
+class Count { n: int32; constructor(n: int32) { this.n = n; } }
+function mark(a: mut<Count>, b: mut<Count>): void { a.n += 1; b.n += 2; }
+interface Rule {
+    update(this: mut<this>): void;
+    apply(this: mut<this>, n: int32): int32;
+}
+class Pair implements Rule {
+    a: mut<Count, a>;
+    b: mut<Count, b>;
+    constructor(a: mut<Count>, b: mut<Count>) { this.a = a; this.b = b; }
+    update(this: mut<Pair>): void { mark(this.a, this.b); }
+    apply(this: mut<Pair>, n: int32): int32 {
+        if (n < 0) throw new Error("negative");
+        mark(this.a, this.b);
+        return n + 2;
+    }
+}
+class Simple implements Rule {
+    count: int32;
+    constructor() { this.count = 0; }
+    update(this: mut<Simple>): void { this.count += 3; }
+    apply(this: mut<Simple>, n: int32): int32 {
+        if (n < 0) throw new Error("negative");
+        this.count += n;
+        return n + 5;
+    }
+}
+function use<R extends Rule>(rule: mut<R>, n: int32): int32 {
+    rule.update();
+    return rule.apply(n);
+}
+function route<R extends Rule>(rule: mut<R>, n: int32): int32 { return use<R>(rule,n); }
+export function main(): void {
+    let a=new Count(1);
+    let b=new Count(10);
+    let rule=new Pair(a,b);
+    let plain=new Simple();
+    if (route<Simple>(plain, 4) !== 9 || plain.count !== 7) throw new Error("method");
+    if (route<Pair>(rule, 2) !== 4) throw new Error("function");
+    try { route<Pair>(rule, -1); } catch (error) {
+        if (a.n !== 4 || b.n !== 16) throw new Error("order");
+        return;
+    }
+    throw new Error("missing failure");
+}
+`;
+    const { files } = projectsOf({ source }).projects[0];
+    const code = files.map(file => file.text).join("\n");
+    assert.match(
+        code,
+        /update_1: def\(mut R\) thin -> None, apply_1: def\(mut R, Int32\) raises Failure thin -> Int32/,
+    );
+    assert.match(code, /route\[Simple, Simple\.update, Simple\.apply\]/);
+    assert.equal(runOutput(files, "forwarded-members"), "");
 });

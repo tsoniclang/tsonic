@@ -109,6 +109,7 @@ export class Link {
     inside: boolean;
     // The error type of the function that is being written, where its caller chooses it. Otherwise null.
     // Compile-time step and the error that varies with its application.
+    operationBindings: IdList<Binding>;
     stepBinding: Id<Binding> | null;
     stepError: Id<Type> | null;
     raises: Id<Type> | null;
@@ -174,6 +175,7 @@ export class Link {
         this.genericRoutine = null;
         this.genericContract = null;
         this.inside = false;
+        this.operationBindings = new IdList<Binding>();
         this.stepBinding = null;
         this.stepError = null;
         this.raises = null;
@@ -215,6 +217,7 @@ export class Link {
         this.variables = null;
         this.genericOwner = owner;
         this.genericRoutine = routine;
+        this.operationBindings = new IdList<Binding>();
         this.stepBinding = null;
         this.stepError = null;
         if (owner === null && routine === null) {

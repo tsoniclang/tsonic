@@ -1,7 +1,7 @@
 import { StepInputs } from "./step-input.js";
 import { Changes } from "./changes.js";
 import { IdList } from "@base/identity/list";
-import { Contracts, available } from "./contracts.js";
+import { Contracts, Answers } from "./contracts.js";
 
 import { intrinsicCopyable, intrinsicImplicitlyCopyable, intrinsicMovable } from "../tree/intrinsic.js";
 import type { Intrinsic } from "../tree/intrinsic.js";
@@ -691,6 +691,7 @@ export class Families {
         let generics = new Generics(program, layout);
         let routines = zeros(bodies);
         let paths = new Paths();
+        const answers = new Answers(program, layout, selected.witnesses);
         const inputs = new StepInputs(program, layout);
         const forms = new Forms(program, layout, source, inputs);
         const layouts = structuralKeys(forms, selected, payloads, generics, paths);
@@ -698,11 +699,7 @@ export class Families {
         for (let i: uint32 = 0; i < bodies; i += 1) {
             const id = new Id<InstanceKey>(i);
             let key: uint32 = 0;
-            if (
-                layout.demand.body(i) &&
-                !layout.demand.entry(id) &&
-                available(program, layout, source, id, selected.witnesses)
-            ) {
+            if (layout.demand.body(i) && !layout.demand.entry(id) && answers.available(program, layout, id)) {
                 key = routineKey(forms, generics, exposures, paths, id);
             }
             routines.replace(i, key === 0 ? i + 1 : bodies + key);
@@ -716,7 +713,7 @@ export class Families {
         const ranking = ranks(layout, bits);
         let groups = source.refine(layouts, routines, first, ranking);
         let positions = openRoutines(program, layout, exposures, groups, routines);
-        let contracts = new Contracts(program, layout, source, groups, positions);
+        let contracts = new Contracts(program, layout, answers, groups, positions);
         while (
             contracts.refine(groups, routines) ||
             separateCopies(paths, bits, firstRoutines(groups, bodies), routines) ||
@@ -724,7 +721,7 @@ export class Families {
         ) {
             groups = source.refine(layouts, routines, first, ranking);
             positions = openRoutines(program, layout, exposures, groups, routines);
-            contracts = new Contracts(program, layout, source, groups, positions);
+            contracts = new Contracts(program, layout, answers, groups, positions);
         }
         const sizes = routineCounts(groups, bodies);
         const open = openLayouts(program, groups, layouts, source, payloads);

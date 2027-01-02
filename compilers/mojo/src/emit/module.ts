@@ -1,6 +1,6 @@
 import { bindStep } from "./releases/input.js";
 import { PairIndex } from "@base/identity/pair-index";
-import { writeChooser } from "./types/chooser.js";
+import { writeChooser, bindOperations } from "./types/chooser.js";
 import { attach } from "./frame/comments.js";
 import { Host } from "@program/targets/control/bodies";
 import type { Facts } from "@program/targets/selection/facts";
@@ -46,6 +46,7 @@ function writeFunction(link: mut<Link>, program: Program, layout: Layout, id: In
         const owner = program.instance(id).application.owner;
         link.parameters(owner, id);
         bindStep(link, id);
+        bindOperations(link, layout, id);
     }
     const number = layout.bodies.instance(id);
     const routine = writeBody(link, program, layout.selected, number, new Host());

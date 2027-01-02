@@ -16,6 +16,11 @@ export function writeChooser(link: mut<Link>, layout: Layout, first: InstanceId)
     design();
 }
 
+/** [lld] Append exactly the operations used or forwarded here to the routine's compile-time parameters. Keep the receiver in the signature. */
+export function bindOperations(link: mut<Link>, layout: Layout, id: InstanceId): void {
+    design();
+}
+
 /** [lld] Use the declared arguments of the caller. A direct ReadOf of an origin-bearing argument gets its type from the operand before lending. */
 export function calledRoutine(
     link: mut<Link>,

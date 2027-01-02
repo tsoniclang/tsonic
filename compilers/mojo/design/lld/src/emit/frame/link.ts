@@ -78,6 +78,7 @@ export class Link {
     inside: boolean;
     /** [lld] The error type of the function that is being written, where its caller chooses it. Otherwise null. */
     // Compile-time step and the error that varies with its application.
+    operationBindings: IdList<Binding>;
     stepBinding: Id<Binding> | null;
     stepError: Id<Type> | null;
     raises: Id<Type> | null;
