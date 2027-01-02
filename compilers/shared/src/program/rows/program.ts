@@ -917,15 +917,15 @@ export class Program {
 
     // Only an implicit copy can duplicate the representation without calling a body.
     implicit(type: TypeId): boolean {
-        if (laidOut(this.types.kind(type))) {
+        if (!this.types.open(type) && laidOut(this.types.kind(type))) {
             return this.rows.implicit(type);
         }
         return offersCopy(this.types, type, implicitCopy);
     }
 
-    // Whether an explicit copy is allowed for a value of this closed type.
+    // Whether an explicit copy is guaranteed for this type.
     copies(type: TypeId): boolean {
-        if (laidOut(this.types.kind(type))) {
+        if (!this.types.open(type) && laidOut(this.types.kind(type))) {
             return this.rows.layoutCopies(type);
         }
         return offersCopy(this.types, type, explicitCopy);

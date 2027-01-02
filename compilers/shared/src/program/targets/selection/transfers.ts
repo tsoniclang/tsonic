@@ -531,15 +531,7 @@ function implicit(program: Program, code: Verified, id: OperationId, op: Copy): 
     }
     const type = code.body.place(op.place).type;
     const kind = program.types.kind(type);
-    // A composed open value has no closed layout. Its verified copy
-    // remains valid even when there is no proof that it can be elided.
-    return (
-        !kind.numeric() &&
-        !kind.same(kindBoolean) &&
-        !kind.same(kindChar) &&
-        (!program.types.open(type) || !laidOut(kind)) &&
-        program.implicit(type)
-    );
+    return !kind.numeric() && !kind.same(kindBoolean) && !kind.same(kindChar) && program.implicit(type);
 }
 
 function independent(program: Program, code: Verified, place: Place): boolean {

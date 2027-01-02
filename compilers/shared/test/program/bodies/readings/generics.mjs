@@ -72,6 +72,30 @@ export async function distinctCalls(api) {
     assert.deepEqual(callee.definition.actuals, caller.definition.actuals);
 }
 
+function implicitCapture(api) {
+    const source = `
+        class Handle<T> implements Copy {
+            number: uint32;
+            constructor(n: uint32) { this.number = n; }
+        }
+        function consume<T>(x: owned<Handle<T>>): void {}
+        function keep<T>(n: uint32): uint32 {
+            const id = new Handle<T>(n);
+            const cleanup: once<() => void> = move((): void => { consume<T>(id); });
+            cleanup();
+            return id.number;
+        }
+        export function run(): uint32 { return keep<string>(2) + keep<int32>(3); }
+    `;
+    const { assembly, selected, rows } = subjectRows(api, source, "keep");
+    const needs = api.coverageNeeds(assembly, selected);
+    assert.equal(rows.length, 2);
+    for (const { number } of rows) {
+        assert.equal(api.captureCopy(assembly, needs, number), true);
+        assert.equal(api.coverageProperty(assembly, selected, needs, number), 0);
+    }
+}
+
 function copyOwners(api) {
     const source = `
         import { operators } from "lang:arithmetic";
@@ -111,6 +135,7 @@ export function genericCases() {
     return [
         supplierDefinitions,
         copyOwners,
+        implicitCapture,
         elementEndings,
         cleanupDefinitions,
         writtenEnds,
@@ -572,10 +597,11 @@ function contractScopes(api) {
         function twice<A>(key: A): uint32 { return forward<A, Wrapper<A>>(new Wrapper<A>(), key); }
         export function run(): uint32 { return twice<int32>(1) + twice<string>("two"); }
     `;
-    const assembly = checked(api, { library: true, source });
-    const selected = api.textSelection(assembly, "run");
-    const body = api.textBody(selected, "forward", null);
-    assert.equal(api.contractScopes(assembly, selected, body.number), true);
+    const { assembly, selected, rows } = subjectRows(api, source, "forward");
+    assert.equal(rows.length, 2);
+    for (const { number } of rows) {
+        assert.equal(api.contractScopes(assembly, selected, number), true);
+    }
 }
 
 function applicationInputs(api) {

@@ -14,7 +14,7 @@ import {
 } from "../../types/rows/type-rows.js";
 import { PairIndex } from "../../base/identity/pair-index.js";
 import { IdList } from "../../base/identity/list.js";
-import { contractConversion } from "../../types/relations/relations.js";
+import { contractConversion, implicitCopy, offersCopy } from "../../types/relations/relations.js";
 import {
     CopyTarget,
     EvaluationTarget,
@@ -88,9 +88,14 @@ export class ResolvedTargets implements Targets {
     }
 
     copy(type: TypeId, converting: boolean): InstanceId | CopyTarget | null {
-        return this.demand.symbolic
-            ? new CopyTarget(type, converting)
-            : this.demand.followed.clones.at(type, converting);
+        if (!this.demand.symbolic) {
+            return this.demand.followed.clones.at(type, converting);
+        }
+        // A Copy grant already proves the same transfer in every application.
+        // Do not introduce a call that no substitution will ever make.
+        return !converting && offersCopy(this.headers.types(), type, implicitCopy)
+            ? null
+            : new CopyTarget(type, converting);
     }
 
     resize(list: TypeId): InstanceId | null {

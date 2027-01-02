@@ -37,6 +37,10 @@ export class ResolvedTargets implements Targets {
         design();
     }
 
+    /** [lld] Lower an ordinary copy directly when its declaration or bounds
+     * already guarantee an implicit copy. A checked conversion still needs
+     * its own operation. For an unresolved clone retain the request until
+     * substitution. A closed use reads the reserved answer. */
     copy(type: TypeId, converting: boolean): InstanceId | CopyTarget | null {
         design();
     }

@@ -629,10 +629,13 @@ export class Program {
         design();
     }
 
+    /** [lld] For open types use only the guarantees of the declaration and
+     * its bounds. A closed layout must have its checked permission. */
     implicit(type: TypeId): boolean {
         design();
     }
 
+    /** [lld] Use the same distinction for explicit copy permission. */
     copies(type: TypeId): boolean {
         design();
     }

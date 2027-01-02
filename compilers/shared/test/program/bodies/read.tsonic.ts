@@ -1106,6 +1106,28 @@ export function coverageNeeds(assembly: Assembly, selected: Selection): origins<
     return new Needs(assembly.program, selected);
 }
 
+export function captureCopy(assembly: Assembly, needs: Needs, number: uint32): boolean {
+    const program: borrow<Program> = assembly.program;
+    const routine = program.rows.sourceOwner(new Id<InstanceKey>(number));
+    if (routine === null) {
+        throw new Error("Expected a generic capture owner");
+    }
+    const uses = needs.of(routine);
+    for (let i: uint32 = 0; i < uses.count(); i += 1) {
+        const need = needs.at(uses.at(i));
+        const type = need.subject;
+        if (
+            is<CopyNeed>(need.fact) &&
+            program.types.open(type) &&
+            is<ClassType>(program.types.at(type).shape) &&
+            program.implicit(type)
+        ) {
+            return true;
+        }
+    }
+    return false;
+}
+
 export function coveragePrefix(assembly: Assembly, selected: Selection, needs: Needs, number: uint32): uint32 {
     const form = needs.written.form(new Id<InstanceKey>(number));
     const template: borrow<TemplateTypes | null> = selected.facts.bodies.written(assembly.program, form).body.rows
