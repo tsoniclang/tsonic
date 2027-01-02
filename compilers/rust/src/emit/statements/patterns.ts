@@ -1,3 +1,4 @@
+import { joinedRead } from "../types/joins.js";
 import { DirectField } from "../../tree/choices.js";
 import { kindInterface } from "@types/domains/domains";
 import { primaryWord } from "../frame/bindings.js";
@@ -530,6 +531,12 @@ export function projectedArm(
     owner: ArmSource,
     arm: TypeId,
 ): ExpressionId | null {
+    if (page.program.types.open(owner.type)) {
+        const projection = joinedRead(frame, page, owner, arm, is<MoveValue>(use.access));
+        if (projection !== null) {
+            return projection;
+        }
+    }
     const selected = checked(frame, page, use, owner, arm);
     if (selected !== null) {
         return selected;

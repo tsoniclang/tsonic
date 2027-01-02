@@ -93,16 +93,23 @@ test("a generic conversion can leave a bare payload or a tagged union", async ()
 
 test("a joined union is selected by the full tuple of generic arms", () => {
     const { project, diagnostic } = emit(`
-class First {}
+class First { n: int32; constructor() { this.n = 17; } }
 class Second {}
 function which<T, U>(x: owned<T | U | null>): T | U | null {
     if (x === null) return null;
     return move(x);
 }
+function inspect<T>(x: owned<T | First | null>): int32 {
+    if (is<First>(x)) return x.n;
+    return 0;
+}
 export function run(): boolean {
     const one = which<First, First>(new First());
     const two = which<First, Second>(new Second());
-    return one !== null && is<Second>(two);
+    return one !== null && is<Second>(two)
+        && inspect<First>(new First()) === 17
+        && inspect<Second>(new First()) === 17
+        && inspect<Second>(new Second()) === 0;
 }`);
     assert.equal(diagnostic, null);
     const text = project.files.map(file => file.text).join("\n");
@@ -1063,4 +1070,27 @@ test("naming a conditional copy is free while a forwarded copy carries its bound
     assert.match(body, /fn inspect<T>\(/);
     assert.match(body, /fn relay<T: Clone>\(/);
     checkClient(project, "assert_eq!(library::test_it(),7);");
+});
+
+test("a stored application of a type function uses its declared constructor parameter", () => {
+    const { project, diagnostic } = emit(`
+import { typefn } from "lang:comptime";
+class First<T> {}
+class Second<T> {}
+class Holder<F extends typefn<1>, T> {
+    value: F<T>;
+    constructor(value: owned<F<T>>) { this.value = move(value); }
+}
+function first(x: Holder<First, int32>): int32 { return 11; }
+function second(x: Holder<Second, string>): int32 { return 17; }
+export function run(): int32 {
+    const a = new Holder<First, int32>(new First<int32>());
+    const b = new Holder<Second, string>(new Second<string>());
+    return first(a) + second(b);
+}`);
+    assert.equal(diagnostic, null);
+    const code = project.files.map(file => file.text).join("\n");
+    assert.equal(code.match(/struct Holder</g)?.length, 1);
+    assert.match(code, /struct Holder<(\w+): [^,>]*Family\w*, (\w+)>[^{]*\{[^}]*value: \1::Of<\2>/);
+    checkClient(project, "assert_eq!(library::run(), 28);");
 });

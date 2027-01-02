@@ -14,6 +14,7 @@ import type { Tree } from "../../tree/tree.js";
 import type { Type } from "../../tree/type.js";
 import type { ExpressionId, Frame } from "../frame/frame.js";
 import type { Source } from "../frame/source.js";
+import type { ArmSource } from "../values/arm.js";
 import type { Forms } from "./typing.js";
 
 export function joinedType(tree: mut<Tree>, forms: Forms, id: InstanceId, pattern: TypeId): Type | null {
@@ -44,6 +45,17 @@ export function joinedTest(
     type: TypeId,
     value: ExpressionId,
     tested: IdList<TypeRow>,
+): ExpressionId | null {
+    design();
+}
+
+/** [lld] Read, modify or move the checked arm through the implementation that selected the payload. */
+export function joinedRead(
+    frame: mut<Frame>,
+    page: Source,
+    owner: ArmSource,
+    arm: TypeId,
+    consume: boolean,
 ): ExpressionId | null {
     design();
 }

@@ -1,4 +1,5 @@
 /** [lld] Use a local family trait per arity for applications of a native nominal
+ * Resolve a field's constructor parameter against its declaring owner. Keep all arguments in the field's declaration scope, independent of release specialization.
  * constructor parameter. Its associated type Of binds the remaining arguments.
  * The constructor witness carries its fixed arguments in template order.
  * Define Of by the class declaration with each bound entry replaced by its

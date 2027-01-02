@@ -587,6 +587,33 @@ function joined(out: mut<Writer>, tree: Tree, row: Trait): void {
     const prefix = concat("crate::tsonic_types::", concat(row.name, "::"));
     for (let i: uint32 = 0; i < arms.count; i += 1) {
         const arm = tree.variants.at(tree.variants.item(arms, i));
+        for (let operation: uint32 = 0; operation < 3; operation += 1) {
+            const take = operation === 2;
+            const access = operation === 0 ? "read_" : take ? "take_" : "edit_";
+            const method = concat(access, decimal(i));
+            if (!tree.usage.names(concat(prefix, method))) {
+                continue;
+            }
+            const reference = operation === 0 ? "&" : take ? "" : "&mut ";
+            out.line();
+            out.text(concat("fn ", method));
+            out.text(concat("(value: ", reference));
+            out.text(concat("Self::Payload) -> ", reference));
+            printType(out, tree, arm.type);
+            if (payload === null) {
+                out.text(";");
+            } else if (arm.name === "") {
+                out.text(" { value }");
+            } else {
+                out.text(" { match value { ");
+                out.path(arm.name);
+                out.text("(item) => item");
+                if (take && arm.recursive) {
+                    out.text(".into_inner()");
+                }
+                out.text(', _ => unreachable!("excluded union arm"), } }');
+            }
+        }
         const inject = concat("inject_", decimal(i));
         if (tree.usage.names(concat(prefix, inject))) {
             out.line();

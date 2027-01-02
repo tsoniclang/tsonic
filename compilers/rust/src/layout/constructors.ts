@@ -6,7 +6,7 @@ import { type borrow, Error, is, type mut, type uint32 } from "@platform/core";
 import type { Program } from "@program/rows/program";
 import { routineSubject } from "@program/targets/parameters/subject";
 import type { Selection } from "@program/targets/publication/select";
-import { BoundEntry, ClassType, ConstructorType, type TypeId, type TypeRow } from "@types/rows/type-rows";
+import { BoundEntry, ClassType, ConstructorType, type TypeId, type TypeRow, Variable } from "@types/rows/type-rows";
 
 // The marker identifies the constructor, including hole order. Captures
 // belong to the application of the marker, never to its identity.
@@ -52,6 +52,19 @@ export class Constructors {
                 this.record(program, paths, subject.actual(program, j));
             }
         }
+    }
+
+    field(program: Program, head: Variable): TypeId | null {
+        const position = this.owners.lookup(head.declaration.position, 0);
+        if (position === null || head.asked) {
+            return null;
+        }
+        const owner = new Id<TypeRow>(position);
+        if (head.position >= program.types.argumentCount(owner)) {
+            return null;
+        }
+        const actual = program.types.argument(owner, head.position);
+        return this.marker(actual) === null ? null : actual;
     }
 
     heads(): borrow<IdList<TypeRow>, this> {

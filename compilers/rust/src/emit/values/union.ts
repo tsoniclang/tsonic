@@ -38,7 +38,7 @@ import type { Program } from "@program/rows/program";
 import { Id } from "@base/identity/id";
 import { IdList } from "@base/identity/list";
 import { rowAt, rowCount } from "@platform/list";
-import { joinedArm, joinedTest } from "../types/joins.js";
+import { joinedArm, joinedRead, joinedTest } from "../types/joins.js";
 import { optionalPayload } from "@program/types/type-contents";
 import { arrowPath, supplierTag } from "../../selection/names.js";
 import {
@@ -138,6 +138,12 @@ export function readMember(
         return place;
     }
     const source = new ArmSource(home.type, place, !whole && home.mode.read(), home.mode.mutable());
+    if (page.program.types.open(home.type)) {
+        const projected = joinedRead(frame, page, source, type, false);
+        if (projected !== null) {
+            return projected;
+        }
+    }
     const result = selectArm(frame.tree, new Forms(page.program, page.layout), source, type);
     if (result === null) {
         throw new Error("Missing selected Rust member");

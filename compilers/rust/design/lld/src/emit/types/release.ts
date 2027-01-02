@@ -1,4 +1,5 @@
 /** [lld]
+ * The implementation that releases a class retains the bounds on the constructor parameters of its stored associated types.
  * Owns: Applied arguments, predicates and native marker projections on explicit ends.
  * Omit fixed parameters from binders. Preserve their types on the receiver. Use the same declaration slots as the method.
  * Keep the release bound selected by the hook. Resolve the marker through the existing subject without adding a binder.

@@ -461,6 +461,9 @@ export function structParameters(tree: mut<Tree>, forms: Forms, owner: TypeId, c
         let slot = parameter(i);
         slot.constDomain = constDomain(forms.program, actual);
         slot.requirement = forms.layout.families.bounds.cellBound(forms.layout.families.groups().type(owner), i);
+        if (forms.layout.families.projects(owner, i)) {
+            slot.requirement = familyBound(forms, actual, slot.requirement);
+        }
         rows.append(tree.types.add(slot));
     }
     return tree.types.run(rows);

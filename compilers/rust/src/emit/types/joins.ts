@@ -10,7 +10,17 @@ import type { TypeId, TypeRow } from "@types/rows/type-rows";
 import type { Joins } from "../../layout/joins.js";
 import { absence, nullable, tagged } from "../../layout/union.js";
 import { concat, decimal } from "../../platform/format.js";
-import { Address, Binary, Builtin, Global, Method, Optional, Truth, type Expression } from "../../tree/expression.js";
+import {
+    Address,
+    Binary,
+    Builtin,
+    Global,
+    Load,
+    Method,
+    Optional,
+    Truth,
+    type Expression,
+} from "../../tree/expression.js";
 import { Trait, type TraitMethod, Variant } from "../../tree/item.js";
 import { rustOr } from "../../tree/operator.js";
 import { Hold } from "../../tree/statement.js";
@@ -18,7 +28,7 @@ import type { Tree } from "../../tree/tree.js";
 import { Type } from "../../tree/type.js";
 import type { ExpressionId, Frame } from "../frame/frame.js";
 import type { Source } from "../frame/source.js";
-import { armPath } from "../values/arm.js";
+import { armPath, type ArmSource } from "../values/arm.js";
 import { parameter } from "./generic.js";
 import { Forms, choiceType, valueType } from "./typing.js";
 
@@ -267,4 +277,43 @@ export function joinedTest(
         }
     }
     return result ?? frame.expression(new Truth(false));
+}
+
+export function joinedRead(
+    frame: mut<Frame>,
+    page: Source,
+    owner: ArmSource,
+    arm: TypeId,
+    consume: boolean,
+): ExpressionId | null {
+    const index = indexOf(page, owner.type);
+    if (index === null || absence(page.program, arm)) {
+        return null;
+    }
+    const forms = new Forms(page.program, page.layout);
+    const members = arms(forms, owner.type);
+    for (let i: uint32 = 0; i < members.count(); i += 1) {
+        if (!members.at(i).same(arm)) {
+            continue;
+        }
+        const name = concat(consume ? "take_" : owner.write ? "edit_" : "read_", decimal(i));
+        const qualification = required(frame.tree, forms, index);
+        frame.tree.usage.name(concat(qualification.name, concat("::", name)));
+        let value = owner.value;
+        if (nullable(page.program, owner.type)) {
+            if (!consume) {
+                value = frame.expression(new Method(value, owner.write ? "as_mut" : "as_ref"));
+            }
+            value = frame.expression(new Method(value, "unwrap"));
+        } else if (!consume) {
+            value = frame.expression(new Address(value, owner.write, true));
+        }
+        let inputs = new IdList<Expression>();
+        inputs.append(value);
+        let call = new Builtin(name, frame.tree.expressions.run(inputs), false);
+        call.qualification = qualification;
+        const item = frame.expression(call);
+        return consume ? item : frame.expression(new Load(item, true));
+    }
+    return null;
 }

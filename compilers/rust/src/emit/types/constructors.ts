@@ -78,7 +78,7 @@ export function projection(
     id: TypeId,
 ): Type | null {
     const head = forms.program.types.at(application.head).shape;
-    if (!is<Variable>(head) || scope === null) {
+    if (!is<Variable>(head)) {
         return null;
     }
     const slot = is<Id<InstanceKey>>(scope)
@@ -87,10 +87,13 @@ export function projection(
     if (slot === null) {
         return null;
     }
-    const actual = is<Id<InstanceKey>>(scope)
-        ? routineSubject(forms.program, forms.layout.selection, scope).actual(forms.program, slot)
-        : forms.layout.families.storageArgument(forms.program, scope, slot);
-    if (forms.layout.families.constructors.marker(actual) === null) {
+    const actual =
+        scope === null
+            ? forms.layout.families.constructors.field(forms.program, head)
+            : is<Id<InstanceKey>>(scope)
+              ? routineSubject(forms.program, forms.layout.selection, scope).actual(forms.program, slot)
+              : forms.layout.families.storageArgument(forms.program, scope, slot);
+    if (actual === null || forms.layout.families.constructors.marker(actual) === null) {
         return null;
     }
     const template = forms.program.types.constructorInfo(actual).template;

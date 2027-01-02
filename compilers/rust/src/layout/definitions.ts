@@ -41,7 +41,6 @@ import { type Target, Host, type SelectedBody } from "@program/targets/control/b
 import type { Definitions } from "@program/targets/definitions";
 import {
     kindArray,
-    kindApplication,
     kindUnsafeCell,
     kindBlock,
     kindCallable,
@@ -50,7 +49,7 @@ import {
     kindList,
     kindNominal,
 } from "@types/domains/domains";
-import { ClassType, StaticCalculation, Variable, type TypeId, type TypeRow } from "@types/rows/type-rows";
+import { Application, ClassType, StaticCalculation, Variable, type TypeId, type TypeRow } from "@types/rows/type-rows";
 
 // Every admitted answer uses the original binders.
 export class NativeForms implements Language {
@@ -121,7 +120,7 @@ export class NativeForms implements Language {
 }
 
 // Only storage that cannot be expressed in the declared binders needs a slot.
-function nativeArgument(program: Program, open: TypeId): boolean {
+function nativeArgument(program: Program, constructors: Constructors, open: TypeId): boolean | Variable {
     if (!program.types.open(open)) {
         return false;
     }
@@ -134,20 +133,25 @@ function nativeArgument(program: Program, open: TypeId): boolean {
         return true;
     }
     if (kind.same(kindList) || kind.same(kindBlock) || kind.same(kindUnsafeCell) || kind.same(kindArray)) {
-        return nativeArgument(program, program.types.argument(open, 0));
+        return nativeArgument(program, constructors, program.types.argument(open, 0));
     }
     const payload = optionalPayload(program, open);
     if (payload !== null) {
-        return nativeArgument(program, payload);
+        return nativeArgument(program, constructors, payload);
     }
-    // A class, a record and a library type have a named or structural
-    // Rust constructor. An application of a type parameter has neither.
-    return kind.same(kindApplication);
+    if (is<Application>(shape)) {
+        const head = program.types.at(shape.head).shape;
+        if (is<Variable>(head) && constructors.field(program, head) !== null) {
+            return head;
+        }
+        return true;
+    }
+    return false;
 }
 
 // A nominal field can itself carry opaque native storage. Pass that
 // storage as one argument without expanding the field's own layout.
-function carriesNative(program: Program, open: TypeId, closed: TypeId): boolean {
+function carriesNative(program: Program, constructors: Constructors, open: TypeId, closed: TypeId): boolean {
     if (!program.types.open(open) || !program.types.kind(open).same(kindNominal)) {
         return false;
     }
@@ -157,23 +161,28 @@ function carriesNative(program: Program, open: TypeId, closed: TypeId): boolean 
     }
     for (let i: uint32 = 0; i < layout.fields.count; i += 1) {
         const declared = program.field(program.at(layout.fields, i)).declared;
-        if (declared !== null && nativeArgument(program, declared)) {
-            return true;
+        if (declared !== null) {
+            const storage = nativeArgument(program, constructors, declared);
+            if (!is<Variable>(storage) && storage) {
+                return true;
+            }
         }
     }
     return false;
 }
 
 class NativeFields {
+    readonly projections: PairIndex;
     private readonly positions: PairIndex;
     private readonly types: PairIndex;
     private readonly widths: Uint32Vector;
 
-    constructor(program: Program, source: Definitions, types: IdList<TypeRow>) {
+    constructor(program: Program, source: Definitions, types: IdList<TypeRow>, constructors: Constructors) {
         let positions = new PairIndex();
         let declared = new PairIndex();
         let storage = new PairIndex();
         let widths = zeros(program.types.count());
+        let projections = new PairIndex();
         for (let i: uint32 = 0; i < types.count(); i += 1) {
             const type = types.at(i);
             if (readRecord(program, source, type)) {
@@ -191,7 +200,15 @@ class NativeFields {
             for (let j: uint32 = 0; j < layout.fields.count; j += 1) {
                 const field = program.field(program.at(layout.fields, j));
                 const open = field.declared;
-                if (open === null || (!nativeArgument(program, open) && !carriesNative(program, open, field.type))) {
+                if (open === null) {
+                    continue;
+                }
+                const representation = nativeArgument(program, constructors, open);
+                if (is<Variable>(representation)) {
+                    projections.insert(type.position, representation.position, 1);
+                    continue;
+                }
+                if (!representation && !carriesNative(program, constructors, open, field.type)) {
                     continue;
                 }
                 const prior = declared.insert(type.position, open.position, width);
@@ -206,6 +223,7 @@ class NativeFields {
         this.positions = move(positions);
         this.types = move(storage);
         this.widths = move(widths);
+        this.projections = move(projections);
     }
 
     width(type: TypeId): uint32 {
@@ -505,7 +523,7 @@ export class Families {
         this.written = rules.written;
         this.joins = new Joins(program, ends.selection, rules.written, groups);
         this.constructors = new Constructors(program, ends.selection, types);
-        this.nativeFields = new NativeFields(program, source, types);
+        this.nativeFields = new NativeFields(program, source, types, this.constructors);
         this.recordSlots = recordPositions(program, ends, source, groups, types);
         this.recordOperations = recordEnds(program, requirements, ends);
         this.receivers = releaseOwners(program, ends, groups, types);
@@ -623,6 +641,10 @@ export class Families {
         return width === 0 ? this.arity(program, type) : width;
     }
 
+    projects(owner: TypeId, position: uint32): boolean {
+        return this.nativeFields.projections.lookup(owner.position, position) !== null;
+    }
+
     fieldSlot(type: TypeId, field: uint32): uint32 | null {
         return this.nativeFields.slot(type, field);
     }
@@ -633,7 +655,11 @@ export class Families {
     }
 
     stored(program: Program, type: TypeId, position: uint32): boolean {
-        return position >= this.arity(program, type) || this.storage(program, type, position, false);
+        return (
+            position >= this.arity(program, type) ||
+            this.projects(type, position) ||
+            this.storage(program, type, position, false)
+        );
     }
 
     nestedEnd(program: Program, owner: TypeId, position: uint32): boolean {

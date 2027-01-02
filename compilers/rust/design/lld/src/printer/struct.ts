@@ -1,4 +1,5 @@
 /** [lld]
+ * Emit only requested reads, writes and consuming projections. A bare payload passes through. Unbox a recursive arm only when moving it.
  * A structural question matches a reference to its subject. Render each field as an optional loan from the accepting arm and no projection from a rejected arm.
  * A joined union prints its associated payload and the injections and discriminators used by the routine. Collapsed arms use the value directly. Tagged arms use their stored variant.
  * Declare Of over the bound entries and define it by the image only on an implementation.

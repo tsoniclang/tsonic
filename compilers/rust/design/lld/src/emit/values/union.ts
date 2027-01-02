@@ -1,4 +1,5 @@
 /** [lld]
+ * A narrowed read of a joined local uses the declared owner and its checked arm projection.
  * Use the same associated operations for an injection into a projected union and the later tests of its arms.
  * At a written call use the declared signature for access and the caller's applied result for its arms.
  * Distinct declaration binders can name the same delivered type after substitution.

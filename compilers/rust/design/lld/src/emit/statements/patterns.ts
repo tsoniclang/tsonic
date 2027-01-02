@@ -3,6 +3,7 @@ import type { Use } from "@program/targets/control/events";
 import type { ArmSource } from "../values/arm.js";
 import type { TypeId } from "@types/rows/type-rows";
 /** [lld]
+ * Select an open joined arm with the same projection as the test. Only a move takes the payload from the owner.
  * When a projection uses a binding already established by the same condition, consume exactly the pending parent read that supplied its place. Retain independent uses of each payload.
  * Use the occurrence in the original test for a shadow candidate, including the matching term in a chain. Require the projection to be the next and last access.
  * Owns: Rust pattern bindings for the true arm of an optional test.

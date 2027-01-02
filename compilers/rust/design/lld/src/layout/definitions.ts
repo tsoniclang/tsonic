@@ -178,7 +178,12 @@ export class Families {
         design();
     }
 
-    /** [lld] Identify an applied storage type that Rust cannot name in terms of the class binders, such as a type function application. An atomic word is the associated cell of its declared element. */
+    /** [lld] The same field classification which assigns opaque storage records every binder used for an associated projection. */
+    projects(owner: TypeId, position: uint32): boolean {
+        design();
+    }
+
+    /** [lld] An application of a nominal constructor parameter uses its associated type and has no extra field slot. Use a field slot only for distinct opaque storage. An atomic word is the associated cell of its declared element. */
     fieldSlot(type: TypeId, field: uint32): uint32 | null {
         design();
     }

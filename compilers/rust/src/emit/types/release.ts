@@ -10,6 +10,7 @@ import type { Tree } from "../../tree/tree.js";
 import type { Run } from "../../tree/run.js";
 import { Type } from "../../tree/type.js";
 import type { Forms } from "./typing.js";
+import { familyBound } from "./constructors.js";
 import { argument, parameter, endBound, endOfParameter, releaseRoute } from "./generic.js";
 
 export function releaseArguments(tree: mut<Tree>, forms: Forms, owner: TypeId): Run<Type> | null {
@@ -104,6 +105,9 @@ function bindParameters(tree: mut<Tree>, forms: Forms, owner: TypeId, links: Pai
                 !forms.layout.nativeEnd(owner) &&
                 forms.layout.stepGroup(owner) === null;
             slot.requirement = name !== null && open ? releaseRoute(forms.layout, name) : name;
+        }
+        if (families.projects(owner, i)) {
+            slot.requirement = familyBound(forms, families.storageArgument(forms.program, owner, i), slot.requirement);
         }
         slots.append(tree.types.add(slot));
     }

@@ -5,6 +5,7 @@ import type { Id } from "@base/identity/id";
 import type { Cloned } from "../../tree/expression.js";
 import type { Expression } from "../../tree/expression.js";
 /** [lld]
+ * When an applied field uses the constructor of its own class parameter, constrain that binder and store the associated type directly.
  * Refer to the conditional field capability of the selected structural question. Both tests and reads use its checked positive arms.
  * Constrain a union payload by the complete ordered tuple of arms and project it before choosing any closed enum spelling.
  * Bind an applied nominal constructor to its family trait. Keep the application as a projection of that binder, with the written arguments.
