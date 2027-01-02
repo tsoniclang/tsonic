@@ -29,7 +29,8 @@ Shared says what a generic definition requires ([Generic definitions](../../../s
 | `Shape` | a list, a task or a sequence | native: `ListBlock<T>` |
 | `Shape` | an atomic word | native: [the type answers](#the-type-answers) |
 | `Shape` | `T[N]` as an input that no place keeps | native: a span, `ReadOnlySpan<T>` |
-| `Shape` | `T[N]` in a field, a local or a result, and `F<T>` | parameter: [a field whose type C# cannot write](#a-field-whose-type-c-cannot-write) |
+| `Shape` | `T[N]` in a field, a local or a result, and `F<T>` | native: the storage stands [in the place of `N` or `F`](#a-field-whose-type-c-cannot-write) |
+| `Shape` | the same, if the class also stores a value whose type names `N` or `F` itself | parameter: one more argument for the storage, [the only one in C#](#a-field-whose-type-c-cannot-write) |
 | `Choice` | the test of `T \| null` for `null` | native: `Maybe<T>.HasValue` |
 | `Choice` | a result that nobody uses, of a type with and without tasks | native: [a result that nobody uses](#a-result-that-nobody-uses) |
 | `Choice` | the alternatives of a union whose types always differ, such as `One<T> \| Two<T> \| Bad` | native: `value.Tag is 7U`, [a choice at compile time](#a-choice-at-compile-time) |
@@ -38,7 +39,7 @@ Shared says what a generic definition requires ([Generic definitions](../../../s
 
 A call whose arguments are closed is no open need. It names the selected function directly.
 
-**Own structs.** The range has only own structs if every type in it is a class of the program that C# stores as a struct, and if each of them answers the interface under no condition beside the bounds of its own declaration. A class that answers only for some arguments, such as `class Box<T> implements When<Clone, Clone<T>>`, is not such a struct. One that answers the interface twice is one, as `Rule<int32>` and as `Rule<string>`: it has both interfaces in C#. C# refuses a class that answers `Rule<A>` and `Rule<B>` for two parameters that can be equal (CS0695), and then the class is no such struct. `ownStructs` in `layout/generic/answers.ts` tests this.
+**Own structs.** The range has only own structs if every type in it is a class of the program that C# stores as a struct, and if each of them answers the interface under no condition beside the bounds of its own declaration. One that answers the interface twice is one, as `Rule<int32>` and as `Rule<string>`: it has both interfaces in C#. C# refuses a class that answers `Rule<A>` and `Rule<B>` for two parameters that can be equal (CS0695), and then the class is no such struct. `ownStructs` in `layout/generic/answers.ts` tests this.
 
 The range decides and not the program. `R extends Rule<int32>` has no bound in C# if a library has a number that answers `Rule`, also if no call passes one.
 
@@ -216,9 +217,25 @@ Evidence: `constant-parameter`, `constant-argument`, `constant-length`, `statics
 
 ## A field whose type C# cannot write
 
-C# has no type functions, no length of an array as a parameter, and no type chosen by another type. Such a field gets one type parameter of its own after those of the source, named after the field:
+C# has no type functions, no length of an array as a parameter, and no type chosen by another type. The source parameter `N` or `F` has no other use in C#, so the storage takes its place:
 
-    struct Queue<F, TEntries>          struct Grid<T, N, TRows>
+    class Queue<F> { entries: F<int32>; }          struct Queue<TEntries> { internal TEntries _entries; }
+    class Grid<T, N> { rows: T[N]; }               struct Grid<T, TRows> { internal TRows _rows; }
+    class Pair<T, U, N> { a: T[N]; b: U[N]; }      struct Pair<T, U, TFields>
+
+- The number of arguments is that of the source. `TRows` is `Fixed<int, V4<int>>`, and a loop to `N` reads the length of the storage.
+- `Pair` has two such fields and one parameter for them. Its argument is one struct with both, `Fields4<T, U>`, which is written once for each declaration and number. Each field keeps its own place and its own loans.
+- Two type functions with the same `F<int32>` stay two types, because the language tells them apart. The storage of the second one is a struct of its own around it.
+
+**One case needs an argument more.** A class that stores `T[N]` and also a value whose own type names `N`:
+
+    class Grid<T, N extends comptime<uint32>> { rows: T[N]; box: Box<N>; }
+    function touch<N extends comptime<uint32>>(one: mut<Box<N>>, other: mut<Box<N>>): void { … }
+    touch<N>(grid.box, other);                     // `other` came from outside of the class
+
+    struct Grid<T, N, TRows>
+
+`grid.box` must be exactly the `Box<N>` that `touch` gets for `other`, so the class needs `N`. C# cannot compute `T[N]` from `T` and `N`: the length of an `InlineArray` is a constant (CS0182), and a type parameter has no member types (CS0704). So the storage is an argument of its own.
 
 A list of fixed length is a `Fixed<int, V4<int>>`, or a `ListBlock<int>` if it is large. Both answer one interface of the runtime for their elements, and a body asks the list for its span. An input that no place keeps is that span and has no extra argument:
 
@@ -226,7 +243,7 @@ A list of fixed length is a `Fixed<int, V4<int>>`, or a `ListBlock<int>` if it i
 
     static int At<N>(ReadOnlySpan<int> rows, uint i) where N : struct, Number<uint> => i < default(N).Value ? rows[(int)i] : 0;
 
-A span cannot wait, so a list that is read after an `await` or a `yield`, that is taken, or whose loan is kept or returned is no such input. A field, a local and a result need the type of the list itself, so the definition has one argument for it, `TRows`. It has no second one for the end, because the list answers that itself.
+A span cannot wait, so a list that is read after an `await` or a `yield`, that is taken, or whose loan is kept or returned is no such input. A field, a local and a result need the type of the list itself, `TRows`. It needs no argument for the end, because the list answers that itself.
 
 Evidence: `type-function`, `constant-length`.
 
@@ -286,6 +303,6 @@ If `U` is a task, it runs in the background and reports its failure itself. Ever
 
 ## What a caller supplies
 
-Nothing beside the arguments of the source. The open term in the caller is itself a type of C#, `T`, `Maybe<T>`, `ListBlock<T>` or `Wrap<K, R>`, and the body that receives it asks this type. Two terms are not written as they stand: a field whose type C# cannot write has its argument, and a number that is computed is the generic struct that computes it, `Less1<N>`.
+Nothing beside the arguments of the source. The open term in the caller is itself a type of C#, `T`, `Maybe<T>`, `ListBlock<T>` or `Wrap<K, R>`, and the body that receives it asks this type. Two terms are not written as they stand: a field whose type C# cannot write has its storage as the argument, and a number that is computed is the generic struct that computes it, `Less1<N>`.
 
 No caller gets a closed body because its argument is composed.
