@@ -467,6 +467,18 @@ export function writtenDefinitions(
     return representatives(program, refined);
 }
 
+// Zero without an open result, 1 if it has the form of the closed result, 2 if the two differ.
+export function writtenResult(assembly: Assembly, selected: Selection, number: uint32): uint32 {
+    const program: borrow<Program> = assembly.program;
+    const definitions = new Definitions(program, selected, null);
+    const open = definitions.result(new Id<InstanceKey>(number));
+    if (open === null) {
+        return 0;
+    }
+    const closed = selected.body(number, new Host()).signature.result.type;
+    return program.types.kind(open).same(program.types.kind(closed)) ? 1 : 2;
+}
+
 // The same definitions when one routine must not represent its group.
 export function rankedDefinitions(assembly: Assembly, selected: Selection, routine: uint32): List<uint32> {
     const program: borrow<Program> = assembly.program;

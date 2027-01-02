@@ -1034,3 +1034,43 @@ function retainedInputs(api) {
         false,
     ]);
 }
+
+// The open result is the one in the signature: Task<T> and Sequence<T>, although the body returns a T or nothing.
+export function writtenResults(api) {
+    const source = `
+        import { Sequence } from "lang:sequences";
+        async function put<T>(x: owned<T>): Task<T[]> { return [move(x)]; }
+        function* two<T>(a: owned<T>, b: owned<T>): Sequence<T[]> { yield [move(a)]; yield [move(b)]; }
+        function none<T>(x: owned<T>): void {}
+        function list<T>(x: owned<T>): T[] { return [move(x)]; }
+        class Box<T> { value: T; constructor(value: owned<T>) { this.value = move(value); } }
+        export function run(): uint32 {
+            let n: uint32 = 0;
+            for (const x of two<int32>(1, 2)) { n += x.len(); }
+            for (const x of two<string>("a", "b")) { n += x.len(); }
+            const a = put<int32>(1);
+            const b = put<string>("a");
+            none<int32>(1);
+            none<string>("a");
+            const c = new Box<int32>(1);
+            const d = new Box<string>("a");
+            return n + list<int32>(1).len() + list<string>("a").len();
+        }
+    `;
+    const assembly = checked(api, { library: true, source });
+    const selected = api.textSelection(assembly, "run");
+    const rows = api
+        .readings(assembly, selected)
+        .map(({ number, device }) => api.readingBody(selected, number, device));
+    const results = name =>
+        rows
+            .filter(body => body.definition.name === name)
+            .map(body => api.writtenResult(assembly, selected, body.number));
+    assert.deepEqual(results("put"), [1, 1]);
+    assert.deepEqual(results("two"), [1, 1]);
+    assert.deepEqual(results("list"), [1, 1]);
+    assert.deepEqual(results("none"), [0, 0]);
+    for (const result of results("constructor")) {
+        assert.notEqual(result, 2);
+    }
+}

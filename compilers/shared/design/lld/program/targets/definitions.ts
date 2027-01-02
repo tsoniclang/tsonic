@@ -284,6 +284,7 @@ export class Definitions {
         design();
     }
 
+    /** [lld] The open result of the signature, the counterpart of the closed signature of the selected body. */
     result(id: InstanceId): TypeId | null {
         design();
     }

@@ -119,7 +119,9 @@ export class TemplateTypes {
     readonly owner: BodyStamp;
     readonly slots: IdList<TypeRow>;
     readonly expressions: IdList<TypeRow>;
+    // The type of a returned value. An asynchronous function returns a T and has the result Task<T> in its signature.
     readonly result: TypeId | null;
+    signature: TypeId | null;
 
     constructor(
         source: Body,
@@ -132,6 +134,7 @@ export class TemplateTypes {
         const result = source.result;
         this.owner = open === null ? source.rows.owner : open.owner;
         this.result = open === null ? (result === null ? null : result.type) : open.result;
+        this.signature = open === null ? null : open.signature;
         this.choices = move(choices);
         this.steps = move(steps);
         this.slots = move(slots);
