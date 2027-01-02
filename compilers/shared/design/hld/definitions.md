@@ -93,6 +93,12 @@ The target answers each pair of need and range once:
 
 A rule is the name of a heading in the design of the target. Under the heading stand the reason, the native program, what the compiler says to it, and the agreement. Each target has one table of its rules. The architecture test compares the table with the headings in both directions. The compiler itself contains no list of permitted exceptions.
 
+The final architecture check accounts for the output of each target by source definition. Count a method or a nested arrow at its own definition. Follow source work into helpers and wrappers. Two different definitions can happen to produce identical code.
+
+- For every extra compile-time parameter, including one carried through a caller, trace the requirement to a level 2 row in the target's table. The row names the rule, the evidence program, the result that rules out a native solution and both reviewers' agreement.
+- Match the emitted source bodies and the shared divisions in both directions. Each group has exactly one body implementing its source work. Each division requires evidence for both rules, both reviews and an approval in the target design naming the exact definition and the two differing answers, the date and Jeswin's words. A change to that definition invalidates the approval. An approval for one case cannot justify another.
+- Fail on a missing or stale record, an extra parameter without a rule, a missing body or an extra body, including one inside a wrapper. Test each failure by introducing it deliberately. There are currently no approved level 3 cases.
+
 An answer depends on the need and its range and on nothing else. It never depends on a name, on a library, on a count or on the applications that the program has.
 
 A target can need the same mechanism as another target for its own reason. Each answers for itself, and shared compares nothing between targets.
@@ -137,7 +143,7 @@ First replace the terms and bring equal ones together. Only then a subject can g
 
 **Place.** Each requirement has its own place, the definition or its class. What the fields, the native end and the written type of a class need belongs to the class. What one method uses belongs to the method where the language allows it. The place follows from the declaration, never from the number of uses.
 
-**Separate.** It divides the applications of a function by what differs at this need and by nothing else:
+**Separate.** Only an approved level 3 answer may divide the applications of a function. Compare only what differs at that need.
 
 | Need | What is compared |
 |---|---|
@@ -148,7 +154,7 @@ First replace the terms and bring equal ones together. Only then a subject can g
 | `Lend` | whether the loan is stored, and whether it goes to an interface |
 | `Constant` | the value, or the type whose identity is read |
 | `Shape` | the native form, which only the target can name |
-| `Choice` | the answer |
+| `Choice` | the checked alternative, only if the case has an approved level 3 rule |
 
 Compare every site of the need in the order of the source. Applications that agree at all sites stay together. A site that one application does not reach says nothing about the others, so it separates nothing.
 
@@ -156,11 +162,9 @@ A caller that does not know which of the bodies it means has a need `Call` with 
 
 ## Groups
 
-Applications of one definition share a body if they agree on
+Start with one output group per definition. Identify an arrow by its source path within the enclosing group. Only an approved `Separate` answer can divide a group. Applications that agree at every site of the separating need stay together.
 
-1. the answer of each `Choice`, as long as that is an open decision of level 3,
-2. what differs at each need that the target answered with `Separate`,
-3. for an arrow: its place in the source and the group of the body around it.
+A `Choice` records which alternative the checker kept. Different answers alone never divide the output. For example, two applications of `has<Clone>(x)` can have different proofs. First examine native selection for that operation. If that fails, examine passing the operation as a compile-time parameter. A second body for this case remains unapproved.
 
 All else must agree without a division. At each site compare the target, its suppliers, its modes, its waiting, its domain and the order of the ends. A site with a need may differ in what the need carries: the implementation, the value, the type, whether the end has work or can fail. A difference in another property of the same site is not covered. A witness for a member does not explain a different order of ends.
 
@@ -174,7 +178,7 @@ A loan that a native operation projects into its result or retains keeps the obl
 
 ## The proof of a shared body
 
-Verification comes before the target is chosen. It cannot know the groups. It therefore proves one body for each definition and each answer of its choices. A group of a target is a part of these applications.
+Verification comes before the target is chosen. For each definition, verify the applications with the same answers to its choices together. Keep the resulting proofs distinct so that no application acquires an unchecked arm. One output group can use several such proofs. Each application must be covered by the proof of its own alternative.
 
 **What the joined body keeps.** Start from the whole checked template and take out only what a real compile-time choice removes. An ordinary condition on a number stays, with both sides:
 

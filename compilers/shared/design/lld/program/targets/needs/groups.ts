@@ -1,7 +1,7 @@
 /** [lld]
- * Which applications share a body. Start with one group for each definition and each answer of its
- * choices. For an arrow the key is its path and the group of the body around it.
- * Divide a group only by a need that the target answered with Separate. Compare at every site of the need,
+ * Start with one output group per definition, including all its verified choice alternatives.
+ * An arrow is identified by its path and the group of the body around it.
+ * Divide only for an approved Separate answer. Compare at every site of the need,
  * in the order of the source:
  *   Call: the written body or native link that is selected, with its suppliers;
  *   Operate: the closed operation: the kind of number, the rounding and the check;
@@ -10,7 +10,7 @@
  *   Lend: whether the loan is stored, and whether it goes to an interface;
  *   Constant: the value, or the type whose identity is read;
  *   Shape: the number from Language.form;
- *   Choice: the answer.
+ *   Choice: the answer only under an approved rule. A proof alone never divides a group.
  * A site that one of the two applications does not reach separates nothing. Only the sites that both
  * reach are compared. So three applications can agree in pairs and still not all agree: put an application
  * into the first group in program order whose values, collected over its members, agree at every site.
@@ -18,7 +18,7 @@
  * because the written body belongs to none of them.
  * A class has one group. A record or union can divide at a Shape where two alternatives become one.
  * Requirements owns the groups and divides them while it works. Afterwards compare each member with the
- * joined body through coverage.ts. A property that nothing covers stops the compiler with the definition,
+ * joined proof of its own alternative through coverage.ts. An uncovered property stops the compiler with the definition,
  * both applications and the site.
  */
 import { design } from "../../../design.js";

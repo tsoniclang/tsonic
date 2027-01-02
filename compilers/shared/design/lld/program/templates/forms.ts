@@ -1,5 +1,6 @@
 /** [lld]
- * Prove one body for each definition and each answer of its choices, before a target is known.
+ * Prove each alternative of a definition before a target is known. These proof groups give no
+ * permission to emit another body. Only needs/groups.ts determines which applications share output.
  * Group the applications by declaration and by the choices that removed statements, in the function and
  * in its arrows. A number or the identity of a type makes no group. A single application is a group too.
  *

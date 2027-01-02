@@ -1,7 +1,8 @@
 /** [lld]
  * Publish the joined body of each definition for the function and for each of its arrows: declared types,
- * original sites, and the proof that program/templates/forms.ts obtained. One form for each answer of the
- * choices, also for a definition with one application. Reuse the ordinary body of a routine without formals
+ * original sites and the proof that program/templates/forms.ts obtained. Keep each verified alternative
+ * available for coverage, also for a single application. Several proofs can serve one output group.
+ * Reuse the ordinary body of a routine without formals
  * and of an application that has every site and mark. Preserve every closed selection.
  * Each application maps its expressions and bindings to those of the form by source place and step.
  * Validate even an empty answer against the stamp and range of the form.
