@@ -303,8 +303,9 @@ function holdsValues(from: HeadSources, row: HeadParameter): boolean {
     }
     const requirements: borrow<Requirements> = from.asked.requirements;
     for (const id of row.requirements) {
-        const need = requirements.at(id).need;
-        if (is<Copy | End>(requirements.need(need).fact) && scalars(from.program, requirements.range(need))) {
+        const at = requirements.at(id).need;
+        const need: borrow<Need> = requirements.need(at);
+        if (is<Copy | End>(need.fact) && scalars(from.program, need.subject, requirements.range(at))) {
             return false;
         }
     }
@@ -383,6 +384,7 @@ class Writing {
     private store(this: mut<Writing>, rows: mut<HeadParameter[]>, requirement: Requirement): void {
         const requirements: borrow<Requirements> = this.asked.requirements;
         const range = requirements.range(requirement.need);
+        const plainCopies = scalars(this.program, requirements.need(requirement.need).subject, range);
         for (let i: uint32 = 0; i < rows.len(); i += 1) {
             const row: borrow<HeadParameter> = rows[i];
             if (row.form !== headType && row.form !== headField) {
@@ -391,7 +393,7 @@ class Writing {
             const subject = row.subject;
             const whole = sameSubject(subject, requirement.subject);
             const plain = row.form === headType && is<TypeId>(subject) && this.program.implicit(subject);
-            if (plain || (whole && scalars(this.program, range))) {
+            if (plain || (whole && plainCopies)) {
                 continue;
             }
             rows[i].stored = rows[i].stored || whole || this.mentions(requirement.subject, subject);

@@ -8,7 +8,7 @@ import type { Program } from "@program/rows/program";
 import type { External } from "@program/rows/boundary";
 import { ExternalForms } from "@program/targets/external-forms";
 import { type TypeId, Variable } from "@types/rows/type-rows";
-import { platformOwner, storedHandle, storedSlot } from "../class.js";
+import { applied, platformOwner, storedHandle, storedSlot } from "../class.js";
 
 export class Operations {
     // By external operation: one more than the first application, or zero if each application has a call of its own.
@@ -98,6 +98,9 @@ function namesContainers(program: Program, pattern: TypeId, row: External): bool
 // The parameters that stand as the arguments of a type.
 export function parametersOf(program: Program, type: TypeId): TypeId[] {
     let result: TypeId[] = [];
+    if (!program.types.open(type) || !applied(program, type)) {
+        return move(result);
+    }
     for (let i: uint32 = 0; i < program.types.argumentCount(type); i += 1) {
         const part = program.types.argument(type, i);
         if (is<Variable>(program.types.at(part).shape)) {

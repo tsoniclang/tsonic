@@ -26,6 +26,7 @@ import {
 import type { Range } from "@program/targets/needs/range";
 import type { Needs } from "@program/targets/needs/sites";
 import { NumericOperator } from "@syntax/tokens/operators";
+import { scalarCount, scalarKind } from "@types/builtins/open-numbers";
 import {
     floating,
     type Kind,
@@ -73,7 +74,7 @@ export class CSharpLanguage implements Language {
         }
         if (is<Constant>(fact)) {
             // A number of type T is T.CreateTruncating(1), and the type knows its own number.
-            return this.by(fact.identity || every(this.program, range, number), this.constant);
+            return this.by(fact.identity || every(this.program, need.subject, range, number), this.constant);
         }
         if (is<Shape>(fact)) {
             return this.by(!unwritable(this.program, need.subject), this.field);
@@ -165,9 +166,9 @@ export function bounded(program: Program, need: Need, range: Range): boolean {
 }
 
 // .NET has the operators of numbers as interfaces. `string` and `bool` have none of them.
-export function operates(program: Program, fact: Operate, range: Range): boolean {
+export function operates(program: Program, subject: TypeId, fact: Operate, range: Range): boolean {
     const form = fact.operation;
-    const numbers = every(program, range, number);
+    const numbers = every(program, subject, range, number);
     if (is<Relation | NumericOperator | WrappingOperator>(form)) {
         return numbers;
     }
@@ -178,16 +179,26 @@ export function operates(program: Program, fact: Operate, range: Range): boolean
     }
     const kind = program.types.kind(second);
     return fact.destinationFirst
-        ? integral(kind) || every(program, range, float)
-        : every(program, range, integral) || float(kind);
+        ? integral(kind) || every(program, subject, range, float)
+        : every(program, subject, range, integral) || float(kind);
 }
 
 // Numbers, `boolean` and `char`. They have no end, and their copy is the plain copy of C#.
-export function scalars(program: Program, range: Range): boolean {
-    return every(program, range, scalar);
+export function scalars(program: Program, subject: TypeId, range: Range): boolean {
+    return every(program, subject, range, scalar);
 }
 
-function every(program: Program, range: Range, test: (kind: Kind) => boolean): boolean {
+// A parameter that stands for one of several scalars, `T extends int32 | int64`, has no bound. Shared lists them apart.
+function every(program: Program, subject: TypeId, range: Range, test: (kind: Kind) => boolean): boolean {
+    const choices = program.types.scalars(subject);
+    if (choices !== null) {
+        for (let i: uint32 = 0; i < scalarCount; i += 1) {
+            if (choices.at(i) && !test(scalarKind(i))) {
+                return false;
+            }
+        }
+        return true;
+    }
     if (range.every || range.types.count() === 0) {
         return false;
     }

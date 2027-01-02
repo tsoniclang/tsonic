@@ -139,7 +139,7 @@ function asks(program: Program, needs: Needs, need: Need, range: Range): boolean
         return !fact.absence && !readsTag(program, needs, need.subject, fact);
     }
     if (is<Operate>(fact)) {
-        return !equality(fact) && !operates(program, fact, range);
+        return !equality(fact) && !operates(program, need.subject, fact, range);
     }
     return is<Constant>(fact) && fact.identity;
 }

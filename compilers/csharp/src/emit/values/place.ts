@@ -26,7 +26,9 @@ import { armSlot, fieldSlot, itemSlot, localType, writtenOf } from "../types/dec
 import { elementOf, ElementUse } from "./array.js";
 import { constantValue } from "./symbolic.js";
 import { reachable } from "./optional.js";
-import { slotName } from "../../tree/type.js";
+import { slotName, type Type } from "../../tree/type.js";
+import { named } from "../../layout/typing.js";
+import { Scopes } from "../../layout/scopes.js";
 
 export function projection(
     frame: mut<Frame>,
@@ -69,12 +71,18 @@ export function projection(
         value.address = false;
         value.cell = false;
         // A loan of a value has the type of that value, and a cell has the type of what is in it.
-        const term = value.term;
-        const own = term !== null && value.scope === 0 && term === part.type.position;
+        const own = lendsItself(source, frame.scopes, value, part.type);
         frame.type = own ? value : itemSlot(source.layout.shapes, frame.scopes, value, part.type);
         return frame.add(placeStep(["", loanContent(frame.routine.expressionTypes[base])], [base]));
     }
     return base;
+}
+
+// Whether the step from a loan to its value ends there, and does not go on into the cell that the value is.
+function lendsItself(source: Source, scopes: mut<Scopes>, value: Type, to: TypeId): boolean {
+    const types = source.program.types;
+    const whole = named(source.layout.shapes, scopes, writtenOf(value, to));
+    return whole.scope === 0 ? whole.type.same(to) : types.carrier(whole.type) === null || types.carrier(to) !== null;
 }
 
 export function fieldOf(frame: mut<Frame>, receiver: uint32, position: uint32): uint32 {

@@ -125,8 +125,30 @@ function driverClass(program: Program, layout: mut<Layout>, driver: TypeId): str
     return new Refusal("CSHARP_LINK", "Supply the selected executor's CLR class.", site);
 }
 
-// The written definitions with their parameters, and the layout of every type.
-function shapesOf(program: Program, selected: Selection, options: CSharpOptions): Shapes {
+function writtenStructs(layout: Layout, tree: mut<Tree>): void {
+    for (const id of layout.structs) {
+        if (onlyNamed(layout.shapes, id)) {
+            continue;
+        }
+        tree.structs.set(id.position, aggregateType(layout.shapes, id));
+    }
+}
+
+// The files beside the modules of the author.
+function ownFiles(project: mut<CSharpProject>, selected: Selection, symbols: Symbols, tree: Tree): void {
+    const report = reportSource(selected.facts.driver.host !== null, selected.facts.driver.claim !== null);
+    if (!report.isEmpty()) {
+        project.files.push(new CSharpFile("generated/Report.cs", report));
+    }
+    bridges(project, symbols, tree);
+    const classes = functionClasses(symbols.callables);
+    if (!classes.isEmpty()) {
+        project.files.push(new CSharpFile("generated/Functions.cs", classes));
+    }
+}
+
+export function emitProject(program: Program, options: CSharpOptions, selection: CSharpSelection): CSharpEmission {
+    const selected: borrow<Selection> = selection.selected;
     const natives = new Operations(program);
     const needs = new Needs(program, selected);
     const definitions = new Definitions(program, selected);
@@ -141,12 +163,7 @@ function shapesOf(program: Program, selected: Selection, options: CSharpOptions)
         options.names.declarations,
         options.styleNames,
     );
-    return new Shapes(program, table, selected, options.names.owners, options.names.declarations);
-}
-
-export function emitProject(program: Program, options: CSharpOptions, selection: CSharpSelection): CSharpEmission {
-    const selected: borrow<Selection> = selection.selected;
-    const shapes = shapesOf(program, selected, options);
+    const shapes = new Shapes(program, table, selected, options.names.owners, options.names.declarations);
     const links = selectLinks(shapes, options.names);
     if (is<Refusal>(links)) {
         return refused(links);
@@ -198,12 +215,7 @@ export function emitProject(program: Program, options: CSharpOptions, selection:
     if (structs !== layout.structs.len()) {
         return refused(internal("late aggregate layout", null));
     }
-    for (const id of layout.structs) {
-        if (onlyNamed(layout.shapes, id)) {
-            continue;
-        }
-        tree.structs.set(id.position, aggregateType(layout.shapes, id));
-    }
+    writtenStructs(layout, tree);
     const issue = applyAttributes(program, options, layout, tree, types);
     if (issue !== null) {
         return refused(issue);
@@ -241,15 +253,7 @@ export function emitProject(program: Program, options: CSharpOptions, selection:
     if (selection.main !== null) {
         project.files.push(startModule(symbols.applied(selection.main), selected.facts.failures.body(selection.main)));
     }
-    const report = reportSource(selected.facts.driver.host !== null, selected.facts.driver.claim !== null);
-    if (!report.isEmpty()) {
-        project.files.push(new CSharpFile("generated/Report.cs", report));
-    }
-    bridges(project, symbols, tree);
-    const classes = functionClasses(symbols.callables);
-    if (!classes.isEmpty()) {
-        project.files.push(new CSharpFile("generated/Functions.cs", classes));
-    }
+    ownFiles(project, selected, symbols, tree);
     writeParts(project, printModule(symbols, tree, types));
     writeTypes(project, layout, types, symbols, used.pointerIdentity);
     if (selection.main === null && !options.internalOnly) {

@@ -125,7 +125,7 @@ function nativeBound(shapes: Shapes, scopes: mut<Scopes>, own: string, id: Requi
         return bounded(program, need, range) ? memberBound(shapes, scopes, id) : "";
     }
     if (is<Operate>(fact)) {
-        return !equality(fact) && operates(program, fact, range) ? operatorBound(program, own, fact) : "";
+        return !equality(fact) && operates(program, need.subject, fact, range) ? operatorBound(program, own, fact) : "";
     }
     return is<Constant>(fact) && !fact.identity ? `global::System.Numerics.INumberBase<${own}>` : "";
 }
