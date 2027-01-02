@@ -18,7 +18,7 @@ Each step from one level to the next needs its own evidence and its own agreemen
 
 The number of calls never changes a form. `f<T>` has the same head if the program applies it once or a hundred times.
 
-Exactly one native class represents a generic class. Level 3 divides functions and methods only.
+Exactly one native class represents a generic class. Level 3 divides functions and methods. A record or a union can divide only where the source type itself has another form, as when two alternatives become one.
 
 ## Four steps with one owner each
 
@@ -87,7 +87,7 @@ The target answers each pair of need and range once:
 - `Parameter(rule)`: level 2. The rule says why level 1 fails.
 - `Separate(first, second)`: level 3. The first rule says why level 1 fails. The second says why level 2 fails.
 
-A rule is the name of a heading in the design of the target. Under the heading stand the reason, the native program, what the compiler says to it, and the agreement. A name without a heading fails the architecture test. The compiler itself contains no list of permitted exceptions.
+A rule is the name of a heading in the design of the target. Under the heading stand the reason, the native program, what the compiler says to it, and the agreement. Each target has one table of its rules. The architecture test compares the table with the headings in both directions. The compiler itself contains no list of permitted exceptions.
 
 An answer depends on the need and its range and on nothing else. It never depends on a name, on a library, on a count or on the applications that the program has.
 
@@ -111,19 +111,34 @@ An answer `Native` or `Parameter` leaves a requirement on the definition: a boun
 
 **Repeated parameters.** Requirements belong to subjects, supplies belong to calls. If `outer<A, B>` calls `inner<A>(a)` and `inner<B>(b)`, the one requirement of `inner` gives `outer` two. If both calls pass `A`, `outer` has one requirement and both calls name it as their supplier. Each call keeps its own record of suppliers in the order of the source.
 
-**No growing types.** Carrying forms no new type term. A subject in the caller is a term that the caller writes itself, or the pair of a call and a requirement of the called definition. The pair refers to the call and copies nothing.
+**No growing types.** Carrying forms no new type. The subject in the caller is a term that the caller writes itself, or a remapped term: the term of the called definition and, for each parameter in it, what stands there in the caller. Two remapped terms are the same if the term and the arguments are the same. A function `swap<N, M>` that needs `N / 2` and calls `swap<M, N>` has two requirements, for `N / 2` and for `M / 2`. The next call leads back to the first, so the work ends.
 
 `f<T>` may call `f<List<T>>`. The end of `List<T>` is supplied from the end of `T`, which `f` has already, so nothing new arises. A number has no such supplier. In the following function the half of `N - 1` cannot be made from the half of `N`:
 
     function f<N extends comptime<uint32>>(): uint32 { if (N > 0) { return N / 2 + f<N - 1>(); } return 0; }
 
-A requirement whose chain of pairs contains the same call twice grows. The target is told so (`grows`) and has to answer with a supply that needs no longer chain, for example the number as an ordinary value, or with `Separate`. So the number of requirements is bounded by the needs and the calls of the program, and the work ends.
+A subject grows if the same argument of the same call stands inside itself, as in `(N - 1) - 1`. The target is told so and has to answer with a supply that names only terms of the caller, for example the number as an ordinary value, or with `Separate`. So the number of requirements is bounded by the needs and the calls of the program, and the work ends.
 
-**A call that one application does not reach.** With `N = 0` the call above never runs, and `f<4294967295>` is no application of the program. The record of this application for this call is `none`. Carrying follows only calls that an application reaches. A target that has to name an argument even there needs a form that covers it.
+**A call that one application does not reach.** With `N = 0` the call above never runs, and the program has no application of `f` for the number below zero. Carrying follows only calls that an application reaches. The written call still has all its suppliers, because its text is the same for every application. Some languages expand each call that they see and would never come to an end here. The range says so (`expands`), and the target answers for it like for any other need.
 
 **Place.** Each requirement has its own place, the definition or its class. What the fields, the native end and the written type of a class need belongs to the class. What one method uses belongs to the method where the language allows it. The place follows from the declaration, never from the number of uses.
 
-**Separate.** It divides the applications of a function by what differs at this need and by nothing else. For `Constant` that is the value, for `Call` the selected target, for `Choice` the answer, for `Lend` whether the loan is stored, and for `Shape` the native form that the target names. Two arguments that agree there stay together. A caller that does not know which of the bodies it means has a need `Call` with several bodies. The target answers it as any other: native selection, a parameter that names the body, or `Separate`. The division only refines, so this ends too.
+**Separate.** It divides the applications of a function by what differs at this need and by nothing else:
+
+| Need | What is compared |
+|---|---|
+| `Call` | the selected body or native link, with its suppliers |
+| `Operate` | the closed operation: the kind of number, the rounding and the check |
+| `Copy` | whether the value is copied as it is or by a body, and by which |
+| `End` | no work, work or work that can fail, and the body that ends it |
+| `Lend` | whether the loan is stored, and whether it goes to an interface |
+| `Constant` | the value, or the type whose identity is read |
+| `Shape` | the native form, which only the target can name |
+| `Choice` | the answer |
+
+Two applications that agree there stay together. Those that never reach the need agree with each other.
+
+A caller that does not know which of the bodies it means has a need `Call` with several bodies. The target is asked about this call again, now with that number: native selection, a parameter that names the body, or `Separate`. Carrying and dividing are one work list with one owner, since each can begin the other again. Requirements only increase and groups only divide, so it ends.
 
 ## Groups
 
@@ -164,9 +179,9 @@ Verification comes before the target is chosen. It cannot know the groups. It th
 
 `rows[i]` in `read<N>(rows: int32[N], i: uint32)` is checked for every `N`. `rows[5]` is proven for `N = 8`, and `read<4>` is an error of the source. So a check differs only where a number proves it for one application and not for another.
 
-The body with these marks is then verified as a whole by the ordinary checker, and so is every arrow in it. The marks are the question and not the proof. An arrow is named by its path in the template, because its number changes when a side is removed. Each application maps the path to its own arrow or to `none`.
+The body with these marks is then verified as a whole by the ordinary checker, and so is every arrow in it. The marks are the question and not the proof. An arrow is named by its path in the template, because its number changes when a side is removed. Each application maps the path to its own arrow, if it has one.
 
-**What each application shows.** Shared keeps a table for each application: for every site and every property of the joined body, what this application does there. An end without work is supplied by an operation that does nothing. A side that is not reached has `none`. The order of the ends, the continuation after a failure and the modes must be those of the application. Only an application with a complete table may use the body. Sites are named by their place in the source and the step at that place, because the numbers of operations change when a template is filled in.
+**What each application shows.** Shared keeps a table for each application: for every site and every property of the joined body, what this application does there. An end without work is supplied by an operation that does nothing. A side is recorded as not reached only if the number or the choice of this application dropped it. A need covers a difference only together with the supplier that the callers pass for it. The order of the ends, the continuation after a failure and the modes must be those of the application. Only an application with a complete table may use the body. Sites are named by their place in the source and the step at that place, because the numbers of operations change when a template is filled in.
 
 If the closed body of one application has every site and every joined mark of the group, it is the proof and nothing is verified twice. That holds for most functions without a number and without an end.
 
@@ -178,10 +193,10 @@ If the closed body of one application has every site and every joined mark of th
 |---|---|
 | `definition.requirements` | the requirements in order, each with need, answer and place |
 | `definition.body` | the joined body, and that of each arrow |
-| `definition.site(ref)` | how this site is written: `Native`, `Parameter(position)`, `Fixed`, or `Select(position)` among several bodies |
+| `definition.form(need, site)` | how this need is written at this site: as the language writes it, through a requirement, as a fixed value, or as one of several bodies. A site can have several needs |
 | `definition.supply(ref)` | for a call: the supplier of each requirement of the called definition, in the order of its requirements |
 
-A supplier is a requirement of the caller, a closed argument, or a form that the target builds from several requirements. `Fixed` says that all applications of this body agree, so the writer prints the value.
+A supplier is a requirement of the caller, a closed argument, or a form that the target builds from several suppliers. The value is fixed if all applications of this body agree on it. An end without work in an application needs no test, no allocation and no failure route at its caller. A static error type such as `Infallible` can say so.
 
 ## Types of the written definition
 

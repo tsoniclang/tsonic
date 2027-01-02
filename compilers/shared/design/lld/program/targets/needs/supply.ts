@@ -13,8 +13,7 @@ import type { Program } from "../../rows/program.js";
 import type { Result, SelectedBody, Storage } from "../control/bodies.js";
 import type { Selection } from "../publication/select.js";
 import type { Requirements, Supplier } from "./carry.js";
-import type { Groups } from "./groups.js";
-import type { Requirement, RequirementId, Site } from "./need.js";
+import type { NeedId, Requirement, RequirementId, Site } from "./need.js";
 
 /** [lld] The native form of the operation. */
 export class AsWritten implements ImplicitlyCopyable {}
@@ -47,7 +46,8 @@ export class WrittenDefinition {
     constructor(body: SelectedBody, requirements: owned<IdList<Requirement>>) {
         design();
     }
-    site(site: Site, requirements: Requirements): Form {
+    /** [lld] How this need is written at this site. A site can have several needs, each with its own form. */
+    form(need: NeedId, site: Site, requirements: Requirements): Form {
         design();
     }
     supply(call: Site, requirements: Requirements): borrow<List<Supplier>, requirements> {
@@ -63,7 +63,7 @@ export class WrittenDefinition {
 }
 
 export class WrittenDefinitions {
-    constructor(program: Program, selected: Selection, requirements: Requirements, groups: Groups) {
+    constructor(program: Program, selected: Selection, requirements: Requirements) {
         design();
     }
     at(id: BodyId): borrow<WrittenDefinition, this> {

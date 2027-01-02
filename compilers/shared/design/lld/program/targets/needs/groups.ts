@@ -1,27 +1,34 @@
 /** [lld]
  * Which applications share a body. Start with one group for each definition and each answer of its
  * choices. For an arrow the key is its path and the group of the body around it.
- * Divide a group only by a need that the target answered with Separate. Compare what differs there:
- * the value for Constant, the selected body or link for Call, the stored loan for Lend, the work and
- * failure for End, the number from Target.form for Shape, the answer for Choice.
- * When a definition divides, each open call of it has a need Call with several bodies. Ask the target
- * once and divide the caller if it answers Separate. Repeat until nothing divides.
+ * Divide a group only by a need that the target answered with Separate. Compare at its first site:
+ *   Call: the written body or native link that is selected, with its suppliers;
+ *   Operate: the closed operation: the kind of number, the rounding and the check;
+ *   Copy: whether the value is copied as it is or by a body, and by which;
+ *   End: no work, work or work that can fail, and the body that ends it;
+ *   Lend: whether the loan is stored, and whether it goes to an interface;
+ *   Constant: the value, or the type whose identity is read;
+ *   Shape: the number from Language.form;
+ *   Choice: the answer.
+ * An application that does not reach the need has a value of its own, equal for all such applications.
  * The first member in the order of the program names the group. No preference among members exists,
  * because the written body belongs to none of them.
  * A class has one group. A record or union can divide at a Shape where two alternatives become one.
- * Then compare each member with the joined body site by site through Coverage. A property that no need
- * covers stops the compiler with the definition, both applications and the site.
+ * Requirements owns the groups and divides them while it works. Afterwards compare each member with the
+ * joined body through coverage.ts. A property that nothing covers stops the compiler with the definition,
+ * both applications and the site.
  */
 import { design } from "../../../design.js";
 import type { BodyId, ExternalId } from "../../../core/storage/key.js";
-import type { ImplicitlyCopyable, owned, uint32 } from "../../../platform/core.js";
+import type { ImplicitlyCopyable, borrow, mut, owned, uint32 } from "../../../platform/core.js";
+import type { DeclarationId } from "../../../names/declarations/declaration.js";
 import type { List } from "../../../platform/list.js";
 import type { TypeId } from "../../../types/rows/type-rows.js";
 import type { Program } from "../../rows/program.js";
 import type { ExternalForms } from "../external-forms.js";
 import type { Selection } from "../publication/select.js";
-import type { Requirements } from "./carry.js";
-import type { NeedId, Separate } from "./need.js";
+import type { Language } from "./carry.js";
+import type { Need, NeedId, Separate } from "./need.js";
 
 /** [lld] Why a group is not the first of its definition: the first need in order that divides it. */
 export class Division implements ImplicitlyCopyable {
@@ -32,13 +39,31 @@ export class Division implements ImplicitlyCopyable {
     }
 }
 
+export class Separated {
+    readonly id: NeedId;
+    readonly need: borrow<Need, need>;
+    readonly rule: Separate;
+    constructor(id: NeedId, need: Need, rule: Separate) {
+        design();
+    }
+}
+
 export class Groups {
-    constructor(
+    constructor(program: Program, selected: Selection, links: owned<ExternalForms | null>) {
+        design();
+    }
+    /** [lld] True if a group of the definition divided. Then its callers are asked again. */
+    divide(
+        this: mut<Groups>,
         program: Program,
         selected: Selection,
-        requirements: Requirements,
-        links: owned<ExternalForms | null>,
-    ) {
+        separated: Separated,
+        language: Language,
+    ): boolean {
+        design();
+    }
+    /** [lld] The number of bodies among which an open argument chooses at a call of this definition. */
+    bodies(own: DeclarationId): uint32 {
         design();
     }
     /** [lld] The name of the group of a function, method or arrow. */

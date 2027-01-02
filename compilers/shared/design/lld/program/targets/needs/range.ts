@@ -59,21 +59,36 @@ export class MemberEffects implements ImplicitlyCopyable {
     }
 }
 
+export class CallRange implements ImplicitlyCopyable {
+    readonly bodies: uint32;
+    readonly expands: boolean;
+    constructor(bodies: uint32, expands: boolean) {
+        design();
+    }
+}
+
 /** [lld]
  * `bounds` are the declared bounds in source order. `types` has the admitted declarations as open
  * types: `Above`, `Box<T>`, `int32`. `every` is true without a bound that limits them, and `types` is
  * empty then. A parameter that stands twice in the subject stays one parameter.
+ * `bodies` is the number of written bodies among which an open argument of a Call chooses, normally one.
+ * It grows when the called definition divides. That is a new question to the target.
+ * `expands`: the term is an argument of a call that leads back to this definition with a larger term, as
+ * N - 1 in f<N> that calls f<N - 1>. A language that expands every call it sees would not come to an end.
  */
 export class Range {
     readonly bounds: IdList<TypeRow>;
     readonly types: IdList<TypeRow>;
     readonly every: boolean;
     readonly contract: Contract | null;
+    readonly bodies: uint32;
+    readonly expands: boolean;
     constructor(
         bounds: owned<IdList<TypeRow>>,
         types: owned<IdList<TypeRow>>,
         every: boolean,
         contract: owned<Contract | null>,
+        call: CallRange,
     ) {
         design();
     }
@@ -84,7 +99,7 @@ export class Ranges {
     constructor(program: Program, effects: Effects) {
         design();
     }
-    at(this: mut<Ranges>, program: Program, id: NeedId, need: Need): borrow<Range, this> {
+    at(this: mut<Ranges>, program: Program, id: NeedId, need: Need, call: CallRange): borrow<Range, this> {
         design();
     }
 }

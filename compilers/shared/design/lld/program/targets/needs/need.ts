@@ -6,13 +6,14 @@
  */
 import { design } from "../../../design.js";
 import type { Id } from "../../../base/identity/id.js";
-import type { BindingRef, ExpressionRef, Point } from "../../../core/bodies/structure.js";
+import type { BindingRef, Point } from "../../../core/bodies/structure.js";
 import type { Arithmetic, Compare, Convert, Unary } from "../../../core/operations/compute.js";
 import type { InstanceKey, RequirementKey } from "../../../core/storage/key.js";
 import type { DeclarationId } from "../../../names/declarations/declaration.js";
-import type { ImplicitlyCopyable, owned, uint32 } from "../../../platform/core.js";
+import type { ImplicitlyCopyable, borrow, mut, owned, uint32 } from "../../../platform/core.js";
 import type { List } from "../../../platform/list.js";
 import type { TypeId } from "../../../types/rows/type-rows.js";
+import type { Target } from "../control/bodies.js";
 
 export type NeedId = Id<Need>;
 export type RequirementId = Id<Requirement>;
@@ -25,8 +26,13 @@ export class FieldSite implements ImplicitlyCopyable {
     }
 }
 
-/** [lld] The list of inputs and the result. */
-export class HeadSite implements ImplicitlyCopyable {}
+/** [lld] One input by its position, the receiver first. Null is the result. */
+export class HeadSite implements ImplicitlyCopyable {
+    readonly input: uint32 | null;
+    constructor(input: uint32 | null) {
+        design();
+    }
+}
 
 /** [lld] One step of the cleanup at one exit of the joined body. */
 export class ExitSite implements ImplicitlyCopyable {
@@ -40,19 +46,26 @@ export class ExitSite implements ImplicitlyCopyable {
 /** [lld]
  * Where a need stands. The path is zero in the function itself and otherwise one more than the number
  * of the arrow in the whole template. That number stays when an application drops another arrow.
+ * A point has the phase, so the conversion of a result and the call before it are two sites.
+ * Several needs can share a site. Ask for a site always together with a need.
  */
 export class Site implements ImplicitlyCopyable {
     readonly path: uint32;
-    readonly at: ExpressionRef | BindingRef | Point | ExitSite | FieldSite | HeadSite;
-    constructor(path: uint32, at: ExpressionRef | BindingRef | Point | ExitSite | FieldSite | HeadSite) {
+    readonly at: Point | BindingRef | ExitSite | FieldSite | HeadSite;
+    constructor(path: uint32, at: Point | BindingRef | ExitSite | FieldSite | HeadSite) {
         design();
     }
 }
 
-/** [lld] A call of a bound member, a declared function or native operation, or a function value by its type. */
-export class Call implements ImplicitlyCopyable {
-    readonly callee: RequirementKey | InstanceKey | TypeId;
-    constructor(callee: RequirementKey | InstanceKey | TypeId) {
+/** [lld]
+ * `target` is the checked reference of the call: a body, a native or machine operation, a slot or a function
+ * value. `open` is its application or requirement as the source writes it, null for the last two.
+ * Two calls are the same need if their open keys are the same. Without one, compare the targets.
+ */
+export class Call {
+    readonly target: Target;
+    readonly open: InstanceKey | RequirementKey | null;
+    constructor(target: Target, open: InstanceKey | RequirementKey | null) {
         design();
     }
 }
@@ -112,10 +125,23 @@ export class Need {
     }
 }
 
-/** [lld] The name of a heading in the design of the target. An architecture test compares the two. */
+/** [lld] The name of a heading in the design of the target. */
 export class Rule {
     readonly heading: string;
     constructor(heading: string) {
+        design();
+    }
+}
+
+/** [lld] All rules of one target, once each. The target makes the table and its answers refer to it. An architecture test compares it with the headings in both directions. */
+export class Rules {
+    constructor() {
+        design();
+    }
+    add(this: mut<Rules>, heading: string): Id<Rule> {
+        design();
+    }
+    at(id: Id<Rule>): borrow<Rule, this> {
         design();
     }
 }
@@ -142,33 +168,35 @@ export class Separate implements ImplicitlyCopyable {
 
 export type Answer = Native | Parameter | Separate;
 
-/** [lld] What the caller passes at this call for that requirement of the called definition. It refers to both and copies no type. */
-export class Through implements ImplicitlyCopyable {
-    readonly call: Site;
-    readonly requirement: RequirementId;
-    constructor(call: Site, requirement: RequirementId) {
+/** [lld]
+ * A term of another definition with its parameters replaced: `term` as that definition writes it, and for
+ * each parameter in it, in order, what it is here. It is complete by itself: a target needs no lookup to read it.
+ * Keep one of each. Two are the same if the term and all arguments are the same. If the source of this
+ * definition writes the same term itself, use that term instead.
+ */
+export class Remapped {
+    readonly term: TypeId;
+    readonly arguments: List<Subject>;
+    constructor(term: TypeId, arguments_: owned<List<Subject>>) {
         design();
     }
 }
 
+/** [lld] A term that this definition writes, or a remapped one. */
+export type Subject = TypeId | Id<Remapped>;
+
 /** [lld]
  * What the head of a definition has to have. `place` is the definition itself or its class.
  * `need` is the need that began it, in this definition or in one that it calls.
- * Two requirements of a definition are one if `need`, `place` and `subject` are the same.
+ * Two requirements of a definition are one if their fact, place and subject are the same.
  */
 export class Requirement {
     readonly own: DeclarationId;
     readonly place: DeclarationId;
     readonly need: NeedId;
-    readonly subject: TypeId | Through;
+    readonly subject: Subject;
     readonly answer: Answer;
-    constructor(
-        own: DeclarationId,
-        place: DeclarationId,
-        need: NeedId,
-        subject: TypeId | Through,
-        answer: Answer,
-    ) {
+    constructor(own: DeclarationId, place: DeclarationId, need: NeedId, subject: Subject, answer: Answer) {
         design();
     }
 }
