@@ -25,11 +25,21 @@ import type { IdList } from "../../../base/identity/list.js";
 
 import type { ImplicitlyCopyable, borrow, mut, owned, uint32 } from "../../../platform/core.js";
 import type { List } from "../../../platform/list.js";
-import type { PassingMode, TypeId, TypeRow } from "../../../types/rows/type-rows.js";
+import type { InterfaceType, PassingMode, TypeId, TypeRow } from "../../../types/rows/type-rows.js";
 import type { Needs } from "./sites.js";
 import type { PrimitiveWitness } from "../../../types/domains/operators.js";
 import type { Program, OverloadProof, MemberProof } from "../../rows/program.js";
 import type { Need, NeedId } from "./need.js";
+
+/** [lld] Read the interface of a bound, including the interface named by a claim. */
+export function interfaceOf(program: Program, bound: TypeId): InterfaceType | null {
+    design();
+}
+
+/** [lld] Resolve the declaration against the ordered members of that interface. A missing declaration is an error. */
+export function memberPosition(program: Program, required: RequirementKey): uint32 {
+    design();
+}
 
 export const effectNever: uint32 = 0;
 export const effectAlways: uint32 = 1;

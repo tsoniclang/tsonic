@@ -297,6 +297,7 @@ allow(
     "Part Supply Language Terms FromCaller FromTerm Built Supplied Unreachable TestAnswer Supplier",
 );
 allow("program/targets/needs/carry", "Requirements");
+allow("program/targets/needs/members", "MemberForms Member Members");
 allow("program/targets/needs/groups", "Groups");
 allow(
     "program/targets/needs/supply",
@@ -317,7 +318,7 @@ export function targetSources() {
 const policyConstructors =
     words(`program/targets/needs/need.Site program/targets/needs/need.Rules program/targets/needs/need.Native program/targets/needs/need.Parameter
     program/targets/needs/answers.Part program/targets/needs/answers.Language program/targets/needs/carry.Requirements
-    program/targets/needs/supply.WrittenDefinitions`);
+    program/targets/needs/members.Members program/targets/needs/supply.WrittenDefinitions`);
 const constructible = words(
     "PackedProjection ById ByName Host Device BindingRef Refusal SourceSite NativeSlots Releasing Supply Definitions ExternalForms Dependence Needs ValueUses",
 );
@@ -379,6 +380,8 @@ const fields = new Map([
     ["Dependence", words("first at refused none chosen asked")],
     ["program/targets/parameters/dependence.Needs", words("mark close hide marked refuses hides")],
     ["program/targets/needs/sites.Needs", words("at of here count test")],
+    ["program/targets/needs/members.Members", words("at count number asked bound answers providers")],
+    ["program/targets/needs/members.Member", words("need contract declaration word")],
     [
         "program/targets/needs/carry.Requirements",
         words(

@@ -273,6 +273,7 @@ export const sources = [
     "program/targets/needs/answers.ts",
     "program/targets/needs/heads.ts",
     "program/targets/needs/carry.ts",
+    "program/targets/needs/members.ts",
     "program/targets/needs/coverage.ts",
     "program/targets/needs/supply.ts",
     "program/targets/definitions.ts",

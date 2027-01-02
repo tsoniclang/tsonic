@@ -143,7 +143,7 @@ export class Range {
     }
 }
 
-function interfaceOf(program: Program, bound: TypeId): InterfaceType | null {
+export function interfaceOf(program: Program, bound: TypeId): InterfaceType | null {
     const condition = program.types.at(bound).shape;
     if (is<InterfaceType>(condition)) {
         return condition;
@@ -310,7 +310,7 @@ class Implementations {
     }
 }
 
-function memberPosition(program: Program, required: RequirementKey): uint32 {
+export function memberPosition(program: Program, required: RequirementKey): uint32 {
     const role = interfaceOf(program, required.contract);
     if (role === null) {
         throw new Error("A member needs an interface contract");

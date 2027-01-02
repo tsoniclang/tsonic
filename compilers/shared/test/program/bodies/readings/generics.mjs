@@ -176,6 +176,7 @@ export function genericCases() {
         wholeChoice,
         permutedTests,
         declaredProviders,
+        sharedQuestions,
         discardedCalls,
         absenceQuestion,
         storageJoinOrder,
@@ -747,8 +748,39 @@ function permutedTests(api) {
             );
             assert.equal(rows.length, 2);
             assert.deepEqual(api.supplierTests(assembly, selected, rows[0].number), [width, width]);
+            assert.deepEqual(api.memberTable(assembly, selected, null), [2, 0, 1, 0]);
         }
     }
+}
+
+function sharedQuestions(api) {
+    const { assembly, selected, rows } = subjectRows(
+        api,
+        `
+        interface Rule { score(): int32; }
+        interface Other { score(): int32; }
+        class Reader implements Rule { score(): int32 { return 3; } }
+        class Second implements Rule { score(): int32 { return 4; } }
+        class Unused implements Rule { score(): int32 { return 5; } }
+        class Third implements Other { score(): int32 { return 6; } }
+        function apply<T extends Rule>(r:T): int32 { return r.score(); }
+        function twice<V extends Rule>(r:V): int32 { return r.score() + r.score(); }
+        function other<W extends Other>(r:W): int32 { return r.score(); }
+        export function run(): int32 {
+            return apply<Reader>(new Reader()) + twice<Reader>(new Reader()) + twice<Second>(new Second()) + other<Third>(new Third());
+        }`,
+        "apply",
+    );
+    // Answers, providers, ordinary function, bound. Equal spelling alone does not combine interfaces.
+    const values = api.memberTable(assembly, selected, rows[0].number);
+    assert.equal(values.length, 8);
+    assert.deepEqual(
+        [values.slice(0, 4), values.slice(4)].sort((a, b) => b[0] - a[0]),
+        [
+            [2, 3, 1, 1],
+            [1, 1, 1, 0],
+        ],
+    );
 }
 
 function declaredProviders(api) {
@@ -768,6 +800,7 @@ function declaredProviders(api) {
     );
     assert.equal(rows.length, 1);
     assert.equal(api.memberProviders(assembly, selected), 2);
+    assert.deepEqual(api.memberTable(assembly, selected, rows[0].number), [1, 2, 0, 1]);
 }
 
 function wholeChoice(api) {

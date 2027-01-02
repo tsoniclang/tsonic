@@ -4,6 +4,7 @@ import { Groups } from "../../../src/program/targets/needs/groups.js";
 import type { TemplateTypes } from "../../../src/core/bodies/body.js";
 import { uncovered } from "../../../src/program/targets/needs/coverage.js";
 import { Needs } from "../../../src/program/targets/needs/sites.js";
+import { Members, type MemberForms } from "../../../src/program/targets/needs/members.js";
 import { Requirements } from "../../../src/program/targets/needs/carry.js";
 import {
     type TestAnswer,
@@ -586,6 +587,82 @@ export function familyProjection(assembly: Assembly, selected: Selection, number
             throw new Error("Expected an open argument in the declaration");
         }
         appendRow(result, actual.position);
+    }
+    return move(result);
+}
+
+class TestMembers implements MemberForms {
+    private readonly owner: uint32 | null;
+    constructor(owner: uint32 | null) {
+        this.owner = owner;
+    }
+    asks(need: Need, _range: Range): boolean {
+        const fact: borrow<Fact> = need.fact;
+        return (
+            (is<CallNeed>(fact) && is<RequirementKey>(fact.open)) ||
+            (is<ChoiceNeed>(fact) && !fact.disposal) ||
+            is<OperationNeed>(fact) ||
+            (is<ConstantNeed>(fact) && fact.identity)
+        );
+    }
+    bounded(need: Need, _range: Range): boolean {
+        const owner = this.owner;
+        return owner !== null && need.own.position === owner;
+    }
+}
+
+export function memberTable(assembly: Assembly, selected: Selection, bound: uint32 | null): List<uint32> {
+    const program: borrow<Program> = assembly.program;
+    const needs = new Needs(program, selected);
+    const requirements = new Requirements(program, selected, needs, null, new TestLanguage());
+    let owner: uint32 | null = null;
+    if (bound !== null) {
+        const declaration = program.sourceOwner(new Id<InstanceKey>(bound));
+        if (declaration === null) {
+            throw new Error("The bound needs a declaration");
+        }
+        owner = declaration.position;
+    }
+    const members = new Members(program, requirements, new TestMembers(owner));
+    const supplied = requirements.supplied();
+    let result = createList<uint32>();
+    let next: uint32 = 0;
+    for (let i: uint32 = 0; i < needs.count(); i += 1) {
+        const number = members.number(new Id<Need>(i));
+        if (number === null || number < next) {
+            continue;
+        }
+        const member = members.at(number);
+        if (number !== next || member.need.position !== i || member.word === "") {
+            throw new Error("Member order differs from first occurrence");
+        }
+        next += 1;
+        const answers = members.answers(number);
+        let before: uint32 = 0;
+        for (let j: uint32 = 0; j < rowCount(answers); j += 1) {
+            const index = rowAt(answers, j);
+            const row = rowAt(supplied, index);
+            const actual = members.number(row.need);
+            if (
+                index < before ||
+                row.excluded !== null ||
+                program.types.open(row.term) ||
+                actual === null ||
+                actual !== number
+            ) {
+                throw new Error("Member answers must retain the original ordered proofs");
+            }
+            before = index + 1;
+        }
+        appendRow(result, rowCount(answers));
+        appendRow(result, rowCount(members.providers(number)));
+        const asked: uint32 = members.asked(number) ? 1 : 0;
+        const bound: uint32 = members.bound(number) ? 1 : 0;
+        appendRow(result, asked);
+        appendRow(result, bound);
+    }
+    if (next !== members.count()) {
+        throw new Error("Unnumbered member");
     }
     return move(result);
 }

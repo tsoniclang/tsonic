@@ -55,6 +55,10 @@ test("writers read a checked definition family without its proof rows", () => {
     `);
     const needs = 'import type { Needs } from "@program/targets/needs/sites"; declare const needs: Needs;';
     check(needs + "needs.count();");
+    const questions =
+        'import { Members, type MemberForms } from "@program/targets/needs/members"; declare const forms: MemberForms;';
+    check(questions + "const q = new Members(program,table,forms); q.at(0).word; q.answers(0); q.providers(0);");
+    assert.throws(() => check(questions + "const q = new Members(program,table,forms); q.entries;"), /unlisted member/);
     assert.throws(() => check(needs + "needs.written;"), /unlisted member/);
     const requirements =
         'import type { Requirements } from "@program/targets/needs/carry"; declare const table: Requirements;';
