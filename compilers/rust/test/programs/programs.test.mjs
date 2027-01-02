@@ -136,3 +136,43 @@ fn main() {
         assert.equal(child.signal, "SIGABRT", mode + " " + child.stderr);
     }
 });
+
+test("generic arrows preserve the type identity of their own application", () => {
+    const folder = compile(`import { typeid } from "lang:ast";
+
+function key<T>(): uint32 { return typeid<T>(); }
+function direct<T>(): uint32 {
+    const read = (): uint32 => typeid<T>();
+    return read();
+}
+function nested<T>(): uint32 {
+    const read = (): uint32 => {
+        const inner = (): uint32 => typeid<T>();
+        return inner();
+    };
+    return read();
+}
+function forwarded<T>(): uint32 {
+    const read = (): uint32 => {
+        const inner = (): uint32 => key<T>();
+        return inner();
+    };
+    return read();
+}
+class Store {
+    call: () => uint32;
+    constructor(call: owned<() => uint32>) { this.call = move(call); }
+}
+function store<T>(): Store { return new Store(() => typeid<T>()); }
+export function main(): void {
+    if (direct<int32>() !== typeid<int32>() || direct<string>() !== typeid<string>()) throw new Error("direct");
+    if (nested<int32>() !== typeid<int32>() || nested<string>() !== typeid<string>()) throw new Error("nested");
+    if (forwarded<int32>() !== typeid<int32>() || forwarded<string>() !== typeid<string>()) throw new Error("forwarded");
+    const first = store<string>();
+    const second = store<int32>();
+    if (first.call() !== typeid<string>() || second.call() !== typeid<int32>()) throw new Error("stored");
+}
+`);
+    const result = execute(folder, build(folder, process.env.TSONIC_RUST_CASE_RELEASE === "1"), []);
+    assert.equal(result.status, 0, result.stderr);
+});

@@ -80,7 +80,7 @@ function handles(types: Types, rows: mut<ProgramRows>, site: Origin, result: Typ
         true,
         false,
         new OperationSupport(false, null, null, null, false),
-        new OperationPlatform(null, null, false, false),
+        new OperationPlatform(null, null, false, false, true),
     );
     const inputs = new InputRules(createList<ParameterRule>(), createList<PlaceRule>());
     const rules = new ExternalRules("handles", true, effects, null, move(inputs));

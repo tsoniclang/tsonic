@@ -139,6 +139,7 @@ function effects(a: OperationRule, b: OperationRule): OperationRule | null {
         null,
         a.noResultCalls && b.noResultCalls,
         a.needsExecutor || b.needsExecutor,
+        a.reenters || b.reenters,
     );
     return new OperationRule(failure, a.ends, a.independent && b.independent, support, platform);
 }

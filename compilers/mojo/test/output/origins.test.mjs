@@ -275,13 +275,14 @@ test("a recursive class argument projects its header once through a writable and
             if (readPair(handle) !== 6) throw new Error("recursive");
         }`;
     const { files, code } = fileOf(source);
+    assert.match(code, /var current: Pointer\[Self\.T, Self\.current_origin\]/);
     assert.deepEqual(changeParameters(code, "Chain"), ["left_origin", "right_origin"]);
     const write = code.match(
-        /def bump\[(\w+): MutOrigin, (\w+): MutOrigin, (\w+): MutOrigin\]\(mut h: Handle\[Chain\[\1, \2\], Pointer\[Chain\[\1, \2\], \3\], \3\]/,
+        /def bump\[(\w+): MutOrigin, (\w+): MutOrigin, (\w+): MutOrigin\]\(mut h: Handle\[Chain\[\1, \2\], \3\]/,
     );
     assert.ok(write);
     assert.equal(new Set(write.slice(1)).size, 3);
-    assert.match(code, /def read_pair\(h: Handle\[Chain\[_, _\], Pointer\[Chain\[_, _\], _\], _\]/);
+    assert.match(code, /def read_pair\(h: Handle\[Chain\[_, _\], _\]/);
     assert.match(code, /origin_of\(handle\.T\.left_origin\)/);
     assert.match(code, /origin_of\(handle\.T\.right_origin\)/);
     assert.doesNotMatch(code, /MutUnsafeAnyOrigin|\brun(?:steps|looped)\b|\.step ==/);
@@ -855,26 +856,19 @@ test("a borrowed class parameter uses its field origin with and without loans in
             if (second.closed || check(second) !== 21) throw new Error("second");
         }`;
     const { files, code } = fileOf(source);
+    assert.match(code, /var question: Pointer\[Self\.Q, Self\.question_origin\]/);
+    assert.doesNotMatch(code, /QuestionStorage/);
+    assert.match(code, /struct Walk\[Q: [^,]+, question_origin: Origin, reports_origin: Origin\]/);
     assert.match(
         code,
-        /struct Walk\[Q: [^,]+, QuestionStorage: [^,]+, question_origin: Origin, reports_origin: Origin\]/,
+        /def __init__\[(\w+): Origin\]\(out self: Walk\[Query\[\1\], Self\.question_origin, Self\.reports_origin\], ref\[Self.question_origin\] question: Query\[\1\]/,
     );
+    assert.match(code, /def __init__\(out self: Walk\[Unasked, Self\.question_origin, Self\.reports_origin\]/);
+    assert.match(code, /def change\[(\w+): MutOrigin, \w+: MutOrigin\]\(mut w: Walk\[Unasked, \1, /);
+    assert.match(code, /def check\(w: Walk\[Unasked, _, _\]/);
     assert.match(
         code,
-        /def __init__\[(\w+): Origin\]\(out self: Walk\[Query\[\1\], Pointer\[Query\[\1\], Self.question_origin\], Self.question_origin, Self.reports_origin\], ref\[Self.question_origin\] question: Query\[\1\]/,
-    );
-    assert.match(
-        code,
-        /def __init__\(out self: Walk\[Unasked, Pointer\[Unasked, Self\.question_origin\], Self\.question_origin, Self\.reports_origin\]/,
-    );
-    assert.match(
-        code,
-        /def change\[(\w+): MutOrigin, \w+: MutOrigin\]\(mut w: Walk\[Unasked, Pointer\[Unasked, \1\], \1, /,
-    );
-    assert.match(code, /def check\(w: Walk\[Unasked, Pointer\[Unasked, _\], _, _\]/);
-    assert.match(
-        code,
-        /def touch\[(\w+): MutOrigin, (\w+): MutOrigin, (\w+): MutOrigin\]\(mut w: Walk\[Query\[\1\], Pointer\[Query\[\1\], \2\], \2, \3\]/,
+        /def touch\[(\w+): MutOrigin, (\w+): MutOrigin, (\w+): MutOrigin\]\(mut w: Walk\[Query\[\1\], \2, \3\]/,
     );
     assert.match(code, /Query\[ImmOrigin\(origin_of\(walk\.Q\.hit_origin\)\)\]/);
     assert.doesNotMatch(code, /MutUnsafeAnyOrigin/);

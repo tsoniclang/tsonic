@@ -1,6 +1,6 @@
 import type { Definitions } from "@program/targets/definitions";
 import type { Uint32Vector } from "@base/identity/uint32-vector";
-/** [lld] The native parameters of a generic class. One struct stands for all its applications, so every question here is about the declaration. A field whose stored type the parameters cannot write adds one parameter. */
+/** [lld] The native parameters of a generic class. One struct stands for all its applications, so every question here is about the declaration. A field whose stored type the parameters cannot write adds one parameter. A mutable loan of a parameter needs no extra storage type if every application uses a pointer. Store a pointer to the class parameter with the field's own origin, which is distinct from any origins inside the argument. */
 import type { Kind } from "@types/domains/domains";
 import { design } from "../../design.js";
 import { type mut, type uint32 } from "@platform/core";

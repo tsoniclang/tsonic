@@ -331,7 +331,7 @@ test("a stored callback signature supplies no owned type arguments to storage bo
     assert.equal(runOutput(files, "generic-maker", undefined, [], memoryCheck()), "");
 });
 
-test("a generic constructor can transfer a value with or without an executor", async () => {
+test("a kept value uses one Rc constructor and retains the executor for release", async () => {
     const source = `
         import { Rc } from "common:rc";
         async function pause(): Task<void> {}
@@ -356,9 +356,11 @@ test("a generic constructor can transfer a value with or without an executor", a
     const output = await emitInstalled("constructor-executor", { "main.ts": source }, undefined, ["lang:all"]);
     const rc = generated(output, "tsonic_program/tsonic/common/rc");
     assert.equal(rc.match(/^struct Rc\[/gm)?.length, 1);
-    assert.match(rc, /def __init__\(out self, (?:which: Which\[\d+\], )?executor: Executor, var value: Self\.T\)/);
-    assert.match(rc, /def __init__\(out self, (?:which: Which\[\d+\], )?var value: Self\.T\)/);
-    assert.doesNotMatch(rc, /def __init__\(out self: Rc\[Entry\[Int32\]\]/);
+    const methods = rc.match(/^struct Rc\[.*\n(?:[ \t]+.*\n|\n)*/m)?.[0];
+    assert.ok(methods);
+    assert.deepEqual(methods.match(/def __init__\(.*var value: .*\)/g), ["def __init__(out self, var value: Self.T)"]);
+    assert.doesNotMatch(rc, /def __init__\(out self: Rc\[/);
+    assert.match(rc, /def release(?:_\d+)?\(executor: Executor, mut this: Rc\[Job\]\) raises Failure/);
     await runInstalled(output);
 });
 
@@ -777,5 +779,45 @@ export function main(): void {
 }
 `;
     const output = await emitInstalled("open-result", { "main.ts": source }, undefined, ["lang:all"]);
+    await runInstalled(output);
+});
+
+test("generic arrows preserve the type identity of their own application", async () => {
+    const source = `import { typeid } from "lang:ast";
+
+function key<T>(): uint32 { return typeid<T>(); }
+function direct<T>(): uint32 {
+    const read = (): uint32 => typeid<T>();
+    return read();
+}
+function nested<T>(): uint32 {
+    const read = (): uint32 => {
+        const inner = (): uint32 => typeid<T>();
+        return inner();
+    };
+    return read();
+}
+function forwarded<T>(): uint32 {
+    const read = (): uint32 => {
+        const inner = (): uint32 => key<T>();
+        return inner();
+    };
+    return read();
+}
+class Store {
+    call: () => uint32;
+    constructor(call: owned<() => uint32>) { this.call = move(call); }
+}
+function store<T>(): Store { return new Store(() => typeid<T>()); }
+export function main(): void {
+    if (direct<int32>() !== typeid<int32>() || direct<string>() !== typeid<string>()) throw new Error("direct");
+    if (nested<int32>() !== typeid<int32>() || nested<string>() !== typeid<string>()) throw new Error("nested");
+    if (forwarded<int32>() !== typeid<int32>() || forwarded<string>() !== typeid<string>()) throw new Error("forwarded");
+    const first = store<string>();
+    const second = store<int32>();
+    if (first.call() !== typeid<string>() || second.call() !== typeid<int32>()) throw new Error("stored");
+}
+`;
+    const output = await emitInstalled("arrow-types", { "main.ts": source }, undefined, ["lang:all"]);
     await runInstalled(output);
 });

@@ -51,6 +51,7 @@ function sameExternal(program: Program, id: ExternalId, first: ExternalId): bool
         (end === null ? otherEnd === null : otherEnd !== null && end === otherEnd) &&
         x.independent === y.independent &&
         x.needsExecutor === y.needsExecutor &&
+        x.reenters === y.reenters &&
         x.statedWork === y.statedWork &&
         x.fixed === y.fixed &&
         x.noResultCalls === y.noResultCalls &&
@@ -60,7 +61,6 @@ function sameExternal(program: Program, id: ExternalId, first: ExternalId): bool
 
 export class ExternalForms {
     private readonly entries: PairIndex;
-    private settled: PairIndex;
 
     constructor(program: Program, proposed: PairIndex) {
         let entries = new PairIndex();
@@ -76,22 +76,11 @@ export class ExternalForms {
             }
         }
         this.entries = move(entries);
-        this.settled = new PairIndex();
     }
 
     representative(id: ExternalId): ExternalId | null {
         const first = this.entries.lookup(id.position, 0);
         return first === null ? null : new Id<ExternalKey>(first);
-    }
-
-    // The native call is the same whether or not an application needs the executor: the operation only keeps its inputs
-    // and ends none of them.
-    settle(this: mut<ExternalForms>, id: ExternalId): void {
-        this.settled.insert(id.position, 0, 1);
-    }
-
-    takesExecutor(id: ExternalId): boolean {
-        return this.settled.lookup(id.position, 0) === null;
     }
 }
 
@@ -107,7 +96,7 @@ export function selectedLinks(program: Program, selected: Selection, links: Exte
         const id = new Id<ExternalKey>(i);
         const first = links.representative(id);
         if (first !== null) {
-            const mode: uint32 = links.takesExecutor(id) && selected.facts.needsExecutorExternal(id) ? 1 : 0;
+            const mode: uint32 = selected.facts.needsExecutorExternal(id) ? 1 : 0;
             const prior = heads.insert(first.position, mode, i);
             result.insert(i, 0, prior ?? i);
         }

@@ -517,7 +517,7 @@ function imported(rows: mut<ProgramRows>, types: Types, index: uint32, name: str
         true,
         false,
         new OperationSupport(false, null, null, null, false),
-        new OperationPlatform(null, null, false, false),
+        new OperationPlatform(null, null, false, false, true),
     );
     const inputs = new InputRules(createList<ParameterRule>(), createList<PlaceRule>());
     const rules = new ExternalRules(name, true, effects, null, move(inputs));

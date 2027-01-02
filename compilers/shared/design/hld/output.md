@@ -179,12 +179,15 @@ Use the selected library declaration and its open signature to identify a native
 The writer must establish that the same native link covers the arguments before sharing it. What an argument alone decides, such as whether the work or the end of a returned `T` can fail, does not separate two applications of one declaration.
 Keep the selected applications separate when their modes, stated effects, failure, suspension or
 execution domain differ. Preserve every closed signature for checking and diagnostics.
-A target can state that an operation only keeps its inputs, such as the constructor of `Allocation<H, T>`.
-Its native call is then the same whether or not the argument needs the executor, so the executor does not
-separate the callers. An operation that runs or ends an input must not be stated this way.
+An operation that does not call back into the program (`reenters: false`) and that keeps an owned input
+(`keeps`) neither runs nor ends that input during the call. Such an input gives the call no need for the
+executor, so two applications that differ only in the end of the input make the same native call. The
+constructor of `Allocation<H, T>` is such an operation. Unstated, an operation can call back.
 
-An arrow belongs to the body around it. Compare it by its place in the source and by the group of the body
-that contains it. Two applications of `least<T>` that both pass `(left, right) => keys[left] < keys[right]`
+An arrow belongs to the body around it. Its compile-time choices, type identities and calls therefore count
+as decisions of that body, at any depth: in `readKey<T>` with `const read = () => typeid<T>()`, two
+applications with different `typeid<T>()` have different bodies. Compare the arrow itself by its place in
+the source and by the group of the body that contains it. Two applications of `least<T>` that both pass `(left, right) => keys[left] < keys[right]`
 pass the same function. Two arrows at different places stay different, as do arrows whose owners are in
 different groups.
 

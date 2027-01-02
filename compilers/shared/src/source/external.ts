@@ -253,13 +253,16 @@ export class OperationPlatform implements ImplicitlyCopyable {
     readonly runtime: RuntimeRole | null;
     readonly noResultCalls: boolean;
     readonly needsExecutor: boolean;
+    readonly reenters: boolean;
 
     constructor(
         device: DeviceOperation | null,
         runtime: RuntimeRole | null,
         noResultCalls: boolean,
         needsExecutor: boolean,
+        reenters: boolean,
     ) {
+        this.reenters = reenters;
         this.device = device;
         this.runtime = runtime;
         this.noResultCalls = noResultCalls;
@@ -288,6 +291,8 @@ export class OperationRule implements ImplicitlyCopyable {
     readonly fixed: boolean;
     readonly noResultCalls: boolean;
     readonly needsExecutor: boolean;
+    // It can call the program before it returns, and the end of a value of the program is such a call.
+    readonly reenters: boolean;
 
     constructor(
         failures: Failures,
@@ -301,6 +306,7 @@ export class OperationRule implements ImplicitlyCopyable {
         this.fixed = support.fixed;
         this.noResultCalls = platform.noResultCalls;
         this.needsExecutor = platform.needsExecutor;
+        this.reenters = platform.reenters;
         this.device = platform.device;
         this.mayFail = failures.entry;
         this.executionMayFail = failures.execution ?? true;
@@ -316,7 +322,13 @@ export class OperationRule implements ImplicitlyCopyable {
     applied(ends: boolean | null, reason: string | null, work: boolean): OperationRule {
         const failure = new Failures(this.mayFail, work && this.executionMayFail, work && this.closeMayFail);
         const support = new OperationSupport(this.statedRequires, this.condition, reason, this.foreign, this.fixed);
-        const platform = new OperationPlatform(this.device, this.runtime, this.noResultCalls, this.needsExecutor);
+        const platform = new OperationPlatform(
+            this.device,
+            this.runtime,
+            this.noResultCalls,
+            this.needsExecutor,
+            this.reenters,
+        );
         return new OperationRule(failure, ends, this.independent, support, platform);
     }
 }

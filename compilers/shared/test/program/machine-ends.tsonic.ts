@@ -125,7 +125,7 @@ function hook(stamps: mut<BodyStamps>, rows: mut<ProgramRows>, signature: CallSi
         true,
         false,
         new OperationSupport(false, null, null, null, false),
-        new OperationPlatform(null, null, false, true),
+        new OperationPlatform(null, null, false, true, true),
     );
     const inputs = new InputRules(createList<ParameterRule>(), createList<PlaceRule>());
     const rules = new ExternalRules("tick", true, effects, null, move(inputs));

@@ -1,3 +1,4 @@
+import { loanForm, loanPointer } from "./loan.js";
 import type { Definitions } from "@program/targets/definitions";
 import { Id } from "@base/identity/id";
 import { PairIndex } from "@base/identity/pair-index";
@@ -225,8 +226,8 @@ export class Generics {
         return mark(this.changing, owner, changes) || moved;
     }
 
-    // Whether the stored form of the field has the same text for every application. A loan of a bare parameter has not: Mojo
-    // lends a number by its value and a text by its span.
+    // A read of a bare parameter may be a number or a span. A mutable loan uses the field's
+    // own pointer origin whenever all applications have the pointer convention.
     private fits(program: Program, layout: Layout, field: Field): boolean {
         const declared = field.declared;
         if (declared === null || !this.written(program, layout, declared, field.type)) {
@@ -234,6 +235,9 @@ export class Generics {
         }
         if (field.content.owned()) {
             return true;
+        }
+        if (field.content.mutable() && is<Variable>(program.types.at(declared).shape)) {
+            return loanForm(program, field.type, true).same(loanPointer);
         }
         const arm = onlyArm(program, declared) ?? declared;
         return open(program.types.kind(arm)) && !is<Variable>(program.types.at(arm).shape);
