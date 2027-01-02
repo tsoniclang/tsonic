@@ -144,7 +144,7 @@ function caseNames(program: Program, stems: TypeNames, root: TypeId, style: bool
 }
 
 function aliasUnion(program: Program, families: Families, output: mut<UnionNames>, type: TypeId): void {
-    const first = families.groups.layout(type);
+    const first = families.groups().type(type);
     if (first.same(type)) {
         return;
     }
@@ -178,7 +178,7 @@ function nameUnions(
     for (let pass: uint32 = 0; pass < 3; pass += 1) {
         for (let i: uint32 = 0; i < selected.structs.types.count(); i += 1) {
             const type = selected.structs.types.at(i);
-            if (!tagged(program, type) || !families.groups.layout(type).same(type)) {
+            if (!tagged(program, type) || !families.groups().type(type).same(type)) {
                 continue;
             }
             const root = program.types.withoutAbsence(type);
@@ -264,7 +264,7 @@ export function structNames(
                 reserveType(words, modules.name(home), typeWord(alias, style));
             }
         }
-        if (!families.groups.layout(type).same(type)) {
+        if (!families.groups().type(type).same(type)) {
             continue;
         }
         if (
@@ -280,7 +280,7 @@ export function structNames(
     for (let pass: uint32 = 0; pass < 2; pass += 1) {
         for (let i: uint32 = 0; i < selected.structs.types.count(); i += 1) {
             const type = selected.structs.types.at(i);
-            if (!families.groups.layout(type).same(type)) {
+            if (!families.groups().type(type).same(type)) {
                 continue;
             }
             if (
@@ -308,7 +308,7 @@ export function structNames(
     }
     for (let i: uint32 = 0; i < selected.structs.types.count(); i += 1) {
         const type = selected.structs.types.at(i);
-        const first = families.groups.layout(type);
+        const first = families.groups().type(type);
         if (!first.same(type) && !tagged(program, type)) {
             names.alias(type, first);
         }
@@ -451,7 +451,7 @@ export function itemNames(program: Program, output: Selected, modules: OutputMod
         if (!is<Id<InstanceKey>>(id)) {
             continue;
         }
-        if (!families.groups.routine(id).same(id)) {
+        if (!families.groups().instance(id).same(id)) {
             continue;
         }
         const instance: borrow<Instance> = program.instance(id);
@@ -470,7 +470,7 @@ export function itemNames(program: Program, output: Selected, modules: OutputMod
         if (row.reason !== "Code" || !is<Id<InstanceKey>>(id)) {
             continue;
         }
-        if (!families.groups.routine(id).same(id)) {
+        if (!families.groups().instance(id).same(id)) {
             continue;
         }
         const instance: borrow<Instance> = program.instance(id);
@@ -494,7 +494,7 @@ export function itemNames(program: Program, output: Selected, modules: OutputMod
             if (row.reason !== "Code" || !is<Id<InstanceKey>>(id)) {
                 continue;
             }
-            if (!families.groups.routine(id).same(id)) {
+            if (!families.groups().instance(id).same(id)) {
                 continue;
             }
             const instance: borrow<Instance> = program.instance(id);
@@ -534,7 +534,7 @@ export function itemNames(program: Program, output: Selected, modules: OutputMod
         const row = rowAt(selection.facts.demand, i);
         const id = row.subject;
         if (row.reason === "Code" && is<Id<InstanceKey>>(id)) {
-            const first = families.groups.routine(id);
+            const first = families.groups().instance(id);
             if (!first.same(id)) {
                 names.alias(id, first);
             }

@@ -1,5 +1,7 @@
-import type { Language, Supply, Terms, Requirements } from "@program/targets/needs/carry";
-import type { Need, Answer, Separate, Subject, Rules } from "@program/targets/needs/need";
+import type { Language, Supply } from "@program/targets/needs/answers";
+import type { Requirements } from "@program/targets/needs/carry";
+import type { Needs } from "@program/targets/needs/sites";
+import type { Need, NeedId, Answer, Rules } from "@program/targets/needs/need";
 import type { Range } from "@program/targets/needs/range";
 import type { WrittenDefinitions } from "@program/targets/needs/supply";
 import type { Groups } from "@program/targets/needs/groups";
@@ -24,7 +26,7 @@ import type { EndPlan } from "./ends.js";
  * a fixed local marker at a foreign leaf from the associated marker of the subject. Derive the latter
  * from the element through each runtime carrier. Neither needs a new parameter. Overlapping Rust
  * implementations alone never license a supplied operation. Check all existing binders first.
- * Use native support first. A supplied argument cites one agreed rule. A separate body cites two, in order.
+ * Use native support first. A supplied argument cites one agreed rule. No rule permits a second body.
  * Neither physical storage classification nor the location of a method may add a routine group.
  * Publish the type and field shapes before choosing names. Read the requirements and site supplies of the final definitions
  * once for signatures, uses and nested arrows. Keep the original domain, ABI, effects and cleanup on each closed call.
@@ -56,7 +58,10 @@ import type { Bounds } from "./bounds.js";
 
 /** [lld] Resolve native obligations before forming groups. No output names or representative-dependent input. */
 export class NativeForms implements Language {
-    constructor(program: Program, source: Definitions, ends: EndPlan, types: IdList<TypeRow>) {
+    /** [lld] Index the exact extent terms of open array types by owning
+     * declaration. An operand inside a calculation does not itself require
+     * a second parameter. Bare parameters and fixed numbers remain native. */
+    constructor(program: Program, needs: Needs) {
         design();
     }
     /** [lld] Return the named rule table of this target. Each entry has its own reviewed evidence and level. */
@@ -67,21 +72,24 @@ export class NativeForms implements Language {
     answer(need: Need, range: Range): Answer {
         design();
     }
-    /** [lld] Keep the outer operation and every component. A growing edge can only return a finite supply. */
-    supply(need: Need, subject: Subject, terms: Terms, grows: boolean): Supply | Separate {
+    /** [lld] A requirement on storage belongs to the declaring type.
+     * A method that merely uses it keeps the obligation on the method. */
+    onClass(need: Need): boolean {
         design();
     }
-    /** [lld] Read the identity of the admitted representation for a permitted Shape division. Equal numbers require equal full shapes. */
-    form(need: Need, actual: TypeId): uint32 {
+    /** [lld] Supply native constructors from the required operations on their
+     * own elements. Leave an opaque operation on its entire receiver. A computed
+     * extent needs the checked term of the caller. No division is available. */
+    supply(id: NeedId, need: Need, subject: TypeId, grows: boolean): Supply {
         design();
     }
 }
 
 export class Families {
     /** [lld] All obligations for declarations and all suppliers by original call site. */
-    readonly requirements: Requirements;
+    readonly requirements: borrow<Requirements, requirements>;
     /** [lld] The joined body for each definition and each arrow built on a retained side. */
-    readonly written: WrittenDefinitions;
+    readonly written: borrow<WrittenDefinitions, written>;
     readonly ends: borrow<EndPlan, ends>;
     readonly bounds: Bounds;
     readonly source: borrow<Definitions, source>;
@@ -89,8 +97,15 @@ export class Families {
     groups(): borrow<Groups, this> {
         design();
     }
-    /** [lld] Seal the representation once the physical end requirements of generic hooks hold. An infallible hook without an executor has the same storage whether invoked by Drop or by a consuming end. Group it by the selected hook. If any member requires consumption, require it for every receiver of that layout and propagate to owners before refining again. Preserve public paths and use actual arguments for exposed applications. Request propagation of target splits from shared. */
-    constructor(program: Program, ends: mut<EndPlan>, source: Definitions, types: IdList<TypeRow>, exposed: uint32) {
+    /** [lld] Seal the representation once the physical end requirements of generic hooks hold. An infallible hook without an executor has the same storage whether invoked by Drop or by a consuming end. Group it by the selected hook. If any member requires consumption, require it for every receiver of that layout and propagate to owners before refining again. Preserve public paths and use actual arguments for exposed applications. Physical destruction cannot change the shared group. */
+    constructor(
+        program: Program,
+        ends: mut<EndPlan>,
+        source: Definitions,
+        types: IdList<TypeRow>,
+        requirements: Requirements,
+        written: WrittenDefinitions,
+    ) {
         design();
     }
     /** [lld] Check the declared storage of a receiver argument and its independent uses at selected end and call sites from shared. The marker itself has no end. */

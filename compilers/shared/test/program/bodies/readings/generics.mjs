@@ -507,7 +507,12 @@ function failureFinally(api) {
     assert.equal(rows.length, 2);
     for (const row of rows) {
         const result = api.writtenRequirements(assembly, selected, row.number);
-        assert.deepEqual([result[5], result[6], result[11], result[12]], [1, 1, 1, 1]);
+        // Each parameter has already moved at either exit. Ending it again
+        // would consume the same value twice. The owners are x and y.
+        assert.deepEqual([result[5], result[6], result[11], result[12]], [0, 0, 0, 0]);
+        for (const name of ["x", "y"]) {
+            assert.deepEqual(api.writtenEndAt(assembly, selected, row.number, name), [true, true]);
+        }
         assert.ok(result[1] >= 2);
     }
 }

@@ -330,7 +330,7 @@ function selectedTrait(tree: mut<Tree>, forms: Forms, choice: SelectedFunction, 
         }
         inputs.append(tree.types.add(executor));
     }
-    const plain = !forms.layout.families.groups.written(forms.layout.selection, target).signature.fails;
+    const plain = !forms.layout.families.written.at(target).body.signature.fails;
     const run = tree.types.run(inputs);
     let call: TraitCall | null = null;
     if (!declaration) {

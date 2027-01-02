@@ -596,6 +596,27 @@ export function coverageProperty(assembly: Assembly, selected: Selection, needs:
     return gap === null ? 0 : gap.property;
 }
 
+export function writtenEndAt(assembly: Assembly, selected: Selection, number: uint32, name: string): List<boolean> {
+    const program: borrow<Program> = assembly.program;
+    const needs = new Needs(program, selected);
+    const language = new TestLanguage();
+    const requirements = new Requirements(program, selected, needs, null, language);
+    const forms = new WrittenDefinitions(program, selected, requirements);
+    const definition = forms.at(new Id<InstanceKey>(number));
+    const body: borrow<SelectedBody> = definition.body;
+    let result = createList<boolean>();
+    for (let i: uint32 = 0; i < rowCount(body.bindings); i += 1) {
+        const binding = rowAt(body.bindings, i);
+        const actual = binding.name;
+        if (actual !== null && actual === name) {
+            const end = definition.end(new BindingRef(body.owner, i));
+            appendRow(result, end.needed);
+            appendRow(result, end.fails);
+        }
+    }
+    return move(result);
+}
+
 export function writtenRequirements(assembly: Assembly, selected: Selection, number: uint32): List<uint32> {
     const definitions = new Definitions(assembly.program, selected);
     const id = new Id<InstanceKey>(number);

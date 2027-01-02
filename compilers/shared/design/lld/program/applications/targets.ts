@@ -29,6 +29,10 @@ export class ResolvedTargets implements Targets {
         design();
     }
 
+    /** [lld] A symbolic local with a checked open input term uses the same
+     * StaticConstant as an explicit read of that number. Project the term at
+     * instantiation. Do not introduce a call with no executable callee.
+     * Other required inputs and quoted functions keep their evaluation requests. */
     required(node: NodeId, made: boolean): Constant | ConstantId | ModuleConstantId | EvaluationTarget {
         design();
     }

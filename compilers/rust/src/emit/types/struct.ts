@@ -117,7 +117,7 @@ function declarations(
             continue;
         }
         if (tagged(program, type)) {
-            if (forms.families.groups.layout(type).same(type) && !variant(tree, program, type, forms)) {
+            if (forms.families.groups().type(type).same(type) && !variant(tree, program, type, forms)) {
                 return internal("union payload", null);
             }
             if (!suppliers.supplyEnds(tree, modules, typesOf, type, null)) {
@@ -136,7 +136,7 @@ function declarations(
                     site,
                 );
             }
-            if (!forms.families.groups.layout(type).same(type)) {
+            if (!forms.families.groups().type(type).same(type)) {
                 continue;
             }
             const generic = forms.families.applied(type);
@@ -172,7 +172,7 @@ function declarations(
         if (is<Refusal>(row)) {
             return row;
         }
-        const owner = forms.families.groups.layout(type);
+        const owner = forms.families.groups().type(type);
         if (owner.same(type)) {
             place(tree, modules, typesOf, type, row);
         }
@@ -259,14 +259,14 @@ class Suppliers {
                 all = !families.fixedRelease(forms.program, type, j);
             }
             if (all) {
-                found.insert(families.groups.layout(type).position, families.ends.operation(type), 1);
+                found.insert(families.groups().type(type).position, families.ends.operation(type), 1);
             }
         }
         this.open = move(found);
     }
 
     private required(families: Families, type: TypeId, partner: TypeId, fails: boolean): boolean {
-        const owner = families.groups.layout(type);
+        const owner = families.groups().type(type);
         const operation: uint32 = fails ? 2 : 1;
         if (this.open.lookup(owner.position, operation) !== null) {
             return false;
@@ -275,7 +275,7 @@ class Suppliers {
         if (type.same(partner)) {
             return direct;
         }
-        const other = families.groups.layout(partner);
+        const other = families.groups().type(partner);
         return (
             this.open.lookup(other.position, operation) === null &&
             (direct || families.bounds.suppliesEnd(partner, other, fails))
@@ -284,9 +284,9 @@ class Suppliers {
 
     supplyEnds(tree: mut<Tree>, modules: mut<OutputModules>, forms: Forms, type: TypeId, row: Struct | null): boolean {
         const families: borrow<Families> = forms.layout.families;
-        const owner = families.groups.layout(type);
+        const owner = families.groups().type(type);
         const partner = row === null ? forms.layout.partner(type) : type;
-        const other = families.groups.layout(partner);
+        const other = families.groups().type(partner);
         const plain = families.bounds.plainLayout(owner) && families.bounds.plainLayout(other);
         if (plain && !owner.same(type)) {
             return true;
@@ -454,8 +454,7 @@ function releaseMethod(
         }
         const run = tree.expressions.run(inputs);
         const adapt =
-            !layout.selection.facts.failures.body(target) &&
-            layout.families.groups.written(layout.selection, hook).signature.fails;
+            !layout.selection.facts.failures.body(target) && layout.families.written.at(hook).body.signature.fails;
         let invoke = new Invoke(layout.routines.at(hook), run, adapt ? false : null);
         if (!native && layout.consumes(type, invoke.item.name)) {
             invoke.receiverSyntax = false;

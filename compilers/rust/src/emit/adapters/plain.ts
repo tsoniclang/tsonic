@@ -21,7 +21,7 @@ export function invocationEffect(forms: Forms, body: SelectedBody): TaskStart | 
     if (!is<Task>(form)) {
         const id = body.id;
         return is<Id<InstanceKey>>(id)
-            ? forms.layout.families.groups.written(forms.layout.selection, id).signature.fails
+            ? forms.layout.families.written.at(id).body.signature.fails
             : body.signature.fails;
     }
     const output = forms.program.types.argument(body.signature.result.type, 0);

@@ -181,7 +181,7 @@ export class Spellings {
 }
 
 function publicOwner(program: Program, layout: Layout, type: TypeId): TypeId {
-    return program.classLayout(type) === null ? type : layout.families.groups.layout(type);
+    return program.classLayout(type) === null ? type : layout.families.groups().type(type);
 }
 
 export function exposeTypes(

@@ -1,5 +1,6 @@
 import type { IdList } from "@base/identity/list";
-import type { Definitions, Representatives } from "@program/targets/definitions";
+import type { Groups } from "@program/targets/needs/groups";
+import type { Definitions } from "@program/targets/definitions";
 import { arity, argument } from "./union.js";
 import { Id } from "@base/identity/id";
 import { PairIndex } from "@base/identity/pair-index";
@@ -342,7 +343,7 @@ export function endSubject(program: Program, argumentType: TypeId): TypeId {
 export function endLinks(
     program: Program,
     source: Definitions,
-    groups: Representatives,
+    groups: Groups,
     types: IdList<TypeRow>,
     foreign: PairIndex,
 ): PairIndex {
@@ -350,7 +351,7 @@ export function endLinks(
     if (foreign.count() !== 0) {
         for (let i: uint32 = 0; i < types.count(); i += 1) {
             const type = types.at(i);
-            const owner = groups.layout(type);
+            const owner = groups.type(type);
             if (!owner.same(type)) {
                 retained.insert(owner.position, 0, 1);
             }
@@ -362,17 +363,17 @@ export function endLinks(
         const before = links.count();
         for (let i: uint32 = 0; i < types.count(); i += 1) {
             const type = types.at(i);
-            if (retained.lookup(groups.layout(type).position, 0) === null) {
+            if (retained.lookup(groups.type(type).position, 0) === null) {
                 continue;
             }
-            const owner = groups.layout(type);
+            const owner = groups.type(type);
             const width = arity(program, source, owner);
             for (let j: uint32 = 0; j < width; j += 1) {
                 if (links.lookup(owner.position, j + 1) !== null) {
                     continue;
                 }
                 const value = endSubject(program, argument(program, source, owner, type, j));
-                const child = groups.layout(value);
+                const child = groups.type(value);
                 if (
                     foreign.lookup(value.position, 1) !== null ||
                     foreign.lookup(value.position, 2) !== null ||

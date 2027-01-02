@@ -90,7 +90,7 @@ function bindFields(
         const name = endBound(forms.layout, field.type, true);
         if (name !== null) {
             let subject = argument(tree, forms, owner, field.declared, field.type);
-            const child = families.groups.layout(field.type);
+            const child = families.groups().type(field.type);
             const open =
                 links.lookup(child.position, 0) !== null &&
                 forms.layout.releaseExecutor(field.type) === null &&
@@ -112,7 +112,7 @@ function bindParameters(tree: mut<Tree>, forms: Forms, owner: TypeId, links: Pai
     const count = families.arity(forms.program, owner);
     const cleanup = forms.program.cleanup(owner);
     const hook = is<Cleanup>(cleanup) && !forms.layout.nativeEnd(owner) ? cleanup.hook : null;
-    const layout = families.groups.layout(owner);
+    const layout = families.groups().type(owner);
     for (let i: uint32 = 0; i < count; i += 1) {
         if (families.fixedRelease(forms.program, owner, i)) {
             continue;
@@ -122,7 +122,7 @@ function bindParameters(tree: mut<Tree>, forms: Forms, owner: TypeId, links: Pai
         const called = hook === null ? null : endOfParameter(forms.program, forms.layout, hook, i, true);
         if (called !== null && hook !== null) {
             slot.requirement = called;
-            const first = families.groups.routine(hook);
+            const first = families.groups().instance(hook);
             for (let action: uint32 = 1; action <= 2; action += 1) {
                 if (families.bounds.witnessed(first, i, action)) {
                     slots.bind(tree, i, action);

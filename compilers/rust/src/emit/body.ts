@@ -172,7 +172,7 @@ export function routine(link: mut<Link>, number: uint32, domain: Domain): Refusa
         return item;
     }
     const id = selectedBody(link.layout, number, domain).id;
-    if (is<Id<InstanceKey>>(id) && !link.layout.families.groups.routine(id).same(id)) {
+    if (is<Id<InstanceKey>>(id) && !link.layout.families.groups().instance(id).same(id)) {
         return null;
     }
     link.tree.items.add(item);

@@ -1,12 +1,30 @@
 import { carrierWord } from "@types/rows/carrier";
 import { EndValue, EndRange, EndOffer } from "@program/targets/control/cleanup";
 import { classSubject, routineSubject } from "@program/targets/parameters/subject";
-import { Bounds, Variation, staticCall, NativeRequirements, nativeConvention } from "./bounds.js";
+import { Bounds, Variation, NativeRequirements } from "./bounds.js";
 import type { EndPlan } from "./ends.js";
 import { type FieldNames, fieldTaken } from "./class.js";
 import { concat, decimal } from "../platform/format.js";
-import { bodyExecutor } from "./driver.js";
-import { tagged, arity, argument, readRecord } from "./union.js";
+import type { Requirements } from "@program/targets/needs/carry";
+import type { Groups } from "@program/targets/needs/groups";
+import type { WrittenDefinitions } from "@program/targets/needs/supply";
+import type { Needs } from "@program/targets/needs/sites";
+import type { Range } from "@program/targets/needs/range";
+import { type Language, Part, Supply } from "@program/targets/needs/answers";
+import {
+    type Need,
+    type NeedId,
+    type Answer,
+    type Rule,
+    Rules,
+    FieldSite,
+    Native,
+    Parameter,
+    Shape,
+    Copy,
+    End as EndNeed,
+} from "@program/targets/needs/need";
+import { arity, argument, readRecord } from "./union.js";
 import { optionalPayload } from "@program/types/type-contents";
 import { Id } from "@base/identity/id";
 import type { IdList } from "@base/identity/list";
@@ -16,11 +34,12 @@ import { Cleanup } from "@core/storage/layout";
 import { BindingRef } from "@core/bodies/structure";
 import type { InstanceId, InstanceKey } from "@core/storage/key";
 import { type borrow, is, move, type mut, type uint32 } from "@platform/core";
-import { rowAt, rowCount } from "@platform/list";
+import { rowAt, rowCount, appendRow, createList } from "@platform/list";
 import type { Program } from "@program/rows/program";
 import { ConstructorBody, Host, type SelectedBody } from "@program/targets/control/bodies";
+import type { Written } from "@program/targets/publication/written";
 import type { Selection } from "@program/targets/publication/select";
-import type { Definitions, Representatives } from "@program/targets/definitions";
+import type { Definitions } from "@program/targets/definitions";
 import {
     kindArray,
     kindApplication,
@@ -31,29 +50,83 @@ import {
     kindInterface,
     kindList,
     kindNominal,
-    kindSlice,
-    kindString,
     kindUnion,
 } from "@types/domains/domains";
-import { Variable, type TypeId, type TypeRow } from "@types/rows/type-rows";
+import { StaticCalculation, Variable, type TypeId, type TypeRow } from "@types/rows/type-rows";
 import type { Boxes } from "./box.js";
-import { pointer, viewAddress, wholeRead } from "./loan.js";
 
-// Count applications, including the first, without scanning unselected bodies.
-function routineCounts(groups: Representatives, size: uint32): Uint32Vector {
-    let counts = zeros(size);
-    for (let i: uint32 = 0; i < size; i += 1) {
-        const first = groups.routine(new Id<InstanceKey>(i)).position;
-        const count = counts.at(first);
-        counts.replace(first, count + 1);
+// An expression in an array type has to be expressible at the type level.
+// Do not promote operands of the expression, or the same calculation read
+// only as a value in another definition.
+export class NativeForms implements Language {
+    private readonly program: borrow<Program, program>;
+    private readonly names: Rules;
+    private readonly length: Id<Rule>;
+    private readonly extents: PairIndex;
+
+    constructor(program: Program, needs: Needs) {
+        let rules = new Rules();
+        this.length = rules.add("A computed length");
+        this.names = move(rules);
+        this.program = program;
+        let extents = new PairIndex();
+        for (let i: uint32 = 0; i < needs.count(); i += 1) {
+            const use = needs.at(new Id<Need>(i));
+            if (is<Shape>(use.fact) && program.types.kind(use.subject).same(kindArray)) {
+                const length = program.types.extent(use.subject);
+                if (is<StaticCalculation>(program.types.at(length).shape) && program.types.open(length)) {
+                    extents.insert(use.own.position, length.position, 1);
+                }
+            }
+        }
+        this.extents = move(extents);
     }
-    return move(counts);
+
+    rules(): borrow<Rules, this> {
+        return this.names;
+    }
+
+    answer(need: Need, _range: Range): Answer {
+        if (is<Shape>(need.fact) && this.extents.lookup(need.own.position, need.subject.position) !== null) {
+            return new Parameter(this.length);
+        }
+        return new Native();
+    }
+
+    onClass(need: Need): boolean {
+        for (let i: uint32 = 0; i < rowCount(need.sites); i += 1) {
+            if (is<FieldSite>(rowAt(need.sites, i).at)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    supply(id: NeedId, need: Need, subject: TypeId, grows: boolean): Supply {
+        const program: borrow<Program> = this.program;
+        const kind = program.types.kind(subject);
+        let parts = createList<Part>();
+        if (is<Shape>(need.fact)) {
+            if (is<StaticCalculation>(program.types.at(subject).shape)) {
+                appendRow(parts, new Part(id, null, this.onClass(need)));
+            }
+        } else if (is<EndNeed>(need.fact) || is<Copy>(need.fact)) {
+            const element =
+                kind.same(kindList) || kind.same(kindArray) || optionalPayload(this.program, subject) !== null;
+            if (element) {
+                appendRow(parts, new Part(id, 0, false));
+            } else if (!grows && !kind.same(kindNominal)) {
+                appendRow(parts, new Part(id, null, false));
+            }
+        }
+        return new Supply(0, move(parts));
+    }
 }
 
-function layoutCounts(groups: Representatives, size: uint32, types: IdList<TypeRow>): Uint32Vector {
+function layoutCounts(groups: Groups, size: uint32, types: IdList<TypeRow>): Uint32Vector {
     let counts = zeros(size);
     for (let i: uint32 = 0; i < types.count(); i += 1) {
-        const first = groups.layout(types.at(i)).position;
+        const first = groups.type(types.at(i)).position;
         const count = counts.at(first);
         counts.replace(first, count + 1);
     }
@@ -295,152 +368,43 @@ class NativeFields {
     }
 }
 
-function formal(body: SelectedBody, position: uint32): boolean {
-    for (let i: uint32 = 0; i < rowCount(body.signature.parameters); i += 1) {
-        if (rowAt(body.signature.parameters, i).position === position) {
-            return true;
-        }
-    }
-    return false;
-}
-
-function distinctAccess(program: Program, selection: Selection, type: TypeId, read: boolean): boolean {
-    const kind = program.types.kind(type);
-    return (
-        kind.same(kindCallable) ||
-        kind.same(kindInterface) ||
-        (read && kind.same(kindUnion) && (optionalPayload(program, type) === null || viewAddress(program, type))) ||
-        kind.same(kindSlice) ||
-        program.types.carrier(type) !== null ||
-        (!kind.same(kindNominal) && selection.facts.contents.containsLoan(type))
-    );
-}
-
-// A sequence of Rust storage choices is an opaque key to shared. Positions
-// below the instance count are reserved for one-off concrete definitions.
-function convention(
-    program: Program,
-    selection: Selection,
-    source: Definitions,
-    keys: mut<PairIndex>,
-    id: InstanceId,
-): uint32 {
-    const body = selection.body(id.position, new Host());
-    const owner = program.instance(id).application.owner;
-    const layout = owner === null ? null : program.classLayout(owner);
-    if (layout !== null) {
-        for (let j: uint32 = 0; j < layout.fields.count; j += 1) {
-            const field = program.field(program.at(layout.fields, j));
-            const declared = field.declared;
-            if (
-                declared !== null &&
-                (nativeArgument(program, declared) ||
-                    (carriesNative(program, declared, field.type) && needsField(body, field.type)))
-            ) {
-                return id.position + 1;
-            }
-        }
-    }
-    let key: uint32 = 0;
-    // Select only representable operations before dependent groups are solved.
-    for (let i: uint32 = 0; i < body.expressionCount(); i += 1) {
-        const ref = body.expressionRef(i);
-        const requirement = source.requirement(id, ref);
-        if (requirement !== null && !staticCall(program, requirement)) {
-            return id.position + 1;
-        }
-        const shape = source.expression(id, ref);
-        if (
-            shape !== null &&
-            program.types.open(shape) &&
-            !supportedOpen(program, source, shape, body.expression(ref).type)
-        ) {
-            return id.position + 1;
-        }
-    }
-    const output = source.result(id);
-    const result = body.signature.result;
-    if (output !== null && !supportedOpen(program, source, output, result.type)) {
-        return id.position + 1;
-    }
-    if (output !== null && is<Variable>(program.types.at(output).shape) && !result.mode.owned()) {
-        const taggedResult = result.mode.read() && program.types.kind(result.type).same(kindUnion);
-        if (
-            taggedResult
-                ? !wholeRead(selection.unions.result(body.number))
-                : distinctAccess(program, selection, result.type, result.mode.read())
-        ) {
-            return id.position + 1;
-        }
-        key = 1;
-    }
-    for (let i: uint32 = 0; i < rowCount(body.bindings); i += 1) {
-        const row = rowAt(body.bindings, i);
-        const open = row.declared;
-        if (open !== null && !supportedOpen(program, source, open, row.type)) {
-            return id.position + 1;
-        }
-        if (open === null || !is<Variable>(program.types.at(open).shape)) {
-            continue;
-        }
-        const input = formal(body, i);
-        const receiver = body.signature.receiver;
-        // A return home has no declaration. A temporary can have a hidden one.
-        const internal = row.declaration === null || row.temporary;
-        // The save of a borrowed formal is internal to its open expression.
-        // It does not impose a second, closed return convention.
-        if (
-            row.mode.read() &&
-            internal &&
-            !input &&
-            (receiver === null || receiver.position !== i) &&
-            result.mode.read() &&
-            output !== null &&
-            open.same(output)
-        ) {
-            continue;
-        }
-        if (!row.mode.owned() && distinctAccess(program, selection, row.type, row.mode.read())) {
-            return id.position + 1;
-        }
-        // A slice has its own calling convention. Other parameters can still vary.
-        const slice = input && row.mode.read() && program.types.kind(row.type).same(kindString);
-        const uniform = row.mode.read() && (input || internal);
-        if (
-            uniform &&
-            (body.canSuspend ||
-                selection.facts.index.entry(id) ||
-                selection.facts.indirectCaller(body.number) ||
-                program.types.kind(row.type).same(kindUnion))
-        ) {
-            return id.position + 1;
-        }
-        const address = uniform || pointer(program, row.type, row.mode);
-        const next = keys.count() + 2;
-        const prior = keys.insert(key, slice ? 2 : address ? 1 : 0, next);
-        key = prior === null ? next : prior;
-    }
-    const executor: uint32 = bodyExecutor(selection, body.number) ? 2 : 1;
-    return program.instances() + key * 2 + executor;
-}
-
-// Only the selected instances of this final group determine the free
-// variables of its implementation. A concrete choice in a sibling group
-// must never become a type parameter here.
-function variation(program: Program, ends: EndPlan, source: Definitions, groups: Representatives): Variation {
+// Binder positions come from the declaration, even for a single use.
+// Physical end and copy choices still have to cover all applications.
+function variation(program: Program, ends: EndPlan, source: Definitions, requirements: Requirements): Variation {
+    const groups = requirements.groups();
+    const written: borrow<Written> = requirements.declared().written;
     let positions = new Variation();
     for (let i: uint32 = 0; i < program.instances(); i += 1) {
+        if (!ends.selection.facts.index.body(i)) {
+            continue;
+        }
         const id = new Id<InstanceKey>(i);
-        const first = groups.routine(id);
+        const first = groups.instance(id);
+        const terms = routineSubject(program, ends.selection, id);
+        const body = written.body(ends.selection, written.form(id));
+        const current = ends.selection.body(i, new Host());
+        for (let j: uint32 = 0; j < terms.count; j += 1) {
+            if (terms.alias(program, j) === null) {
+                positions.varying.insert(first.position, j, 1);
+                if (!ends.bitwise(terms.actual(program, j))) {
+                    positions.cloning.insert(first.position, j, 1);
+                }
+            }
+        }
         if (first.same(id)) {
             continue;
         }
-        const originalBody = ends.selection.body(first.position, new Host());
-        const currentBody = ends.selection.body(id.position, new Host());
-        for (let j: uint32 = 0; j < rowCount(originalBody.bindings); j += 1) {
-            const binding = rowAt(originalBody.bindings, j);
-            if (binding.declared !== null && binding.mode.owned()) {
-                positions.place(ends, first.position, j, binding.type, rowAt(currentBody.bindings, j).type);
+        const original = ends.selection.body(first.position, new Host());
+        for (let j: uint32 = 0; j < rowCount(body.bindings); j += 1) {
+            const binding = rowAt(body.bindings, j);
+            if (binding.declared === null || !binding.mode.owned()) {
+                continue;
+            }
+            const ref = new BindingRef(body.owner, j);
+            const left = written.binding(first, ref);
+            const right = written.binding(id, ref);
+            if (left !== null && right !== null) {
+                positions.place(ends, first.position, j, original.binding(left).type, current.binding(right).type);
             }
         }
         const a = program.instance(first).application;
@@ -465,113 +429,7 @@ function variation(program: Program, ends: EndPlan, source: Definitions, groups:
     return move(positions);
 }
 
-// A native drop never adds a release trait to a generic parameter. The
-// explicit operation determines the bound at a use. Rank affects only the
-// representative, after shared has established correspondence.
-function rank(program: Program, ends: EndPlan, type: TypeId): uint32 {
-    if (!program.implicit(type)) {
-        return 0;
-    }
-    return ends.bitwise(type) ? 2 : 1;
-}
-
-function routineRank(program: Program, ends: EndPlan, source: Definitions, id: InstanceId): uint32 {
-    const app = program.instance(id).application;
-    const owner = app.owner;
-    let least: uint32 = 2;
-    const offset: uint32 = owner === null ? 0 : arity(program, source, owner);
-    for (let i: uint32 = 0; i < offset + app.actuals.count; i += 1) {
-        const item =
-            owner !== null && i < offset
-                ? argument(program, source, owner, owner, i)
-                : program.at(app.actuals, i - offset);
-        const order = rank(program, ends, item);
-        if (order < least) {
-            least = order;
-        }
-    }
-    return least;
-}
-
-// A method can have a more specific representation than its receiver.
-function refine(
-    program: Program,
-    ends: EndPlan,
-    rules: NativeRequirements,
-    layouts: Uint32Vector,
-    ranks: Uint32Vector,
-): Representatives {
-    const source: borrow<Definitions> = rules.source;
-    const initial = routineCounts(source.groups, program.instances());
-    let keys = new PairIndex();
-    let native = new PairIndex();
-    let combined = new PairIndex();
-    let bodies = zeros(program.instances());
-    let preferences = zeros(program.instances());
-    for (let i: uint32 = 0; i < program.instances(); i += 1) {
-        const id = new Id<InstanceKey>(i);
-        if (initial.at(source.groups.routine(id).position) > 1) {
-            const key = convention(program, ends.selection, source, keys, id);
-            const required = nativeConvention(program, ends.selection, rules.needs, native, id);
-            const next = combined.count() + 1;
-            bodies.replace(i, combined.insert(key, required, next) ?? next);
-            const order = routineRank(program, ends, source, id);
-            preferences.replace(i, order);
-        }
-    }
-    return source.refine(layouts, bodies, ranks, preferences);
-}
-
-function representationGroups(
-    program: Program,
-    ends: EndPlan,
-    rules: NativeRequirements,
-    types: IdList<TypeRow>,
-    exposed: uint32,
-): Representatives {
-    const selection: borrow<Selection> = ends.selection;
-    const source: borrow<Definitions> = rules.source;
-    let ranks = zeros(program.types.count());
-    const initial = layoutCounts(source.groups, program.types.count(), types);
-    let layouts = zeros(program.types.count());
-    for (let i: uint32 = 0; i < types.count(); i += 1) {
-        const type = types.at(i);
-        const first = source.groups.layout(type);
-        if (initial.at(first.position) < 2) {
-            continue;
-        }
-        const kind = program.types.kind(type);
-        if (!kind.same(kindRecord) && !kind.same(kindUnion)) {
-            const order = rank(program, ends, type);
-            ranks.replace(type.position, order);
-            continue;
-        }
-        if (readRecord(program, source, type)) {
-            continue;
-        }
-        const record = kind.same(kindRecord);
-        if (
-            i < exposed ||
-            (!record && ends.stepGroup(type) !== null) ||
-            ends.boxes.has(type) ||
-            (!program.types.kind(type).same(kindRecord) &&
-                (program.implicit(type) !== program.implicit(first) || ends.bitwise(type) !== ends.bitwise(first))) ||
-            !(tagged(program, type)
-                ? supportedChoice(program, source, type, ends.boxes)
-                : supportedRecord(program, selection, source, type))
-        ) {
-            layouts.replace(type.position, type.position + 1);
-        } else {
-            const key: uint32 = record ? 0 : program.types.count() + ends.operation(type) + 1;
-            layouts.replace(type.position, key);
-            const order = rank(program, ends, type);
-            ranks.replace(type.position, order);
-        }
-    }
-    return refine(program, ends, rules, layouts, ranks);
-}
-
-function releaseOwners(program: Program, ends: EndPlan, groups: Representatives, types: IdList<TypeRow>): Uint32Vector {
+function releaseOwners(program: Program, ends: EndPlan, groups: Groups, types: IdList<TypeRow>): Uint32Vector {
     let receivers = zeros(program.types.count());
     let seen = new PairIndex();
     let conventions = new PairIndex();
@@ -584,11 +442,11 @@ function releaseOwners(program: Program, ends: EndPlan, groups: Representatives,
             if ((ends.stepGroup(type) !== null && ends.consumingEnd(type)) !== queued) {
                 continue;
             }
-            const owner = groups.layout(type);
+            const owner = groups.type(type);
             const cleanup = program.cleanup(type);
             const hook = is<Cleanup>(cleanup) ? cleanup.hook : null;
             const native = hook !== null && ends.nativeEnd(type);
-            const receiver: uint32 = hook === null || native ? 0 : groups.routine(hook).position + 1;
+            const receiver: uint32 = hook === null || native ? 0 : groups.instance(hook).position + 1;
             const effect: uint32 = !ends.ends(type) ? 0 : native ? 1 : ends.releasing.throws(type) ? 3 : 2;
             const operation: uint32 = ends.caller(type) ? effect + 4 : effect;
             const key = conventions.count();
@@ -670,7 +528,7 @@ function recordPositions(
     program: Program,
     ends: EndPlan,
     source: Definitions,
-    groups: Representatives,
+    groups: Groups,
     types: IdList<TypeRow>,
 ): PairIndex {
     let result = new PairIndex();
@@ -679,7 +537,7 @@ function recordPositions(
         if (!program.types.kind(type).same(kindRecord)) {
             continue;
         }
-        const owner = groups.layout(type);
+        const owner = groups.type(type);
         if (owner.same(type)) {
             continue;
         }
@@ -702,35 +560,46 @@ export class Families {
     readonly ends: borrow<EndPlan, ends>;
     readonly bounds: Bounds;
     readonly source: borrow<Definitions, source>;
-    readonly groups: Representatives;
-    private readonly routines: Uint32Vector;
+    readonly requirements: borrow<Requirements, requirements>;
+    readonly written: borrow<WrittenDefinitions, written>;
+    private readonly program: borrow<Program, program>;
     private readonly routinesBySlot: Variation;
-    private readonly layouts: Uint32Vector;
     private readonly nativeFields: NativeFields;
 
     private readonly receivers: Uint32Vector;
     private readonly layoutsBySlot: Variation;
     private readonly recordSlots: PairIndex;
 
-    constructor(program: Program, ends: mut<EndPlan>, source: Definitions, types: IdList<TypeRow>, exposed: uint32) {
-        const rules = new NativeRequirements(program, ends.selection, source, types);
-        let groups = representationGroups(program, ends, rules, types, exposed);
-        let positions = variation(program, ends, source, groups);
-        let counts = layoutCounts(groups, program.types.count(), types);
+    groups(): borrow<Groups, this> {
+        return this.requirements.groups();
+    }
+
+    constructor(
+        program: Program,
+        ends: mut<EndPlan>,
+        source: Definitions,
+        types: IdList<TypeRow>,
+        requirements: Requirements,
+        written: WrittenDefinitions,
+    ) {
+        const rules = new NativeRequirements(source, types);
+        const groups = requirements.groups();
+        const positions = variation(program, ends, source, requirements);
+        const counts = layoutCounts(groups, program.types.count(), types);
         while (true) {
             let changed = false;
             let consuming = zeros(program.types.count());
             for (let i: uint32 = 0; i < types.count(); i += 1) {
                 const type = types.at(i);
                 if (ends.operation(type) === 1) {
-                    consuming.replace(groups.layout(type).position, 1);
+                    consuming.replace(groups.type(type).position, 1);
                 }
             }
             for (let i: uint32 = 0; i < types.count(); i += 1) {
                 const type = types.at(i);
                 if (
                     !ends.nativeEnd(type) ||
-                    (counts.at(groups.layout(type).position) < 2 && arity(program, source, type) === 0)
+                    (counts.at(groups.type(type).position) < 2 && arity(program, source, type) === 0)
                 ) {
                     continue;
                 }
@@ -738,8 +607,8 @@ export class Families {
                 const hook = is<Cleanup>(cleanup) ? cleanup.hook : null;
                 if (
                     hook !== null &&
-                    (consuming.at(groups.layout(type).position) !== 0 ||
-                        needsExplicitHook(program, ends, source, positions, groups.routine(hook)))
+                    (consuming.at(groups.type(type).position) !== 0 ||
+                        needsExplicitHook(program, ends, source, positions, groups.instance(hook)))
                 ) {
                     ends.requireHook(type);
                     changed = true;
@@ -749,21 +618,18 @@ export class Families {
                 break;
             }
             ends.propagate();
-            groups = representationGroups(program, ends, rules, types, exposed);
-            positions = variation(program, ends, source, groups);
-            counts = layoutCounts(groups, program.types.count(), types);
         }
         this.source = source;
-        this.layouts = move(counts);
+        this.program = program;
+        this.requirements = requirements;
+        this.written = written;
         this.nativeFields = new NativeFields(program, source, types, ends.selection);
         this.recordSlots = recordPositions(program, ends, source, groups, types);
         this.receivers = releaseOwners(program, ends, groups, types);
         this.layoutsBySlot = layoutVariation(program, ends, source, this.receivers, types);
-        this.routines = routineCounts(groups, program.instances());
-        this.bounds = new Bounds(program, ends, rules, groups, positions);
+        this.bounds = new Bounds(program, ends, rules, requirements, positions);
         this.routinesBySlot = move(positions);
         this.ends = ends;
-        this.groups = move(groups);
     }
 
     // A marker distinguishes two applications without holding a value.
@@ -813,7 +679,7 @@ export class Families {
         return (
             this.ends.nativeEnd(body.binding(ref).type) &&
             (!is<Id<InstanceKey>>(id) ||
-                this.routinesBySlot.places.lookup(this.groups.routine(id).position, ref.position) === null)
+                this.routinesBySlot.places.lookup(this.groups().instance(id).position, ref.position) === null)
         );
     }
 
@@ -836,7 +702,7 @@ export class Families {
             return true;
         }
         if (program.types.kind(owner).same(kindRecord)) {
-            const layout = this.groups.layout(owner).position;
+            const layout = this.groups().type(owner).position;
             const varies = this.recordSlots.lookup(layout, position * 2) !== null;
             const native = this.recordSlots.lookup(layout, position * 2 + 1) === null;
             if ((varies && native) || this.ends.operation(this.argument(program, owner, owner, position)) !== 0) {
@@ -972,11 +838,11 @@ export class Families {
         return this.ends.bitwise(type);
     }
     varying(id: InstanceId, position: uint32): boolean {
-        return this.routinesBySlot.varying.lookup(this.groups.routine(id).position, position) !== null;
+        return this.routinesBySlot.varying.lookup(this.groups().instance(id).position, position) !== null;
     }
 
     needsClone(id: InstanceId, position: uint32): boolean {
-        return this.routinesBySlot.cloning.lookup(this.groups.routine(id).position, position) !== null;
+        return this.routinesBySlot.cloning.lookup(this.groups().instance(id).position, position) !== null;
     }
 
     binder(program: Program, id: InstanceId, open: TypeId): uint32 | null {
@@ -985,9 +851,9 @@ export class Families {
     }
 
     generic(id: InstanceId): boolean {
-        return this.routines.at(this.groups.routine(id).position) > 1;
+        return routineSubject(this.program, this.ends.selection, id).count !== 0;
     }
     applied(type: TypeId): boolean {
-        return this.nativeFields.width(type) !== 0 || this.layouts.at(this.groups.layout(type).position) > 1;
+        return this.nativeFields.width(type) !== 0 || arity(this.program, this.source, type) !== 0;
     }
 }

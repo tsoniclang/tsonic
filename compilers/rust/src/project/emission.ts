@@ -1,7 +1,10 @@
 import { zeros } from "@base/identity/uint32-vector";
 import { EndPlan } from "../layout/ends.js";
 import { Definitions } from "@program/targets/definitions";
-import { Families } from "../layout/definitions.js";
+import { Needs } from "@program/targets/needs/sites";
+import { Requirements } from "@program/targets/needs/carry";
+import { WrittenDefinitions } from "@program/targets/needs/supply";
+import { Families, NativeForms } from "../layout/definitions.js";
 import { References } from "./references.js";
 import { TextIndex } from "@base/text/text-index";
 import { Statements } from "../printer/statement.js";
@@ -109,9 +112,13 @@ export function emitSelected(program: Program, options: RustOptions, output: mut
         return refused(new Refusal("RUST_LINK", "Invalid private module prefix", null));
     }
     const bridges = uniformLinks(program, providers, options.links, links, options.bounds);
-    const origins = new Definitions(program, selection, move(bridges));
+    const origins = new Definitions(program, selection);
+    const needs = new Needs(program, selection);
+    const language = new NativeForms(program, needs);
+    const requirements = new Requirements(program, selection, needs, move(bridges), language);
+    const written = new WrittenDefinitions(program, selection, requirements);
     let ends = new EndPlan(program, selection);
-    const families = new Families(program, ends, origins, structs.types, structs.exposed);
+    const families = new Families(program, ends, origins, structs.types, requirements, written);
     let modules = new OutputModules(program, output, families, rootNames(aliases, structs, links), options);
     const names = itemNames(program, output, modules, families);
     const context = new EntryContext(options.test, move(names), options.styleNames, families);
@@ -267,7 +274,7 @@ function selectFields(program: Program, layout: mut<Layout>, structs: OutputStru
     for (let i: uint32 = 0; i < structs.types.count(); i += 1) {
         const type = structs.types.at(i);
         if (layout.stepGroup(type) !== null && layout.descendingField(type) === null) {
-            numbered.replace(layout.families.groups.layout(type).position, 1);
+            numbered.replace(layout.families.groups().type(type).position, 1);
         }
     }
     for (let i: uint32 = 0; i < structs.types.count(); i += 1) {
@@ -276,7 +283,7 @@ function selectFields(program: Program, layout: mut<Layout>, structs: OutputStru
         if (fields === null || structs.path(i) !== "") {
             continue;
         }
-        const step = numbered.at(layout.families.groups.layout(type).position) !== 0;
+        const step = numbered.at(layout.families.groups().type(type).position) !== 0;
         let words = new RustNames();
         if (!step) {
             for (let j: uint32 = 0; j < fields.count; j += 1) {

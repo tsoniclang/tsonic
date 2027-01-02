@@ -1,4 +1,4 @@
-import { TextConstant } from "../../core/storage/constant.js";
+import { StaticConstant, TextConstant } from "../../core/storage/constant.js";
 import type { Quotes } from "../../types/rows/type-rows.js";
 import { PairIndex } from "../../base/identity/pair-index.js";
 import { IdList } from "../../base/identity/list.js";
@@ -53,6 +53,16 @@ export class ResolvedTargets implements Targets {
         if (term !== null && type !== null) {
             const value = this.headers.types().staticValue(term);
             return is<string>(value) ? new TextConstant(type, value) : new ScalarConstant(type, value);
+        }
+        if (this.demand.symbolic && this.demand.bindings.inputLocal(node)) {
+            const types = this.headers.types();
+            const input = types.calculations.input(node);
+            if (input !== null && types.open(input)) {
+                const domain = types.staticDomain(input);
+                if (domain !== null) {
+                    return new StaticConstant(domain, input);
+                }
+            }
         }
         return this.demand.asks ? new EvaluationTarget(node, false) : this.demand.answers.at(node, null);
     }

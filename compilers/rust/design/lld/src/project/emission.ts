@@ -1,4 +1,7 @@
 /** [lld]
+ * Hold the selected source, needs, Rust answers, requirements and written definitions
+ * for this output in dependency order. Families borrows the source and both results.
+ * Every consumer of a function or arrow reads the same group and the same written body.
  * Admit every closed provider before grouping. Give shared ExternalForms the full set of resolved links. Equivalence uses
  * declaration and overload with equality on native path, substitutions, passing modes, conversions, safety, result and effects.
  * Shared checks equality within each bucket. For links X, Y, Y the two Y uses share one link even when X appeared first.

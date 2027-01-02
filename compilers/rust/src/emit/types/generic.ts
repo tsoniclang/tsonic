@@ -73,7 +73,7 @@ export function endOfParameter(
     explicit: boolean,
 ): string | null {
     const families: borrow<Families> = layout.families;
-    const id = families.groups.routine(caller);
+    const id = families.groups().instance(caller);
     if (!families.usesOwnerArgument(program, id, position)) {
         return null;
     }
@@ -175,7 +175,7 @@ function predicateTrait(tree: mut<Tree>, forms: Forms, index: uint32, loans: mut
 // rejects them as unconstrained parameters of an inherent impl.
 function operationSlots(tree: mut<Tree>, page: Source, id: InstanceId, rows: mut<IdList<Type>>, mode: uint32): void {
     const families: borrow<Families> = page.layout.families;
-    const key = families.groups.routine(id);
+    const key = families.groups().instance(id);
     const count = ownerCount(page, id) + page.program.instance(id).application.actuals.count;
     for (let i: uint32 = 0; i < count; i += 1) {
         for (let action: uint32 = 1; action <= 2; action += 1) {

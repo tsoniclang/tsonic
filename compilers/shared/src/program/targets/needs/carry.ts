@@ -133,7 +133,7 @@ class Solver {
             if (selected.facts.index.body(i)) {
                 const owner = program.rows.sourceOwner(id);
                 if (owner !== null) {
-                    const representative = methodBody(groups, id);
+                    const representative = groups.instance(id);
                     this.source.insert(owner.position, 0, representative.position);
                     const key = program.instance(id).application;
                     if (key.owner !== null) {
@@ -634,15 +634,7 @@ function selectedTarget(groups: Groups, target: InstanceId | ExternalId | null):
     if (is<Id<ExternalKey>>(target)) {
         return groups.external(target) ?? target;
     }
-    return methodBody(groups, target);
-}
-
-function methodBody(groups: Groups, target: InstanceId): InstanceId {
-    const group = groups.body(target);
-    if (!is<Id<InstanceKey>>(group)) {
-        throw new Error("A method cannot be represented by an arrow");
-    }
-    return group;
+    return groups.instance(target);
 }
 
 function applicationArguments(program: Program, root: InstanceId, declaration: DeclarationId): Arguments {

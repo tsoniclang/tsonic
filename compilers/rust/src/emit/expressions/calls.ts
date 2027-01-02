@@ -649,7 +649,7 @@ function application(
         }
         const resultMode = fails
             ? true
-            : page.layout.families.groups.written(page.layout.selection, destination).signature.fails
+            : page.layout.families.written.at(destination).body.signature.fails
               ? false
               : null;
         let invocationRow = new Invoke(page.layout.routines.at(destination), args, resultMode);

@@ -2,8 +2,8 @@ import type { Demand } from "../../rows/demand.js";
 import { Id } from "../../../base/identity/id.js";
 import { PairIndex } from "../../../base/identity/pair-index.js";
 import { type Uint32Vector, zeros } from "../../../base/identity/uint32-vector.js";
-import type { BodyId, ExternalId, ExternalKey } from "../../../core/storage/key.js";
-import { is, move, type borrow, type owned, type uint32 } from "../../../platform/core.js";
+import type { BodyId, InstanceId, InstanceKey, ExternalId, ExternalKey } from "../../../core/storage/key.js";
+import { Error, is, move, type borrow, type owned, type uint32 } from "../../../platform/core.js";
 import { appendRow, createList, type List, rowAt, rowCount } from "../../../platform/list.js";
 import { ClassType, type TypeId, type TypeRow } from "../../../types/rows/type-rows.js";
 import { BodyList } from "../../rows/body-list.js";
@@ -66,6 +66,14 @@ export class Groups {
         this.needs = needs;
         this.links = selectedLinks(program, selected, links);
         this.total = count;
+    }
+
+    instance(id: InstanceId): InstanceId {
+        const group = this.body(id);
+        if (!is<Id<InstanceKey>>(group)) {
+            throw new Error("A method cannot be represented by an arrow");
+        }
+        return group;
     }
 
     body(id: BodyId): BodyId {

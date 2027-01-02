@@ -62,7 +62,7 @@ export class Source {
     readonly cleanup: Cleanup;
     written(): borrow<SelectedBody, this> {
         const id = this.body.id;
-        if (is<Id<InstanceKey>>(id) && this.layout.families.groups.routine(id).same(id)) {
+        if (is<Id<InstanceKey>>(id) && this.layout.families.groups().instance(id).same(id)) {
             return this.layout.families.groups.written(this.layout.selection, id);
         }
         return this.body;
