@@ -1,3 +1,5 @@
+import { scalarChoices } from "./scalar-choices.js";
+import type { ScalarSet } from "../builtins/open-numbers.js";
 import { AliasUses } from "./alias-uses.js";
 import { TypeKeys } from "./identities.js";
 import type { HiddenStorage, NativeSlots } from "../../source/facts.js";
@@ -428,6 +430,10 @@ export class Types {
         return this.rows.add(new TypeRow(calculation, open, patterned, null));
     }
 
+    scalars(type: TypeId): ScalarSet | null {
+        return scalarChoices(this, type);
+    }
+
     staticDomain(term: TypeId): TypeId | null {
         const shape = this.at(term).shape;
         if (is<Variable>(shape)) {
@@ -603,6 +609,12 @@ export class Types {
         let known: uint32 | null = null;
         if (is<Application>(shape) && head !== null) {
             known = this.applications.lookup(head.position, domain);
+        } else if (is<Signature>(shape) && head !== null && items.count() === shape.inputs.count) {
+            const inputs = this.sequences.knownInputs(domain, shape);
+            const pair = this.results.lookup(head.position, shape.binding.position);
+            if (inputs !== null && pair !== null) {
+                known = this.signatures.lookup(inputs, pair);
+            }
         } else if (is<ClassType>(shape)) {
             known = this.classes.lookup(shape.declaration.position, domain);
         } else if (is<InterfaceType>(shape)) {

@@ -43,6 +43,13 @@ export class Sequences {
         design();
     }
 
+    /** [lld] Look up an existing input key with the given referent domain
+     * and the signature's unchanged ordered access modes. Missing prefixes
+     * denote an absent signature. A lookup cannot grow any table. */
+    knownInputs(domain: uint32, signature: Signature): uint32 | null {
+        design();
+    }
+
     inputs(this: mut<Sequences>, domain: uint32, parameters: ParameterList): uint32 {
         design();
     }

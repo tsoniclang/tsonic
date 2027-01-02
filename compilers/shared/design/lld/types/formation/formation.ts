@@ -1,3 +1,4 @@
+import type { ScalarSet } from "../builtins/open-numbers.js";
 /** [lld]
  * Data and work: `Types` owns the arena, canonical keys and primitive identities, and gives the members of a union
  * Excludes: interpreting annotations
@@ -187,6 +188,11 @@ export class Types {
         design();
     }
 
+    /** [lld] The finite checked scalar domain of this term, or null when
+     * not restricted to scalars. Do not infer a domain from actual callers. */
+    scalars(type: TypeId): ScalarSet | null {
+        design();
+    }
     staticDomain(term: TypeId): TypeId | null {
         design();
     }
@@ -231,7 +237,9 @@ export class Types {
 
     /** [lld] Look up an existing application of the same constructor with
      * these substituted children. For an abstract application substitute
-     * the head as well. Use normal union order. Never add a type or evaluate
+     * the head as well. For a signature, head is the substituted result.
+     * Keep its parameter modes and result binding in the identity.
+     * Use normal union order. Never add a type or evaluate
      * a function when the matching type is absent. */
     existing(type: TypeId, head: TypeId | null, items: TypeList): TypeId | null {
         design();

@@ -58,6 +58,21 @@ test("writers read a checked definition family without its proof rows", () => {
     assert.throws(() => check(needs + "needs.written;"), /unlisted member/);
     const requirements =
         'import type { Requirements } from "@program/targets/needs/carry"; declare const table: Requirements;';
+    const program = 'import type { Program } from "@program/rows/program"; declare const program: Program;';
+    check(requirements + "table.functionBody(source); table.groups().instance(id); table.answers(need);");
+    const coordinates = 'import { Site, Rule } from "@program/targets/needs/need";';
+    check(coordinates + "new Site(path, point);");
+    assert.throws(() => check(coordinates + 'new Rule("call");'), /cannot construct Rule/);
+    check(program + "program.types.scalars(id);");
+    const operation = 'import type { OpenForm } from "@types/builtins/open-numbers"; declare const op: OpenForm;';
+    check(operation + 'if ("operator" in op) { op.operator; }');
+    assert.throws(() => check(operation + 'if ("operator" in op) { op.name; }'), /unlisted member/);
+    assert.throws(() => check('import { WrappingOperator } from "@names/declarations/core";'), /WrappingOperator/);
+    assert.throws(() => check(requirements + "table.declared().written;"), /unlisted member/);
+    for (const expr of ["program.types.scalars(id).bits", "program.types.scalars(id).joined(domain)"]) {
+        assert.throws(() => check(program + expr + ";"), /unlisted member/);
+    }
+    assert.throws(() => check('import { scalarChoices } from "@types/formation/scalar-choices";'), /scalar-choices/);
     for (const expr of ["table.events()", "table.loans()", "table.terms().prepare(program)", "table.groups().list"]) {
         assert.throws(() => check(requirements + expr + ";"), /unlisted member/);
     }

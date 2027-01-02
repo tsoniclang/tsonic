@@ -395,6 +395,10 @@ export class WrittenDefinitions {
         return this.published(this.position(id));
     }
 
+    binding(id: BodyId, at: BindingRef): BindingRef | null {
+        return this.table.declared().written.binding(id, at);
+    }
+
     at(id: BodyId): origins<WrittenDefinition, this> {
         return this.view(this.position(id));
     }

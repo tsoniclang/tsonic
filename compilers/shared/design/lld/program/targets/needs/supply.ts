@@ -133,6 +133,11 @@ export class WrittenDefinitions {
     body(id: BodyId): borrow<SelectedBody, this> {
         design();
     }
+    /** [lld] Project a binding of the written definition to the application.
+     * Preserve identity checks and absence on a discarded edge. */
+    binding(id: BodyId, at: BindingRef): BindingRef | null {
+        design();
+    }
     at(id: BodyId): origins<WrittenDefinition, this> {
         design();
     }

@@ -74,7 +74,8 @@ export class Terms {
     }
     /** [lld] Compose the existing map with the caller's map. Return the
      * existing type when the program contains this exact substituted
-     * constructor and arguments. Preserve the distinction between absent
+     * constructor and arguments. Substitute callable inputs and result together,
+     * retaining every access mode and result origin. Preserve the distinction between absent
      * substitutions, and keep the same answer for a later sealed lookup. Restore the original
      * term for identity, including after a permutation and its inverse. Replace each
      * verified closed subterm by its type before looking up the enclosing application.

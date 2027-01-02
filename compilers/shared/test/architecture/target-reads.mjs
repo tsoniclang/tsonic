@@ -92,7 +92,7 @@ allow(
 allow("core/storage/delivery", `Delivery`);
 allow(
     "core/storage/key",
-    `InstanceKey RequirementKey ClosureKey DeliveryKey ExternalKey ModuleConstantKey InstanceId ClosureId BodyId DeliveryId
+    `InstanceKey RequirementKey OverloadKey ClosureKey DeliveryKey ExternalKey ModuleConstantKey InstanceId ClosureId BodyId DeliveryId
     ExternalId ModuleConstantId`,
 );
 allow("core/storage/packed", `PackedPlacement PackedField PackedProjection arrayBytes`);
@@ -154,9 +154,9 @@ allow("platform/words", `hashPair`);
 
 allow(
     "types/rows/type-rows",
-    "Application ConstructorType Type TypeId TypeRow TypeRange Variable Primitive ClassType InterfaceType Signature RecordType UnionType LibraryType StaticValue PassingMode readPassing mutablePassing ownedPassing sameTypeId",
+    "Application ConstructorType Type TypeId TypeRow TypeRange Variable Primitive ClassType InterfaceType Signature RecordType UnionType LibraryType StaticValue StaticCalculation PassingMode readPassing mutablePassing ownedPassing sameTypeId",
 );
-allow("types/builtins/open-numbers", "OpenNumber OpenForm OpenOperation");
+allow("types/builtins/open-numbers", "OpenNumber OpenForm OpenOperation ScalarSet");
 allow("names/declarations/core", "CoreMarker");
 allow(
     "types/rows/origins",
@@ -226,7 +226,7 @@ allow(
 );
 allow(
     "program/targets/control/events",
-    `FieldPath SavedIndex ArmPath Deref Component Location Separation Support CopyValue MoveValue Lend SelectOnly
+    `SymbolicLiteral FieldPath SavedIndex ArmPath Deref Component Location Separation Support CopyValue MoveValue Lend SelectOnly
     Access ItemDelivery Immediate Deferred Simultaneous Activation Use Normal ReturnResult Raise BreakTo
     ContinueAt Closing Reason Pending CatchAt FinalizeAt Finish Arrival Waiting Context Guard Change FrameVacant FrameOccupied FrameOccupancy
     EntryKey Departure Impossible Path ContinueHere Outcome Outcomes Proven AlwaysCheck TestOnly
@@ -315,7 +315,7 @@ export function targetSources() {
 }
 
 const policyConstructors =
-    words(`program/targets/needs/need.Rules program/targets/needs/need.Native program/targets/needs/need.Parameter
+    words(`program/targets/needs/need.Site program/targets/needs/need.Rules program/targets/needs/need.Native program/targets/needs/need.Parameter
     program/targets/needs/answers.Part program/targets/needs/answers.Language program/targets/needs/carry.Requirements
     program/targets/needs/supply.WrittenDefinitions`);
 const constructible = words(
@@ -324,6 +324,7 @@ const constructible = words(
 // Part 24 also grants read-only field types. Use the declaring path here.
 // This gives no additional imports from the modules behind a selection.
 const fieldTypes = new Map([
+    ["names/declarations/core.WrappingOperator", words("operator")],
     ["source/facts.BoundedInput", words("same")],
     ["source/facts.HiddenStorage", words("present stored pending")],
     ["program/rows/program.Refusal", words("code message site related")],
@@ -369,6 +370,9 @@ const fields = new Map([
             "facts body environment constantLoanEscapes frameCircle independentField independentInput fieldExtraction fieldNeedsPlace armNeedsPlace unions",
         ),
     ],
+    ["OverloadKey", words("member")],
+    ["SymbolicLiteral", words("value install same")],
+    ["ScalarSet", words("member contains")],
     ["SharedShape", words("name origin parameters pattern argument")],
     ["ShapeParameter", words("type name")],
     ["Subject", words("routine owner offset count actual position alias plain names mark")],
@@ -377,11 +381,13 @@ const fields = new Map([
     ["program/targets/needs/sites.Needs", words("at of here count test")],
     [
         "program/targets/needs/carry.Requirements",
-        words("declared need at groups terms test direct supplied range answer of instance type supply check"),
+        words(
+            "declared need at groups terms test direct supplied range answer answers of instance type supply check functionBody",
+        ),
     ],
     ["program/targets/needs/answers.Terms", words("term find at")],
     ["program/targets/needs/answers.Supply", words("form parts")],
-    ["program/targets/needs/groups.Groups", words("body source type external members count")],
+    ["program/targets/needs/groups.Groups", words("body instance source type external members count")],
     ["ValueUses", words("given formed returned collect")],
     ["FieldExtraction", words("taken ended unknown")],
     ["UnionSuppliers", words("input result binding capture field narrowerSources")],
@@ -430,7 +436,7 @@ const fields = new Map([
     ["PackedPlacement", words("type cap count at field alignment size stride")],
     [
         "Types",
-        words(`binding nominalOwner nativeKey staticValue at count open carrier applied argument arguments typeKind kind storageKind representation element extent parameterCount parameterAt parameterAccess parameterType resultType
+        words(`binding nominalOwner nativeKey staticValue staticDomain scalars at count open carrier applied argument arguments typeKind kind storageKind representation element extent parameterCount parameterAt parameterAccess parameterType resultType
         resultBinding resultBindingId name fixed length alternative alternativeCount argumentCount hiddenArgument fieldName fieldPosition fieldAccess member memberCount size withoutAbsence`),
     ],
 ]);

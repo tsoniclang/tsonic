@@ -350,6 +350,9 @@ function named(name: string | null, role: string): Suggestion {
 
 function operationName(program: Program, code: Verified, call: Call<Child, Target>): string | null {
     const target = call.target;
+    if (code.body.rows.joined !== null && (is<Id<InstanceKey>>(target) || is<Id<ExternalKey>>(target))) {
+        return null;
+    }
     if (is<Id<InstanceKey>>(target)) {
         return program.instance(target).name;
     }
@@ -517,7 +520,7 @@ function destination(program: Program, code: Verified, points: PointUses, id: Ex
         }
         const row = rowAt(tree.expressions, parent.position);
         if (is<Call<Child, Target>>(row.kind)) {
-            return parameter(row.kind, program, current);
+            return code.body.rows.joined === null ? parameter(row.kind, program, current) : null;
         }
         if (is<Construct<Child>>(row.kind)) {
             for (let i: uint32 = 0; i < rowCount(row.kind.parts); i += 1) {
@@ -748,6 +751,9 @@ export class BodyNames {
                 return callNames(program, code, op, type, target);
             }
             if (is<FunctionValue<Child>>(op)) {
+                if (code.body.rows.joined !== null) {
+                    return callbackRole.names(subjectNames(target));
+                }
                 const functionId = op.functionId;
                 if (is<Id<InstanceKey>>(functionId)) {
                     return named(program.instance(functionId).name, "callback");

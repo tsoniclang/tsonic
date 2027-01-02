@@ -29,6 +29,7 @@ import {
     UnionType,
     LibraryType,
     Application,
+    Signature,
 } from "../../../types/rows/type-rows.js";
 import {
     type Answer,
@@ -249,7 +250,7 @@ export class Terms {
     // requirement. Use the type table's own keys, never equality of samples.
     private existing(this: mut<Terms>, program: Program, type: TypeId, mapped: Id<Remapped>): TypeId | null {
         const shape = program.types.at(type).shape;
-        if (!is<Application | ClassType | InterfaceType | LibraryType | RecordType | UnionType>(shape)) {
+        if (!is<Application | ClassType | InterfaceType | LibraryType | RecordType | UnionType | Signature>(shape)) {
             return null;
         }
         const inputs = children(shape);
@@ -258,8 +259,9 @@ export class Terms {
         }
         const map = this.mapping(program, mapped);
         let head: TypeId | null = null;
-        if (is<Application>(shape)) {
-            const result = this.substitute(program, shape.head, map);
+        const one = singleChild(shape);
+        if (one !== null) {
+            const result = this.substitute(program, one, map);
             if (!is<Id<TypeRow>>(result)) {
                 return null;
             }

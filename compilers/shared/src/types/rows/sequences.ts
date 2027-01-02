@@ -77,6 +77,24 @@ export class Sequences {
         return this.slots.at(range.start + slot);
     }
 
+    knownInputs(domain: uint32, signature: Signature): uint32 | null {
+        let prefix: uint32 = 0;
+        for (let slot: uint32 = 0; slot < signature.inputs.count; slot += 1) {
+            const mode = rowAt(this.modes, signature.passing.start + slot);
+            if (mode.read()) {
+                continue;
+            }
+            const next = mode.mutable()
+                ? this.mutableInputs.lookup(prefix, slot)
+                : this.ownedInputs.lookup(prefix, slot);
+            if (next === null) {
+                return null;
+            }
+            prefix = next;
+        }
+        return this.signatures.lookup(domain, prefix);
+    }
+
     inputs(this: mut<Sequences>, domain: uint32, parameters: ParameterList): uint32 {
         let prefix: uint32 = 0;
         for (let slot: uint32 = 0; slot < parameters.types().count(); slot += 1) {

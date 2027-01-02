@@ -576,6 +576,29 @@ function arithmeticProof(api) {
 }
 
 function voidCallbackField(api) {
+    // Substitution through a structural field must find the callable with
+    // the very same passing modes. A closed signature needs no new head.
+    for (const parameter of ["T", "owned<T>"]) {
+        const listener = subjectRows(
+            api,
+            `
+            import { Clone } from "lang:capabilities";
+            type Listener<T> = { handler: (item: ${parameter}) => boolean };
+            function notify<T extends Clone>(listener: Listener<T>, item: T): boolean {
+                return listener.handler(item.clone());
+            }
+            function matches(item: ${parameter.replace("T", "string")}): boolean { return item === "read"; }
+            export function run(): boolean {
+                const listener: Listener<string> = { handler: matches };
+                return notify<string>(listener, "read");
+            }
+        `,
+            "notify",
+        );
+        assert.equal(listener.rows.length, 1);
+        const head = api.writtenRequirements(listener.assembly, listener.selected, listener.rows[0].number);
+        assert.equal(head[0], listener.rows[0].number);
+    }
     const { assembly, selected, rows } = subjectRows(
         api,
         `

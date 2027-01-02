@@ -6,7 +6,10 @@
  * operand role, named owner or closed type. Remove empty and repeated choices. A field
  * may take its owner as a qualifier. A call may take the name of its receiver with its
  * operation noun. Use actual formal parameters, including selected external parameters,
- * and constructor fields. A branch can deliver to the enclosing destination. Use previous
+ * and constructor fields. A joined proof has no closed callee or formal
+ * number. Name those results and callbacks from their destination, operation
+ * and role. Never use proof-local identities to address program tables.
+ * A branch can deliver to the enclosing destination. Use previous
  * and next only for an established replacement or update. No source position, order of
  * allocation or native representation contributes words. Never infer identity from words.
  *
